@@ -7,6 +7,7 @@ use crate::named_session_lookup::lookup;
 use crate::session_archive_commands::SessionArchiveCommandOptions;
 use crate::session_archive_commands::SessionCommand;
 use crate::session_archive_commands::start_app_server_for_session_command;
+#[cfg(test)]
 use codex_app_server_client::TypedRequestError;
 use codex_app_server_protocol::ClientRequest;
 use codex_app_server_protocol::ThreadQueueAddParams;
@@ -15,9 +16,11 @@ use codex_app_server_protocol::ThreadReadParams;
 use codex_app_server_protocol::ThreadResumeParams;
 use codex_app_server_protocol::ThreadStatus;
 use codex_app_server_protocol::UserInput;
+#[cfg(test)]
 use codex_app_server_protocol::experimental_required_message;
 use codex_protocol::ThreadId;
 use codex_utils_home_dir::find_codex_home;
+#[cfg(test)]
 use color_eyre::Report;
 use color_eyre::eyre::Result;
 use color_eyre::eyre::WrapErr;
@@ -28,10 +31,14 @@ use std::io::Write;
 use std::path::Path;
 use uuid::Uuid;
 
+#[cfg(test)]
 const JSONRPC_INVALID_REQUEST: i64 = -32600;
+#[cfg(test)]
 const JSONRPC_METHOD_NOT_FOUND: i64 = -32601;
+#[cfg(test)]
 const THREAD_QUEUE_ADD_METHOD: &str = "thread/queue/add";
 
+#[cfg(test)]
 pub(super) async fn ensure_no_local_daemon(codex_home: &Path) -> Result<()> {
     if super::maybe_probe_default_daemon_socket(codex_home)
         .await
@@ -50,49 +57,23 @@ pub async fn run_session_queue_command(
     resume: bool,
     options: SessionArchiveCommandOptions,
 ) -> Result<String> {
-    if options.cli.no_daemon && options.explicit_remote_endpoint.is_none() {
-        return Err(eyre!(
-            "--no-daemon cannot be used with codex queue. Queuing must discover the shared server to avoid writing through a separate server."
-        ));
-    }
     let codex_home = find_codex_home().wrap_err("failed to find Codex home")?;
-    let explicit_remote = options.explicit_remote_endpoint.is_some();
     let mut app_server = start_app_server_for_session_command(
         options,
         codex_home.to_path_buf(),
         SessionCommand::Queue,
     )
     .await?;
-    // A daemon may have started during embedded initialization.
-    if !explicit_remote && app_server.uses_embedded_app_server() {
-        ensure_no_local_daemon(codex_home.as_path()).await?;
-    }
-    let implicit_local_daemon = !explicit_remote && !app_server.uses_embedded_app_server();
     let client_message_id = Uuid::now_v7().to_string();
 
-    let (thread_id, response) = match run_session_queue_action_with_app_server(
+    let (thread_id, response) = run_session_queue_action_with_app_server(
         &mut app_server,
         codex_home.as_path(),
         &target,
         &message,
         &client_message_id,
     )
-    .await
-    {
-        Err(error)
-            if (implicit_local_daemon || explicit_remote) && is_unsupported_queue_error(&error) =>
-        {
-            let server = if explicit_remote {
-                "remote app server"
-            } else {
-                "local app-server daemon"
-            };
-            return Err(error.wrap_err(format!(
-                "the {server} does not support thread/queue/add; update or restart the {server}"
-            )));
-        }
-        result => result?,
-    };
+    .await?;
     if resume && let Err(err) = resume_if_unloaded(&mut app_server, thread_id).await {
         let _ = writeln!(
             std::io::stderr().lock(),
@@ -198,6 +179,7 @@ async fn resume_if_unloaded(app_server: &mut AppServerSession, thread_id: Thread
     Ok(())
 }
 
+#[cfg(test)]
 fn is_unsupported_queue_error(error: &Report) -> bool {
     matches!(
         error.downcast_ref::<TypedRequestError>(),

@@ -670,10 +670,7 @@ impl ChatWidget {
             SlashCommand::Hooks => {
                 self.add_hooks_output();
             }
-            SlashCommand::Daemon => self.app_event_tx.send(AppEvent::OpenDaemonMenu),
-            SlashCommand::Rc => self.app_event_tx.send(AppEvent::RemoteControl(
-                crate::app::remote_control::Action::Menu,
-            )),
+            SlashCommand::Daemon | SlashCommand::Rc => {}
             SlashCommand::Warnings => self.app_event_tx.send(AppEvent::OpenWarnings),
             SlashCommand::Status => {
                 let quota_request = self.rate_limit_source().map(|_| uuid::Uuid::new_v4());

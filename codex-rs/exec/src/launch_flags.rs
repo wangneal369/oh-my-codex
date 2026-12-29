@@ -48,7 +48,6 @@ impl Cli {
             .or(self.prompt_options.web_search.as_ref())
             .cloned();
         if self.cloud.enabled
-            || self.remote.is_some()
             || matches!(self.command, Some(Command::Review(_)))
         {
             anyhow::ensure!(
@@ -77,7 +76,7 @@ impl Cli {
     pub(crate) fn apply_launch_flags(&mut self) -> anyhow::Result<()> {
         self.apply_prompt_options()?;
         let requested = self.launch_flags.subagents || self.launch_flags.no_subagents;
-        if self.command.is_some() || self.remote.is_some() || self.cloud.enabled {
+        if self.command.is_some() || self.cloud.enabled {
             anyhow::ensure!(
                 !requested,
                 "--subagents and --no-subagents require a fresh local exec prompt"

@@ -308,12 +308,6 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
     cli.apply_conversation_options()?;
     let use_memories = cli.memory_preference()?;
     remote::validate_cloud(&cli)?;
-    if let Some(endpoint) = codex_app_server_client::resolve_remote_endpoint(
-        cli.remote.clone(),
-        cli.remote_auth_token_env.clone(),
-    )? {
-        return remote::run(cli, endpoint).await;
-    }
     if cli.trust && cli.ignore_user_config {
         anyhow::bail!(
             "--trust cannot be combined with --ignore-user-config: saved project trust decisions must be checked"
@@ -330,8 +324,6 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
         prompt_options: _,
         conversation,
         mut command,
-        remote: _,
-        remote_auth_token_env: _,
         cloud,
         strict_config,
         shared,
@@ -1676,7 +1668,7 @@ async fn finish_turn(
                             // works before the server announces the turn as active.
                             turn_id: match &client {
                                 AppServerClient::InProcess(_) => String::new(),
-                                AppServerClient::Cloud(_) | AppServerClient::Remote(_) => task_id.clone(),
+                                AppServerClient::Cloud(_) => task_id.clone(),
                             },
                         },
                     },

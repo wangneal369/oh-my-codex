@@ -50,13 +50,7 @@ impl App {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .server_version_notice = server_version.and_then(|server| {
-            let guidance = if matches!(self.app_server_target, AppServerTarget::LocalDaemon { .. })
-                && self.config.features.enabled(Feature::DaemonUpdates)
-            {
-                " · /daemon"
-            } else {
-                ""
-            };
+            let guidance = "";
             let comparison =
                 match crate::update_versions::server_version_notice_kind(client_version, server)? {
                     ServerVersionNoticeKind::Older => "<",

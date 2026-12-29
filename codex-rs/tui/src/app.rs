@@ -237,7 +237,6 @@ mod config_persistence;
 pub(crate) mod config_toggles;
 mod connector_mentions;
 mod conversation_workspace;
-mod daemon_menu;
 mod daybreak;
 mod dots;
 mod empty_state_policy;
@@ -259,7 +258,6 @@ mod model_welcome;
 pub(crate) use model_welcome::ModelWelcome;
 mod new_session;
 mod quick_dials;
-pub(crate) mod remote_control;
 mod turn_tips;
 pub(crate) use new_session::has_launch_setting;
 mod archived_thread;
@@ -663,11 +661,7 @@ pub(crate) struct App {
     pending_right_click_paste: Option<right_click_paste::PendingPaste>,
     right_click_paste_environment: right_click_paste::PasteEnvironment,
     /// Set when the user confirms an update; propagated on exit.
-    daemon_cli_executable: Option<AbsolutePathBuf>,
     pub(crate) pending_update_action: Option<UpdateAction>,
-    /// Retained through all loop exits so shutdown cannot interrupt stop followed by start.
-    daemon_restart: Option<JoinHandle<anyhow::Result<codex_app_server_daemon::LifecycleOutput>>>,
-    remote_control_pending: bool,
 
     /// Tracks the thread we intentionally shut down while exiting the app.
     ///

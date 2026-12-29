@@ -1022,9 +1022,6 @@ impl App {
                                     crate::realtime_call::CallBackend::LocalLive,
                                 )
                             }
-                            AppServerRequestHandle::Remote(_) => {
-                                crate::realtime_call::CallBackend::Local
-                            }
                         };
                         call_client.create(&config, backend, &thread, offer).await
                     };

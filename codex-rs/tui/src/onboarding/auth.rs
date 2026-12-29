@@ -1336,7 +1336,6 @@ mod tests {
     use codex_app_server_client::DEFAULT_IN_PROCESS_CHANNEL_CAPACITY;
     use codex_app_server_client::InProcessAppServerClient;
     use codex_app_server_client::InProcessClientStartArgs;
-    use codex_app_server_client::RemoteAppServerEndpoint;
     use codex_arg0::Arg0DispatchPaths;
     use codex_config::CloudConfigBundleLoader;
     use codex_config::LoaderOverrides;
@@ -1363,27 +1362,10 @@ mod tests {
 
     #[test]
     fn opens_login_browser_for_local_app_servers() -> color_eyre::Result<()> {
-        let endpoint = RemoteAppServerEndpoint::UnixSocket {
-            socket_path: AbsolutePathBuf::relative_to_current_dir("codex.sock")?,
-        };
         let url = "https://example.test/authorize";
         for (target, expected) in [
             (crate::AppServerTarget::Embedded, true),
-            (
-                crate::AppServerTarget::LocalDaemon {
-                    endpoint: endpoint.clone(),
-                    allow_embedded_fallback: true,
-                },
-                true,
-            ),
-            (
-                crate::AppServerTarget::LocalDaemon {
-                    endpoint: endpoint.clone(),
-                    allow_embedded_fallback: false,
-                },
-                true,
-            ),
-            (crate::AppServerTarget::Remote { endpoint }, false),
+            (crate::AppServerTarget::Cloud, false),
         ] {
             let mut opened_url = None;
             show_chatgpt_login_in_browser(

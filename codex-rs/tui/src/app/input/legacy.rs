@@ -88,7 +88,6 @@ impl App {
                     continue;
                 }
                 KeyAction::OpenWarnings => {
-                    self.verify_managed_daemon().await;
                     self.open_warnings();
                 }
                 KeyAction::AdvanceConversation => self.advance_conversation(tui, app_server).await,
@@ -97,22 +96,8 @@ impl App {
         }
     }
 
-    async fn confirm_running_task_exit(&mut self, key_event: KeyEvent) -> bool {
-        if matches!(self.app_server_target, AppServerTarget::LocalDaemon { .. })
-            && self.overlay.is_none()
-            && self.chat_widget.no_modal_or_popup_active()
-            && self.chat_widget.composer_is_empty()
-            && self.active_side_parent_thread_id().is_none()
-            && matches!(
-                key_event,
-                KeyEvent {
-                    code: KeyCode::Char(c),
-                    modifiers,
-                    kind: KeyEventKind::Press,
-                    ..
-                } if modifiers.contains(KeyModifiers::CONTROL) && c.eq_ignore_ascii_case(&'c')
-            )
-        {
+    async fn confirm_running_task_exit(&mut self, _key_event: KeyEvent) -> bool {
+        if false {
             let mut running_thread_id = if self.chat_widget.is_agent_turn_running() {
                 self.chat_widget.thread_id()
             } else {

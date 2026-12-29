@@ -13,7 +13,6 @@ use std::sync::Arc;
 
 use crate::Cli;
 use crate::app_server_session::AppServerSession;
-use crate::app_server_session::ThreadParamsMode;
 use crate::legacy_core::config::ConfigBuilder;
 use crate::legacy_core::config::ConfigOverrides;
 use crate::legacy_core::config::load_config_toml_with_layer_stack;
@@ -40,8 +39,6 @@ use color_eyre::eyre::Result;
 use color_eyre::eyre::WrapErr;
 use color_eyre::eyre::eyre;
 
-use super::RemoteAppServerEndpoint;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeleteConfirmation {
     Prompt,
@@ -58,7 +55,6 @@ pub enum SessionArchiveAction {
 pub struct SessionArchiveCommandOptions {
     pub cli: Cli,
     pub arg0_paths: Arg0DispatchPaths,
-    pub explicit_remote_endpoint: Option<RemoteAppServerEndpoint>,
 }
 
 fn success_message(
@@ -245,14 +241,7 @@ pub(super) async fn start_app_server_for_session_command(
     codex_home: PathBuf,
     command: SessionCommand,
 ) -> Result<AppServerSession> {
-    let SessionArchiveCommandOptions {
-        cli,
-        arg0_paths,
-        explicit_remote_endpoint,
-    } = options;
-    if cli.no_daemon && explicit_remote_endpoint.is_some() {
-        return Err(eyre!("--no-daemon cannot be used with --remote."));
-    }
+    let SessionArchiveCommandOptions { cli, arg0_paths } = options;
     let mut loader_overrides = LoaderOverrides::default();
     let strict_config = cli.strict_config;
     let raw_overrides = cli.config_overrides.raw_overrides.clone();
@@ -268,7 +257,6 @@ pub(super) async fn start_app_server_for_session_command(
         loader_overrides.user_config_profile = Some(profile_v2.clone());
     }
 
-    loader_overrides.ignore_login_requirements = explicit_remote_endpoint.is_some();
     let load = async |cwd: Option<&AbsolutePathBuf>, cloud_config_bundle| {
         load_config_toml_with_layer_stack(
             &codex_home,
@@ -282,46 +270,9 @@ pub(super) async fn start_app_server_for_session_command(
         )
         .await
     };
-    if let Some(endpoint) = explicit_remote_endpoint {
-        // The remote server owns login, execution, and the requested working directory.
-        let bootstrap = load(
-            Some(&AbsolutePathBuf::current_dir()?),
-            CloudConfigBundleLoader::default(),
-        )
-        .await
-        .wrap_err("failed to load config.toml")?;
-        crate::legacy_core::config::validate_client_config(&bootstrap.config_toml)
-            .wrap_err("failed to load config.toml")?;
-        return Ok(AppServerSession::new(
-            crate::backend_id::BackendId::new(),
-            super::connect_remote_app_server(endpoint).await?,
-            ThreadParamsMode::Remote,
-        )
-        .with_remote_cwd_override(cli.cwd.clone()));
-    }
-
-    let workload_identity_selected = codex_login::is_workload_identity_selected();
-    let reuse_implicit_local_daemon = !cli.no_daemon
-        && !workload_identity_selected
-        && super::daemon_startup::config_exclusion(
-            &cli_kv_overrides,
-            &loader_overrides,
-            strict_config,
-            cli.bypass_hook_trust,
-        )
-        .is_none();
-    let default_daemon = if reuse_implicit_local_daemon {
-        super::maybe_probe_default_daemon_socket(codex_home.as_path()).await
-    } else {
-        None
-    };
-    let mut app_server_target = super::app_server_target_for_launch(
+    let app_server_target = super::app_server_target_for_launch(
         /*cloud*/ false,
-        explicit_remote_endpoint,
-        default_daemon,
-        reuse_implicit_local_daemon,
-        workload_identity_selected,
-        std::env::var_os(codex_exec_server::CODEX_EXEC_SERVER_URL_ENV_VAR).as_deref(),
+        codex_login::is_workload_identity_selected(),
     )?;
     // Discovery starts no connections. A remote executor owns its cwd, but an
     // incomplete executor environment must not block an existing daemon.
@@ -358,41 +309,6 @@ pub(super) async fn start_app_server_for_session_command(
         /*resolution*/ None,
     )
     .await?;
-
-    if matches!(
-        app_server_target,
-        super::AppServerTarget::LocalDaemon { .. }
-    ) {
-        // Match embedded project lookup, allowing executor-only directories to be absent locally.
-        let client_cwd = match cli
-            .cwd
-            .as_deref()
-            .or(loader_overrides.default_cwd.as_deref())
-        {
-            Some(path) => {
-                let cwd = AbsolutePathBuf::relative_to_current_dir(path)?;
-                (config_cwd.is_some() || cwd.as_path().is_dir()).then_some(cwd)
-            }
-            None => Some(AbsolutePathBuf::current_dir()?),
-        };
-        let client = load(client_cwd.as_ref(), cloud_config_bundle.clone())
-            .await
-            .wrap_err("failed to load configuration")?;
-        crate::legacy_core::config::validate_client_config(&client.config_toml)
-            .wrap_err("failed to load configuration")?;
-        let prefer_search_mcp = crate::local_settings::client_features(&client)(
-            codex_features::Feature::PreferSearchMcp,
-        );
-        if let Some(server) =
-            super::connect_or_fallback(&mut app_server_target, prefer_search_mcp).await?
-        {
-            return Ok(AppServerSession::new(
-                crate::backend_id::BackendId::new(),
-                server,
-                app_server_target.thread_params_mode(),
-            ));
-        }
-    }
 
     let prepared_environment_manager = prepared_environment_manager?;
     let local_runtime_paths = ExecServerRuntimeOptions::from_optional_paths(
@@ -437,10 +353,7 @@ pub(super) async fn start_app_server_for_session_command(
             )
             .wrap_err("failed to initialize environment manager")?,
     );
-    // A daemon can reject initialization but still own local storage.
-    if command == SessionCommand::Queue {
-        super::session_queue_commands::ensure_no_local_daemon(&codex_home).await?;
-    }
+    let _ = command;
     let app_server = super::start_embedded_app_server(
         arg0_paths,
         config,

@@ -5,7 +5,6 @@ use super::*;
 use crate::app::backend_sessions::BackendSessions;
 use crate::app::backend_sessions::SessionSlot;
 use crate::backend_id::BackendId;
-use tokio_util::task::AbortOnDropHandle;
 
 impl App {
     pub(in crate::app) fn backend_disconnected(
@@ -23,32 +22,10 @@ impl App {
         if owner == self.selected_backend_id() {
             return;
         }
-        let Some(settings) = backends.settings.get(&owner) else {
+        let Some(_settings) = backends.settings.get(&owner) else {
             return;
         };
-        if !matches!(settings.target, AppServerTarget::LocalDaemon { .. }) {
-            return;
-        }
-        let slot = backends.registered_slot(owner);
-        let session = backends.session_at(slot);
-        let attempt = reconnect(
-            owner,
-            settings.target.clone(),
-            settings.config.clone(),
-            settings.local_settings.clone(),
-            self.chat_widget.statusline_feature_enabled,
-            /*thread_id*/ None,
-            /*interrupted_daybreak_switch*/ None,
-            session.remote_cwd_override().map(Path::to_path_buf),
-            session.thread_tool_transport(),
-            ReconnectPresentation::Background,
-            session.model_provider_override.clone(),
-        );
-        let attempt = with_network_policy(session, attempt);
-        backends.stop_events(slot);
-        backends
-            .background_reconnects
-            .insert(owner, AbortOnDropHandle::new(tokio::spawn(attempt)));
+        return;
     }
 
     pub(in crate::app) async fn finish_background_reconnect(
@@ -74,7 +51,7 @@ impl App {
         slot: SessionSlot,
         settings: &crate::app::resume_preparation::BackendSettings,
     ) -> Result<AppServerBootstrap> {
-        let local_daemon = matches!(settings.target, AppServerTarget::LocalDaemon { .. });
+        let local_daemon = false;
         if backends.accepts_requests(slot) {
             let destination = backends.session_at_mut(slot);
             let enabled_at_startup = self.chat_widget.statusline_feature_enabled;

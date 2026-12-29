@@ -661,6 +661,7 @@ impl PointerReset {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn telemetry_labels() -> (&'static str, &'static str) {
     // Use a fixed category, not the versioned or user-provided terminal identifier.
     let terminal_info = terminal_info();

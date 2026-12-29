@@ -67,7 +67,6 @@ pub(super) async fn run_startup_for_test(
         &mut daemon_update_task,
         crate::startup_draft::tests::quiet_startup_test_pump(),
         /*managed_worktree*/ None,
-        /*daemon_cli_executable*/ None,
     ))
     .await
 }

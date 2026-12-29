@@ -1075,15 +1075,6 @@ async fn fetch_account_rate_limits(
         {
             return Err(RateLimitReadError::UsageUnavailable);
         }
-        // Legacy servers expect null params. Never drop threadId for a provider or a routing error.
-        Err(TypedRequestError::Server { source: error, .. })
-            if matches!(request_handle, AppServerRequestHandle::Remote(_))
-                && matches!(source, RateLimitSource::Account)
-                && matches!(error.code, -32600 | -32602)
-                && error.message.contains("invalid type: map, expected unit") =>
-        {
-            read(None).await
-        }
         result => result,
     }
     .map_err(|_| RateLimitReadError::Failed("account/rateLimits/read failed in TUI".into()))?;

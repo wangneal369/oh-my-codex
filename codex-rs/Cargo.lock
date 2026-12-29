@@ -2171,9 +2171,7 @@ dependencies = [
  "codex-agent-message-board-host",
  "codex-analytics",
  "codex-api",
- "codex-app-server-daemon",
  "codex-app-server-protocol",
- "codex-app-server-remote-client",
  "codex-app-server-transport",
  "codex-arg0",
  "codex-aws-auth",
@@ -2292,7 +2290,6 @@ dependencies = [
  "codex-api",
  "codex-app-server",
  "codex-app-server-protocol",
- "codex-app-server-remote-client",
  "codex-arg0",
  "codex-backend-client",
  "codex-cloud-client",
@@ -2325,39 +2322,6 @@ dependencies = [
  "tracing",
  "url",
  "wiremock",
-]
-
-[[package]]
-name = "codex-app-server-daemon"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "blake3",
- "codex-app-server-protocol",
- "codex-app-server-transport",
- "codex-config",
- "codex-exec-server",
- "codex-features",
- "codex-http-client",
- "codex-install-context",
- "codex-uds",
- "codex-utils-cargo-bin",
- "codex-utils-home-dir",
- "codex-utils-process",
- "futures",
- "libc",
- "pretty_assertions",
- "rayon-core",
- "semver",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-tungstenite",
- "tracing",
- "tracing-appender",
- "tracing-subscriber",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2403,26 +2367,6 @@ name = "codex-app-server-protocol-noop-macros"
 version = "0.0.0"
 
 [[package]]
-name = "codex-app-server-remote-client"
-version = "0.0.0"
-dependencies = [
- "codex-app-server-protocol",
- "codex-uds",
- "codex-utils-absolute-path",
- "codex-utils-rustls-provider",
- "futures",
- "pretty_assertions",
- "serde",
- "serde_json",
- "tokio",
- "tokio-tungstenite",
- "tokio-util",
- "tracing",
- "url",
- "zstd 0.13.3",
-]
-
-[[package]]
 name = "codex-app-server-transport"
 version = "0.0.0"
 dependencies = [
@@ -2432,7 +2376,6 @@ dependencies = [
  "chrono",
  "codex-api",
  "codex-app-server-protocol",
- "codex-app-server-remote-client",
  "codex-config",
  "codex-core",
  "codex-features",
@@ -2471,6 +2414,7 @@ dependencies = [
  "url",
  "uuid",
  "wiremock",
+ "zstd 0.13.3",
 ]
 
 [[package]]
@@ -2660,7 +2604,6 @@ dependencies = [
  "codex-api",
  "codex-app-server",
  "codex-app-server-client",
- "codex-app-server-daemon",
  "codex-app-server-protocol",
  "codex-arg0",
  "codex-build-info",
@@ -2696,7 +2639,6 @@ dependencies = [
  "codex-sandboxing",
  "codex-skills-extension",
  "codex-state",
- "codex-tcp-tunnel",
  "codex-terminal-detection",
  "codex-thread-store",
  "codex-tui",
@@ -4437,7 +4379,6 @@ dependencies = [
  "chrono",
  "clap",
  "codex-app-server-protocol",
- "codex-app-server-remote-client",
  "codex-attachment-store",
  "codex-message-board",
  "codex-protocol",
@@ -5329,32 +5270,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "codex-tcp-tunnel"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "bytes",
- "clap",
- "futures",
- "h2",
- "h3",
- "h3-quinn",
- "http 1.4.0",
- "hyper-rustls",
- "hyper-util",
- "pretty_assertions",
- "quinn",
- "rcgen",
- "rustls",
- "rustls-native-certs",
- "tokio",
- "tokio-rustls",
- "tokio-tungstenite",
- "tower-service",
- "url",
-]
-
-[[package]]
 name = "codex-terminal-detection"
 version = "0.0.0"
 dependencies = [
@@ -5472,7 +5387,6 @@ dependencies = [
  "codex-ansi-escape",
  "codex-api",
  "codex-app-server-client",
- "codex-app-server-daemon",
  "codex-app-server-protocol",
  "codex-arg0",
  "codex-backend-client",
@@ -9299,32 +9213,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "h3"
-version = "0.0.8"
-source = "git+https://github.com/hyperium/h3?rev=e07e69412876f7e26f026bd75a48b2704d8c8283#e07e69412876f7e26f026bd75a48b2704d8c8283"
-dependencies = [
- "bytes",
- "fastrand",
- "futures-util",
- "http 1.4.0",
- "pin-project-lite",
- "tokio",
-]
-
-[[package]]
-name = "h3-quinn"
-version = "0.0.10"
-source = "git+https://github.com/hyperium/h3?rev=e07e69412876f7e26f026bd75a48b2704d8c8283#e07e69412876f7e26f026bd75a48b2704d8c8283"
-dependencies = [
- "bytes",
- "futures",
- "h3",
- "quinn",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
 name = "half"
 version = "2.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -13058,7 +12946,6 @@ checksum = "b9e20a958963c291dc322d98411f541009df2ced7b5a4f2bd52337638cfccf20"
 dependencies = [
  "bytes",
  "cfg_aliases 0.2.2",
- "futures-io",
  "pin-project-lite",
  "quinn-proto",
  "quinn-udp 0.5.16",

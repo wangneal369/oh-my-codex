@@ -8,7 +8,6 @@ fn cloud_exec_rejects_unsupported_options_before_starting_a_thread() {
         vec!["review", "--cloud", "--uncommitted"],
         vec!["fork", "--cloud", "thread", "hello"],
         vec!["resume", "--cloud", "--env", "saved", "thread", "hello"],
-        vec!["--cloud", "--remote", "unix://", "hello"],
     ] {
         let cli = Cli::try_parse_from(std::iter::once("codex-exec").chain(args)).unwrap();
         assert!(cli.cloud.enabled);
@@ -188,16 +187,14 @@ fn worktree_flag_is_accepted_before_fork_subcommand() {
 #[test]
 fn prompt_options_require_a_local_exec_prompt_resume_or_fork() {
     let message = |flag, value| {
-        let [cloud, remote, review] = [
+        let [cloud, review] = [
             vec!["--cloud", flag, value, "hello"],
-            vec!["--remote", "unix://", "resume", "--last", flag, value],
             vec![flag, value, "review", "--uncommitted"],
         ]
         .map(|args| {
             let mut cli = Cli::parse_from(std::iter::once("codex-exec").chain(args));
             cli.apply_launch_flags().unwrap_err().to_string()
         });
-        assert_eq!(remote, cloud);
         assert_eq!(review, cloud);
         cloud
     };
@@ -243,7 +240,6 @@ fn subagent_flags_require_a_fresh_local_exec_prompt() {
         vec!["--subagents", "review", "--uncommitted"],
         vec!["--no-subagents", "resume", "--last"],
         vec!["--subagents", "fork", "id"],
-        vec!["--remote", "unix://", "--no-subagents"],
         vec!["--cloud", "--no-subagents", "hello"],
     ] {
         let mut cli = Cli::try_parse_from(std::iter::once("codex-exec").chain(args)).unwrap();

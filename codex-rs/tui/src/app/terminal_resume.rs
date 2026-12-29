@@ -57,7 +57,7 @@ impl crate::Cli {
         self.terminal_resume = token
             .filter(|_| crate::terminal_capabilities::can_report_program_resume())
             .and_then(|token| {
-                Launch::new(token, self.daemon_cli_executable.as_ref()?, self.no_daemon)
+                Launch::new(token, self.daemon_cli_executable.as_ref()?, /*no_daemon*/ true)
             });
     }
 }

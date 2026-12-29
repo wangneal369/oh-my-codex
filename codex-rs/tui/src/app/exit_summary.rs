@@ -3,9 +3,7 @@
 
 use super::agents_overview::CLOUD_ARCHIVE_LOGIN_TIMEOUT;
 use super::*;
-use crate::RemoteAppServerEndpoint;
 use crate::exec_command::escape_command;
-use crate::status::remote_connection::sanitized_websocket_url;
 
 /// A persisted thread that can be resumed after the TUI exits.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,57 +113,10 @@ impl App {
                 )
             };
         let thread_id = thread_id.filter(|id| !self.threads.overview.removed_threads.contains(id));
-        let disconnect_info = thread_id.and_then(|thread_id| {
-            let command = match &self.app_server_target {
-                AppServerTarget::Embedded | AppServerTarget::Cloud => return None,
-                AppServerTarget::LocalDaemon { .. } => vec!["codex".to_string()],
-                AppServerTarget::Remote { endpoint } => {
-                    let address = match endpoint {
-                        RemoteAppServerEndpoint::WebSocket { websocket_url, .. } => {
-                            sanitized_websocket_url(websocket_url)
-                                .and_then(|url| {
-                                    let host = url.host()?;
-                                    let port = url.port_or_known_default()?;
-                                    // The CLI requires an explicit port, including 80/443.
-                                    Some(format!("{}://{host}:{port}{}", url.scheme(), url.path()))
-                                })
-                                .unwrap_or_else(|| "<server-address>".to_string())
-                        }
-                        RemoteAppServerEndpoint::UnixSocket { socket_path } => {
-                            format!("unix://{}", socket_path.display())
-                        }
-                    };
-                    vec!["codex".to_string(), "--remote".to_string(), address]
-                }
-            };
-            let turn_may_be_running = match exit_reason {
-                // Only a live view of this thread can confirm that it is idle.
-                ExitReason::UserRequested => {
-                    displayed_thread_id.is_none()
-                        || self.is_offline()
-                        || self.chat_widget.read_only_history
-                        || self.chat_widget.is_user_turn_pending_or_running()
-                        // A server-initiated turn can be queued before the widget sees it.
-                        || self.threads.thread_event_channels.get(&thread_id).is_some_and(|channel| {
-                            channel.store.try_lock().map_or(/*default*/ true, |store| {
-                                store.active_turn_id().is_some()
-                            })
-                        })
-                }
-                ExitReason::Fatal(_) => true,
-                ExitReason::TurnInterrupted => false,
-            };
-            let stop_hint = turn_may_be_running.then(|| {
-                self.keymap
-                    .agents
-                    .primary_hint("stop", &self.keymap.agents.stop)
-                    .map_or_else(
-                        || "use the configured stop shortcut".to_string(),
-                        |key| format!("press {}", key.display_label()),
-                    )
-            });
-            Some(DisconnectInfo { command, stop_hint })
-        });
+        let disconnect_info: Option<DisconnectInfo> = {
+            let _ = (thread_id, displayed_thread_id);
+            None
+        };
         AppExitInfo {
             token_usage: self.token_usage(),
             thread_id,

@@ -15,7 +15,6 @@ pub(super) enum ReconnectPresentation {
     #[default]
     Conversation,
     Overview,
-    Background,
     Startup(tokio::time::Instant),
 }
 
@@ -81,8 +80,6 @@ pub(super) async fn reconnect(
         ReconnectPresentation::Conversation | ReconnectPresentation::Overview => {
             Some(hydration_deadline())
         }
-        // While parked, retry with capped backoff for as long as the TUI owns the backend.
-        ReconnectPresentation::Background => None,
     };
     // Track only the stage. Transport errors can contain endpoint credentials.
     let mut stage = "connecting to the server";
@@ -329,17 +326,7 @@ impl App {
     }
 
     pub(super) fn can_retry_reconnect(&self) -> bool {
-        self.reconnect.offline
-            && self.reconnect.failed
-            && matches!(
-                self.app_server_target,
-                AppServerTarget::LocalDaemon { .. } | AppServerTarget::Remote { .. }
-            )
-            && match self.reconnect.presentation {
-                ReconnectPresentation::Conversation => self.reconnect_thread_id().is_some(),
-                ReconnectPresentation::Overview => true,
-                ReconnectPresentation::Background | ReconnectPresentation::Startup(_) => false,
-            }
+        false
     }
 
     pub(super) fn leave_reconnect_overview(&mut self) {
