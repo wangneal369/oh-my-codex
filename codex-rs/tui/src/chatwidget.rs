@@ -164,6 +164,7 @@ use ratatui::widgets::Clear;
 use ratatui::widgets::Paragraph;
 use ratatui::widgets::Widget;
 use ratatui::widgets::Wrap;
+#[cfg(test)]
 use tokio::sync::mpsc::UnboundedSender;
 use tracing::debug;
 use tracing::warn;
