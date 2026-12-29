@@ -280,7 +280,6 @@ impl ChatWidget {
         self.status_account_display.as_ref()
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn model_catalog(&self) -> Arc<ModelCatalog> {
         self.model_catalog.clone()
     }

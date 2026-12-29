@@ -2718,7 +2718,7 @@ fn paths_match(a: &Path, b: &Path) -> bool {
     path_utils::paths_match_after_normalization(a, b)
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 fn parse_timestamp_str(ts: &str) -> Option<DateTime<Utc>> {
     chrono::DateTime::parse_from_rfc3339(ts)
         .map(|dt| dt.with_timezone(&Utc))
