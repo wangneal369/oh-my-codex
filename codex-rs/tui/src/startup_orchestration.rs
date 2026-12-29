@@ -937,8 +937,6 @@ pub(super) async fn run_main_inner(
             .map_err(std::io::Error::other)?,
     );
 
-    remove_legacy_tui_log_file(local_settings.codex_home.as_path());
-
     let otel_originator = originator().value;
     let otel = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         build_tui_otel_provider(&config, analytics_enabled)

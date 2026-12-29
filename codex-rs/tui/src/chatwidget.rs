@@ -894,8 +894,8 @@ pub(crate) struct ChatWidget {
     pub(crate) test_codex_home: Option<tempfile::TempDir>,
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 enum CodexOpTarget {
+    #[cfg(test)]
     Direct(UnboundedSender<AppCommand>),
     AppEvent,
 }
@@ -2076,6 +2076,7 @@ impl ChatWidget {
             self.bottom_pane.set_task_running(/*running*/ true);
         }
         match &self.codex_op_target {
+            #[cfg(test)]
             CodexOpTarget::Direct(codex_op_tx) => {
                 let is_review = op.is_review();
                 if let Err(e) = codex_op_tx.send(op) {

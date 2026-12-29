@@ -7,7 +7,6 @@ use crate::terminal_hyperlinks::remap_source_wrapped_line;
 use crate::wrapping::adaptive_wrap_line_to_width;
 use codex_utils_cli::sanitize_terminal_text;
 
-#[cfg_attr(not(test), allow(dead_code))]
 const RECAP_HEADING: &str = "Conversation recap";
 
 #[cfg_attr(debug_assertions, allow(dead_code))]
@@ -420,14 +419,12 @@ impl HistoryCell for ThreadRecapLoadingCell {
     }
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Debug)]
 pub(crate) struct ThreadRecapHistoryCell {
     recap: String,
     next_action: Option<String>,
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 impl ThreadRecapHistoryCell {
     pub(crate) fn new(recap: String) -> Self {
         Self {

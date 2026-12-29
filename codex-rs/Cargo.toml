@@ -21,7 +21,6 @@ members = [
     "app-server-remote-client",
     "app-server-protocol",
     "app-server-protocol-noop-macros",
-    "app-server-test-client",
     "apply-patch",
     "arg0",
     "feedback",
@@ -44,7 +43,6 @@ members = [
     "shell-command",
     "skills",
     "core",
-    "core-api",
     "core-plugin-common",
     "core-plugins",
     "diagnostics",
@@ -122,7 +120,6 @@ members = [
     "user-verification",
     "tool-call-id",
     "tools",
-    "v8-poc",
     "websocket-auth",
     "websocket-client",
     "windows-sandbox-rs/tests/support",
@@ -167,7 +164,6 @@ members = [
     "statsig",
     "terminal-detection",
     "test-binary-support",
-    "thread-manager-sample",
     "thread-context-ids",
     "thread-context-ids/tests/support",
     "thread-store",
@@ -208,7 +204,6 @@ codex-app-server-client = { path = "app-server-client" }
 codex-app-server-remote-client = { path = "app-server-remote-client" }
 codex-app-server-protocol = { path = "app-server-protocol" }
 codex-app-server-protocol-noop-macros = { path = "app-server-protocol-noop-macros" }
-codex-app-server-test-client = { path = "app-server-test-client" }
 codex-apply-patch = { path = "apply-patch" }
 codex-arg0 = { path = "arg0" }
 codex-async-utils = { path = "async-utils" }
@@ -237,7 +232,6 @@ codex-message-board-mcp = { path = "message-board-mcp" }
 codex-connectors-extension = { path = "ext/connectors" }
 codex-context-fragments = { path = "context-fragments" }
 codex-core = { path = "core" }
-codex-core-api = { path = "core-api" }
 codex-core-plugin-common = { path = "core-plugin-common" }
 codex-core-plugins = { path = "core-plugins" }
 codex-diagnostics = { path = "diagnostics" }

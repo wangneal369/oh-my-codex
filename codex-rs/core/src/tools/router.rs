@@ -110,6 +110,7 @@ pub struct ToolRouter {
     code_mode_tool_names: BTreeMap<String, ToolName>,
     exec_definitions: Option<Arc<codex_code_mode::ExecDefinitions>>,
     tool_namespaces_info: Option<TurnToolNamespacesInfo>,
+    #[cfg(test)]
     can_manage_children: bool,
 }
 
@@ -151,8 +152,9 @@ impl ToolRouter {
         code_mode_tool_names: BTreeMap<String, ToolName>,
         exec_definitions: Option<Arc<codex_code_mode::ExecDefinitions>>,
         tool_namespaces_info: Option<TurnToolNamespacesInfo>,
-        child_management_tools: &[ToolName],
+        #[cfg_attr(not(test), allow(unused_variables))] child_management_tools: &[ToolName],
     ) -> Self {
+        #[cfg_attr(not(test), allow(unused_mut))]
         let mut router = Self {
             registry,
             model_visible_specs: model_visible_specs.into(),
@@ -160,12 +162,16 @@ impl ToolRouter {
             code_mode_tool_names,
             exec_definitions,
             tool_namespaces_info,
+            #[cfg(test)]
             can_manage_children: false,
         };
-        router.can_manage_children = !child_management_tools.is_empty()
-            && child_management_tools
-                .iter()
-                .all(|name| router.exposes_tool(name));
+        #[cfg(test)]
+        {
+            router.can_manage_children = !child_management_tools.is_empty()
+                && child_management_tools
+                    .iter()
+                    .all(|name| router.exposes_tool(name));
+        }
         router
     }
 
@@ -197,14 +203,14 @@ impl ToolRouter {
     }
 
     /// Whether the model can both start and interact with a terminal process.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     pub(crate) fn has_terminal_controls(&self) -> bool {
         self.exposes_tool(&ToolName::plain("exec_command"))
             && self.exposes_tool(&ToolName::plain("write_stdin"))
     }
 
     /// Whether the configured collaboration backend's child-management tools remain exposed.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     pub(crate) fn can_manage_children(&self) -> bool {
         self.can_manage_children
     }
