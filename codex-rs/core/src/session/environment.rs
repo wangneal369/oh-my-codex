@@ -282,45 +282,50 @@ impl Session {
         &self,
         configuration: &SessionConfiguration,
     ) -> TurnEnvironmentSnapshot {
-        let snapshot = {
-            let active = self.active_turn.lock().await;
-            let state = self.state.lock().await;
-            // Another task may have started while this one was preparing its settings.
-            if active.as_ref().is_none_or(|turn| turn.running().is_none()) {
-                let mut environments = configuration.environments.clone();
-                let latest_environments = &state.session_configuration.environments;
-                for environment in &mut environments {
-                    if let Some(latest) = latest_environments
-                        .iter()
-                        .find(|latest| latest.has_same_workspace(environment))
-                    {
-                        environment.config = latest.config.clone();
+        let snapshot = self
+            .turn_coordinator
+            .with_locked_read_async(async |active| {
+                let state = self.state.lock().await;
+                // Another task may have started while this one was preparing its settings.
+                if active.is_none_or(|turn| turn.running().is_none()) {
+                    let mut environments = configuration.environments.clone();
+                    let latest_environments = &state.session_configuration.environments;
+                    for environment in &mut environments {
+                        if let Some(latest) = latest_environments
+                            .iter()
+                            .find(|latest| latest.has_same_workspace(environment))
+                        {
+                            environment.config = latest.config.clone();
+                        }
                     }
+                    // Apply the saved defaults even if this turn selects the same environments.
+                    self.services
+                        .turn_environments
+                        .set_active_thread_defaults(configuration.inferred_environment_config());
+                    self.services
+                        .turn_environments
+                        .activate_selections(&environments);
                 }
-                // Apply the saved defaults even if this turn selects the same environments.
-                self.services
-                    .turn_environments
-                    .set_active_thread_defaults(configuration.inferred_environment_config());
-                self.services
-                    .turn_environments
-                    .activate_selections(&environments);
-            }
-            self.services.turn_environments.snapshot()
-        };
+                self.services.turn_environments.snapshot()
+            })
+            .await;
         snapshot.await
     }
 
     /// An idle parent's last turn may have a superseded grant.
     pub(crate) async fn current_owner_bindings(&self) -> TurnEnvironmentSnapshot {
-        let (active, _state) = self.lock_active_with(&self.state).await;
-        let bindings = &self.services.turn_environments;
-        if !self.features.enabled(Feature::SubagentThreadEnvironments)
-            && active.as_ref().is_some_and(|turn| turn.running().is_some())
-        {
-            bindings.active_bindings()
-        } else {
-            bindings.configured_snapshot_now()
-        }
+        self.turn_coordinator
+            .with_turn_and(&self.state, |active, _state| {
+                let bindings = &self.services.turn_environments;
+                if !self.features.enabled(Feature::SubagentThreadEnvironments)
+                    && active.as_ref().is_some_and(|turn| turn.running().is_some())
+                {
+                    bindings.active_bindings()
+                } else {
+                    bindings.configured_snapshot_now()
+                }
+            })
+            .await
     }
 
     pub(crate) async fn environment_ready(

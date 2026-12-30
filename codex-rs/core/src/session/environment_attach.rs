@@ -84,71 +84,80 @@ impl Session {
         turn_id: &str,
         environment: TurnEnvironmentRequest,
     ) -> CodexResult<()> {
-        let active = self.active_turn.lock().await;
-        let mut state = self.state.lock().await;
-        let running = active
-            .as_ref()
-            .and_then(ActiveTurn::running)
-            .filter(|running| {
-                running.turn_context.sub_id == turn_id && !running.cancellation_token.is_cancelled()
-            })
-            .ok_or_else(|| {
-                CodexErr::InvalidRequest("environment attach turn is no longer active".into())
-            })?;
-
-        let selection =
-            TurnEnvironmentSelection::new(environment, &self.services.selected_capability_roots);
-        let bindings = &self.services.turn_environments;
-        let append = |mut list: Vec<TurnEnvironmentSelection>,
-                      existing: TurnEnvironmentSnapshot| {
-            if !list.iter().any(|existing| {
-                existing.environment_id == selection.environment_id && existing.cwd == selection.cwd
-            }) {
-                list.push(selection.clone());
-                list.sort_by(|a, b| a.environment_id.cmp(&b.environment_id));
-            }
-            validate_environment_ids_and_cwds(
-                &bindings.environment_manager(),
-                // Existing offline targets were validated when selected and
-                // remain bound even if deregistered. Always validate the new ID.
-                list.iter()
-                    .filter(|env| {
-                        env.environment_id == selection.environment_id
-                            || !existing.get(&env.environment_id).is_some_and(|bound| {
-                                bound.inherited_offline()
-                                    && bound.selection().has_same_workspace(env)
-                            })
+        let state_lock = &self.state;
+        self.turn_coordinator
+            .with_locked_read_async(async |active| {
+                let mut state = state_lock.lock().await;
+                let running = active
+                    .and_then(ActiveTurn::running)
+                    .filter(|running| {
+                        running.turn_context.sub_id == turn_id
+                            && !running.cancellation_token.is_cancelled()
                     })
-                    .map(|env| (env.environment_id.as_str(), &env.cwd)),
-            )?;
-            Ok::<_, CodexErr>(list)
-        };
-        // A turn may override its thread's defaults. Extend each list from its own selection.
-        let configuration = &mut state.session_configuration;
-        let active = bindings.active_bindings();
-        let current = append(active.all_selections(), active)?;
-        let inherited = append(
-            configuration.environments.clone(),
-            bindings.configured_snapshot_now(),
-        )?;
-        validate_environment_configs(
-            &current,
-            &self.features,
-            running.turn_context.config.spawn_environment_ids.as_deref(),
-        )
-        .and_then(|()| configuration.validate(&inherited))
-        .and_then(|()| {
-            self.validate_active_step_settings(
-                &running.turn_context,
-                &running.turn_context.next_step_settings(),
-                configuration,
-                &current,
-            )
-        })
-        .map_err(|error| CodexErr::InvalidRequest(error.to_string()))?;
+                    .ok_or_else(|| {
+                        CodexErr::InvalidRequest(
+                            "environment attach turn is no longer active".into(),
+                        )
+                    })?;
 
-        bindings.update_thread_selections(&current, &inherited);
-        configuration.environments = inherited;
-        Ok(())
+                let selection = TurnEnvironmentSelection::new(
+                    environment,
+                    &self.services.selected_capability_roots,
+                );
+                let bindings = &self.services.turn_environments;
+                let append = |mut list: Vec<TurnEnvironmentSelection>,
+                              existing: TurnEnvironmentSnapshot| {
+                    if !list.iter().any(|existing| {
+                        existing.environment_id == selection.environment_id
+                            && existing.cwd == selection.cwd
+                    }) {
+                        list.push(selection.clone());
+                        list.sort_by(|a, b| a.environment_id.cmp(&b.environment_id));
+                    }
+                    validate_environment_ids_and_cwds(
+                        &bindings.environment_manager(),
+                        // Existing offline targets were validated when selected and
+                        // remain bound even if deregistered. Always validate the new ID.
+                        list.iter()
+                            .filter(|env| {
+                                env.environment_id == selection.environment_id
+                                    || !existing.get(&env.environment_id).is_some_and(|bound| {
+                                        bound.inherited_offline()
+                                            && bound.selection().has_same_workspace(env)
+                                    })
+                            })
+                            .map(|env| (env.environment_id.as_str(), &env.cwd)),
+                    )?;
+                    Ok::<_, CodexErr>(list)
+                };
+                // A turn may override its thread's defaults. Extend each list from its own selection.
+                let configuration = &mut state.session_configuration;
+                let active = bindings.active_bindings();
+                let current = append(active.all_selections(), active)?;
+                let inherited = append(
+                    configuration.environments.clone(),
+                    bindings.configured_snapshot_now(),
+                )?;
+                validate_environment_configs(
+                    &current,
+                    &self.features,
+                    running.turn_context.config.spawn_environment_ids.as_deref(),
+                )
+                .and_then(|()| configuration.validate(&inherited))
+                .and_then(|()| {
+                    self.validate_active_step_settings(
+                        &running.turn_context,
+                        &running.turn_context.next_step_settings(),
+                        configuration,
+                        &current,
+                    )
+                })
+                .map_err(|error| CodexErr::InvalidRequest(error.to_string()))?;
+
+                bindings.update_thread_selections(&current, &inherited);
+                configuration.environments = inherited;
+                Ok(())
+            })
+            .await
     }
 }

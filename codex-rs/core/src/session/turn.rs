@@ -1,4 +1,3 @@
-use crate::state::ActiveTurn;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::ops::ControlFlow;
@@ -200,20 +199,19 @@ async fn preserve_initial_input_during<T>(
     // Suspension can detach the task before we acquire the lock. Park the input
     // first: cleanup reads this same context after joining the task.
     turn_context.park_initial_input(std::mem::take(input));
-    let lock_active_turn = async || {
-        let active = sess.active_turn.lock().await;
-        active
-            .as_ref()
-            .and_then(ActiveTurn::running)
-            .filter(|running| Arc::ptr_eq(&running.turn_context, turn_context))
+    let ensure_running = async || {
+        sess.turn_coordinator
+            .inspect_running(|running| Arc::ptr_eq(&running.turn_context, turn_context))
+            .await
+            .filter(|matched| *matched)
             .ok_or_else(|| CodexErr::new(CodexErrorDetails::TurnAborted))?;
-        Ok::<_, CodexErr>(active)
+        Ok::<_, CodexErr>(())
     };
 
-    drop(lock_active_turn().await?);
+    ensure_running().await?;
     let result = prepare.await;
     // Reclaim under the same lock as suspension. Only the winner records the input.
-    let _active = lock_active_turn().await?;
+    ensure_running().await?;
     *input = turn_context
         .take_initial_input()
         .ok_or_else(|| CodexErr::Fatal("initial input missing after turn preparation".into()))?;

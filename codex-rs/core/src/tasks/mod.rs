@@ -16,7 +16,6 @@ use codex_diagnostics::Gauge;
 use codex_extension_api::ThreadIdleCause;
 use futures::future::BoxFuture;
 use tokio::sync::Mutex;
-use tokio::sync::MutexGuard;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::AbortOnDropHandle;
 use tracing::Instrument;
@@ -240,36 +239,47 @@ impl Session {
     pub(crate) async fn start_reserved_turn(
         self: &Arc<Self>,
         turn_context: Arc<TurnContext>,
-        reservation: &Arc<Mutex<TurnState>>,
+        mut reservation: crate::session::turn_coordinator::TurnReservation,
         input: Vec<TurnInput>,
         queued: Option<Box<InputQueueEntry>>,
     ) -> TurnInputSubmission {
         // Context construction can outlive the reservation. Check before adding
         // its input or starting plugin setup. Check again after setup.
-        {
-            let mut active = self.active_turn.lock().await;
-            let Some(queue) = active
-                .as_mut()
-                .filter(|turn| Arc::ptr_eq(&turn.turn_state, reservation))
-                .and_then(ActiveTurn::input_mut)
-            else {
-                return TurnInputSubmission::NotSubmitted {
-                    reason: NotSubmittedReason::Superseded,
+        let attached = self
+            .turn_coordinator
+            .mutate(|active| {
+                let Some(queue) = active
+                    .as_mut()
+                    .filter(|turn| Arc::ptr_eq(&turn.turn_state, reservation.turn_state()))
+                    .and_then(ActiveTurn::input_mut)
+                else {
+                    return false;
                 };
+                if let Some(entry) = queued {
+                    queue.extend([*entry]);
+                }
+                true
+            })
+            .await;
+        if !attached {
+            return TurnInputSubmission::NotSubmitted {
+                reason: NotSubmittedReason::Superseded,
             };
-            if let Some(entry) = queued {
-                queue.extend([*entry]);
-            }
         }
-        self.register_turn(
-            turn_context,
-            input,
-            Some(reservation),
-            TurnKind::Regular,
-            "session_task.turn",
-            |_| None,
-        )
-        .await
+        let outcome = self
+            .register_turn(
+                turn_context,
+                input,
+                Some(reservation.turn_state()),
+                TurnKind::Regular,
+                "session_task.turn",
+                |_| None,
+            )
+            .await;
+        if matches!(outcome, TurnInputSubmission::Started { .. }) {
+            reservation.commit();
+        }
+        outcome
     }
 
     #[expect(
@@ -285,11 +295,6 @@ impl Session {
         span_name: &'static str,
         command: impl FnOnce(&CancellationToken) -> Option<BoxFuture<'static, CodexResult<()>>>,
     ) -> TurnInputSubmission {
-        let superseded = |active: Option<&ActiveTurn>| {
-            reservation.is_some_and(|state| {
-                active.is_none_or(|turn| !Arc::ptr_eq(&turn.turn_state, state))
-            })
-        };
         self.end_cloud_plugin_prewarm_idle();
         self.activate_plugin_selection(&turn_context).await;
         // Inherited or recovered roots are applied before registration. Otherwise
@@ -315,25 +320,22 @@ impl Session {
 
         let cancellation_token = CancellationToken::new();
 
-        let turn_state = {
-            let mut active = self.active_turn.lock().await;
-            if self.turn_starts_closed() {
+        let turn_state = match self
+            .turn_coordinator
+            .try_bind_turn(&turn_context.sub_id, reservation)
+            .await
+        {
+            crate::session::turn_coordinator::BindTurnResult::Bound(turn_state) => turn_state,
+            crate::session::turn_coordinator::BindTurnResult::ServerDraining => {
                 return TurnInputSubmission::NotSubmitted {
                     reason: NotSubmittedReason::ServerDraining,
                 };
             }
-            if superseded(active.as_ref()) {
+            crate::session::turn_coordinator::BindTurnResult::Superseded => {
                 return TurnInputSubmission::NotSubmitted {
                     reason: NotSubmittedReason::Superseded,
                 };
             }
-            let turn = active.get_or_insert_with(ActiveTurn::default);
-            if !turn.try_bind(&turn_context.sub_id) {
-                return TurnInputSubmission::NotSubmitted {
-                    reason: NotSubmittedReason::Superseded,
-                };
-            }
-            Arc::clone(&turn.turn_state)
         };
         turn_state.lock().await.token_usage_at_turn_start = token_usage_at_turn_start.clone();
         self.emit_turn_start_lifecycle(
@@ -343,31 +345,32 @@ impl Session {
         )
         .await;
 
-        let mut active = self.active_turn.lock().await;
-        // Shutdown closes registration before taking this same lock to abort active work.
-        if self.turn_starts_closed() {
-            return TurnInputSubmission::NotSubmitted {
-                reason: NotSubmittedReason::ServerDraining,
-            };
-        }
-        let outcome_handoff = self
-            .outcome_reporting
-            .as_ref()
-            .filter(|reporting| {
-                reporting.reporter.is_some()
-                    || turn_context.multi_agent_version.uses_v2_runtime()
-                        && (!turn_context.session_source.is_non_root_agent()
-                            || turn_context.session_source.get_agent_path().is_some())
-            })
-            .map(|reporting| reporting.handoffs.token());
-        let Some(turn) = active
-            .as_mut()
-            .filter(|turn| Arc::ptr_eq(&turn.turn_state, &turn_state))
-        else {
-            return TurnInputSubmission::NotSubmitted {
-                reason: NotSubmittedReason::Superseded,
-            };
-        };
+        self.turn_coordinator
+            .with_locked_async(async |active| {
+                // Shutdown closes registration before taking this same lock to abort active work.
+                if self.turn_starts_closed() {
+                    return TurnInputSubmission::NotSubmitted {
+                        reason: NotSubmittedReason::ServerDraining,
+                    };
+                }
+                let outcome_handoff = self
+                    .outcome_reporting
+                    .as_ref()
+                    .filter(|reporting| {
+                        reporting.reporter.is_some()
+                            || turn_context.multi_agent_version.uses_v2_runtime()
+                                && (!turn_context.session_source.is_non_root_agent()
+                                    || turn_context.session_source.get_agent_path().is_some())
+                    })
+                    .map(|reporting| reporting.handoffs.token());
+                let Some(turn) = active
+                    .as_mut()
+                    .filter(|turn| Arc::ptr_eq(&turn.turn_state, &turn_state))
+                else {
+                    return TurnInputSubmission::NotSubmitted {
+                        reason: NotSubmittedReason::Superseded,
+                    };
+                };
         // Record lineage only when the turn starts. Settings changes can invalidate a reservation.
         crate::cyber_access_program::record_prediction_source(self, &turn_context);
         self.record_started_turn(
@@ -476,11 +479,13 @@ impl Session {
                 _timer: timer,
             }
         });
-        TurnInputSubmission::Started {
-            user_item_uuid,
-            turn_id: turn_context.sub_id.clone(),
-            root_turn_id: turn_context.root_turn_id(),
-        }
+                TurnInputSubmission::Started {
+                    user_item_uuid,
+                    turn_id: turn_context.sub_id.clone(),
+                    root_turn_id: turn_context.root_turn_id(),
+                }
+            })
+            .await
     }
 
     /// Returns whether an extension has marked this thread as durably asleep.
@@ -519,15 +524,18 @@ impl Session {
             return;
         };
         let _admission = reservation.admission;
-        let turn_state = reservation.turn_state;
         let previous_options = reservation.previous_options;
+        let reservation = reservation.reservation;
 
         let daybreak_admission = DaybreakTurnAdmission::for_helper(self);
         self.services
             .models_manager
             .refresh_after_auth_change(self.get_config().await.http_client_factory())
             .await;
-        let Some(configuration) = self.pending_work_turn_configuration(&turn_state).await else {
+        let Some(configuration) = self
+            .pending_work_turn_configuration(reservation.turn_state())
+            .await
+        else {
             return;
         };
         // Read the routing options now and leave the mail queued until turn registration.
@@ -569,31 +577,42 @@ impl Session {
             );
         self.maybe_emit_model_warnings_for_turn(turn_context.as_ref())
             .await;
-        self.start_reserved_turn(turn_context, &turn_state, Vec::new(), /*queued*/ None)
+        self.start_reserved_turn(turn_context, reservation, Vec::new(), /*queued*/ None)
             .await;
     }
 
-    pub(crate) fn interrupt_turn(
-        self: &Arc<Self>,
-        active: MutexGuard<'_, Option<ActiveTurn>>,
-    ) -> impl Future<Output = ()> + Send + use<> {
+    pub(crate) async fn interrupt_turn(self: &Arc<Self>) {
         info!("interrupt received: abort current task, if any");
-        // Release the admission lock before creating the asynchronous cleanup.
-        let had_active_turn = active.is_some();
-        let closing = self.claim_abort(active, &TurnAbortReason::Interrupted);
-        let session = Arc::clone(self);
-        async move {
-            session
-                .abort_claimed(closing, TurnAbortReason::Interrupted)
-                .await;
-            if !had_active_turn {
-                session.cancel_mcp_startup();
-            }
+        let (had_active_turn, closing) = self
+            .turn_coordinator
+            .claim_abort(
+                &TurnAbortReason::Interrupted,
+                self.enabled(Feature::WakeOnAgentMessages),
+                || self.mark_interrupted(),
+            )
+            .await;
+        self.finish_interrupt_abort(had_active_turn, closing).await;
+    }
+
+    pub(crate) async fn finish_interrupt_abort(
+        self: &Arc<Self>,
+        had_active_turn: bool,
+        closing: Option<FinishingTurn>,
+    ) {
+        self.abort_claimed(closing, TurnAbortReason::Interrupted)
+            .await;
+        if !had_active_turn {
+            self.cancel_mcp_startup();
         }
     }
 
     pub async fn abort_turn(self: &Arc<Self>, reason: TurnAbortReason) {
-        let closing = self.claim_abort(self.active_turn.lock().await, &reason);
+        let (_, closing) = self
+            .turn_coordinator
+            .claim_abort(&reason, self.enabled(Feature::WakeOnAgentMessages), || {
+                self.mark_interrupted();
+            })
+            .await;
         self.abort_claimed(closing, reason).await;
     }
 
@@ -633,17 +652,15 @@ impl Session {
         error: Option<ErrorEvent>,
         publication: impl Future<Output = ()>,
     ) -> bool {
-        let closing = {
-            let active = self.active_turn.lock().await;
-            if active
-                .as_ref()
-                .is_some_and(|turn| turn.running_for(expected).is_some())
-            {
-                self.claim_abort(active, &reason)
-            } else {
-                None
-            }
-        };
+        let closing = self
+            .turn_coordinator
+            .claim_targeted_abort(
+                expected,
+                &reason,
+                self.enabled(Feature::WakeOnAgentMessages),
+                || self.mark_interrupted(),
+            )
+            .await;
         let Some(closing) = closing else {
             publication.await;
             return false;
@@ -672,42 +689,30 @@ impl Session {
                 (None, None, Some(err))
             }
         };
-        let (sampling_interrupted, unadmitted_review);
-        let (turn_state, finish_recording);
-        let (pending_input, outcome_handoff, slot_released) = {
-            let mut active = self.active_turn.lock().await;
-            let Some(active_turn) = active.as_mut() else {
+        let (decision, sampling_interrupted, unadmitted_review) = self
+            .turn_coordinator
+            .try_finish_running(&turn_context, can_continue)
+            .await;
+        let FinishingTurn {
+            running,
+            state: turn_state,
+            recorded: finish_recording,
+            ..
+        } = match decision {
+            crate::session::turn_coordinator::FinishTurnDecision::NoMatchingTurn => {
                 return ControlFlow::Break(());
-            };
-            let Some(running) = active_turn.running_for(&turn_context) else {
-                return ControlFlow::Break(());
-            };
-            sampling_interrupted = active_turn
-                .sampling_interrupt
-                .as_ref()
-                .is_some_and(SamplingInterrupt::is_requested);
-            if can_continue && !sampling_interrupted && running.pending_input.has_follow_up() {
+            }
+            crate::session::turn_coordinator::FinishTurnDecision::Continue => {
                 return ControlFlow::Continue(());
             }
-            unadmitted_review = matches!(running.admission, TurnAdmission::Pending)
-                && running.kind == TurnKind::Review;
-            let Some(FinishingTurn {
-                running,
-                state,
-                recorded,
-                ..
-            }) = active_turn.finish()
-            else {
-                return ControlFlow::Break(());
-            };
-            (turn_state, finish_recording) = (state, recorded);
-            running.handle.detach();
-            (
-                running.pending_input,
-                running.outcome_handoff,
-                running.slot_released,
-            )
+            crate::session::turn_coordinator::FinishTurnDecision::Finish(closing) => closing,
         };
+        running.handle.detach();
+        let (pending_input, outcome_handoff, slot_released) = (
+            running.pending_input,
+            running.outcome_handoff,
+            running.slot_released,
+        );
         let initial_input = turn_context.take_initial_input();
         let pending_input = pending_input.into_items();
         turn_context
@@ -1009,28 +1014,6 @@ impl Session {
             self.send_event(turn, EventMsg::TurnDiff(TurnDiffEvent { unified_diff }))
                 .await;
         }
-    }
-
-    fn claim_abort(
-        &self,
-        mut active: MutexGuard<'_, Option<ActiveTurn>>,
-        reason: &TurnAbortReason,
-    ) -> Option<FinishingTurn> {
-        if matches!(
-            reason,
-            TurnAbortReason::Interrupted | TurnAbortReason::BudgetLimited
-        ) && active.as_ref().is_some_and(|turn| {
-            turn.running().is_some()
-                || (self.enabled(Feature::WakeOnAgentMessages) && !turn.is_finishing())
-        }) {
-            // A message can reserve work before the turn starts. Mark
-            // it interrupted too, but leave a finishing turn's status intact
-            // until its terminal event is persisted.
-            self.mark_interrupted();
-        }
-        let turn = active.take();
-        drop(active);
-        turn.and_then(ActiveTurn::detach)
     }
 
     pub(crate) async fn close_unified_exec_processes(&self) {

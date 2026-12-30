@@ -102,7 +102,7 @@ pub(super) async fn maybe_start(
         };
         // Stop blocks new launches; already-running compaction remains session-owned.
         if turn_cancellation.is_cancelled()
-            || sess.shutting_down.is_cancelled()
+            || sess.turn_coordinator.is_admission_closed()
             || state.async_compaction.last_attempt.as_ref() == Some(&attempt)
             || state.history.annotated_items().is_empty()
             || sess.services.model_client.auth_owner() != auth_owner

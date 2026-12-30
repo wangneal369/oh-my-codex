@@ -399,13 +399,15 @@ pub(crate) async fn handle_output_item_done(
                     == codex_config::config_toml::ResponseProcessMode::AfterCompleteResponse
                     && let Some(preempt) = &ctx.step_context.preempt
                 {
-                    let active = ctx.sess.active_turn.lock().await;
-                    let running = active
-                        .as_ref()
-                        .and_then(|turn| turn.running_for(&ctx.step_context.turn));
-                    dispatch(running.is_some_and(|running| {
-                        !running.pending_input.has_user_input() && !preempt.is_cancelled()
-                    }))
+                    let can_dispatch = ctx
+                        .sess
+                        .turn_coordinator
+                        .inspect_running_for(&ctx.step_context.turn, |running| {
+                            !running.pending_input.has_user_input() && !preempt.is_cancelled()
+                        })
+                        .await
+                        .unwrap_or(false);
+                    dispatch(can_dispatch)
                 } else {
                     dispatch(true)
                 },

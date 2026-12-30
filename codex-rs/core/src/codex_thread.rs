@@ -534,23 +534,30 @@ impl CodexThread {
     where
         T: Any + Send + Sync,
     {
-        let active = self.session.active_turn.lock().await;
-        let turn = active.as_ref()?.running()?;
-        if turn.turn_context.sub_id != expected_turn_id || turn.cancellation_token.is_cancelled() {
-            return None;
-        }
-        turn.turn_context.extension_data.get::<T>()
+        self.session
+            .turn_coordinator
+            .inspect_running(|turn| {
+                (turn.turn_context.sub_id == expected_turn_id
+                    && !turn.cancellation_token.is_cancelled())
+                .then(|| turn.turn_context.extension_data.get::<T>())
+                .flatten()
+            })
+            .await
+            .flatten()
     }
 
     /// Returns the model selected for the named running turn's next step, not future turns.
     /// Returns `None` if that turn is no longer running.
     pub async fn current_turn_model(&self, expected_turn_id: &str) -> Option<String> {
-        let active = self.session.active_turn.lock().await;
-        let turn = active.as_ref()?.running()?;
-        if turn.turn_context.sub_id != expected_turn_id || turn.cancellation_token.is_cancelled() {
-            return None;
-        }
-        Some(turn.turn_context.capture_current_model_info().slug.clone())
+        self.session
+            .turn_coordinator
+            .inspect_running(|turn| {
+                (turn.turn_context.sub_id == expected_turn_id
+                    && !turn.cancellation_token.is_cancelled())
+                .then(|| turn.turn_context.capture_current_model_info().slug.clone())
+            })
+            .await
+            .flatten()
     }
 
     /// The isolation and tool restrictions actually captured at startup.
@@ -1010,9 +1017,10 @@ impl CodexThread {
     pub async fn active_turn_environment_selections(
         &self,
     ) -> Option<Vec<TurnEnvironmentSelection>> {
-        let active = self.session.active_turn.lock().await;
-        let turn = active.as_ref()?.running()?;
-        Some(turn.turn_context.initial_environments.all_selections())
+        self.session
+            .turn_coordinator
+            .inspect_running(|turn| turn.turn_context.initial_environments.all_selections())
+            .await
     }
 
     /// Returns the named running turn's current selections, including environments that are
@@ -1021,12 +1029,15 @@ impl CodexThread {
         &self,
         expected_turn_id: &str,
     ) -> Option<Vec<TurnEnvironmentSelection>> {
-        let active = self.session.active_turn.lock().await;
-        let turn = active.as_ref()?.running()?;
-        if turn.turn_context.sub_id != expected_turn_id || turn.cancellation_token.is_cancelled() {
-            return None;
-        }
-        Some(self.session.services.turn_environments.selections())
+        self.session
+            .turn_coordinator
+            .inspect_running(|turn| {
+                (turn.turn_context.sub_id == expected_turn_id
+                    && !turn.cancellation_token.is_cancelled())
+                .then(|| self.session.services.turn_environments.selections())
+            })
+            .await
+            .flatten()
     }
 
     /// Captures a regular turn only after its input is recorded. The caller must flush the rollout.
@@ -1038,16 +1049,12 @@ impl CodexThread {
 
     /// Returns whether core owns a turn slot, including before `TurnStarted` is published.
     pub async fn has_active_turn(&self) -> bool {
-        self.session.active_turn.lock().await.is_some()
+        self.session.turn_coordinator.has_turn().await
     }
 
     /// Returns admission and turn identity from the same current-slot snapshot.
     pub async fn turn_admission_state(&self) -> TurnAdmissionState {
-        let active = self.session.active_turn.lock().await;
-        match active.as_ref() {
-            None => TurnAdmissionState::Idle,
-            Some(turn) => turn.admission(),
-        }
+        self.session.turn_coordinator.admission_state().await
     }
 
     /// Returns the current turn ID, including while its stop hook runs.
@@ -1061,12 +1068,15 @@ impl CodexThread {
 
     /// Returns the trusted root when the expected turn is currently active.
     pub async fn active_turn_root(&self, expected_turn_id: &str) -> Option<String> {
-        let active = self.session.active_turn.lock().await;
-        let turn = active.as_ref()?.running()?;
-        if turn.turn_context.sub_id != expected_turn_id {
-            return None;
-        }
-        turn.turn_context.turn_metadata_state.root_turn_id()
+        self.session
+            .turn_coordinator
+            .inspect_running(|turn| {
+                (turn.turn_context.sub_id == expected_turn_id)
+                    .then(|| turn.turn_context.turn_metadata_state.root_turn_id())
+                    .flatten()
+            })
+            .await
+            .flatten()
     }
 
     pub async fn set_app_server_client_info(
@@ -1280,7 +1290,7 @@ impl CodexThread {
         mode: crate::guardian_review::RecordedReviewMode,
         cancellation: &CancellationToken,
     ) -> CodexResult<crate::guardian_review::GuardianReviewResult> {
-        if self.session.active_turn.lock().await.is_some() {
+        if self.session.turn_coordinator.has_turn().await {
             return Err(CodexErr::InvalidRequest("thread has an active turn".into()));
         }
         if matches!(
@@ -2044,7 +2054,7 @@ impl CodexThread {
         if self.session.host_turn_admission().is_some() {
             return Ok(());
         }
-        if self.session.active_turn.lock().await.is_some() {
+        if self.session.turn_coordinator.has_turn().await {
             return Ok(());
         }
         let config = self.session.get_config().await;
