@@ -27,6 +27,7 @@ pub(crate) trait EventProcessor {
         workspace_roots: &[PathUri],
     );
 
+    #[allow(dead_code)]
     fn print_thread_started(&mut self, thread_id: &str);
 
     /// Handle a single typed app-server notification emitted by the agent.

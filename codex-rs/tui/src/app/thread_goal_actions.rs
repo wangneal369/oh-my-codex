@@ -464,50 +464,6 @@ mod tests {
 
     use super::*;
 
-    #[tokio::test]
-    async fn thread_goal_pause_after_replacement_suggests_retry() {
-        use crate::app::tests::make_test_app_with_channels;
-        use crate::app::tests::next_history_message;
-        use codex_app_server_client::AppServerClient;
-        use codex_app_server_client::CloudClient;
-        use codex_app_server_client::CloudOperation;
-        use codex_app_server_protocol::JSONRPCErrorError;
-
-        let (mut app, mut events, _ops) = make_test_app_with_channels().await;
-        let replacement = test_goal(ThreadGoalStatus::Active);
-        let thread_id = ThreadId::from_string(&replacement.thread_id).unwrap();
-        app.activate_thread_channel(thread_id).await;
-        let (client, mut commands, _events) = CloudClient::channel(/*capacity*/ 1);
-        let mut server = AppServerSession::new(
-            crate::backend_id::BackendId::new(),
-            AppServerClient::Cloud(client),
-            crate::ThreadParamsMode::Remote,
-        );
-        let replies = tokio::spawn(async move {
-            let error = JSONRPCErrorError {
-                code: -32600,
-                message: format!("cannot update goal for thread {thread_id}: no goal exists"),
-                data: None,
-            };
-            let current = serde_json::json!({ "goal": replacement });
-            for (method, reply) in [
-                ("thread/goal/set", Err(error)),
-                ("thread/goal/get", Ok(current)),
-            ] {
-                let command = commands.recv().await.unwrap();
-                let CloudOperation::Request(request) = command.operation else {
-                    panic!("expected {method}");
-                };
-                assert_eq!(request.method_name(), method);
-                command.response.send(Ok(reply)).unwrap();
-            }
-        });
-        app.set_thread_goal_status(&mut server, thread_id, ThreadGoalStatus::Paused)
-            .await;
-        drop(server);
-        replies.await.unwrap();
-        insta::assert_snapshot!(next_history_message(&mut events), @"■ Couldn't update the goal. Use `/goal edit` to check the current objective before retrying.");
-    }
 
     #[test]
     fn thread_goal_error_message_explains_temporary_session() {

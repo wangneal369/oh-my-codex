@@ -2,13 +2,8 @@
 
 use anyhow::Context;
 use codex_app_server::in_process::EmbeddedNetworkPolicy;
-use codex_cloud_config::managed_config_bundle_loader;
-use codex_cloud_config::managed_config_bundle_loader_for_auth;
-use codex_config::CloudConfigBundleLoader;
 use codex_config::ConfigLayerSource;
-use codex_config::LoaderOverrides;
 use codex_core::config::ConfigBuilder;
-use codex_core::config::ConfigLoadOptions;
 use codex_core::config::bootstrap_auth_config;
 use codex_core::config::find_codex_home;
 use codex_core::config::load_config_toml_with_layer_stack;
@@ -247,64 +242,29 @@ pub(super) async fn load_exec_server_config(
     let cli_kv_overrides = root_config_overrides
         .parse_overrides()
         .map_err(anyhow::Error::msg)?;
-    let bootstrap_cli_overrides = cli_kv_overrides.clone();
-    let mut builder = ConfigBuilder::default()
+    let builder = ConfigBuilder::default()
         .cli_overrides(cli_kv_overrides)
         .strict_config(strict_config);
-    if enable_cloud_config {
+    if enable_cloud_config && let Some(auth) = stdin_auth {
         let codex_home = find_codex_home()?;
-        let loader_overrides = LoaderOverrides::default();
-        let network_policy = EmbeddedNetworkPolicy::load(&loader_overrides).await;
         let bootstrap_cwd = AbsolutePathBuf::current_dir()?;
         let bootstrap_config = load_config_toml_with_layer_stack(
             &codex_home,
             Some(&bootstrap_cwd),
-            bootstrap_cli_overrides,
-            ConfigLoadOptions {
-                loader_overrides,
+            Vec::new(),
+            codex_core::config::ConfigLoadOptions {
                 strict_config,
-                cloud_config_bundle: Default::default(),
+                ..Default::default()
             },
         )
         .await?;
-        let bootstrap_auth_config = network_policy
-            .bind_bootstrap_auth(bootstrap_auth_config(&codex_home, &bootstrap_config)?);
-        let requirements = bootstrap_config.config_layer_stack.requirements_toml();
-        let cloud_config_bundle = if let Some(auth) = stdin_auth {
-            anyhow::ensure!(
-                bootstrap_auth_config.allows_auth(auth),
-                "ChatGPT authentication is not permitted for this account"
-            );
-            managed_config_bundle_loader_for_auth(bootstrap_auth_config, auth, requirements).await?
-        } else {
-            let auth_manager = AuthManager::shared_from_auth_config_with_auth_modes(
-                bootstrap_auth_config.clone(),
-                /*enable_codex_api_key_env*/ true,
-                REMOTE_AUTH_MODES.to_vec(),
-            )
-            .await?;
-            managed_config_bundle_loader(
-                auth_manager,
-                bootstrap_auth_config.chatgpt_base_url,
-                bootstrap_auth_config.codex_home,
-                bootstrap_auth_config
-                    .auth_route_config
-                    .bootstrap_http_client_factory()
-                    .clone(),
-                requirements,
-                /*previous*/ None,
-            )
-            .await
-        };
-        // Registration and plugin reconciliation must use the same managed settings.
-        builder = builder.cloud_config_bundle(CloudConfigBundleLoader::from_snapshot(
-            cloud_config_bundle.get_snapshot().await,
-        ));
+        let bootstrap_auth_config = bootstrap_auth_config(&codex_home, &bootstrap_config)?;
+        anyhow::ensure!(
+            bootstrap_auth_config.allows_auth(auth),
+            "ChatGPT authentication is not permitted for this account"
+        );
     }
     let mut config = builder.clone().build().await?;
-    if stdin_auth.is_some() {
-        config.config_layer_stack.ensure_config_server_applied()?;
-    }
     EmbeddedNetworkPolicy::default().activate(&mut config);
     Ok((config, builder))
 }

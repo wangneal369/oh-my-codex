@@ -2,7 +2,6 @@
 use super::App;
 use super::agents_overview_discovery::is_overview_root;
 use super::agents_overview_discovery::matches_query;
-use codex_app_server_client::AppServerRequestHandle;
 use codex_app_server_protocol::ThreadStatus;
 use codex_protocol::ThreadId;
 use std::sync::PoisonError;
@@ -30,7 +29,7 @@ impl App {
                 && owner == Some(self.selected_backend_id())
                 && owner
                     .and_then(|owner| self.backend_registry.request_handle(owner))
-                    .is_some_and(|handle| !matches!(handle, AppServerRequestHandle::Cloud(_)));
+                    .is_some();
             self.threads
                 .overview
                 .threads

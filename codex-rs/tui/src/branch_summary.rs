@@ -610,32 +610,6 @@ mod tests {
         assert!(!runner.saw(&["git", "rev-parse", "HEAD"]));
     }
 
-    #[tokio::test(start_paused = true)]
-    async fn stalled_policy_read_skips_gh_and_commit_fallback() {
-        use crate::workspace_command::AppServerWorkspaceCommandRunner;
-        use codex_app_server_client::AppServerClient;
-        use codex_app_server_client::CloudClient;
-        use codex_app_server_client::CloudOperation;
-        use codex_app_server_protocol::ClientRequest;
-
-        let (client, mut commands, _events) = CloudClient::channel(/*capacity*/ 2);
-        let runner =
-            AppServerWorkspaceCommandRunner::new(AppServerClient::Cloud(client).request_handle());
-        let lookup = PullRequestLookup::Profile("work".into());
-        // Leave the policy request unanswered and let Tokio advance to its deadline.
-        assert_eq!(
-            open_pull_request(&runner, Path::new("/repo"), &lookup).await,
-            None
-        );
-        let CloudOperation::Request(request) = commands.try_recv().unwrap().operation else {
-            panic!("expected a policy read");
-        };
-        assert!(matches!(
-            *request,
-            ClientRequest::ConfigRequirementsRead { .. }
-        ));
-        assert!(commands.is_empty());
-    }
 
     #[tokio::test]
     async fn open_pull_request_falls_back_to_parent_repo_commit_lookup() {

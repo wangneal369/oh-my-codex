@@ -1527,57 +1527,6 @@ async fn live_center_fixed_shortcuts_yield_to_configured_actions() {
     }
 }
 
-#[tokio::test]
-async fn live_center_hints_follow_configured_bindings() {
-    let mut app = make_test_app_with_chat().await;
-    let config: TuiKeymap = toml::from_str(
-        r#"
-[global]
-open_external_editor = 'ctrl-g'
-focus_pane_right = 'g'
-[list]
-move_up = 'k'
-move_down = 'j'
-page_up = []
-jump_bottom = 'f8'
-[agents]
-archive = []
-rename = 'z r'
-toggle_pin = 'z p'
-"#,
-    )
-    .unwrap();
-    app.keymap = RuntimeKeymap::for_session(&config, /*workspace*/ true).unwrap();
-    let owner = app.selected_backend_id();
-    let (server, _commands, _events) = overview_session_stub(owner, ThreadParamsMode::Embedded);
-    app.backend_registry.connect(&server);
-    app.agents_overview.pins_by_backend = [(owner, OverviewPins::shared(Vec::new()))].into();
-    let view = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
-    insta::assert_snapshot!(
-        "live_center_custom_footer",
-        screen(&view, /*width*/ 100, /*height*/ 12)
-    );
-    let thread_id = ThreadId::from_u128(/*value*/ 42);
-    app.backend_registry.observe(owner, thread_id);
-    let mut view = app.agents_overview_view(
-        vec![overview_thread(
-            thread_id,
-            /*parent_thread_id*/ None,
-            "Task",
-            ThreadStatus::Idle,
-        )],
-        Some(thread_id),
-    );
-    view.handle_key_event(KeyCode::Char('?').into());
-    insta::assert_snapshot!(
-        "live_center_custom_help",
-        screen(&view, /*width*/ 100, /*height*/ 24)
-    );
-    view.rows[0].pin_target = Some(PinTarget::Device);
-    let help = screen(&view, /*width*/ 100, /*height*/ 24);
-    let pin = help.lines().find(|line| line.contains("Pin/unpin"));
-    insta::assert_snapshot!(pin.unwrap().trim(), @"⌃c     Quit              z p        Pin/unpin on this device");
-}
 
 #[tokio::test]
 async fn live_center_search_row_appears_only_while_editing() {

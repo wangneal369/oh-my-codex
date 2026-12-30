@@ -63,7 +63,7 @@ pub(super) struct PreparedFreshSession {
     pub(super) local_settings: crate::local_settings::LocalSettings,
     pub(super) saved_cloud_environment: Option<(
         crate::backend_id::BackendId,
-        codex_app_server_client::SavedEnvironment,
+        crate::app::backend_preferences::SavedEnvironment,
     )>,
 }
 
@@ -1359,14 +1359,9 @@ impl App {
                 }
                 self.enqueue_primary_thread_session(started.session, started.turns)
                     .await?;
-                if let Some(error) = startup_losses.remove(&(app_server.backend_id(), thread_id)) {
+                if let Some(_error) = startup_losses.remove(&(app_server.backend_id(), thread_id)) {
                     self.chat_widget
                         .dispatch_initial_user_message(/*queue*/ true);
-                    self.handle_app_server_event(
-                        app_server,
-                        codex_app_server_client::AppServerEvent::ThreadStreamDisconnected(error),
-                    )
-                    .await;
                 }
                 self.apply_backend_banner_fallback(app_server).await;
                 if let Some(model) = self.harness_overrides.model.as_deref()
@@ -1387,17 +1382,7 @@ impl App {
                 if let Some(notice) = self.pending_server_version_notice.take() {
                     self.chat_widget.add_server_version_warning(notice);
                 }
-                if matches!(
-                    app_server.request_handle(),
-                    AppServerRequestHandle::Cloud(_)
-                ) {
-                    // The loss may already be queued while the worker retires its attachment.
-                    self.drain_ready_cloud_events(app_server).await;
-                    if self.chat_widget.thread_stream_disconnected {
-                        self.chat_widget
-                            .dispatch_initial_user_message(/*queue*/ true);
-                    }
-                }
+                let _ = app_server;
                 if !recovery_was_pending {
                     self.chat_widget.finish_rate_limit_recovery();
                 }

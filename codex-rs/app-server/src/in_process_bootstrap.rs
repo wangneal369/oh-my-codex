@@ -73,7 +73,7 @@ impl EmbeddedNetworkPolicy {
         config.application_network_policy = self.effective.policy();
     }
 
-    /// Limits cloud discovery and each authentication request to their exact local-policy endpoints.
+    /// Limits bootstrap authentication requests to the local network policy.
     pub fn bind_bootstrap_auth(
         &self,
         mut auth: codex_login::AuthConfig,
@@ -83,22 +83,10 @@ impl EmbeddedNetworkPolicy {
             .http_client_factory()
             .clone()
             .with_network_policy(self.local.policy());
-        let endpoint = codex_backend_client::Client::new(
-            auth.chatgpt_base_url
-                .as_deref()
-                .unwrap_or("https://chatgpt.com/backend-api/"),
-            factory.clone(),
-        )
-        .config_bundle_url();
-        auth.auth_route_config = codex_login::AuthRouteConfig::from_http_client_factory(
-            factory.clone().with_network_policy(
-                self.local
-                    .policy()
-                    .restrict_to_endpoints(endpoint.parse().into_iter().collect()),
-            ),
-        )
-        .with_local_bootstrap_factory(factory)
-        .with_application_network_policy(self.effective.policy());
+        auth.auth_route_config =
+            codex_login::AuthRouteConfig::from_http_client_factory(factory.clone())
+                .with_local_bootstrap_factory(factory)
+                .with_application_network_policy(self.effective.policy());
         auth
     }
 }
@@ -179,7 +167,3 @@ pub(super) async fn configure(
     );
     Ok(auth_manager)
 }
-
-#[cfg(test)]
-#[path = "in_process_bootstrap_tests.rs"]
-mod tests;

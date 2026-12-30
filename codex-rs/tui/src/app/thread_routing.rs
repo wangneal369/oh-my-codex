@@ -870,13 +870,6 @@ impl App {
                         return Ok(true);
                     }
                     store.pending_interrupt_turn_id = Some(turn_id.clone());
-                    if matches!(
-                        app_server.request_handle(),
-                        AppServerRequestHandle::Cloud(_)
-                    ) && self.chat_widget.thread_id() == Some(thread_id)
-                    {
-                        self.chat_widget.record_cloud_interrupt(&turn_id);
-                    }
                 }
                 let request_handle = app_server.request_handle();
                 let request_ids = [app_server.next_request_id(), app_server.next_request_id()];
@@ -916,12 +909,6 @@ impl App {
                                 });
                                 {
                                     let mut store = thread_event_store.lock().await;
-                                    if matches!(request_handle, AppServerRequestHandle::Cloud(_))
-                                        && store.pending_interrupt_turn_id.as_ref()
-                                            == Some(&turn_id)
-                                    {
-                                        store.pending_interrupt_turn_id = None;
-                                    }
                                     store.push_buffered_event(
                                         ThreadBufferedEvent::InterruptFailure(Arc::clone(&failure)),
                                     );
@@ -1002,24 +989,16 @@ impl App {
                         let thread = server
                             .thread_read(thread_id, /*include_turns*/ false)
                             .await?;
-                        let handle = server.request_handle();
-                        let backend = match &handle {
-                            AppServerRequestHandle::Cloud(cloud) => {
-                                crate::realtime_call::CallBackend::Cloud(cloud)
-                            }
-                            AppServerRequestHandle::InProcess(_) => {
-                                let live_call = crate::realtime_call::LiveCall::for_thread(
-                                    &config,
-                                    &server,
-                                    &thread,
-                                    || false,
-                                );
-                                live_call.map_or(
-                                    crate::realtime_call::CallBackend::Local,
-                                    crate::realtime_call::CallBackend::LocalLive,
-                                )
-                            }
-                        };
+                        let live_call = crate::realtime_call::LiveCall::for_thread(
+                            &config,
+                            &server,
+                            &thread,
+                            || false,
+                        );
+                        let backend = live_call.map_or(
+                            crate::realtime_call::CallBackend::Local,
+                            crate::realtime_call::CallBackend::LocalLive,
+                        );
                         call_client.create(&config, backend, &thread, offer).await
                     };
                     if let Ok(result) = futures::future::Abortable::new(create, registration).await

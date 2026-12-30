@@ -108,7 +108,7 @@ pub(super) struct OverviewThreads {
     pub(super) unused_startup_thread: Option<(BackendId, ThreadId)>,
     /// A host switch carries this choice with the draft, but only its original backend can use it.
     pub(super) draft_cloud_environments:
-        HashMap<ThreadId, (BackendId, codex_app_server_client::SavedEnvironment)>,
+        HashMap<ThreadId, (BackendId, crate::app::backend_preferences::SavedEnvironment)>,
     pub(super) dispatched_requests: HashMap<ThreadId, Vec<BufferedServerRequest>>,
 }
 

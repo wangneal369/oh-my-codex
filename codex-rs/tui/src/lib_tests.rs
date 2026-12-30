@@ -37,80 +37,7 @@ async fn build_config(temp_dir: &TempDir) -> std::io::Result<Config> {
         .await
 }
 
-#[tokio::test]
-async fn cloud_startup_by_id_selects_the_unattached_thread() -> color_eyre::Result<()> {
-    let home = TempDir::new()?;
-    let config = build_config(&home).await?;
-    let (client, commands, _events) =
-        codex_app_server_client::CloudClient::channel(/*capacity*/ 1);
-    // An unattached Cloud client cannot serve metadata for this ID.
-    drop(commands);
-    let backend = backend_id::BackendId::new();
-    let mut server = AppServerSession::new(
-        backend,
-        AppServerClient::Cloud(client),
-        ThreadParamsMode::Cloud,
-    );
-    let id = ThreadId::new();
-    use resume_picker::SessionPickerAction;
-    let key = id.to_string();
-    let fork = lookup_startup_session_target(SessionPickerAction::Fork, &mut server, &config, &key)
-        .await?
-        .expect("thread/fork resolves the target");
-    assert_eq!((fork.backend_id, fork.thread_id), (backend, id));
-    let target =
-        lookup_startup_session_target(SessionPickerAction::Resume, &mut server, &config, &key)
-            .await?
-            .expect("thread/resume resolves the target");
-    assert_eq!(
-        (
-            target.backend_id,
-            target.thread_id,
-            target.path,
-            target.cwd,
-            target.history_mode
-        ),
-        (backend, id, None, None, None),
-    );
-    Ok(())
-}
 
-#[tokio::test]
-async fn startup_account_errors_preserve_typed_diagnostics() -> color_eyre::Result<()> {
-    let home = TempDir::new()?;
-    let config = build_config(&home).await?;
-    let (client, mut commands, _events) =
-        codex_app_server_client::CloudClient::channel(/*capacity*/ 1);
-    let mut server = AppServerSession::new(
-        backend_id::BackendId::new(),
-        AppServerClient::Cloud(client),
-        ThreadParamsMode::Cloud,
-    );
-    let mut messages = Vec::new();
-    for reply in [
-        Ok(Err(codex_app_server_protocol::JSONRPCErrorError {
-            code: -32603,
-            message: "workspace routing discovery timed out".into(),
-            data: None,
-        })),
-        Err(std::io::Error::other("connection closed")),
-        Ok(Ok(serde_json::json!({}))),
-    ] {
-        let (result, ()) = tokio::join!(get_login_status(&mut server, &config), async {
-            let command = commands.recv().await.expect("account/read request");
-            command.response.send(reply).unwrap();
-        });
-        let error = result.unwrap_err();
-        assert!(error.is::<TypedRequestError>());
-        messages.push(error.to_string());
-    }
-    insta::assert_snapshot!(messages.join("\n"), @"
-        account/read failed: workspace routing discovery timed out (code -32603)
-        account/read transport error: connection closed
-        account/read response decode error: missing field `requiresOpenaiAuth`
-    ");
-    Ok(())
-}
 
 #[tokio::test]
 async fn server_account_requirement_controls_login_screen() -> color_eyre::Result<()> {
@@ -775,18 +702,6 @@ fn session_target_display_label_falls_back_to_thread_id() {
     assert_eq!(target.display_label(), format!("thread {thread_id}"));
 }
 
-#[test]
-fn explicit_cloud_launch_selects_cloud_target() -> color_eyre::Result<()> {
-    let target = app_server_target_for_launch(/*cloud*/ true, /*workload_identity_selected*/ false)?;
-    assert_eq!(target, AppServerTarget::Cloud);
-    let embedded =
-        app_server_target_for_launch(/*cloud*/ false, /*workload_identity_selected*/ false)?;
-    assert_eq!(embedded, AppServerTarget::Embedded);
-    let workload =
-        app_server_target_for_launch(/*cloud*/ true, /*workload_identity_selected*/ true)?;
-    assert_eq!(workload, AppServerTarget::Embedded);
-    Ok(())
-}
 
 #[tokio::test]
 async fn latest_session_lookup_params_keep_local_filters_for_embedded_sessions()

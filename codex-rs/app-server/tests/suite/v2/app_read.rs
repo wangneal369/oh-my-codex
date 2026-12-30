@@ -26,7 +26,6 @@ use codex_app_server_protocol::LoginAccountResponse;
 use codex_app_server_protocol::RequestId;
 use codex_app_server_protocol::ThreadStartParams;
 use codex_app_server_protocol::ThreadStartResponse;
-use codex_chatgpt::connectors;
 use codex_config::LoaderOverrides;
 use codex_config::types::AuthCredentialsStoreMode;
 use codex_core::config::ConfigBuilder;
@@ -90,79 +89,6 @@ fn app_read_deserializes_legacy_tool_summaries() -> Result<()> {
             "missingAppIds": [],
         })
     );
-    Ok(())
-}
-
-#[tokio::test]
-async fn connector_requests_preserve_account_policy() -> Result<()> {
-    let state = BatchServerState::new(json!({ "apps": [] }), "chatgpt-token", "codex");
-    let (server_url, server_handle) = start_batch_server(state.clone()).await?;
-    let home = TempDir::new()?;
-    write_apps_config(home.path(), &server_url, /*apps_mcp_product_sku*/ None)?;
-    write_auth(home.path())?;
-    let mut config = ConfigBuilder::default()
-        .codex_home(home.path().to_path_buf())
-        .fallback_cwd(Some(home.path().to_path_buf()))
-        .loader_overrides(LoaderOverrides::without_managed_config_for_tests())
-        .build()
-        .await?;
-    let controller = NetworkPolicyController::default();
-    let policy = controller.policy();
-    controller.publish(policy.revision(), DestinationPolicy::Unrestricted);
-    config.application_network_policy = policy.clone();
-    let manager =
-        AuthManager::shared_from_config(&config, /*enable_codex_api_key_env*/ false).await?;
-    let (auth, factory) = manager.auth_with_http_client_factory().await.unwrap();
-    config.application_network_policy = factory.network_policy().clone();
-    let app_ids = vec!["alpha".to_string()];
-    connectors::read_connector_metadata(
-        &config, &auth, /*runtime*/ None, &app_ids, /*include_tools*/ false,
-    )
-    .await?;
-    assert_eq!(state.requests().len(), 1);
-
-    policy.invalidate();
-    controller.publish(policy.revision(), DestinationPolicy::Unrestricted);
-    let error = timeout(
-        DEFAULT_TIMEOUT,
-        connectors::read_connector_metadata(
-            &config, &auth, /*runtime*/ None, &app_ids, /*include_tools*/ false,
-        ),
-    )
-    .await?
-    .err()
-    .expect("old credentials must retain their revoked policy");
-    assert!(matches!(
-        error.downcast_ref::<HttpError>(),
-        Some(HttpError::Policy(NetworkPolicyDenied::Revoked))
-    ));
-    assert_eq!(state.requests().len(), 1);
-
-    controller.publish(
-        policy.revision(),
-        DestinationPolicy::Restricted {
-            allowed_hosts: Default::default(),
-        },
-    );
-    let (auth, factory) = manager.auth_with_http_client_factory().await.unwrap();
-    config.application_network_policy = factory.network_policy().clone();
-    let error = timeout(
-        DEFAULT_TIMEOUT,
-        connectors::list_all_connectors_with_options(
-            &config,
-            Some(&auth),
-            /*runtime*/ None,
-            /*force_refetch*/ true,
-            &[],
-        ),
-    )
-    .await?
-    .unwrap_err();
-    assert!(matches!(
-        error.downcast_ref::<HttpError>(),
-        Some(HttpError::Policy(NetworkPolicyDenied::Destination))
-    ));
-    server_handle.abort();
     Ok(())
 }
 

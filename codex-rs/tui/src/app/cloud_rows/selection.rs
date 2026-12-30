@@ -16,8 +16,8 @@ impl Drop for Admission {
     }
 }
 
-pub(super) fn start(handle: CloudRequestHandle, id: ThreadId) -> (Admission, Reply) {
-    let request = async move { handle.select_visible_thread(id.to_string()).await };
+pub(super) fn start(_handle: (), _id: ThreadId) -> (Admission, Reply) {
+    let request = async move { Ok(false) };
     let admission = Admission(Arc::new(std::sync::Mutex::new(Some(Box::pin(request)))));
     let reply = Arc::clone(&admission.0);
     // One poll of the local command and reply channels. Never hold the lock across a wait.
@@ -76,7 +76,7 @@ impl App {
         tui: &mut tui::Tui,
         backends: &mut BackendSessions,
         focus: &CloudTaskFocus,
-        verify: impl AsyncFnOnce(&CloudRequestHandle) -> bool,
+        verify: impl AsyncFnOnce(&()) -> bool,
     ) -> Result<(), AppRunControl> {
         let target = &focus.target;
         let key = target.backend_id.thread(target.thread_id);
@@ -103,7 +103,7 @@ impl App {
         tui: &mut tui::Tui,
         backends: &mut BackendSessions,
         target: &SessionTarget,
-        verify: impl AsyncFnOnce(&CloudRequestHandle) -> bool,
+        verify: impl AsyncFnOnce(&()) -> bool,
     ) -> Result<(), AppRunControl> {
         let (owner, id) = (target.backend_id, target.thread_id);
         let key = owner.thread(id);
@@ -286,7 +286,7 @@ impl App {
         tui: &mut tui::Tui,
         backends: &mut BackendSessions,
         key: ThreadKey,
-        verify: impl AsyncFn(&CloudRequestHandle) -> bool,
+        verify: impl AsyncFn(&()) -> bool,
     ) {
         let id = key.thread_id;
         let mut view = ThreadOpenState::read_only(crate::chatwidget::ReadOnlyThread::Archived);

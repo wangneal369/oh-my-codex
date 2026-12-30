@@ -6,9 +6,8 @@ use codex_app_server_protocol::ThreadListCwdFilter;
 // Match desktop's hosted app-server discovery allowlist.
 pub(crate) const CLOUD_ORIGINATORS: [&str; 2] = ["codex_cloud", "codex_work_cca"];
 
-pub(crate) fn discovery_originators(handle: &AppServerRequestHandle) -> Option<Vec<String>> {
-    matches!(handle, AppServerRequestHandle::Cloud(_))
-        .then(|| CLOUD_ORIGINATORS.map(str::to_owned).into())
+pub(crate) fn discovery_originators(_handle: &AppServerRequestHandle) -> Option<Vec<String>> {
+    None
 }
 
 impl AppServerSession {

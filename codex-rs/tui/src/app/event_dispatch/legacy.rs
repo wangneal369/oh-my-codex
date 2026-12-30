@@ -816,36 +816,7 @@ impl App {
                     self.render_chat_widget_frame(tui, screen_size)?;
                 }
                 self.submission_widget(voice_thread).prepare_local_op_submission(&op);
-                let result = if is_user_turn
-                    && let Some(thread_id) = self.active_thread_id()
-                    && let AppServerRequestHandle::Cloud(handle) = app_server.request_handle()
-                {
-                    let keys = self.keymap.chat.interrupt_turn.clone();
-                    let submit_keys = self.keymap.composer.submit.clone();
-                    let queue_keys = self.keymap.composer.queue.clone();
-                    let thread = thread_id.to_string();
-                    let cancel = async {
-                        handle.wait_for_skill_download(&thread).await;
-                        tui.input_stream().wait_for_cancel(
-                            |key| keys.is_pressed(key) && handle.cancel_skill_download(&thread),
-                            |key| submit_keys.is_pressed(key) || queue_keys.is_pressed(key),
-                        ).await;
-                    };
-                    let mut submit = Box::pin(self.submit_active_thread_op(app_server, op));
-                    tokio::select! {
-                        result = &mut submit => result,
-                        () = cancel => {
-                            // Let the normal rejection handler restore the unsent draft first.
-                            let result = submit.await;
-                            if self.active_turn_id_for_thread(thread_id).await.is_some() {
-                                Box::pin(self.submit_active_thread_op(app_server, AppCommand::Interrupt)).await?;
-                            }
-                            result
-                        }
-                    }
-                } else {
-                    Box::pin(self.submit_active_thread_op(app_server, op)).await
-                };
+                let result = Box::pin(self.submit_active_thread_op(app_server, op)).await;
                 if let Err(err) = result {
                     let chat_widget = self.submission_widget(voice_thread);
                     if let Some(delivery_id) = realtime_speech_delivery_id {
@@ -1381,12 +1352,7 @@ impl App {
             }
             AppEvent::ModelsLoaded { request_id, result }
             | AppEvent::ApiKeyCompatModelsLoaded { request_id, result } => {
-                let result = match app_server.request_handle() {
-                    AppServerRequestHandle::Cloud(handle) if !handle.model_catalog_is_current() => {
-                        Err("Cloud model catalog account changed.".into())
-                    }
-                    _ => result,
-                };
+                let result = result;
                 self.chat_widget.on_models_loaded(request_id, result);
                 if !self.chat_widget.daybreak_refresh_pending
                     && let Some((fork_id, prompt)) = self.chat_widget.pending_safety_rewrite.take()
@@ -1971,9 +1937,7 @@ impl App {
                     .await;
             }
             AppEvent::RunAgentsOverviewAction { thread_id, action } => {
-                self.run_agents_overview_action_with_login(tui, app_server, thread_id, action, async |cloud| {
-                    cloud.preview_login_is_current().await
-                }).await?;
+                self.run_agents_overview_action_with_login(tui, app_server, thread_id, action, async |_| false).await?;
             }
             AppEvent::StopAgentsOverviewThread { thread_id } => {
                 self.stop_agents_overview_thread(app_server, thread_id)

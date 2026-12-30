@@ -412,27 +412,7 @@ impl App {
         });
     }
 
-    pub(super) fn refresh_cloud_account_skills(&mut self, app_server: &AppServerSession) {
-        let backend = app_server.backend_id();
-        let Some(request_id) = self.backend_registry.begin_skill_lookup(backend) else {
-            return;
-        };
-        let request_handle = app_server.request_handle();
-        let app_event_tx = self.backend_completion_sender(backend);
-        tokio::spawn(async move {
-            // Bound credential reads as well as HTTP so later editors can retry.
-            let timeout = std::time::Duration::from_secs(/*secs*/ 60);
-            let result = tokio::time::timeout(timeout, request_handle.cloud_account_skills())
-                .await
-                .map_err(|_| "Cloud skill discovery timed out".to_string())
-                .and_then(|result| result.map_err(|error| error.to_string()));
-            app_event_tx.send(AppEvent::CloudAccountSkillsLoaded {
-                backend,
-                request_id,
-                result,
-            });
-        });
-    }
+    pub(super) fn refresh_cloud_account_skills(&mut self, _app_server: &AppServerSession) {}
 
     pub(super) fn fetch_connectors_list(
         &mut self,

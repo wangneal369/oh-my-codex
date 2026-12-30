@@ -76,8 +76,6 @@ use crate::text_formatting::proper_join;
 use crate::token_usage::TokenUsage;
 use crate::token_usage::TokenUsageInfo;
 use crate::version::CODEX_CLI_VERSION;
-use codex_app_server_client::CloudRecoverySignInChanged;
-use codex_app_server_client::TypedRequestError;
 use codex_app_server_protocol::AddCreditsNudgeCreditType;
 use codex_app_server_protocol::AddCreditsNudgeEmailStatus;
 use codex_app_server_protocol::AppSummary;
@@ -2143,12 +2141,8 @@ impl ChatWidget {
         self.app_event_tx.send(AppEvent::RefreshPluginMentions);
     }
 
-    pub(crate) fn cloud_sign_in_changed(error: &color_eyre::Report) -> bool {
-        matches!(
-            error.downcast_ref::<TypedRequestError>(),
-            Some(TypedRequestError::Transport { source, .. })
-                if matches!(source.get_ref(), Some(cause) if cause.is::<CloudRecoverySignInChanged>())
-        )
+    pub(crate) fn cloud_sign_in_changed(_error: &color_eyre::Report) -> bool {
+        false
     }
 
     pub(crate) fn on_plugin_mentions_loaded(

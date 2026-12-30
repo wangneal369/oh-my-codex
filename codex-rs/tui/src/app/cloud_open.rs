@@ -175,11 +175,7 @@ impl App {
         let Some(opening) = self.agents_overview.cloud_open.as_mut() else {
             return Ok(());
         };
-        let snapshot = self
-            .backend_registry
-            .request_handle(opening.target.backend_id)
-            .filter(|handle| matches!(handle, codex_app_server_client::AppServerRequestHandle::Cloud(handle) if handle.model_catalog_is_current()))
-            .and_then(|_| opening.preview.as_ref()?.snapshot());
+        let snapshot: Option<Arc<Vec<ThreadItem>>> = None;
         if opening.phase == Phase::Canceled {
             return Err(Canceled.into());
         }

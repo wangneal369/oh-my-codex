@@ -118,10 +118,6 @@ impl App {
             }
             self.observe_parked_root_event(event.backend_id, &event.event)
                 .await;
-            if let AppServerEvent::CloudInventoryChanged(lifecycle) = &event.event {
-                self.invalidate_cloud_inventory(app_server, lifecycle.as_deref());
-                return;
-            }
             let notification = match &event.event {
                 AppServerEvent::ServerNotification(notification) => Some(notification.as_ref()),
                 _ => None,

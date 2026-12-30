@@ -22,9 +22,6 @@ use crate::bottom_pane::SelectionViewParams;
 use crate::render::renderable::Renderable;
 use crate::tui;
 use crate::wrapping::word_wrap_lines;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_client::CloudRecoverySignInChanged;
-use codex_app_server_client::CloudRequestHandle;
 use codex_app_server_client::TypedRequestError;
 use codex_app_server_protocol::ClientRequest;
 use codex_app_server_protocol::RequestId;
@@ -165,7 +162,7 @@ impl App {
         thread_id: ThreadId,
         pinned: bool,
         target: PinTarget,
-        verify: impl FnOnce(CloudRequestHandle) -> F + Send + 'static,
+        _verify: impl FnOnce(()) -> F + Send + 'static,
     ) {
         if self.agents_overview.pending_pin_change.is_some() {
             return;
@@ -204,11 +201,6 @@ impl App {
         let app_event_tx = self.backend_completion_sender(backend_id);
         tokio::spawn(async move {
             let result = async {
-                if let AppServerRequestHandle::Cloud(cloud) = &request_handle
-                    && !verify(cloud.clone()).await
-                {
-                    return Err(PinError::SignIn);
-                }
                 if target != PinTarget::Device {
                     let request = ClientRequest::ThreadSectionMove {
                         request_id: RequestId::String(request_id.to_string()),
@@ -273,7 +265,7 @@ impl App {
             Ok(target) => Some(target),
             Err(PinError::SignIn) => {
                 self.repaint_agents_overview();
-                return self.add_agents_overview_error(CloudRecoverySignInChanged.to_string());
+                return self.add_agents_overview_error("Cloud sign-in changed.".to_string());
             }
             Err(PinError::DeviceCleanup) => {
                 self.show_agents_overview_error(
@@ -431,7 +423,7 @@ impl App {
         app_server: &mut AppServerSession,
         thread_id: ThreadId,
         action: AgentsOverviewAction,
-        verify: impl FnOnce(CloudRequestHandle) -> F + Send + 'static,
+        _verify: impl FnOnce(()) -> F + Send + 'static,
     ) -> color_eyre::Result<()> {
         let key = app_server.backend_id().thread(thread_id);
         let overview = &self.threads.overview;
@@ -502,16 +494,6 @@ impl App {
                 voice_result?;
                 // Check in the queued job so a slow keyring never holds up another row.
                 let login_revoked = || revoked.as_ref().is_some_and(CancellationToken::is_cancelled);
-                if archive
-                    && let AppServerRequestHandle::Cloud(cloud) = app_server.request_handle()
-                {
-                    let current = tokio::time::timeout_at(verify_by, verify(cloud))
-                        .await
-                        .unwrap_or(false);
-                    if !current || login_revoked() {
-                        return Err(CloudRecoverySignInChanged.into());
-                    }
-                }
                 if let Some((owner, mut shutdown)) = voice {
                     let reset_voice = if removes_subtree {
                         owner != thread_id
@@ -530,7 +512,7 @@ impl App {
                         Self::stop_thread_voice(app_server.request_handle(), owner).await;
                     }
                     if login_revoked() {
-                        return Err(CloudRecoverySignInChanged.into());
+                        return Err(color_eyre::eyre::eyre!("Cloud sign-in changed."));
                     }
                 }
                 if removes_subtree
@@ -556,13 +538,6 @@ impl App {
                     }
                 };
                 // A rejected dispatch never touched the attachment.
-                if archive
-                    && let Err(err) = &result
-                    && let Some(TypedRequestError::Transport { source, .. }) = err.downcast_ref()
-                    && matches!(source.get_ref(), Some(e) if e.is::<CloudRecoverySignInChanged>())
-                {
-                    return Err(CloudRecoverySignInChanged.into());
-                }
                 attempted = true;
                 result
             }
@@ -602,9 +577,6 @@ impl App {
             self.queue_archive(key, targets, unchecked_primary, async move {
                 let (result, removal) = operation(&mut server).await;
                 let result = result.map_err(|mut err| {
-                    if err.is::<CloudRecoverySignInChanged>() {
-                        return ARCHIVE_SIGN_IN_ERROR.into();
-                    }
                     let Some(TypedRequestError::Server { source, .. }) = err.downcast_mut() else {
                         return "No valid response from the server.".into();
                     };

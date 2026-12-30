@@ -26,7 +26,6 @@ use crate::external_agent_config_migration::flow::ExternalAgentConfigMigrationFl
 use crate::pager_overlay::TranscriptHistoryState;
 use crate::session_resume::cwds_differ;
 use codex_app_server_client::AppServerEvent;
-use codex_app_server_client::CloudRecoverySignInChanged;
 use codex_app_server_protocol::ThreadGoalStatus;
 use codex_app_server_protocol::ThreadStatus;
 #[cfg(target_os = "windows")]
@@ -1364,7 +1363,9 @@ impl App {
                 });
                 view.keymap = self.keymap.list.clone();
                 if summary_view.is_some() {
-                    view.select_summary(summary_view);
+                    if let Some(summary_view) = summary_view {
+                        view.select_summary(summary_view);
+                    }
                 }
                 view.open(
                     app_server.request_handle(),
@@ -1949,9 +1950,7 @@ impl App {
                 self.rename_thread(app_server, thread_id, name, RenameOrigin::Overview { selection });
             }
             AppEvent::ToggleAgentsOverviewPin { thread_id, pinned, target } => {
-                self.toggle_agents_overview_pin(thread_id, pinned, target, async |cloud| {
-                    cloud.preview_login_is_current().await
-                });
+                self.toggle_agents_overview_pin(thread_id, pinned, target, async |_| false);
             }
             AppEvent::AgentsOverviewPinToggled {
                 backend_id,
@@ -2064,15 +2063,8 @@ impl App {
                 {
                     let snapshot = model_load && doc.model_loading() && app_server.backend_id() == backend_id;
                     if snapshot || doc.watch.as_ref().is_some_and(|watch| watch.request == request) {
-                        if doc.is_cloud_file()
-                            && let Err(error) = &result
-                            && error.is::<CloudRecoverySignInChanged>()
-                        {
-                            self.cloud_account_access_lost(backend_id);
-                        } else {
-                            doc.path_actions.set_local_file(local_file.map(|file| file.for_preview(&result)));
-                            doc.loaded(result);
-                        }
+                        doc.path_actions.set_local_file(local_file.map(|file| file.for_preview(&result)));
+                        doc.loaded(result);
                         tui.frame_requester().schedule_frame();
                     }
                 }

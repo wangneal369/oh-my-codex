@@ -38,6 +38,7 @@ pub(crate) struct TurnPermit(TurnAdmission);
 pub(crate) struct TurnAdmissionPause(TurnAdmission);
 
 impl TurnAdmission {
+    #[allow(dead_code)]
     pub(crate) async fn pause(&self) -> Result<TurnAdmissionPause, JSONRPCErrorError> {
         let mut active = self.subscribe_active();
         {

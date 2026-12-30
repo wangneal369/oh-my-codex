@@ -22,7 +22,7 @@ pub(super) enum NewBackendSession {
     CarryDraft,
     ChangeCloudEnvironment {
         source: crate::backend_id::ThreadKey,
-        environment: Option<codex_app_server_client::SavedEnvironment>,
+        environment: Option<crate::app::backend_preferences::SavedEnvironment>,
     },
 }
 
@@ -104,19 +104,7 @@ impl App {
         }
         self.threads.overview.clear_unused_startup(thread_id);
         let server = backends.session_at_mut(backends.registered_slot(owner));
-        let release = if matches!(server.request_handle(), AppServerRequestHandle::Cloud(_)) {
-            self.cancel_cloud_inventory_refresh(server).await;
-            match self.unsubscribe_idle_thread(server, thread_id).await {
-                Ok(true) => return self.discard_blank_session(key).await,
-                Ok(false) => return,
-                Err(error) => {
-                    tracing::warn!(%thread_id, %error, "failed to unsubscribe blank thread");
-                    BlankRelease::RetryAfter(self.task_root)
-                }
-            }
-        } else {
-            BlankRelease::Unsubscribing(server.blank_unsubscribe(thread_id))
-        };
+        let release = BlankRelease::Unsubscribing(server.blank_unsubscribe(thread_id));
         self.threads
             .overview
             .pending_blank_releases
@@ -170,7 +158,7 @@ impl App {
         &self,
         settings: &crate::local_settings::LocalSettings,
         app_server: &AppServerSession,
-    ) -> Option<codex_app_server_client::SavedEnvironment> {
+    ) -> Option<crate::app::backend_preferences::SavedEnvironment> {
         self.backend_preference_context
             .cloud_environment(settings, &app_server.request_handle())
             .await
@@ -747,16 +735,7 @@ impl App {
             .backend_id()
             .thread(thread_id);
         let outgoing_session = backends.session_at_mut(backends.registered_slot(outgoing));
-        // Switching backends does not replace the outgoing worker's foreground attachment.
-        // Let its restored turn finish normally while its widget's probe is suspended.
-        if let Some(crate::chatwidget::PendingCloudStatus::CheckingIdle(_, probe)) =
-            &self.chat_widget.pending_cloud_status
-            && let Some(source) = self.current_displayed_thread_id()
-            && let AppServerRequestHandle::Cloud(handle) = outgoing_session.request_handle()
-        {
-            probe.abort();
-            let _ = handle.unsubscribe_if_idle(source.to_string()).await;
-        }
+        let _ = outgoing_session;
         self.detach_idle_threads_for_navigation(outgoing_session, key)
             .await;
         let destination = backends.session_at_mut(destination_slot);
@@ -830,20 +809,7 @@ impl App {
 
     pub(super) async fn cancel_cloud_inventory_refresh(&mut self, session: &AppServerSession) {
         let owner = session.backend_id();
-        if (self
-            .agents_overview
-            .active_refresh
-            .is_some_and(|(_, backend)| backend == owner)
-            || self
-                .agents_overview
-                .pending_refresh_backends
-                .contains(&owner))
-            && matches!(session.request_handle(), AppServerRequestHandle::Cloud(_))
-            && let Some(task) = self.cancel_agents_overview_refresh(owner)
-        {
-            // The native worker can release a held list once its caller is dropped.
-            let _ = task.await;
-        }
+        let _ = (owner, session);
     }
 
     pub(super) fn resume_backend_session<'a>(
@@ -862,16 +828,6 @@ impl App {
                     task.thread_id == target.thread_id && self.workspace_center_owns_input()
                 })
                 .map(|task| self.docked_selection(task.thread_id));
-            if self.overview_selected_index().is_some()
-                && matches!(
-                    self.backend_registry.request_handle(owner),
-                    Some(AppServerRequestHandle::Cloud(_))
-                )
-                && let Some(thread) = self.threads.overview.listed(target.thread_id)
-            {
-                let title = super::agents_overview_view::display_title(thread).to_owned();
-                self.begin_cloud_open(tui, target.clone(), title)?;
-            }
             let result = self
                 .resume_backend_session_inner(tui, backends, target)
                 .await;

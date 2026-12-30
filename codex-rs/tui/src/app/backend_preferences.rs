@@ -5,6 +5,14 @@ use super::*;
 
 /// Host inputs for the new-thread preference. A cloud thread's cwd and credentials
 /// belong to the executor and must never determine where this preference is saved.
+/// Local placeholder for removed Cloud saved environment metadata.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SavedEnvironment {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) workspace_shared: bool,
+}
+
 #[derive(Clone)]
 pub(crate) struct BackendPreferenceContext {
     pub(crate) local_cwd: Option<PathBuf>,
@@ -12,7 +20,7 @@ pub(crate) struct BackendPreferenceContext {
     auth: codex_login::AuthConfig,
     project_root_markers: Vec<String>,
     #[cfg(test)]
-    pub(super) test_cloud_environments: Option<Vec<codex_app_server_client::SavedEnvironment>>,
+    pub(super) test_cloud_environments: Option<Vec<SavedEnvironment>>,
 }
 
 impl BackendPreferenceContext {
@@ -39,36 +47,10 @@ impl BackendPreferenceContext {
 
     pub(super) async fn cloud_environment(
         &self,
-        settings: &crate::local_settings::LocalSettings,
-        handle: &AppServerRequestHandle,
-    ) -> Option<codex_app_server_client::SavedEnvironment> {
-        let AppServerRequestHandle::Cloud(handle) = handle else {
-            return None;
-        };
-        if let Some(id) = &self.cli_cloud_environment {
-            // An explicit CLI selection takes precedence without fetching the catalog.
-            return Some(codex_app_server_client::SavedEnvironment {
-                id: id.clone(),
-                name: id.clone(),
-                workspace_shared: false,
-            });
-        }
-        let defaults = &settings.tui.default_cloud_environments;
-        if defaults.is_empty() {
-            return None;
-        }
-        let (project, user) = self.scope().await?;
-        let id = defaults.get(&project)?.get(&user)?;
-        #[cfg(test)]
-        if let Some(catalog) = &self.test_cloud_environments {
-            return catalog.iter().find(|env| &env.id == id).cloned();
-        }
-        handle
-            .list_saved_environments()
-            .await
-            .ok()?
-            .into_iter()
-            .find(|env| &env.id == id)
+        _settings: &crate::local_settings::LocalSettings,
+        _handle: &AppServerRequestHandle,
+    ) -> Option<SavedEnvironment> {
+        None
     }
 
     pub(super) async fn scope(&self) -> Option<(String, String)> {
