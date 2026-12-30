@@ -464,7 +464,10 @@ async fn failed_launch_releases_only_its_own_id(drop_launch: bool) -> anyhow::Re
 
     skip_if_sandbox!(Ok(()));
     let (session, turn, events) = make_session_and_context_with_rx().await;
-    *session.active_turn.lock().await = Some(ActiveTurn::default());
+    session
+        .turn_coordinator
+        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .await;
     let manager = &session.services.unified_exec_manager;
     let context = UnifiedExecContext::new(
         Arc::clone(&session),
@@ -1026,7 +1029,10 @@ async fn stdin_approval_preserves_the_reviewed_terminal() -> anyhow::Result<()> 
         },
     )
     .await;
-    *session.active_turn.lock().await = Some(ActiveTurn::default());
+    session
+        .turn_coordinator
+        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .await;
     let manager = &session.services.unified_exec_manager;
     let command = "while IFS= read -r line; do printf 'received:%s\\n' \"$line\"; done";
     let opened = exec_command(

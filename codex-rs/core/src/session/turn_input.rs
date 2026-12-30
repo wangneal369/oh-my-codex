@@ -70,9 +70,9 @@ mod agent;
 #[path = "turn_input_tests.rs"]
 mod tests;
 
-/// Keeps automatic wake admission alive until the reserved turn is registered.
+/// Keeps automatic wake admission and the inactive turn-slot reservation alive until registered.
 pub(crate) struct PendingWorkTurnReservation {
-    pub(crate) turn_state: Arc<tokio::sync::Mutex<TurnState>>,
+    pub(crate) reservation: super::turn_coordinator::TurnReservation,
     pub(crate) previous_options: TurnStartOptions,
     pub(crate) admission: Option<Box<dyn Send>>,
 }
@@ -779,43 +779,48 @@ async fn start_if_idle(
         });
     }
 
-    let turn_state = {
-        let mut active_turn = session.active_turn.lock().await;
-        if let Some(expected) = expected_previous_turn_id {
-            let state = session.state.lock().await;
-            // A registered successor already owns this work, even if it is still running.
-            // An unregistered reservation can still fail to start and must be retried.
-            if state.last_started_turn_id.as_ref() != Some(&expected)
-                && (state.last_started_turn_id.is_some() || active_turn.is_none())
-            {
-                return Ok(TurnInputSubmission::NotSubmitted {
-                    reason: NotSubmittedReason::Superseded,
-                });
-            }
+    let reservation = {
+        let state = &session.state;
+        let expected_prev = expected_previous_turn_id;
+        match session
+            .turn_coordinator
+            .try_reserve_if(/*from_recorded_mail*/ false, async |active_turn| {
+                if let Some(expected) = expected_prev {
+                    let state = state.lock().await;
+                    // A registered successor already owns this work, even if it is still running.
+                    // An unregistered reservation can still fail to start and must be retried.
+                    if state.last_started_turn_id.as_ref() != Some(&expected)
+                        && (state.last_started_turn_id.is_some() || active_turn.is_none())
+                    {
+                        return CodexResult::Ok(Err(NotSubmittedReason::Superseded));
+                    }
+                }
+                if active_turn.is_some() {
+                    return CodexResult::Ok(Err(NotSubmittedReason::NotIdle));
+                }
+                // Idle observers can retry a failed turn. Check before reserving so a permanent
+                // stop cannot create a loop of new turns that never reach the provider.
+                if kind != TurnStartKind::User {
+                    session.check_rollout_budget()?;
+                }
+                CodexResult::Ok(Ok(()))
+            })
+            .await?
+        {
+            Ok(reservation) => reservation,
+            Err(reason) => return Ok(TurnInputSubmission::NotSubmitted { reason }),
         }
-        if active_turn.is_some() {
-            return Ok(TurnInputSubmission::NotSubmitted {
-                reason: NotSubmittedReason::NotIdle,
-            });
-        }
-        // Idle observers can retry a failed turn. Check before reserving so a permanent
-        // stop cannot create a loop of new turns that never reach the provider.
-        if kind != TurnStartKind::User {
-            session.check_rollout_budget()?;
-        }
-        let active_turn = active_turn.get_or_insert_with(ActiveTurn::default);
-        Arc::clone(&active_turn.turn_state)
     };
 
     if session.input_queue.has_trigger_turn_mailbox_items() {
-        session.clear_inactive_turn(&turn_state).await;
+        reservation.rollback().await;
         session.maybe_start_turn_for_pending_work().await;
         return Ok(TurnInputSubmission::NotSubmitted {
             reason: NotSubmittedReason::PendingTriggerTurn,
         });
     }
 
-    let mut settings = match PreparedTurnInputSettings::prepare(
+    let mut settings = PreparedTurnInputSettings::prepare(
         session,
         WithTurnExtensionData {
             request: thread_settings,
@@ -823,14 +828,7 @@ async fn start_if_idle(
         },
         start,
     )
-    .await
-    {
-        Ok(settings) => settings,
-        Err(error) => {
-            session.clear_inactive_turn(&turn_state).await;
-            return Err(error);
-        }
-    };
+    .await?;
     settings.idle_admission = idle_admission
         .map(Arc::unwrap_or_clone)
         .filter(|admission| {
@@ -840,21 +838,13 @@ async fn start_if_idle(
                     | (TurnStartKind::User, DaybreakTurnAdmission::Queue(_))
             )
         });
-    let turn_context = match settings
+    let Some(turn_context) = settings
         .apply_started(session, submission_id.clone(), kind)
-        .await
-    {
-        Ok(Some(turn_context)) => turn_context,
-        Ok(None) => {
-            session.clear_inactive_turn(&turn_state).await;
-            return Ok(TurnInputSubmission::NotSubmitted {
-                reason: NotSubmittedReason::PlanMode,
-            });
-        }
-        Err(error) => {
-            session.clear_inactive_turn(&turn_state).await;
-            return Err(error);
-        }
+        .await?
+    else {
+        return Ok(TurnInputSubmission::NotSubmitted {
+            reason: NotSubmittedReason::PlanMode,
+        });
     };
     // Only recovery reuses a turn ID. ContinueIfIdle starts a fresh chain.
     if recovering {
@@ -914,7 +904,7 @@ async fn start_if_idle(
         turn_context.extension_data.insert(context);
     }
     Ok(session
-        .start_reserved_turn(turn_context, &turn_state, initial_input, queued)
+        .start_reserved_turn(turn_context, reservation, initial_input, queued)
         .await)
 }
 
@@ -929,26 +919,28 @@ impl Session {
         key: &str,
         value: String,
     ) {
-        let active = self.active_turn.lock().await;
-        let Some(running) = active
-            .as_ref()
-            .and_then(ActiveTurn::running)
-            .filter(|running| running.turn_context.sub_id == turn_id)
-        else {
-            return;
-        };
-        let context = SubmittedAdditionalContext(BTreeMap::from([(
-            key.to_owned(),
-            AdditionalContextEntry::new(value, AdditionalContextKind::Untrusted),
-        )]));
-        // Tool-produced context belongs after tool results and before the next prompt.
-        running
-            .turn_context
-            .extension_data
-            .get_or_init(super::turn_recording::PendingToolContext::default)
-            .lock()
-            .await
-            .push(context);
+        self.turn_coordinator
+            .with_locked_read_async(async |active| {
+                let Some(running) = active
+                    .and_then(ActiveTurn::running)
+                    .filter(|running| running.turn_context.sub_id == turn_id)
+                else {
+                    return;
+                };
+                let context = SubmittedAdditionalContext(BTreeMap::from([(
+                    key.to_owned(),
+                    AdditionalContextEntry::new(value, AdditionalContextKind::Untrusted),
+                )]));
+                // Tool-produced context belongs after tool results and before the next prompt.
+                running
+                    .turn_context
+                    .extension_data
+                    .get_or_init(super::turn_recording::PendingToolContext::default)
+                    .lock()
+                    .await
+                    .push(context);
+            })
+            .await;
     }
 
     /// Called under the active-turn lock when registering a task (or a realtime transcript turn).
@@ -970,55 +962,66 @@ impl Session {
         reason = "The admission lock keeps the previous turn stable while capturing its attribution."
     )]
     pub(crate) async fn reserve_pending_work_turn(&self) -> Option<PendingWorkTurnReservation> {
-        let mut active_turn = self.active_turn.lock().await;
-        if active_turn.is_some() || self.turn_starts_closed() {
-            return None;
-        }
-        let from_recorded_mail = !self.input_queue.has_pending_mailbox_items();
-        if from_recorded_mail {
-            let mut state = self.state.lock().await;
-            // An intervening turn may already have sampled the durable injection.
-            if state.pending_recorded_mail_sequence == 0
-                || state.pending_recorded_mail_sequence
-                    <= crate::context_manager::sampled_through(state.history.annotated_items())
-            {
-                state.pending_recorded_mail_sequence = 0;
-                return None;
-            }
-        }
-        let has_trigger_turn = self.input_queue.has_trigger_turn_mailbox_items();
-        if !has_trigger_turn
-            && !self.has_outstanding_durable_sleep()
-            && !self.should_wake_on_agent_messages().await
-        {
-            return None;
-        }
-        // Triggered mail and durable sleep bypass start_if_idle. Leave their mail
-        // pending rather than consuming it to start a turn that the work gate will refuse.
-        if let Err(error) = self.check_rollout_budget() {
-            tracing::debug!(%error, "rollout budget stopped a pending-work wake");
-            return None;
-        }
-        // Explicit follow-ups and terminal child results finish already-admitted work.
-        // Ordinary messages still need admission, even when their writes are tracked.
-        let admission = if has_trigger_turn
-            || self
-                .input_queue
-                .has_mailbox_items_matching(crate::PendingAgentMessage::is_terminal_result)
-        {
-            None
-        } else {
-            Some(self.services.extensions.admit_turn_start()?)
-        };
-        let active_turn = active_turn.insert(ActiveTurn::default());
-        active_turn.from_recorded_mail = from_recorded_mail;
-        let previous_options = if has_trigger_turn {
-            Default::default()
-        } else {
-            self.agent_message_wake_options().await
-        };
+        let (turn_state, previous_options, admission) = self
+            .turn_coordinator
+            .with_locked_async(async |active_turn| {
+                if active_turn.is_some() || self.turn_starts_closed() {
+                    return None;
+                }
+                let from_recorded_mail = !self.input_queue.has_pending_mailbox_items();
+                if from_recorded_mail {
+                    let mut state = self.state.lock().await;
+                    // An intervening turn may already have sampled the durable injection.
+                    if state.pending_recorded_mail_sequence == 0
+                        || state.pending_recorded_mail_sequence
+                            <= crate::context_manager::sampled_through(
+                                state.history.annotated_items(),
+                            )
+                    {
+                        state.pending_recorded_mail_sequence = 0;
+                        return None;
+                    }
+                }
+                let has_trigger_turn = self.input_queue.has_trigger_turn_mailbox_items();
+                if !has_trigger_turn
+                    && !self.has_outstanding_durable_sleep()
+                    && !self.should_wake_on_agent_messages().await
+                {
+                    return None;
+                }
+                // Triggered mail and durable sleep bypass start_if_idle. Leave their mail
+                // pending rather than consuming it to start a turn that the work gate will refuse.
+                if let Err(error) = self.check_rollout_budget() {
+                    tracing::debug!(%error, "rollout budget stopped a pending-work wake");
+                    return None;
+                }
+                // Explicit follow-ups and terminal child results finish already-admitted work.
+                // Ordinary messages still need admission, even when their writes are tracked.
+                let admission = if has_trigger_turn
+                    || self
+                        .input_queue
+                        .has_mailbox_items_matching(crate::PendingAgentMessage::is_terminal_result)
+                {
+                    None
+                } else {
+                    Some(self.services.extensions.admit_turn_start()?)
+                };
+                let active_turn = active_turn.insert(ActiveTurn::default());
+                active_turn.from_recorded_mail = from_recorded_mail;
+                let previous_options = if has_trigger_turn {
+                    Default::default()
+                } else {
+                    self.agent_message_wake_options().await
+                };
+                Some((
+                    Arc::clone(&active_turn.turn_state),
+                    previous_options,
+                    admission,
+                ))
+            })
+            .await?;
         Some(PendingWorkTurnReservation {
-            turn_state: Arc::clone(&active_turn.turn_state),
+            reservation: self.turn_coordinator.wrap_reservation(turn_state),
             previous_options,
             admission,
         })
@@ -1048,30 +1051,35 @@ impl Session {
     ) -> Option<SessionConfiguration> {
         // Discovery can outlive an interrupt or a settings update. Keep cancellation
         // atomic with admission so newly arriving mail can retry a rejected wake.
-        let mut active = self.active_turn.lock().await;
-        if active
-            .as_ref()
-            .is_none_or(|turn| !Arc::ptr_eq(&turn.turn_state, turn_state))
-        {
-            return None;
-        }
-        let has_trigger_turn = self.input_queue.has_trigger_turn_mailbox_items();
-        let state = self.state.lock().await;
-        let configuration = &state.session_configuration;
-        if (self.enabled(Feature::WakeOnAgentMessages)
-            && !has_trigger_turn
-            && !self.has_outstanding_durable_sleep()
-            && !TurnStartKind::Automatic
-                .permits_mode(configuration.step_settings.collaboration_mode.mode))
-            || configuration
-                .step_settings
-                .validate(&configuration.step_settings_constraints(&configuration.environments))
-                .is_err()
-        {
-            *active = None;
-            return None;
-        }
-        Some(configuration.clone())
+        self.turn_coordinator
+            .with_locked_async(async |active| {
+                if active
+                    .as_ref()
+                    .is_none_or(|turn| !Arc::ptr_eq(&turn.turn_state, turn_state))
+                {
+                    return None;
+                }
+                let has_trigger_turn = self.input_queue.has_trigger_turn_mailbox_items();
+                let state = self.state.lock().await;
+                let configuration = &state.session_configuration;
+                if (self.enabled(Feature::WakeOnAgentMessages)
+                    && !has_trigger_turn
+                    && !self.has_outstanding_durable_sleep()
+                    && !TurnStartKind::Automatic
+                        .permits_mode(configuration.step_settings.collaboration_mode.mode))
+                    || configuration
+                        .step_settings
+                        .validate(
+                            &configuration.step_settings_constraints(&configuration.environments),
+                        )
+                        .is_err()
+                {
+                    *active = None;
+                    return None;
+                }
+                Some(configuration.clone())
+            })
+            .await
     }
 
     pub(crate) async fn should_wake_on_agent_messages(&self) -> bool {
@@ -1089,18 +1097,7 @@ impl Session {
         &self,
         turn_state: &Arc<tokio::sync::Mutex<TurnState>>,
     ) -> bool {
-        let mut active_turn_guard = self.active_turn.lock().await;
-        if let Some(active_turn) = active_turn_guard.as_ref()
-            && active_turn.running().is_none()
-            && Arc::ptr_eq(&active_turn.turn_state, turn_state)
-        {
-            let removed = active_turn_guard.take();
-            drop(active_turn_guard);
-            drop(removed);
-            true
-        } else {
-            false
-        }
+        self.turn_coordinator.clear_inactive_turn(turn_state).await
     }
 
     async fn admit_offer(
@@ -1119,23 +1116,24 @@ impl Session {
                 slot: Weak<Mutex<TurnState>>,
             },
         }
+        enum Step {
+            Break(CodexResult<(PreparedTurnInputSettings, TurnInputSubmission)>),
+            Reject(NotSubmittedReason),
+            Err(CodexErr),
+            Pending(Pending),
+        }
 
         // Input ordering can wait for persistence. Keep the offer intact until
         // we can commit to the same running turn, even if its turn ID is reused.
         let mut prepared = None;
         let (settings, accepted) = loop {
-            let next = {
-                // Only a realtime handoff needs a second lock at commit. Ordinary
-                // submissions should never wait for an unrelated publisher.
-                let (mut active, mut realtime) = if let Some(history) = &self.realtime_history
-                    && prepared.is_some()
-                    && offer.metadata.realtime_handoff_id.is_some()
-                {
-                    let (active, history) = self.lock_active_with(history).await;
-                    (active, Some(history))
-                } else {
-                    (self.active_turn.lock().await, None)
-                };
+            let mut offer_slot = Some(offer);
+            let use_realtime = prepared.is_some()
+                && offer_slot
+                    .as_ref()
+                    .is_some_and(|o| o.metadata.realtime_handoff_id.is_some());
+            let mut step_fn = |active: &mut Option<ActiveTurn>,
+                               realtime: Option<&mut RealtimeHistoryState>| {
                 let slot = active.as_ref().map(|turn| Arc::downgrade(&turn.turn_state));
                 if let Some(interrupt) = active
                     .as_ref()
@@ -1143,50 +1141,70 @@ impl Session {
                     .filter(|interrupt| interrupt.is_requested())
                 {
                     if expected_turn_id.is_some() {
-                        return reject(NotSubmittedReason::NoActiveTurn);
+                        return Step::Reject(NotSubmittedReason::NoActiveTurn);
                     }
-                    Pending::Interrupt(interrupt.finished.clone())
+                    Step::Pending(Pending::Interrupt(interrupt.finished.clone()))
                 } else if let Some(slot) = slot
                     && let Some(running) = active.as_mut().and_then(ActiveTurn::running_mut)
                 {
-                    if let Err(reason) = offer.check_steer(running, expected_turn_id) {
-                        return reject(reason);
+                    let offer_ref = offer_slot.as_ref().unwrap();
+                    if let Err(reason) = offer_ref.check_steer(running, expected_turn_id) {
+                        return Step::Reject(reason);
                     }
                     if let Some((_, input)) = prepared
                         .take()
                         .filter(|(target, _)| Weak::ptr_eq(target, &slot))
                     {
-                        break self.commit_steer(
+                        let committed = offer_slot.take().unwrap();
+                        return Step::Break(self.commit_steer(
                             running,
-                            offer,
+                            committed,
                             input,
-                            realtime.as_deref_mut(),
+                            realtime,
                             dispatch_span,
-                        )?;
+                        ));
                     }
                     if cyber_fallback::is_retrying(&running.turn_context) {
-                        return Err(cyber_fallback::steer_error());
+                        return Step::Err(cyber_fallback::steer_error());
                     }
-                    Pending::Prepare {
+                    Step::Pending(Pending::Prepare {
                         turn_id: running.turn_context.sub_id.clone(),
                         slot,
-                    }
+                    })
                 } else if expected_turn_id.is_some() {
-                    return reject(NotSubmittedReason::NoActiveTurn);
+                    Step::Reject(NotSubmittedReason::NoActiveTurn)
                 } else {
-                    Pending::Start
+                    Step::Pending(Pending::Start)
                 }
             };
-            match next {
-                Pending::Start => return offer.start(self, submission_id).await,
-                Pending::Interrupt(finished) => {
+            let step = if let Some(history) = &self.realtime_history
+                && use_realtime
+            {
+                self.turn_coordinator
+                    .with_turn_and(history, |active, history| step_fn(active, Some(history)))
+                    .await
+            } else {
+                self.turn_coordinator
+                    .mutate(|active| step_fn(active, None))
+                    .await
+            };
+            match step {
+                Step::Break(res) => break res?,
+                Step::Reject(reason) => return reject(reason),
+                Step::Err(err) => return Err(err),
+                Step::Pending(Pending::Start) => {
+                    return offer_slot.unwrap().start(self, submission_id).await;
+                }
+                Step::Pending(Pending::Interrupt(finished)) => {
+                    offer = offer_slot.unwrap();
                     // Start a new turn only after the old terminal event is published.
                     tokio::select! {
                         () = finished.cancelled() => {}
                         () = self.services.local_agent_runtime.shutdown.cancelled() => return reject(NotSubmittedReason::ServerDraining),
                     }
                 }
-                Pending::Prepare { turn_id, slot } => {
+                Step::Pending(Pending::Prepare { turn_id, slot }) => {
+                    offer = offer_slot.unwrap();
                     let input = if matches!(offer.input, SubmittedTurnInput::UserInput { .. }) {
                         offer.metadata.acceptance_order =
                             Some(self.reserve_user_input_order().await);

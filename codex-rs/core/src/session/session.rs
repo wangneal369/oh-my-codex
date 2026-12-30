@@ -1,5 +1,6 @@
 use super::environment::environment_has_full_disk_write;
 use super::input_queue::InputQueue;
+use super::turn_coordinator::TurnCoordinator;
 use super::mcp_refresh::McpRefresh;
 use super::retained_context::CodeModeMessageTasks;
 use super::step_context::StepContext;
@@ -27,7 +28,6 @@ use crate::responses_metadata::CompactionTurnMetadata;
 use crate::runtime_auth::RuntimeAuthSlot;
 use crate::shell_snapshot::ShellSnapshot;
 use crate::shell_snapshot::SnapshotCredentialBrokerState;
-use crate::state::ActiveTurn;
 use crate::thread_manager::RequiredResumeSessionId;
 use crate::turn_metadata::ExecutionMetadata;
 use codex_analytics::ThreadProductUpdate;
@@ -83,7 +83,7 @@ pub(crate) struct Session {
     pub(crate) context_ids: ThreadContextIds,
     pub(crate) agent_runtime: AgentRuntimeServices,
     /// Stop admitting work before shutdown takes the last task and warmup.
-    pub(super) shutting_down: CancellationToken,
+    pub(crate) turn_coordinator: Arc<TurnCoordinator>,
     pub(crate) outcome_reporting: Option<AgentOutcomeReporting>,
     /// Drain accepted settings writes and command approval results before closing the rollout.
     pub(super) approval_publications: TaskTracker,
@@ -127,7 +127,6 @@ pub(crate) struct Session {
     pub(super) mcp_prewarm_task: std::sync::Mutex<Option<JoinHandle<()>>>,
     pub(crate) conversation: Arc<RealtimeConversationManager>,
     pub(crate) realtime_history: Option<Mutex<crate::realtime_history::RealtimeHistoryState>>,
-    pub(crate) active_turn: Mutex<Option<ActiveTurn>>,
     pub(crate) async_hook_results: async_channel::Receiver<HookCompletedEvent>,
     pub(crate) input_queue: InputQueue,
     pub(crate) services: SessionServices,
@@ -709,7 +708,7 @@ async fn warm_plugins_and_skills_for_session_init(
 
 impl Session {
     pub(crate) fn turn_starts_closed(&self) -> bool {
-        self.shutting_down.is_cancelled()
+        self.turn_coordinator.is_admission_closed()
             || self.conversation.history_recovery_required()
             || self
                 .services
@@ -2224,7 +2223,7 @@ impl Session {
                 is_resumed: matches!(initial_history, InitialHistory::Resumed(_)),
                 context_ids,
                 agent_runtime,
-                shutting_down: CancellationToken::new(),
+                turn_coordinator: TurnCoordinator::new(),
                 outcome_reporting,
                 approval_publications: TaskTracker::new(),
                 preserve_review_writes: services
@@ -2259,7 +2258,6 @@ impl Session {
                     == ThreadHistoryMode::Paginated
                     && services.live_thread.is_some())
                 .then(|| Mutex::new(crate::realtime_history::RealtimeHistoryState::default())),
-                active_turn: Mutex::new(None),
                 async_hook_results,
                 input_queue: InputQueue::with_controller(
                     thread_id,

@@ -1229,7 +1229,11 @@ async fn cancelled_v2_send_finishes_reload_registration() {
         .unwrap();
     // The existing fixture has no task runner to finish its initial turn.
     thread.session.mark_interrupted();
-    *thread.session.active_turn.lock().await = None;
+    thread
+        .session
+        .turn_coordinator
+        .mutate(|active| *active = None)
+        .await;
     assert_eq!(
         harness.manager.try_evict_v2_thread(thread).await.unwrap(),
         ThreadEvictionOutcome::Evicted,
@@ -1536,7 +1540,11 @@ async fn check_v2_agent_reload(route: V2ReloadRoute) {
                 .expect("save parent environments and country");
             parent_thread.session.mark_interrupted();
             // The fixture has no task runner to finish the turn or consume child results.
-            *parent_thread.session.active_turn.lock().await = None;
+            parent_thread
+                .session
+                .turn_coordinator
+                .mutate(|active| *active = None)
+                .await;
             let _ = parent_thread
                 .session
                 .input_queue

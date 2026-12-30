@@ -311,18 +311,19 @@ async fn request_dynamic_tool(
     let tool = tool_name.name;
     let (tx_response, rx_response) = oneshot::channel();
     let event_id = call_id.clone();
-    let prev_entry = {
-        let mut active = session.active_turn.lock().await;
-        if cancellation_token.is_cancelled() {
-            return None;
-        }
-        match active.as_mut() {
-            Some(at) => {
-                let mut ts = at.turn_state.lock().await;
-                ts.insert_pending_dynamic_tool(call_id.clone(), tx_response)
+    let Some(prev_entry) = session
+        .turn_coordinator
+        .with_locked_async(async |active| {
+            if cancellation_token.is_cancelled() {
+                return None;
             }
-            None => return None,
-        }
+            let at = active.as_mut()?;
+            let mut ts = at.turn_state.lock().await;
+            Some(ts.insert_pending_dynamic_tool(call_id.clone(), tx_response))
+        })
+        .await
+    else {
+        return None;
     };
     if prev_entry.is_some() {
         warn!("Overwriting existing pending dynamic tool call for call_id: {event_id}");

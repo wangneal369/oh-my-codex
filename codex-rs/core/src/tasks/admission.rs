@@ -14,7 +14,6 @@ use crate::agent::host::AgentTurnAdmissionRequest;
 use crate::session::TurnInput;
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
-use crate::state::TurnAdmission;
 
 pub(super) async fn admit(
     session: &Arc<Session>,
@@ -31,22 +30,10 @@ pub(super) async fn admit(
         .await
         .map_err(|_| CodexErr::new(CodexErrorDetails::TurnAborted))??;
 
-    // Acquiring this lock waits for turn registration to finish before attaching the permit.
-    // A cancelled or replaced turn must never install its permit into a newer turn,
-    // even if recovery reused the turn ID.
-    let mut active = session.active_turn.lock().await;
-    let running = active
-        .as_mut()
-        .and_then(crate::state::ActiveTurn::running_mut)
-        .filter(|running| Arc::ptr_eq(&running.turn_context, context))
-        .filter(|_| !cancellation.is_cancelled())
-        .ok_or_else(|| CodexErr::new(CodexErrorDetails::TurnAborted))?;
-    let input = context.take_initial_input().ok_or_else(|| {
-        CodexErr::Fatal("initial input missing from the task awaiting host admission".into())
-    })?;
-    running.admission = TurnAdmission::Granted {
-        _guard: Some(guard),
-    };
+    let input = session
+        .turn_coordinator
+        .grant_host_admission(context, cancellation, guard)
+        .await?;
     Ok(input)
 }
 

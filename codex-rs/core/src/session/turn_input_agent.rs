@@ -28,7 +28,7 @@ pub(super) async fn submit(
     };
     // CodexThread already checks local agent capacity before submitting this operation.
     // Preserve the host's drain gate when accepting work for an idle recipient.
-    let _admission = if session.active_turn.lock().await.is_none() {
+    let _admission = if !session.turn_coordinator.has_turn().await {
         let Some(admission) = session.services.extensions.admit_turn_start() else {
             return Ok(TurnInputSubmission::NotSubmitted {
                 reason: NotSubmittedReason::ServerDraining,

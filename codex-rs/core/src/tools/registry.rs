@@ -844,22 +844,11 @@ impl ToolRegistry {
             .turn_metadata_state
             .sandbox_tags;
 
-        {
-            let mut active = invocation
-                .session
-                .active_turn
-                .lock()
-                .or_cancel_tool(&cancellation_token)
-                .await?;
-            if let Some(active_turn) = active.as_mut() {
-                let mut turn_state = active_turn
-                    .turn_state
-                    .lock()
-                    .or_cancel_tool(&cancellation_token)
-                    .await?;
-                turn_state.tool_calls = turn_state.tool_calls.saturating_add(1);
-            }
-        }
+        invocation
+            .session
+            .turn_coordinator
+            .record_tool_call(&cancellation_token)
+            .await?;
 
         let dispatch_trace = ToolDispatchTrace::start(&invocation);
         let registered_tool = match self.registered_tool(&tool_name) {

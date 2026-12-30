@@ -94,11 +94,9 @@ impl<T, R> Wait<T, R> {
         // If the host lost its callback, release the waiter. An accepted answer
         // already owns the sender. A detached turn releases it during abort.
         let abandoned = session
-            .active_turn
-            .lock()
-            .await
-            .as_ref()
-            .and_then(|turn| family(&turn.prompts).take(self.id));
+            .turn_coordinator
+            .bind_prompt(|prompts| family(prompts).take(self.id))
+            .await;
         drop(abandoned);
         (&mut self.receiver).await.ok()
     }

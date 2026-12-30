@@ -310,6 +310,7 @@ mod review;
 mod rollout_budget;
 mod rollout_reconstruction;
 mod sampling_interrupt;
+pub(crate) mod turn_coordinator;
 mod worker_stop;
 pub(crate) use sampling_interrupt::SamplingInterrupt;
 pub(crate) mod command_approval;
@@ -3647,23 +3648,25 @@ impl Session {
     }
 
     pub(crate) async fn turn_context_for_sub_id(&self, sub_id: &str) -> Option<Arc<TurnContext>> {
-        let active = self.active_turn.lock().await;
-        active
-            .as_ref()
-            .and_then(ActiveTurn::running)
-            .filter(|running| running.turn_context.sub_id == sub_id)
-            .map(|running| Arc::clone(&running.turn_context))
+        self.turn_coordinator
+            .inspect_running(|running| {
+                (running.turn_context.sub_id == sub_id).then(|| Arc::clone(&running.turn_context))
+            })
+            .await
+            .flatten()
     }
 
     async fn active_turn_context_and_cancellation_token(
         &self,
     ) -> Option<(Arc<TurnContext>, CancellationToken)> {
-        let active = self.active_turn.lock().await;
-        let running = active.as_ref()?.running()?;
-        Some((
-            Arc::clone(&running.turn_context),
-            running.cancellation_token.child_token(),
-        ))
+        self.turn_coordinator
+            .inspect_running(|running| {
+                (
+                    Arc::clone(&running.turn_context),
+                    running.cancellation_token.child_token(),
+                )
+            })
+            .await
     }
 
     pub(crate) async fn persist_network_policy_amendment(
@@ -3846,11 +3849,9 @@ impl Session {
             .unwrap_or_default();
         let serving_turn = if proposing_command && request.starts_command() {
             let Some(state) = self
-                .active_turn
-                .lock()
+                .turn_coordinator
+                .inspect(|active| active.map(|turn| Arc::clone(&turn.turn_state)))
                 .await
-                .as_ref()
-                .map(|turn| Arc::clone(&turn.turn_state))
             else {
                 return ReviewDecision::Abort;
             };
@@ -3867,53 +3868,53 @@ impl Session {
         };
         // Add the tx_approve callback to the map before sending the request.
         let (tx_approve, rx_approve) = oneshot::channel();
-        let (prev_entry, mut prompt) = {
-            let mut active = self.active_turn.lock().await;
-            // The proxy reviews with the active turn's settings. A sandbox retry
-            // keeps its originating step's settings even after a background cell yields.
-            if let Some(binding) = turn_binding
-                && active
-                    .as_ref()
-                    .and_then(ActiveTurn::running)
-                    .is_none_or(|running| {
-                        binding == NetworkApprovalTurn::Originating
-                            && !running.turn_context.same_execution(turn_context)
-                    })
-            {
-                return ReviewDecision::Abort;
-            }
-            match active.as_mut() {
-                Some(at) => {
-                    // Publishing item/started can outlive the turn servicing this prompt.
-                    if serving_turn.is_some_and(|state| !Arc::ptr_eq(&state, &at.turn_state)) {
-                        return ReviewDecision::Abort;
-                    }
-                    let mut ts = at.turn_state.lock().await;
-                    let prev = ts.insert_pending_approval(
-                        effective_approval_id.clone(),
-                        PendingApproval {
-                            sender: tx_approve,
-                            kind,
-                            turn_id: turn_context.sub_id.clone(),
-                            execution: Arc::downgrade(&turn_context.extension_data),
-                            command,
-                        },
-                        proposing_command.then(pause_timeouts),
-                    );
-                    let prompt = ts.track_prompt(
-                        request
-                            .network_approval_context
-                            .as_ref()
-                            .map(|_| &self.tx_event),
-                        rx_approve,
-                        &turn_context.sub_id,
-                        &effective_approval_id,
-                    );
-                    (prev, prompt)
+        let Some((prev_entry, mut prompt)) = self
+            .turn_coordinator
+            .with_locked_async(async |active| {
+                // The proxy reviews with the active turn's settings. A sandbox retry
+                // keeps its originating step's settings even after a background cell yields.
+                if let Some(binding) = turn_binding
+                    && active
+                        .as_ref()
+                        .and_then(ActiveTurn::running)
+                        .is_none_or(|running| {
+                            binding == NetworkApprovalTurn::Originating
+                                && !running.turn_context.same_execution(turn_context)
+                        })
+                {
+                    return None;
                 }
-                // Without an active turn there is no owner to receive a reply.
-                None => return ReviewDecision::Abort,
-            }
+                let at = active.as_mut()?;
+                // Publishing item/started can outlive the turn servicing this prompt.
+                if serving_turn.is_some_and(|state| !Arc::ptr_eq(&state, &at.turn_state)) {
+                    return None;
+                }
+                let mut ts = at.turn_state.lock().await;
+                let prev = ts.insert_pending_approval(
+                    effective_approval_id.clone(),
+                    PendingApproval {
+                        sender: tx_approve,
+                        kind,
+                        turn_id: turn_context.sub_id.clone(),
+                        execution: Arc::downgrade(&turn_context.extension_data),
+                        command,
+                    },
+                    proposing_command.then(pause_timeouts),
+                );
+                let prompt = ts.track_prompt(
+                    request
+                        .network_approval_context
+                        .as_ref()
+                        .map(|_| &self.tx_event),
+                    rx_approve,
+                    &turn_context.sub_id,
+                    &effective_approval_id,
+                );
+                Some((prev, prompt))
+            })
+            .await
+        else {
+            return ReviewDecision::Abort;
         };
         if prev_entry.is_some() {
             warn!("Overwriting existing pending approval for call_id: {effective_approval_id}");
@@ -3947,9 +3948,9 @@ impl Session {
         // Add the tx_approve callback to the map before sending the request.
         let (tx_approve, rx_approve) = oneshot::channel();
         let approval_id = call_id.clone();
-        let prev_entry = {
-            let mut active = self.active_turn.lock().await;
-            match active.as_mut() {
+        let prev_entry = self
+            .turn_coordinator
+            .with_locked_async(async |active| match active.as_mut() {
                 Some(at) => {
                     let mut ts = at.turn_state.lock().await;
                     ts.insert_pending_approval(
@@ -3965,8 +3966,8 @@ impl Session {
                     )
                 }
                 None => None,
-            }
-        };
+            })
+            .await;
         if prev_entry.is_some() {
             warn!("Overwriting existing pending approval for call_id: {approval_id}");
         }
@@ -4105,19 +4106,19 @@ impl Session {
 
         let _elicitation = self.services.elicitations.register();
         let registration = self
-            .active_turn
-            .lock()
-            .await
-            .as_ref()?
-            .prompts
-            .permissions
-            .register(|tx_response| PendingRequestPermissions {
-                tx_response,
-                cancellation: cancellation_token.clone(),
-                requested_permissions: requested_permissions.clone(),
-                environment: environment.clone(),
-                turn_context: Arc::clone(turn_context),
-            });
+            .turn_coordinator
+            .bind_prompt(|prompts| {
+                Some(prompts.permissions.register(|tx_response| {
+                    PendingRequestPermissions {
+                        tx_response,
+                        cancellation: cancellation_token.clone(),
+                        requested_permissions: requested_permissions.clone(),
+                        environment: environment.clone(),
+                        turn_context: Arc::clone(turn_context),
+                    }
+                }))
+            })
+            .await?;
 
         let event = EventMsg::RequestPermissions(RequestPermissionsEvent {
             reply_id: Some(registration.id),
@@ -4167,16 +4168,14 @@ impl Session {
         let mut verify_on_return = verify.then(|| prompt.clone());
         let verify_on_accept = verify_on_return.take_if(|_| self.preserve_review_writes);
         let registration = self
-            .active_turn
-            .lock()
-            .await
-            .as_ref()?
-            .prompts
-            .questions
-            .register(|tx_response| PendingUserInput {
-                tx_response,
-                verify_on_accept,
-            });
+            .turn_coordinator
+            .bind_prompt(|prompts| {
+                Some(prompts.questions.register(|tx_response| PendingUserInput {
+                    tx_response,
+                    verify_on_accept,
+                }))
+            })
+            .await?;
 
         turn_context
             .turn_metadata_state
@@ -4200,10 +4199,10 @@ impl Session {
     )]
     pub(crate) async fn answer_question(&self, id: Uuid, response: RequestUserInputResponse) {
         let (pending, acceptance_order) = {
-            let active = self.active_turn.lock().await;
-            let Some(pending) = active
-                .as_ref()
-                .and_then(|turn| turn.prompts.questions.take(id))
+            let Some(pending) = self
+                .turn_coordinator
+                .bind_prompt(|prompts| prompts.questions.take(id))
+                .await
             else {
                 return;
             };
@@ -4223,11 +4222,9 @@ impl Session {
 
     async fn answer_permissions(&self, id: Uuid, response: RequestPermissionsResponse) {
         let entry = self
-            .active_turn
-            .lock()
-            .await
-            .as_ref()
-            .and_then(|turn| turn.prompts.take_permissions(id));
+            .turn_coordinator
+            .bind_prompt(|prompts| prompts.take_permissions(id))
+            .await;
         let Some(entry) = entry else { return };
         let sandbox_context = entry
             .environment
@@ -4310,14 +4307,15 @@ impl Session {
         TurnEnvironmentSnapshot,
         bool,
     )> {
-        let active = self.active_turn.lock().await;
-        let active = active.as_ref()?;
-        let running = active.running()?;
-        let turn_context = Arc::clone(&running.turn_context);
-        let settings = turn_context.next_step_settings();
-        let strict_auto_review = turn_context.strict_auto_review_enabled();
-        let environments = self.services.turn_environments.snapshot_now();
-        Some((turn_context, settings, environments, strict_auto_review))
+        self.turn_coordinator
+            .inspect_running(|running| {
+                let turn_context = Arc::clone(&running.turn_context);
+                let settings = turn_context.next_step_settings();
+                let strict_auto_review = turn_context.strict_auto_review_enabled();
+                let environments = self.services.turn_environments.snapshot_now();
+                (turn_context, settings, environments, strict_auto_review)
+            })
+            .await
     }
 
     #[expect(
@@ -4329,16 +4327,16 @@ impl Session {
         call_id: &str,
         response: DynamicToolCallResult,
     ) {
-        let entry = {
-            let mut active = self.active_turn.lock().await;
-            match active.as_mut() {
+        let entry = self
+            .turn_coordinator
+            .with_locked_async(async |active| match active.as_mut() {
                 Some(at) => {
                     let mut ts = at.turn_state.lock().await;
                     ts.remove_pending_dynamic_tool(call_id)
                 }
                 None => None,
-            }
-        };
+            })
+            .await;
         match entry {
             Some(tx_response) => {
                 tx_response.send(response).ok();
@@ -4358,16 +4356,19 @@ impl Session {
         approval_id: &str,
         expected_turn_id: Option<&str>,
     ) -> Option<(PendingApproval, Option<Arc<TurnContext>>)> {
-        let active = self.active_turn.lock().await;
-        let turn = active.as_ref()?;
-        let pending = turn
-            .take_pending_approval(approval_id, expected_turn_id)
-            .await?;
-        // A live Cancel interrupts the turn servicing the prompt, which can differ from its origin.
-        let serving = turn
-            .running()
-            .map(|running| Arc::clone(&running.turn_context));
-        Some((pending, serving))
+        self.turn_coordinator
+            .with_locked_read_async(async |active| {
+                let turn = active?;
+                let pending = turn
+                    .take_pending_approval(approval_id, expected_turn_id)
+                    .await?;
+                // A live Cancel interrupts the turn servicing the prompt, which can differ from its origin.
+                let serving = turn
+                    .running()
+                    .map(|running| Arc::clone(&running.turn_context));
+                Some((pending, serving))
+            })
+            .await
     }
 
     pub async fn notify_approval(&self, approval_id: &str, decision: ReviewDecision) {
@@ -4982,23 +4983,22 @@ impl Session {
         // Read the step's model and record its environments together so an update cannot split them.
         // Match apply_turn_settings and activate_turn_environments: active_turn before state.
         // Wait for executor startup below, after releasing both locks.
-        let (mut settings, active_collaboration_mode, environments, inherited_environments) = {
-            let (_active, state) = self
-                .lock_active_with(&self.state)
-                .or_cancel(cancellation_token)
-                .await?;
-            let settings = turn_context.next_step_settings();
-            let active_collaboration_mode =
-                settings.active_collaboration_mode(state.history.reference_context_item_ref());
-            (
-                settings,
-                active_collaboration_mode,
-                self.services.turn_environments.snapshot(),
-                self.features
-                    .enabled(Feature::SubagentThreadEnvironments)
-                    .then(|| self.services.turn_environments.configured_snapshot_now()),
-            )
-        };
+        let (mut settings, active_collaboration_mode, environments, inherited_environments) = self
+            .turn_coordinator
+            .with_turn_and_or_cancel(&self.state, cancellation_token, |_active, state| {
+                let settings = turn_context.next_step_settings();
+                let active_collaboration_mode = settings
+                    .active_collaboration_mode(state.history.reference_context_item_ref());
+                (
+                    settings,
+                    active_collaboration_mode,
+                    self.services.turn_environments.snapshot(),
+                    self.features
+                        .enabled(Feature::SubagentThreadEnvironments)
+                        .then(|| self.services.turn_environments.configured_snapshot_now()),
+                )
+            })
+            .await?;
         if self.inherits_root_service_tier(&turn_context) {
             let root_service_tier = tokio::select! {
                 biased;

@@ -4,7 +4,6 @@ use super::ThreadManager;
 use super::ThreadManagerState;
 use crate::CodexThread;
 use crate::agent::control::AgentTreeShutdownState;
-use crate::state::ActiveTurn;
 use crate::state::TurnKind;
 use codex_history::ResponseItemEnvelope;
 use codex_history::RolloutItem;
@@ -175,12 +174,13 @@ impl ThreadManager {
         }
         let id = root.startup_metadata().thread_id;
         let shutdown = {
-            let active = root.session.active_turn.lock().await;
-            if active
-                .as_ref()
-                .and_then(ActiveTurn::running)
-                .is_some_and(|running| running.kind != TurnKind::Regular)
-            {
+            let unsupported = root
+                .session
+                .turn_coordinator
+                .inspect_running(|running| running.kind != TurnKind::Regular)
+                .await
+                .unwrap_or(false);
+            if unsupported {
                 return Ok(None);
             }
             root.session

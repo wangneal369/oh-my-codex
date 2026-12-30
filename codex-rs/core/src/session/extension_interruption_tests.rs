@@ -116,15 +116,10 @@ async fn interrupt_if_no_pending_input_handles_cancelled_submission() {
         )
         .await;
     let cancellation_token = session
-        .active_turn
-        .lock()
+        .turn_coordinator
+        .inspect_running(|running| running.cancellation_token.clone())
         .await
-        .as_ref()
-        .expect("active turn")
-        .running()
-        .expect("active task")
-        .cancellation_token
-        .clone();
+        .expect("active task");
     let (thread, rx_sub) = make_thread_for_session(
         Arc::clone(&session),
         &turn_context,

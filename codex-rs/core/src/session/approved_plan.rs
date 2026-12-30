@@ -32,7 +32,7 @@ impl Session {
                 "The approved plan is empty.".into(),
             ));
         }
-        if self.active_turn.lock().await.is_some() {
+        if self.turn_coordinator.has_turn().await {
             return Err(CodexErr::InvalidRequest(
                 "The thread already has an active turn.".into(),
             ));

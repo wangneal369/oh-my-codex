@@ -58,8 +58,7 @@ impl Session {
 
     pub(crate) async fn emit_thread_idle_lifecycle_if_idle(&self, cause: ThreadIdleCause) {
         let cause = {
-            let active_turn = self.active_turn.lock().await;
-            if active_turn.is_some() {
+            if self.turn_coordinator.has_turn().await {
                 return;
             }
             if self.is_interrupted() {

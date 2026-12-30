@@ -40,15 +40,18 @@ pub(super) async fn suspend_turn_and_shutdown(
                 .get::<PendingInputInFlight>()
                 .is_none()
     };
-    let hosted_context = {
-        let active = session.active_turn.lock().await;
-        let Some(running) = active.as_ref().and_then(ActiveTurn::running) else {
-            return Ok(SuspendTurnOutcome::NotActive);
-        };
-        if !ready(running) {
-            return Ok(SuspendTurnOutcome::UnsupportedTask);
-        }
-        hosted_root(running).then(|| Arc::clone(&running.turn_context))
+    let hosted_context = match session
+        .turn_coordinator
+        .inspect(|active| match active.and_then(ActiveTurn::running) {
+            None => None,
+            Some(running) if !ready(running) => Some(Err(())),
+            Some(running) => Some(Ok(hosted_root(running).then(|| Arc::clone(&running.turn_context)))),
+        })
+        .await
+    {
+        None => return Ok(SuspendTurnOutcome::NotActive),
+        Some(Err(())) => return Ok(SuspendTurnOutcome::UnsupportedTask),
+        Some(Ok(ctx)) => ctx,
     };
 
     let live_thread = session
@@ -60,28 +63,18 @@ pub(super) async fn suspend_turn_and_shutdown(
     })?;
 
     // A replacement turn has not passed the preflight flush, even if it reused the ID.
-    let mut closing = {
-        let mut active = session.active_turn.lock().await;
-        let Some(active_turn) = active.as_ref() else {
+    let mut closing = match session
+        .turn_coordinator
+        .suspend_if_ready(ready, hosted_context.as_ref())
+        .await?
+    {
+        super::turn_coordinator::SuspendDecision::NotActive => {
             return Ok(SuspendTurnOutcome::NotActive);
-        };
-        let Some(running) = active_turn.running() else {
-            return Ok(SuspendTurnOutcome::NotActive);
-        };
-        if !ready(running)
-            || hosted_context
-                .as_ref()
-                .is_some_and(|context| !Arc::ptr_eq(&running.turn_context, context))
-        {
+        }
+        super::turn_coordinator::SuspendDecision::UnsupportedTask => {
             return Ok(SuspendTurnOutcome::UnsupportedTask);
         }
-        let turn = active.take().and_then(ActiveTurn::detach).ok_or_else(|| {
-            CodexErr::Fatal("accepted root turn suspension had no running task".to_string())
-        })?;
-        // A late reply can wake an idle root while we save the suspended prompt.
-        // Close admission before anyone can observe the empty slot.
-        session.shutting_down.cancel();
-        turn
+        super::turn_coordinator::SuspendDecision::Suspended(turn) => turn,
     };
     let running = &mut closing.running;
     let turn_id = running.turn_context.sub_id.clone();
