@@ -40,7 +40,6 @@ codex-analytics = { workspace = true }
 codex-api = { workspace = true }
 codex-app-server-daemon = { workspace = true }
 codex-arg0 = { workspace = true }
-codex-aws-auth = { workspace = true }
 codex-cloud-config = { workspace = true }
 codex-code-mode = { workspace = true }
 codex-config = { workspace = true }
@@ -52,7 +51,6 @@ codex-diagnostics = { workspace = true }
 codex-home = { workspace = true }
 codex-exec-server = { workspace = true }
 codex-extension-api = { workspace = true }
-codex-external-agent-migration = { workspace = true }
 codex-features = { workspace = true }
 codex-multi-env-copy-file = { workspace = true }
 codex-goal-extension = { workspace = true }
@@ -70,7 +68,6 @@ codex-shell-command = { workspace = true }
 codex-skills = { workspace = true }
 codex-skills-extension = { workspace = true }
 codex-utils-cli = { workspace = true }
-codex-user-verification = { workspace = true }
 codex-utils-pty = { workspace = true }
 codex-backend-client = { workspace = true }
 codex-file-search = { workspace = true }

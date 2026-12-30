@@ -14,12 +14,9 @@ use codex_core::config::Config;
 use codex_core::config::edit::ConfigEdit;
 use codex_core::config::edit::ConfigEditsBuilder;
 use codex_login::AuthKeyringBackendKind;
-use codex_login::AuthManager;
 use codex_login::AuthRouteConfig;
 use codex_login::CLIENT_ID;
 use codex_login::ServerOptions;
-use codex_login::WorkloadIdentityAccount;
-use codex_login::is_workload_identity_selected;
 use codex_login::login_with_access_token;
 use codex_login::login_with_api_key;
 use codex_login::logout_with_revoke;
@@ -565,22 +562,6 @@ pub async fn run_login_with_device_code_fallback_to_browser(
 pub async fn run_login_status(cli_config_overrides: CliConfigOverrides) -> ! {
     let config = load_config_or_exit(cli_config_overrides).await;
 
-    if is_workload_identity_selected() {
-        match AuthManager::shared_from_config(&config, /*enable_codex_api_key_env*/ false).await {
-            Ok(manager) => {
-                eprintln!(
-                    "{}",
-                    workload_identity_status(manager.workload_identity_account())
-                );
-                std::process::exit(0);
-            }
-            Err(err) => {
-                eprintln!("Error checking login status: {err}");
-                std::process::exit(1);
-            }
-        }
-    }
-
     let auth_config = config.auth_config();
     match auth_config
         .load_auth(/*enable_codex_api_key_env*/ false)
@@ -631,32 +612,6 @@ pub async fn run_login_status(cli_config_overrides: CliConfigOverrides) -> ! {
             std::process::exit(1);
         }
     }
-}
-
-fn workload_identity_status(account: Option<WorkloadIdentityAccount>) -> String {
-    let mut lines = vec!["Logged in using workload identity".to_string()];
-    match account {
-        Some(WorkloadIdentityAccount::Chatgpt {
-            principal_id,
-            workspace_id,
-            email,
-        }) => {
-            lines.push(format!("ChatGPT principal ID: {principal_id}"));
-            lines.push(format!("Workspace ID: {workspace_id}"));
-            if let Some(email) = email {
-                lines.push(format!("Account email: {email}"));
-            }
-        }
-        Some(WorkloadIdentityAccount::Api {
-            service_account_id,
-            project_id,
-        }) => {
-            lines.push(format!("API service account ID: {service_account_id}"));
-            lines.push(format!("API project ID: {project_id}"));
-        }
-        None => {}
-    }
-    lines.join("\n")
 }
 
 async fn logout_config_server(
@@ -794,10 +749,6 @@ fn safe_format_key(key: &str) -> String {
     let suffix = &key[key.len() - 5..];
     format!("{prefix}***{suffix}")
 }
-
-#[cfg(test)]
-#[path = "login_status_tests.rs"]
-mod status_tests;
 
 #[cfg(test)]
 #[path = "login_storage_tests.rs"]

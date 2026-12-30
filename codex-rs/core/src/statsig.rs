@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use codex_features::Feature;
 use codex_login::AuthManager;
-use codex_login::is_workload_identity_selected;
 use codex_model_provider::ProviderAuthContext;
 use codex_protocol::auth::AuthMode;
 pub use codex_statsig::DynamicConfig;
@@ -89,8 +88,7 @@ impl Config {
             ),
             HostIdentity::LocalAccount => {
                 // Workload identity requires a token exchange, even when the auth modes are filtered.
-                if !is_workload_identity_selected()
-                    && let Ok(auth) = AuthManager::shared_from_config_with_auth_modes(
+                if let Ok(auth) = AuthManager::shared_from_config_with_auth_modes(
                         self,
                         /*enable_codex_api_key_env*/ false,
                         vec![

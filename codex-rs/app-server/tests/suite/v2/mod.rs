@@ -69,9 +69,6 @@ mod executor_skills;
 mod executor_skills_spawn;
 mod experimental_api;
 mod experimental_feature_list;
-mod external_agent_config;
-mod external_agent_import_sync;
-mod external_agent_memory_concurrency;
 mod feedback;
 mod frozen_cloud_skills;
 mod fs;
@@ -197,8 +194,6 @@ mod web_search;
 mod windows_sandbox_setup;
 mod workspace_routing;
 
-mod user_verification;
-mod user_verification_mcp;
 
 fn local_file(path: &std::path::Path) -> codex_utils_path_uri::EnvironmentPathUri {
     let path =

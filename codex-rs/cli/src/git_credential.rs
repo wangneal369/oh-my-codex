@@ -12,7 +12,6 @@ use codex_config::types::AuthCredentialsStoreMode;
 use codex_core::config::Config;
 use codex_core::config::ConfigBuilder;
 use codex_login::AuthManager;
-use codex_login::is_workload_identity_selected;
 use codex_login::token_data::parse_jwt_expiration;
 use codex_protocol::auth::AuthMode;
 use codex_utils_cli::CliConfigOverrides;
@@ -108,7 +107,7 @@ async fn git_token_for_origin(
     };
     // Git reads a file-backed user login. Other identities can require a network exchange.
     ensure!(
-        matches_origin_and_store(&config) && !is_workload_identity_selected(),
+        matches_origin_and_store(&config),
         "Codex Git authentication requires a file-backed ChatGPT login for this origin"
     );
     let manager = AuthManager::shared_from_config_with_auth_modes(

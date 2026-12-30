@@ -13,8 +13,6 @@ use anyhow::Context;
 use base64::Engine;
 use codex_protocol::config_types::ForcedLoginMethod;
 use codex_protocol::config_types::ModelProviderAuthInfo;
-use codex_protocol::shell_environment::OPENAI_FEDERATION_RULE_ID_ENV_VAR;
-use codex_protocol::shell_environment::OPENAI_IDENTITY_TOKEN_FILE_ENV_VAR;
 use pretty_assertions::assert_eq;
 use serde::Serialize;
 use serde_json::json;
@@ -1659,59 +1657,6 @@ impl ExternalAuth for RefreshingExternalAuth {
     }
 }
 
-#[tokio::test]
-async fn initial_external_auth_preserves_policy_until_owner_changes() {
-    let codex_home = tempdir().unwrap();
-    let controller = codex_http_client::NetworkPolicyController::default();
-    let policy = controller.policy();
-    assert!(controller.publish(
-        policy.revision(),
-        codex_http_client::DestinationPolicy::Restricted {
-            allowed_hosts: std::collections::BTreeSet::from(["allowed.example".to_string()]),
-        },
-    ));
-    let allowed = "https://allowed.example/".parse().unwrap();
-    let blocked = "https://blocked.example/".parse().unwrap();
-    let permit = policy.acquire(&allowed).unwrap();
-    let manager = AuthManager::new(
-        codex_home.path().to_path_buf(),
-        /*enable_codex_api_key_env*/ false,
-        AuthCredentialsStoreMode::Ephemeral,
-        /*forced_chatgpt_workspace_id*/ None,
-        /*chatgpt_base_url*/ None,
-        AuthKeyringBackendKind::default(),
-        AuthRouteConfig::from_http_client_factory(
-            crate::test_support::transport_default_auth_route_config()
-                .http_client_factory()
-                .clone()
-                .with_network_policy(policy.clone()),
-        ),
-    )
-    .await
-    .with_initial_external_auth(Arc::new(RefreshingExternalAuth {
-        initial: CodexAuth::from_api_key("initial-owner"),
-        refreshed: CodexAuth::from_api_key("another-owner"),
-    }))
-    .await
-    .unwrap();
-
-    assert_eq!(
-        manager.auth_cached().unwrap().api_key(),
-        Some("initial-owner")
-    );
-    assert!(permit.check().is_ok());
-    assert!(policy.acquire(&allowed).is_ok());
-    assert!(policy.acquire(&blocked).is_err());
-
-    manager.refresh_token().await.unwrap();
-    assert_eq!(
-        manager.auth_cached().unwrap().api_key(),
-        Some("another-owner")
-    );
-    assert!(permit.check().is_err());
-    assert!(policy.acquire(&allowed).is_err());
-}
-
 fn external_header_auth(account_id: Option<&'static str>) -> CodexAuth {
     let mut headers = http::HeaderMap::new();
     headers.insert(
@@ -2093,63 +2038,6 @@ async fn external_header_auth_rejects_a_disallowed_workspace_on_refresh() {
     assert_eq!(manager.auth_cached(), Some(allowed_auth));
 }
 
-#[tokio::test]
-async fn workload_identity_auth_is_immutable_and_process_local() {
-    let codex_home = tempdir().expect("tempdir");
-    let mut manager = AuthManager::from_auth_for_testing_with_home(
-        CodexAuth::from_api_key("seed"),
-        codex_home.path().to_path_buf(),
-    );
-    Arc::get_mut(&mut manager)
-        .expect("test manager should not be shared yet")
-        .workload_identity_selected = true;
-    let access_token = fake_jwt_for_auth_file_params(&AuthFileParams {
-        openai_api_key: None,
-        chatgpt_plan_type: Some("enterprise".to_string()),
-        chatgpt_account_id: Some("workspace-one".to_string()),
-    })
-    .expect("fake access token");
-    let auth =
-        CodexAuth::from_external_chatgpt_tokens(&access_token, "workspace-one", Some("enterprise"))
-            .expect("external ChatGPT auth");
-
-    manager
-        .install_external_auth(Arc::new(StaticExternalAuth(auth.clone())))
-        .await
-        .expect("workload identity auth should install");
-    manager.clear_external_auth();
-
-    assert!(manager.has_external_auth());
-    assert_eq!(manager.auth().await, Some(auth.clone()));
-    assert!(matches!(
-        manager
-            .set_external_auth(Arc::new(StaticExternalAuth(auth.clone())))
-            .await,
-        Err(RefreshTokenError::Permanent(_))
-    ));
-
-    let logout_error = manager
-        .logout()
-        .await
-        .expect_err("workload identity auth must not be logged out");
-    assert_eq!(logout_error.kind(), std::io::ErrorKind::PermissionDenied);
-    assert!(manager.has_external_auth());
-    assert_eq!(manager.auth_cached(), Some(auth));
-
-    assert!(!get_auth_file(codex_home.path()).exists());
-    let ephemeral_storage = create_auth_storage(
-        codex_home.path().to_path_buf(),
-        AuthCredentialsStoreMode::Ephemeral,
-        AuthKeyringBackendKind::default(),
-    );
-    assert!(
-        ephemeral_storage
-            .load()
-            .expect("load ephemeral auth")
-            .is_some()
-    );
-}
-
 struct ProviderAuthScript {
     tempdir: TempDir,
     command: String,
@@ -2460,26 +2348,6 @@ fn auth_config_from_preserves_all_fields() {
     let config = test_auth_manager_config(codex_home.path());
 
     assert_eq!(auth_config_from(&config), config.0);
-}
-
-#[tokio::test]
-#[serial(codex_auth_env)]
-async fn shared_from_config_prefers_workload_identity_to_explicit_access_token() {
-    let codex_home = tempdir().expect("tempdir");
-    let config = test_auth_manager_config(codex_home.path());
-    let _access_token_guard = EnvVarGuard::set(CODEX_ACCESS_TOKEN_ENV_VAR, "at-explicit");
-    let _rule_guard = EnvVarGuard::set(OPENAI_FEDERATION_RULE_ID_ENV_VAR, "rule-one");
-    let _assertion_file_guard = EnvVarGuard::remove(OPENAI_IDENTITY_TOKEN_FILE_ENV_VAR);
-
-    let error = AuthManager::shared_from_config(&config, /*enable_codex_api_key_env*/ false)
-        .await
-        .expect_err("partial workload identity config should fail closed");
-
-    assert!(
-        error
-            .to_string()
-            .contains(OPENAI_IDENTITY_TOKEN_FILE_ENV_VAR)
-    );
 }
 
 #[tokio::test]

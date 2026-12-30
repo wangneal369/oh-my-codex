@@ -17,7 +17,6 @@ use codex_websocket_auth::WebsocketAuthArgs;
 use crate::config::load_exec_server_config;
 use crate::config::load_exec_server_remote_auth_provider;
 use crate::config::read_chatgpt_stdin_auth;
-use crate::exec_server_auth;
 use crate::exec_server_credential::ExecutorCredentialPipe;
 use crate::exec_server_telemetry;
 use crate::exec_server_telemetry::ParentLifetime;
@@ -279,15 +278,7 @@ impl ExecServerCommand {
                 );
                 codex_model_provider::auth_provider_from_auth(&auth)
             } else if self.aws_sigv4 {
-                exec_server_auth::aws_sigv4_auth_provider(
-                    codex_aws_auth::AwsAuthConfig {
-                        profile: self.aws_profile,
-                        region: self.aws_region,
-                        service: self.aws_service,
-                    },
-                    config.http_client_factory(),
-                )
-                .await?
+                anyhow::bail!("AWS SigV4 authentication is not available in this build")
             } else if let Some(provider) = registration_auth {
                 provider
             } else {

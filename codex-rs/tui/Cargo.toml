@@ -56,7 +56,6 @@ codex-websocket-client = { workspace = true }
 tokio-tungstenite = { workspace = true }
 codex-login = { workspace = true }
 codex-statsig = { workspace = true }
-codex-mermaid = { workspace = true }
 codex-message-history = { workspace = true }
 codex-model-provider = { workspace = true }
 codex-model-provider-info = { workspace = true }
