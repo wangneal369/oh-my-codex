@@ -19,11 +19,11 @@ enum WidgetSelection {
 impl App {
     fn live_thread_view(&self, thread_id: ThreadId) -> Option<&ThreadView> {
         let key = self.thread_view_key(thread_id);
-        let view = self.thread_views.get(key)?;
-        let channel = self.threads.thread_event_channels.get(&thread_id)?;
+        let view = self.thread_ledger.get(key)?;
+        let channel = self.thread_ledger.channels.get(&thread_id)?;
         // Native Cloud admits turns only on the worker's selected stream.
         // Selecting a conversation there must also activate its backend attachment.
-        if !view.receives_from(&channel.store)
+        if !view.receives_from(channel.store_id)
             || view.chat_widget.thread_params_mode == crate::ThreadParamsMode::Cloud
             || self.reconnect.offline
             || self.pending_thread_switch_resets != 0
@@ -34,8 +34,8 @@ impl App {
             return None;
         }
         // A custom subagent permission definition is verified by thread/resume.
-        if self.root_thread_id() != Some(thread_id)
-            && !self.threads.side_threads.contains_key(&thread_id)
+        if self.thread_ledger.current().root_thread_id() != Some(thread_id)
+            && !self.thread_ledger.side_threads.contains_key(&thread_id)
             && view
                 .chat_widget
                 .config_ref()
@@ -57,10 +57,10 @@ impl App {
         let Some(view) = self.live_thread_view(thread_id) else {
             return false;
         };
-        let Some(previous) = self.thread_views.current_key() else {
+        let Some(previous) = self.thread_ledger.current_key() else {
             return false;
         };
-        if previous.thread_id == thread_id || self.chat_widget.may_receive_realtime_transcripts() {
+        if previous.thread_id == thread_id || self.thread_ledger.current().chat_widget.may_receive_realtime_transcripts() {
             return false;
         }
         // Preferences and account details can change while another thread is
@@ -69,16 +69,16 @@ impl App {
             && view.chat_widget.config_ref().config_layer_stack == self.config.config_layer_stack
             && !view.chat_widget.needs_config_rebuild
             && view.matches_backend_config(&self.config)
-            && view.matches_account(&self.chat_widget)
+            && view.matches_account(&self.thread_ledger.current().chat_widget)
             && self.has_compatible_model_catalog(&view.chat_widget)
     }
 
     pub(super) fn has_compatible_model_catalog(&self, widget: &ChatWidget) -> bool {
         let scoped = widget.daybreak_uses_api_key_auth();
-        scoped == self.chat_widget.daybreak_uses_api_key_auth()
+        scoped == self.thread_ledger.current().chat_widget.daybreak_uses_api_key_auth()
             && (widget.model_catalog().shares_cache(&self.model_catalog)
                 || widget.model_catalog().provider() == self.model_catalog.provider())
-            && (!scoped || widget.session_cwd() == self.chat_widget.session_cwd())
+            && (!scoped || widget.session_cwd() == self.thread_ledger.current().chat_widget.session_cwd())
     }
 
     pub(super) async fn show_resident_thread_view(
@@ -90,8 +90,8 @@ impl App {
         let key = self.thread_view_key(thread_id);
         let retain_previous = self.prepare_view_for_selection(tui, thread_id);
         // An agent editor reused within this task may last have been opened independently.
-        let task_root = self.task_root;
-        if let Some(view) = self.thread_views.get_mut(key) {
+        let task_root = self.thread_ledger.current_mut().task_root;
+        if let Some(view) = self.thread_ledger.get_mut(key) {
             view.task_root = task_root;
         }
         self.switch_resident_view(tui, key, retain_previous);
@@ -105,7 +105,7 @@ impl App {
         key: ThreadKey,
         retain_previous: bool,
     ) {
-        let previous = self.thread_views.current_key();
+        let previous = self.thread_ledger.current_key();
         let same_backend = self.selected_backend_id() == key.backend_id;
         let presented = self
             .prepare_screen_for_selection(tui, key.thread_id)
@@ -113,7 +113,7 @@ impl App {
         self.select_loaded_view(key);
         // Access programs for API keys and command-backed providers are checked per thread,
         // even when two editors share a provider and working directory.
-        let widget = &mut self.thread_views.current_mut().chat_widget;
+        let widget = &mut self.thread_ledger.current_mut().chat_widget;
         if same_backend && !widget.daybreak_uses_api_key_auth() {
             widget.refresh_retained_model_catalog(Arc::clone(&self.model_catalog));
         }
@@ -122,7 +122,7 @@ impl App {
             self.conversation_frame = frame;
         }
         if !retain_previous && let Some(previous) = previous {
-            self.thread_views.remove(previous);
+            self.thread_ledger.remove(previous);
         }
     }
 
@@ -132,23 +132,23 @@ impl App {
         app_server: &mut AppServerSession,
         thread_id: ThreadId,
     ) {
-        let progress = self.threads.thread_event_channels[&thread_id]
+        let progress = self.thread_ledger.channels[&thread_id]
             .store
             .lock()
             .await
             .recap_progress();
-        self.thread_views.current_mut().recap.prepare_for_selection(
+        self.thread_ledger.current_mut().recap.prepare_for_selection(
             thread_id,
             progress,
             tui.is_terminal_focused(),
             self.local_settings.tui.auto_recap,
             &self.app_event_tx,
         );
-        self.threads
+        self.thread_ledger
             .input_states
             .remove(&self.thread_view_key(thread_id));
         self.prepare_focused_widget(tui, app_server, thread_id);
-        self.scrollback_has_older_history = app_server.has_older_history(thread_id);
+        self.thread_ledger.current_mut().scrollback_has_older_history = app_server.has_older_history(thread_id);
         self.resume_visible_history(app_server, thread_id);
         self.startup_protected_input_boundary = true;
         self.resume_thread_view_events().await;
@@ -162,7 +162,7 @@ impl App {
         tui.clear_pending_history_lines();
         if !tui.is_owned_screen() {
             tui.defer_thread_switch_clear();
-            self.backtrack_render_pending = true;
+            self.thread_ledger.current_mut().backtrack_render_pending = true;
         }
         if self.chooser_focus().is_some() {
             self.refresh_sidebar_files(app_server, thread_id).await;
@@ -186,7 +186,7 @@ impl App {
             /*initial_user_message*/ None,
         );
         if let Some(session) = &snapshot.session
-            && session.model_provider_id != self.chat_widget.quota_provider_id()
+            && session.model_provider_id != self.thread_ledger.current_mut().chat_widget.quota_provider_id()
         {
             let account = app_server
                 .read_thread_account(session)
@@ -203,14 +203,15 @@ impl App {
         } else {
             None
         };
+        let task_root = self.thread_ledger.current().task_root;
         self.install_thread_widget(
             thread_id,
             init,
             snapshot.session.as_ref(),
-            self.task_root,
+            task_root,
             retain_previous,
         );
-        self.before_replay = before_replay;
+        self.thread_ledger.current_mut().before_replay = before_replay;
         if let Some(frame) = presented {
             self.conversation_frame = frame;
         }
@@ -235,7 +236,7 @@ impl App {
             .send(AppEvent::RestoreBackgroundTerminals(thread_id));
         archived_thread::show_cached_read_only_thread(self, thread_id);
         if retain_side_view {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .run_commit_tick_with_scope(CommitTickScope::Replay);
         }
         self.queue_thread_replay_finished(thread_id);
@@ -255,7 +256,7 @@ impl App {
         {
             return Some(parent);
         }
-        self.threads
+        self.thread_ledger
             .side_threads
             .get(&self.side_pair_key(id)?)
             .map(|side| side.parent_thread_id)
@@ -297,13 +298,13 @@ impl App {
         app_server: &AppServerSession,
         thread_id: ThreadId,
     ) {
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .set_task_mentions_enabled(app_server.task_tools_available(thread_id));
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .note_rendered_width(tui.terminal.last_known_screen_size.width);
         archived_thread::show_cached_read_only_thread(self, thread_id);
         if self.agents().is_parent_owned(thread_id) {
-            self.chat_widget.set_parent_owned_thread();
+            self.thread_ledger.current_mut().chat_widget.set_parent_owned_thread();
         }
     }
 
@@ -338,7 +339,7 @@ impl App {
         {
             // The pane is still visible. Keep its editor for painting while
             // requiring a fresh snapshot before it can accept input again.
-            self.thread_views.detach();
+            self.thread_ledger.detach();
             return true;
         }
         false
@@ -375,9 +376,9 @@ impl App {
         self.conversation_frame = Default::default();
         self.statusline_picker = None;
         self.pending_right_click_paste = None;
-        self.chat_widget.cancel_image_paste();
-        self.chat_widget.cancel_composer_primary();
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget.cancel_image_paste();
+        self.thread_ledger.current_mut().chat_widget.cancel_composer_primary();
+        self.thread_ledger.current_mut().chat_widget
             .rendered_selection
             .borrow_mut()
             .view
@@ -391,7 +392,7 @@ impl App {
                 self.selected_backend_id() == key.backend_id
             }
         };
-        let departing = &mut self.thread_views.current_mut().chat_widget;
+        let departing = &mut self.thread_ledger.current_mut().chat_widget;
         if departing.has_realtime_handoff() && !departing.realtime_conversation_is_running() {
             self.threads.retain_realtime_replay_state(
                 departing,
@@ -402,10 +403,10 @@ impl App {
         let (previous, chat_widget, task_root) = match next {
             WidgetSelection::Replace(widget, thread_id) => {
                 self.bind_thread_view(thread_id);
-                self.commit_animation = None;
-                self.focus_updates.clear();
+                self.thread_ledger.current_mut().commit_animation = None;
+                self.thread_ledger.current_mut().focus_updates.clear();
                 let previous = retired.insert(widget);
-                let current = self.thread_views.current_mut();
+                let current = self.thread_ledger.current_mut();
                 std::mem::swap(previous.as_mut(), &mut current.chat_widget);
                 (
                     previous.as_mut(),
@@ -414,7 +415,7 @@ impl App {
                 )
             }
             WidgetSelection::Select(key) | WidgetSelection::Install(key) => {
-                let Some((previous, current)) = self.thread_views.switch(key) else {
+                let Some((previous, current)) = self.thread_ledger.switch(key) else {
                     unreachable!("both views were validated before selecting the destination");
                 };
                 (
@@ -522,14 +523,14 @@ impl App {
             self.background_voice = match retired {
                 Some(widget) => Some((*widget).into()),
                 None => key
-                    .and_then(|key| self.thread_views.remove(key))
+                    .and_then(|key| self.thread_ledger.remove(key))
                     .map(super::voice_owner::BackgroundVoice),
             };
         }
-        if same_backend && self.chat_widget.thread_params_mode == crate::ThreadParamsMode::Cloud {
+        if same_backend && self.thread_ledger.current_mut().chat_widget.thread_params_mode == crate::ThreadParamsMode::Cloud {
             self.bind_cloud_account_skills(self.selected_backend_id());
         }
-        thread_links::defer_parent_input(&mut self.thread_views);
+        thread_links::defer_parent_input(&mut self.thread_ledger);
         self.refresh_agent_picker();
     }
 }

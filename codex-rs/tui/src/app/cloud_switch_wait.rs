@@ -56,7 +56,7 @@ fn handle_cloud_switch_event(
     if !cloud_handoff || !matches!(event, tui::TuiEvent::Key(_)) {
         app.invalidate_right_click_paste(&event);
     }
-    app.thread_views
+    app.thread_ledger
         .current_mut()
         .chat_widget
         .finish_image_paste(&event, app.overlay.is_none());
@@ -86,8 +86,8 @@ fn handle_cloud_switch_event(
             {
                 app.pending_right_click_paste = None;
                 app.cancel_pending_key_chord();
-                if app.chat_widget.cancel_cloud_handoff_input() == CancellationEvent::NotHandled
-                    && app.chat_widget.no_modal_or_popup_active()
+                if app.thread_ledger.current_mut().chat_widget.cancel_cloud_handoff_input() == CancellationEvent::NotHandled
+                    && app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
                 {
                     app.app_event_tx
                         .send(AppEvent::Exit(ExitMode::ShutdownFirst));
@@ -111,8 +111,8 @@ fn handle_cloud_switch_event(
                 .map(|escape| (escape, crate::text_selection::BaseCommandCopy::Allowed))
                 .chain([(key, base_command_copy)])
             {
-                if app.chat_widget.cloud_submission_pending()
-                    && app.chat_widget.handle_startup_submission_key(key)
+                if app.thread_ledger.current_mut().chat_widget.cloud_submission_pending()
+                    && app.thread_ledger.current_mut().chat_widget.handle_startup_submission_key(key)
                 {
                     app.cancel_pending_key_chord();
                 } else if let Some(key) =
@@ -125,7 +125,7 @@ fn handle_cloud_switch_event(
                         }
                         app.invalidate_right_click_paste(&event);
                     }
-                    let action = app.chat_widget.handle_restricted_key(key, mode);
+                    let action = app.thread_ledger.current_mut().chat_widget.handle_restricted_key(key, mode);
                     app.handle_widget_key_action(tui, action);
                 }
             }
@@ -133,7 +133,7 @@ fn handle_cloud_switch_event(
         }
         tui::TuiEvent::Paste(text) => {
             app.cancel_pending_key_chord();
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .handle_paste(text.replace("\r\n", "\n").replace('\r', "\n"));
             show_cloud_switch_hint(app, progress);
         }
@@ -142,13 +142,13 @@ fn handle_cloud_switch_event(
         | tui::TuiEvent::Resume
         | tui::TuiEvent::FocusGained => {
             if app
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .handle_handoff_paste_tick(tui.frame_requester())
             {
                 tui.defer_screen_size(screen_size);
                 return ControlFlow::Continue(());
             }
-            app.chat_widget.pre_draw_tick();
+            app.thread_ledger.current_mut().chat_widget.pre_draw_tick();
             draw_cloud_switch(app, tui);
         }
         tui::TuiEvent::FocusLost => {
@@ -156,7 +156,7 @@ fn handle_cloud_switch_event(
             show_cloud_switch_hint(app, progress);
         }
         tui::TuiEvent::Mouse(mouse) => {
-            if !app.chat_widget.cloud_submission_pending() {
+            if !app.thread_ledger.current_mut().chat_widget.cloud_submission_pending() {
                 app.start_right_click_paste(tui, mouse, ClipboardPasteContext::DraftHandoff);
             }
         }
@@ -166,21 +166,21 @@ fn handle_cloud_switch_event(
 
 fn show_cloud_switch_hint(app: &mut App, progress: CloudSwitchProgress) {
     let (label, action) = match progress {
-        CloudSwitchProgress::Connecting(..) if app.chat_widget.cloud_submission_pending() => return,
-        CloudSwitchProgress::Connecting(..) if app.chat_widget.fork_in_progress => {
+        CloudSwitchProgress::Connecting(..) if app.thread_ledger.current_mut().chat_widget.cloud_submission_pending() => return,
+        CloudSwitchProgress::Connecting(..) if app.thread_ledger.current_mut().chat_widget.fork_in_progress => {
             ("Forking conversation…", "")
         }
         CloudSwitchProgress::Connecting(..) => ("Connecting to Cloud…", ""),
         CloudSwitchProgress::Failed => ("Cloud conversation did not open", "draft kept"),
     };
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .set_footer_hint_override(Some(vec![(label.into(), action.into())]));
 }
 
 fn clear_cloud_switch_hint(app: &mut App) {
     app.cancel_pending_key_chord();
-    if !app.chat_widget.cloud_submission_pending() {
-        app.chat_widget.set_footer_hint_override(/*items*/ None);
+    if !app.thread_ledger.current_mut().chat_widget.cloud_submission_pending() {
+        app.thread_ledger.current_mut().chat_widget.set_footer_hint_override(/*items*/ None);
     }
 }
 
@@ -201,7 +201,7 @@ pub(super) async fn finish_failed_cloud_switch(
     tui: &mut tui::Tui,
     mut events: impl Stream<Item = tui::TuiEvent> + Unpin,
 ) -> ControlFlow<()> {
-    app.chat_widget.take_cloud_handoff_confirmation();
+    app.thread_ledger.current_mut().chat_widget.take_cloud_handoff_confirmation();
     let progress = CloudSwitchProgress::Failed;
     show_cloud_switch_hint(app, progress);
     draw_cloud_switch(app, tui);
@@ -221,7 +221,7 @@ async fn drain_cloud_switch_events(
     );
     if settle_clipboard
         && (app.pending_right_click_paste.is_some()
-            || app.chat_widget.handoff_image_deadline().is_some())
+            || app.thread_ledger.current_mut().chat_widget.handoff_image_deadline().is_some())
     {
         tui.frame_requester().schedule_frame();
     }
@@ -230,12 +230,12 @@ async fn drain_cloud_switch_events(
             app.pending_right_click_paste
                 .as_ref()
                 .and_then(|pending| tui.clipboard.text_read_deadline(&pending.request))
-                .max(app.chat_widget.handoff_image_deadline())
+                .max(app.thread_ledger.current_mut().chat_widget.handoff_image_deadline())
         } else {
             None
         };
         let deadline = app
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .composer_paste_deadline()
             .max(clipboard_deadline)
             .map(tokio::time::Instant::from_std)
@@ -259,7 +259,7 @@ pub(super) async fn wait_for_fork<T, E>(
     tui: &mut tui::Tui,
     request: impl Future<Output = Result<T, E>>,
 ) -> Option<Result<T, E>> {
-    if app.chat_widget.thread_params_mode != crate::ThreadParamsMode::Cloud {
+    if app.thread_ledger.current_mut().chat_widget.thread_params_mode != crate::ThreadParamsMode::Cloud {
         return Some(request.await);
     }
     let events = tui.event_stream();
@@ -289,7 +289,7 @@ pub(crate) async fn wait_for_cloud_switch<T, E>(
     app.cancel_pending_key_chord();
     show_cloud_switch_hint(app, progress);
     draw_cloud_switch(app, tui);
-    if app.pending_right_click_paste.is_some() || app.chat_widget.handoff_image_deadline().is_some()
+    if app.pending_right_click_paste.is_some() || app.thread_ledger.current_mut().chat_widget.handoff_image_deadline().is_some()
     {
         // A completion frame can arrive between Cloud preparation phases.
         tui.frame_requester().schedule_frame();
@@ -329,6 +329,6 @@ pub(super) async fn finish_cloud_handoff(app: &mut App, tui: &mut tui::Tui, targ
         .await
         .is_continue()
     {
-        app.chat_widget.bind_cloud_submission_destination(target);
+        app.thread_ledger.current_mut().chat_widget.bind_cloud_submission_destination(target);
     }
 }

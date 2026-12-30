@@ -8,12 +8,12 @@ async fn docked_replay_finishes_while_skills_refresh_is_pending() -> Result<()> 
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
     let parent = ThreadId::new();
     let side = ThreadId::new();
-    app.threads
+    app.thread_ledger
         .side_threads
         .insert(side, side::SideThreadState::new(parent));
     enable_side_retention(&mut app)?;
     let _ = app.config.features.disable(Feature::Plugins);
-    app.thread_views
+    app.thread_ledger
         .current_mut()
         .chat_widget
         .sync_plugin_mentions_config(&app.config);
@@ -136,7 +136,7 @@ async fn saved_chat_retry_and_supersession_with_pending_requests() -> Result<()>
     let parent = ThreadId::new();
     let children = std::array::from_fn::<_, 4, _>(|_| ThreadId::new());
     app.configure_test_thread(parent);
-    app.chat_widget.replay_thread_turns(
+    app.thread_ledger.current_mut().chat_widget.replay_thread_turns(
         vec![test_turn("parent-turn", TurnStatus::Completed, Vec::new())],
         crate::chatwidget::ReplayKind::ResumeInitialMessages,
     );

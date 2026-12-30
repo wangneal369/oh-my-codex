@@ -134,7 +134,7 @@ impl Room {
 impl App {
     pub(super) fn resolve_dot_links(&mut self, server: &AppServerSession) {
         let Some(room) = self.threads.dots.room.as_mut().filter(|room| {
-            self.thread_views.current().chat_widget.dot_room.as_ref()
+            self.thread_ledger.current().chat_widget.dot_room.as_ref()
                 == Some(&room.profile.messaging_room_id)
         }) else {
             return;

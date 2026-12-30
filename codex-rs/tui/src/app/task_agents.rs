@@ -37,11 +37,11 @@ impl TaskAgents {
 
 impl App {
     pub(super) fn agents(&self) -> &AgentNavigationState {
-        self.threads.agents.get(self.task_root)
+        self.threads.agents.get(self.thread_ledger.current().task_root)
     }
 
     pub(super) fn agents_mut(&mut self) -> &mut AgentNavigationState {
-        match self.task_root {
+        match self.thread_ledger.current_mut().task_root {
             Some(root) => self.threads.agents.roots.entry(root).or_default(),
             None => &mut self.threads.agents.pending,
         }

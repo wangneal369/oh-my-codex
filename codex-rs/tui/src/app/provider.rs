@@ -153,7 +153,7 @@ pub(super) fn handle(app: &mut App, tui: &mut Tui, server: &AppServerSession, ev
             if origin != backend || !matches!(dismissed.has_changed(), Ok(false)) {
                 return;
             }
-            let chat = &mut app.thread_views.current_mut().chat_widget;
+            let chat = &mut app.thread_ledger.current_mut().chat_widget;
             let view = match result {
                 Ok(page) => list(
                     chat.thread_id()
@@ -175,7 +175,7 @@ pub(super) fn handle(app: &mut App, tui: &mut Tui, server: &AppServerSession, ev
             if catalog.backend == backend
                 && matches!(dismissed.has_changed(), Ok(false))
                 && app.overlay.is_none()
-                && app.chat_widget.active_view_is(LIST_VIEW)
+                && app.thread_ledger.current_mut().chat_widget.active_view_is(LIST_VIEW)
             {
                 let provider = &catalog.page.data[index];
                 let mut pager = StaticOverlay::with_title(
@@ -210,14 +210,14 @@ pub(super) fn handle(app: &mut App, tui: &mut Tui, server: &AppServerSession, ev
             if backend == catalog.backend
                 && matches!(dismissed.has_changed(), Ok(false))
                 && app.overlay.is_none()
-                && app.chat_widget.active_view_is(LIST_VIEW)
+                && app.thread_ledger.current_mut().chat_widget.active_view_is(LIST_VIEW)
             {
                 let draft = editor::Draft::new(
                     index.map(|i| catalog.page.data[i].clone()),
                     &catalog.page.data,
                 );
                 let view = edit_view(app, backend, draft, /*error*/ None);
-                app.chat_widget.show_bottom_pane_view(view);
+                app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(view);
             }
         }
         Event::Write {

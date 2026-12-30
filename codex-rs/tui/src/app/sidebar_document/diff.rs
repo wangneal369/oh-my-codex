@@ -61,7 +61,7 @@ impl App {
         cwd: PathUri,
     ) -> Result<()> {
         let runner = self.workspace_command_runner.clone();
-        let profile = self.chat_widget.diff_permission_profile();
+        let profile = self.thread_ledger.current_mut().chat_widget.diff_permission_profile();
         let path = cwd.to_path_buf();
         let load = async move {
             let Some(runner) = runner else {
@@ -151,8 +151,8 @@ impl App {
         else {
             return;
         };
-        let current = if thread == self.chat_widget.thread_id() {
-            owner == backend && cwd == self.chat_widget.session_cwd()
+        let current = if thread == self.thread_ledger.current_mut().chat_widget.thread_id() {
+            owner == backend && cwd == self.thread_ledger.current_mut().chat_widget.session_cwd()
         } else if let Some(id) = thread {
             self.thread_backend_id(id).unwrap_or(backend) == owner
                 && self.thread_cwd(id).await.as_ref() == Some(cwd)

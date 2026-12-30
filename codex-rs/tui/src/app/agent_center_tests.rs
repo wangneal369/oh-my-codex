@@ -238,7 +238,7 @@ async fn dot_row_shares_task_columns_before_the_pinned_group() {
     app.agents_overview.pins_by_backend =
         [(BackendId::new(), OverviewPins::shared(vec![id]))].into();
     use crate::app::agents_overview_view::command_center::DotRow;
-    app.chat_widget.update_account_state(
+    app.thread_ledger.current_mut().chat_widget.update_account_state(
         /*status_account_display*/ None, /*plan_type*/ None,
         /*has_chatgpt_account*/ true, /*has_codex_backend_auth*/ true,
     );
@@ -329,7 +329,7 @@ async fn dot_row_shares_task_columns_before_the_pinned_group() {
     assert_eq!(selected.as_deref(), Some("shared"));
 
     // Opening a Dot can return directly to its existing Insert-mode draft.
-    app.chat_widget.toggle_vim_mode_and_notify();
+    app.thread_ledger.current_mut().chat_widget.toggle_vim_mode_and_notify();
     let mut dock = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
     dock.set_dot_rows(dot_rows(), /*previous*/ None);
     dock.handle_key_event(KeyCode::Home.into());
@@ -415,7 +415,7 @@ async fn live_center_keeps_status_order_across_progress_refreshes() {
     assert_eq!(view.thread_ids(), expected);
     let before = screen(&view, /*width*/ 100, /*height*/ 18);
     app.agents_overview.visible_thread_ids = view.thread_ids();
-    app.chat_widget.show_bottom_pane_view(Box::new(view));
+    app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
 
     for (step, id) in [ids[0], ids[2], ids[1], ids[0]].into_iter().enumerate() {
         let thread = threads
@@ -433,7 +433,7 @@ async fn live_center_keeps_status_order_across_progress_refreshes() {
         app.repaint_agents_overview();
         assert_eq!(app.agents_overview.visible_thread_ids[1], id);
         let selected = app
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .selected_index_for_present_view(AGENTS_OVERVIEW_VIEW_ID)
             .unwrap();
         assert_eq!(app.agents_overview.visible_thread_ids[selected], ids[0]);
@@ -752,7 +752,7 @@ async fn live_center_columns() {
         ThreadStatus::Idle,
     ));
     app.bind_thread_view(Some(child));
-    crate::chatwidget::activate_voice_for_thread(&mut app.chat_widget, child);
+    crate::chatwidget::activate_voice_for_thread(&mut app.thread_ledger.current_mut().chat_widget, child);
     app.agents_overview.pins_by_backend = [(
         crate::backend_id::BackendId::new(),
         OverviewPins::shared(vec![current, ThreadId::from_u128(/*value*/ 44)]),
@@ -1239,7 +1239,7 @@ async fn live_center_metadata_clips_at_grapheme_boundaries() {
 #[tokio::test]
 async fn live_center_rename_retains_target_when_status_leaves_filter() -> Result<()> {
     let mut app = make_test_app().await;
-    app.chat_widget.toggle_vim_mode_and_notify();
+    app.thread_ledger.current_mut().chat_widget.toggle_vim_mode_and_notify();
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     app.app_event_tx = AppEventSender::new(tx);
     let id = ThreadId::new();
@@ -1311,7 +1311,7 @@ async fn live_center_rename_retains_target_when_status_leaves_filter() -> Result
                 })
                 .collect();
             app.agents_overview.visible_thread_ids = view.thread_ids();
-            app.chat_widget.show_bottom_pane_view(Box::new(view));
+            app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
             let mut server = crate::start_embedded_app_server_for_picker(&app.config).await?;
             let mut tui = crate::tui::test_support::make_test_tui()?;
             // Synthetic IDs have no rollout: the server rejects the rename.
@@ -1333,7 +1333,7 @@ async fn live_center_rename_retains_target_when_status_leaves_filter() -> Result
 #[tokio::test]
 async fn escape_returns_to_a_chat_that_is_still_starting() {
     let mut app = make_test_app().await;
-    app.pending_startup_thread_start = true;
+    app.dispatcher.startup_thread_start = true;
     let mut view = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
     view.handle_key_event(KeyCode::Esc.into());
     assert!(view.is_complete());
@@ -1708,10 +1708,10 @@ async fn backspace_edits_search_and_rename_without_deleting_tasks() {
 async fn overview_clears_voice_badge_after_async_close() -> Result<()> {
     let (mut app, mut events, _) = crate::app::tests::make_test_app_with_channels().await;
     let owner = ThreadId::new();
-    crate::chatwidget::activate_voice_for_thread(&mut app.chat_widget, owner);
-    app.chat_widget.park_voice();
+    crate::chatwidget::activate_voice_for_thread(&mut app.thread_ledger.current_mut().chat_widget, owner);
+    app.thread_ledger.current_mut().chat_widget.park_voice();
     let (visible, _, _, _) = crate::chatwidget::tests::make_chatwidget_manual_with_sender().await;
-    app.background_voice = Some(std::mem::replace(&mut app.chat_widget, visible).into());
+    app.background_voice = Some(std::mem::replace(&mut app.thread_ledger.current_mut().chat_widget, visible).into());
     app.bind_task_root(owner);
     let thread = overview_thread(
         owner,
@@ -1725,8 +1725,8 @@ async fn overview_clears_voice_badge_after_async_close() -> Result<()> {
         .insert(owner, Some(thread.clone()));
     let view = app.agents_overview_view(vec![thread], Some(owner));
     app.agents_overview.visible_thread_ids = view.thread_ids();
-    app.chat_widget.show_bottom_pane_view(Box::new(view));
-    assert!(render_bottom_popup(&app.chat_widget, /*width*/ 100).contains("  voice"));
+    app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
+    assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 100).contains("  voice"));
     let mut server = crate::start_embedded_app_server_for_picker(&app.config).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     app.deliver_background_voice_notification(
@@ -1741,7 +1741,7 @@ async fn overview_clears_voice_badge_after_async_close() -> Result<()> {
     while let Ok(event) = events.try_recv() {
         Box::pin(app.handle_event(&mut tui, &mut server, event)).await?;
     }
-    assert!(!render_bottom_popup(&app.chat_widget, /*width*/ 100).contains("  voice"));
+    assert!(!render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 100).contains("  voice"));
     server.shutdown().await?;
     Ok(())
 }
@@ -1851,19 +1851,19 @@ async fn workspace_navigation_preserves_the_draft_and_reading_position() -> Resu
     let rows = (0..40)
         .map(|i| format!("Response row {i}").into())
         .collect();
-    app.transcript_cells
+    app.thread_ledger.current_mut().transcript_cells
         .push(Arc::new(history_cell::PlainHistoryCell::new(rows)));
     let paste = TuiEvent::Paste("Keep this draft".into());
     crate::boxed_future!(app.handle_tui_event(&mut tui, &mut server, paste)).await?;
 
     app.render_chat_widget_frame(&mut tui, wide)?;
-    app.scroll_transcript(/*rows*/ -10);
+    app.thread_ledger.current_mut().scroll_transcript(/*rows*/ -10);
     app.render_chat_widget_frame(&mut tui, wide)?;
     let before = buffer_text(tui.terminal.previous_buffer());
     let first = before.lines().next().unwrap().trim();
     assert!(first.starts_with("Response row"));
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "Keep this draft"
     );
 
@@ -1952,7 +1952,7 @@ async fn workspace_navigation_preserves_the_draft_and_reading_position() -> Resu
         .0;
     insta::assert_snapshot!(status.trim(), @"◌ Opening… · retry-fix");
     app.finish_docked_task_opening(&tui, id);
-    let (previous, primary) = (app.task_root, ThreadId::new());
+    let (previous, primary) = (app.thread_ledger.current_mut().task_root, ThreadId::new());
     let key = app.bind_task_root(primary);
     let _outcome = app.threads.overview.start_archive(key, [primary].into());
     app.repaint_agents_overview();
@@ -1960,7 +1960,7 @@ async fn workspace_navigation_preserves_the_draft_and_reading_position() -> Resu
     Box::pin(app.handle_workspace_key(&mut tui, &mut server, KeyCode::F(12).into())).await;
     assert!(app.workspace_center_owns_input());
     app.threads.overview.pending_archives.remove(&key);
-    app.task_root = previous;
+    app.thread_ledger.current_mut().task_root = previous;
     app.repaint_agents_overview();
 
     let [center, conversation] = wide_styles.as_slice() else {
@@ -1973,7 +1973,7 @@ async fn workspace_navigation_preserves_the_draft_and_reading_position() -> Resu
     assert_ne!(center[2].bg, conversation[2].bg);
 
     let previous_mode = app.agents_overview.view().vim_enabled;
-    app.chat_widget.toggle_vim_mode_and_notify();
+    app.thread_ledger.current_mut().chat_widget.toggle_vim_mode_and_notify();
 
     crate::boxed_future!(app.handle_tui_event(
         &mut tui,
@@ -1984,7 +1984,7 @@ async fn workspace_navigation_preserves_the_draft_and_reading_position() -> Resu
     app.render_chat_widget_frame(&mut tui, wide)?;
     assert!(buffer_text(tui.terminal.previous_buffer()).contains("No matching tasks"));
     assert_eq!(app.agents_overview.view().vim_enabled, !previous_mode);
-    app.chat_widget.toggle_vim_mode_and_notify();
+    app.thread_ledger.current_mut().chat_widget.toggle_vim_mode_and_notify();
     insta::assert_snapshot!("workspace_responsive_focus", screens.join("\n\n"));
     crate::boxed_future!(app.handle_tui_event(
         &mut tui,
@@ -2012,7 +2012,7 @@ async fn workspace_navigation_preserves_the_draft_and_reading_position() -> Resu
     assert!(screen.lines().next().unwrap().ends_with(first));
     assert!(bottom.contains(tui.terminal.last_known_cursor_pos));
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "Keep this draft"
     );
 
@@ -2132,7 +2132,7 @@ async fn workspace_navigation_preserves_the_draft_and_reading_position() -> Resu
     );
     crate::boxed_future!(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Paste("!".into())))
         .await?;
-    assert!(app.chat_widget.composer_text_with_pending().contains('!'));
+    assert!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending().contains('!'));
     crate::boxed_future!(app.handle_tui_event(
         &mut tui,
         &mut server,
@@ -2246,7 +2246,7 @@ async fn workspace_navigation_preserves_the_draft_and_reading_position() -> Resu
     crate::boxed_future!(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(repeat('c'))))
         .await?;
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "Keep this draft"
     );
     server.shutdown().await?;
@@ -2332,7 +2332,7 @@ async fn search_sort_tab_respects_configured_list_bindings_and_rename() {
 #[tokio::test]
 async fn chord_cancellation_reaches_docked_rename() {
     let mut app = make_test_app().await;
-    app.chat_widget.toggle_vim_mode_and_notify();
+    app.thread_ledger.current_mut().chat_widget.toggle_vim_mode_and_notify();
     let mut view = app.agents_overview_view(
         vec![overview_thread(
             ThreadId::new(),

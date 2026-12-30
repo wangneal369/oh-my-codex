@@ -8,9 +8,9 @@ use codex_protocol::models::PermissionProfile;
 
 impl App {
     pub(super) fn root_channel(&self) -> Option<&super::ThreadEventChannel> {
-        let root = self.task_root?;
+        let root = self.thread_ledger.current().task_root?;
         self.check_thread_owner(root).ok()?;
-        self.threads.thread_event_channels.get(&root.thread_id)
+        self.thread_ledger.channels.get(&root.thread_id)
     }
 
     pub(super) async fn root_session(&self) -> Option<ThreadSessionState> {
@@ -18,23 +18,36 @@ impl App {
     }
 
     pub(super) async fn sync_active_thread_service_tier_to_cached_session(&mut self) {
+        let tier = self
+            .thread_ledger
+            .current()
+            .chat_widget
+            .current_service_tier()
+            .map(str::to_string);
         if let Some(channel) = self.active_thread_channel()
             && let Some(session) = channel.store.lock().await.session.as_mut()
         {
-            session.service_tier = self.chat_widget.current_service_tier().map(str::to_string);
+            session.service_tier = tier;
         }
     }
 
     pub(super) async fn sync_active_thread_permission_settings_to_cached_session(&mut self) {
+        let (permission_profile, active_permission_profile) = {
+            let permissions = &self.thread_ledger.current().chat_widget.config_ref().permissions;
+            (
+                permissions.permission_profile().clone(),
+                permissions.active_permission_profile(),
+            )
+        };
+        let approval_policy = AskForApproval::from(self.config.permissions.approval_policy.value());
+        let approvals_reviewer = self.config.approvals_reviewer;
         if let Some(channel) = self.active_thread_channel()
             && let Some(session) = channel.store.lock().await.session.as_mut()
         {
-            let permissions = &self.chat_widget.config_ref().permissions;
-            session.approval_policy =
-                AskForApproval::from(self.config.permissions.approval_policy.value());
-            session.approvals_reviewer = self.config.approvals_reviewer;
-            session.permission_profile = permissions.permission_profile().clone();
-            session.active_permission_profile = permissions.active_permission_profile();
+            session.approval_policy = approval_policy;
+            session.approvals_reviewer = approvals_reviewer;
+            session.permission_profile = permission_profile;
+            session.active_permission_profile = active_permission_profile;
         }
     }
 
@@ -70,9 +83,9 @@ impl App {
                 forked_from_id: None,
                 fork_parent_title: None,
                 thread_name: None,
-                model: self.chat_widget.current_model().to_string(),
+                model: self.thread_ledger.current().chat_widget.current_model().to_string(),
                 model_provider_id: self.config.model_provider_id.clone(),
-                service_tier: self.chat_widget.current_service_tier().map(str::to_string),
+                service_tier: self.thread_ledger.current().chat_widget.current_service_tier().map(str::to_string),
                 approval_policy: AskForApproval::from(
                     self.config.permissions.approval_policy.value(),
                 ),
@@ -89,7 +102,7 @@ impl App {
                     .map(codex_utils_path_uri::PathUri::from_abs_path)
                     .collect(),
                 instruction_source_paths: Vec::new(),
-                reasoning_effort: self.chat_widget.current_reasoning_effort(),
+                reasoning_effort: self.thread_ledger.current().chat_widget.current_reasoning_effort(),
                 collaboration_mode: None,
                 message_history: None,
                 network_proxy: None,
@@ -124,7 +137,7 @@ impl App {
     }
 
     fn current_permission_profile(&self) -> PermissionProfile {
-        self.chat_widget
+        self.thread_ledger.current().chat_widget
             .config_ref()
             .permissions
             .permission_profile()
@@ -132,7 +145,7 @@ impl App {
     }
 
     fn current_active_permission_profile(&self) -> Option<ActivePermissionProfile> {
-        self.chat_widget
+        self.thread_ledger.current().chat_widget
             .config_ref()
             .permissions
             .active_permission_profile()
@@ -218,7 +231,7 @@ mod tests {
 
         app.bind_task_root(main_thread_id);
         app.bind_thread_view(Some(main_thread_id));
-        app.threads.thread_event_channels.insert(
+        app.thread_ledger.channels.insert(
             main_thread_id,
             ThreadEventChannel::new_with_session(
                 /*capacity*/ 4,
@@ -226,7 +239,7 @@ mod tests {
                 Vec::new(),
             ),
         );
-        app.threads.thread_event_channels.insert(
+        app.thread_ledger.channels.insert(
             side_thread_id,
             ThreadEventChannel::new_with_session(
                 /*capacity*/ 4,
@@ -234,7 +247,7 @@ mod tests {
                 Vec::new(),
             ),
         );
-        app.threads
+        app.thread_ledger
             .side_threads
             .insert(side_thread_id, SideThreadState::new(main_thread_id));
         app.config.permissions.approval_policy =
@@ -243,8 +256,8 @@ mod tests {
         let expected_permission_profile = PermissionProfile::workspace_write();
         let expected_active_permission_profile =
             ActivePermissionProfile::new(BUILT_IN_PERMISSION_PROFILE_WORKSPACE);
-        app.chat_widget.handle_thread_session(main_session.clone());
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget.handle_thread_session(main_session.clone());
+        app.thread_ledger.current_mut().chat_widget
             .set_permission_profile_from_session_snapshot(PermissionProfileSnapshot::active(
                 expected_permission_profile.clone(),
                 expected_active_permission_profile.clone(),
@@ -267,8 +280,8 @@ mod tests {
         };
 
         let main_store_session = app
-            .threads
-            .thread_event_channels
+            .thread_ledger
+            .channels
             .get(&main_thread_id)
             .expect("main thread channel")
             .store
@@ -279,8 +292,8 @@ mod tests {
         assert_eq!(main_store_session, Some(expected_main_session));
 
         let side_store_session = app
-            .threads
-            .thread_event_channels
+            .thread_ledger
+            .channels
             .get(&side_thread_id)
             .expect("side thread channel")
             .store
@@ -325,11 +338,11 @@ mod tests {
 
         app.bind_task_root(thread_id);
         app.bind_thread_view(Some(thread_id));
-        app.threads.thread_event_channels.insert(
+        app.thread_ledger.channels.insert(
             thread_id,
             ThreadEventChannel::new_with_session(/*capacity*/ 4, session.clone(), Vec::new()),
         );
-        app.chat_widget.handle_thread_session(session.clone());
+        app.thread_ledger.current_mut().chat_widget.handle_thread_session(session.clone());
         app.config.permissions.approval_policy =
             codex_config::Constrained::allow_any(AskForApproval::OnRequest.to_core());
 
@@ -343,8 +356,8 @@ mod tests {
         };
 
         let store_session = app
-            .threads
-            .thread_event_channels
+            .thread_ledger
+            .channels
             .get(&thread_id)
             .expect("thread channel")
             .store
@@ -367,12 +380,12 @@ mod tests {
 
         app.bind_task_root(thread_id);
         app.bind_thread_view(Some(thread_id));
-        app.threads.thread_event_channels.insert(
+        app.thread_ledger.channels.insert(
             thread_id,
             ThreadEventChannel::new_with_session(/*capacity*/ 4, session.clone(), Vec::new()),
         );
-        app.chat_widget.handle_thread_session(session);
-        app.chat_widget.set_service_tier(/*service_tier*/ None);
+        app.thread_ledger.current_mut().chat_widget.handle_thread_session(session);
+        app.thread_ledger.current_mut().chat_widget.set_service_tier(/*service_tier*/ None);
 
         app.sync_active_thread_service_tier_to_cached_session()
             .await;
@@ -383,8 +396,8 @@ mod tests {
         };
 
         let store_session = app
-            .threads
-            .thread_event_channels
+            .thread_ledger
+            .channels
             .get(&thread_id)
             .expect("thread channel")
             .store
@@ -449,7 +462,7 @@ mod tests {
         app.enqueue_primary_thread_session(primary_session, Vec::new())
             .await
             .unwrap();
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .set_permission_profile_with_active_profile(
                 PermissionProfile::read_only(),
                 /*active_permission_profile*/ None,
@@ -469,7 +482,7 @@ mod tests {
             (Some(other_parent), None)
         );
         let expected_permission_profile = app
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .config_ref()
             .permissions
             .permission_profile()
@@ -494,7 +507,7 @@ mod tests {
         )
         .await
         .expect("thread started");
-        let store = app.threads.thread_event_channels[&read_thread_id]
+        let store = app.thread_ledger.channels[&read_thread_id]
             .store
             .lock()
             .await;

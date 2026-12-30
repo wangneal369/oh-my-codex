@@ -121,7 +121,7 @@ impl App {
     }
 
     pub(super) fn schedule_recap_check(&mut self, thread_id: ThreadId, now: Instant) {
-        self.thread_views.current_mut().recap.schedule_check(
+        self.thread_ledger.current_mut().recap.schedule_check(
             thread_id,
             now,
             self.local_settings.tui.auto_recap,
@@ -130,26 +130,26 @@ impl App {
     }
 
     pub(super) fn clear_recap_request(&mut self, trigger: RecapTrigger) {
-        self.recap.clear_in_flight_request();
+        self.thread_ledger.current_mut().recap.clear_in_flight_request();
 
         if !matches!(trigger, RecapTrigger::Manual) {
             return;
         }
 
-        self.chat_widget.clear_recap_loading();
+        self.thread_ledger.current_mut().chat_widget.clear_recap_loading();
 
         let Some(index) = self
-            .transcript_cells
+            .thread_ledger.current_mut().transcript_cells
             .iter()
             .rposition(|cell| cell.as_any().is::<ThreadRecapLoadingCell>())
         else {
             return;
         };
 
-        self.transcript_cells.remove(index);
-        self.retain_native_history();
+        self.thread_ledger.current_mut().transcript_cells.remove(index);
+        self.thread_ledger.current_mut().retain_native_history();
         if let Some(Overlay::Transcript(overlay)) = &mut self.overlay {
-            overlay.replace_cells(self.thread_views.current().transcript_cells.clone());
+            overlay.replace_cells(self.thread_ledger.current().transcript_cells.clone());
         }
     }
 
@@ -158,13 +158,13 @@ impl App {
             return;
         }
         match request.trigger {
-            RecapTrigger::Automatic => self.thread_views.current_mut().recap.schedule_retry(
+            RecapTrigger::Automatic => self.thread_ledger.current_mut().recap.schedule_retry(
                 request.thread_id,
                 self.app_event_tx.clone(),
                 request.turn_revision,
             ),
             RecapTrigger::Manual => self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .add_command_feedback(Err(MANUAL_RECAP_FAILURE_MESSAGE.to_string())),
         }
     }
@@ -177,7 +177,7 @@ impl App {
     ) {
         if app_server.thread_params_mode().settings_owner() == ThreadSettingsOwner::Server {
             if matches!(trigger, RecapTrigger::Manual) {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_command_feedback(Err(CLOUD_RECAP_UNAVAILABLE_MESSAGE.to_string()));
             }
             return;
@@ -185,19 +185,19 @@ impl App {
         if !self.recap_trigger_enabled(trigger) {
             return;
         }
-        if self.recap.has_in_flight_request() {
+        if self.thread_ledger.current_mut().recap.has_in_flight_request() {
             if matches!(trigger, RecapTrigger::Manual) {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_command_feedback(Err(MANUAL_RECAP_IN_PROGRESS_MESSAGE.to_string()));
             }
             return;
         }
 
-        let running = self.chat_widget.is_user_turn_pending_or_running();
+        let running = self.thread_ledger.current_mut().chat_widget.is_user_turn_pending_or_running();
         let history = recap_history(if running {
-            history::completed_history(&self.transcript_cells)
+            history::completed_history(&self.thread_ledger.current_mut().transcript_cells)
         } else {
-            &self.transcript_cells
+            &self.thread_ledger.current_mut().transcript_cells
         });
         if history.is_empty() {
             if matches!(trigger, RecapTrigger::Manual) {
@@ -206,7 +206,7 @@ impl App {
                 } else {
                     MANUAL_RECAP_EMPTY_HISTORY_MESSAGE
                 };
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_command_feedback(Err(message.to_string()));
             }
             return;
@@ -214,19 +214,19 @@ impl App {
 
         // A live tool or answer already owns the active cell.
         if !running && matches!(trigger, RecapTrigger::Manual) {
-            self.chat_widget.show_recap_loading();
+            self.thread_ledger.current_mut().chat_widget.show_recap_loading();
         }
 
         let request = RecapRequest {
             thread_id,
             request_id: Uuid::new_v4(),
             trigger,
-            completed_turn_count: self.recap.completed_turns,
-            turn_revision: self.recap.turn_revision,
+            completed_turn_count: self.thread_ledger.current_mut().recap.completed_turns,
+            turn_revision: self.thread_ledger.current_mut().recap.turn_revision,
         };
         let request_handle = app_server.request_handle();
-        let model = self.chat_widget.current_model().to_string();
-        let config = self.chat_widget.config_ref();
+        let model = self.thread_ledger.current_mut().chat_widget.current_model().to_string();
+        let config = self.thread_ledger.current_mut().chat_widget.config_ref();
         let cwd = if app_server.uses_remote_workspace() {
             app_server
                 .remote_cwd_override()
@@ -266,9 +266,9 @@ impl App {
             });
         });
 
-        self.recap.in_flight_request_id = Some(request.request_id);
-        self.recap.in_flight_trigger = Some(request.trigger);
-        self.recap.in_flight_request = Some(task);
+        self.thread_ledger.current_mut().recap.in_flight_request_id = Some(request.request_id);
+        self.thread_ledger.current_mut().recap.in_flight_trigger = Some(request.trigger);
+        self.thread_ledger.current_mut().recap.in_flight_request = Some(task);
     }
 
     pub(super) fn handle_recap_started(
@@ -286,10 +286,10 @@ impl App {
             completed_turn_count,
             turn_revision,
         } = request;
-        let is_current_request = self.recap.in_flight_request_id == Some(request_id)
-            && self.recap.in_flight_trigger == Some(trigger);
+        let is_current_request = self.thread_ledger.current_mut().recap.in_flight_request_id == Some(request_id)
+            && self.thread_ledger.current_mut().recap.in_flight_trigger == Some(trigger);
         if is_current_request {
-            self.recap.in_flight_request.take();
+            self.thread_ledger.current_mut().recap.in_flight_request.take();
         }
 
         let temporary_thread_id_text = match result {
@@ -306,7 +306,7 @@ impl App {
 
         let trigger_is_eligible = match trigger {
             RecapTrigger::Automatic => self
-                .recap
+                .thread_ledger.current_mut().recap
                 .should_generate(tokio::time::Instant::now().into_std()),
             RecapTrigger::Manual => true,
         };
@@ -377,8 +377,8 @@ impl App {
             });
         });
 
-        self.recap.in_flight_thread_id = Some(temporary_thread_id);
-        self.recap.in_flight_request = Some(task);
+        self.thread_ledger.current_mut().recap.in_flight_thread_id = Some(temporary_thread_id);
+        self.thread_ledger.current_mut().recap.in_flight_request = Some(task);
     }
 
     // Explicit recaps describe the requested snapshot. Only automatic recaps need
@@ -387,9 +387,9 @@ impl App {
         self.current_displayed_thread_id() == Some(request.thread_id)
             && self.recap_trigger_enabled(request.trigger)
             && (request.trigger == RecapTrigger::Manual
-                || (!self.chat_widget.is_user_turn_pending_or_running()
-                    && self.recap.completed_turns == request.completed_turn_count
-                    && self.recap.turn_revision == request.turn_revision))
+                || (!self.thread_ledger.current().chat_widget.is_user_turn_pending_or_running()
+                    && self.thread_ledger.current().recap.completed_turns == request.completed_turn_count
+                    && self.thread_ledger.current().recap.turn_revision == request.turn_revision))
     }
 
     pub(super) fn handle_generated_recap(
@@ -405,9 +405,9 @@ impl App {
             completed_turn_count,
             ..
         } = request;
-        if self.recap.in_flight_request_id != Some(request_id)
-            || self.recap.in_flight_trigger != Some(trigger)
-            || self.recap.in_flight_thread_id != Some(temporary_thread_id)
+        if self.thread_ledger.current_mut().recap.in_flight_request_id != Some(request_id)
+            || self.thread_ledger.current_mut().recap.in_flight_trigger != Some(trigger)
+            || self.thread_ledger.current_mut().recap.in_flight_thread_id != Some(temporary_thread_id)
         {
             return None;
         }
@@ -426,7 +426,7 @@ impl App {
                     return None;
                 };
 
-                self.recap.mark_recapped(completed_turn_count);
+                self.thread_ledger.current_mut().recap.mark_recapped(completed_turn_count);
                 Some(ThreadRecapHistoryCell::new(recap.summary).with_next_action(recap.next_action))
             }
             Err(error) => {

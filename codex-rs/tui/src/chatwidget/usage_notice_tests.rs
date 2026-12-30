@@ -319,7 +319,7 @@ async fn notice_redraws_when_only_limit_blockers_change() {
 #[tokio::test]
 async fn overlapping_reads_keep_older_success_when_newer_read_fails() -> color_eyre::Result<()> {
     let mut app = crate::app::test_support::make_test_app().await;
-    set_chatgpt_auth(&mut app.chat_widget);
+    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
     let mut session = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let low = snapshot(/*used_percent*/ 92);
@@ -343,14 +343,14 @@ async fn overlapping_reads_keep_older_success_when_newer_read_fails() -> color_e
             request_id: uuid::Uuid::from_u128(id.into()),
         };
         for id in first_id..=first_id + 1 {
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .show_status(Some(uuid::Uuid::from_u128(id.into())));
             app.refresh_rate_limits(&session, origin(id));
         }
         if let Some(rolling) = rolling {
-            app.chat_widget.on_rolling_rate_limit_snapshot(rolling);
+            app.thread_ledger.current_mut().chat_widget.on_rolling_rate_limit_snapshot(rolling);
         }
-        let before = app.chat_widget.usage_notice_state.current();
+        let before = app.thread_ledger.current_mut().chat_widget.usage_notice_state.current();
         for (request_id, result, expected) in [
             (
                 first_id + 1,
@@ -373,7 +373,7 @@ async fn overlapping_reads_keep_older_success_when_newer_read_fails() -> color_e
                 },
             )
             .await?;
-            assert_eq!(app.chat_widget.usage_notice_state.current(), expected);
+            assert_eq!(app.thread_ledger.current_mut().chat_widget.usage_notice_state.current(), expected);
         }
     }
     session.shutdown().await?;

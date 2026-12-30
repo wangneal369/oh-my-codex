@@ -173,7 +173,7 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
     // Check ordinary trial fallback independently of the exact rollout pair.
     model.model.push_str("-preview");
     model.id.clone_from(&model.model);
-    let widget = &mut app.chat_widget;
+    let widget = &mut app.thread_ledger.current_mut().chat_widget;
     widget.model_welcome = Some(ModelWelcome::default());
     widget.empty_state_animation.borrow_mut().start_fresh();
     let mut quota = serde_json::json!({"primary":{"usedPercent":92,"windowDurationMins":300}});
@@ -182,7 +182,7 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
     tui.set_owned_screen(/*owned*/ true)?;
     let tab = || TuiEvent::Key(KeyCode::Tab.into());
     fn welcome(app: &mut App) -> &mut ModelWelcome {
-        app.chat_widget.model_welcome.as_mut().unwrap()
+        app.thread_ledger.current_mut().chat_widget.model_welcome.as_mut().unwrap()
     }
     let (low, high) = (Some(ReasoningEffort::Low), Some(ReasoningEffort::High));
     // Reject trials that could change a saved preference, including during discovery.
@@ -198,15 +198,15 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
             has_unknown_cyber_programs: false,
             cyber,
         });
-        app.chat_widget.daybreak_enabled = enabled;
-        set_test_model_catalog(&mut app.chat_widget, vec![target]);
+        app.thread_ledger.current_mut().chat_widget.daybreak_enabled = enabled;
+        set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, vec![target]);
         let offer = app.model_offer(app.first_screen_composer(), /*owned*/ true);
         assert_eq!(offer.is_some(), expected);
     }
-    set_test_model_catalog(&mut app.chat_widget, vec![model.clone()]);
-    app.chat_widget.set_model(&model.model);
+    set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, vec![model.clone()]);
+    app.thread_ledger.current_mut().chat_widget.set_model(&model.model);
     assert!(!draw(&mut app, &mut tui, width)?.contains("Active in this thread"));
-    app.chat_widget.set_model(source);
+    app.thread_ledger.current_mut().chat_widget.set_model(source);
     assert!(draw(&mut app, &mut tui, /*width*/ 18)?.contains("8% left"));
     assert!(welcome(&mut app).seen.is_none() && app.presented_trial().is_none());
 
@@ -217,14 +217,14 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
     let draft = app.model_offer(Some(ComposerState::Draft), /*owned*/ true);
     assert!(draft.is_some_and(|o| o.started.is_some() && o.shortcut.is_none()));
     Box::pin(app.handle_tui_event(&mut tui, &mut server, tab())).await?;
-    assert_eq!(app.chat_widget.current_model(), source);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), source);
     assert!(draw(&mut app, &mut tui, width)?.contains("tab  Try"));
     let start = app.presented_trial().unwrap().0.started.unwrap();
-    app.chat_widget.apply_external_edit("draft ".repeat(20));
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("draft ".repeat(20));
     draw(&mut app, &mut tui, width)?;
     assert_eq!(app.presented_trial().unwrap().0.started, Some(start));
     assert!(app.presented_trial().unwrap().0.drift.is_some());
-    app.chat_widget.apply_external_edit(String::new());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
     draw(&mut app, &mut tui, width / 2)?;
     draw(&mut app, &mut tui, width)?;
     assert!(app.presented_trial().unwrap().0.drift.is_none());
@@ -232,21 +232,21 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
     store.lock().await.set_active_turn_id("other client".into());
     assert!(!app.try_model_welcome(&mut tui, &mut server, &tab()).await);
     store.lock().await.clear_active_turn_id();
-    set_test_model_catalog(&mut app.chat_widget, vec![]);
+    set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, vec![]);
     assert!(!app.try_model_welcome(&mut tui, &mut server, &tab()).await);
     let mut faster = model.clone();
     faster.default_service_tier = Some("priority".into());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .set_feature_enabled(codex_features::Feature::FastMode, /*enabled*/ true);
-    set_test_model_catalog(&mut app.chat_widget, vec![faster]);
+    set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, vec![faster]);
     assert!(!app.try_model_welcome(&mut tui, &mut server, &tab()).await);
-    set_test_model_catalog(&mut app.chat_widget, vec![model.clone()]);
-    let thread = app.thread_views.current_key().unwrap();
-    app.chat_widget.park_view(thread);
-    app.chat_widget.view_id().set_parked_key(/*key*/ None);
+    set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, vec![model.clone()]);
+    let thread = app.thread_ledger.current_key().unwrap();
+    app.thread_ledger.current_mut().chat_widget.park_view(thread);
+    app.thread_ledger.current_mut().chat_widget.view_id().set_parked_key(/*key*/ None);
     assert!(!app.try_model_welcome(&mut tui, &mut server, &tab()).await);
     draw(&mut app, &mut tui, width)?;
-    app.chat_widget.apply_external_edit("First draft".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("First draft".into());
     assert!(!app.try_model_welcome(&mut tui, &mut server, &tab()).await);
     let draft = draw(&mut app, &mut tui, width)?;
     let braille = |c| ('\u{2801}'..='\u{28ff}').contains(&c);
@@ -256,8 +256,8 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
         .collect::<Vec<_>>()
         .join("\n");
     insta::assert_snapshot!("welcome_while_drafting", draft_welcome);
-    app.chat_widget.apply_external_edit(String::new());
-    let widget = &mut app.chat_widget;
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
+    let widget = &mut app.thread_ledger.current_mut().chat_widget;
     let support = crate::image_protocol::PetImageSupport::Supported(crate::image_protocol::ImageProtocol::Kitty);
     widget.set_pet_image_support_for_tests(support);
     widget.set_plan_mode_reasoning_effort(Some(ReasoningEffort::Max));
@@ -273,7 +273,7 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
     let id = thread.thread_id;
     let mut snapshots = Vec::new();
     for effort in [low.clone(), Some(ReasoningEffort::Medium), high.clone()] {
-        app.chat_widget.set_reasoning_effort(effort.clone());
+        app.thread_ledger.current_mut().chat_widget.set_reasoning_effort(effort.clone());
         app.sync_active_thread_reasoning_setting(&mut server, effort.clone())
             .await;
         app.sync_active_thread_model_setting(&mut server, source.into(), effort)
@@ -286,20 +286,20 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
         let event = ServerNotification::ThreadSettingsUpdated(snapshots[index].clone());
         app.enqueue_thread_notification(id, event).await?;
     }
-    assert_eq!(app.chat_widget.current_reasoning_effort(), low);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.current_reasoning_effort(), low);
     assert_eq!(app.root_session().await.unwrap().reasoning_effort, low);
     *welcome(&mut app) = waiting;
-    app.chat_widget.set_service_tier(speed.clone());
-    app.chat_widget.set_reasoning_effort(high.clone());
+    app.thread_ledger.current_mut().chat_widget.set_service_tier(speed.clone());
+    app.thread_ledger.current_mut().chat_widget.set_reasoning_effort(high.clone());
     let mut stale = snapshots.remove(0).thread_settings;
     stale.service_tier.clone_from(&priority);
     app.reconcile_model_trial(&mut stale);
     assert_eq!((&stale.effort, &stale.service_tier), (&high, &speed));
-    app.chat_widget.set_service_tier(priority.clone());
+    app.thread_ledger.current_mut().chat_widget.set_service_tier(priority.clone());
     Box::pin(app.handle_tui_event(&mut tui, &mut server, tab())).await?;
     assert!(draw(&mut app, &mut tui, width)?.contains("Active in this thread"));
     let accepted = crate::app::tests::next_thread_settings_updated(&mut server, id).await;
-    assert_eq!(app.chat_widget.config_ref().plan_mode_reasoning_effort, low);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.config_ref().plan_mode_reasoning_effort, low);
     assert_eq!(accepted.thread_settings.service_tier, priority);
     let armed = welcome(&mut app).clone();
     stale.model_provider = "other".into();
@@ -309,11 +309,11 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
     welcome(&mut app).park();
     assert!(welcome(&mut app).pending.is_none());
     *welcome(&mut app) = armed.clone();
-    let mut plan = app.chat_widget.effective_collaboration_mode();
+    let mut plan = app.thread_ledger.current_mut().chat_widget.effective_collaboration_mode();
     plan.mode = ModeKind::Plan;
     plan.settings.model = older.into();
     plan.settings.developer_instructions = Some("Plan first".into());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .set_effective_collaboration_mode(plan.clone());
     let mut different = accepted.thread_settings.clone();
     different.effort.clone_from(&high);
@@ -330,19 +330,19 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
     snapshots[0] = accepted.clone();
     let ack = ServerNotification::ThreadSettingsUpdated(accepted);
     app.enqueue_thread_notification(id, ack.clone()).await?;
-    assert_eq!(app.chat_widget.effective_collaboration_mode(), plan);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.effective_collaboration_mode(), plan);
     assert!(welcome(&mut app).pending.is_none());
     app.enqueue_thread_notification(id, ack.clone()).await?;
-    let mut latest = app.chat_widget.effective_collaboration_mode();
+    let mut latest = app.thread_ledger.current_mut().chat_widget.effective_collaboration_mode();
     assert_eq!(latest.mode, ModeKind::Default);
     // Keep the server's instructions, the newer effort and the user's Fast opt-out.
     latest.settings.reasoning_effort.clone_from(&high);
     *welcome(&mut app) = armed.clone();
-    app.chat_widget.set_reasoning_effort(high.clone());
-    app.chat_widget.toggle_fast_mode_from_ui();
+    app.thread_ledger.current_mut().chat_widget.set_reasoning_effort(high.clone());
+    app.thread_ledger.current_mut().chat_widget.toggle_fast_mode_from_ui();
     app.enqueue_thread_notification(id, ack).await?;
-    assert_eq!(app.chat_widget.configured_service_tier(), speed);
-    assert_eq!(app.chat_widget.effective_collaboration_mode(), latest);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.configured_service_tier(), speed);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.effective_collaboration_mode(), latest);
     // Submit after reselecting the same target. The first identical reply may be stale.
     *welcome(&mut app) = armed;
     welcome(&mut app).dismiss();
@@ -354,19 +354,19 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
     for snapshot in &snapshots {
         let event = ServerNotification::ThreadSettingsUpdated(snapshot.clone());
         app.enqueue_thread_notification(id, event).await?;
-        assert_eq!(app.chat_widget.current_model(), model.model);
-        assert_eq!(app.chat_widget.current_reasoning_effort(), high);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), model.model);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.current_reasoning_effort(), high);
     }
     let s = app.root_session().await.unwrap();
     assert_eq!((&s.model, &s.service_tier), (&model.model, &speed));
     let later = ServerNotification::ThreadSettingsUpdated(snapshots.pop().unwrap());
     app.enqueue_thread_notification(id, later).await?;
-    assert_eq!(app.chat_widget.current_model(), source);
-    assert!(app.chat_widget.model_welcome.is_none());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), source);
+    assert!(app.thread_ledger.current_mut().chat_widget.model_welcome.is_none());
 
     // Seeing the full introduction doesn't spend the offer on an older thread.
-    app.chat_widget.model_welcome = Some(ModelWelcome::default());
-    app.chat_widget.set_reasoning_effort(low.clone());
+    app.thread_ledger.current_mut().chat_widget.model_welcome = Some(ModelWelcome::default());
+    app.thread_ledger.current_mut().chat_widget.set_reasoning_effort(low.clone());
     assert!(!draw(&mut app, &mut tui, width)?.contains("GPT-6.3 Astra is here"));
     let seen = std::mem::take(&mut app.model_offers.seen);
     assert!(
@@ -374,23 +374,23 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
             .is_some()
     );
     app.model_offers.seen = seen;
-    app.transcript_cells.push(user_cell("Previous question"));
+    app.thread_ledger.current_mut().transcript_cells.push(user_cell("Previous question"));
     app.resume_welcome(&mut server, id).await;
     assert!(app.model_offer(/*fresh*/ None, /*owned*/ true).is_none());
-    app.chat_widget.set_model(older);
+    app.thread_ledger.current_mut().chat_widget.set_model(older);
     // In Plan, an unset Default override can otherwise hide an expensive model default.
-    let normal = app.chat_widget.effective_collaboration_mode();
-    app.chat_widget
+    let normal = app.thread_ledger.current_mut().chat_widget.effective_collaboration_mode();
+    app.thread_ledger.current_mut().chat_widget
         .set_effective_collaboration_mode(plan.clone());
-    app.chat_widget.set_reasoning_effort(/*effort*/ None);
+    app.thread_ledger.current_mut().chat_widget.set_reasoning_effort(/*effort*/ None);
     assert!(app.model_offer(/*fresh*/ None, /*owned*/ true).is_some());
     let mut costly = model.clone();
     costly.default_reasoning_effort = ReasoningEffort::Max;
-    set_test_model_catalog(&mut app.chat_widget, vec![costly]);
+    set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, vec![costly]);
     assert!(app.model_offer(/*fresh*/ None, /*owned*/ true).is_none());
-    app.chat_widget.set_effective_collaboration_mode(normal);
+    app.thread_ledger.current_mut().chat_widget.set_effective_collaboration_mode(normal);
     // The built-in Plan preset uses Medium even without a user override.
-    let mut catalog = app.chat_widget.model_catalog();
+    let mut catalog = app.thread_ledger.current_mut().chat_widget.model_catalog();
     let presets = Arc::make_mut(&mut catalog);
     presets.collaboration_modes =
         codex_models_manager::collaboration_mode_presets::builtin_collaboration_mode_presets();
@@ -399,29 +399,29 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
     target
         .supported_reasoning_efforts
         .retain(|l| l.effort != ReasoningEffort::Medium);
-    app.chat_widget.refresh_retained_model_catalog(catalog);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.refresh_retained_model_catalog(catalog);
+    app.thread_ledger.current_mut().chat_widget
         .set_plan_mode_reasoning_effort(/*effort*/ None);
     let offer = app.model_offer(/*fresh*/ None, /*owned*/ true).unwrap();
     assert_eq!(offer.other_effort, Some(ReasoningEffort::Low));
-    set_test_model_catalog(&mut app.chat_widget, vec![model.clone()]);
+    set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, vec![model.clone()]);
     let removed = Some(ReasoningEffort::Custom("retired".into()));
-    app.chat_widget.set_plan_mode_reasoning_effort(removed);
+    app.thread_ledger.current_mut().chat_widget.set_plan_mode_reasoning_effort(removed);
     draw(&mut app, &mut tui, width)?;
     assert!(welcome(&mut app).seen.is_none());
     quota["primary"]["usedPercent"] = 0.into();
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .on_rate_limit_snapshot(serde_json::from_value(quota)?);
     app.agents_mut().mark_parent_owned(id);
     draw(&mut app, &mut tui, width)?;
     assert!(welcome(&mut app).seen.is_none());
     app.agents_mut().remove(id);
     tui.set_owned_screen(/*owned*/ false)?;
-    app.chat_widget.apply_external_edit("Next prompt".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("Next prompt".into());
     assert!(draw(&mut app, &mut tui, width)?.contains("GPT-6.3 Astra · Available in /model"));
     assert!(welcome(&mut app).seen.is_none());
     assert!(app.can_read_terminal_after_thread_switch(&tui, &events));
-    app.chat_widget.apply_external_edit(String::new());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
     let inline = draw(&mut app, &mut tui, width)?;
     assert!(!app.can_read_terminal_after_thread_switch(&tui, &events));
     let hint = inline.lines().find(|s| s.contains("Try in")).unwrap();
@@ -429,21 +429,21 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
     insta::assert_snapshot!(hint, @"✶ GPT-6.3 Astra · tab  Try in this thread");
 
     tui.set_owned_screen(/*owned*/ true)?;
-    app.chat_widget.handle_paste("Next prompt".into());
+    app.thread_ledger.current_mut().chat_widget.handle_paste("Next prompt".into());
     let owned = draw(&mut app, &mut tui, width)?;
     let hint = owned.lines().find(|s| s.contains("Try in")).unwrap();
     insta::assert_snapshot!(hint, @"✶ GPT-6.3 Astra · Try in this thread");
     let (_, hit) = app.presented_trial().unwrap();
     assert_eq!(usize::from(hit.x), Line::from("✶ GPT-6.3 Astra · ").width());
     let click = mouse(MouseEventKind::Down(MouseButton::Left), hit.x, hit.y);
-    app.chat_widget.set_reasoning_effort(high.clone());
+    app.thread_ledger.current_mut().chat_widget.set_reasoning_effort(high.clone());
     // Click, then switch back at standard speed and enter Plan before the trial confirms.
-    app.chat_widget.set_service_tier(priority);
+    app.thread_ledger.current_mut().chat_widget.set_service_tier(priority);
     let shown = welcome(&mut app).clone();
-    let before = app.chat_widget.effective_collaboration_mode();
+    let before = app.thread_ledger.current_mut().chat_widget.effective_collaboration_mode();
     assert!(app.try_model_welcome(&mut tui, &mut server, &click).await);
     let accepted = crate::app::tests::next_thread_settings_updated(&mut server, id).await;
-    assert_eq!(app.chat_widget.config_ref().plan_mode_reasoning_effort, low);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.config_ref().plan_mode_reasoning_effort, low);
     let old = older.into();
     let upgrade = false;
     app.apply_local_session_model(&mut server, old, high.clone(), speed.clone(), upgrade)
@@ -451,26 +451,26 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
         .unwrap();
     assert_eq!(welcome(&mut app).before_switch, 1);
     plan.settings.reasoning_effort.clone_from(&high);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .set_effective_collaboration_mode(plan.clone());
     welcome(&mut app).dismiss();
     app.enqueue_thread_notification(id, ServerNotification::ThreadSettingsUpdated(accepted))
         .await?;
-    assert_eq!(app.chat_widget.effective_collaboration_mode(), plan);
-    assert_eq!(app.chat_widget.configured_service_tier(), speed);
-    assert!(app.chat_widget.model_welcome.is_none());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.effective_collaboration_mode(), plan);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.configured_service_tier(), speed);
+    assert!(app.thread_ledger.current_mut().chat_widget.model_welcome.is_none());
 
-    app.chat_widget.set_effective_collaboration_mode(before);
-    app.chat_widget.model_welcome = Some(shown);
+    app.thread_ledger.current_mut().chat_widget.set_effective_collaboration_mode(before);
+    app.thread_ledger.current_mut().chat_widget.model_welcome = Some(shown);
     server.thread_settings_update_supported = false;
     Box::pin(app.handle_tui_event(&mut tui, &mut server, click)).await?;
-    assert_eq!(app.chat_widget.current_model(), model.model);
-    assert_eq!(app.chat_widget.current_reasoning_effort(), high);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), model.model);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.current_reasoning_effort(), high);
     assert!(welcome(&mut app).pending.is_none());
     assert_eq!(app.config.model.as_deref(), Some(source));
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "Next prompt");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "Next prompt");
     assert!(draw(&mut app, &mut tui, width)?.contains("Active in this thread"));
-    app.chat_widget.handle_key_event(KeyCode::Enter.into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
     let sent = draw(&mut app, &mut tui, width)?;
     assert!(sent.contains("Previous question") && !sent.contains("Active in this thread"));
     let expected = ["welcome", "resume"].map(|s| format!("{s}:{}", model.model));
@@ -496,11 +496,11 @@ async fn new_threads_follow_access_and_preserve_deliberate_choices() -> Result<(
     let (mut app, _events, _ops) = crate::app::tests::make_test_app_with_channels().await;
     let mut server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     app.bind_test_backend(server.backend_id());
-    set_chatgpt_auth(&mut app.chat_widget);
+    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
     let mut models = launch_models();
     models[0].availability_nux = None;
-    set_test_model_catalog(&mut app.chat_widget, models.clone());
-    server.catalogs = app.chat_widget.model_catalog().catalogs.clone();
+    set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, models.clone());
+    server.catalogs = app.thread_ledger.current_mut().chat_widget.model_catalog().catalogs.clone();
     let saved_model = |model| serde_json::from_value(json!({"config":{"model":model},"layers":[]}));
     let mut config = app.config.clone();
     let (old, sol) = ("gpt-6.2-astra", "gpt-6.2-sol");
@@ -510,7 +510,7 @@ async fn new_threads_follow_access_and_preserve_deliberate_choices() -> Result<(
         (PlanType::Enterprise, None, sol, ReasoningEffort::Medium),
         (PlanType::Enterprise, Some(old), launch::ASTRA, High),
     ] {
-        app.chat_widget.account_plan = Some(plan);
+        app.thread_ledger.current_mut().chat_widget.account_plan = Some(plan);
         let defaults = saved_model(saved)?;
         let choices =
             app.new_session_defaults(&mut config, &server, &app.local_settings, Some(&defaults));
@@ -527,7 +527,7 @@ async fn new_threads_follow_access_and_preserve_deliberate_choices() -> Result<(
     };
     let mut next = models.clone();
     next[2].model = "gpt-99-test".into();
-    set_test_model_catalog(&mut app.chat_widget, next);
+    set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, next);
     unchanged(&app, &saved_model(Some(old))?);
     unchanged(&app, &saved_model(None)?);
     let mut paid = models.clone();
@@ -535,7 +535,7 @@ async fn new_threads_follow_access_and_preserve_deliberate_choices() -> Result<(
     paid[2].default_service_tier = Some("priority".into());
     for marked in [false, true] {
         paid[1].is_default = marked;
-        set_test_model_catalog(&mut app.chat_widget, paid.clone());
+        set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, paid.clone());
         unchanged(&app, &saved_model(None)?);
         paid.swap(0, 2);
     }
@@ -548,7 +548,7 @@ async fn new_threads_follow_access_and_preserve_deliberate_choices() -> Result<(
     paid[2].service_tiers.clear();
     paid[1].service_tiers[0].id = "ultrafast".into();
     assert!(safe(&paid, 2, None));
-    set_test_model_catalog(&mut app.chat_widget, models.clone());
+    set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, models.clone());
     for model in [sol, "gpt-6-luna", "gpt-6-astra-wm"] {
         unchanged(&app, &saved_model(Some(model))?);
     }
@@ -563,24 +563,24 @@ async fn new_threads_follow_access_and_preserve_deliberate_choices() -> Result<(
     }
     app.config.features.disable(Feature::CliDaybreak)?;
     models[0].available_access_programs = serde_json::from_value(json!({"cyber":[DaybreakBlue]}))?;
-    set_test_model_catalog(&mut app.chat_widget, models.clone());
+    set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, models.clone());
     let saved = json!({"layers":[], "config":{"model":old, "daybreak":true}});
     unchanged(&app, &serde_json::from_value(saved)?);
     models[0].available_access_programs = None;
     models[0].show_in_picker = false;
-    set_test_model_catalog(&mut app.chat_widget, models);
+    set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, models);
     unchanged(&app, &saved_model(Some(old))?);
-    set_test_model_catalog(&mut app.chat_widget, launch_models());
+    set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, launch_models());
     app.harness_overrides.model = Some(old.into());
     unchanged(&app, &saved_model(Some(old))?);
     let flags = toml::from_str("model_reasoning_effort = 'high'")?;
     config.config_layer_stack = config.config_layer_stack.with_session_config(flags)?;
-    app.chat_widget.sync_plugin_mentions_config(&config);
+    app.thread_ledger.current_mut().chat_widget.sync_plugin_mentions_config(&config);
     app.persist_default_model_selection(server.request_handle(), old.into(), Some(High))
         .await;
     app.harness_overrides.model = None;
     // A later launch has no flags or cached notices. Keep the saved opt-out.
-    let view = app.thread_views.current_mut();
+    let view = app.thread_ledger.current_mut();
     view.chat_widget.sync_plugin_mentions_config(&app.config);
     app.local_settings.notices.model_migrations.clear();
     let (config, settings, _) = app.load_new_session_config(&server).await?;
@@ -588,13 +588,13 @@ async fn new_threads_follow_access_and_preserve_deliberate_choices() -> Result<(
     assert_eq!(settings.notices.model_migrations[old], launch::ASTRA);
     // A Cloud picker choice becomes the same local default.
     std::fs::write(app.config.codex_home.join("config.toml"), "")?;
-    app.model_catalog = app.chat_widget.model_catalog();
+    app.model_catalog = app.thread_ledger.current_mut().chat_widget.model_catalog();
     app.save_cloud_model_default(old, Some(High)).await.unwrap();
     let (mut config, _, _) = app.load_new_session_config(&server).await?;
     assert_eq!(config.model.as_deref(), Some(old));
     let flags = toml::from_str("features.fast_mode = false")?;
     config.config_layer_stack = config.config_layer_stack.with_session_config(flags)?;
-    app.chat_widget.sync_plugin_mentions_config(&config);
+    app.thread_ledger.current_mut().chat_widget.sync_plugin_mentions_config(&config);
     assert!(app.can_choose_launch_default(/*save*/ None));
     assert!(!app.can_choose_launch_default(Some(launch::ASTRA)));
     Ok(())
@@ -629,20 +629,20 @@ async fn check_restored_thread(plan: PlanType) -> Result<(String, String)> {
     let started = resume.await?;
     app.enqueue_primary_thread_session(started.session, started.turns)
         .await?;
-    set_chatgpt_auth(&mut app.chat_widget);
-    app.chat_widget.account_plan = Some(plan);
-    app.chat_widget.set_model(old);
-    app.chat_widget.set_reasoning_effort(Some(High));
-    app.chat_widget.set_plan_mode_reasoning_effort(Some(Low));
+    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
+    app.thread_ledger.current_mut().chat_widget.account_plan = Some(plan);
+    app.thread_ledger.current_mut().chat_widget.set_model(old);
+    app.thread_ledger.current_mut().chat_widget.set_reasoning_effort(Some(High));
+    app.thread_ledger.current_mut().chat_widget.set_plan_mode_reasoning_effort(Some(Low));
     let mut models = launch_models();
     models[0].availability_nux = None;
-    set_test_model_catalog(&mut app.chat_widget, models);
-    app.chat_widget.model_welcome = Some(ModelWelcome::default());
+    set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, models);
+    app.thread_ledger.current_mut().chat_widget.model_welcome = Some(ModelWelcome::default());
     app.resume_welcome(&mut server, id).await;
-    assert_eq!(app.chat_widget.current_model(), old);
-    set_test_model_catalog(&mut app.chat_widget, launch_models());
-    app.model_catalog = app.chat_widget.model_catalog();
-    app.chat_widget.model_welcome = Some(ModelWelcome::default());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), old);
+    set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, launch_models());
+    app.model_catalog = app.thread_ledger.current_mut().chat_widget.model_catalog();
+    app.thread_ledger.current_mut().chat_widget.model_welcome = Some(ModelWelcome::default());
     while events.try_recv().is_ok() {}
     app.local_settings.tui.show_tooltips = false;
     app.resume_welcome(&mut server, id).await;
@@ -653,7 +653,7 @@ async fn check_restored_thread(plan: PlanType) -> Result<(String, String)> {
     assert_eq!(confirmed.effort, Some(High));
     // A filtered tier on restore must not become paid on the new model.
     assert_eq!(confirmed.service_tier.as_deref(), Some("default"));
-    let state = app.chat_widget.model_welcome.as_ref().unwrap();
+    let state = app.thread_ledger.current_mut().chat_widget.model_welcome.as_ref().unwrap();
     assert!(state.pending.is_some());
     app.reconcile_model_trial(&mut confirmed);
     assert_eq!(confirmed.service_tier.as_deref(), Some("default"));
@@ -661,20 +661,20 @@ async fn check_restored_thread(plan: PlanType) -> Result<(String, String)> {
 
     app.local_settings.tui.show_tooltips = true;
     // Reopening after a thread-only downgrade must not apply the upgrade again.
-    app.chat_widget.set_model(old);
+    app.thread_ledger.current_mut().chat_widget.set_model(old);
     assert!(app.model_offer(/*fresh*/ None, /*owned*/ true).is_none());
-    app.chat_widget.model_welcome = Some(ModelWelcome::default());
+    app.thread_ledger.current_mut().chat_widget.model_welcome = Some(ModelWelcome::default());
     app.resume_welcome(&mut server, id).await;
-    assert_eq!(app.chat_widget.current_model(), old);
-    assert!(app.chat_widget.model_welcome.is_none());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), old);
+    assert!(app.thread_ledger.current_mut().chat_widget.model_welcome.is_none());
 
     app.model_offers.now = Some(target::END - 1);
-    app.chat_widget.account_plan = Some(PlanType::Enterprise);
+    app.thread_ledger.current_mut().chat_widget.account_plan = Some(PlanType::Enterprise);
     app.config.model_reasoning_effort = Some(High);
     app.on_apply_advanced_reasoning(old, ReasoningEffort::Ultra);
-    app.chat_widget.model_welcome = Some(ModelWelcome::default());
+    app.thread_ledger.current_mut().chat_widget.model_welcome = Some(ModelWelcome::default());
     app.resume_welcome(&mut server, id).await;
-    assert_eq!(app.chat_widget.current_model(), old);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), old);
     let size = Size::new(/*width*/ 80, /*height*/ 38);
     let mut tui = tui::test_support::make_test_tui_with_size(size)?;
     let frame = draw(&mut app, &mut tui, size.width)?;
@@ -687,35 +687,35 @@ async fn check_restored_thread(plan: PlanType) -> Result<(String, String)> {
     let mut faster = launch_models();
     faster[0].is_default = true;
     faster[0].default_service_tier = Some("priority".into());
-    set_test_model_catalog(&mut app.chat_widget, faster);
+    set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, faster);
     assert!(!app.try_model_welcome(&mut tui, &mut server, &tab).await);
     // /agents copies the restored tier. A later launch still has no saved speed.
-    app.chat_widget.set_service_tier(Some("default".into()));
-    app.config.service_tier = app.chat_widget.configured_service_tier();
+    app.thread_ledger.current_mut().chat_widget.set_service_tier(Some("default".into()));
+    app.config.service_tier = app.thread_ledger.current_mut().chat_widget.configured_service_tier();
     assert!(!offer(&app).unwrap().save_default);
     app.config.service_tier = None;
-    app.chat_widget.set_service_tier(/*service_tier*/ None);
-    set_test_model_catalog(&mut app.chat_widget, launch_models());
+    app.thread_ledger.current_mut().chat_widget.set_service_tier(/*service_tier*/ None);
+    set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, launch_models());
     server.save_pinned = true;
     assert!(!app.try_model_welcome(&mut tui, &mut server, &tab).await);
     server.save_pinned = false;
-    app.chat_widget.account_plan = None;
+    app.thread_ledger.current_mut().chat_widget.account_plan = None;
     assert!(!app.try_model_welcome(&mut tui, &mut server, &tab).await);
-    app.chat_widget.account_plan = Some(PlanType::Enterprise);
+    app.thread_ledger.current_mut().chat_widget.account_plan = Some(PlanType::Enterprise);
     server.thread_settings_update_supported = false;
     assert!(app.try_model_welcome(&mut tui, &mut server, &tab).await);
-    assert_eq!(app.chat_widget.current_model(), old);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), old);
     assert_eq!(std::fs::read_to_string(&config_path)?, original);
     server.thread_settings_update_supported = true;
     assert!(app.try_model_welcome(&mut tui, &mut server, &tab).await);
-    let active = app.chat_widget.current_reasoning_effort();
+    let active = app.thread_ledger.current_mut().chat_widget.current_reasoning_effort();
     assert_eq!(active, Some(ReasoningEffort::Ultra));
     let saved: toml::Value = toml::from_str(&std::fs::read_to_string(config_path)?)?;
     assert_eq!(saved["model"].as_str(), Some(launch::ASTRA));
     assert_eq!(saved["model_reasoning_effort"].as_str(), Some("high"));
     assert_eq!(saved["plan_mode_reasoning_effort"].as_str(), Some("low"));
     // Accepting Light must also change the normal effort that Ultra preserves.
-    app.chat_widget.set_reasoning_effort(Some(Low));
+    app.thread_ledger.current_mut().chat_widget.set_reasoning_effort(Some(Low));
     app.save_launch_choice(&server, launch::ASTRA).await;
     let restored = app.on_apply_advanced_reasoning(launch::ASTRA, ReasoningEffort::Ultra);
     assert_eq!(restored, Some(Low));

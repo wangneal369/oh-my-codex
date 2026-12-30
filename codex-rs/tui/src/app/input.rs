@@ -30,7 +30,7 @@ enum KeyAction {
 
 impl App {
     pub(super) fn update_chat_keymap(&mut self, config: codex_config::types::TuiKeymap) {
-        self.thread_views
+        self.thread_ledger
             .current_mut()
             .chat_widget
             .apply_keymap_update(config, &self.keymap);
@@ -70,8 +70,8 @@ impl App {
     fn fixed_composer_shortcut(&self, key: KeyEvent) -> bool {
         let legacy = !self.enhanced_keys_supported;
         !self.agents_overview_has_focus()
-            && (self.chat_widget.is_image_paste_key(key)
-                || (self.chat_widget.composer_text_with_pending().is_empty()
+            && (self.thread_ledger.current().chat_widget.is_image_paste_key(key)
+                || (self.thread_ledger.current().chat_widget.composer_text_with_pending().is_empty()
                     && (previous_agent_shortcut_matches(key, legacy)
                         || next_agent_shortcut_matches(key, legacy))))
     }
@@ -95,8 +95,8 @@ impl App {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             state.rename_target.is_some() && state.input.should_handle_vim_insert_escape(escape)
         } else {
-            self.chat_widget.no_modal_or_popup_active()
-                && self.chat_widget.should_handle_vim_insert_escape(escape)
+            self.thread_ledger.current().chat_widget.no_modal_or_popup_active()
+                && self.thread_ledger.current().chat_widget.should_handle_vim_insert_escape(escape)
                 && self.focused_document().is_none_or(|doc| {
                     doc.path_actions
                         .desktop_key(key_event.code.into(), &self.keymap)
@@ -112,7 +112,7 @@ impl App {
         cfg!(unix)
             && !self.enhanced_keys_supported
             && !self.overlay_owns_input()
-            && !self.transcript_view.is_search_editing()
+            && !self.thread_ledger.current().transcript_view.is_search_editing()
             && insert_escape
             && matches!(key_event.code, KeyCode::Char(_))
             && matches!(key_event.kind, KeyEventKind::Press | KeyEventKind::Repeat)
@@ -154,16 +154,16 @@ impl App {
         self.routed_key_activation = None;
         self.expire_pending_key_chord(tui);
         if self
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .consume_view_transition_key_event(key_event)
         {
             return None;
         }
         // Pending config handoffs must see the physical key before a chord or global shortcut
         // consumes it.
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .observe_config_editor_transition_key_event(key_event);
-        self.thread_views
+        self.thread_ledger
             .current_mut()
             .transcript_view
             .set_keymap_bindings(&self.keymap);
@@ -172,7 +172,7 @@ impl App {
         }
         if self.overlay.is_none()
             && !self.workspace_center_owns_input()
-            && self.chat_widget.handle_quick_dial_menu(key_event)
+            && self.thread_ledger.current_mut().chat_widget.handle_quick_dial_menu(key_event)
         {
             return None;
         }
@@ -187,12 +187,13 @@ impl App {
             || (tui.is_owned_screen()
                 && self.overlay.is_none()
                 && !self.focused_sidebar_chooser(tui)
-                && self.chat_widget.no_modal_or_popup_active()
+                && self.thread_ledger.current().chat_widget.no_modal_or_popup_active()
                 && self.focused_document().map_or_else(
                     || {
-                        self.transcript_view.owns_interaction_key(selection_key)
-                            && (self.transcript_view.has_active_interaction()
-                                || self.backtrack.overlay_preview_active
+                        let view = self.thread_ledger.current();
+                        view.transcript_view.owns_interaction_key(selection_key)
+                            && (view.transcript_view.has_active_interaction()
+                                || view.backtrack.overlay_preview_active
                                 || crate::transcript_view::JumpTarget::from_key(key_event)
                                     .is_none())
                     },
@@ -208,9 +209,9 @@ impl App {
         {
             let close = tui.is_owned_screen()
                 && self.overlay.is_none()
-                && self.transcript_view.is_detailed()
-                && !self.transcript_view.has_active_interaction()
-                && !self.backtrack.overlay_preview_active;
+                && self.thread_ledger.current_mut().transcript_view.is_detailed()
+                && !self.thread_ledger.current_mut().transcript_view.has_active_interaction()
+                && !self.thread_ledger.current_mut().backtrack.overlay_preview_active;
             let allowed = |action: crate::keymap::KeymapActionId| {
                 (close
                     && action.context == crate::keymap::KeymapContext::Pager
@@ -283,14 +284,14 @@ impl App {
         if let KeyChordMatch::Pending(prefix) = matched
             && self.inactive_pane_prefix(prefix, contexts)
             && (self.fixed_composer_shortcut(key_event)
-                || self.transcript_view.owns_interaction_key(selection_key))
+                || self.thread_ledger.current_mut().transcript_view.owns_interaction_key(selection_key))
         {
             self.cancel_pending_key_chord();
             return Some(key_event);
         }
         let pending = self.key_chord_matcher.is_pending();
         if pending != was_pending {
-            self.chat_widget.set_key_chord_pending(pending);
+            self.thread_ledger.current_mut().chat_widget.set_key_chord_pending(pending);
         }
         if was_pending
             && matches!(
@@ -308,25 +309,25 @@ impl App {
         match matched {
             crate::keymap::KeyChordMatch::PassThrough => {
                 if was_pending {
-                    self.chat_widget.request_redraw();
+                    self.thread_ledger.current_mut().chat_widget.request_redraw();
                 }
                 Some(key_event)
             }
             crate::keymap::KeyChordMatch::Pending(_) => {
-                if self.backtrack.primed && !self.backtrack.overlay_preview_active {
-                    self.reset_backtrack_state();
+                if self.thread_ledger.current_mut().backtrack.primed && !self.thread_ledger.current_mut().backtrack.overlay_preview_active {
+                    self.thread_ledger.current_mut().reset_backtrack_state();
                 }
                 tui.frame_requester().schedule_frame();
                 None
             }
             crate::keymap::KeyChordMatch::Completed(dispatch_event) => {
-                self.chat_widget.request_redraw();
+                self.thread_ledger.current_mut().chat_widget.request_redraw();
                 // A view transition needs the physical completion key to suppress held input.
                 self.routed_key_activation = Some(KeyBinding::from_event(key_event));
                 Some(dispatch_event)
             }
             crate::keymap::KeyChordMatch::Cancelled => {
-                self.chat_widget.request_redraw();
+                self.thread_ledger.current_mut().chat_widget.request_redraw();
                 None
             }
             crate::keymap::KeyChordMatch::Ignored => None,
@@ -334,13 +335,13 @@ impl App {
     }
 
     pub(super) fn expire_pending_key_chord(&mut self, tui: &tui::Tui) {
-        if self.chat_widget.take_key_chord_reset() {
+        if self.thread_ledger.current_mut().chat_widget.take_key_chord_reset() {
             self.cancel_pending_key_chord();
         }
         let contexts = self.key_chord_contexts(tui);
         if let Some(expired_contexts) = self.key_chord_matcher.expire(contexts) {
-            self.chat_widget.set_key_chord_pending(/*pending*/ false);
-            self.chat_widget.request_redraw();
+            self.thread_ledger.current_mut().chat_widget.set_key_chord_pending(/*pending*/ false);
+            self.thread_ledger.current_mut().chat_widget.request_redraw();
             if expired_contexts == contexts
                 && (contexts.contains(crate::keymap::KeymapContext::VimNormal)
                     || contexts.contains(crate::keymap::KeymapContext::VimOperator)
@@ -362,28 +363,28 @@ impl App {
         {
             overlay.dot_view().cancel_vim_count();
         } else if self.overlay.is_none()
-            && self.chat_widget.no_modal_or_popup_active()
+            && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
             && self.focused_document().is_some()
             && let Some(doc) = self.sidebar_mut().active_document()
             && let Some((view, _)) = doc.reader()
         {
             view.cancel_vim_count();
         } else if self.overlay.is_none()
-            && self.chat_widget.no_modal_or_popup_active()
-            && self.transcript_view.is_select_mode()
+            && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
+            && self.thread_ledger.current_mut().transcript_view.is_select_mode()
         {
-            self.transcript_view.cancel_vim_count();
+            self.thread_ledger.current_mut().transcript_view.cancel_vim_count();
         } else {
-            self.chat_widget.cancel_vim_count();
+            self.thread_ledger.current_mut().chat_widget.cancel_vim_count();
         }
     }
 
     pub(super) fn cancel_pending_key_chord(&mut self) {
-        self.chat_widget.cancel_quick_dial_menu();
+        self.thread_ledger.current_mut().chat_widget.cancel_quick_dial_menu();
         if self.key_chord_matcher.cancel() {
             self.cancel_focused_vim_count();
-            self.chat_widget.set_key_chord_pending(/*pending*/ false);
-            self.chat_widget.request_redraw();
+            self.thread_ledger.current_mut().chat_widget.set_key_chord_pending(/*pending*/ false);
+            self.thread_ledger.current_mut().chat_widget.request_redraw();
         }
     }
 
@@ -457,7 +458,7 @@ impl App {
         use crate::keymap::KeymapContextSet;
 
         if self.dot_overlay_has_input_view() {
-            return self.chat_widget.keymap_contexts();
+            return self.thread_ledger.current().chat_widget.keymap_contexts();
         }
         if let Some(overlay) = &self.overlay {
             let contexts = match overlay.input_transcript() {
@@ -467,13 +468,13 @@ impl App {
                 Some(view) if view.is_select_mode() => {
                     KeymapContextSet::transcript().with_transcript_select()
                 }
-                _ if self.backtrack.overlay_preview_active => KeymapContextSet::browsing(),
+                _ if self.thread_ledger.current().backtrack.overlay_preview_active => KeymapContextSet::browsing(),
                 Some(_) => KeymapContextSet::transcript(),
                 None => KeymapContextSet::new(KeymapContext::Pager),
             };
             return contexts.with_voice_toggle(&self.keymap);
         }
-        if self.chat_widget.no_modal_or_popup_active()
+        if self.thread_ledger.current().chat_widget.no_modal_or_popup_active()
             && let Some(doc) = self.focused_document()
         {
             return if doc.directory().is_some() && doc.path_actions.can_reveal_folder() {
@@ -487,32 +488,32 @@ impl App {
             }
             .with_voice_toggle(&self.keymap);
         }
-        if self.transcript_view.is_search_editing() && self.chat_widget.no_modal_or_popup_active() {
+        if self.thread_ledger.current().transcript_view.is_search_editing() && self.thread_ledger.current().chat_widget.no_modal_or_popup_active() {
             return KeymapContextSet::new(KeymapContext::Editor).with_voice_toggle(&self.keymap);
         }
-        if self.transcript_view.is_select_mode() && self.chat_widget.no_modal_or_popup_active() {
+        if self.thread_ledger.current().transcript_view.is_select_mode() && self.thread_ledger.current().chat_widget.no_modal_or_popup_active() {
             return KeymapContextSet::transcript()
                 .with_transcript_select()
                 .with_voice_toggle(&self.keymap);
         }
-        if self.transcript_view.is_activity_focused() && self.chat_widget.no_modal_or_popup_active()
+        if self.thread_ledger.current().transcript_view.is_activity_focused() && self.thread_ledger.current().chat_widget.no_modal_or_popup_active()
         {
             return KeymapContextSet::activity().with_voice_toggle(&self.keymap);
         }
-        if self.backtrack.overlay_preview_active && self.chat_widget.no_modal_or_popup_active() {
+        if self.thread_ledger.current().backtrack.overlay_preview_active && self.thread_ledger.current().chat_widget.no_modal_or_popup_active() {
             return KeymapContextSet::browsing().with_voice_toggle(&self.keymap);
         }
-        let voice_available = self.chat_widget.realtime_microphone_shortcut_available()
+        let voice_available = self.thread_ledger.current().chat_widget.realtime_microphone_shortcut_available()
             || self.voice_owner_thread_id().is_some();
-        let contexts = self.chat_widget.keymap_contexts();
-        let contexts = if self.chat_widget.no_modal_or_popup_active() {
+        let contexts = self.thread_ledger.current().chat_widget.keymap_contexts();
+        let contexts = if self.thread_ledger.current().chat_widget.no_modal_or_popup_active() {
             let contexts = contexts
                 .with(KeymapContext::Global)
                 .with(KeymapContext::Chat);
-            let contexts = if self.transcript_view.is_detailed() {
+            let contexts = if self.thread_ledger.current().transcript_view.is_detailed() {
                 contexts.with_transcript_close()
             } else if self.local_settings.transcript_mode.is_owned()
-                && !self.transcript_view.has_active_interaction()
+                && !self.thread_ledger.current().transcript_view.has_active_interaction()
                 && !contexts.contains(KeymapContext::List)
                 && !self
                     .displayed_docked_agent()
@@ -534,7 +535,7 @@ impl App {
     }
 
     pub(super) fn voice_toggle_pressed(&self, key: KeyEvent) -> bool {
-        !self.chat_widget.cloud_connection_pending()
+        !self.thread_ledger.current().chat_widget.cloud_connection_pending()
             && key.kind == KeyEventKind::Press
             && self
                 .active_keymap_contexts()
@@ -547,21 +548,21 @@ impl App {
 
     pub(super) async fn toggle_voice_from_key(&mut self, tui: &mut tui::Tui, key: KeyEvent) {
         self.cancel_transcript_browsing(tui);
-        if !self.chat_widget.handle_startup_submission_key(key) {
+        if !self.thread_ledger.current_mut().chat_widget.handle_startup_submission_key(key) {
             self.control_voice(crate::app_event::VoiceControl::Toggle)
                 .await;
         }
     }
 
     pub(super) async fn launch_external_editor(&mut self, tui: &mut tui::Tui) {
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .empty_state_animation
             .borrow_mut()
             .pause_clock();
         let editor_cmd = match external_editor::resolve_editor_command() {
             Ok(cmd) => cmd,
             Err(external_editor::EditorError::MissingEditor) => {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_to_history(history_cell::new_error_event(
                     "Cannot open external editor: set $VISUAL or $EDITOR before starting Codex."
                         .to_string(),
@@ -570,7 +571,7 @@ impl App {
                 return;
             }
             Err(err) => {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_to_history(history_cell::new_error_event(format!(
                         "Failed to open editor: {err}",
                     )));
@@ -579,8 +580,8 @@ impl App {
             }
         };
 
-        let seed = self.chat_widget.composer_text_with_pending();
-        let config = self.chat_widget.config_ref();
+        let seed = self.thread_ledger.current_mut().chat_widget.composer_text_with_pending();
+        let config = self.thread_ledger.current_mut().chat_widget.config_ref();
         let file_system_policy = config.permissions.file_system_sandbox_policy();
         let editor_result = tui
             .with_restored(tui::TerminalHandoff::KeepScreen, || async {
@@ -600,10 +601,10 @@ impl App {
             Ok(new_text) => {
                 // Trim trailing whitespace
                 let cleaned = new_text.trim_end().to_string();
-                self.chat_widget.apply_external_edit(cleaned);
+                self.thread_ledger.current_mut().chat_widget.apply_external_edit(cleaned);
             }
             Err(err) => {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_to_history(history_cell::new_error_event(format!(
                         "Failed to open editor: {err}",
                     )));
@@ -617,20 +618,20 @@ impl App {
     pub(super) fn defer_input_for_editor(&self) -> bool {
         cfg!(windows)
             && self.overlay.is_none()
-            && self.chat_widget.external_editor_state() != ExternalEditorState::Closed
+            && self.thread_ledger.current().chat_widget.external_editor_state() != ExternalEditorState::Closed
     }
 
     pub(super) fn request_external_editor_launch(&mut self, tui: &mut tui::Tui) {
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .empty_state_animation
             .borrow_mut()
             .pause_clock();
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .set_external_editor_state(ExternalEditorState::Requested);
-        if self.chat_widget.cloud_connection_pending() {
+        if self.thread_ledger.current_mut().chat_widget.cloud_connection_pending() {
             return tui.frame_requester().schedule_frame();
         }
-        self.chat_widget.set_footer_hint_override(Some(vec![(
+        self.thread_ledger.current_mut().chat_widget.set_footer_hint_override(Some(vec![(
             EXTERNAL_EDITOR_HINT.to_string(),
             String::new(),
         )]));
@@ -638,12 +639,12 @@ impl App {
     }
 
     pub(super) fn reset_external_editor_state(&mut self, tui: &mut tui::Tui) {
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .set_external_editor_state(ExternalEditorState::Closed);
-        if self.chat_widget.cloud_connection_pending() {
+        if self.thread_ledger.current_mut().chat_widget.cloud_connection_pending() {
             return tui.frame_requester().schedule_frame();
         }
-        self.chat_widget.set_footer_hint_override(/*items*/ None);
+        self.thread_ledger.current_mut().chat_widget.set_footer_hint_override(/*items*/ None);
         tui.frame_requester().schedule_frame();
     }
 
@@ -654,12 +655,12 @@ impl App {
         notify: bool,
     ) {
         if notify {
-            self.chat_widget.set_raw_output_mode_and_notify(enabled);
+            self.thread_ledger.current_mut().chat_widget.set_raw_output_mode_and_notify(enabled);
         } else {
-            self.chat_widget.set_raw_output_mode(enabled);
+            self.thread_ledger.current_mut().chat_widget.set_raw_output_mode(enabled);
         }
         if tui.is_owned_screen() {
-            let thread_view = self.thread_views.current_mut();
+            let thread_view = self.thread_ledger.current_mut();
             thread_view.transcript_view.set_presentation(
                 thread_view.transcript_view.is_detailed(),
                 thread_view.chat_widget.history_render_mode(),
@@ -674,7 +675,7 @@ impl App {
         let terminal_width = tui.terminal.last_known_screen_size.into();
         if let Err(err) = self.reflow_transcript_now(tui, terminal_width) {
             tracing::warn!(error = %err, "failed to reflow transcript after raw output mode toggle");
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .add_error_message(format!("Failed to redraw transcript: {err}"));
         }
         tui.frame_requester().schedule_frame();
@@ -690,25 +691,25 @@ impl App {
         if self.overlay.is_none()
             && !self.workspace_center_owns_input()
             && !self.keymap.app.open_agents.is_pressed(key_event)
-            && self.chat_widget.cloud_submission_pending()
-            && self.chat_widget.handle_startup_submission_key(key_event)
+            && self.thread_ledger.current_mut().chat_widget.cloud_submission_pending()
+            && self.thread_ledger.current_mut().chat_widget.handle_startup_submission_key(key_event)
         {
             return KeyAction::Handled;
         }
-        if self.chat_widget.fork_in_progress {
+        if self.thread_ledger.current_mut().chat_widget.fork_in_progress {
             return KeyAction::Handled;
         }
-        if self.chat_widget.cloud_connection_pending()
+        if self.thread_ledger.current_mut().chat_widget.cloud_connection_pending()
             && !self.workspace_center_owns_input()
-            && !self.chat_widget.has_active_view()
+            && !self.thread_ledger.current_mut().chat_widget.has_active_view()
             && self.overlay.is_none()
         {
             let pressed = key_event.kind == KeyEventKind::Press;
             if pressed && crate::key_hint::ctrl(KeyCode::Char('c')).is_press(key_event) {
                 self.cancel_pending_key_chord();
-                if self.chat_widget.cancel_cloud_handoff_input()
+                if self.thread_ledger.current_mut().chat_widget.cancel_cloud_handoff_input()
                     == crate::bottom_pane::CancellationEvent::NotHandled
-                    && self.chat_widget.no_modal_or_popup_active()
+                    && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
                 {
                     self.app_event_tx
                         .send(AppEvent::Exit(ExitMode::ShutdownFirst));
@@ -716,8 +717,8 @@ impl App {
                 return KeyAction::Handled;
             }
             if pressed
-                && self.chat_widget.no_modal_or_popup_active()
-                && !self.chat_widget.should_handle_vim_insert_escape(key_event)
+                && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
+                && !self.thread_ledger.current_mut().chat_widget.should_handle_vim_insert_escape(key_event)
                 && (crate::key_hint::plain(KeyCode::Esc).is_press(key_event)
                     || self.keymap.app.open_agents.is_pressed(key_event))
             {
@@ -725,14 +726,14 @@ impl App {
                 return KeyAction::Handled;
             }
             if self.keymap.app.open_external_editor.is_pressed(key_event)
-                && self.chat_widget.can_launch_external_editor()
-                && self.chat_widget.external_editor_state() == ExternalEditorState::Closed
+                && self.thread_ledger.current_mut().chat_widget.can_launch_external_editor()
+                && self.thread_ledger.current_mut().chat_widget.external_editor_state() == ExternalEditorState::Closed
             {
                 self.request_external_editor_launch(tui);
                 return KeyAction::Handled;
             }
             // The connecting widget restricts input to editing the draft.
-            let widget = &mut self.chat_widget;
+            let widget = &mut self.thread_ledger.current_mut().chat_widget;
             let action = widget.handle_key_event_with_activation_key(key_event, activation_key);
             self.handle_widget_key_action(tui, action);
             return KeyAction::Handled;
@@ -746,15 +747,15 @@ impl App {
             tui.frame_requester().schedule_frame();
             return KeyAction::Handled;
         }
-        if self.chat_widget.has_provider_error()
+        if self.thread_ledger.current_mut().chat_widget.has_provider_error()
             && self.overlay.is_none()
-            && self.chat_widget.no_modal_or_popup_active()
+            && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
             && key_event.kind == KeyEventKind::Press
             && key_event.modifiers == KeyModifiers::NONE
         {
             match key_event.code {
-                KeyCode::Char('c') if self.chat_widget.rollout_path().is_some() => {
-                    if let Some(thread_id) = self.chat_widget.thread_id() {
+                KeyCode::Char('c') if self.thread_ledger.current_mut().chat_widget.rollout_path().is_some() => {
+                    if let Some(thread_id) = self.thread_ledger.current_mut().chat_widget.thread_id() {
                         self.app_event_tx
                             .send(AppEvent::ContinueProviderChat { thread_id });
                     }
@@ -771,9 +772,9 @@ impl App {
                 _ => {}
             }
         }
-        if self.chat_widget.is_read_only_view()
+        if self.thread_ledger.current_mut().chat_widget.is_read_only_view()
             && self.overlay.is_none()
-            && self.chat_widget.no_modal_or_popup_active()
+            && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
             && key_event.kind == KeyEventKind::Press
         {
             let modifiers = key_event.modifiers;
@@ -795,16 +796,16 @@ impl App {
                 self.app_event_tx.send(AppEvent::Exit(ExitMode::Immediate));
                 return KeyAction::Handled;
             }
-            if self.chat_widget.is_external_writer_view()
+            if self.thread_ledger.current_mut().chat_widget.is_external_writer_view()
                 && matches!(key_event.code, KeyCode::Char('f' | 'F'))
                 && (modifiers == KeyModifiers::NONE || modifiers == KeyModifiers::SHIFT)
             {
-                self.chat_widget.fork_in_progress = true;
+                self.thread_ledger.current_mut().chat_widget.fork_in_progress = true;
                 self.app_event_tx
                     .send(AppEvent::ForkCurrentSession { name: None });
                 return KeyAction::Handled;
             }
-            let recovery_key = if self.chat_widget.is_archived_view() {
+            let recovery_key = if self.thread_ledger.current_mut().chat_widget.is_archived_view() {
                 matches!(key_event.code, KeyCode::Char('u' | 'U'))
             } else {
                 matches!(key_event.code, KeyCode::Char('r' | 'R'))
@@ -821,22 +822,22 @@ impl App {
         // agent-switch shortcuts when the composer is empty so we never steal the expected
         // editing behavior for moving across words inside a draft.
         let allow_agent_word_motion_fallback = !self.enhanced_keys_supported
-            && self.chat_widget.composer_text_with_pending().is_empty();
+            && self.thread_ledger.current_mut().chat_widget.composer_text_with_pending().is_empty();
         if self.overlay.is_none()
-            && self.chat_widget.no_modal_or_popup_active()
+            && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
             // Alt+Left/Right are also natural word-motion keys in the composer. Keep agent
             // fast-switch available only once the draft is empty so editing behavior wins whenever
             // there is text on screen.
-            && self.chat_widget.composer_text_with_pending().is_empty()
+            && self.thread_ledger.current_mut().chat_widget.composer_text_with_pending().is_empty()
             && previous_agent_shortcut_matches(key_event, allow_agent_word_motion_fallback)
         {
             return KeyAction::SelectAdjacent(AgentNavigationDirection::Previous);
         }
         if self.overlay.is_none()
-            && self.chat_widget.no_modal_or_popup_active()
+            && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
             // Mirror the previous-agent rule above: empty drafts may use these keys for thread
             // switching, but non-empty drafts keep them for expected word-wise cursor motion.
-            && self.chat_widget.composer_text_with_pending().is_empty()
+            && self.thread_ledger.current_mut().chat_widget.composer_text_with_pending().is_empty()
             && next_agent_shortcut_matches(key_event, allow_agent_word_motion_fallback)
         {
             return KeyAction::SelectAdjacent(AgentNavigationDirection::Next);
@@ -872,8 +873,8 @@ impl App {
                 || find_transcript
                 || select_transcript)
         {
-            self.scrollback_has_older_history = self
-                .chat_widget
+            self.thread_ledger.current_mut().scrollback_has_older_history = self
+                .thread_ledger.current_mut().chat_widget
                 .thread_id()
                 .is_some_and(|thread_id| app_server.has_older_history(thread_id));
             self.open_transcript_overlay(tui);
@@ -888,9 +889,9 @@ impl App {
             return KeyAction::Handled;
         }
 
-        if self.overlay.is_none() && self.chat_widget.no_modal_or_popup_active() {
+        if self.overlay.is_none() && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active() {
             if self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .blocked_thread_command_center_key_pressed(key_event)
             {
                 self.open_agents_overview_from_key(
@@ -899,7 +900,7 @@ impl App {
                 );
                 return KeyAction::Handled;
             }
-            if self.chat_widget.is_read_only_view() {
+            if self.thread_ledger.current_mut().chat_widget.is_read_only_view() {
                 return KeyAction::Handled;
             }
         }
@@ -908,14 +909,14 @@ impl App {
             && !crate::key_hint::ctrl(KeyCode::Char('c')).is_press(key_event)
         {
             let action = self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .handle_restricted_key(key_event, RestrictedInputMode::DraftHandoff);
             self.handle_widget_key_action(tui, action);
             return KeyAction::Handled;
         }
 
         if self.should_handle_unavailable_thread_key(key_event) {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .handle_restricted_key(key_event, RestrictedInputMode::UnavailableThread);
             return KeyAction::Handled;
         }
@@ -928,7 +929,7 @@ impl App {
             // Esc so the active UI (e.g. status indicator, modals, popups)
             // handles it.
             if self.should_handle_backtrack_esc(key_event) {
-                self.chat_widget.prepare_composer_sparkle_key(key_event);
+                self.thread_ledger.current_mut().chat_widget.prepare_composer_sparkle_key(key_event);
                 if key_event.kind == KeyEventKind::Press {
                     self.handle_backtrack_esc_key(tui);
                 }
@@ -936,7 +937,7 @@ impl App {
                 self.reject_side_backtrack_esc();
             } else {
                 let action = self
-                    .chat_widget
+                    .thread_ledger.current_mut().chat_widget
                     .handle_key_event_with_activation_key(key_event, activation_key);
                 self.handle_widget_key_action(tui, action);
             }
@@ -949,9 +950,9 @@ impl App {
                 code: KeyCode::Enter,
                 kind: KeyEventKind::Press,
                 ..
-            } if self.backtrack.primed
-                && self.backtrack.nth_user_message != usize::MAX
-                && self.chat_widget.composer_is_empty() =>
+            } if self.thread_ledger.current_mut().backtrack.primed
+                && self.thread_ledger.current_mut().backtrack.nth_user_message != usize::MAX
+                && self.thread_ledger.current_mut().chat_widget.composer_is_empty() =>
             {
                 if let Some(selection) = self.confirm_backtrack_from_main() {
                     self.apply_backtrack_selection(selection);
@@ -965,20 +966,20 @@ impl App {
                 // Any non-Esc key press should cancel a primed backtrack.
                 // This avoids stale "Esc-primed" state after the user starts typing
                 // (even if they later backspace to empty).
-                if key_event.code != KeyCode::Esc && self.backtrack.primed {
-                    if self.backtrack.overlay_preview_active {
+                if key_event.code != KeyCode::Esc && self.thread_ledger.current_mut().backtrack.primed {
+                    if self.thread_ledger.current_mut().backtrack.overlay_preview_active {
                         self.cancel_transcript_browsing(tui);
                     } else {
-                        self.reset_backtrack_state();
+                        self.thread_ledger.current_mut().reset_backtrack_state();
                     }
                 }
                 let action = self
-                    .chat_widget
+                    .thread_ledger.current_mut().chat_widget
                     .handle_key_event_with_activation_key(key_event, activation_key);
                 self.handle_widget_key_action(tui, action);
             }
             _ => {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .handle_key_event_with_activation_key(key_event, activation_key);
             }
         };
@@ -1016,19 +1017,19 @@ impl App {
         }
 
         if self.keymap.app.toggle_vim_mode.is_pressed(key_event) {
-            self.chat_widget.toggle_vim_mode_and_notify();
+            self.thread_ledger.current_mut().chat_widget.toggle_vim_mode_and_notify();
             return Some(KeyAction::Handled);
         }
 
         if self.keymap.app.toggle_fast_mode.is_pressed(key_event)
-            && self.chat_widget.can_toggle_fast_mode_from_keybinding()
+            && self.thread_ledger.current_mut().chat_widget.can_toggle_fast_mode_from_keybinding()
         {
-            self.chat_widget.toggle_fast_mode_from_ui();
+            self.thread_ledger.current_mut().chat_widget.toggle_fast_mode_from_ui();
             return Some(KeyAction::Handled);
         }
 
         if self.keymap.app.toggle_raw_output.is_pressed(key_event) {
-            let enabled = !self.chat_widget.raw_output_mode();
+            let enabled = !self.thread_ledger.current_mut().chat_widget.raw_output_mode();
             self.apply_raw_output_mode(tui, enabled, /*notify*/ false);
             return Some(KeyAction::Handled);
         }
@@ -1040,8 +1041,8 @@ impl App {
 
         if self.keymap.app.open_external_editor.is_pressed(key_event) {
             if self.overlay.is_none()
-                && self.chat_widget.can_launch_external_editor()
-                && self.chat_widget.external_editor_state() == ExternalEditorState::Closed
+                && self.thread_ledger.current_mut().chat_widget.can_launch_external_editor()
+                && self.thread_ledger.current_mut().chat_widget.external_editor_state() == ExternalEditorState::Closed
             {
                 self.request_external_editor_launch(tui);
             }
@@ -1053,12 +1054,12 @@ impl App {
             if self.should_handle_unavailable_thread_key(key_event) {
                 return None;
             }
-            if !self.chat_widget.can_run_ctrl_l_clear_now() {
+            if !self.thread_ledger.current_mut().chat_widget.can_run_ctrl_l_clear_now() {
                 return Some(KeyAction::Handled);
             }
             if let Err(err) = self.clear_terminal_ui(tui, /*redraw_header*/ false) {
                 tracing::warn!(error = %err, "failed to clear terminal UI");
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_error_message(format!("Failed to clear terminal UI: {err}"));
             } else {
                 self.start_cleared_display(tui);
@@ -1071,7 +1072,7 @@ impl App {
     }
 
     fn should_handle_unavailable_thread_key(&self, key_event: KeyEvent) -> bool {
-        !self.chat_widget.has_active_view()
+        !self.thread_ledger.current().chat_widget.has_active_view()
             && self
                 .current_displayed_thread_id()
                 .is_some_and(|id| self.thread_unavailable(id))
@@ -1080,35 +1081,35 @@ impl App {
     }
 
     pub(crate) fn should_handle_backtrack_esc(&self, key_event: KeyEvent) -> bool {
-        !self.chat_widget.is_read_only_view()
-            && !self.chat_widget.has_provider_error()
-            && !self.chat_widget.side_conversation_active()
-            && !self.chat_widget.shortcut_overlay_visible()
-            && self.chat_widget.is_normal_backtrack_mode()
-            && self.chat_widget.composer_is_empty()
-            && !self.chat_widget.should_handle_vim_insert_escape(key_event)
+        !self.thread_ledger.current().chat_widget.is_read_only_view()
+            && !self.thread_ledger.current().chat_widget.has_provider_error()
+            && !self.thread_ledger.current().chat_widget.side_conversation_active()
+            && !self.thread_ledger.current().chat_widget.shortcut_overlay_visible()
+            && self.thread_ledger.current().chat_widget.is_normal_backtrack_mode()
+            && self.thread_ledger.current().chat_widget.composer_is_empty()
+            && !self.thread_ledger.current().chat_widget.should_handle_vim_insert_escape(key_event)
     }
 
     pub(super) fn should_reject_side_backtrack_esc(&self, key_event: KeyEvent) -> bool {
-        self.chat_widget.side_conversation_active()
-            && !self.chat_widget.shortcut_overlay_visible()
-            && self.chat_widget.is_normal_backtrack_mode()
-            && self.chat_widget.composer_is_empty()
-            && !self.chat_widget.should_handle_vim_insert_escape(key_event)
+        self.thread_ledger.current().chat_widget.side_conversation_active()
+            && !self.thread_ledger.current().chat_widget.shortcut_overlay_visible()
+            && self.thread_ledger.current().chat_widget.is_normal_backtrack_mode()
+            && self.thread_ledger.current().chat_widget.composer_is_empty()
+            && !self.thread_ledger.current().chat_widget.should_handle_vim_insert_escape(key_event)
     }
 
     pub(super) fn reject_side_backtrack_esc(&mut self) {
-        self.reset_backtrack_state();
-        self.chat_widget
+        self.thread_ledger.current_mut().reset_backtrack_state();
+        self.thread_ledger.current_mut().chat_widget
             .add_error_message(SIDE_EDIT_PREVIOUS_UNAVAILABLE_MESSAGE.to_string());
     }
 
     fn app_keymap_shortcuts_available(&self) -> bool {
-        self.overlay.is_none() && self.chat_widget.no_modal_or_popup_active()
+        self.overlay.is_none() && self.thread_ledger.current().chat_widget.no_modal_or_popup_active()
     }
 
     pub(super) fn refresh_status_line(&mut self) {
-        self.chat_widget.refresh_status_line();
+        self.thread_ledger.current_mut().chat_widget.refresh_status_line();
     }
 }
 
@@ -1126,7 +1127,7 @@ mod tests {
         assert!(app.app_keymap_shortcuts_available());
 
         let keymap = app.keymap.clone();
-        app.chat_widget.open_keymap_debug(&keymap);
+        app.thread_ledger.current_mut().chat_widget.open_keymap_debug(&keymap);
 
         assert!(!app.app_keymap_shortcuts_available());
     }

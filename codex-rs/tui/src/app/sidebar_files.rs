@@ -321,7 +321,7 @@ impl App {
         {
             return;
         }
-        let Some(channel) = self.threads.thread_event_channels.get(&parent) else {
+        let Some(channel) = self.thread_ledger.channels.get(&parent) else {
             return;
         };
         let mut entries = Vec::new();
@@ -380,11 +380,11 @@ impl App {
             (cwd, inspect_local_paths, file_preview_unavailable)
         };
         let active = self
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .active_cell_transcript_hyperlink_lines(LINK_SCAN_WIDTH)
             .unwrap_or_default();
         let visible_links = self
-            .thread_views
+            .thread_ledger
             .current()
             .transcript_cells
             .iter()
@@ -507,7 +507,7 @@ impl App {
             let mut entries = Vec::new();
             newest_item_entries(files.cwd.as_ref(), &item.item.payload, &mut entries);
             if !entries.is_empty() && promote_files(pane, entries) {
-                self.chat_widget.request_redraw();
+                self.thread_ledger.current_mut().chat_widget.request_redraw();
             }
         }
     }

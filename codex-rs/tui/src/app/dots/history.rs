@@ -210,7 +210,7 @@ impl App {
             return;
         }
         if let Some(room) = self.threads.dots.room.as_mut().filter(|room| {
-            self.thread_views.current().chat_widget.dot_room.as_ref()
+            self.thread_ledger.current().chat_widget.dot_room.as_ref()
                 == Some(&room.profile.messaging_room_id)
         }) {
             if matches!(&self.overlay, Some(Overlay::Transcript(reader)) if reader.is_dot_exchange())
@@ -237,10 +237,10 @@ impl App {
         if room.messages.is_empty() {
             room.before = snapshot.page.older();
         }
-        if self.thread_views.current().chat_widget.dot_room.as_ref()
+        if self.thread_ledger.current().chat_widget.dot_room.as_ref()
             == Some(&room.profile.messaging_room_id)
         {
-            let thread_view = self.thread_views.current_mut();
+            let thread_view = self.thread_ledger.current_mut();
             thread_view.scrollback_has_older_history = room.before.is_some();
             if thread_view.scrollback_has_older_history && room.paging.is_none() {
                 thread_view.transcript_view.history =
@@ -265,7 +265,7 @@ impl App {
         let Some(room) = self.threads.dots.room_for_generation(id) else {
             return;
         };
-        let visible = self.thread_views.current().chat_widget.dot_room.as_ref()
+        let visible = self.thread_ledger.current().chat_widget.dot_room.as_ref()
             == Some(&room.profile.messaging_room_id);
         for message in &mut messages {
             if let Some(emoji) = room.sync.acknowledged_reactions.get(&message.id) {
@@ -285,7 +285,7 @@ impl App {
         let Some(room) = self.threads.dots.room.as_mut() else {
             return;
         };
-        let thread_view = self.thread_views.current_mut();
+        let thread_view = self.thread_ledger.current_mut();
         if thread_view.chat_widget.dot_room.as_ref() != Some(&room.profile.messaging_room_id) {
             return;
         }
@@ -384,7 +384,7 @@ impl App {
             refresh_overlay = false;
         }
         let mut indices: HashMap<_, _> = self
-            .transcript_cells
+            .thread_ledger.current_mut().transcript_cells
             .iter()
             .enumerate()
             .filter_map(|(index, cell)| {
@@ -394,9 +394,9 @@ impl App {
             .collect();
         for (position, cell) in visible.into_iter().enumerate() {
             if let Some(&index) = indices.get(&cell.message.id) {
-                if DotMessageCell::from_cell(self.transcript_cells[index].as_ref()) != Some(&cell) {
+                if DotMessageCell::from_cell(self.thread_ledger.current_mut().transcript_cells[index].as_ref()) != Some(&cell) {
                     let replacement: Arc<dyn HistoryCell> = Arc::new(cell);
-                    let thread_view = self.thread_views.current_mut();
+                    let thread_view = self.thread_ledger.current_mut();
                     thread_view.transcript_view.replace_range(
                         &thread_view.transcript_cells,
                         index..index + 1,
@@ -406,23 +406,23 @@ impl App {
                     // still refreshes the reader, but must not replay terminal history.
                     if !tui.is_owned_screen() && !reflow {
                         let width = self
-                            .chat_widget
+                            .thread_ledger.current_mut().chat_widget
                             .history_wrap_width(tui.terminal.last_known_screen_size.width);
-                        let mode = self.chat_widget.history_render_mode();
-                        reflow = self.transcript_cells[index].scrollback_lines(width, mode)
+                        let mode = self.thread_ledger.current_mut().chat_widget.history_render_mode();
+                        reflow = self.thread_ledger.current_mut().transcript_cells[index].scrollback_lines(width, mode)
                             != replacement.scrollback_lines(width, mode);
                     }
-                    self.transcript_cells[index] = replacement;
+                    self.thread_ledger.current_mut().transcript_cells[index] = replacement;
                     refresh_overlay = true;
                 }
             } else if let Some(index) = self
-                .transcript_cells
+                .thread_ledger.current_mut().transcript_cells
                 .iter()
                 .position(|c| {
                     DotMessageCell::from_cell(c.as_ref())
                         .is_some_and(|b| order[&b.message.id] > position)
                 })
-                .or_else(|| history_page.then_some(self.transcript_cells.len()))
+                .or_else(|| history_page.then_some(self.thread_ledger.current_mut().transcript_cells.len()))
             {
                 for stored in indices.values_mut() {
                     if *stored >= index {
@@ -430,8 +430,8 @@ impl App {
                     }
                 }
                 let cell: Arc<dyn HistoryCell> = Arc::new(cell);
-                self.transcript_cells.insert(index, Arc::clone(&cell));
-                let thread_view = self.thread_views.current_mut();
+                self.thread_ledger.current_mut().transcript_cells.insert(index, Arc::clone(&cell));
+                let thread_view = self.thread_ledger.current_mut();
                 thread_view
                     .transcript_view
                     .history_loaded(&thread_view.transcript_cells, index..index + 1);
@@ -450,7 +450,7 @@ impl App {
         if reflow && !tui.is_owned_screen() {
             self.schedule_immediate_resize_reflow(tui);
         }
-        let thread_view = self.thread_views.current_mut();
+        let thread_view = self.thread_ledger.current_mut();
         if let Some(upload) = upload {
             thread_view
                 .transcript_view

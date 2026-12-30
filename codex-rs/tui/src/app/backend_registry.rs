@@ -204,7 +204,7 @@ impl App {
     pub(super) fn bind_cloud_account_skills(&mut self, owner: BackendId) {
         self.discard_revoked_cloud_skills(owner);
         let skills = self.visible_cloud_skills(owner);
-        self.chat_widget.set_cloud_account_skills(skills);
+        self.thread_ledger.current_mut().chat_widget.set_cloud_account_skills(skills);
     }
 
     fn visible_cloud_skills(&self, owner: BackendId) -> CloudSkillList {
@@ -239,7 +239,7 @@ impl App {
         if self.backend_registry.connected_cloud_owner().is_some() {
             self.backend_registry.cloud_task_epoch = Default::default();
             for (_, view) in self
-                .thread_views
+                .thread_ledger
                 .iter_including_voice_mut(&mut self.background_voice)
             {
                 view.chat_widget.on_task_search_result(
@@ -342,7 +342,7 @@ impl App {
         }
         self.backend_registry
             .connect(backends.session_at(backends.registered_slot(owner)));
-        self.chat_widget.on_cloud_tasks_available();
+        self.thread_ledger.current_mut().chat_widget.on_cloud_tasks_available();
         if (self.agents_overview.workspace.is_open() || self.agents_overview_present())
             && let Some(handle) = self.backend_registry.request_handle(owner)
         {

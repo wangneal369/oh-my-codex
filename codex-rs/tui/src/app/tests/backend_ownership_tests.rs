@@ -30,7 +30,7 @@ async fn foreign_backend_selection_cannot_resume_same_id_or_unarchive() -> Resul
         Vec::new(),
     )
     .await?;
-    app.chat_widget.insert_str("keep this draft");
+    app.thread_ledger.current_mut().chat_widget.insert_str("keep this draft");
     let target = SessionTarget {
         backend_id: origin.backend_id(),
         thread_id,
@@ -57,7 +57,7 @@ async fn foreign_backend_selection_cannot_resume_same_id_or_unarchive() -> Resul
         .await?;
     assert_eq!(app.current_displayed_thread_id(), Some(thread_id));
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "keep this draft"
     );
     let errors: Vec<_> = std::iter::from_fn(|| events.try_recv().ok())
@@ -109,8 +109,8 @@ async fn foreign_backend_selection_cannot_resume_same_id_or_unarchive() -> Resul
     app.bind_test_backend(server.backend_id());
     let collision = ThreadId::new();
     let foreign_key = origin.backend_id().thread(collision);
-    let saved = app.chat_widget.capture_thread_input_state().unwrap();
-    app.threads.input_states.insert(foreign_key, saved.clone());
+    let saved = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state().unwrap();
+    app.thread_ledger.input_states.insert(foreign_key, saved.clone());
     assert!(app.backend_registry.observe(origin.backend_id(), collision));
     let target = SessionTarget {
         backend_id: server.backend_id(),
@@ -141,15 +141,15 @@ async fn foreign_backend_selection_cannot_resume_same_id_or_unarchive() -> Resul
     };
     Box::pin(app.open_saved_chat(&mut tui, &mut server, child)).await?;
     assert_eq!(next_history_message(&mut events), errors[0]);
-    assert!(!app.threads.thread_event_channels.contains_key(&collision));
-    assert_eq!(app.threads.input_states.get(&foreign_key), Some(&saved));
+    assert!(!app.thread_ledger.channels.contains_key(&collision));
+    assert_eq!(app.thread_ledger.input_states.get(&foreign_key), Some(&saved));
     assert_eq!(
-        app.thread_views.current_key(),
+        app.thread_ledger.current_key(),
         Some(server.backend_id().thread(thread_id))
     );
     assert_eq!(app.current_displayed_thread_id(), Some(thread_id));
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "keep this draft"
     );
     assert!(requests.lock().unwrap().is_empty());
@@ -277,7 +277,7 @@ async fn failed_background_resume_releases_only_unclaimed_subscriptions() -> Res
     app.ensure_thread_channel(replay).mark_replay_only();
     app.ensure_thread_channel(live).mark_live();
     for thread in [replay, live] {
-        app.threads.side_threads.insert(
+        app.thread_ledger.side_threads.insert(
             thread,
             SideThreadState {
                 storage: SideChatStorage::Attached,
@@ -361,7 +361,7 @@ async fn selected_view_reserves_its_thread_before_backend_registration() -> Resu
 
     // A link can bind its editor before registry or event-channel ownership is set.
     app.bind_thread_view(Some(selected));
-    assert_eq!(app.thread_views.current_key(), Some(owner.thread(selected)));
+    assert_eq!(app.thread_ledger.current_key(), Some(owner.thread(selected)));
     assert_eq!(app.thread_backend_id(selected), None);
 
     assert!(app.claim_thread_owner(other.thread(selected)).is_err());
@@ -420,7 +420,7 @@ async fn auxiliary_picker_connection_preserves_backend_selection() -> Result<()>
     let mut tui = crate::tui::test_support::make_test_tui()?;
     app.resume_target_session(&mut tui, &mut consumer, target)
         .await?;
-    assert_eq!(app.chat_widget.thread_id(), Some(thread_id));
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(thread_id));
     picker.shutdown().await?;
     consumer.shutdown().await?;
     Ok(())
@@ -487,7 +487,7 @@ async fn prepared_resume_cannot_activate_through_another_backend() -> Result<()>
         Vec::new(),
     )
     .await?;
-    app.chat_widget.insert_str("keep this draft");
+    app.thread_ledger.current_mut().chat_widget.insert_str("keep this draft");
     let prepared = super::super::resume_preparation::PreparedResume {
         backend_id: BackendId::new(),
         config: app.config.clone(),
@@ -507,7 +507,7 @@ async fn prepared_resume_cannot_activate_through_another_backend() -> Result<()>
         .await?;
     assert_eq!(app.current_displayed_thread_id(), Some(active_thread));
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "keep this draft"
     );
     assert!(requests.lock().unwrap().is_empty());
@@ -536,27 +536,27 @@ async fn read_only_resume_reconciles_receipts_before_writable_retry() -> Result<
     current_session.model_provider_id = app.config.model_provider_id.clone();
     app.enqueue_primary_thread_session(current_session, Vec::new())
         .await?;
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::TurnStarted(codex_app_server_protocol::TurnStartedNotification {
             thread_id: current_thread.to_string(),
             turn: test_turn("current", TurnStatus::InProgress, Vec::new()),
         }),
         /*replay_kind*/ None,
     );
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .submit_user_message_as_plain_user_turn(crate::chatwidget::UserMessage::from(
             "accepted steer",
         ))
         .expect("submit steer");
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .submit_user_message_as_plain_user_turn(crate::chatwidget::UserMessage::from(
             "delayed steer",
         ))
         .expect("submit delayed steer");
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("retained draft".to_string());
     let input = app
-        .chat_widget
+        .thread_ledger.current_mut().chat_widget
         .capture_thread_input_state()
         .expect("pending input");
     assert_eq!(input.pending_steers.len(), 2);
@@ -566,7 +566,7 @@ async fn read_only_resume_reconciles_receipts_before_writable_retry() -> Result<
     let accepted_client_id = input.pending_steers[0].client_id.clone();
     let delayed_client_id = input.pending_steers[1].client_id.clone();
     let resumed_thread = ThreadId::new();
-    app.threads
+    app.thread_ledger
         .input_states
         .insert(server.backend_id().thread(resumed_thread), input);
 
@@ -621,7 +621,7 @@ async fn read_only_resume_reconciles_receipts_before_writable_retry() -> Result<
     app.activate_prepared_session(&mut tui, &mut server, idle_resume)
         .await?;
     assert_eq!(app.active_turn_id_for_thread(resumed_thread).await, None);
-    assert!(!app.chat_widget.is_external_writer_view());
+    assert!(!app.thread_ledger.current_mut().chat_widget.is_external_writer_view());
     app.restore_session_draft(
         resumed_thread,
         command_center_input.clone(),
@@ -629,15 +629,15 @@ async fn read_only_resume_reconciles_receipts_before_writable_retry() -> Result<
     )
     .await;
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "retained draft"
     );
     assert_eq!(
-        app.chat_widget.queued_user_message_texts(),
+        app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(),
         ["delayed steer"]
     );
     assert!(
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .capture_thread_input_state()
             .unwrap()
             .has_unconfirmed_messages()
@@ -647,10 +647,10 @@ async fn read_only_resume_reconciles_receipts_before_writable_retry() -> Result<
         delayed_steer.clone(),
     ] {
         assert_eq!(
-            app.chat_widget.queued_user_message_texts(),
+            app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(),
             ["delayed steer"]
         );
-        app.chat_widget.handle_server_notification(
+        app.thread_ledger.current_mut().chat_widget.handle_server_notification(
             ServerNotification::ItemCompleted(
                 codex_app_server_protocol::ItemCompletedNotification::new(
                     resumed_thread.to_string(),
@@ -663,8 +663,8 @@ async fn read_only_resume_reconciles_receipts_before_writable_retry() -> Result<
             /*replay_kind*/ None,
         );
     }
-    assert!(app.chat_widget.queued_user_message_texts().is_empty());
-    app.threads.input_states.insert(
+    assert!(app.thread_ledger.current_mut().chat_widget.queued_user_message_texts().is_empty());
+    app.thread_ledger.input_states.insert(
         server.backend_id().thread(resumed_thread),
         command_center_input,
     );
@@ -677,18 +677,18 @@ async fn read_only_resume_reconciles_receipts_before_writable_retry() -> Result<
     );
     app.activate_prepared_session(&mut tui, &mut server, read_only_resume)
         .await?;
-    assert!(app.chat_widget.is_external_writer_view());
-    assert_eq!(app.chat_widget.effective_collaboration_mode(), resumed_mode);
+    assert!(app.thread_ledger.current_mut().chat_widget.is_external_writer_view());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.effective_collaboration_mode(), resumed_mode);
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "retained draft"
     );
     assert_eq!(
-        app.chat_widget.queued_user_message_texts(),
+        app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(),
         vec!["delayed steer"]
     );
     let input = app
-        .chat_widget
+        .thread_ledger.current_mut().chat_widget
         .capture_thread_input_state()
         .expect("unconfirmed steer");
     assert!(input.has_unconfirmed_messages());
@@ -701,15 +701,15 @@ async fn read_only_resume_reconciles_receipts_before_writable_retry() -> Result<
     );
     app.activate_prepared_session(&mut tui, &mut server, writable_resume)
         .await?;
-    assert!(!app.chat_widget.is_external_writer_view());
-    assert!(app.chat_widget.is_agent_turn_running());
+    assert!(!app.thread_ledger.current_mut().chat_widget.is_external_writer_view());
+    assert!(app.thread_ledger.current_mut().chat_widget.is_agent_turn_running());
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "retained draft"
     );
-    assert!(app.chat_widget.queued_user_message_texts().is_empty());
+    assert!(app.thread_ledger.current_mut().chat_widget.queued_user_message_texts().is_empty());
     let input = app
-        .chat_widget
+        .thread_ledger.current_mut().chat_widget
         .capture_thread_input_state()
         .expect("retained draft");
     assert!(input.pending_steers.is_empty());

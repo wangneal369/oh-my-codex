@@ -63,7 +63,7 @@ impl App {
         draft.apply_settings(
             &self.local_settings,
             cwd.as_deref()
-                .unwrap_or(&self.chat_widget.session_cwd().to_path_buf()),
+                .unwrap_or(&self.thread_ledger.current_mut().chat_widget.session_cwd().to_path_buf()),
         );
         draft.show(tui)?;
         // Keep the large session-start future off the TUI's stack in dev builds.
@@ -77,11 +77,11 @@ impl App {
         .await;
         if self.current_displayed_thread_id() != previous_thread {
             draft.flush_pending_paste_newline(tui).await?;
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .empty_state_animation
                 .borrow_mut()
                 .continue_from(&mut draft.blossom.borrow_mut());
-            self.chat_widget.restore_startup_draft(draft.take_draft());
+            self.thread_ledger.current_mut().chat_widget.restore_startup_draft(draft.take_draft());
         } else {
             // Retain edits if setup fails so retrying `n` does not lose the draft.
             if let Some(center) = &mut draft.command_center {
@@ -284,7 +284,7 @@ impl App {
                 );
             }
         } else {
-            self.provider_fallback = provider_fallback;
+            self.thread_ledger.current_mut().provider_fallback = provider_fallback;
             self.finish_model_discovery(provider_warning);
             if self.agents_overview.workspace.is_open() {
                 self.focus_workspace_composer(tui);
@@ -301,7 +301,7 @@ impl App {
         cwd: Option<AbsolutePathBuf>,
     ) {
         if self.reconnect.offline
-            || self.pending_managed_worktree_creation
+            || self.dispatcher.managed_worktree_creation
             || self.windows_sandbox_blocks_thread_switch()
         {
             return;
@@ -349,7 +349,7 @@ impl App {
             Ok(value) => value,
             Err(error) => return self.add_agents_overview_error(error.to_string()),
         };
-        self.pending_managed_worktree_creation = true;
+        self.dispatcher.managed_worktree_creation = true;
         self.agents_overview
             .view_state
             .lock()

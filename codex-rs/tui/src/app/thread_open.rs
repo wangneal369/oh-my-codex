@@ -74,10 +74,10 @@ impl ThreadOpenState {
         if let Some(Restriction::ReadOnly(reason)) = self.restriction {
             archived_thread::show_read_only_thread(app, thread_id, reason);
         } else {
-            self.prepare_widget(&mut app.chat_widget);
+            self.prepare_widget(&mut app.thread_ledger.current_mut().chat_widget);
         }
         if let Some(notice) = self.history_notice {
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .add_info_message(notice.to_string(), /*hint*/ None);
         }
     }

@@ -161,10 +161,10 @@ impl App {
         {
             return;
         }
-        let model_changed = self.chat_widget.current_model() != model
-            || self.chat_widget.current_collaboration_mode().model() != model;
+        let model_changed = self.thread_ledger.current_mut().chat_widget.current_model() != model
+            || self.thread_ledger.current_mut().chat_widget.current_collaboration_mode().model() != model;
         if model_changed {
-            self.chat_widget.set_model(&model);
+            self.thread_ledger.current_mut().chat_widget.set_model(&model);
             self.sync_active_thread_model_setting(app_server, model.clone(), /*effort*/ None)
                 .await;
             self.sync_active_thread_service_tier_to_cached_session()
@@ -198,7 +198,7 @@ impl App {
             .await
         {
             Ok(DefaultSave::SessionOnly) => {
-                self.chat_widget.add_info_message(
+                self.thread_ledger.current_mut().chat_widget.add_info_message(
                     session_model_confirmation(&model, effort.as_ref(), /*service_tier*/ None),
                     /*hint*/ None,
                 );
@@ -215,13 +215,13 @@ impl App {
                     message.push(' ');
                     message.push_str(&label);
                 }
-                self.chat_widget.add_info_message(message, /*hint*/ None);
+                self.thread_ledger.current_mut().chat_widget.add_info_message(message, /*hint*/ None);
                 DefaultSave::Saved
             }
             Err(err) => {
                 let error = crate::config_update::format_config_error(&err);
                 tracing::error!(error = %error, "failed to persist model selection");
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_error_message(format!("Failed to save default model: {error}"));
                 DefaultSave::SessionOnly
             }
@@ -259,7 +259,7 @@ impl App {
         let endpoint =
             persistent("openai_base_url").and_then(super::ChatWidget::custom_inference_endpoint);
         if provider != OPENAI_PROVIDER_ID || endpoint.is_some() {
-            self.chat_widget.add_info_message(
+            self.thread_ledger.current_mut().chat_widget.add_info_message(
                 "Local uses a custom provider or endpoint. Kept its saved default.".into(),
                 /*hint*/ None,
             );
@@ -315,9 +315,9 @@ impl App {
         if app_server.thread_params_mode() == ThreadParamsMode::Cloud {
             let Some(thread_id) = self
                 .active_thread_id()
-                .filter(|id| Some(*id) == self.chat_widget.thread_id())
+                .filter(|id| Some(*id) == self.thread_ledger.current_mut().chat_widget.thread_id())
             else {
-                self.chat_widget.add_error_message(
+                self.thread_ledger.current_mut().chat_widget.add_error_message(
                     "Open the Cloud conversation before choosing a model.".into(),
                 );
                 return;
@@ -336,7 +336,7 @@ impl App {
             let Some(preset) = preset.filter(|_| {
                 service_tier.is_none() && model != crate::model_catalog::LUNA_RESERVE_MODEL
             }) else {
-                self.chat_widget.add_error_message(
+                self.thread_ledger.current_mut().chat_widget.add_error_message(
                     "Choose a supported Cloud model and effort at the current speed.".into(),
                 );
                 return;
@@ -351,23 +351,23 @@ impl App {
                         match self.save_cloud_model_default(&model, effort).await {
                             Ok(Some(saved)) => message = saved,
                             Ok(None) => {}
-                            Err(reason) => self.chat_widget.add_error_message(format!(
+                            Err(reason) => self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                                 "Failed to save the default model. {reason}"
                             )),
                         }
                     }
-                    self.chat_widget.refresh_daybreak_command();
-                    self.chat_widget.sync_model_commands();
-                    self.chat_widget.refresh_status_surfaces();
-                    self.chat_widget.add_info_message(message, /*hint*/ None);
+                    self.thread_ledger.current_mut().chat_widget.refresh_daybreak_command();
+                    self.thread_ledger.current_mut().chat_widget.sync_model_commands();
+                    self.thread_ledger.current_mut().chat_widget.refresh_status_surfaces();
+                    self.thread_ledger.current_mut().chat_widget.add_info_message(message, /*hint*/ None);
                     if let Some(tier) = dropped_tier {
                         let tier = if tier == "priority" { "fast" } else { &tier };
-                        self.chat_widget.add_warning_message(format!(
+                        self.thread_ledger.current_mut().chat_widget.add_warning_message(format!(
                             "{model} does not support {tier} speed. Cleared the pending speed change."
                         ));
                     }
                 }
-                Err(()) => self.chat_widget.add_error_message(
+                Err(()) => self.thread_ledger.current_mut().chat_widget.add_error_message(
                     "The Cloud account changed. Reopen the conversation before choosing a model."
                         .into(),
                 ),
@@ -379,7 +379,7 @@ impl App {
             .apply_local_session_model(app_server, model, effort, service_tier, upgrade)
             .await
         {
-            self.chat_widget.add_info_message(message, /*hint*/ None);
+            self.thread_ledger.current_mut().chat_widget.add_info_message(message, /*hint*/ None);
         }
     }
 
@@ -393,7 +393,7 @@ impl App {
         upgrade: bool,
     ) -> Option<String> {
         // Changing effort or speed for the effective model must preserve permissions.
-        let model_changed = self.chat_widget.current_model() != model;
+        let model_changed = self.thread_ledger.current_mut().chat_widget.current_model() != model;
         let params = if model_changed {
             self.active_thread_model_setting_update_params(model.clone())
         } else {
@@ -405,7 +405,7 @@ impl App {
             }
             params.effort = effort.clone();
             params.collaboration_mode = Some(
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .effective_collaboration_mode()
                     .with_updates(
                         Some(model.clone()),
@@ -416,9 +416,9 @@ impl App {
             params.service_tier = match service_tier.as_ref() {
                 Some(tier) => Some(Some(tier.clone())),
                 None => service_tier_resolution::service_tier_update_for_core(
-                    self.chat_widget.config_ref().service_tier.as_deref(),
+                    self.thread_ledger.current().chat_widget.config_ref().service_tier.as_deref(),
                     self.local_settings.notices.fast_default_opt_out,
-                    self.chat_widget.config_ref().features.get(),
+                    self.thread_ledger.current().chat_widget.config_ref().features.get(),
                     &model,
                     self.model_catalog.models(),
                 ),
@@ -434,7 +434,7 @@ impl App {
                     return None;
                 }
                 if app_server.thread_params_mode().settings_owner() == ThreadSettingsOwner::Server {
-                    self.chat_widget.add_error_message(
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(
                         "This cloud conversation does not support changing its model from the TUI."
                             .into(),
                     );
@@ -445,7 +445,7 @@ impl App {
                     .is_some_and(|tier| tier != SERVICE_TIER_DEFAULT_REQUEST_VALUE)
                     || upgrade
                 {
-                    self.chat_widget.add_error_message(
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(
                         "Model selection requires an app server with thread/settings/update support."
                             .into(),
                     );
@@ -453,22 +453,22 @@ impl App {
                 }
             }
         }
-        let in_plan_mode = self.chat_widget.effective_collaboration_mode().mode == ModeKind::Plan;
+        let in_plan_mode = self.thread_ledger.current_mut().chat_widget.effective_collaboration_mode().mode == ModeKind::Plan;
         let ultra = effort == Some(ReasoningEffort::Ultra);
         let clear_default_ultra = self
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .current_collaboration_mode()
             .reasoning_effort()
             == Some(ReasoningEffort::Ultra)
             && self.config.model_reasoning_effort != Some(ReasoningEffort::Ultra);
-        let clear_plan_ultra = self.chat_widget.config_ref().plan_mode_reasoning_effort
+        let clear_plan_ultra = self.thread_ledger.current_mut().chat_widget.config_ref().plan_mode_reasoning_effort
             == Some(ReasoningEffort::Ultra)
             && self.config.plan_mode_reasoning_effort != Some(ReasoningEffort::Ultra);
         if model_changed {
-            self.chat_widget.set_model(&model);
+            self.thread_ledger.current_mut().chat_widget.set_model(&model);
         }
         if !in_plan_mode
-            || (self.chat_widget.current_collaboration_mode().model() == model
+            || (self.thread_ledger.current_mut().chat_widget.current_collaboration_mode().model() == model
                 && (ultra || clear_default_ultra))
         {
             let default_effort = if in_plan_mode && effort == Some(ReasoningEffort::Persistent) {
@@ -476,7 +476,7 @@ impl App {
             } else {
                 effort.clone()
             };
-            self.chat_widget.set_reasoning_effort(default_effort);
+            self.thread_ledger.current_mut().chat_widget.set_reasoning_effort(default_effort);
         }
         if in_plan_mode || ultra || clear_plan_ultra {
             let plan_effort = if !in_plan_mode && effort == Some(ReasoningEffort::Persistent) {
@@ -484,10 +484,10 @@ impl App {
             } else {
                 effort.clone()
             };
-            self.chat_widget.set_plan_mode_reasoning_effort(plan_effort);
+            self.thread_ledger.current_mut().chat_widget.set_plan_mode_reasoning_effort(plan_effort);
         }
         if let Some(service_tier) = service_tier.as_ref() {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .set_service_tier(Some(service_tier.clone()));
         }
         self.sync_active_thread_service_tier_to_cached_session()
@@ -500,7 +500,7 @@ impl App {
     fn opt_out_edit(&self, edits: &mut Vec<ConfigEdit>) -> Option<(String, String)> {
         let choice = edits.iter().find(|e| e.key_path == "model")?;
         let model = choice.value.as_str()?;
-        let target = skipped_upgrade(self.chat_widget.model_catalog().models(), model)?;
+        let target = skipped_upgrade(self.thread_ledger.current().chat_widget.model_catalog().models(), model)?;
         if !self.can_choose_launch_default(Some(model)) {
             return None;
         }
@@ -532,7 +532,7 @@ impl App {
             .await?;
             let layers = current.layers.as_deref().unwrap_or_default();
             if !picker_matches_saved_provider(
-                self.chat_widget.config_ref(),
+                self.thread_ledger.current_mut().chat_widget.config_ref(),
                 &current.config,
                 layers,
             ) {
@@ -572,7 +572,7 @@ impl App {
         let notices = &mut self.local_settings.notices;
         notices.model_migrations.extend(declined);
         if response.status == WriteStatus::OkOverridden {
-            self.chat_widget.add_warning_message(format!(
+            self.thread_ledger.current_mut().chat_widget.add_warning_message(format!(
                 "Saved {setting}, but a higher-priority configuration layer overrides the saved value."
             ));
         }

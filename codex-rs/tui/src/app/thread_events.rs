@@ -52,7 +52,7 @@ impl ThreadBufferedEvent {
 #[derive(Debug)]
 pub(crate) struct ThreadInterruptFailure {
     pub(super) key: crate::backend_id::ThreadKey,
-    pub(super) source: std::sync::Weak<Mutex<ThreadEventStore>>,
+    pub(super) store_id: StoreId,
     pub(super) warning: codex_app_server_protocol::WarningNotification,
     pub(super) displayed: AtomicBool,
 }
@@ -137,8 +137,56 @@ pub(super) enum ThreadEventAttachment {
     ExternalWriter,
 }
 
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(super) struct StoreId(u64);
+
+impl StoreId {
+    pub(super) fn next() -> Self {
+        static NEXT_STORE_ID: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(1);
+        Self(NEXT_STORE_ID.fetch_add(1, Ordering::Relaxed))
+    }
+}
+
+/// Identifies a live thread event store without raw pointer comparisons.
+#[derive(Clone, Debug)]
+pub(super) struct ViewSource {
+    pub(super) store_id: Option<StoreId>,
+    pub(super) store: std::sync::Weak<Mutex<ThreadEventStore>>,
+}
+
+impl ViewSource {
+    pub(super) fn from_channel(channel: &ThreadEventChannel) -> Self {
+        Self {
+            store_id: Some(channel.store_id),
+            store: Arc::downgrade(&channel.store),
+        }
+    }
+
+    pub(super) fn detached() -> Self {
+        Self {
+            store_id: None,
+            store: std::sync::Weak::new(),
+        }
+    }
+
+    pub(super) fn invalidate(&mut self) {
+        self.store_id = None;
+        self.store = std::sync::Weak::new();
+    }
+
+    pub(super) fn upgrade(&self) -> Option<Arc<Mutex<ThreadEventStore>>> {
+        self.store.upgrade()
+    }
+
+    pub(super) fn matches_store(&self, store_id: StoreId) -> bool {
+        self.store_id == Some(store_id)
+    }
+}
+
 #[derive(Debug)]
 pub(super) struct ThreadEventStore {
+    pub(super) id: StoreId,
     pub(super) session: Option<ThreadSessionState>,
     pub(super) cloud_reads: super::cloud_task_reads::CloudTaskReads,
     pub(super) turns: Vec<Turn>,
@@ -206,6 +254,7 @@ impl ThreadEventStore {
 
     pub(super) fn new(capacity: usize) -> Self {
         Self {
+            id: StoreId::next(),
             session: None,
             cloud_reads: Default::default(),
             turns: Vec::new(),
@@ -985,6 +1034,8 @@ fn file_change_item_changes(
 pub(super) struct ThreadEventChannel {
     /// Set on backend handoff so a retained channel is detached through its owning session.
     pub(super) backend_id: Option<BackendId>,
+    /// Monotonic identity for the underlying event store, independent of pointer addresses.
+    pub(super) store_id: StoreId,
     /// Pending work for the foreground app loop, independent of bounded replay.
     pub(super) pending_events: VecDeque<ThreadBufferedEvent>,
     pub(super) store: Arc<Mutex<ThreadEventStore>>,
@@ -1001,12 +1052,14 @@ pub(super) struct ThreadEventChannel {
 
 impl ThreadEventChannel {
     pub(super) fn new(capacity: usize) -> Self {
-        Self::with_store(Arc::new(Mutex::new(ThreadEventStore::new(capacity))))
+        let store = ThreadEventStore::new(capacity);
+        Self::with_store(store.id, Arc::new(Mutex::new(store)))
     }
 
-    pub(super) fn with_store(store: Arc<Mutex<ThreadEventStore>>) -> Self {
+    pub(super) fn with_store(store_id: StoreId, store: Arc<Mutex<ThreadEventStore>>) -> Self {
         Self {
             pending_events: VecDeque::new(),
+            store_id,
             store,
             backend_id: None,
             history_may_be_incomplete: false,
@@ -1064,9 +1117,8 @@ impl ThreadEventChannel {
         session: ThreadSessionState,
         turns: Vec<Turn>,
     ) -> Self {
-        Self::with_store(Arc::new(Mutex::new(ThreadEventStore::new_with_session(
-            capacity, session, turns,
-        ))))
+        let store = ThreadEventStore::new_with_session(capacity, session, turns);
+        Self::with_store(store.id, Arc::new(Mutex::new(store)))
     }
 }
 

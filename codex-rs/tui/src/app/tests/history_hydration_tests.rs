@@ -220,7 +220,7 @@ async fn history_hydration_metadata_tracks_missing_turns_and_stale_completions_k
     assert_ne!(old_cursor, cursor);
     let mut tui = crate::tui::test_support::make_test_tui()?;
     // The response is stale even when its thread is no longer displayed. Ignore its error first.
-    app.transcript_view.history = TranscriptHistoryState::LoadingOlder;
+    app.thread_ledger.current_mut().transcript_view.history = TranscriptHistoryState::LoadingOlder;
     let key = server.backend_id().thread(target.thread_id);
     for result in [
         Err("obsolete transport failure".to_string()),
@@ -242,7 +242,7 @@ async fn history_hydration_metadata_tracks_missing_turns_and_stale_completions_k
         .await?;
         assert!(server.is_older_history_page_pending(target.thread_id, &cursor));
         assert_eq!(
-            app.transcript_view.history,
+            app.thread_ledger.current_mut().transcript_view.history,
             TranscriptHistoryState::LoadingOlder
         );
     }
@@ -250,7 +250,7 @@ async fn history_hydration_metadata_tracks_missing_turns_and_stale_completions_k
     let settings = app.backend_settings();
     view_routing_tests::park_root(&mut app, &mut tui, key).await?;
     app.rotate_event_receiver(&mut events);
-    assert!(app.thread_views.get(key).is_none());
+    assert!(app.thread_ledger.get(key).is_none());
     app.open_thread_for_navigation(
         &mut tui,
         &mut server,

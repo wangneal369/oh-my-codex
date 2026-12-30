@@ -116,12 +116,12 @@ fn open_picker(app: &mut App, enabled: bool) -> Result<()> {
             "installed": true, "enabled": enabled, "installPolicy": "AVAILABLE", "authPolicy": "ON_INSTALL"
         }]
     }]}))?;
-    app.chat_widget.open_plugins_list(cwd, response);
+    app.thread_ledger.current_mut().chat_widget.open_plugins_list(cwd, response);
     Ok(())
 }
 
 fn assert_picker(app: &App, expected: &str) {
-    let popup = render_bottom_popup(&app.chat_widget, /*width*/ 100);
+    let popup = render_bottom_popup(&app.thread_ledger.current().chat_widget, /*width*/ 100);
     assert!(popup.contains(expected), "{popup}");
 }
 

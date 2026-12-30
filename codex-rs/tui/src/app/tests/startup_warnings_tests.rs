@@ -53,11 +53,11 @@ async fn deprecation_delivery_deduplicates_retained_transcript() -> Result<()> {
             details: Some("Remove it from your configuration.".into()),
         },
     );
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_server_notification(notice.clone(), /*replay_kind*/ None);
     drain_history(&mut app, &mut tui, &mut events);
-    app.open_warnings();
-    app.chat_widget.handle_key_event(KeyCode::Esc.into());
+    app.thread_ledger.current_mut().open_warnings();
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
     app.insert_history_cell(
         &mut tui,
         Box::new(UserHistoryCell {
@@ -71,12 +71,12 @@ async fn deprecation_delivery_deduplicates_retained_transcript() -> Result<()> {
     app.open_transcript_overlay(&mut tui);
     // Deliver both duplicates before draining: insertion must not depend on frame timing.
     for replay_kind in [None, Some(crate::chatwidget::ReplayKind::ThreadSnapshot)] {
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_server_notification(notice.clone(), replay_kind);
     }
     drain_history(&mut app, &mut tui, &mut events);
-    assert_eq!(app.transcript_cells.len(), 2);
-    assert_eq!(history_cell::warning_count(&app.transcript_cells), 1);
+    assert_eq!(app.thread_ledger.current().transcript_cells.len(), 2);
+    assert_eq!(history_cell::warning_count(&app.thread_ledger.current().transcript_cells), 1);
     let area = Rect::new(
         /*x*/ 0, /*y*/ 0, /*width*/ 80, /*height*/ 12,
     );
@@ -94,7 +94,7 @@ async fn deprecation_delivery_deduplicates_retained_transcript() -> Result<()> {
         ("`legacy_option` is deprecated.", Some("Updated guidance.")),
         ("Another deprecated setting.", Some("Updated guidance.")),
     ] {
-        app.chat_widget.handle_server_notification(
+        app.thread_ledger.current_mut().chat_widget.handle_server_notification(
             ServerNotification::DeprecationNotice(
                 codex_app_server_protocol::DeprecationNoticeNotification {
                     summary: summary.into(),
@@ -105,10 +105,10 @@ async fn deprecation_delivery_deduplicates_retained_transcript() -> Result<()> {
         );
     }
     drain_history(&mut app, &mut tui, &mut events);
-    assert_eq!(app.transcript_cells.len(), 5);
-    assert_eq!(history_cell::warning_count(&app.transcript_cells), 2);
+    assert_eq!(app.thread_ledger.current().transcript_cells.len(), 5);
+    assert_eq!(history_cell::warning_count(&app.thread_ledger.current().transcript_cells), 2);
     assert_eq!(
-        history_cell::warning_entries(&app.transcript_cells)
+        history_cell::warning_entries(&app.thread_ledger.current().transcript_cells)
             .into_iter()
             .map(|entry| entry.details)
             .collect::<Vec<_>>(),
@@ -119,23 +119,23 @@ async fn deprecation_delivery_deduplicates_retained_transcript() -> Result<()> {
     );
 
     app.reset_app_ui_state_after_clear();
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_server_notification(notice.clone(), /*replay_kind*/ None);
     drain_history(&mut app, &mut tui, &mut events);
-    assert_eq!(app.transcript_cells.len(), 1);
-    assert_eq!(history_cell::warning_count(&app.transcript_cells), 1);
+    assert_eq!(app.thread_ledger.current().transcript_cells.len(), 1);
+    assert_eq!(history_cell::warning_count(&app.thread_ledger.current().transcript_cells), 1);
 
     app.reset_for_thread_switch(&mut tui)?;
     for replay_kind in [
         Some(crate::chatwidget::ReplayKind::ResumeInitialMessages),
         None,
     ] {
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_server_notification(notice.clone(), replay_kind);
     }
     drain_history(&mut app, &mut tui, &mut events);
-    assert_eq!(app.transcript_cells.len(), 1);
-    assert_eq!(history_cell::warning_count(&app.transcript_cells), 1);
+    assert_eq!(app.thread_ledger.current().transcript_cells.len(), 1);
+    assert_eq!(history_cell::warning_count(&app.thread_ledger.current().transcript_cells), 1);
     Ok(())
 }
 
@@ -144,19 +144,19 @@ async fn startup_warnings_preserve_stream_repair_and_backtrack_selection() -> Re
     let mut app = crate::app::test_support::make_test_app().await;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     app.configure_test_thread(ThreadId::new());
-    app.transcript_cells = vec![Arc::new(UserHistoryCell {
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(UserHistoryCell {
         message: "Selected prompt".into(),
         text_elements: Vec::new(),
         local_image_paths: Vec::new(),
         remote_image_urls: Vec::new(),
         presentation: Default::default(),
     })];
-    app.transcript_reflow.mark_resize_requested_during_stream();
+    app.thread_ledger.current_mut().transcript_reflow.mark_resize_requested_during_stream();
     insert_warnings(&mut app, &mut tui, &["First warning"]);
-    assert!(app.transcript_reflow.take_stream_finish_reflow_needed());
+    assert!(app.thread_ledger.current_mut().transcript_reflow.take_stream_finish_reflow_needed());
     // Recreate the insertion case with a backtracking overlay already open.
-    app.transcript_cells.remove(0);
-    app.backtrack.overlay_preview_active = true;
+    app.thread_ledger.current_mut().transcript_cells.remove(0);
+    app.thread_ledger.current_mut().backtrack.overlay_preview_active = true;
     app.open_transcript_overlay(&mut tui);
     app.apply_backtrack_selection_internal(/*nth_user_message*/ 0);
     insert_warnings(&mut app, &mut tui, &["Second warning"]);
@@ -196,7 +196,7 @@ async fn mcp_startup_summary_counts_servers_and_sign_in_subset() -> Result<()> {
         ("beta", Failed, sign_in),
         ("gamma", Failed, None),
     ] {
-        app.chat_widget.handle_server_notification(
+        app.thread_ledger.current_mut().chat_widget.handle_server_notification(
             ServerNotification::McpServerStatusUpdated(McpServerStatusUpdatedNotification {
                 environment_id: None,
                 thread_id: None,
@@ -210,11 +210,11 @@ async fn mcp_startup_summary_counts_servers_and_sign_in_subset() -> Result<()> {
         );
     }
     drain_history(&mut app, &mut tui, &mut events);
-    assert_eq!(app.transcript_cells.len(), 2);
-    let warnings = &app.transcript_cells[1];
-    assert_eq!(history_cell::warning_count(&app.transcript_cells), 3);
+    assert_eq!(app.thread_ledger.current().transcript_cells.len(), 2);
+    let warnings = &app.thread_ledger.current().transcript_cells[1];
+    assert_eq!(history_cell::warning_count(&app.thread_ledger.current().transcript_cells), 3);
     assert_eq!(
-        history_cell::warning_entries(&app.transcript_cells)
+        history_cell::warning_entries(&app.thread_ledger.current().transcript_cells)
             .into_iter()
             .map(|entry| (entry.source, entry.details.contains("Sign-in required.")))
             .collect::<Vec<_>>(),
@@ -229,7 +229,7 @@ async fn mcp_startup_summary_counts_servers_and_sign_in_subset() -> Result<()> {
         lines_to_single_string(&warnings.transcript_lines(/*width*/ 40))
     );
     insert_warnings(&mut app, &mut tui, &["Skill manifest is invalid."]);
-    assert_eq!(history_cell::warning_count(&app.transcript_cells), 4);
+    assert_eq!(history_cell::warning_count(&app.thread_ledger.current().transcript_cells), 4);
     Ok(())
 }
 
@@ -239,17 +239,17 @@ async fn startup_warnings_wait_for_splash_and_coalesce_with_full_details() -> Re
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let first = "Skill manifest is invalid.";
     insert_warnings(&mut app, &mut tui, &[first]);
-    let pending = &app.transcript_cells[0];
+    let pending = &app.thread_ledger.current().transcript_cells[0];
     assert!(pending.display_lines(/*width*/ 80).is_empty());
 
     insert_splash(&mut app, &mut tui);
     insert_warnings(&mut app, &mut tui, &[first, "MCP alpha failed to start."]);
 
-    assert_eq!(app.transcript_cells.len(), 2);
-    let header = app.transcript_cells[0].as_any();
+    assert_eq!(app.thread_ledger.current().transcript_cells.len(), 2);
+    let header = app.thread_ledger.current_mut().transcript_cells[0].as_any();
     assert!(header.is::<history_cell::SessionInfoCell>());
-    let display = app.transcript_cells[1].display_lines(/*width*/ 80);
-    let transcript = app.transcript_cells[1].transcript_lines(/*width*/ 80);
+    let display = app.thread_ledger.current_mut().transcript_cells[1].display_lines(/*width*/ 80);
+    let transcript = app.thread_ledger.current_mut().transcript_cells[1].transcript_lines(/*width*/ 80);
     insta::assert_snapshot!(format!("display:\n{}\n\ntranscript:\n{}", lines_to_single_string(&display), lines_to_single_string(&transcript)), @"
     display:
 
@@ -258,7 +258,7 @@ async fn startup_warnings_wait_for_splash_and_coalesce_with_full_details() -> Re
     ⚠ Skill manifest is invalid.
     ⚠ MCP alpha failed to start.
     ");
-    assert_eq!(history_cell::warning_count(&app.transcript_cells), 2);
+    assert_eq!(history_cell::warning_count(&app.thread_ledger.current().transcript_cells), 2);
     Ok(())
 }
 
@@ -273,7 +273,7 @@ async fn startup_skill_load_order_preserves_runtime_error_recurrence() -> Result
             LegacyAppPathString::from_string(server_cwd).to_path_uri(PathConvention::Posix)?;
         let mut session = test_thread_session(ThreadId::new(), app.config.cwd.to_path_buf());
         session.cwd = cwd.clone();
-        app.chat_widget.app_server_path_convention = Some(PathConvention::Posix);
+        app.thread_ledger.current_mut().chat_widget.app_server_path_convention = Some(PathConvention::Posix);
         app.configure_test_session_quiet(session);
         let response = SkillsListResponse {
             data: vec![codex_app_server_protocol::SkillsListEntry {
@@ -302,13 +302,13 @@ async fn startup_skill_load_order_preserves_runtime_error_recurrence() -> Result
             }
         }
         drain_history(&mut app, &mut tui, &mut events);
-        assert_eq!(app.transcript_cells.len(), 1);
-        assert!(app.transcript_cells[0].as_any().is::<StartupWarningsCell>());
+        assert_eq!(app.thread_ledger.current().transcript_cells.len(), 1);
+        assert!(app.thread_ledger.current_mut().transcript_cells[0].as_any().is::<StartupWarningsCell>());
         app.handle_skills_list_result(Ok(SkillsListResponse { data: vec![] }), "clean refresh");
         app.handle_skills_list_result(Ok(response), "runtime refresh");
         drain_history(&mut app, &mut tui, &mut events);
-        assert_eq!(app.transcript_cells.len(), 3);
-        let runtime = app.transcript_cells[1..]
+        assert_eq!(app.thread_ledger.current().transcript_cells.len(), 3);
+        let runtime = app.thread_ledger.current_mut().transcript_cells[1..]
             .iter()
             .flat_map(|cell| cell.transcript_lines(/*width*/ 120))
             .collect::<Vec<_>>();

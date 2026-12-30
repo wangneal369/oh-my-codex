@@ -41,14 +41,14 @@ impl App {
                 )))
             }
             Ok(response) => {
-                self.transcript_view.jump_to_latest();
+                self.thread_ledger.current_mut().transcript_view.jump_to_latest();
                 Box::new(history_cell::new_error_event(format!(
                     "{label} setting was saved but is overridden: {}",
                     overridden_write_message(&response)
                 )))
             }
             Err(err) => {
-                self.transcript_view.jump_to_latest();
+                self.thread_ledger.current_mut().transcript_view.jump_to_latest();
                 Box::new(history_cell::new_error_event(format!(
                     "Failed to save {label} setting: {}",
                     crate::config_update::format_config_error(&err)
@@ -89,7 +89,7 @@ impl App {
         let Ok(guard) = self.feature_write_lock.clone().try_lock_owned() else {
             let error =
                 "An experimental feature save is still in progress. Retry after it finishes.";
-            self.chat_widget.add_warning_message(error.to_string());
+            self.thread_ledger.current_mut().chat_widget.add_warning_message(error.to_string());
             let _ = response_tx.send(Err(error.to_string()));
             return;
         };

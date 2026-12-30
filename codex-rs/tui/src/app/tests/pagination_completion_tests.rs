@@ -164,7 +164,7 @@ async fn older_page_updates_the_parked_parent_without_moving_focus() -> Result<(
         .lock()
         .await
         .set_session(started.session, started.turns);
-    app.threads
+    app.thread_ledger
         .side_threads
         .insert(child, SideThreadState::new(thread_id));
     app.select_agent_thread(&mut tui, &mut app_server, child)
@@ -220,9 +220,9 @@ async fn older_page_updates_the_parked_parent_without_moving_focus() -> Result<(
         }
     }
 
-    assert_eq!(app.chat_widget.thread_id(), Some(child));
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(child));
     let parent = app
-        .thread_views
+        .thread_ledger
         .get(app.thread_view_key(thread_id))
         .expect("retained parent");
     let text = parent
@@ -339,7 +339,7 @@ async fn beginning_navigation_holds_the_view_until_the_last_page_arrives() -> Re
                 crate::app_server_session::ResumeModelSettings::RestoreFromThread,
             )
             .await?;
-        app.transcript_cells = crate::thread_transcript::thread_items_to_transcript_cells(
+        app.thread_ledger.current_mut().transcript_cells = crate::thread_transcript::thread_items_to_transcript_cells(
             Some(thread_id),
             &app.config.cwd,
             started.turns.iter().flat_map(Turn::item_payloads).cloned(),
@@ -351,8 +351,8 @@ async fn beginning_navigation_holds_the_view_until_the_last_page_arrives() -> Re
             .await?;
         let (event_tx, mut event_rx) = tokio::sync::mpsc::unbounded_channel();
         app.app_event_tx = crate::app_event_sender::AppEventSender::new(event_tx);
-        app.scrollback_has_older_history = app_server.has_older_history(thread_id);
-        app.transcript_view.history = TranscriptHistoryState::Partial;
+        app.thread_ledger.current_mut().scrollback_has_older_history = app_server.has_older_history(thread_id);
+        app.thread_ledger.current_mut().transcript_view.history = TranscriptHistoryState::Partial;
         let mut tui = crate::tui::test_support::make_test_tui()?;
         tui.set_owned_screen(/*owned*/ true)?;
         let size = ratatui::layout::Size::new(/*width*/ 80, /*height*/ 12);
@@ -361,12 +361,12 @@ async fn beginning_navigation_holds_the_view_until_the_last_page_arrives() -> Re
             let bottom = app.render_owned_transcript(tui, size)?;
             let area = Rect::new(/*x*/ 0, /*y*/ 0, size.width, bottom.y);
             let mut buffer = Buffer::empty(area);
-            app.render_transcript(area, &mut buffer);
+            app.thread_ledger.current_mut().render_transcript(area, &mut buffer);
             Ok(buffer)
         };
         render(&mut app, &mut tui)?;
         if initial_scroll != 0 {
-            app.scroll_transcript(initial_scroll);
+            app.thread_ledger.current_mut().scroll_transcript(initial_scroll);
         }
         let before = render(&mut app, &mut tui)?;
 
@@ -390,7 +390,7 @@ async fn beginning_navigation_holds_the_view_until_the_last_page_arrives() -> Re
             &TuiEvent::Key(KeyEvent::new(KeyCode::Char('<'), KeyModifiers::ALT)),
         )?);
         assert_eq!(
-            (render(&mut app, &mut tui)?, app.transcript_view.history),
+            (render(&mut app, &mut tui)?, app.thread_ledger.current_mut().transcript_view.history),
             (before.clone(), TranscriptHistoryState::LoadingBeginning),
         );
         app.handle_older_history_page(
@@ -413,7 +413,7 @@ async fn beginning_navigation_holds_the_view_until_the_last_page_arrives() -> Re
         // A draw while the completion is waiting must leave the viewport and loading intent intact.
         app.handle_owned_transcript_event(&mut tui, &mut app_server, &TuiEvent::Draw)?;
         assert_eq!(
-            (render(&mut app, &mut tui)?, app.transcript_view.history),
+            (render(&mut app, &mut tui)?, app.thread_ledger.current_mut().transcript_view.history),
             (before, TranscriptHistoryState::LoadingBeginning),
         );
         Box::pin(app.handle_event(&mut tui, &mut app_server, final_event)).await?;
@@ -426,8 +426,8 @@ async fn beginning_navigation_holds_the_view_until_the_last_page_arrives() -> Re
         assert!(visible.contains("Oldest prompt"), "visible: {visible}");
         assert_eq!(
             (
-                app.transcript_view.history,
-                app.transcript_view.is_following(),
+                app.thread_ledger.current_mut().transcript_view.history,
+                app.thread_ledger.current_mut().transcript_view.is_following(),
                 app_server.has_older_history(thread_id),
             ),
             (TranscriptHistoryState::Complete, false, false),
@@ -458,7 +458,7 @@ async fn returning_to_latest_retains_pending_pages_without_continuing_to_the_beg
             crate::app_server_session::ResumeModelSettings::RestoreFromThread,
         )
         .await?;
-    app.transcript_cells = crate::thread_transcript::thread_items_to_transcript_cells(
+    app.thread_ledger.current_mut().transcript_cells = crate::thread_transcript::thread_items_to_transcript_cells(
         Some(thread_id),
         &app.config.cwd,
         started.turns.iter().flat_map(Turn::item_payloads).cloned(),
@@ -468,8 +468,8 @@ async fn returning_to_latest_retains_pending_pages_without_continuing_to_the_beg
     app.bind_test_backend(app_server.backend_id());
     app.enqueue_primary_thread_session(started.session, started.turns)
         .await?;
-    app.scrollback_has_older_history = app_server.has_older_history(thread_id);
-    app.transcript_view.history = TranscriptHistoryState::Partial;
+    app.thread_ledger.current_mut().scrollback_has_older_history = app_server.has_older_history(thread_id);
+    app.thread_ledger.current_mut().transcript_view.history = TranscriptHistoryState::Partial;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
 
@@ -477,7 +477,7 @@ async fn returning_to_latest_retains_pending_pages_without_continuing_to_the_beg
         (1, TranscriptHistoryState::Partial),
         (100, TranscriptHistoryState::Complete),
     ] {
-        let thread_view = app.thread_views.current_mut();
+        let thread_view = app.thread_ledger.current_mut();
         thread_view.transcript_view.handle_key(
             KeyEvent::new(KeyCode::Home, KeyModifiers::CONTROL),
             &thread_view.transcript_cells,
@@ -503,13 +503,13 @@ async fn returning_to_latest_retains_pending_pages_without_continuing_to_the_beg
         app.handle_older_history_page(&mut tui, &mut app_server, thread_id, &cursor, Ok(page))
             .await?;
         assert!(
-            app.transcript_cells.len() > before,
+            app.thread_ledger.current_mut().transcript_cells.len() > before,
             "received history is retained"
         );
         assert_eq!(
             (
-                app.transcript_view.history,
-                app.transcript_view.is_following()
+                app.thread_ledger.current_mut().transcript_view.history,
+                app.thread_ledger.current_mut().transcript_view.is_following()
             ),
             (expected_history, true),
         );
@@ -545,8 +545,8 @@ async fn stale_history_completions_preserve_the_current_request_and_failure_can_
     app.bind_test_backend(app_server.backend_id());
     app.enqueue_primary_thread_session(started.session, started.turns)
         .await?;
-    app.scrollback_has_older_history = app_server.has_older_history(thread_id);
-    app.transcript_view.history = TranscriptHistoryState::LoadingBeginning;
+    app.thread_ledger.current_mut().scrollback_has_older_history = app_server.has_older_history(thread_id);
+    app.thread_ledger.current_mut().transcript_view.history = TranscriptHistoryState::LoadingBeginning;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     let cursor = app_server
@@ -571,8 +571,8 @@ async fn stale_history_completions_preserve_the_current_request_and_failure_can_
         .await?;
         assert_eq!(
             (
-                app.transcript_cells.len(),
-                app.transcript_view.history,
+                app.thread_ledger.current_mut().transcript_cells.len(),
+                app.thread_ledger.current_mut().transcript_view.history,
                 app_server.is_older_history_page_pending(thread_id, &cursor),
             ),
             (0, TranscriptHistoryState::LoadingBeginning, true),
@@ -587,7 +587,7 @@ async fn stale_history_completions_preserve_the_current_request_and_failure_can_
     app.handle_owned_transcript_event(&mut tui, &mut app_server, &TuiEvent::Draw)?;
     assert_eq!(
         (
-            app.transcript_view.history,
+            app.thread_ledger.current_mut().transcript_view.history,
             app_server.is_older_history_page_pending(thread_id, &cursor),
         ),
         (TranscriptHistoryState::Failed, false),
@@ -598,27 +598,27 @@ async fn stale_history_completions_preserve_the_current_request_and_failure_can_
     );
     app_server.cancel_older_history_page(thread_id, "obsolete-cursor");
     assert!(app_server.is_older_history_page_pending(thread_id, &cursor));
-    app.transcript_view.history = TranscriptHistoryState::LoadingOlder;
+    app.thread_ledger.current_mut().transcript_view.history = TranscriptHistoryState::LoadingOlder;
     // Initialize the viewport as the app's first draw does before accepting Find input.
     let area = Rect::new(
         /*x*/ 0, /*y*/ 0, /*width*/ 80, /*height*/ 1,
     );
     let mut buffer = Buffer::empty(area);
-    app.render_transcript(area, &mut buffer);
-    app.jump_to_transcript_entry(/*index*/ 0);
-    app.transcript_view.begin_search();
-    app.transcript_view.paste_search("Middle answer");
-    let view = app.thread_views.current_mut();
+    app.thread_ledger.current_mut().render_transcript(area, &mut buffer);
+    app.thread_ledger.current_mut().jump_to_transcript_entry(/*index*/ 0);
+    app.thread_ledger.current_mut().transcript_view.begin_search();
+    app.thread_ledger.current_mut().transcript_view.paste_search("Middle answer");
+    let view = app.thread_ledger.current_mut();
     view.transcript_view.advance_search(&view.transcript_cells);
     let next_cursor = page.next_cursor.clone().expect("another older page");
     app.handle_older_history_page(&mut tui, &mut app_server, thread_id, &cursor, Ok(page))
         .await?;
-    assert_eq!(app.transcript_view.history, TranscriptHistoryState::Partial);
-    assert!(!app.transcript_cells.is_empty());
+    assert_eq!(app.thread_ledger.current_mut().transcript_view.history, TranscriptHistoryState::Partial);
+    assert!(!app.thread_ledger.current_mut().transcript_cells.is_empty());
     // The received page must be searched before another page can start, even near the top.
     assert!(!app_server.is_older_history_page_pending(thread_id, &next_cursor));
     // Scanning yields after the completion footer before reaching the answer in the same page.
-    let thread_view = app.thread_views.current_mut();
+    let thread_view = app.thread_ledger.current_mut();
     for _ in 0..8 {
         if !thread_view
             .transcript_view
@@ -649,8 +649,8 @@ async fn stale_history_completions_preserve_the_current_request_and_failure_can_
     )
     .await?;
     assert!(app_server.is_older_history_page_pending(thread_id, &next_cursor));
-    let history = app.transcript_view.history;
-    let cell_count = app.transcript_cells.len();
+    let history = app.thread_ledger.current_mut().transcript_view.history;
+    let cell_count = app.thread_ledger.current_mut().transcript_cells.len();
     app.clear_active_thread().await;
     app.configure_test_thread(ThreadId::new());
     app.handle_older_history_page(
@@ -663,8 +663,8 @@ async fn stale_history_completions_preserve_the_current_request_and_failure_can_
     .await?;
     assert_eq!(
         (
-            app.transcript_view.history,
-            app.transcript_cells.len(),
+            app.thread_ledger.current_mut().transcript_view.history,
+            app.thread_ledger.current_mut().transcript_cells.len(),
             app_server.is_older_history_page_pending(thread_id, &next_cursor),
         ),
         (history, cell_count, false),
@@ -779,7 +779,7 @@ async fn sidebar_files_load_older_items_without_advancing_transcript_history() -
 
     // During a switch, the displayed identity is already the parent but the
     // committed cells can still be from the previously focused side chat.
-    app.thread_views
+    app.thread_ledger
         .current_mut()
         .transcript_cells
         .push(Arc::new(crate::history_cell::AgentMarkdownCell::new(

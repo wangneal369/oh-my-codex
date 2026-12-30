@@ -40,10 +40,10 @@ impl App {
         app_server: &mut AppServerSession,
         pending: PendingWorkingDirectoryChange,
     ) {
-        if self.root_thread_id() != Some(pending.source_thread_id)
+        if self.thread_ledger.current_mut().root_thread_id() != Some(pending.source_thread_id)
             || self.config.cwd != pending.source_cwd
             || !self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .can_change_working_directory(pending.source_thread_id)
         {
             return self.working_directory_error(
@@ -63,7 +63,7 @@ impl App {
     }
 
     pub(super) fn working_directory_error(&mut self, message: impl Into<String>) {
-        self.chat_widget.add_error_message(message.into());
+        self.thread_ledger.current_mut().chat_widget.add_error_message(message.into());
     }
 
     pub(super) async fn switch_to_managed_worktree(
@@ -78,21 +78,21 @@ impl App {
         let mode = transition.mode;
         if self.reconnect.offline
             || (mode == crate::app_event::ManagedWorktreeMode::Fork
-                && self.chat_widget.has_misalignment_policy_violation())
+                && self.thread_ledger.current_mut().chat_widget.has_misalignment_policy_violation())
         {
-            self.chat_widget.add_error_message(format!(
+            self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                 "Cannot continue into the new worktree while the session is offline or blocked by a policy warning. An unused checkout was created at {}; remove it with `git worktree remove <checkout-path>` from the source repository.",
                 checkout.root.display()
             ));
             return Ok(());
         }
-        if self.root_thread_id() != Some(source_thread_id)
-            || self.chat_widget.config_ref().cwd.as_path() != source_cwd.as_path()
+        if self.thread_ledger.current_mut().root_thread_id() != Some(source_thread_id)
+            || self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path() != source_cwd.as_path()
             || !self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .can_change_working_directory(source_thread_id)
         {
-            self.chat_widget.add_error_message(format!(
+            self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                 "The source conversation changed while creating the worktree. An unused checkout was created at {}; remove it with `git worktree remove <checkout-path>` from the source repository.",
                 checkout.root.display()
             ));
@@ -117,7 +117,7 @@ impl App {
             DestinationConfig::Prepared(config),
         )
         .await;
-        if self.pending_managed_worktree_attach.is_none() {
+        if self.dispatcher.managed_worktree_attach.is_none() {
             return Err(color_eyre::eyre::eyre!(
                 "Could not start a session in the managed worktree. A checkout was retained at {}; remove it with `git worktree remove <checkout-path>` from the source repository if it is no longer needed.",
                 checkout_root.display()
@@ -158,7 +158,7 @@ impl App {
         if self.config.ephemeral || !cwd.as_path().is_dir() {
             return self.working_directory_error("This task cannot be safely replaced.");
         }
-        let Some(thread_id) = self.chat_widget.thread_id() else {
+        let Some(thread_id) = self.thread_ledger.current_mut().chat_widget.thread_id() else {
             return;
         };
         if self
@@ -173,7 +173,7 @@ impl App {
         if self.app_server_target.thread_params_mode()
             == crate::app_server_session::ThreadParamsMode::Remote
             && self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .config_ref()
                 .permissions
                 .active_permission_profile()
@@ -197,7 +197,7 @@ impl App {
                 "Changing directories with an unconfirmed named profile is not supported.",
             );
         }
-        let cells = &self.transcript_cells;
+        let cells = &self.thread_ledger.current_mut().transcript_cells;
         if cells.iter().any(|cell| cell.as_any().is::<LoadingCell>()) {
             return self.working_directory_error("MCP inventory is still loading.");
         }
@@ -207,8 +207,8 @@ impl App {
             .filter_map(|(id, agent)| agent.is_closed.then_some(*id))
             .collect();
         let active = self
-            .threads
-            .thread_event_channels
+            .thread_ledger
+            .channels
             .iter()
             .any(|(id, channel)| {
                 *id != thread_id
@@ -229,10 +229,10 @@ impl App {
             managed_worktree.as_ref().map(|(_, _, mode, _)| mode),
             Some(crate::app_event::ManagedWorktreeMode::New)
         );
-        let rollout = self.chat_widget.rollout_path();
+        let rollout = self.thread_ledger.current_mut().chat_widget.rollout_path();
         let mut has_rollout = rollout.as_deref().is_some_and(rollout_path_is_resumable);
         let named_source = self
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .config_ref()
             .permissions
             .active_permission_profile()
@@ -242,10 +242,10 @@ impl App {
                 "Changing directories with a named profile is not supported.",
             );
         }
-        let channels = &self.threads.thread_event_channels;
+        let channels = &self.thread_ledger.channels;
         if !has_rollout
             && !is_new_worktree
-            && (!self.chat_widget.token_usage().is_zero()
+            && (!self.thread_ledger.current().chat_widget.token_usage().is_zero()
                 || channels.get(&thread_id).is_some_and(|channel| {
                     channel.store.try_lock().map_or(/*default*/ true, |store| {
                         !store.turns.is_empty()
@@ -432,7 +432,7 @@ impl App {
             Some(settings) => settings,
             None => match self.local_settings.reloaded(&config.config_layer_stack) {
                 Ok(settings) => settings,
-                Err(error) => return self.chat_widget.add_error_message(error.to_string()),
+                Err(error) => return self.thread_ledger.current_mut().chat_widget.add_error_message(error.to_string()),
             },
         };
         let keymap = match RuntimeKeymap::for_session(
@@ -440,11 +440,11 @@ impl App {
             local_settings.workspace_enabled(&config),
         ) {
             Ok(keymap) => keymap,
-            Err(error) => return self.chat_widget.add_error_message(error),
+            Err(error) => return self.thread_ledger.current_mut().chat_widget.add_error_message(error),
         };
         let mut choices = StartupLaunchChoices::default();
         if !is_new_worktree {
-            config.service_tier = self.chat_widget.configured_service_tier();
+            config.service_tier = self.thread_ledger.current_mut().chat_widget.configured_service_tier();
         } else if destination_defaults.is_some() {
             // Resolve the new checkout like /new before rechecking the source thread.
             choices = match self
@@ -516,7 +516,7 @@ impl App {
         let preserve_history = has_rollout && !is_new_worktree;
         // A saved fork must retain restrictions. A fresh replacement uses destination defaults.
         let source = self
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .confirmed_permissions
             .as_ref()
             .filter(|p| preserve_history && (selected_profile.is_none() || p.block_directory_fork))
@@ -540,7 +540,7 @@ impl App {
                     .set(parent.policy.to_core())
                     .is_err();
             let restrictions = self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .config_ref()
                 .permissions
                 .permission_profile();
@@ -612,8 +612,8 @@ impl App {
                     )
                 });
             }
-            choices.persistent_available &= self.chat_widget.persistent_mode_available()
-                && !self.chat_widget.waiting_for_luna_reserve();
+            choices.persistent_available &= self.thread_ledger.current_mut().chat_widget.persistent_mode_available()
+                && !self.thread_ledger.current_mut().chat_widget.waiting_for_luna_reserve();
             app_server
                 .start_thread_in_directory(
                     &local_settings,
@@ -749,7 +749,7 @@ impl App {
             // Let the large synchronous ChatWidget constructor run on a fresh event-loop stack.
             // Keep the old config paired with the old widget until the continuation runs.
             self.startup_protected_input_boundary = true;
-            self.pending_managed_worktree_attach = Some(Box::new(attach));
+            self.dispatcher.managed_worktree_attach = Some(Box::new(attach));
         } else {
             self.attach_working_directory(tui, app_server, attach).await;
         }
@@ -794,7 +794,7 @@ impl App {
             return self.working_directory_error(format!("Could not restore session: {error}"));
         }
         if let Some((fallback, warning)) = discovery {
-            self.provider_fallback = fallback;
+            self.thread_ledger.current_mut().provider_fallback = fallback;
             self.finish_model_discovery(warning);
         }
         if selected_profile.is_some() {
@@ -820,7 +820,7 @@ impl App {
             );
         }
         if let Some(error) = name_error {
-            self.chat_widget.add_error_message(error);
+            self.thread_ledger.current_mut().chat_widget.add_error_message(error);
         }
         self.cancel_pending_key_chord();
         self.keymap = keymap;
@@ -836,10 +836,10 @@ impl App {
         }
         self.runtime_working_directory_override = Some(cwd.to_path_buf());
         if let Some(message) = project_config_warning(&self.config) {
-            self.chat_widget.add_warning_message(message);
+            self.thread_ledger.current_mut().chat_widget.add_warning_message(message);
         }
         let message = format!("Working directory changed to: {}", cwd.display());
-        self.chat_widget.add_info_message(message, /*hint*/ None);
+        self.thread_ledger.current_mut().chat_widget.add_info_message(message, /*hint*/ None);
         self.review_folder_hooks_after_attach(app_server, cwd.to_path_buf())
             .await;
         tui.frame_requester().schedule_frame();
@@ -854,7 +854,7 @@ impl App {
             let load_review = crate::startup_hooks_review::load_startup_hooks_review_entry;
             let hooks = load_review(app_server.request_handle(), cwd).await;
             if hooks.hooks.iter().any(crate::hooks_rpc::hook_needs_review) {
-                self.chat_widget.open_hooks_browser(hooks);
+                self.thread_ledger.current_mut().chat_widget.open_hooks_browser(hooks);
             }
         }
     }

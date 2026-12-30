@@ -118,7 +118,7 @@ async fn background_archive_and_delete_remove_only_owned_rows() -> Result<()> {
         );
         let channel = ThreadEventChannel::new(/*capacity*/ 4);
         channel.store.lock().await.push_request(request.clone());
-        app.threads.thread_event_channels.insert(target, channel);
+        app.thread_ledger.channels.insert(target, channel);
         app.handle_polled_backend_event(
             &server,
             AppServerSessionEvent {
@@ -141,7 +141,7 @@ async fn background_archive_and_delete_remove_only_owned_rows() -> Result<()> {
                     .pending_app_server_requests
                     .contains_server_request(&request),
                 !app.threads.overview.dispatched_requests[&target].is_empty(),
-                !app.threads.thread_event_channels[&target]
+                !app.thread_ledger.channels[&target]
                     .store
                     .lock()
                     .await

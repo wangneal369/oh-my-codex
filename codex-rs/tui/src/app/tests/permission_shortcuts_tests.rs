@@ -18,7 +18,7 @@ async fn permission_shortcut_rejections_leave_state_unchanged() -> Result<()> {
         let thread_id = ThreadId::new();
         app.bind_thread_view(Some(thread_id));
         app.configure_test_thread_quiet(thread_id);
-        let original = RuntimePermissionProfileOverride::from_config(app.chat_widget.config_ref());
+        let original = RuntimePermissionProfileOverride::from_config(app.thread_ledger.current_mut().chat_widget.config_ref());
         let original_reviewer = app.config.approvals_reviewer;
         let client = crate::start_embedded_app_server_with(
             Arg0DispatchPaths::default(),
@@ -41,15 +41,15 @@ async fn permission_shortcut_rejections_leave_state_unchanged() -> Result<()> {
             crate::app_server_session::ThreadParamsMode::Embedded,
         );
         while events.try_recv().is_ok() {}
-        let transcript_len = app.transcript_cells.len();
+        let transcript_len = app.thread_ledger.current_mut().transcript_cells.len();
         app.apply_permission_shortcut(&mut app_server, ThreadId::new(), read_only_selection())
             .await;
-        assert_eq!(app.transcript_cells.len(), transcript_len);
+        assert_eq!(app.thread_ledger.current_mut().transcript_cells.len(), transcript_len);
         assert!(events.try_recv().is_err());
         app.apply_permission_shortcut(&mut app_server, thread_id, read_only_selection())
             .await;
         assert_eq!(
-            RuntimePermissionProfileOverride::from_config(app.chat_widget.config_ref()),
+            RuntimePermissionProfileOverride::from_config(app.thread_ledger.current_mut().chat_widget.config_ref()),
             original
         );
         assert_eq!(app.config.approvals_reviewer, original_reviewer);
@@ -90,12 +90,12 @@ async fn permission_shortcut_confirms_without_persisting() -> Result<()> {
     let contents = std::fs::read_to_string(&config_path)?;
     while events.try_recv().is_ok() {}
 
-    let before = RuntimePermissionProfileOverride::from_config(app.chat_widget.config_ref());
+    let before = RuntimePermissionProfileOverride::from_config(app.thread_ledger.current_mut().chat_widget.config_ref());
     app.apply_permission_shortcut(&mut app_server, thread_id, read_only_selection())
         .await;
 
     assert_eq!(
-        RuntimePermissionProfileOverride::from_config(app.chat_widget.config_ref()),
+        RuntimePermissionProfileOverride::from_config(app.thread_ledger.current_mut().chat_widget.config_ref()),
         before
     );
     assert!(
@@ -118,7 +118,7 @@ async fn permission_shortcut_confirms_without_persisting() -> Result<()> {
     .await?;
     assert!(!app.threads.pending_server_profiles.contains_key(&thread_id));
     let profile = app
-        .chat_widget
+        .thread_ledger.current_mut().chat_widget
         .config_ref()
         .permissions
         .active_permission_profile();

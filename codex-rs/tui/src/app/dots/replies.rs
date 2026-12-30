@@ -158,7 +158,7 @@ impl App {
         self.dot_composer_focused()
             || (self.overlay.is_some()
                 && self
-                    .chat_widget
+                    .thread_ledger.current().chat_widget
                     .active_view_is(crate::dot::reactions::PICKER_ID))
     }
 
@@ -180,7 +180,7 @@ impl App {
         } else {
             ActivationKeySuppression::ReportedRepeats
         };
-        self.chat_widget.suppress_current_view_key_until_release(
+        self.thread_ledger.current_mut().chat_widget.suppress_current_view_key_until_release(
             KeyBinding::from_event(key),
             Instant::now(),
             suppression,
@@ -191,13 +191,13 @@ impl App {
     pub(crate) fn leave_dot_composer(&mut self, key: KeyEvent) -> bool {
         if !self.dot_composer_focused()
             || !crate::key_hint::plain(KeyCode::Esc).is_press(key)
-            || !self.chat_widget.no_modal_or_popup_active()
-            || self.chat_widget.shortcut_overlay_visible()
-            || self.chat_widget.should_handle_vim_insert_escape(key)
+            || !self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
+            || self.thread_ledger.current_mut().chat_widget.shortcut_overlay_visible()
+            || self.thread_ledger.current_mut().chat_widget.should_handle_vim_insert_escape(key)
         {
             return false;
         }
-        self.chat_widget.flush_pending_composer_input();
+        self.thread_ledger.current_mut().chat_widget.flush_pending_composer_input();
         self.dot_action_view().reply_focus = Some(ReplyFocus::Messages);
         self.guard_dot_focus_key(key);
         true
@@ -212,7 +212,7 @@ impl App {
         };
         self.overlay = Some(*opener);
         if let Some(Overlay::Transcript(overlay)) = self.overlay.as_mut() {
-            let thread_view = self.thread_views.current();
+            let thread_view = self.thread_ledger.current();
             if !overlay.has_same_cells(&thread_view.transcript_cells) {
                 overlay.replace_cells(thread_view.transcript_cells.clone());
             }
@@ -225,7 +225,7 @@ impl App {
         if let Some(Overlay::Transcript(overlay)) = &mut self.overlay {
             overlay.dot_view()
         } else {
-            &mut self.thread_views.current_mut().transcript_view
+            &mut self.thread_ledger.current_mut().transcript_view
         }
     }
 
@@ -239,7 +239,7 @@ impl App {
         }
         let Some(room) =
             self.threads.dots.room.as_ref().filter(|r| {
-                self.chat_widget.dot_room.as_ref() == Some(&r.profile.messaging_room_id)
+                self.thread_ledger.current_mut().chat_widget.dot_room.as_ref() == Some(&r.profile.messaging_room_id)
             })
         else {
             return;
@@ -267,11 +267,11 @@ impl App {
                         Some(reactions::Write::Unconfirmed(_))
                     ),
                     &self.keymap,
-                    self.chat_widget.composer_is_vim_enabled(),
+                    self.thread_ledger.current_mut().chat_widget.composer_is_vim_enabled(),
                     from_composer,
                 );
                 self.threads.dots.reaction_target = target;
-                self.chat_widget.show_selection_view(picker);
+                self.thread_ledger.current_mut().chat_widget.show_selection_view(picker);
             }
             MessageAction::Reply(_) => {
                 if let Some(notice) = message.reply_blocked(&room.viewer) {
@@ -301,9 +301,9 @@ impl App {
                     if self.overlay.is_some() {
                         self.close_transcript_overlay(tui);
                     }
-                    self.transcript_view.jump_to_latest();
+                    self.thread_ledger.current_mut().transcript_view.jump_to_latest();
                 }
-                self.chat_widget.dot_reply = Some(target);
+                self.thread_ledger.current_mut().chat_widget.dot_reply = Some(target);
                 if let Some(room) = &mut self.threads.dots.room {
                     room.reply_draft_source = source.map(|message| DraftSource { message, task });
                 }
@@ -321,11 +321,11 @@ impl App {
                     && !tui.is_owned_screen()
                     && let Err(err) = tui.enter_alt_screen()
                 {
-                    self.chat_widget.add_error_message(err.to_string());
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
                     return;
                 }
                 self.threads.dots.exchange_opener = self.overlay.take().map(Box::new);
-                self.backtrack.select_exit_key = None;
+                self.thread_ledger.current_mut().backtrack.select_exit_key = None;
                 let mut overlay = self.new_transcript_reader(tui, Vec::new());
                 if let Overlay::Transcript(reader) = &mut overlay {
                     reader.set_keymap_bindings(&self.keymap);
@@ -334,7 +334,7 @@ impl App {
                 self.overlay = Some(overlay);
                 if let Some(room) = self.threads.dots.room.as_mut() {
                     let draft = self
-                        .thread_views
+                        .thread_ledger
                         .current()
                         .chat_widget
                         .dot_reply
@@ -360,7 +360,7 @@ impl App {
         if !self.dot_is_active() {
             return;
         }
-        let thread_view = self.thread_views.current_mut();
+        let thread_view = self.thread_ledger.current_mut();
         let Some(room) = self.threads.dots.room.as_mut().filter(|r| {
             thread_view.chat_widget.dot_room.as_ref() == Some(&r.profile.messaging_room_id)
         }) else {

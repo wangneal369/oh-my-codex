@@ -109,6 +109,7 @@ enum ResumePhase {
 pub(super) struct CloudResume {
     pub(super) backend_id: BackendId,
     pub(super) thread_id: ThreadId,
+    store_id: super::thread_events::StoreId,
     store: Arc<Mutex<super::thread_events::ThreadEventStore>>,
     _input_hold: Arc<()>,
     phase: ResumePhase,
@@ -336,7 +337,7 @@ impl App {
     }
 
     fn interrupted_replies(&self) -> impl Iterator<Item = ((&str, &str), &str)> {
-        self.transcript_cells.iter().filter_map(|cell| {
+        self.thread_ledger.current().transcript_cells.iter().filter_map(|cell| {
             let agent = cell
                 .as_any()
                 .downcast_ref::<history_cell::AgentMarkdownCell>()
@@ -371,15 +372,15 @@ impl App {
         let thread_id = attempt.thread_id;
         if app_server.backend_id() != backend_id
             || self.current_displayed_thread_id() != Some(thread_id)
-            || self.chat_widget.thread_id() != Some(thread_id)
-            || !self.chat_widget.thread_stream_disconnected
+            || self.thread_ledger.current_mut().chat_widget.thread_id() != Some(thread_id)
+            || !self.thread_ledger.current_mut().chat_widget.thread_stream_disconnected
             || self.reconnect.offline
             || self
-                .threads
-                .thread_event_channels
+                .thread_ledger
+                .channels
                 .get(&thread_id)
                 .is_none_or(|channel| {
-                    !Arc::ptr_eq(&attempt.store, &channel.store)
+                    attempt.store_id != channel.store_id
                         || channel.backend_id.is_some_and(|owner| owner != backend_id)
                 })
             || self
@@ -427,15 +428,15 @@ impl App {
                 self.start_cloud_resume(app_server);
             } else {
                 channel.mark_replay_only();
-                self.chat_widget.pause_unavailable_thread();
-                self.chat_widget.pending_cloud_status =
+                self.thread_ledger.current_mut().chat_widget.pause_unavailable_thread();
+                self.thread_ledger.current_mut().chat_widget.pending_cloud_status =
                     Some(crate::chatwidget::PendingCloudStatus::RecoveryFailed);
-                self.chat_widget.add_error_message(error.to_string());
+                self.thread_ledger.current_mut().chat_widget.add_error_message(error.to_string());
             }
             return Ok(AppRunControl::Continue);
         }
         let (mut thread, mut metadata, mut seen, mut corrected) = result?;
-        self.chat_widget.pending_cloud_status = None;
+        self.thread_ledger.current_mut().chat_widget.pending_cloud_status = None;
         let mut trimmed_complete = false;
         if app_server.has_older_history(thread_id) {
             let store = attempt.store.lock().await;
@@ -471,8 +472,8 @@ impl App {
                 }
             }
             let partial = app_server.has_older_history(thread_id);
-            self.scrollback_has_older_history = partial;
-            self.transcript_view.history = if partial {
+            self.thread_ledger.current_mut().scrollback_has_older_history = partial;
+            self.thread_ledger.current_mut().transcript_view.history = if partial {
                 crate::pager_overlay::TranscriptHistoryState::Partial
             } else {
                 crate::pager_overlay::TranscriptHistoryState::Complete
@@ -534,15 +535,15 @@ impl App {
                 }
                 (latest, active, turns, confirmed)
             };
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .set_task_mentions_enabled(thread.task_tools_available);
             if thread.blocks_direct_input {
-                self.chat_widget.set_parent_owned_thread();
+                self.thread_ledger.current_mut().chat_widget.set_parent_owned_thread();
             }
-            self.chat_widget.reconcile_cloud_input(&confirmed);
+            self.thread_ledger.current_mut().chat_widget.reconcile_cloud_input(&confirmed);
             (latest, active, turns, corrected)
         };
-        self.chat_widget.replay_cloud_recovery(
+        self.thread_ledger.current_mut().chat_widget.replay_cloud_recovery(
             turns,
             latest.as_deref(),
             &seen,
@@ -584,7 +585,7 @@ impl App {
         {
             return None;
         }
-        if let Some(parked) = self.threads.parked_stores.get(&key)
+        if let Some(parked) = self.thread_ledger.parked_stores.get(&key)
             && parked.store.lock().await.has_parked_turn()
         {
             return None;
@@ -652,7 +653,7 @@ impl App {
     ) -> Result<(AppServerStartedThread, ThreadOpenState)> {
         let key = app_server.backend_id().thread(thread_id);
         let parked_pagination = self
-            .threads
+            .thread_ledger
             .parked_stores
             .contains_key(&key)
             .then(|| app_server.history_pagination(thread_id));
@@ -701,7 +702,7 @@ impl App {
         }
         if !resumed.replaced_stream
             && let Some(page) = parked_pagination
-            && let Some(parked) = self.threads.parked_stores.get(&key)
+            && let Some(parked) = self.thread_ledger.parked_stores.get(&key)
             && parked
                 .store
                 .lock()

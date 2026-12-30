@@ -16,9 +16,9 @@ async fn unicode_math_termination_preserves_source_through_mode_and_resize() -> 
             let thread_id = ThreadId::new();
             let plan = kind != "answer";
             if plan {
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget
                     .set_feature_enabled(Feature::CollaborationModes, /*enabled*/ true);
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget
                     .set_collaboration_mask(CollaborationModeMask {
                         name: "Plan".into(),
                         mode: Some(ModeKind::Plan),
@@ -27,7 +27,7 @@ async fn unicode_math_termination_preserves_source_through_mode_and_resize() -> 
                         developer_instructions: None,
                     });
             }
-            app.chat_widget.handle_server_notification(
+            app.thread_ledger.current_mut().chat_widget.handle_server_notification(
                 turn_started_notification(thread_id, "math-turn"),
                 /*replay_kind*/ None,
             );
@@ -45,10 +45,10 @@ async fn unicode_math_termination_preserves_source_through_mode_and_resize() -> 
                 } else {
                     agent_message_delta_notification(thread_id, "math-turn", "math-message", delta)
                 };
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget
                     .handle_server_notification(notification, /*replay_kind*/ None);
                 for _ in 0..10 {
-                    app.chat_widget.on_commit_tick();
+                    app.thread_ledger.current_mut().chat_widget.on_commit_tick();
                 }
             }
             let mut completed = turn_completed_notification(thread_id, "math-turn", status.clone());
@@ -66,7 +66,7 @@ async fn unicode_math_termination_preserves_source_through_mode_and_resize() -> 
                     misalignment: None,
                 });
             }
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .handle_server_notification(completed, /*replay_kind*/ None);
             let mut saved = Vec::new();
             while let Ok(event) = events.try_recv() {
@@ -89,7 +89,7 @@ async fn unicode_math_termination_preserves_source_through_mode_and_resize() -> 
             assert_eq!(saved, vec![source.trim_end_matches('\n').to_owned()]);
             let mut expected = [None, None];
             for raw in [false, true, false] {
-                app.chat_widget.set_raw_output_mode(raw);
+                app.thread_ledger.current_mut().chat_widget.set_raw_output_mode(raw);
                 for width in [80, 20, 80] {
                     let rendered = app
                         .render_transcript_lines_for_reflow(width)

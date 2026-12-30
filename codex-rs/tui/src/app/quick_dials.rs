@@ -38,7 +38,7 @@ impl App {
             }
         };
         if read_only {
-            self.chat_widget.add_error_message(format!(
+            self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                 "Preset {slot} is defined outside your user config. Edit its source configuration instead."
             ));
             self.restore_quick_dial_editor(slot, &dial);
@@ -48,7 +48,7 @@ impl App {
         let edit = match &dial {
             Some(candidate) => {
                 if let Err(reason) = candidate.validate() {
-                    self.chat_widget.add_error_message(reason.into());
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(reason.into());
                     self.restore_quick_dial_editor(slot, &dial);
                     return;
                 }
@@ -69,7 +69,7 @@ impl App {
                 .apply()
                 .await
         {
-            self.chat_widget.add_error_message(format!(
+            self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                 "Failed to update preset {slot}: {}",
                 format_config_error(&error)
             ));
@@ -87,14 +87,14 @@ impl App {
                 format!("Deleted preset {slot}.")
             }
         };
-        self.chat_widget.local_settings.tui.quick_dials =
+        self.thread_ledger.current_mut().chat_widget.local_settings.tui.quick_dials =
             self.local_settings.tui.quick_dials.clone();
-        self.chat_widget.add_info_message(message, /*hint*/ None);
+        self.thread_ledger.current_mut().chat_widget.add_info_message(message, /*hint*/ None);
     }
 
     fn restore_quick_dial_editor(&mut self, slot: u8, dial: &Option<QuickDial>) {
         if let Some(dial) = dial {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .open_quick_dial_editor(QuickDialEditorTarget::Slot(slot), Some(dial.clone()));
         }
     }

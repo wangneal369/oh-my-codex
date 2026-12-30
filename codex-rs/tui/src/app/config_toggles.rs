@@ -79,7 +79,7 @@ impl App {
     ) {
         let owner = server.backend_id();
         let key = (owner, setting);
-        let view = self.chat_widget.view_id().clone();
+        let view = self.thread_ledger.current_mut().chat_widget.view_id().clone();
         if let Some(pending) = self.pending_toggles.get_mut(&key) {
             pending.queued = Some(enabled);
             pending.view = view;
@@ -131,13 +131,13 @@ impl App {
             if selected != owner {
                 return;
             }
-            let widget = &mut self.thread_views.current_mut().chat_widget;
+            let widget = &mut self.thread_ledger.current_mut().chat_widget;
             widget.refresh_plugin_mentions();
             widget.refresh_connector_mentions(/*force_refresh*/ true);
             widget
         } else {
             let Some((_, view)) = self
-                .thread_views
+                .thread_ledger
                 .iter_including_voice_mut(&mut self.background_voice)
                 .find(|(key, view)| {
                     key.map_or(selected, |key| key.backend_id) == owner

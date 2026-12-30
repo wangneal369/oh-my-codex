@@ -66,7 +66,7 @@ async fn max_conversation_width_keeps_fullscreen_shell_links_on_continuation_row
 
     let mut app = make_test_app().await;
     app.local_settings.tui.max_conversation_width = Some(40);
-    app.transcript_cells = vec![Arc::new(cell)];
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(cell)];
     let size = Size::new(/*width*/ 120, /*height*/ 24);
     let mut tui = crate::tui::test_support::make_test_tui_with_size(size)?;
     tui.set_owned_screen(/*owned*/ true)?;
@@ -93,7 +93,7 @@ async fn max_conversation_width_keeps_fullscreen_shell_links_on_continuation_row
         .find(|ch: char| !ch.is_whitespace())
         .expect("URL fragment");
     assert_eq!(
-        app.transcript_view
+        app.thread_ledger.current_mut().transcript_view
             .link_at(column as u16, row as u16)
             .as_deref(),
         Some(url),
@@ -136,8 +136,8 @@ async fn split_status_lines_reflow_across_focus_switches() -> Result<()> {
         test_thread_session(side, app.config.cwd.to_path_buf()),
         Vec::new(),
     );
-    app.threads.thread_event_channels.insert(side, channel);
-    app.threads
+    app.thread_ledger.channels.insert(side, channel);
+    app.thread_ledger
         .side_threads
         .insert(side, SideThreadState::new(main));
     app.sidebar_mut().show(
@@ -176,13 +176,13 @@ async fn split_status_lines_reflow_across_focus_switches() -> Result<()> {
         } else {
             ("Side", "side draft", side_status)
         };
-        app.chat_widget.setup_status_line(
+        app.thread_ledger.current_mut().chat_widget.setup_status_line(
             vec![StatusLineItem::ModelName],
             /*use_theme_colors*/ false,
         );
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .set_status_line(Some(Line::from(status).into()));
-        app.chat_widget.apply_external_edit(draft.into());
+        app.thread_ledger.current_mut().chat_widget.apply_external_edit(draft.into());
         if index == 0 {
             // Seed the main conversation before focusing the side chat.
             continue;
@@ -231,8 +231,8 @@ async fn split_status_lines_reflow_across_focus_switches() -> Result<()> {
     ");
 
     app.local_settings.tui.max_conversation_width = Some(40);
-    app.chat_widget.local_settings.tui.max_conversation_width = Some(40);
-    app.transcript_cells = vec![Arc::new(AgentMarkdownCell::new(
+    app.thread_ledger.current_mut().chat_widget.local_settings.tui.max_conversation_width = Some(40);
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(AgentMarkdownCell::new(
         "The main answer keeps its line breaks when the side chat has focus.".into(),
         app.config.cwd.as_path(),
     ))];
@@ -304,7 +304,7 @@ async fn max_conversation_width_reloads_on_resume_picker_exit() -> Result<()> {
         assert_eq!(
             (
                 composer_area.width,
-                app.chat_widget.history_wrap_width(size.width),
+                app.thread_ledger.current_mut().chat_widget.history_wrap_width(size.width),
             ),
             (expected_width, expected_width),
         );
@@ -322,7 +322,7 @@ async fn max_conversation_width_keeps_full_access_dialog_centered_over_capped_ba
         .into_iter()
         .find(|preset| preset.id == "full-access")
         .unwrap();
-    app.chat_widget.open_full_access_confirmation(
+    app.thread_ledger.current_mut().chat_widget.open_full_access_confirmation(
         preset, /*return_to_permissions*/ true, /*profile_selection*/ None,
     );
     let size = Size::new(/*width*/ 120, /*height*/ 20);
@@ -345,7 +345,7 @@ async fn max_conversation_width_replays_inline_history_on_resume_picker_exit() -
     let size = Size::new(/*width*/ 100, /*height*/ 24);
     let mut tui = crate::tui::test_support::make_test_tui_with_size(size)?;
     app.handle_draw_pre_render(&mut tui, size)?;
-    app.transcript_cells = vec![Arc::new(AgentMarkdownCell::new(
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(AgentMarkdownCell::new(
         "existing history ".repeat(5),
         app.config.cwd.as_path(),
     ))];

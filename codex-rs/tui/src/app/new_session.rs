@@ -304,16 +304,16 @@ impl App {
                 config.model.as_deref(),
             )
             && !(self.model_catalog.backend == Some(server.backend_id())
-                && (self.chat_widget.restrict_model_picker_to_luna_reserve()
-                    || self.chat_widget.waiting_for_luna_reserve()));
+                && (self.thread_ledger.current().chat_widget.restrict_model_picker_to_luna_reserve()
+                    || self.thread_ledger.current().chat_widget.waiting_for_luna_reserve()));
         Ok(choices)
     }
 
     // Wait for attachment. A failed start or a speculative worktree launch must
     // not consume the first chat after a provider switch.
     pub(super) fn finish_model_discovery(&mut self, warning: Option<ModelListWarning>) {
-        let catalog = self.chat_widget.model_catalog();
-        let config = self.chat_widget.config_ref();
+        let catalog = self.thread_ledger.current().chat_widget.model_catalog();
+        let config = self.thread_ledger.current().chat_widget.config_ref();
         let provider = &config.model_provider_id;
         let switched = if let Ok(mut change) = catalog.provider_write.try_lock()
             && let ProviderChange::Selected { id, first_chat, .. } = &mut *change
@@ -333,7 +333,7 @@ impl App {
             .unwrap_or(provider);
         let message = match warning {
             ModelListWarning::SourceChanged => {
-                let restart = match &self.chat_widget.remote_connection {
+                let restart = match &self.thread_ledger.current().chat_widget.remote_connection {
                     Some(connection) if connection.is_managed_daemon => {
                         "Use /daemon → Restart background server to refresh /model."
                     }
@@ -343,14 +343,14 @@ impl App {
                 format!("{name} settings changed. The model list may be out of date. {restart}")
             }
             ModelListWarning::Unavailable if switched => {
-                let model = self.chat_widget.current_model();
+                let model = self.thread_ledger.current().chat_widget.current_model();
                 format!(
                     "Couldn't load models from {name}. Using your saved model, {model}. Try /model to refresh."
                 )
             }
             ModelListWarning::Unavailable => return,
         };
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .add_to_history(history_cell::new_visible_warning_event(message));
     }
 
@@ -362,7 +362,7 @@ impl App {
         settings: &LocalSettings,
         response: Option<&crate::config_update::EffectiveConfig>,
     ) {
-        let widget = &self.chat_widget;
+        let widget = &self.thread_ledger.current().chat_widget;
         if self.harness_overrides.model.is_none()
             && !server.model_upgrades_blocked
             && response.is_some_and(super::ModelWelcome::can_promote)
@@ -380,8 +380,8 @@ impl App {
 
     pub(super) fn new_session_permission_selection(&self) -> Option<PermissionProfileSelection> {
         let overview = &self.threads.overview;
-        let viewing = self.chat_widget.is_external_writer_view();
-        let selected = if let Some(thread_id) = self.chat_widget.thread_id()
+        let viewing = self.thread_ledger.current().chat_widget.is_external_writer_view();
+        let selected = if let Some(thread_id) = self.thread_ledger.current().chat_widget.thread_id()
             && !viewing
         {
             if let Some(selection) = overview.requested_permission_profiles.get(&thread_id) {
@@ -406,7 +406,7 @@ impl App {
                 display_label: selected.clone(),
             });
         }
-        let source = self.chat_widget.config_ref();
+        let source = self.thread_ledger.current().chat_widget.config_ref();
         let active = source.permissions.active_permission_profile()?;
         (selected == &active.id).then(|| PermissionProfileSelection {
             profile_id: active.id.clone(),
@@ -421,7 +421,7 @@ impl App {
         app_server: &AppServerSession,
     ) -> Result<(Config, LocalSettings, StartupLaunchChoices)> {
         let settings = self.backend_settings();
-        let cwd = self.chat_widget.config_ref().cwd.to_path_buf();
+        let cwd = self.thread_ledger.current_mut().chat_widget.config_ref().cwd.to_path_buf();
         self.load_new_session_config_from(app_server, &settings, cwd, /*cloud_switch*/ None)
             .await?
             .ok_or_else(|| color_eyre::eyre::eyre!("Only a Cloud switch can be canceled"))

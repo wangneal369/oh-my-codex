@@ -218,14 +218,14 @@ impl super::ModelWelcome {
 
 impl App {
     pub(in crate::app) fn refresh_model_policy(&mut self, server: &AppServerSession) {
-        if let Some(w) = &mut self.chat_widget.model_welcome {
+        if let Some(w) = &mut self.thread_ledger.current_mut().chat_widget.model_welcome {
             w.blocked = server.model_upgrades_blocked;
             w.save_pinned = server.save_pinned || server.managed_new_thread_defaults().is_some();
         }
     }
 
     pub(in crate::app) fn can_choose_launch_default(&self, save: Option<&str>) -> bool {
-        let widget = &self.chat_widget;
+        let widget = &self.thread_ledger.current().chat_widget;
         let plan = widget.account_plan;
         let catalog = widget.model_catalog();
         let decline = save.is_some_and(older_astra);
@@ -244,7 +244,7 @@ impl App {
 
     pub(super) async fn upgrade_restored_model(&mut self, server: &mut AppServerSession) {
         // Do not rerun on redraw or spend the opt-in when another thread is upgraded.
-        let widget = &self.chat_widget;
+        let widget = &self.thread_ledger.current().chat_widget;
         if widget.account_plan.is_some_and(consumer_or_business)
             && widget.composer_is_empty()
             && server.thread_settings_update_supported
@@ -261,7 +261,7 @@ impl App {
                 return;
             };
             if tried {
-                self.chat_widget.model_welcome = None;
+                self.thread_ledger.current_mut().chat_widget.model_welcome = None;
                 return;
             }
             // Another client of the local daemon may have changed this thread during the read.
@@ -280,18 +280,18 @@ impl App {
             }
             let name = change.name.clone();
             if self.apply_model_change(server, change).await {
-                if let Some(welcome) = &mut self.chat_widget.model_welcome {
+                if let Some(welcome) = &mut self.thread_ledger.current_mut().chat_widget.model_welcome {
                     welcome.dismiss();
                 }
                 let message = format!("Upgraded this thread to {name}. Use /model to change it.");
-                self.chat_widget.add_info_message(message, /*hint*/ None);
+                self.thread_ledger.current_mut().chat_widget.add_info_message(message, /*hint*/ None);
             }
         }
     }
 
     /// Only an explicit acceptance may promote the user default.
     pub(super) async fn save_launch_choice(&mut self, server: &AppServerSession, model: &str) {
-        let widget = &self.chat_widget;
+        let widget = &self.thread_ledger.current().chat_widget;
         // Ultra belongs to this thread. Keep the normal Default and Plan preferences.
         let mut effort = widget.current_collaboration_mode().reasoning_effort();
         if effort == Some(ReasoningEffort::Ultra) {
@@ -311,7 +311,7 @@ impl App {
             Err(err) => {
                 let error = crate::config_update::format_config_error(&err);
                 let message = format!("Changed this thread. Failed to save default model: {error}");
-                self.chat_widget.add_error_message(message);
+                self.thread_ledger.current_mut().chat_widget.add_error_message(message);
                 return;
             }
         }

@@ -54,7 +54,7 @@ impl App {
         let local_daemon = false;
         if backends.accepts_requests(slot) {
             let destination = backends.session_at_mut(slot);
-            let enabled_at_startup = self.chat_widget.statusline_feature_enabled;
+            let enabled_at_startup = self.thread_ledger.current_mut().chat_widget.statusline_feature_enabled;
             let prepare = async {
                 let mut bootstrap = destination.bootstrap(&settings.config).await?;
                 bootstrap

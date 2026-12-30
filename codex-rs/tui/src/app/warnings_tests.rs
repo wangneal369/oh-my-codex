@@ -8,12 +8,12 @@ async fn warnings_hide_and_restore_draft_and_freeze_until_reopened() -> Result<(
     let mut app = crate::app::test_support::make_test_app().await;
     let (widget, sender, mut events, _) =
         crate::chatwidget::tests::make_chatwidget_manual_with_sender().await;
-    app.chat_widget = widget;
+    app.thread_ledger.current_mut().chat_widget = widget;
     app.app_event_tx = sender;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
-    app.chat_widget.apply_external_edit("/m".into());
-    app.transcript_cells
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("/m".into());
+    app.thread_ledger.current_mut().transcript_cells
         .push(Arc::new(history_cell::PlainHistoryCell::new(
             (0..50)
                 .map(|row| format!("Earlier transcript row {row}").into())
@@ -27,11 +27,11 @@ async fn warnings_hide_and_restore_draft_and_freeze_until_reopened() -> Result<(
     );
     let size = Size::new(/*width*/ 80, /*height*/ 24);
     app.render_owned_transcript(&mut tui, size)?;
-    app.scroll_transcript(/*rows*/ -20);
+    app.thread_ledger.current_mut().scroll_transcript(/*rows*/ -20);
     app.render_owned_transcript(&mut tui, size)?;
     let before = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal).clone();
     let cursor = tui.terminal.last_known_cursor_pos;
-    app.open_warnings();
+    app.thread_ledger.current_mut().open_warnings();
     app.render_owned_transcript(&mut tui, size)?;
     let buffer = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal);
     let screen = buffer
@@ -58,23 +58,23 @@ async fn warnings_hide_and_restore_draft_and_freeze_until_reopened() -> Result<(
         TuiEvent::Key(KeyCode::Char('E').into()),
     )
     .await?;
-    assert!(app.chat_widget.keymap_contexts().is_warnings());
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "/m");
+    assert!(app.thread_ledger.current_mut().chat_widget.keymap_contexts().is_warnings());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "/m");
     app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Paste("xample".into()))
         .await?;
-    assert!(app.chat_widget.keymap_contexts().is_warnings());
+    assert!(app.thread_ledger.current_mut().chat_widget.keymap_contexts().is_warnings());
     app.handle_tui_event(
         &mut tui,
         &mut app_server,
         TuiEvent::Key(KeyCode::Char('k').into()),
     )
     .await?;
-    assert!(!app.chat_widget.keymap_contexts().is_warnings());
+    assert!(!app.thread_ledger.current_mut().chat_widget.keymap_contexts().is_warnings());
     let repeat =
         KeyEvent::new_with_kind(KeyCode::Char('k'), KeyModifiers::NONE, KeyEventKind::Repeat);
     app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Key(repeat))
         .await?;
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "/m");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "/m");
     app.render_owned_transcript(&mut tui, size)?;
     assert_eq!(
         crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal),
@@ -82,7 +82,7 @@ async fn warnings_hide_and_restore_draft_and_freeze_until_reopened() -> Result<(
     );
     assert_eq!(tui.terminal.last_known_cursor_pos, cursor);
 
-    app.open_warnings();
+    app.thread_ledger.current_mut().open_warnings();
     app.insert_history_cell(
         &mut tui,
         Box::new(history_cell::new_warning_event("Later warning".into())),
@@ -100,15 +100,15 @@ async fn warnings_hide_and_restore_draft_and_freeze_until_reopened() -> Result<(
         .expect("the first keep queued a decision");
     app.handle_event(&mut tui, &mut app_server, first_keep)
         .await?;
-    app.chat_widget.handle_key_event(KeyCode::Esc.into());
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "/m");
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "/m");
     let dismissal = std::iter::from_fn(|| events.try_recv().ok())
         .find(|event| matches!(event, AppEvent::UpdateWarnings { dismissed, .. } if !dismissed.is_empty()))
         .expect("dismiss the viewed warning offline");
     app.handle_event(&mut tui, &mut app_server, dismissal)
         .await?;
     // The slash popup masks the passive footer; check the count with a plain draft.
-    app.chat_widget.apply_external_edit("draft".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("draft".into());
     app.render_owned_transcript(&mut tui, size)?;
     let screen = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal)
         .content
@@ -126,8 +126,8 @@ async fn warnings_hide_and_restore_draft_and_freeze_until_reopened() -> Result<(
         "warnings_partial_dismissal",
         crate::chatwidget::tests::helpers::normalize_snapshot_paths(screen),
     );
-    app.chat_widget.apply_external_edit("/m".into());
-    app.open_warnings();
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("/m".into());
+    app.thread_ledger.current_mut().open_warnings();
     app.render_owned_transcript(&mut tui, size)?;
     let reopened = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal)
         .content
@@ -153,21 +153,21 @@ async fn warnings_hide_and_restore_draft_and_freeze_until_reopened() -> Result<(
     assert_eq!(tui.terminal.last_known_cursor_pos, cursor);
 
     // An empty composer must not steal Escape for transcript backtracking.
-    app.chat_widget.apply_external_edit(String::new());
-    app.open_warnings();
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
+    app.thread_ledger.current_mut().open_warnings();
     let escape = KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE);
     assert!(!app.should_handle_backtrack_esc(escape));
-    app.chat_widget.handle_key_event(escape);
-    assert!(app.chat_widget.no_modal_or_popup_active());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(escape);
+    assert!(app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
     app.handle_tui_event(
         &mut tui,
         &mut app_server,
         TuiEvent::Key(KeyCode::F(2).into()),
     )
     .await?;
-    assert!(app.chat_widget.keymap_contexts().is_warnings());
-    app.chat_widget.handle_key_event(KeyCode::Esc.into());
-    app.chat_widget.apply_external_edit("/warnings".into());
+    assert!(app.thread_ledger.current_mut().chat_widget.keymap_contexts().is_warnings());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("/warnings".into());
     app.handle_tui_event(
         &mut tui,
         &mut app_server,
@@ -178,11 +178,11 @@ async fn warnings_hide_and_restore_draft_and_freeze_until_reopened() -> Result<(
         .find(|event| matches!(event, AppEvent::OpenWarnings))
         .expect("offline /warnings dispatch");
     app.handle_event(&mut tui, &mut app_server, event).await?;
-    assert!(app.chat_widget.keymap_contexts().is_warnings());
+    assert!(app.thread_ledger.current_mut().chat_widget.keymap_contexts().is_warnings());
     app.reconnect.offline = false;
     app_server.shutdown().await?;
     app.show_shutdown_feedback(&mut tui)?;
-    assert!(!app.chat_widget.keymap_contexts().is_warnings());
+    assert!(!app.thread_ledger.current_mut().chat_widget.keymap_contexts().is_warnings());
     let screen = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal)
         .content
         .iter()
@@ -197,7 +197,7 @@ async fn warnings_badge_and_pages_work_with_terminal_scrollback() -> Result<()> 
     let mut app = crate::app::test_support::make_test_app().await;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ false)?;
-    app.chat_widget.apply_external_edit("fallback draft".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("fallback draft".into());
     app.insert_history_cell(
         &mut tui,
         Box::new(history_cell::new_warning_event(
@@ -208,7 +208,7 @@ async fn warnings_badge_and_pages_work_with_terminal_scrollback() -> Result<()> 
     app.render_chat_widget_frame(&mut tui, size)?;
     let before = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal).clone();
     assert!(before.content.iter().any(|cell| cell.symbol() == "⚠"));
-    app.open_warnings();
+    app.thread_ledger.current_mut().open_warnings();
     app.render_chat_widget_frame(&mut tui, size)?;
     let buffer = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal);
     let screen = buffer
@@ -220,7 +220,7 @@ async fn warnings_badge_and_pages_work_with_terminal_scrollback() -> Result<()> 
         assert!(screen.contains(text));
     }
     assert!(!screen.contains("fallback draft"));
-    app.chat_widget.handle_key_event(KeyCode::Char('k').into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Char('k').into());
     app.render_chat_widget_frame(&mut tui, size)?;
     assert_eq!(
         crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal),
@@ -243,8 +243,8 @@ async fn warnings_changed_details_reappear_and_clear_resets_dismissal() -> Resul
         /*failure_reason*/ None,
     );
     app.insert_history_cell(&mut tui, Box::new(original.clone()));
-    app.open_warnings();
-    let before = render_bottom_popup(&app.chat_widget, /*width*/ 80);
+    app.thread_ledger.current_mut().open_warnings();
+    let before = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80);
     // The ID stays the same. Sign-in instructions arrive while the old page is open.
     app.insert_history_cell(
         &mut tui,
@@ -254,16 +254,16 @@ async fn warnings_changed_details_reappear_and_clear_resets_dismissal() -> Resul
             Some(McpServerStartupFailureReason::ReauthenticationRequired),
         )),
     );
-    assert_eq!(render_bottom_popup(&app.chat_widget, /*width*/ 80), before);
-    app.chat_widget.handle_key_event(KeyCode::Esc.into());
+    assert_eq!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80), before);
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
     let dismissal = std::iter::from_fn(|| events.try_recv().ok())
         .find(|event| matches!(event, AppEvent::UpdateWarnings { dismissed, .. } if !dismissed.is_empty()))
         .expect("old details dismissed");
     app.handle_event(&mut tui, &mut app_server, dismissal)
         .await?;
-    app.open_warnings();
-    assert!(render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Sign-in required"));
-    app.chat_widget.handle_key_event(KeyCode::F(2).into());
+    app.thread_ledger.current_mut().open_warnings();
+    assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Sign-in required"));
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::F(2).into());
     let dismissal = std::iter::from_fn(|| events.try_recv().ok())
         .find(|event| matches!(event, AppEvent::UpdateWarnings { dismissed, .. } if !dismissed.is_empty()))
         .expect("updated details dismissed");
@@ -271,27 +271,27 @@ async fn warnings_changed_details_reappear_and_clear_resets_dismissal() -> Resul
         .await?;
     // Duplicate unchanged delivery must not restore the badge or page.
     app.insert_history_cell(&mut tui, Box::new(original.clone()));
-    app.open_warnings();
-    assert!(render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("No warnings"));
-    app.chat_widget.handle_key_event(KeyCode::Esc.into());
+    app.thread_ledger.current_mut().open_warnings();
+    assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("No warnings"));
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
     app.reset_app_ui_state_after_clear();
     app.insert_history_cell(&mut tui, Box::new(original.clone()));
-    app.open_warnings();
-    assert_eq!(render_bottom_popup(&app.chat_widget, /*width*/ 80), before);
+    app.thread_ledger.current_mut().open_warnings();
+    assert_eq!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80), before);
     // Terminal input can win the race with queued app events in embedded mode.
     // Reopen before applying the prior dismissal; keep must be the final decision.
-    app.chat_widget.handle_key_event(KeyCode::Esc.into());
-    app.open_warnings();
-    app.chat_widget.handle_key_event(KeyCode::Char('k').into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
+    app.thread_ledger.current_mut().open_warnings();
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Char('k').into());
     while let Ok(event) = events.try_recv() {
         if matches!(event, AppEvent::UpdateWarnings { .. }) {
             app.handle_event(&mut tui, &mut app_server, event).await?;
         }
     }
-    app.open_warnings();
-    assert_eq!(render_bottom_popup(&app.chat_widget, /*width*/ 80), before);
+    app.thread_ledger.current_mut().open_warnings();
+    assert_eq!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80), before);
     // Clear before the queued dismissal arrives, then deliver the same warning again.
-    app.chat_widget.handle_key_event(KeyCode::Esc.into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
     app.reset_app_ui_state_after_clear();
     app.insert_history_cell(&mut tui, Box::new(original));
     while let Ok(event) = events.try_recv() {
@@ -299,8 +299,8 @@ async fn warnings_changed_details_reappear_and_clear_resets_dismissal() -> Resul
             app.handle_event(&mut tui, &mut app_server, event).await?;
         }
     }
-    app.open_warnings();
-    assert_eq!(render_bottom_popup(&app.chat_widget, /*width*/ 80), before);
+    app.thread_ledger.current_mut().open_warnings();
+    assert_eq!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80), before);
     app_server.shutdown().await?;
     Ok(())
 }
@@ -341,7 +341,7 @@ async fn warnings_keep_remapped_copy_keys_out_of_composer_handlers() {
     app.keymap = crate::keymap::RuntimeKeymap::from_config(&config).expect("valid chord");
     widget.apply_keymap_update(config, &app.keymap);
     widget.open_warnings(&cells);
-    app.chat_widget = widget;
+    app.thread_ledger.current_mut().chat_widget = widget;
     assert!(
         app.route_key_chord_event(
             &mut tui,
@@ -352,7 +352,7 @@ async fn warnings_keep_remapped_copy_keys_out_of_composer_handlers() {
     let key = app
         .route_key_chord_event(&mut tui, KeyCode::Char('c').into())
         .expect("copy action");
-    app.chat_widget.handle_key_event(key);
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(key);
     assert!(
         std::iter::from_fn(|| rx.try_recv().ok())
             .any(|event| matches!(event, AppEvent::CopyWarning(text) if text == diagnostic))

@@ -190,7 +190,7 @@ impl App {
         view.starting_task = name.map(|name| StartingTask {
             name: name.to_owned(),
             started_at: Instant::now(),
-            cwd: self.chat_widget.config_ref().cwd.to_path_buf(),
+            cwd: self.thread_ledger.current().chat_widget.config_ref().cwd.to_path_buf(),
         });
         Some(DraftCommandCenter {
             view,
@@ -204,7 +204,7 @@ impl App {
         let workspace = &self.agents_overview.workspace;
         if !workspace.is_open()
             || self.overlay.is_some()
-            || self.chat_widget.has_active_view()
+            || self.thread_ledger.current().chat_widget.has_active_view()
             || viewport.width < MIN_SPLIT_WIDTH
             || workspace.fraction != Some(1.0)
         {
@@ -218,7 +218,7 @@ impl App {
     }
 
     pub(super) fn main_screen(&self) -> Option<super::MainScreen> {
-        if let Some(screen) = self.chat_widget.main_screen() {
+        if let Some(screen) = self.thread_ledger.current().chat_widget.main_screen() {
             return Some(screen);
         }
         let workspace = &self.agents_overview.workspace;
@@ -235,9 +235,9 @@ impl App {
             if let Ok(mut state) = self.agents_overview.view_state.lock() {
                 state.completion = Some(crate::bottom_pane::ViewCompletion::Accepted);
             }
-            self.chat_widget.pre_draw_tick();
+            self.thread_ledger.current_mut().chat_widget.pre_draw_tick();
         } else {
-            self.chat_widget.dismiss_main_screen();
+            self.thread_ledger.current_mut().chat_widget.dismiss_main_screen();
         }
     }
 
@@ -248,7 +248,7 @@ impl App {
     pub(super) fn workspace_center_owns_input(&self) -> bool {
         self.workspace_center_focused()
             && self.overlay.is_none()
-            && !self.chat_widget.has_active_view()
+            && !self.thread_ledger.current().chat_widget.has_active_view()
     }
 
     pub(super) fn can_hide_all_sidebars(&self) -> bool {
@@ -307,10 +307,10 @@ impl App {
             }
         }
         self.cancel_transcript_browsing(tui);
-        self.transcript_view.end_select_mode();
-        self.end_transcript_selection();
-        self.transcript_view.cancel_search();
-        self.transcript_view.clear_activity_focus();
+        self.thread_ledger.current_mut().transcript_view.end_select_mode();
+        self.thread_ledger.current_mut().end_transcript_selection();
+        self.thread_ledger.current_mut().transcript_view.cancel_search();
+        self.thread_ledger.current_mut().transcript_view.clear_activity_focus();
         self.cancel_pending_key_chord();
     }
 
@@ -351,7 +351,7 @@ impl App {
                 WorkspaceAction::ToggleVoice(key) => self.toggle_voice_from_key(tui, key).await,
                 WorkspaceAction::FocusMain(activation) => {
                     if let Err(err) = self.focus_main_composer(tui, app_server).await {
-                        self.chat_widget.add_error_message(err.to_string());
+                        self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
                         return;
                     }
                     self.return_to_workspace_composer(tui, activation);
@@ -374,7 +374,7 @@ impl App {
 
     fn return_to_workspace_composer(&mut self, tui: &mut Tui, activation: KeyBinding) {
         self.focus_workspace_composer(tui);
-        self.chat_widget.suppress_current_view_key_until_release(
+        self.thread_ledger.current_mut().chat_widget.suppress_current_view_key_until_release(
             activation,
             Instant::now(),
             ActivationKeySuppression::ViewTransition,
@@ -389,7 +389,7 @@ impl App {
         base_command_copy: BaseCommandCopy,
     ) -> WorkspaceAction {
         // A dock can stay mounted while the composer switches Vim mode.
-        if self.agents_overview.view().vim_enabled != self.chat_widget.composer_is_vim_enabled() {
+        if self.agents_overview.view().vim_enabled != self.thread_ledger.current_mut().chat_widget.composer_is_vim_enabled() {
             self.repaint_agents_overview();
         }
         if self.should_recover_vim_insert_escape(tui, key)
@@ -456,7 +456,7 @@ impl App {
                 return WorkspaceAction::Handled;
             }
             self.focus_workspace_composer(tui);
-            self.begin_transcript_selection();
+            self.thread_ledger.current_mut().begin_transcript_selection();
         } else {
             if crate::key_hint::ctrl(KeyCode::Char('c')).is_press(key) {
                 if view.on_ctrl_c() == CancellationEvent::NotHandled {
@@ -466,7 +466,7 @@ impl App {
             } else {
                 let activation = self.routed_key_activation;
                 // The destination widget inherits this guard, including during a slow resume.
-                let thread_view = self.thread_views.current_mut();
+                let thread_view = self.thread_ledger.current_mut();
                 if self.keymap.list.action_for(key) == Some(crate::keymap::ListAction::Accept) {
                     let activation = self
                         .routed_key_activation
@@ -493,7 +493,7 @@ impl App {
     pub(super) fn handle_workspace_mouse(&mut self, tui: &mut Tui, mouse: MouseEvent) -> bool {
         if !self.agents_overview.workspace.is_open()
             || self.overlay.is_some()
-            || self.chat_widget.has_active_view()
+            || self.thread_ledger.current_mut().chat_widget.has_active_view()
         {
             return false;
         }

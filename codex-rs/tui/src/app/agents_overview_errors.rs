@@ -36,7 +36,7 @@ impl App {
                 dismiss_on_select: true,
                 ..Default::default()
             }];
-            self.chat_widget.show_selection_view(SelectionViewParams {
+            self.thread_ledger.current_mut().chat_widget.show_selection_view(SelectionViewParams {
                 header: Box::new(AgentsOverviewErrorHeader(vec![
                     Line::from(title.unwrap_or("Unable to complete action").bold()),
                     Line::from(message.clone().dim()),
@@ -46,7 +46,7 @@ impl App {
                 ..SelectionViewParams::picker()
             });
         }
-        self.chat_widget.add_error_message(match title {
+        self.thread_ledger.current_mut().chat_widget.add_error_message(match title {
             Some(title) => format!("{title}: {message}"),
             None => message,
         });

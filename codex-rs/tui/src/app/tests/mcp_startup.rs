@@ -73,16 +73,16 @@ async fn remote_mcp_startup_settles_when_attaching_mid_round() -> Result<()> {
             .await;
             app.drain_active_thread_events(&mut tui).await?;
             assert_eq!(
-                app.chat_widget.is_task_running_for_test(),
+                app.thread_ledger.current_mut().chat_widget.is_task_running_for_test(),
                 running,
                 "missed {missed_updates} startup updates"
             );
         }
         assert_eq!(
-            app.chat_widget.desired_program_status(),
+            app.thread_ledger.current_mut().chat_widget.desired_program_status(),
             ProgramStatus::Done
         );
-        app.transcript_cells
+        app.thread_ledger.current_mut().transcript_cells
             .push(Arc::new(history_cell::new_user_prompt(
                 "Previous prompt".into(),
                 Vec::new(),
@@ -91,7 +91,7 @@ async fn remote_mcp_startup_settles_when_attaching_mid_round() -> Result<()> {
             )));
         app.handle_key_event(&mut tui, &mut app_server, KeyCode::Esc.into())
             .await;
-        let composer = render_bottom_popup(&app.chat_widget, /*width*/ 80);
+        let composer = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80);
         let hint = composer
             .lines()
             .find(|line| line.contains("edit previous message"))
@@ -184,12 +184,12 @@ async fn remote_mcp_startup_reports_terminal_only_failures_and_cancellations() -
         }
         assert_eq!(emitted, expected, "warning events for {name}");
         assert_eq!(
-            app.chat_widget.is_task_running_for_test(),
+            app.thread_ledger.current_mut().chat_widget.is_task_running_for_test(),
             running,
             "progress for {name}"
         );
     }
-    let warnings = history_cell::warning_entries(&app.transcript_cells)
+    let warnings = history_cell::warning_entries(&app.thread_ledger.current_mut().transcript_cells)
         .into_iter()
         .map(|entry| format!("{}\n{}", entry.source, entry.details))
         .collect::<Vec<_>>();
@@ -221,7 +221,7 @@ async fn remote_mcp_startup_reports_terminal_only_failures_and_cancellations() -
 async fn subagent_mcp_startup_settles_while_cached_servers_remain_deferred() {
     let (mut app, _app_event_rx, _op_rx) = make_test_app_with_channels().await;
     configure_mcp_servers(&mut app);
-    let app_server = crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref())
+    let app_server = crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref())
         .await
         .expect("embedded app server");
     let root_thread_id = ThreadId::new();
@@ -277,8 +277,8 @@ async fn subagent_mcp_startup_settles_while_cached_servers_remain_deferred() {
             .expect("MCP startup update should reach the active subagent");
         app.handle_thread_event_now(event);
 
-        assert_eq!(app.chat_widget.is_task_running_for_test(), task_running);
-        let rendered = render_bottom_popup(&app.chat_widget, /*width*/ 80);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.is_task_running_for_test(), task_running);
+        let rendered = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80);
         let visible_status = rendered
             .lines()
             .find(|line| line.contains("Booting MCP server:"))
@@ -308,7 +308,7 @@ async fn resumed_subagent_mcp_startup_settles_while_cached_servers_remain_deferr
         McpServerStartupState::Starting,
         McpServerStartupState::Ready,
     ] {
-        app.chat_widget.handle_server_notification(
+        app.thread_ledger.current_mut().chat_widget.handle_server_notification(
             ServerNotification::McpServerStatusUpdated(McpServerStatusUpdatedNotification {
                 environment_id: None,
                 thread_id: Some(subagent_thread_id.to_string()),
@@ -322,7 +322,7 @@ async fn resumed_subagent_mcp_startup_settles_while_cached_servers_remain_deferr
         );
     }
 
-    assert!(!app.chat_widget.is_task_running_for_test());
+    assert!(!app.thread_ledger.current_mut().chat_widget.is_task_running_for_test());
 }
 
 #[tokio::test]
@@ -332,7 +332,7 @@ async fn side_conversations_settle_despite_unreported_locally_configured_servers
     let root_thread_id = ThreadId::new();
     let side_thread_id = ThreadId::new();
     app.bind_task_root(root_thread_id);
-    app.threads
+    app.thread_ledger
         .side_threads
         .insert(side_thread_id, SideThreadState::new(root_thread_id));
     app.bind_thread_view(Some(side_thread_id));
@@ -341,7 +341,7 @@ async fn side_conversations_settle_despite_unreported_locally_configured_servers
         McpServerStartupState::Starting,
         McpServerStartupState::Ready,
     ] {
-        app.chat_widget.handle_server_notification(
+        app.thread_ledger.current_mut().chat_widget.handle_server_notification(
             ServerNotification::McpServerStatusUpdated(McpServerStatusUpdatedNotification {
                 environment_id: None,
                 thread_id: Some(side_thread_id.to_string()),
@@ -355,14 +355,14 @@ async fn side_conversations_settle_despite_unreported_locally_configured_servers
         );
     }
 
-    assert!(!app.chat_widget.is_task_running_for_test());
+    assert!(!app.thread_ledger.current_mut().chat_widget.is_task_running_for_test());
 }
 
 #[tokio::test]
 async fn app_scoped_mcp_startup_notifications_do_not_render_in_active_thread() {
     let (mut app, mut app_event_rx, _op_rx) = make_test_app_with_channels().await;
     while app_event_rx.try_recv().is_ok() {}
-    let app_server = crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref())
+    let app_server = crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref())
         .await
         .expect("embedded app server");
     let thread_id = ThreadId::new();
@@ -387,7 +387,7 @@ async fn app_scoped_mcp_startup_notifications_do_not_render_in_active_thread() {
 
     assert!(app_event_rx.try_recv().is_err());
     assert_eq!(
-        app.chat_widget.active_cell_transcript_lines(/*width*/ 120),
+        app.thread_ledger.current_mut().chat_widget.active_cell_transcript_lines(/*width*/ 120),
         None
     );
 }

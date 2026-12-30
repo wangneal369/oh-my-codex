@@ -802,7 +802,7 @@ impl App {
         } else {
             return;
         }
-        self.chat_widget.request_redraw();
+        self.thread_ledger.current_mut().chat_widget.request_redraw();
     }
 
     fn side_creation_pending(&self, owner: crate::backend_id::BackendId) -> bool {
@@ -952,7 +952,7 @@ pub(super) fn content_layout(
         }
         SidebarContent::Chooser | SidebarContent::Document(_) | SidebarContent::Subagents => (app
             .sidebar_chooser_available()
-            && (focus == PaneFocus::Main || app.chat_widget.completion_can_yield_focus()))
+            && (focus == PaneFocus::Main || app.thread_ledger.current().chat_widget.completion_can_yield_focus()))
         .then_some(SidebarLayout::Panel {
             main,
             sidebar,

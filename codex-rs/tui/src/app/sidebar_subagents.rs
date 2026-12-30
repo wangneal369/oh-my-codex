@@ -148,13 +148,13 @@ impl App {
         let TuiEvent::Key(key) = event else {
             return false;
         };
-        if !self.chat_widget.no_modal_or_popup_active()
-            || self.transcript_view.has_active_interaction()
+        if !self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
+            || self.thread_ledger.current_mut().transcript_view.has_active_interaction()
         {
             return false;
         }
         let parent_owned = self.agents().is_parent_owned(agent);
-        let thread_view = self.thread_views.current_mut();
+        let thread_view = self.thread_ledger.current_mut();
         if parent_owned
             && thread_view.transcript_view.navigate_pager(
                 *key,
@@ -174,12 +174,12 @@ impl App {
             if let Err(error) =
                 Box::pin(self.close_sidebar_tab(tui, server, SidebarTab::Subagents)).await
             {
-                self.chat_widget.add_error_message(error.to_string());
+                self.thread_ledger.current_mut().chat_widget.add_error_message(error.to_string());
             }
             return true;
         }
         if let Err(error) = Box::pin(self.select_agent_thread(tui, server, root)).await {
-            self.chat_widget.add_error_message(error.to_string());
+            self.thread_ledger.current_mut().chat_widget.add_error_message(error.to_string());
         }
         if self.current_displayed_thread_id() == Some(root) {
             let pane = self.sidebar_mut();
@@ -197,7 +197,7 @@ impl App {
 
     fn release_detached_peer(&mut self, agent: ThreadId) {
         if self.inactive_view_key(agent).is_none() {
-            self.thread_views.remove(self.thread_view_key(agent));
+            self.thread_ledger.remove(self.thread_view_key(agent));
         }
     }
 
@@ -222,7 +222,7 @@ impl App {
     }
 
     pub(super) fn docked_agent(&self) -> Option<(ThreadId, ThreadId)> {
-        let parent = self.root_thread_id()?;
+        let parent = self.thread_ledger.current().root_thread_id()?;
         let pane = self.threads.sidebars.get(&Some(parent))?;
         (pane.visible_content() == Some(SidebarContent::Subagents))
             .then_some((parent, pane.agents.detail?))
@@ -234,10 +234,10 @@ impl App {
         server: &mut AppServerSession,
         agent: ThreadId,
     ) -> Result<()> {
-        let Some(parent) = self.root_thread_id() else {
+        let Some(parent) = self.thread_ledger.current_mut().root_thread_id() else {
             return Ok(());
         };
-        if self.chat_widget.has_misalignment_policy_violation()
+        if self.thread_ledger.current_mut().chat_widget.has_misalignment_policy_violation()
             || !self.is_confirmed_sidebar_agent(parent, agent)
             || self.sidebar_parent() != Some(parent)
         {
@@ -263,7 +263,7 @@ impl App {
             if previous == agent
                 && let Some(reading) = reading
             {
-                self.before_replay = Some(*reading);
+                self.thread_ledger.current_mut().before_replay = Some(*reading);
             }
             self.release_detached_peer(previous);
         }
@@ -276,7 +276,7 @@ impl App {
         tui: &tui::Tui,
         source: ThreadId,
     ) -> Option<ThreadId> {
-        let root = self.root_thread_id()?;
+        let root = self.thread_ledger.current().root_thread_id()?;
         if self.sidebar_parent() != Some(root) || !self.conversation_focus_available(tui) {
             return None;
         }
@@ -300,7 +300,7 @@ impl App {
     }
 
     pub(super) fn confirm_sidebar_agent(&mut self, parent: ThreadId, agent: ThreadId) -> bool {
-        let Some(root) = self.root_thread_id() else {
+        let Some(root) = self.thread_ledger.current_mut().root_thread_id() else {
             return false;
         };
         if (parent == root || self.is_confirmed_sidebar_agent(root, parent))
@@ -319,7 +319,7 @@ impl App {
     }
 
     pub(super) fn is_sidebar_agent(&self, id: ThreadId) -> bool {
-        self.root_thread_id()
+        self.thread_ledger.current().root_thread_id()
             .and_then(|root| self.threads.sidebars.get(&Some(root)))
             .is_some_and(|pane| pane.agents.members.contains(&id))
     }
@@ -392,7 +392,7 @@ impl App {
         parent: ThreadId,
         child: ThreadId,
     ) -> bool {
-        let Some(root) = self.root_thread_id() else {
+        let Some(root) = self.thread_ledger.current_mut().root_thread_id() else {
             return false;
         };
         if !self.local_settings.workspace_enabled(&self.config) || root == child {
@@ -408,13 +408,13 @@ impl App {
         }
         let tabs = parents.entry(Some(root)).or_default();
         if tabs.agents.members.insert(child) {
-            self.chat_widget.request_redraw();
+            self.thread_ledger.current_mut().chat_widget.request_redraw();
         }
         true
     }
 
     pub(super) fn queue_sidebar_agent_discovery(&mut self) {
-        let Some(root) = self.task_root else {
+        let Some(root) = self.thread_ledger.current_mut().task_root else {
             return;
         };
         self.agents_mut().needs_discovery = true;
@@ -423,7 +423,7 @@ impl App {
     }
 
     fn discover_observed_sidebar_agent(&mut self, child: ThreadId) {
-        if let Some(root) = self.root_thread_id()
+        if let Some(root) = self.thread_ledger.current_mut().root_thread_id()
             && !self.is_confirmed_sidebar_agent(root, child)
             && !self.agents_mut().queue_picker_refresh(root)
         {
@@ -470,7 +470,7 @@ impl App {
                         self.discover_observed_sidebar_agent(id);
                     }
                     self.agents_mut().set_running(id, running);
-                    self.chat_widget.request_redraw();
+                    self.thread_ledger.current_mut().chat_widget.request_redraw();
                 }
             }
             ServerNotification::ItemStarted(_) | ServerNotification::ItemCompleted(_) => {
@@ -486,7 +486,7 @@ impl App {
                     if self.register_sidebar_agent(parent, activity.thread_id) {
                         self.discover_observed_sidebar_agent(activity.thread_id);
                         self.record_sub_agent_activity(activity);
-                        self.chat_widget.request_redraw();
+                        self.thread_ledger.current_mut().chat_widget.request_redraw();
                     }
                 } else if let ThreadItemPayload::CollabAgentToolCall {
                     tool,
@@ -522,7 +522,7 @@ impl App {
                                 CollabAgentStatus::PendingInit | CollabAgentStatus::Running
                             );
                             self.agents_mut().set_running(child, running);
-                            self.chat_widget.request_redraw();
+                            self.thread_ledger.current_mut().chat_widget.request_redraw();
                         }
                     }
                 }
@@ -534,7 +534,7 @@ impl App {
             changed |= status::observe(event, &mut tabs.agents);
         }
         if changed {
-            self.chat_widget.request_redraw();
+            self.thread_ledger.current_mut().chat_widget.request_redraw();
         }
     }
 }

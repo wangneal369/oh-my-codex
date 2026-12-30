@@ -20,7 +20,7 @@ async fn stream_animation_preserves_pacing_and_discards_stopped_ticks() -> Resul
     app.handle_event(&mut tui, &mut app_server, AppEvent::StartCommitAnimation)
         .await?;
     time::advance(COMMIT_ANIMATION_TICK).await;
-    let interval = app.commit_animation.as_mut().expect("animation started");
+    let interval = app.thread_ledger.current_mut().commit_animation.as_mut().expect("animation started");
     assert_eq!(
         interval.tick().now_or_never(),
         Some(started_at + COMMIT_ANIMATION_TICK)
@@ -38,17 +38,17 @@ async fn stream_animation_preserves_pacing_and_discards_stopped_ticks() -> Resul
     time::advance(COMMIT_ANIMATION_TICK * 3).await;
     app.handle_event(&mut tui, &mut app_server, AppEvent::StopCommitAnimation)
         .await?;
-    assert!(app.commit_animation.is_none());
+    assert!(app.thread_ledger.current_mut().commit_animation.is_none());
     app.handle_event(&mut tui, &mut app_server, AppEvent::StartCommitAnimation)
         .await?;
-    let interval = app.commit_animation.as_mut().expect("animation restarted");
+    let interval = app.thread_ledger.current_mut().commit_animation.as_mut().expect("animation restarted");
     assert!(interval.tick().now_or_never().is_none());
     let next_tick = time::Instant::now() + COMMIT_ANIMATION_TICK;
     time::advance(COMMIT_ANIMATION_TICK + Duration::from_millis(/*millis*/ 1)).await;
     assert_eq!(interval.tick().now_or_never(), Some(next_tick));
 
     app.replace_chat_widget(replacement);
-    assert!(app.commit_animation.is_none());
+    assert!(app.thread_ledger.current_mut().commit_animation.is_none());
     time::resume();
     Ok(())
 }
@@ -61,15 +61,15 @@ async fn inline_streamed_table_stays_visible_until_history_is_painted() -> Resul
     let resized = tui.terminal.last_known_screen_size;
     let size = Size::new(/*width*/ 60, resized.height);
     let table = "| A | B |\n|---|---|\n| 1 | 2 |\n\nResults\n\n| Pattern | Outcome |\n| --- | --- |\n| Table tail | Preserved |\n";
-    handle_agent_message_delta(&mut app.chat_widget, table);
+    handle_agent_message_delta(&mut app.thread_ledger.current_mut().chat_widget, table);
     for _ in 0..5 {
-        app.chat_widget.on_commit_tick();
+        app.thread_ledger.current_mut().chat_widget.on_commit_tick();
     }
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
     let live = side_frame(&mut app, &mut tui, size)?;
     assert!(live.contains("Preserved"), "{live}");
 
-    complete_assistant_message(&mut app.chat_widget, "msg-1", table, /*phase*/ None);
+    complete_assistant_message(&mut app.thread_ledger.current_mut().chat_widget, "msg-1", table, /*phase*/ None);
     // Postpone the paint without holding typeahead for a later approval prompt.
     assert!(app.can_read_terminal_after_thread_switch(&tui, &events));
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Draw)
@@ -80,7 +80,7 @@ async fn inline_streamed_table_stays_visible_until_history_is_painted() -> Resul
         TuiEvent::Key(KeyCode::Char('é').into()),
     )
     .await?;
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "é");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "é");
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
     assert_eq!(buffer_text(tui.terminal.previous_buffer()), live);
     // Finishing the table should append only the held rows, leaving the printed intro intact.
@@ -95,16 +95,16 @@ async fn inline_streamed_table_stays_visible_until_history_is_painted() -> Resul
     // Widen the terminal while the table and the next message's final
     // insert are both pending. The prose should fit on one line at the new width.
     let prose = "This final sentence fits on one line only after the terminal widens.";
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         agent_message_delta_notification(ThreadId::new(), "turn-1", "msg-2", prose),
         /*replay_kind*/ None,
     );
-    complete_assistant_message(&mut app.chat_widget, "msg-2", prose, /*phase*/ None);
+    complete_assistant_message(&mut app.thread_ledger.current_mut().chat_widget, "msg-2", prose, /*phase*/ None);
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Resize(resized))
         .await?;
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
     // An active stream must not delay the first paint of the completed table.
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         agent_message_delta_notification(ThreadId::new(), "turn-1", "msg-3", "Next"),
         /*replay_kind*/ None,
     );

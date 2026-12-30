@@ -20,7 +20,7 @@ pub(super) struct AccountEmailRequestId {
 impl App {
     pub(super) fn refresh_account_email(&mut self, app_server: &AppServerSession) {
         let request_id = Uuid::new_v4();
-        let source = &self.chat_widget;
+        let source = &self.thread_ledger.current_mut().chat_widget;
         let provider_id = source.quota_provider_id();
         let provider = source.config_ref().model_providers.get(provider_id);
         self.account_email_request_id = Some(Box::new(AccountEmailRequestId {

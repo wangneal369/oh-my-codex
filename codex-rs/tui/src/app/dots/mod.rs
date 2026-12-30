@@ -140,13 +140,13 @@ impl App {
             && key.code == KeyCode::Esc
             && key.modifiers.is_empty()
             && self.overlay.is_none()
-            && self.chat_widget.no_modal_or_popup_active()
-            && self.chat_widget.opening_dot.take().is_some();
+            && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
+            && self.thread_ledger.current_mut().chat_widget.opening_dot.take().is_some();
         if canceled
             && self.dot_needs_initial_history()
             && let Err(err) = Box::pin(self.leave_dot(tui, server, /*close*/ true)).await
         {
-            self.chat_widget.add_error_message(err.to_string());
+            self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
         }
         canceled
     }
@@ -154,24 +154,24 @@ impl App {
     fn dot_needs_initial_history(&self) -> bool {
         self.threads.dots.room.as_ref().is_some_and(|room| {
             room.viewer.is_empty()
-                && self.chat_widget.dot_room.as_ref() == Some(&room.profile.messaging_room_id)
+                && self.thread_ledger.current().chat_widget.dot_room.as_ref() == Some(&room.profile.messaging_room_id)
         })
     }
 
     pub(in crate::app) fn sync_dot_footer(&mut self) {
         let mut hints = self.conversation_navigation_hints("close");
-        if self.chat_widget.composer_is_empty() && self.latest_reaction_target().is_some() {
+        if self.thread_ledger.current_mut().chat_widget.composer_is_empty() && self.latest_reaction_target().is_some() {
             hints = format!("{} · {hints}", crate::dot::reactions::LATEST_HINT);
         }
         let activity = self.threads.dots.room.as_ref().and_then(|room| {
-            (self.chat_widget.dot_room.as_ref() == Some(&room.profile.messaging_room_id))
+            (self.thread_ledger.current_mut().chat_widget.dot_room.as_ref() == Some(&room.profile.messaging_room_id))
                 .then_some(room.sync.activity)
                 .flatten()
         });
         let label = activity
             .map(|activity| format!("Dot · {} · {hints}", activity.label()))
             .unwrap_or(hints);
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .set_side_conversation_context_label(Some(label));
     }
 
@@ -181,25 +181,25 @@ impl App {
         target: Option<String>,
         origin: OpenOrigin,
     ) {
-        if !self.config.features.enabled(Feature::TuiDots) || self.chat_widget.opening_dot.is_some()
+        if !self.config.features.enabled(Feature::TuiDots) || self.thread_ledger.current_mut().chat_widget.opening_dot.is_some()
         {
             return;
         }
         if !matches!(self.app_server_target, AppServerTarget::Embedded) {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .add_error_message("Dot conversations require a local Codex session.".into());
             return;
         }
         let source = self.current_displayed_thread_id();
-        if source.is_none() && self.chat_widget.dot_room.is_none() {
-            self.chat_widget.add_info_message(
+        if source.is_none() && self.thread_ledger.current_mut().chat_widget.dot_room.is_none() {
+            self.thread_ledger.current_mut().chat_widget.add_info_message(
                 "Wait for the coding thread to start, then use /dot.".into(),
                 /*hint*/ None,
             );
             return;
         }
         let generation = Uuid::new_v4();
-        let displayed = self.chat_widget.dot_room.clone();
+        let displayed = self.thread_ledger.current_mut().chat_widget.dot_room.clone();
         let display_name = self.threads.dots.directory.name(target.as_deref());
         let account = self
             .threads
@@ -271,7 +271,7 @@ impl App {
             .await;
             tx.send(AppEvent::Dot(Event::Loaded(generation, result)));
         });
-        self.chat_widget.opening_dot = Some(crate::dot::Opening {
+        self.thread_ledger.current_mut().chat_widget.opening_dot = Some(crate::dot::Opening {
             generation,
             target,
             source,
@@ -346,7 +346,7 @@ impl App {
                     cache.labels = labels;
                     if removed {
                         // A selection pins the old cells even after their labels disappear.
-                        self.transcript_view.discard_retained_selection();
+                        self.thread_ledger.current_mut().transcript_view.discard_retained_selection();
                         for reader in [
                             self.overlay.as_mut(),
                             self.threads.dots.exchange_opener.as_deref_mut(),
@@ -382,14 +382,14 @@ impl App {
                 if self.current_displayed_thread_id() == Some(id)
                     && let Some(bookmark) = self.threads.dots.saved_views.remove(&id)
                 {
-                    self.transcript_view.restore_bookmark(bookmark);
+                    self.thread_ledger.current_mut().transcript_view.restore_bookmark(bookmark);
                 }
             }
             Event::Open(target, origin) => self.request_dot(server, target, origin),
             Event::OptOut(id) => {
                 if let Some(room) = &self.threads.dots.room
                     && id == room.generation
-                    && self.thread_views.current().chat_widget.dot_room.as_ref()
+                    && self.thread_ledger.current().chat_widget.dot_room.as_ref()
                         == Some(&room.profile.messaging_room_id)
                 {
                     if !self.config.features.enabled(Feature::TuiDots) {
@@ -405,7 +405,7 @@ impl App {
             }
             Event::Loaded(id, result) => {
                 let Some(opening) = self
-                    .chat_widget
+                    .thread_ledger.current_mut().chat_widget
                     .opening_dot
                     .take_if(|job| job.generation == id)
                 else {
@@ -414,7 +414,7 @@ impl App {
                 let source = opening.source;
                 if !self.config.features.enabled(Feature::TuiDots)
                     || self.current_displayed_thread_id() != source
-                    || self.chat_widget.dot_room != opening.displayed
+                    || self.thread_ledger.current_mut().chat_widget.dot_room != opening.displayed
                 {
                     return Ok(());
                 }
@@ -455,7 +455,7 @@ impl App {
                         if opening.target.is_none() {
                             self.threads.dots.primary_id = Some(profile.id.clone());
                         }
-                        let same_room = self.chat_widget.dot_room.as_ref() == Some(&key);
+                        let same_room = self.thread_ledger.current_mut().chat_widget.dot_room.as_ref() == Some(&key);
                         if same_room && initial.is_none() {
                             if from_focused_dock {
                                 self.focus_workspace_composer(tui);
@@ -483,9 +483,9 @@ impl App {
                             return Ok(());
                         }
                         self.save_active_thread_state().await;
-                        self.thread_views.detach();
+                        self.thread_ledger.detach();
                         if let Some(source) = source {
-                            let bookmark = self.transcript_bookmark();
+                            let bookmark = self.thread_ledger.current_mut().transcript_bookmark();
                             self.threads.dots.saved_views.insert(source, bookmark);
                         }
                         if let Some(main) = main {
@@ -566,10 +566,10 @@ impl App {
                         }
                     }
                     Ok(None) => {
-                        if self.chat_widget.dot_room.is_none() {
+                        if self.thread_ledger.current_mut().chat_widget.dot_room.is_none() {
                             self.threads.dots.memberships.clear();
                         }
-                        self.chat_widget.add_info_message(
+                        self.thread_ledger.current_mut().chat_widget.add_info_message(
                             "No primary Dot is set. Use the agent command center to open another Dot.".into(),
                             /*hint*/ None,
                         );
@@ -578,10 +578,10 @@ impl App {
                         if let Some(room) = &self.threads.dots.room {
                             self.forget_dot_login(tui, server, room.generation).await?;
                         }
-                        self.chat_widget.add_error_message(err.to_string());
+                        self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
                     }
                     Err(err) => self
-                        .chat_widget
+                        .thread_ledger.current_mut().chat_widget
                         .add_error_message(format!("Could not open your Dot: {err}")),
                 }
             }
@@ -590,7 +590,7 @@ impl App {
                 let Some(room) = self.threads.dots.room_for_generation(id) else {
                     return Ok(());
                 };
-                if self.thread_views.current().chat_widget.dot_room.as_ref()
+                if self.thread_ledger.current().chat_widget.dot_room.as_ref()
                     != Some(&room.profile.messaging_room_id)
                 {
                     return Ok(());
@@ -601,7 +601,7 @@ impl App {
                         self.forget_dot_login(tui, server, id).await?;
                     } else {
                         self.leave_dot(tui, server, /*close*/ true).await?;
-                        self.chat_widget.add_error_message(
+                        self.thread_ledger.current_mut().chat_widget.add_error_message(
                             "Could not verify your Dot login. Reopen /dot to try again.".into(),
                         );
                     }
@@ -629,19 +629,19 @@ impl App {
                 }
                 self.insert_history_cell(tui, Box::new(header));
                 if let Some(bookmark) = bookmark {
-                    self.transcript_view.restore_bookmark(bookmark);
+                    self.thread_ledger.current_mut().transcript_view.restore_bookmark(bookmark);
                 }
-                self.chat_widget.restore_thread_input_state(
+                self.thread_ledger.current_mut().chat_widget.restore_thread_input_state(
                     input,
                     ThreadInputStateRestoreMode {
                         preserve_in_flight_turn: false,
                     },
                 );
-                self.chat_widget.dot_reply = reply_target;
-                self.chat_widget.dot_retry_draft = retry_draft.map(|mut draft| {
+                self.thread_ledger.current_mut().chat_widget.dot_reply = reply_target;
+                self.thread_ledger.current_mut().chat_widget.dot_retry_draft = retry_draft.map(|mut draft| {
                     draft.composer_revision = draft
                         .composer_revision
-                        .map(|_| self.chat_widget.composer_text_revision());
+                        .map(|_| self.thread_ledger.current_mut().chat_widget.composer_text_revision());
                     draft
                 });
                 if let Some(snapshot) = snapshot {
@@ -653,9 +653,9 @@ impl App {
                         .room
                         .as_ref()
                         .is_some_and(|room| room.before.is_some());
-                    self.scrollback_has_older_history = has_older;
+                    self.thread_ledger.current_mut().scrollback_has_older_history = has_older;
                     if has_older {
-                        self.transcript_view.history =
+                        self.thread_ledger.current_mut().transcript_view.history =
                             crate::pager_overlay::TranscriptHistoryState::Partial;
                     }
                     self.reconcile_dot_retry_draft();
@@ -687,7 +687,7 @@ impl App {
                         room.start_older_read(&self.app_event_tx);
                         return Ok(());
                     }
-                    let thread_view = self.thread_views.current();
+                    let thread_view = self.thread_ledger.current();
                     if thread_view.chat_widget.dot_room.as_ref()
                         != Some(&room.profile.messaging_room_id)
                     {
@@ -711,13 +711,13 @@ impl App {
                     let state = match result {
                         Ok(page) => {
                             let cursor = page.older().filter(|c| room.before.as_ref() != Some(c));
-                            self.thread_views.current_mut().scrollback_has_older_history =
+                            self.thread_ledger.current_mut().scrollback_has_older_history =
                                 cursor.is_some();
                             room.before = cursor;
                             room.append_new_messages(page.items);
                             self.reconcile_dot_retry_draft();
                             self.paint_dot_messages(tui, /*history_page*/ true);
-                            match (self.scrollback_has_older_history, jumping) {
+                            match (self.thread_ledger.current_mut().scrollback_has_older_history, jumping) {
                                 (false, _) => TranscriptHistoryState::Complete,
                                 (true, true) => TranscriptHistoryState::LoadingBeginning,
                                 (true, false) => TranscriptHistoryState::Partial,
@@ -725,13 +725,13 @@ impl App {
                         }
                         Err(_) => TranscriptHistoryState::Failed,
                     };
-                    self.transcript_view.history = state;
+                    self.thread_ledger.current_mut().transcript_view.history = state;
                     if let Some(Overlay::Transcript(overlay)) = self.overlay.as_mut()
                         && !overlay.is_dot_exchange()
                     {
                         overlay.set_history_state(state);
                     } else if jumping && state == TranscriptHistoryState::Complete {
-                        let view = self.thread_views.current_mut();
+                        let view = self.thread_ledger.current_mut();
                         view.transcript_view
                             .finish_jump_to_beginning(&view.transcript_cells);
                     }
@@ -743,10 +743,10 @@ impl App {
             Event::TypingExpired(id, until) => {
                 if let Some(room) = self.threads.dots.room_for_generation(id)
                     && room.sync.typing.expire(until)
-                    && self.thread_views.current().chat_widget.dot_room.as_ref()
+                    && self.thread_ledger.current().chat_widget.dot_room.as_ref()
                         == Some(&room.profile.messaging_room_id)
                 {
-                    self.chat_widget.set_dot_typing(/*label*/ None);
+                    self.thread_ledger.current_mut().chat_widget.set_dot_typing(/*label*/ None);
                 }
             }
             Event::Retry(id) => {
@@ -757,7 +757,7 @@ impl App {
                         history.retry();
                     }
                     if counts_known != room.sync.reply_counts_known()
-                        && self.thread_views.current().chat_widget.dot_room.as_ref()
+                        && self.thread_ledger.current().chat_widget.dot_room.as_ref()
                             == Some(&room.profile.messaging_room_id)
                     {
                         self.paint_dot_messages(tui, /*history_page*/ false);
@@ -805,7 +805,7 @@ impl App {
                             room.reply_draft_source
                                 .take_if(|s| room.reply_histories[index].verifying(&s.message.id));
                             let repaint = !messages.is_empty()
-                                && self.thread_views.current().chat_widget.dot_room.as_ref()
+                                && self.thread_ledger.current().chat_widget.dot_room.as_ref()
                                     == Some(&room.profile.messaging_room_id);
                             room.store_messages(messages, history::Window::Replies(index));
                             if repaint {
@@ -854,7 +854,7 @@ impl App {
                 {
                     *preview = Some(pixels);
                 }
-                if self.thread_views.current().chat_widget.dot_room.as_ref()
+                if self.thread_ledger.current().chat_widget.dot_room.as_ref()
                     == Some(&room.profile.messaging_room_id)
                 {
                     self.paint_dot_messages(tui, /*history_page*/ false);
@@ -878,7 +878,7 @@ impl App {
                 {
                     pending.update_upload(request, images, completed, &mut room.previews);
                     let _ = saved.send(());
-                    self.thread_views.current().chat_widget.dot_room.as_ref()
+                    self.thread_ledger.current().chat_widget.dot_room.as_ref()
                         == Some(&room.profile.messaging_room_id)
                 } else {
                     false
@@ -905,7 +905,7 @@ impl App {
     }
 
     pub(super) fn park_dot(&mut self) {
-        if self.chat_widget.dot_room.is_none() {
+        if self.thread_ledger.current_mut().chat_widget.dot_room.is_none() {
             return;
         }
         if let Some(room) = self.threads.dots.room.as_mut() {
@@ -917,7 +917,7 @@ impl App {
             if room.input.is_some() || room.reply_target.is_some() || room.retry_draft.is_some() {
                 return;
             }
-            let thread_view = self.thread_views.current_mut();
+            let thread_view = self.thread_ledger.current_mut();
             room.input = thread_view.chat_widget.capture_thread_input_state();
             room.reply_target = thread_view.chat_widget.dot_reply.take();
             room.retry_draft = thread_view
@@ -950,7 +950,7 @@ impl App {
             self.open_agents_overview(server);
         }
         if close {
-            if self.chat_widget.dot_room.is_some() {
+            if self.thread_ledger.current_mut().chat_widget.dot_room.is_some() {
                 self.park_dot();
                 self.reset_for_thread_switch(tui)?;
                 let init = self.chatwidget_init_for_forked_or_resumed_thread(
@@ -983,7 +983,7 @@ impl App {
         tui: &mut tui::Tui,
         server: &mut AppServerSession,
     ) -> Result<bool> {
-        if self.chat_widget.dot_room.is_some() {
+        if self.thread_ledger.current_mut().chat_widget.dot_room.is_some() {
             self.leave_dot(tui, server, /*close*/ false).await?;
             return Ok(true);
         }

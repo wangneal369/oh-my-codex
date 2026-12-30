@@ -45,7 +45,7 @@ impl App {
             Some(Overlay::Transcript(reader)) if reader.dot_composer_focused() => {
                 reader.dot_cells()
             }
-            None => &self.transcript_cells,
+            None => &self.thread_ledger.current().transcript_cells,
             _ => return None,
         };
         let latest = cells
@@ -62,12 +62,12 @@ impl App {
         tui: &mut tui::Tui,
         key: KeyEvent,
     ) -> bool {
-        if self.chat_widget.dot_room.is_none() || key.kind != KeyEventKind::Press {
+        if self.thread_ledger.current_mut().chat_widget.dot_room.is_none() || key.kind != KeyEventKind::Press {
             return false;
         }
         if key.code == KeyCode::Esc
             && self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .active_view_is(crate::dot::reactions::PICKER_ID)
             && self
                 .threads
@@ -77,19 +77,19 @@ impl App {
                 .is_some_and(|target| target.from_composer)
         {
             // Vim can consume the first Esc. Restore the literal '+' only after dismissal.
-            self.thread_views
+            self.thread_ledger
                 .current_mut()
                 .chat_widget
                 .handle_key_event_with_activation_key(key, self.routed_key_activation.take());
-            if self.chat_widget.no_modal_or_popup_active() && self.chat_widget.composer_is_empty() {
-                self.chat_widget.insert_str("+");
+            if self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active() && self.thread_ledger.current_mut().chat_widget.composer_is_empty() {
+                self.thread_ledger.current_mut().chat_widget.insert_str("+");
             }
             return true;
         }
         if key.code != KeyCode::Char('+')
             || !crate::key_hint::is_plain_text_key_event(key)
-            || !self.chat_widget.no_modal_or_popup_active()
-            || !self.chat_widget.composer_is_empty()
+            || !self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
+            || !self.thread_ledger.current_mut().chat_widget.composer_is_empty()
         {
             return false;
         }
@@ -120,7 +120,7 @@ impl App {
         }
         let Some(room) = self.threads.dots.room.as_mut().filter(|r| {
             r.generation == generation
-                && self.thread_views.current().chat_widget.dot_room.as_ref()
+                && self.thread_ledger.current().chat_widget.dot_room.as_ref()
                     == Some(&r.profile.messaging_room_id)
         }) else {
             return;
@@ -185,7 +185,7 @@ impl App {
         }) else {
             return;
         };
-        let visible = self.thread_views.current().chat_widget.dot_room.as_ref()
+        let visible = self.thread_ledger.current().chat_widget.dot_room.as_ref()
             == Some(&room.profile.messaging_room_id);
 
         let Some(Write::Pending(pending)) = room.reactions.remove(&id) else {

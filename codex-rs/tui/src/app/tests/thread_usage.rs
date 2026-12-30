@@ -16,7 +16,7 @@ async fn app_with_pending_thread_usage()
         thread_id,
         test_path_buf("/tmp/project"),
     ));
-    app.chat_widget.update_account_state(
+    app.thread_ledger.current_mut().chat_widget.update_account_state(
         /*status_account_display*/ None,
         Some(PlanType::Business),
         /*has_chatgpt_account*/ false,
@@ -24,13 +24,13 @@ async fn app_with_pending_thread_usage()
     );
     while app_event_rx.try_recv().is_ok() {}
     let app_server =
-        crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref()).await?;
+        crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref()).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.terminal.set_viewport_area(Rect::new(
         /*x*/ 0, /*y*/ 21, /*width*/ 80, /*height*/ 3,
     ));
 
-    app.chat_widget.show_status(/*quota_request*/ None);
+    app.thread_ledger.current_mut().chat_widget.show_status(/*quota_request*/ None);
     let request_id = match app_event_rx.try_recv() {
         Ok(AppEvent::RefreshThreadUsage {
             thread_id: requested_thread_id,
@@ -65,7 +65,7 @@ async fn account_updated_with_backend_only_auth_enables_thread_usage() -> Result
     ));
     while app_event_rx.try_recv().is_ok() {}
     let app_server =
-        crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref()).await?;
+        crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref()).await?;
 
     app.handle_app_server_event(
         &app_server,
@@ -79,11 +79,11 @@ async fn account_updated_with_backend_only_auth_enables_thread_usage() -> Result
     )
     .await;
 
-    assert!(!app.chat_widget.has_chatgpt_account());
-    assert!(app.chat_widget.has_codex_backend_auth());
+    assert!(!app.thread_ledger.current_mut().chat_widget.has_chatgpt_account());
+    assert!(app.thread_ledger.current_mut().chat_widget.has_codex_backend_auth());
     assert_matches!(app_event_rx.try_recv(), Ok(AppEvent::FetchModels { .. }));
     assert_matches!(app_event_rx.try_recv(), Ok(AppEvent::RefreshPluginMentions));
-    app.chat_widget.show_status(/*quota_request*/ None);
+    app.thread_ledger.current_mut().chat_widget.show_status(/*quota_request*/ None);
     assert_matches!(
         app_event_rx.try_recv(),
         Ok(AppEvent::RefreshThreadUsage {
@@ -98,7 +98,7 @@ async fn account_updated_with_backend_only_auth_enables_thread_usage() -> Result
 #[tokio::test]
 async fn quota_reply_updates_account_in_open_status_view() -> Result<()> {
     let (mut app, mut events, _) = make_test_app_with_channels().await;
-    app.chat_widget.update_account_state(
+    app.thread_ledger.current_mut().chat_widget.update_account_state(
         Some(crate::status::StatusAccountDisplay::ChatGpt {
             email: Some("user@example.com".into()),
             plan: Some("Plus".into()),
@@ -114,14 +114,14 @@ async fn quota_reply_updates_account_in_open_status_view() -> Result<()> {
         /*x*/ 0, /*y*/ 21, /*width*/ 80, /*height*/ 3,
     ));
     let mut server =
-        crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref()).await?;
+        crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref()).await?;
     let request_id = uuid::Uuid::new_v4();
     let origin = RateLimitRefreshOrigin::StatusCommand { request_id };
-    app.chat_widget.show_status(Some(request_id));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.show_status(Some(request_id));
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::from(KeyCode::Left));
     assert!(
-        render_bottom_popup(&app.chat_widget, /*width*/ 90).contains("user@example.com (Plus)")
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90).contains("user@example.com (Plus)")
     );
 
     let (request_id, hard_stop_generation) = app
@@ -143,7 +143,7 @@ async fn quota_reply_updates_account_in_open_status_view() -> Result<()> {
     .await?;
 
     assert!(
-        render_bottom_popup(&app.chat_widget, /*width*/ 90).contains("user@example.com (Pro 200)")
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90).contains("user@example.com (Pro 200)")
     );
     assert!(tui.pending_history_lines_for_test().is_empty());
     server.shutdown().await?;
@@ -156,7 +156,7 @@ async fn thread_usage_reply_updates_only_the_open_status_modal() -> Result<()> {
         let (mut app, mut app_server, mut tui, thread_id, request_id) =
             app_with_pending_thread_usage().await?;
         if dismiss {
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .handle_key_event(KeyEvent::from(KeyCode::Esc));
         }
         app.insert_history_cell(
@@ -166,17 +166,17 @@ async fn thread_usage_reply_updates_only_the_open_status_modal() -> Result<()> {
             )])),
         );
         let before = tui.pending_history_lines_for_test();
-        let history_len = app.transcript_cells.len();
+        let history_len = app.thread_ledger.current_mut().transcript_cells.len();
         app.handle_event(
             &mut tui,
             &mut app_server,
             successful_thread_usage(thread_id, request_id),
         )
         .await?;
-        let popup = render_bottom_popup(&app.chat_widget, /*width*/ 90);
+        let popup = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90);
         assert_eq!(popup.contains("50 credits"), !dismiss, "{popup}");
         assert_eq!(tui.pending_history_lines_for_test(), before);
-        assert_eq!(app.transcript_cells.len(), history_len);
+        assert_eq!(app.thread_ledger.current_mut().transcript_cells.len(), history_len);
         app_server.shutdown().await?;
     }
     Ok(())

@@ -84,14 +84,14 @@ pub(super) async fn open_thread(
     };
     let child = (thread_id != root).then(|| Arc::new(app_server.backend_id().thread(thread_id)));
     if let Some(child) = &child {
-        app.thread_views.linked_child = Arc::downgrade(child);
+        app.thread_ledger.linked_child = Arc::downgrade(child);
     }
-    if app.root_thread_id() != Some(root) || thread_id == root {
+    if app.thread_ledger.current_mut().root_thread_id() != Some(root) || thread_id == root {
         // Keep the requested child on this stack until its cloud root has attached.
         let control = if thread_id != root
             && app.backend_registry.owner(root) == Some(app_server.backend_id())
             && app_server.thread_params_mode() == crate::app_server_session::ThreadParamsMode::Cloud
-            && !app.chat_widget.fork_in_progress
+            && !app.thread_ledger.current_mut().chat_widget.fork_in_progress
         {
             app.apply_resume_picker_selection(
                 tui,
@@ -107,12 +107,12 @@ pub(super) async fn open_thread(
             return Ok(control);
         }
     }
-    if thread_id != root && app.root_thread_id() == Some(root) {
+    if thread_id != root && app.thread_ledger.current().root_thread_id() == Some(root) {
         for ancestor in ancestors.into_iter().rev().skip(1) {
             if app.agents().get(&ancestor).is_none()
                 && app.view_for_thread(ancestor).is_some_and(|view| {
                     matches!(view.parked, Some(ParkedView::Agent))
-                        && view.task_root == app.task_root
+                        && view.task_root == app.thread_ledger.current().task_root
                 })
             {
                 app.upsert_agent_picker_thread(
@@ -145,7 +145,7 @@ pub(super) async fn open_thread(
 
 /// Keep a parent's follow-ups queued while a link passes through it to reach a child.
 /// If the child fails to attach, the release reaches the parent while it's still selected.
-pub(super) fn defer_parent_input(views: &mut ThreadViews) {
+pub(super) fn defer_parent_input(views: &mut super::thread_ledger::ThreadLedger) {
     if let Some(child) = views.linked_child.upgrade()
         && views.current_key() != Some(*child)
     {

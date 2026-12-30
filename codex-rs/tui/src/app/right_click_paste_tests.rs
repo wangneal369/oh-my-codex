@@ -122,7 +122,7 @@ async fn keyboard_guide_modifier_preserves_pending_right_click_paste() -> Result
             .await?;
     }
     assert!(app.shortcut_guide_owns_input(&tui));
-    assert!(app.chat_widget.shortcut_guide_is_keyboard());
+    assert!(app.thread_ledger.current_mut().chat_widget.shortcut_guide_is_keyboard());
 
     let frames = tui.frame_requester();
     assert!(matches!(
@@ -149,12 +149,12 @@ async fn keyboard_guide_modifier_preserves_pending_right_click_paste() -> Result
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(shift))
         .await?;
     assert!(app.pending_right_click_paste.is_some());
-    assert!(app.chat_widget.composer_is_empty());
+    assert!(app.thread_ledger.current_mut().chat_widget.composer_is_empty());
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Draw)
         .await?;
     assert!(app.pending_right_click_paste.is_none());
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "pasted draft");
-    assert!(!app.chat_widget.shortcut_overlay_visible());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "pasted draft");
+    assert!(!app.thread_ledger.current_mut().chat_widget.shortcut_overlay_visible());
     tui.set_owned_screen(/*owned*/ false)?;
     server.shutdown().await?;
     Ok(())

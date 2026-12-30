@@ -95,7 +95,7 @@ async fn check_reasoning_replay(attached: bool, heading: &str) {
             }
         }
         let mut snapshot = channel.store.lock().await.snapshot();
-        app.threads.thread_event_channels.insert(thread_id, channel);
+        app.thread_ledger.channels.insert(thread_id, channel);
         if attached {
             app.bind_thread_view(Some(thread_id));
         }
@@ -124,9 +124,9 @@ async fn check_reasoning_replay(attached: bool, heading: &str) {
         assert!(snapshot.active_reasoning_item.is_some());
         app.replay_thread_snapshot(snapshot, /*resume_restored_queue*/ false);
         if refresh && !refreshed_item_is_partial && !voice_handoff {
-            assert!(render_bottom_popup(&app.chat_widget, /*width*/ 80).contains(heading));
+            assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains(heading));
         }
-        app.chat_widget.handle_server_notification(
+        app.thread_ledger.current_mut().chat_widget.handle_server_notification(
             ServerNotification::ReasoningSummaryTextDelta(ReasoningSummaryTextDeltaNotification {
                 thread_id: thread_id.to_string(),
                 turn_id: "reasoning-turn".into(),
@@ -136,7 +136,7 @@ async fn check_reasoning_replay(attached: bool, heading: &str) {
             }),
             /*replay_kind*/ None,
         );
-        assert!(render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Final paragraph"));
+        assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Final paragraph"));
         let completed = ServerNotification::ItemCompleted(ItemCompletedNotification::new(thread_id.to_string(), "reasoning-turn".into(), ThreadItemPayload::Reasoning {
                     id: "reasoning".into(),
                     summary: vec![
@@ -145,7 +145,7 @@ async fn check_reasoning_replay(attached: bool, heading: &str) {
                     ],
                     content: Vec::new(),
                 }, /*started_at_ms*/ None, /*completed_at_ms*/ 0));
-        let store = &app.threads.thread_event_channels[&thread_id].store;
+        let store = &app.thread_ledger.channels[&thread_id].store;
         store.lock().await.push_notification_ref(&completed);
         assert!(
             store
@@ -155,9 +155,9 @@ async fn check_reasoning_replay(attached: bool, heading: &str) {
                 .active_reasoning_item
                 .is_none()
         );
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_server_notification(completed, /*replay_kind*/ None);
-        app.chat_widget.handle_server_notification(
+        app.thread_ledger.current_mut().chat_widget.handle_server_notification(
             ServerNotification::ReasoningSummaryTextDelta(ReasoningSummaryTextDeltaNotification {
                 thread_id: thread_id.to_string(),
                 turn_id: "reasoning-turn".into(),
@@ -167,7 +167,7 @@ async fn check_reasoning_replay(attached: bool, heading: &str) {
             }),
             /*replay_kind*/ None,
         );
-        assert!(!render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Stale heading"));
+        assert!(!render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Stale heading"));
         let transcript = std::iter::from_fn(|| events.try_recv().ok())
             .filter_map(|event| match event {
                 AppEvent::InsertHistoryCell(cell)
@@ -594,7 +594,7 @@ async fn voice_handoff_replay_keeps_public_reasoning_and_hides_private_reasoning
         vec!["private after handoff".into()],
     )));
     app.replay_thread_snapshot(store.snapshot(), /*resume_restored_queue*/ false);
-    let activity = render_bottom_popup(&app.chat_widget, /*width*/ 80);
+    let activity = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80);
     assert!(activity.contains("Public progress"), "{activity}");
     assert!(!activity.contains("private"), "{activity}");
     let summaries: Vec<_> = std::iter::from_fn(|| events.try_recv().ok())
@@ -624,7 +624,7 @@ async fn voice_handoff_replay_keeps_public_reasoning_and_hides_private_reasoning
     app.bind_thread_view(Some(thread_id));
     app.replace_chat_widget(widget);
     app.replay_thread_snapshot(snapshot, /*resume_restored_queue*/ false);
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::ReasoningSummaryTextDelta(
             codex_app_server_protocol::ReasoningSummaryTextDeltaNotification {
                 thread_id: thread_id.to_string(),
@@ -636,7 +636,7 @@ async fn voice_handoff_replay_keeps_public_reasoning_and_hides_private_reasoning
         ),
         /*replay_kind*/ None,
     );
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::ItemCompleted(ItemCompletedNotification::new(
             thread_id.to_string(),
             "voice-turn".into(),
@@ -650,11 +650,11 @@ async fn voice_handoff_replay_keeps_public_reasoning_and_hides_private_reasoning
         )),
         /*replay_kind*/ None,
     );
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         delta(&thread_id.to_string(), "voice-turn", "private-commentary"),
         /*replay_kind*/ None,
     );
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::ItemCompleted(ItemCompletedNotification::new(
             thread_id.to_string(),
             "voice-turn".into(),
@@ -713,8 +713,8 @@ async fn switching_back_to_a_long_running_turn_preserves_steering() {
     app.replay_thread_snapshot(store.snapshot(), /*resume_restored_queue*/ true);
 
     for text in ["first steer", "second steer"] {
-        app.chat_widget.apply_external_edit(text.to_string());
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget.apply_external_edit(text.to_string());
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(KeyEvent::from(KeyCode::Enter));
         let Op::UserTurn { items, .. } = next_user_turn_op(&mut ops) else {
             unreachable!()
@@ -729,7 +729,7 @@ async fn switching_back_to_a_long_running_turn_preserves_steering() {
     }
     insta::assert_snapshot!(
         "steers_after_returning_to_a_running_turn",
-        normalize_working_snapshot(render_bottom_popup(&app.chat_widget, /*width*/ 80))
+        normalize_working_snapshot(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80))
     );
 }
 
@@ -788,14 +788,14 @@ fn buffered_replay_preserves_text_before_interactive_requests() {
 async fn misalignment_buffered_replay_preserves_input_after_continuation() {
     let (mut app, mut history, _) = make_test_app_with_channels().await;
     let thread_id = ThreadId::new();
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .set_queue_autosend_suppressed(/*suppressed*/ true);
-    app.chat_widget.insert_str("keep queued");
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.insert_str("keep queued");
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::from(KeyCode::Tab));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .restore_user_message_to_composer("keep draft".into());
-    let saved_input = app.chat_widget.capture_thread_input_state();
+    let saved_input = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state();
     let error = AppServerTurnError {
         misalignment: None,
         message: "Chat stopped".into(),
@@ -824,9 +824,9 @@ async fn misalignment_buffered_replay_preserves_input_after_continuation() {
     };
     let continued_turn = test_turn("continued-turn", TurnStatus::Completed, Vec::new());
     // Primary resume also replays stored turns without going through the snapshot filter.
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .set_queue_autosend_suppressed(/*suppressed*/ true);
-    app.chat_widget.replay_thread_turns(
+    app.thread_ledger.current_mut().chat_widget.replay_thread_turns(
         vec![failed_turn.clone(), continued_turn.clone()],
         ReplayKind::ResumeInitialMessages,
     );
@@ -839,14 +839,14 @@ async fn misalignment_buffered_replay_preserves_input_after_continuation() {
         })
         .collect::<String>();
     insta::assert_snapshot!("misalignment_replayed_failed_tool", rendered);
-    assert!(!app.chat_widget.has_misalignment_policy_violation());
+    assert!(!app.thread_ledger.current_mut().chat_widget.has_misalignment_policy_violation());
     insta::assert_snapshot!(
         "misalignment_replayed_input",
-        normalize_snapshot_paths(render_bottom_popup(&app.chat_widget, /*width*/ 80))
+        normalize_snapshot_paths(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80))
     );
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "keep draft");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "keep draft");
     assert_eq!(
-        app.chat_widget.queued_user_message_texts(),
+        app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(),
         vec!["keep queued".to_string()]
     );
     let events = [
@@ -890,10 +890,10 @@ async fn misalignment_buffered_replay_preserves_input_after_continuation() {
             assert_eq!(store.buffer.len(), 1);
         }
         app.replay_thread_snapshot(store.snapshot(), /*resume_restored_queue*/ false);
-        assert!(!app.chat_widget.has_misalignment_policy_violation());
-        assert_eq!(app.chat_widget.composer_text_with_pending(), "keep draft");
+        assert!(!app.thread_ledger.current_mut().chat_widget.has_misalignment_policy_violation());
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "keep draft");
         assert_eq!(
-            app.chat_widget.queued_user_message_texts(),
+            app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(),
             vec!["keep queued".to_string()]
         );
     }
@@ -957,8 +957,8 @@ async fn misalignment_replay_blocks_when_turn_start_was_evicted() {
             store.push_notification_ref(&notification);
             assert_eq!(store.buffer.len(), 1);
             app.replay_thread_snapshot(store.snapshot(), /*resume_restored_queue*/ false);
-            assert!(app.chat_widget.has_misalignment_policy_violation());
-            assert!(render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Chat stopped"));
+            assert!(app.thread_ledger.current_mut().chat_widget.has_misalignment_policy_violation());
+            assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Chat stopped"));
         }
     }
 }
@@ -967,8 +967,8 @@ async fn misalignment_replay_blocks_when_turn_start_was_evicted() {
 async fn foreground_events_keep_arrival_order_beyond_the_replay_capacity() -> Result<()> {
     let mut app = make_test_app().await;
     let thread_id = ThreadId::new();
-    app.threads
-        .thread_event_channels
+    app.thread_ledger
+        .channels
         .insert(thread_id, ThreadEventChannel::new(/*capacity*/ 1));
     app.bind_thread_view(Some(thread_id));
     let expected = ["first", "second", "third"];
@@ -998,8 +998,8 @@ async fn foreground_events_keep_arrival_order_beyond_the_replay_capacity() -> Re
 async fn active_history_batch_is_delivered_without_replay_buffering() -> Result<()> {
     let mut app = make_test_app().await;
     let thread_id = ThreadId::new();
-    app.threads
-        .thread_event_channels
+    app.thread_ledger
+        .channels
         .insert(thread_id, ThreadEventChannel::new(/*capacity*/ 4));
     app.bind_thread_view(Some(thread_id));
 
@@ -1019,8 +1019,8 @@ async fn active_history_batch_is_delivered_without_replay_buffering() -> Result<
         .await?;
 
     let channel = app
-        .threads
-        .thread_event_channels
+        .thread_ledger
+        .channels
         .get_mut(&thread_id)
         .expect("missing thread channel");
     assert!(channel.store.lock().await.buffer.is_empty());

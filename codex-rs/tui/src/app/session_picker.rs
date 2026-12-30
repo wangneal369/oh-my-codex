@@ -6,19 +6,19 @@ use futures::FutureExt;
 impl App {
     pub(super) async fn capture_session_inputs(&mut self) {
         let owner = self.selected_backend_id();
-        for (id, channel) in &self.threads.thread_event_channels {
+        for (id, channel) in &self.thread_ledger.channels {
             if channel.backend_id.is_none_or(|backend| backend == owner)
                 && let Some(input_state) = channel.store.lock().await.input_state.clone()
             {
-                self.threads
+                self.thread_ledger
                     .input_states
                     .insert(owner.thread(*id), input_state);
             }
         }
-        if let Some(key) = self.thread_views.current_key()
-            && let Some(input_state) = self.chat_widget.capture_thread_input_state()
+        if let Some(key) = self.thread_ledger.current_key()
+            && let Some(input_state) = self.thread_ledger.current_mut().chat_widget.capture_thread_input_state()
         {
-            self.threads.input_states.insert(key, input_state);
+            self.thread_ledger.input_states.insert(key, input_state);
         }
     }
 
@@ -27,7 +27,7 @@ impl App {
         thread_id: ThreadId,
         input: &mut ThreadInputState,
     ) -> Vec<String> {
-        if let Some(channel) = self.threads.thread_event_channels.get(&thread_id) {
+        if let Some(channel) = self.thread_ledger.channels.get(&thread_id) {
             let store = channel.store.lock().await;
             let live = store.buffer.iter().filter_map(ThreadBufferedEvent::turn);
             input.reconcile_reopened_queue(store.turns.iter().chain(live));
@@ -64,13 +64,13 @@ impl App {
         let sessions = backends.picker_views();
         let Some(first) = sessions.first() else {
             self.add_session_picker_error("No session backends are available.".into());
-            self.chat_widget.maybe_send_next_queued_input();
+            self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
             return Ok(AppRunControl::Continue);
         };
         let (picker_owner, current_thread_id) = if backends.is_listening(displayed_owner) {
             (
                 displayed_owner,
-                self.root_thread_id().or(self.current_displayed_thread_id()),
+                self.thread_ledger.current_mut().root_thread_id().or(self.current_displayed_thread_id()),
             )
         } else {
             // The disconnected thread does not belong to the fallback backend.
@@ -132,7 +132,7 @@ impl App {
             }
             Err(err) => {
                 self.add_session_picker_error(format!("Failed to open session picker: {err}"));
-                self.chat_widget.maybe_send_next_queued_input();
+                self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
                 Ok(AppRunControl::Continue)
             }
         }
@@ -189,7 +189,7 @@ impl App {
             SessionSelection::Fork(_) => {}
         }
 
-        self.chat_widget.maybe_send_next_queued_input();
+        self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
         // Leaving alt-screen may blank the inline viewport; force a redraw either way.
         tui.frame_requester().schedule_frame();
         Ok(AppRunControl::Continue)
@@ -197,7 +197,7 @@ impl App {
 
     pub(super) fn add_session_picker_error(&mut self, message: String) {
         if self.overview_selected_index().is_some() {
-            self.chat_widget.show_selection_view(SelectionViewParams {
+            self.thread_ledger.current_mut().chat_widget.show_selection_view(SelectionViewParams {
                 title: Some("Unable to resume session".to_string()),
                 subtitle: Some(message.clone()),
                 items: vec![SelectionItem {
@@ -208,6 +208,6 @@ impl App {
                 ..SelectionViewParams::picker()
             });
         }
-        self.chat_widget.add_error_message(message);
+        self.thread_ledger.current_mut().chat_widget.add_error_message(message);
     }
 }

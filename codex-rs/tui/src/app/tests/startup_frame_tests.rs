@@ -22,16 +22,16 @@ async fn getting_started_disappears_on_first_submission() -> Result<()> {
         let (mut app, mut events, _ops) = make_test_app_with_channels().await;
         let mut tui = crate::tui::test_support::make_test_tui()?;
         tui.set_owned_screen(/*owned*/ true)?;
-        app.chat_widget.local_settings.tui.show_tooltips = show_tooltips;
+        app.thread_ledger.current_mut().chat_widget.local_settings.tui.show_tooltips = show_tooltips;
         let started = AppServerStartedThread {
             session: test_thread_session(ThreadId::new(), app.config.cwd.to_path_buf()),
             turns: Vec::new(),
             blocks_direct_input: false,
             task_tools_available: false,
         };
-        app.chat_widget.mark_fresh_task(&started);
-        app.chat_widget.handle_thread_session(started.session);
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget.mark_fresh_task(&started);
+        app.thread_ledger.current_mut().chat_widget.handle_thread_session(started.session);
+        app.thread_ledger.current_mut().chat_widget
             .restore_user_message_to_composer(input.into());
 
         let mut render = |app: &mut App| {
@@ -45,14 +45,14 @@ async fn getting_started_disappears_on_first_submission() -> Result<()> {
             );
             app.sync_owned_transcript(area.width);
             let mut buffer = Buffer::empty(area);
-            let view = app.thread_views.current_mut();
+            let view = app.thread_ledger.current_mut();
             view.transcript_view
                 .render(area, &mut buffer, &view.transcript_cells);
             normalize_snapshot_paths(transcript_composer::buffer_text(&buffer).trim_end())
         };
         let draft = render(&mut app);
         assert_eq!(draft.contains("To get started"), show_tooltips);
-        app.chat_widget.handle_key_event(KeyCode::Enter.into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
         let submitted = render(&mut app);
         assert!(!submitted.contains("To get started"));
         if input == "Hello" && show_tooltips {
@@ -72,14 +72,14 @@ async fn getting_started_survives_startup_notices_until_queued_command_runs() ->
     let mut draft = Some(startup.into_draft());
     let mut confirmed = true;
 
-    app.chat_widget.local_settings.tui.show_tooltips = true;
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.local_settings.tui.show_tooltips = true;
+    app.thread_ledger.current_mut().chat_widget
         .set_feature_enabled(Feature::CliDaybreak, /*enabled*/ true);
     let mut session = test_thread_session(ThreadId::new(), app.config.cwd.to_path_buf());
-    set_chatgpt_auth(&mut app.chat_widget);
+    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
     session.model = "unlisted-model".into();
     app.harness_overrides.model = Some(session.model.clone());
-    app.pending_startup_thread_start = true;
+    app.dispatcher.startup_thread_start = true;
     session.daybreak_enabled = true;
     let started = AppServerStartedThread {
         session,
@@ -88,7 +88,7 @@ async fn getting_started_survives_startup_notices_until_queued_command_runs() ->
         task_tools_available: false,
     };
     let mut server =
-        crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref()).await?;
+        crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref()).await?;
     app.handle_startup_thread_started(&mut server, Ok(started))
         .await?;
     while let Ok(event) = events.try_recv() {
@@ -96,21 +96,21 @@ async fn getting_started_survives_startup_notices_until_queued_command_runs() ->
             app.insert_history_cell(&mut tui, cell);
         }
     }
-    assert!(app.transcript_cells.iter().any(|cell| {
+    assert!(app.thread_ledger.current_mut().transcript_cells.iter().any(|cell| {
         lines_to_single_string(&cell.display_lines(/*width*/ 80)).contains("Daybreak is on")
     }));
-    assert!(app.transcript_cells.iter().any(|cell| {
+    assert!(app.thread_ledger.current_mut().transcript_cells.iter().any(|cell| {
         lines_to_single_string(&cell.display_lines(/*width*/ 80))
             .contains("model list doesn't include")
     }));
     let guidance_visible = |app: &App| {
-        app.chat_widget
+        app.thread_ledger.current().chat_widget
             .active_cell_transcript_lines(/*width*/ 80)
             .is_some_and(|lines| lines_to_single_string(&lines).contains("To get started"))
     };
     assert!(guidance_visible(&app));
 
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .restore_startup_input_when_ready(&mut draft, &mut confirmed);
     assert!(
         std::iter::from_fn(|| events.try_recv().ok())
@@ -175,7 +175,7 @@ async fn owned_startup_hides_tip_in_transcript() -> Result<()> {
         Some("Use /mcp to list configured MCP tools.".into()),
         /*auth_plan*/ None,
     );
-    app.transcript_cells = vec![
+    app.thread_ledger.current_mut().transcript_cells = vec![
         Arc::new(session_info),
         Arc::new(AgentMessageCell::new(
             vec!["Conversation continues here.".into()],
@@ -184,7 +184,7 @@ async fn owned_startup_hides_tip_in_transcript() -> Result<()> {
     ];
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .set_status_line(Some("GPT-5.6-Sol default · /tmp/project".into()));
     let mut snapshots = Vec::new();
     for width in [80, 32] {
@@ -212,7 +212,7 @@ async fn owned_startup_hides_tip_in_transcript() -> Result<()> {
     );
     // The source remains available to terminal scrollback in both presentation modes.
     for mode in [HistoryRenderMode::Rich, HistoryRenderMode::Raw] {
-        let lines = app.transcript_cells[0].display_lines_for_mode(/*width*/ 80, mode);
+        let lines = app.thread_ledger.current_mut().transcript_cells[0].display_lines_for_mode(/*width*/ 80, mode);
         let text = lines
             .iter()
             .map(ToString::to_string)
@@ -222,7 +222,7 @@ async fn owned_startup_hides_tip_in_transcript() -> Result<()> {
         assert_eq!(text.contains("model:"), mode == HistoryRenderMode::Raw);
         assert!(!text.contains('╭'));
     }
-    app.transcript_view.begin_search();
+    app.thread_ledger.current_mut().transcript_view.begin_search();
     app.render_owned_transcript(&mut tui, Size::new(/*width*/ 80, /*height*/ 20))?;
     assert!(!frame_text(&tui).contains("Use /mcp"));
     app.open_transcript_overlay(&mut tui);
@@ -287,7 +287,7 @@ async fn owned_startup_preserves_loading_until_resume_replay_is_applied() -> Res
         .await?;
         let mut draft = Some(startup.into_draft());
         assert!(!events.is_empty());
-        assert!(app.transcript_cells.is_empty());
+        assert!(app.thread_ledger.current_mut().transcript_cells.is_empty());
         while !events.is_empty() {
             app.render_startup_frame(&mut tui, &events)?;
             assert_eq!(last_rendered_buffer(&tui.terminal), &loading);
@@ -296,7 +296,7 @@ async fn owned_startup_preserves_loading_until_resume_replay_is_applied() -> Res
             let control = Box::pin(app.handle_event(&mut tui, &mut app_server, event)).await?;
             assert!(matches!(control, AppRunControl::Continue));
         }
-        app.chat_widget.restore_startup_draft_when_ready(&mut draft);
+        app.thread_ledger.current_mut().chat_widget.restore_startup_draft_when_ready(&mut draft);
         app.render_startup_frame(&mut tui, &events)?;
         assert!(draft.is_none());
         let rendered = frame_text(&tui);
@@ -321,13 +321,13 @@ async fn owned_startup_renders_visible_decisions_and_overview_before_pending_eve
             .send(AppEvent::BeginInitialHistoryReplayBuffer);
         if overview {
             let view = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
-            app.chat_widget.show_bottom_pane_view(Box::new(view));
+            app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
         } else {
             let preset = codex_utils_approval_presets::builtin_approval_presets()
                 .into_iter()
                 .find(|preset| preset.id == "auto")
                 .expect("auto preset");
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .open_windows_sandbox_enable_prompt(preset, /*profile_selection*/ None);
         }
         let mut tui = crate::tui::test_support::make_test_tui()?;
@@ -349,7 +349,7 @@ async fn inline_startup_still_renders_with_pending_history() -> Result<()> {
     let (mut app, events, _ops) = make_test_app_with_channels().await;
     app.app_event_tx
         .send(AppEvent::BeginInitialHistoryReplayBuffer);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("inline startup draft".into());
     let mut tui = crate::tui::test_support::make_test_tui()?;
     app.render_startup_frame(&mut tui, &events)?;
