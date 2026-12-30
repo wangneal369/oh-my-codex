@@ -41,7 +41,6 @@ use codex_mcp::resolve_oauth_callback;
 use codex_mcp::should_retry_without_scopes;
 use codex_plugin::PluginId;
 use codex_plugin::PluginTelemetryMetadata;
-use codex_protocol::auth::AuthMode as DomainAuthMode;
 use codex_rmcp_client::McpOAuthClientRegistration;
 use codex_rmcp_client::OAuthDiscoveryTimeout;
 use codex_rmcp_client::StreamableHttpRedirectMode;
@@ -2233,8 +2232,8 @@ impl PluginRequestProcessor {
 
 async fn load_plugin_app_summaries(
     _thread_manager: &ThreadManager,
-    config: &Config,
-    auth: Option<&CodexAuth>,
+    _config: &Config,
+    _auth: Option<&CodexAuth>,
     plugin_apps: &[codex_plugin::AppConnectorId],
     app_category_by_id: &HashMap<String, String>,
 ) -> Vec<AppSummary> {
@@ -2244,38 +2243,15 @@ async fn load_plugin_app_summaries(
         .map(|app| app.0.clone())
         .filter(|app_id| seen_app_ids.insert(app_id.clone()))
         .collect::<Vec<_>>();
-    let mut metadata_by_id = HashMap::new();
-    if let Some(auth) = auth.filter(|auth| {
-        config
-            .features
-            .apps_enabled_for_auth(auth.uses_codex_backend())
-    }) {
-        metadata_by_id.extend(
-            codex_connectors::ConnectorMetadataStore::new(
-                config.chatgpt_base_url.clone(),
-                auth.get_account_id(),
-                auth.get_chatgpt_user_id(),
-                auth.is_workspace_account(),
-            )
-            .fresh_records(&app_ids, /*include_tools*/ false),
-        );
-    }
-
     app_ids
         .into_iter()
         .map(|app_id| {
-            let (name, description) = metadata_by_id
-                .remove(&app_id)
-                .map(|metadata| (metadata.name, metadata.description))
-                .unwrap_or_else(|| (app_id.clone(), None));
             let category = app_category_by_id.get(&app_id).cloned();
             AppSummary {
-                install_url: Some(codex_connectors::metadata::connector_install_url(
-                    &name, &app_id,
-                )),
+                install_url: None,
+                name: app_id.clone(),
                 id: app_id,
-                name,
-                description,
+                description: None,
                 category,
             }
         })

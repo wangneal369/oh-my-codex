@@ -936,7 +936,7 @@ pub(crate) fn recalled_mentions(items: &[UserInput]) -> (Vec<MentionBinding>, Ve
                 } else if path.starts_with("app://") {
                     (
                         TOOL_MENTION_SIGIL,
-                        codex_connectors::metadata::connector_mention_slug_from_name(name),
+                        crate::app_info::connector_mention_slug_from_name(name),
                     )
                 } else {
                     (TOOL_MENTION_SIGIL, name.clone())

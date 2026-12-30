@@ -7,12 +7,31 @@ use crate::PluginProviders;
 use codex_core::config::Config;
 use codex_core_plugins::ExecutorPluginProvider;
 use codex_exec_server::EnvironmentManager;
+use codex_extension_api::ConfigContributor;
+use codex_extension_api::ExtensionData;
 use codex_extension_api::ExtensionRegistryBuilder;
+use codex_extension_api::ThreadLifecycleContributor;
+use codex_extension_api::TurnLifecycleContributor;
 use std::sync::Arc;
 
 pub(crate) struct PluginContributor {
     pub(crate) providers: PluginProviders,
 }
+
+impl ThreadLifecycleContributor<Config> for PluginContributor {}
+
+impl ConfigContributor<Config> for PluginContributor {
+    fn on_config_changed(
+        &self,
+        _session_store: &ExtensionData,
+        _thread_store: &ExtensionData,
+        _previous_config: &Config,
+        _new_config: &Config,
+    ) {
+    }
+}
+
+impl TurnLifecycleContributor for PluginContributor {}
 
 /// Installs one coordinator for cloud turn-start and executor MCP callbacks.
 /// The optional cloud provider never disables executor plugins, and Core's plugin policy applies

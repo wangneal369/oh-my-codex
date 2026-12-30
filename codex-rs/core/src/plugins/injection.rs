@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use codex_connectors::metadata::connector_display_label;
+use crate::connectors::connector_display_label;
 use codex_features::Features;
 use codex_protocol::models::ResponseItem;
 

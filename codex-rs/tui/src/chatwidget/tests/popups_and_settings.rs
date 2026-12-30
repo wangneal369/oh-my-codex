@@ -11,7 +11,7 @@ use codex_app_server_protocol::PluginAvailability;
 use codex_app_server_protocol::PluginShareContext;
 use codex_app_server_protocol::PluginShareDiscoverability;
 use codex_app_server_protocol::PluginSource;
-use codex_connectors::AppInfo;
+use codex_app_server_protocol::AppInfo;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]

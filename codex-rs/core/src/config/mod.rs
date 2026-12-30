@@ -2319,10 +2319,6 @@ impl Config {
                 McpProtocolMode::Legacy
             },
             mcp_server_catalog: catalog.build(),
-            connector_snapshot:
-                codex_connectors::ConnectorSnapshot::from_plugin_capability_summaries(
-                    loaded_plugins.capability_summaries(),
-                ),
         }
     }
 

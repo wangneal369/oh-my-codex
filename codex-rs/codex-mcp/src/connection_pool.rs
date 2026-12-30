@@ -11,8 +11,8 @@ use std::sync::Weak;
 use std::time::Duration;
 use std::time::Instant;
 
+use crate::CodexAppsToolsCacheKey;
 use codex_async_utils::OrCancelExt;
-use codex_connectors::ConnectorRuntimeContextKey;
 use codex_login::AuthChangeState;
 use codex_login::AuthManager;
 use codex_rmcp_client::ElicitationResponse;
@@ -83,7 +83,7 @@ pub struct McpConnectionPool {
 pub(crate) struct ConnectionKey {
     pub(crate) server_name: String,
     pub(crate) identity: McpServerConnectionIdentity,
-    pub(crate) account: ConnectorRuntimeContextKey,
+    pub(crate) account: CodexAppsToolsCacheKey,
     pub(crate) auth_state: Option<(Arc<AuthManager>, AuthChangeState)>,
     pub(crate) startup_timeout: Duration,
     pub(crate) catalog_item_limit: usize,

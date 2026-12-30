@@ -78,7 +78,6 @@ use crate::tools::registry::ToolRegistry;
 use crate::tools::router::ToolRouter;
 use crate::tools::tool_namespaces_info::collect_tool_namespaces_info;
 use codex_config::types::ImageGenerationSettings;
-use codex_connectors::apps_config_from_layer_stack;
 use codex_extension_api::ExtensionData;
 use codex_extension_api::ToolRestriction;
 use codex_features::Feature;
@@ -313,7 +312,6 @@ fn apply_mcp_tool_exposure_policy(
     registry: &mut ToolRegistry,
 ) {
     let mut omitted_exposures_by_tool = HashMap::new();
-    let apps_config = apps_config_from_layer_stack(&turn_context.config.config_layer_stack);
     let catalog = &mcp.config().mcp_server_catalog;
     let strict = code_mode_only_strict_3p_tools(turn_context, model_info);
     let can_call_encrypted_tools = turn_context.config.model_provider_id
@@ -337,19 +335,12 @@ fn apply_mcp_tool_exposure_policy(
         let omitted = omitted_exposures_by_tool
             .entry(tool_name)
             .or_insert_with(|| {
-                let connector_omissions = (tool.server_name() == CODEX_APPS_MCP_SERVER_NAME)
-                    .then_some(tool.connector_id.as_deref())
-                    .flatten()
-                    .and_then(|id| apps_config.as_ref()?.apps.get(id))
-                    .and_then(|app| app.omit_tools_from.as_deref())
-                    .unwrap_or_default();
                 let mut omitted = server
                     .config()
                     .omit_tools_from
                     .as_deref()
                     .unwrap_or_default()
                     .iter()
-                    .chain(connector_omissions)
                     .copied()
                     .collect::<ToolExposures>();
 
@@ -363,11 +354,7 @@ fn apply_mcp_tool_exposure_policy(
                 omitted
             });
         if encrypted {
-            let supported_connector = server.is_host_owned_apps()
-                && codex_connectors::connector_supports_encrypted_arguments(
-                    &mcp.config().plugins,
-                    tool.connector_id.as_deref(),
-                );
+            let supported_connector = false;
             let direct_allowed = !omitted.contains(ToolExposures::DIRECT);
             if can_call_encrypted_tools && supported_connector && direct_allowed {
                 // Responses needs a native declaration with encryption markers before tool_search.

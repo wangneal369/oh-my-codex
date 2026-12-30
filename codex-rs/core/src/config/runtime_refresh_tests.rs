@@ -493,9 +493,19 @@ async fn mcp_refresh_keeps_host_preapproval_constraint_on_new_app_settings() {
         .resolve_runtime_refresh(&incoming, RuntimeConfigRefresh::Mcp)
         .unwrap();
     let calendar_mode = |config: &Config| {
-        let apps =
-            codex_connectors::apps_config_from_layer_stack(&config.config_layer_stack).unwrap();
-        apps.apps["calendar"].default_tools_approval_mode
+        config
+            .config_layer_stack
+            .effective_config()
+            .get("apps")
+            .and_then(|v| v.get("calendar"))
+            .and_then(|v| v.get("default_tools_approval_mode"))
+            .and_then(|v| v.as_str())
+            .and_then(|s| match s {
+                "auto" => Some(codex_config::types::AppToolApproval::Auto),
+                "prompt" => Some(codex_config::types::AppToolApproval::Prompt),
+                "approve" => Some(codex_config::types::AppToolApproval::Approve),
+                _ => None,
+            })
     };
     assert_eq!(
         calendar_mode(&incoming),

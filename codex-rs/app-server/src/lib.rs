@@ -96,7 +96,6 @@ pub use codex_agent_message_board_host::delete_agent_message_boards;
 pub use codex_agent_message_board_host::install_agent_message_board;
 
 mod analytics_utils;
-mod app_info;
 mod app_server_tracing;
 mod attestation;
 mod auth_mode;

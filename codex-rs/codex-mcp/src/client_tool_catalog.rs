@@ -20,7 +20,6 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::bail;
 use arc_swap::ArcSwapOption;
-use codex_connectors::ConnectorRuntimeSnapshot;
 use codex_rmcp_client::ToolListRevision;
 use tokio::sync::Mutex;
 use tokio::sync::RwLock;
@@ -33,7 +32,7 @@ use tracing::Instrument;
 
 use crate::tools::ToolInfo;
 
-type ToolCatalogUpdates = watch::Receiver<Option<Arc<ConnectorRuntimeSnapshot<ToolInfo>>>>;
+type ToolCatalogUpdates = watch::Receiver<Option<()>>;
 // Match Tokio's RwLock reader limit, including on 32-bit targets.
 const CALL_PERMITS: u32 = u32::MAX >> 3;
 const NOTIFICATION_REFRESH_COOLDOWN: Duration = Duration::from_secs(5);
@@ -99,22 +98,11 @@ impl ClientToolCatalog {
         meta: Option<Arc<serde_json::Value>>,
         updates: Option<ToolCatalogUpdates>,
     ) -> Self {
-        let source = match updates {
-            Some(mut updates) => {
-                let tools_version = updates
-                    .borrow_and_update()
-                    .as_ref()
-                    .map_or(0, |snapshot| snapshot.tools_version());
-                CatalogSource::Live {
-                    updates,
-                    tools_version,
-                }
-            }
-            None => CatalogSource::Local {
-                tools: tools.into(),
-                meta,
-            },
+        let source = CatalogSource::Local {
+            tools: tools.into(),
+            meta,
         };
+        let _ = updates;
         Self {
             search_listing: Default::default(),
             current: RwLock::new(CatalogState {
@@ -142,19 +130,7 @@ impl ClientToolCatalog {
                 let current = self.current.read().await;
                 let catalog = match &current.source {
                     CatalogSource::Local { tools, meta } => Some((Arc::clone(tools), meta.clone())),
-                    CatalogSource::Live { updates, .. } => {
-                        // Hold the watch borrow while checking its version so the tools and
-                        // revision come from the same publication.
-                        let snapshot = updates.borrow();
-                        (!snapshot.has_changed()).then(|| {
-                            snapshot
-                                .as_ref()
-                                .map(|snapshot| {
-                                    (snapshot.shared_tools(), snapshot.shared_tool_list_meta())
-                                })
-                                .unwrap_or_default()
-                        })
-                    }
+                    CatalogSource::Live { .. } => Some((Arc::from([]), None)),
                 };
                 if let Some((tools, meta)) = catalog {
                     let snapshot = ToolCatalogSnapshot {
@@ -167,18 +143,7 @@ impl ClientToolCatalog {
             }
             let mut current = self.current.write().await;
             let changed = match &mut current.source {
-                CatalogSource::Live {
-                    updates,
-                    tools_version,
-                } => {
-                    let version = updates
-                        .borrow_and_update()
-                        .as_ref()
-                        .map_or(0, |snapshot| snapshot.tools_version());
-                    let changed = *tools_version != version;
-                    *tools_version = version;
-                    changed
-                }
+                CatalogSource::Live { .. } => false,
                 CatalogSource::Local { .. } => false,
             };
             if changed {
@@ -297,15 +262,7 @@ impl ClientToolCatalog {
                 *current_tools = tools.into();
                 *current_meta = meta;
             }
-            CatalogSource::Live {
-                updates,
-                tools_version,
-            } => {
-                *tools_version = updates
-                    .borrow_and_update()
-                    .as_ref()
-                    .map_or(0, |snapshot| snapshot.tools_version());
-            }
+            CatalogSource::Live { .. } => {}
         }
         current.revision += 1;
         current.last_refresh_revision = current.revision;

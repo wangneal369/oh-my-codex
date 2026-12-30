@@ -15,9 +15,6 @@ mod managed_client;
 mod status;
 
 #[cfg(test)]
-#[path = "rmcp_client/apps_startup_tests.rs"]
-mod apps_startup_tests;
-#[cfg(test)]
 #[path = "rmcp_client/provenance_tests.rs"]
 mod provenance_tests;
 
@@ -72,8 +69,6 @@ use codex_config::McpServerConfig;
 use codex_config::McpServerTransportConfig;
 use codex_config::types::AuthKeyringBackendKind;
 use codex_config::types::OAuthCredentialsStoreMode;
-use codex_connectors::ConnectorRuntimeContext;
-use codex_connectors::ConnectorRuntimeSnapshot;
 use codex_exec_server::Environment;
 use codex_login::AuthChangeState;
 use codex_otel::auth_storage::AuthStorageOriginator;
@@ -324,7 +319,7 @@ struct ManagedClientStartup {
     oauth_refresh_mode: McpOAuthRefreshMode,
     tx_event: Option<Sender<Event>>,
     elicitation_requests: ElicitationRequestManager,
-    codex_apps_tools_cache_context: Option<ConnectorRuntimeContext<ToolInfo>>,
+    codex_apps_tools_cache_context: Option<()>,
     tool_catalog_cache_context: Option<McpToolCatalogCacheContext>,
     runtime_context: McpRuntimeContext,
     resolved_environment: std::result::Result<Option<Arc<Environment>>, String>,
@@ -544,7 +539,7 @@ pub(crate) struct AsyncManagedClient {
     pub(crate) cached_server_info: Option<McpServerInfo>,
     /// Retained after initialization even if subsequent tool discovery fails.
     pub(crate) server_capabilities: Arc<StdMutex<Option<serde_json::Value>>>,
-    pub(crate) codex_apps_tools_cache_context: Option<ConnectorRuntimeContext<ToolInfo>>,
+    pub(crate) codex_apps_tools_cache_context: Option<()>,
     pub(crate) tool_catalog_cache_context: Option<McpToolCatalogCacheContext>,
     pub(crate) startup_complete: Arc<AtomicBool>,
     pub(crate) startup_warning_emitted: Option<Arc<AtomicBool>>,
@@ -570,7 +565,7 @@ impl AsyncManagedClient {
         cancel_token: CancellationToken,
         tx_event: Option<Sender<Event>>,
         elicitation_requests: ElicitationRequestManager,
-        codex_apps_tools_cache_context: Option<ConnectorRuntimeContext<ToolInfo>>,
+        codex_apps_tools_cache_context: Option<()>,
         tool_catalog_cache_context: Option<McpToolCatalogCacheContext>,
         runtime_context: McpRuntimeContext,
         resolved_environment: std::result::Result<Option<Arc<Environment>>, String>,
@@ -589,9 +584,7 @@ impl AsyncManagedClient {
         let is_codex_apps_mcp_server = server_name == CODEX_APPS_MCP_SERVER_NAME;
         let reconnect_server_key = server_key.clone();
         let reconnect_tx_event = tx_event.clone();
-        let cached_server_info = codex_apps_tools_cache_context
-            .as_ref()
-            .and_then(ConnectorRuntimeContext::cached_server_info);
+        let cached_server_info: Option<McpServerInfo> = None;
         let startup_complete = Arc::new(AtomicBool::new(false));
         let startup_warning_emitted = matches!(
             server.config().transport,
@@ -824,50 +817,28 @@ impl AsyncManagedClient {
     }
 
     pub(crate) fn has_cached_tools(&self) -> bool {
-        self.codex_apps_tools_cache_context
+        self.tool_catalog_cache_context
             .as_ref()
-            .is_some_and(ConnectorRuntimeContext::has_current_tools)
-            || self
-                .tool_catalog_cache_context
-                .as_ref()
-                .is_some_and(McpToolCatalogCacheContext::has_tools)
+            .is_some_and(McpToolCatalogCacheContext::has_tools)
     }
 
-    async fn apps_startup_snapshot(&self) -> Option<Arc<ConnectorRuntimeSnapshot<ToolInfo>>> {
-        let context = self.codex_apps_tools_cache_context.as_ref()?;
-        tokio::select! {
-            biased;
-            snapshot = context.load_snapshot() => snapshot,
-            // A failed startup can still advertise the pending persisted catalog.
-            // Publication by a successful reconnect wakes this reader as well.
-            Ok(_) | Err(StartupOutcomeError::Cancelled) = self.client() => None,
-            _ = self.cancel_token.cancelled() => None,
-        }
+    async fn apps_startup_snapshot(&self) -> Option<()> {
+        None
     }
 
     pub(crate) async fn cached_tools_or(
         &self,
         fallback: Option<Vec<ToolInfo>>,
     ) -> Option<Vec<ToolInfo>> {
-        self.apps_startup_snapshot()
-            .await
-            .map(|snapshot| snapshot.tools().to_vec())
-            .or_else(|| {
-                self.tool_catalog_cache_context
-                    .as_ref()
-                    .and_then(|cache| cache.current_tools_or(fallback))
-            })
+        self.tool_catalog_cache_context
+            .as_ref()
+            .and_then(|cache| cache.current_tools_or(fallback))
     }
 
     async fn cached_catalog(&self) -> Option<(Vec<ToolInfo>, Option<Arc<serde_json::Value>>)> {
-        self.apps_startup_snapshot()
-            .await
-            .map(|snapshot| (snapshot.tools().to_vec(), snapshot.shared_tool_list_meta()))
-            .or_else(|| {
-                self.tool_catalog_cache_context
-                    .as_ref()
-                    .and_then(|cache| cache.current_catalog_or(/*fallback*/ None))
-            })
+        self.tool_catalog_cache_context
+            .as_ref()
+            .and_then(|cache| cache.current_catalog_or(/*fallback*/ None))
     }
 
     pub(crate) async fn listed_catalog(
@@ -1365,23 +1336,6 @@ async fn start_server_task(
             exp.contains_key(crate::MCP_SANDBOX_STATE_CAPABILITY)
                 || exp.contains_key(crate::MCP_SANDBOX_STATE_META_CAPABILITY)
         });
-    let codex_apps_tools_cache_context = codex_apps_tools_cache_context.map(|context| {
-        if server_disables_tool_catalog_cache {
-            context.without_live_scope()
-        } else {
-            // Converted tools can inherit these instructions. Server capabilities and the
-            // negotiated protocol can also differ between otherwise identical connections.
-            let mut scope = serde_json::json!([
-                requested_capabilities,
-                initialize_result.protocol_version,
-                initialize_result.capabilities,
-                initialize_result.instructions,
-                initialize_result.server_info,
-            ]);
-            scope.sort_all_objects();
-            context.with_live_scope(scope.to_string())
-        }
-    });
     let list_start = Instant::now();
     let server_info =
         mcp_server_info_from_implementation(&server_name, initialize_result.server_info);
@@ -1390,28 +1344,16 @@ async fn start_server_task(
     }
     let list = list_tools_for_client_uncached(
         &server_name,
-        codex_apps_tools_cache_context
-            .as_ref()
-            .and_then(ConnectorRuntimeContext::discovery_model),
+        None,
         /*codex_apps_refresh_trigger*/ "initial",
         &client,
         Some(startup_timeout),
         catalog_item_limit,
         initialize_result.instructions.as_deref(),
     );
-    let (client_tools, meta) = match &codex_apps_tools_cache_context {
-        Some(context) => tokio::select! {
-            // If the lock and deadline become ready together, skip the expired request.
-            biased;
-            () = tokio::time::sleep(startup_timeout) => {
-                return Err(anyhow!("tools/list startup timed out after {startup_timeout:?}").into());
-            }
-            result = context.fetch_startup_tools(&server_info, list) => result?,
-        },
-        None => {
-            let (tools, meta) = list.await?;
-            (tools.into(), meta)
-        }
+    let (client_tools, meta): (Arc<[ToolInfo]>, _) = {
+        let (tools, meta) = list.await?;
+        (tools.into(), meta)
     };
     if let (Some(cache_context), Some(mut fetch_ticket)) = (
         tool_catalog_cache_context.as_ref(),
@@ -1440,9 +1382,7 @@ async fn start_server_task(
         tool_catalog: Arc::new(ClientToolCatalog::new(
             client_tools,
             meta,
-            codex_apps_tools_cache_context
-                .as_ref()
-                .and_then(ConnectorRuntimeContext::subscribe),
+            None,
         )),
         tool_timeout: None,
         server_instructions: initialize_result.instructions,
@@ -1565,7 +1505,7 @@ struct StartServerTaskParams {
     startup_timeout: Duration,
     tx_event: Option<Sender<Event>>,
     elicitation_requests: ElicitationRequestManager,
-    codex_apps_tools_cache_context: Option<ConnectorRuntimeContext<ToolInfo>>,
+    codex_apps_tools_cache_context: Option<()>,
     tool_catalog_cache_context: Option<McpToolCatalogCacheContext>,
     tool_catalog_fetch_ticket: Option<McpToolCatalogFetchTicket>,
     client_elicitation_capability: ElicitationCapability,

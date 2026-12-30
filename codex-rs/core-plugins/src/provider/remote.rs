@@ -10,7 +10,6 @@ use crate::remote::InstalledPluginDisplayAssets;
 use codex_app_server_protocol::PluginAvailability;
 use codex_app_server_protocol::PluginInstallPolicy;
 use codex_login::CodexAuth;
-use codex_protocol::auth::AuthMode;
 use futures::future::BoxFuture;
 use std::collections::HashSet;
 
@@ -44,8 +43,8 @@ impl PluginProvider for RemoteMarketplaceProvider {
 }
 
 impl RemoteMarketplaceProvider {
-    pub(crate) fn is_active(query: MarketplaceQuery) -> bool {
-        query.remote_plugin_enabled && query.auth_mode.is_some_and(AuthMode::uses_codex_backend)
+    pub(crate) fn is_active(_query: MarketplaceQuery) -> bool {
+        false
     }
 
     async fn suggestions(

@@ -1,67 +1,91 @@
-use std::collections::HashSet;
-use std::sync::Arc;
-use std::sync::LazyLock;
-use std::sync::Mutex as StdMutex;
-use std::time::Duration;
-use std::time::Instant;
+//! Minimal local connector metadata types retained after removing the cloud connectors crate
+//! and ChatGPT cloud connector directory/runtime synchronization.
 
-pub use codex_connectors::AppBranding;
-pub use codex_connectors::AppInfo;
-pub use codex_connectors::AppMetadata;
-use codex_connectors::AppToolPolicyEvaluator;
-use codex_connectors::ConnectorDirectoryCacheContext;
-use codex_connectors::ConnectorDirectoryCacheKey;
-use codex_connectors::connector_runtime_context_key;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use codex_config::ConfigRequirements;
+use codex_config::types::ApprovalsReviewer;
 use codex_exec_server::EnvironmentManager;
-use codex_tools::DiscoverableConnectorInfo;
+use codex_login::CodexAuth;
+use codex_mcp::ToolInfo;
+use codex_mcp::ToolPluginContext;
 use codex_tools::DiscoverableTool;
-use tokio_util::sync::CancellationToken;
-use tracing::instrument;
-use tracing::warn;
+use serde::Deserialize;
+use serde::Serialize;
 
 use crate::config::Config;
 use crate::mcp::McpManager;
 use crate::plugins::list_tool_suggest_discoverable_plugins;
-use crate::session::INITIAL_SUBMIT_ID;
-use codex_config::ConfigRequirements;
-use codex_config::types::ApprovalsReviewer;
-use codex_config::types::ToolSuggestDiscoverableType;
-use codex_core_plugins::PluginsManager;
-use codex_extension_api::McpServerContributionContext;
-use codex_features::Feature;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_mcp::MCP_TOOL_CODEX_APPS_META_KEY;
-use codex_mcp::McpRuntime;
-use codex_mcp::McpRuntimeContext;
-use codex_mcp::McpRuntimeInput;
-use codex_mcp::McpStartupPolicy;
-use codex_mcp::ToolInfo;
-use codex_mcp::ToolPluginContext;
-use codex_mcp::effective_mcp_servers;
-use codex_mcp::tool_plugin_context;
-use codex_protocol::mcp::ClientMcpExtensions;
 
-const CONNECTORS_READY_TIMEOUT_ON_EMPTY_TOOLS: Duration = Duration::from_secs(30);
-
-#[derive(Clone, PartialEq, Eq)]
-struct AccessibleConnectorsCacheKey {
-    chatgpt_base_url: String,
-    account_id: Option<String>,
-    chatgpt_user_id: Option<String>,
-    is_workspace_account: bool,
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppBranding {
+    pub category: Option<String>,
+    pub developer: Option<String>,
+    pub website: Option<String>,
+    pub privacy_policy: Option<String>,
+    pub terms_of_service: Option<String>,
+    #[serde(default)]
+    pub is_discoverable_app: bool,
 }
 
-#[derive(Clone)]
-struct CachedAccessibleConnectors {
-    key: AccessibleConnectorsCacheKey,
-    expires_at: Instant,
-    connectors: Vec<AppInfo>,
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppReview {
+    pub status: String,
 }
 
-static ACCESSIBLE_CONNECTORS_CACHE: LazyLock<StdMutex<Option<CachedAccessibleConnectors>>> =
-    LazyLock::new(|| StdMutex::new(None));
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppScreenshot {
+    pub url: Option<String>,
+    pub file_id: Option<String>,
+    pub user_prompt: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppMetadata {
+    pub review: Option<AppReview>,
+    pub categories: Option<Vec<String>>,
+    pub sub_categories: Option<Vec<String>>,
+    pub seo_description: Option<String>,
+    pub screenshots: Option<Vec<AppScreenshot>>,
+    pub developer: Option<String>,
+    pub version: Option<String>,
+    pub version_id: Option<String>,
+    pub version_notes: Option<String>,
+    pub first_party_requires_install: Option<bool>,
+    pub show_in_composer_when_unlinked: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    pub id: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub logo_url: Option<String>,
+    pub logo_url_dark: Option<String>,
+    pub icon_assets: Option<HashMap<String, String>>,
+    pub icon_dark_assets: Option<HashMap<String, String>>,
+    pub distribution_channel: Option<String>,
+    pub branding: Option<AppBranding>,
+    pub app_metadata: Option<AppMetadata>,
+    pub labels: Option<HashMap<String, String>>,
+    pub install_url: Option<String>,
+    #[serde(default)]
+    pub is_accessible: bool,
+    #[serde(default = "default_enabled")]
+    pub is_enabled: bool,
+    #[serde(default)]
+    pub plugin_display_names: Vec<String>,
+}
+
+fn default_enabled() -> bool {
+    true
+}
 
 #[derive(Debug, Clone)]
 pub struct AccessibleConnectorsStatus {
@@ -69,31 +93,35 @@ pub struct AccessibleConnectorsStatus {
     pub codex_apps_ready: bool,
 }
 
-#[instrument(level = "trace", skip_all)]
+pub(crate) fn connector_display_label(connector: &AppInfo) -> String {
+    connector.name.clone()
+}
+
+pub(crate) fn connector_mention_slug(connector: &AppInfo) -> String {
+    let name = connector_display_label(connector);
+    let mut normalized = String::with_capacity(name.len());
+    for character in name.chars() {
+        if character.is_ascii_alphanumeric() {
+            normalized.push(character.to_ascii_lowercase());
+        } else {
+            normalized.push('-');
+        }
+    }
+    let normalized = normalized.trim_matches('-');
+    if normalized.is_empty() {
+        "app".to_string()
+    } else {
+        normalized.to_string()
+    }
+}
+
 pub(crate) async fn list_tool_suggest_discoverable_tools_with_auth(
     config: &Config,
-    plugins_manager: &PluginsManager,
+    plugins_manager: &codex_core_plugins::PluginsManager,
     auth: Option<&CodexAuth>,
-    accessible_connectors: &[AppInfo],
+    _accessible_connectors: &[AppInfo],
     loaded_plugin_app_connector_ids: &[String],
 ) -> anyhow::Result<Vec<DiscoverableTool>> {
-    let connector_ids = tool_suggest_connector_ids(config, loaded_plugin_app_connector_ids);
-    let discoverable_connectors =
-        codex_connectors::filter::filter_tool_suggest_discoverable_connectors(
-            cached_directory_connectors_for_tool_suggest_with_auth(config, auth),
-            accessible_connectors,
-            connector_ids,
-        )
-        .await
-        .into_iter()
-        .map(|connector| {
-            DiscoverableTool::from(DiscoverableConnectorInfo {
-                id: connector.id,
-                name: connector.name,
-                description: connector.description,
-                install_url: connector.install_url,
-            })
-        });
     let discoverable_plugins = list_tool_suggest_discoverable_plugins(
         config,
         plugins_manager,
@@ -103,340 +131,41 @@ pub(crate) async fn list_tool_suggest_discoverable_tools_with_auth(
     .await?
     .into_iter()
     .map(DiscoverableTool::from);
-    Ok(discoverable_connectors
-        .chain(discoverable_plugins)
-        .collect())
+    Ok(discoverable_plugins.collect())
 }
 
 pub fn list_cached_accessible_connectors_from_mcp_tools(
-    config: &Config,
-    auth: Option<&CodexAuth>,
+    _config: &Config,
+    _auth: Option<&CodexAuth>,
 ) -> Option<Vec<AppInfo>> {
-    if !config
-        .features
-        .apps_enabled_for_auth(auth.is_some_and(CodexAuth::uses_codex_backend))
-    {
-        return Some(Vec::new());
-    }
-    let cache_key = accessible_connectors_cache_key(config, auth);
-    read_cached_accessible_connectors(&cache_key)
+    Some(Vec::new())
 }
 
 pub(crate) fn refresh_accessible_connectors_cache_from_mcp_tools(
-    config: &Config,
-    auth: Option<&CodexAuth>,
-    mcp_tools: &[ToolInfo],
+    _config: &Config,
+    _auth: Option<&CodexAuth>,
+    _mcp_tools: &[ToolInfo],
 ) {
-    if !config.features.enabled(Feature::Apps) {
-        return;
-    }
-
-    let cache_key = accessible_connectors_cache_key(config, auth);
-    let accessible_connectors = accessible_connectors_for_app_list_from_mcp_tools(mcp_tools);
-    write_cached_accessible_connectors(cache_key, &accessible_connectors);
 }
 
 pub async fn list_accessible_connectors_from_mcp_tools_with_mcp_manager(
-    config: &Config,
-    force_refetch: bool,
-    environment_manager: Arc<EnvironmentManager>,
-    mcp_manager: Arc<McpManager>,
+    _config: &Config,
+    _force_refetch: bool,
+    _environment_manager: Arc<EnvironmentManager>,
+    _mcp_manager: Arc<McpManager>,
 ) -> anyhow::Result<AccessibleConnectorsStatus> {
-    let auth_manager = mcp_manager.auth_manager();
-    let auth = auth_manager.auth().await;
-    if !config
-        .features
-        .apps_enabled_for_auth(auth.as_ref().is_some_and(CodexAuth::uses_codex_backend))
-    {
-        return Ok(AccessibleConnectorsStatus {
-            connectors: Vec::new(),
-            codex_apps_ready: true,
-        });
-    }
-    let cache_key = accessible_connectors_cache_key(config, auth.as_ref());
-    let mcp_config = mcp_manager
-        .runtime_config(McpServerContributionContext::global(config))
-        .await;
-    let tool_plugin_context = tool_plugin_context(&mcp_config);
-    if !force_refetch && let Some(cached_connectors) = read_cached_accessible_connectors(&cache_key)
-    {
-        let cached_connectors = with_app_plugin_sources(cached_connectors, &tool_plugin_context);
-        return Ok(AccessibleConnectorsStatus {
-            connectors: cached_connectors,
-            codex_apps_ready: true,
-        });
-    }
-
-    let mut mcp_servers = effective_mcp_servers(&mcp_config, auth.as_ref());
-    let codex_apps_server = codex_mcp::McpServerKey::unscoped(CODEX_APPS_MCP_SERVER_NAME);
-    mcp_servers.retain(|key, _| key == &codex_apps_server);
-    let mcp_config = Arc::new(mcp_config.for_threadless_operations(&mcp_servers));
-    if mcp_servers.is_empty() {
-        return Ok(AccessibleConnectorsStatus {
-            connectors: Vec::new(),
-            codex_apps_ready: true,
-        });
-    }
-
-    let runtime_context =
-        McpRuntimeContext::new(Arc::clone(&environment_manager), config.cwd.to_path_buf());
-
-    let cancel_token = CancellationToken::new();
-    let codex_apps_auth_manager =
-        codex_mcp::host_owned_codex_apps_enabled(&mcp_config, auth.as_ref())
-            .then(|| Arc::clone(&auth_manager));
-    let mcp_runtime = McpRuntime::new(McpRuntimeInput {
-        network_policy_metadata: None,
-        runtime_auth: mcp_manager.runtime_auth_for_config(config),
-        startup_policy: McpStartupPolicy::Eager,
-        config: Arc::clone(&mcp_config),
-        plugins_available: false,
-        ready_selected_capability_roots: Vec::new(),
-        mcp_servers: mcp_servers.clone(),
-        submit_id: INITIAL_SUBMIT_ID.to_owned(),
-        tx_event: None,
-        startup_cancellation_token: cancel_token.clone(),
-        // Connector discovery is threadless. Use an actually configured env if
-        // one exists, but do not reintroduce the old hidden-local fallback.
-        runtime_context,
-        codex_apps_tools_cache: mcp_manager.codex_apps_tools_cache(),
-        tool_catalog_cache: mcp_manager.tool_catalog_cache(),
-        codex_apps_tools_cache_key: connector_runtime_context_key(auth.as_ref()),
-        client_mcp_extensions: ClientMcpExtensions::default(),
-        auth: auth.clone(),
-        auth_manager: codex_apps_auth_manager,
-        elicitation_reviewer: None,
-        elicitation_lifecycle: None,
-    })
-    .await;
-
-    let refreshed_tools = if force_refetch {
-        match mcp_runtime
-            .latest_hard_refresh_codex_apps_tools_cache()
-            .await
-        {
-            Ok(tools) => Some(tools),
-            Err(err) => {
-                warn!(
-                    "failed to force-refresh tools for MCP server '{CODEX_APPS_MCP_SERVER_NAME}', using cached/startup tools: {err:#}"
-                );
-                None
-            }
-        }
-    } else {
-        None
-    };
-    let refreshed_tools_succeeded = refreshed_tools.is_some();
-
-    let mut tools = if let Some(tools) = refreshed_tools {
-        tools
-    } else {
-        mcp_runtime.latest_list_all_tools().await
-    };
-    let mut should_reload_tools = false;
-    let codex_apps_ready = if refreshed_tools_succeeded {
-        true
-    } else if let Some(cfg) = mcp_servers.get(&codex_apps_server) {
-        let immediate_ready = mcp_runtime
-            .latest_wait_for_server_ready(CODEX_APPS_MCP_SERVER_NAME, Duration::ZERO)
-            .await;
-        if immediate_ready {
-            true
-        } else if tools.is_empty() {
-            let timeout = cfg
-                .config()
-                .startup_timeout_sec
-                .unwrap_or(CONNECTORS_READY_TIMEOUT_ON_EMPTY_TOOLS);
-            let ready = mcp_runtime
-                .latest_wait_for_server_ready(CODEX_APPS_MCP_SERVER_NAME, timeout)
-                .await;
-            should_reload_tools = ready;
-            ready
-        } else {
-            false
-        }
-    } else {
-        false
-    };
-    if should_reload_tools {
-        tools = mcp_runtime.latest_list_all_tools().await;
-    }
-    if codex_apps_ready {
-        cancel_token.cancel();
-    }
-
-    let accessible_connectors = accessible_connectors_for_app_list_from_mcp_tools(&tools);
-    if codex_apps_ready || !accessible_connectors.is_empty() {
-        write_cached_accessible_connectors(cache_key, &accessible_connectors);
-    }
-    let accessible_connectors =
-        with_app_plugin_sources(accessible_connectors, &tool_plugin_context);
-    mcp_runtime.shutdown().await;
     Ok(AccessibleConnectorsStatus {
-        connectors: accessible_connectors,
-        codex_apps_ready,
+        connectors: Vec::new(),
+        codex_apps_ready: true,
     })
 }
 
-fn accessible_connectors_cache_key(
-    config: &Config,
-    auth: Option<&CodexAuth>,
-) -> AccessibleConnectorsCacheKey {
-    let account_id = auth.and_then(CodexAuth::get_account_id);
-    let chatgpt_user_id = auth.and_then(CodexAuth::get_chatgpt_user_id);
-    let is_workspace_account = auth.is_some_and(CodexAuth::is_workspace_account);
-    AccessibleConnectorsCacheKey {
-        chatgpt_base_url: config.chatgpt_base_url.clone(),
-        account_id,
-        chatgpt_user_id,
-        is_workspace_account,
-    }
+pub(crate) fn accessible_connectors_from_mcp_tools(_mcp_tools: &[ToolInfo]) -> Vec<AppInfo> {
+    Vec::new()
 }
 
-fn read_cached_accessible_connectors(
-    cache_key: &AccessibleConnectorsCacheKey,
-) -> Option<Vec<AppInfo>> {
-    let mut cache_guard = ACCESSIBLE_CONNECTORS_CACHE
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let now = Instant::now();
-
-    if let Some(cached) = cache_guard.as_ref() {
-        if now < cached.expires_at && cached.key == *cache_key {
-            return Some(cached.connectors.clone());
-        }
-        if now >= cached.expires_at {
-            *cache_guard = None;
-        }
-    }
-
+pub(crate) fn accessible_connector_id(_tool: &ToolInfo) -> Option<&str> {
     None
-}
-
-fn write_cached_accessible_connectors(
-    cache_key: AccessibleConnectorsCacheKey,
-    connectors: &[AppInfo],
-) {
-    let mut cache_guard = ACCESSIBLE_CONNECTORS_CACHE
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    *cache_guard = Some(CachedAccessibleConnectors {
-        key: cache_key,
-        expires_at: Instant::now() + codex_connectors::CONNECTORS_CACHE_TTL,
-        connectors: connectors.to_vec(),
-    });
-}
-
-fn tool_suggest_connector_ids(
-    config: &Config,
-    loaded_plugin_app_connector_ids: &[String],
-) -> HashSet<String> {
-    let mut connector_ids = loaded_plugin_app_connector_ids
-        .iter()
-        .cloned()
-        .collect::<HashSet<_>>();
-    connector_ids.extend(
-        config
-            .tool_suggest
-            .discoverables
-            .iter()
-            .filter(|discoverable| discoverable.kind == ToolSuggestDiscoverableType::Connector)
-            .map(|discoverable| discoverable.id.clone()),
-    );
-    let disabled_connector_ids = config
-        .tool_suggest
-        .disabled_tools
-        .iter()
-        .filter(|disabled_tool| disabled_tool.kind == ToolSuggestDiscoverableType::Connector)
-        .map(|disabled_tool| disabled_tool.id.as_str())
-        .collect::<HashSet<_>>();
-    connector_ids.retain(|connector_id| !disabled_connector_ids.contains(connector_id.as_str()));
-    connector_ids
-}
-
-#[instrument(level = "trace", skip_all)]
-async fn cached_directory_connectors_for_tool_suggest_with_auth(
-    config: &Config,
-    auth: Option<&CodexAuth>,
-) -> Arc<[AppInfo]> {
-    if !config.features.enabled(Feature::Apps) {
-        return Arc::default();
-    }
-
-    let loaded_auth;
-    let auth = if let Some(auth) = auth {
-        Some(auth)
-    } else {
-        let Ok(auth_manager) =
-            AuthManager::shared_from_config(config, /*enable_codex_api_key_env*/ false).await
-        else {
-            return Arc::default();
-        };
-        loaded_auth = auth_manager.auth().await;
-        loaded_auth.as_ref()
-    };
-    let Some(auth) = auth.filter(|auth| auth.uses_codex_backend()) else {
-        return Arc::default();
-    };
-
-    let account_id = match auth.get_account_id() {
-        Some(account_id) if !account_id.is_empty() => account_id,
-        _ => return Arc::default(),
-    };
-    let is_workspace_account = auth.is_workspace_account();
-    let cache_context = ConnectorDirectoryCacheContext::new(
-        config.codex_home.to_path_buf(),
-        ConnectorDirectoryCacheKey::new(
-            config.chatgpt_base_url.clone(),
-            Some(account_id),
-            auth.get_chatgpt_user_id(),
-            is_workspace_account,
-        ),
-    );
-
-    codex_connectors::cached_directory_connectors(&cache_context).unwrap_or_default()
-}
-
-pub(crate) fn accessible_connectors_from_mcp_tools(mcp_tools: &[ToolInfo]) -> Vec<AppInfo> {
-    collect_accessible_connectors_from_mcp_tools(mcp_tools.iter())
-}
-
-pub(crate) fn accessible_connector_id(tool: &ToolInfo) -> Option<&str> {
-    if tool.server_name() != CODEX_APPS_MCP_SERVER_NAME {
-        return None;
-    }
-    tool.connector_id.as_deref()
-}
-
-fn collect_accessible_connectors_from_mcp_tools<'a>(
-    mcp_tools: impl Iterator<Item = &'a ToolInfo>,
-) -> Vec<AppInfo> {
-    // ToolInfo already carries plugin provenance, so app-level plugin sources
-    // can be derived here instead of requiring a separate enrichment pass.
-    let tools = mcp_tools.filter_map(|tool| {
-        let connector_id = accessible_connector_id(tool)?;
-        Some(codex_connectors::accessible::AccessibleConnectorTool {
-            connector_id: connector_id.to_string(),
-            connector_name: tool.connector_name.clone(),
-            connector_description: tool.namespace_description.clone(),
-            plugin_display_names: tool.plugin_display_names.clone(),
-        })
-    });
-    codex_connectors::accessible::collect_accessible_connectors(tools)
-}
-
-fn accessible_connectors_for_app_list_from_mcp_tools(mcp_tools: &[ToolInfo]) -> Vec<AppInfo> {
-    let non_synthetic_tools = mcp_tools.iter().filter(|tool| {
-        tool.tool
-            .meta
-            .as_deref()
-            .and_then(|meta| meta.get(MCP_TOOL_CODEX_APPS_META_KEY))
-            .and_then(serde_json::Value::as_object)
-            .and_then(|meta| meta.get("synthetic_link"))
-            .and_then(serde_json::Value::as_bool)
-            != Some(true)
-    });
-    collect_accessible_connectors_from_mcp_tools(non_synthetic_tools)
 }
 
 pub fn with_app_plugin_sources(
@@ -453,25 +182,16 @@ pub fn with_app_plugin_sources(
 
 #[expect(clippy::too_many_arguments)]
 pub(crate) fn mcp_approvals_reviewer_from_layers(
-    config_layer_stack: &codex_config::ConfigLayerStack,
+    _config_layer_stack: &codex_config::ConfigLayerStack,
     requirements: &ConfigRequirements,
     default_reviewer: ApprovalsReviewer,
     model: Option<&str>,
-    server_name: &str,
-    connector_id: Option<&str>,
-    link_id: Option<&str>,
-    tool: Option<(&str, Option<&str>)>,
+    _server_name: &str,
+    _connector_id: Option<&str>,
+    _link_id: Option<&str>,
+    _tool: Option<(&str, Option<&str>)>,
 ) -> ApprovalsReviewer {
-    resolve_mcp_approvals_reviewer(requirements, default_reviewer, model, || {
-        if server_name != CODEX_APPS_MCP_SERVER_NAME {
-            return None;
-        }
-        AppToolPolicyEvaluator::new(config_layer_stack).configured_reviewer(
-            connector_id,
-            link_id,
-            tool,
-        )
-    })
+    resolve_mcp_approvals_reviewer(requirements, default_reviewer, model, || None)
 }
 
 pub(crate) fn resolve_mcp_approvals_reviewer(
@@ -500,7 +220,3 @@ pub(crate) fn resolve_mcp_approvals_reviewer(
         requirements.approvals_reviewer.value()
     }
 }
-
-#[cfg(test)]
-#[path = "connectors_tests.rs"]
-mod tests;
