@@ -211,7 +211,7 @@ pub(super) async fn run_main_inner(
     }
     let embedded_network_policy =
         codex_app_server_client::EmbeddedNetworkPolicy::load(&launch_loader_overrides).await;
-    let workload_identity_selected = is_workload_identity_selected();
+    let workload_identity_selected = false;
 
     let override_usage = std::mem::take(&mut cli.shared.override_usage);
     let exclusion = |overrides: &[_]| {

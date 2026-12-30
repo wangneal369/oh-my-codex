@@ -45,7 +45,6 @@
 use crate::line_truncation::span_width;
 use crate::markdown_copy::MarkdownImage;
 use crate::markdown_text_merge::DecodedTextMerge;
-use crate::render::highlight::current_syntax_theme;
 use crate::render::highlight::foreground_color_for_scopes;
 use crate::render::highlight::foreground_style_for_scopes;
 use crate::render::highlight::highlight_code_to_lines;
@@ -94,7 +93,6 @@ pub(crate) use local_links::trim_trailing_local_path_separator;
 mod math;
 mod question_preview;
 pub(crate) use question_preview::question_preview;
-mod mermaid;
 pub(crate) mod preferences;
 mod source_tables;
 mod streaming;
@@ -1470,27 +1468,10 @@ impl<'a, 'policy> Writer<'a, 'policy> {
                 // event. Ordinary fenced code text starts after the opening fence.
                 let literal_markdown_fence = self.code_block_content.start == range.start
                     && crate::table_detect::is_markdown_fence_info(&lang, /*marker_len*/ 0);
-                let diagram = if preferences::current().mermaid
-                    && lang == "mermaid"
-                    && mermaid::has_closing_fence(self.input, range, self.code_block_content.end)
-                {
-                    let indent =
-                        Self::spans_display_width(&self.prefix_spans(self.pending_marker_line));
-                    Some(mermaid::render(
-                        &code,
-                        self.wrap_width.map(|width| width.saturating_sub(indent)),
-                        &current_syntax_theme(),
-                    ))
-                } else {
-                    None
-                };
-                let code_language: Option<std::sync::Arc<str>> = diagram
-                    .is_none()
-                    .then(|| lang.split('`').next().unwrap_or_default().into());
-                let (highlighted, source_start) = match diagram {
-                    Some(preview) => (preview.lines, preview.source_start),
-                    None => (highlight_code_to_lines(&code, &lang), Some(0)),
-                };
+                let code_language: Option<std::sync::Arc<str>> =
+                    Some(lang.split('`').next().unwrap_or_default().into());
+                let (highlighted, source_start) =
+                    (highlight_code_to_lines(&code, &lang), Some(0));
                 let source = if literal_markdown_fence
                     && let Some(crate::markdown::CopyTarget::Code { content, .. }) =
                         crate::markdown::extract_copy_targets(&code)

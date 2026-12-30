@@ -31,11 +31,10 @@ impl ModelRequestShare {
     ) -> Option<Self> {
         let manager = &feedback.auth_manager;
         let auth = report_auth?;
-        if manager.is_workload_identity_selected()
-            || !matches!(
-                auth,
-                CodexAuth::Chatgpt(_) | CodexAuth::ChatgptAuthTokens(_)
-            )
+        if !matches!(
+            auth,
+            CodexAuth::Chatgpt(_) | CodexAuth::ChatgptAuthTokens(_)
+        )
             || auth.get_chatgpt_user_id().as_ref() != Some(&account.user_id)
             || auth.get_account_id().as_ref() != Some(&account.chatgpt_account_id)
         {

@@ -47,7 +47,6 @@ use codex_agent_identity::ChatGptEnvironment;
 use codex_protocol::auth::AuthMode;
 use codex_protocol::config_types::ForcedLoginMethod;
 use codex_protocol::config_types::ModelProviderAuthInfo;
-use codex_workload_identity::ApiTokenMetadata;
 
 use super::access_token::CodexAccessToken;
 use super::access_token::classify_codex_access_token;
@@ -66,8 +65,6 @@ use super::change_state::same_login;
 use super::change_state::same_owner;
 use super::external_bearer::BearerTokenRefresher;
 use super::revoke::revoke_auth_tokens;
-use super::workload_identity::WorkloadIdentityExternalAuth;
-use super::workload_identity::WorkloadIdentitySessionError;
 use crate::auth::AuthHeaders;
 pub use crate::auth::agent_identity::AgentIdentityAuth;
 pub use crate::auth::agent_identity::AgentIdentityAuthError;
@@ -208,7 +205,6 @@ impl PartialEq for CodexAuth {
 #[derive(Clone)]
 pub struct ApiKeyAuth {
     pub(super) api_key: String,
-    pub(super) workload_identity: Option<ApiTokenMetadata>,
 }
 
 impl Debug for ApiKeyAuth {
@@ -217,19 +213,6 @@ impl Debug for ApiKeyAuth {
             .field("api_key", &"[redacted]")
             .finish_non_exhaustive()
     }
-}
-
-/// Account metadata from the selected workload identity exchange.
-pub enum WorkloadIdentityAccount {
-    Chatgpt {
-        principal_id: String,
-        workspace_id: String,
-        email: Option<String>,
-    },
-    Api {
-        service_account_id: String,
-        project_id: String,
-    },
 }
 
 #[derive(Debug, Clone)]
@@ -284,15 +267,7 @@ pub struct AuthManagerInitializationError(AuthManagerInitializationErrorSource);
 #[derive(Debug, Error)]
 enum AuthManagerInitializationErrorSource {
     #[error(transparent)]
-    WorkloadIdentityConfiguration(WorkloadIdentitySessionError),
-    #[error(transparent)]
     InitialAuth(RefreshTokenError),
-}
-
-impl From<WorkloadIdentitySessionError> for AuthManagerInitializationError {
-    fn from(error: WorkloadIdentitySessionError) -> Self {
-        Self(AuthManagerInitializationErrorSource::WorkloadIdentityConfiguration(error))
-    }
 }
 
 impl From<RefreshTokenError> for AuthManagerInitializationError {
@@ -347,13 +322,6 @@ impl ExternalAuth for FixedApiKeyAuth {
 }
 
 pub type ExternalAuthFuture<'a, T> = Pin<Box<dyn Future<Output = std::io::Result<T>> + Send + 'a>>;
-
-fn permanent_external_auth_error(message: impl Into<String>) -> RefreshTokenError {
-    RefreshTokenError::Permanent(RefreshTokenFailedError::new(
-        RefreshTokenFailedReason::Other,
-        message,
-    ))
-}
 
 impl RefreshTokenError {
     pub fn failed_reason(&self) -> Option<RefreshTokenFailedReason> {
@@ -665,14 +633,6 @@ impl CodexAuth {
         }
     }
 
-    pub(super) fn api_workload_identity(&self) -> Option<&ApiTokenMetadata> {
-        if let Self::ApiKey(auth) = self {
-            auth.workload_identity.as_ref()
-        } else {
-            None
-        }
-    }
-
     /// Returns `Err` if token-backed ChatGPT auth is unavailable.
     pub fn get_token_data(&self) -> Result<TokenData, std::io::Error> {
         let auth_dot_json: Option<AuthDotJson> = self.get_current_auth_json();
@@ -967,7 +927,6 @@ impl CodexAuth {
     pub fn from_api_key(api_key: &str) -> Self {
         Self::ApiKey(ApiKeyAuth {
             api_key: api_key.to_owned(),
-            workload_identity: None,
         })
     }
 }
@@ -2397,7 +2356,6 @@ pub struct AuthManager {
     agent_identity_lock: Semaphore,
     agent_identity_bootstrap_cooldown: Mutex<AgentIdentityBootstrapCooldown>,
     external_auth: RwLock<Option<Arc<dyn ExternalAuth>>>,
-    workload_identity_selected: bool,
     auth_route_config: AuthRouteConfig,
     // Provider credentials follow the primary account's policy without owning its lifecycle.
     owns_network_policy: bool,
@@ -2468,10 +2426,6 @@ impl Debug for AuthManager {
             .field("chatgpt_base_url", &self.chatgpt_base_url)
             .field("auth_route_config", &self.auth_route_config)
             .field("has_external_auth", &self.has_external_auth())
-            .field(
-                "workload_identity_selected",
-                &self.workload_identity_selected,
-            )
             .finish_non_exhaustive()
     }
 }
@@ -2575,7 +2529,6 @@ impl AuthManager {
             agent_identity_lock: Semaphore::new(/*permits*/ 1),
             agent_identity_bootstrap_cooldown: Mutex::default(),
             external_auth: RwLock::new(None),
-            workload_identity_selected: false,
             auth_route_config,
             owns_network_policy: true,
             allowed_auth_modes: RwLock::new(allowed_auth_modes),
@@ -2656,7 +2609,6 @@ impl AuthManager {
             agent_identity_lock: Semaphore::new(/*permits*/ 1),
             agent_identity_bootstrap_cooldown: Mutex::default(),
             external_auth: RwLock::new(external_auth),
-            workload_identity_selected: false,
             allowed_auth_modes: RwLock::new(None),
             auth_route_config: runtime.auth_route_config,
             owns_network_policy,
@@ -2686,7 +2638,6 @@ impl AuthManager {
             agent_identity_lock: Semaphore::new(/*permits*/ 1),
             agent_identity_bootstrap_cooldown: Mutex::default(),
             external_auth: RwLock::new(None),
-            workload_identity_selected: false,
             allowed_auth_modes: RwLock::new(None),
             auth_route_config: crate::test_support::transport_default_auth_route_config(),
             owns_network_policy: true,
@@ -2724,7 +2675,6 @@ impl AuthManager {
             agent_identity_lock: Semaphore::new(/*permits*/ 1),
             agent_identity_bootstrap_cooldown: Mutex::default(),
             external_auth: RwLock::new(None),
-            workload_identity_selected: false,
             allowed_auth_modes: RwLock::new(None),
             auth_route_config: crate::test_support::transport_default_auth_route_config(),
             owns_network_policy: true,
@@ -2761,7 +2711,6 @@ impl AuthManager {
             agent_identity_lock: Semaphore::new(/*permits*/ 1),
             agent_identity_bootstrap_cooldown: Mutex::default(),
             external_auth: RwLock::new(Some(Arc::new(BearerTokenRefresher::new(config, env)))),
-            workload_identity_selected: false,
             allowed_auth_modes: RwLock::new(None),
             owns_network_policy: false,
             // External bearer auth refreshes by running the provider's command and never makes
@@ -3171,10 +3120,7 @@ impl AuthManager {
         match (a, b) {
             (None, None) => true,
             (Some(a), Some(b)) => match (a.api_auth_mode(), b.api_auth_mode()) {
-                (AuthMode::ApiKey, AuthMode::ApiKey) => {
-                    a.api_key() == b.api_key()
-                        && a.api_workload_identity() == b.api_workload_identity()
-                }
+                (AuthMode::ApiKey, AuthMode::ApiKey) => a.api_key() == b.api_key(),
                 (AuthMode::Chatgpt, AuthMode::Chatgpt) => {
                     a.get_current_auth_json() == b.get_current_auth_json()
                 }
@@ -3409,25 +3355,7 @@ impl AuthManager {
         &self,
         external_auth: Arc<dyn ExternalAuth>,
     ) -> Result<(), RefreshTokenError> {
-        if self.workload_identity_selected {
-            return Err(permanent_external_auth_error(
-                "workload identity auth cannot be replaced at runtime",
-            ));
-        }
         self.install_external_auth(external_auth).await
-    }
-
-    async fn with_initial_external_auth(
-        mut self,
-        external_auth: Arc<dyn ExternalAuth>,
-    ) -> Result<Self, RefreshTokenError> {
-        // Hydrate startup credentials before this manager is shared. Initial WIF
-        // selection must not revoke policy composed for those credentials.
-        let owns_network_policy = self.owns_network_policy;
-        self.owns_network_policy = false;
-        self.install_external_auth(external_auth).await?;
-        self.owns_network_policy = owns_network_policy;
-        Ok(self)
     }
 
     async fn install_external_auth(
@@ -3447,9 +3375,6 @@ impl AuthManager {
     }
 
     pub fn clear_external_auth(&self) {
-        if self.workload_identity_selected {
-            return;
-        }
         if let Ok(mut external_auth) = self.external_auth.write()
             && external_auth.take().is_some()
         {
@@ -3501,31 +3426,6 @@ impl AuthManager {
 
     pub fn has_external_auth(&self) -> bool {
         self.external_auth_provider().is_some()
-    }
-
-    pub fn is_workload_identity_selected(&self) -> bool {
-        self.workload_identity_selected
-    }
-
-    /// Returns cached workload identity account details without refreshing credentials.
-    pub fn workload_identity_account(&self) -> Option<WorkloadIdentityAccount> {
-        if !self.is_workload_identity_selected() {
-            return None;
-        }
-
-        let auth = self.auth_cached()?;
-        if let Some(metadata) = auth.api_workload_identity() {
-            return Some(WorkloadIdentityAccount::Api {
-                service_account_id: metadata.user_id.clone(),
-                project_id: metadata.api_project_id.clone(),
-            });
-        }
-
-        Some(WorkloadIdentityAccount::Chatgpt {
-            principal_id: auth.get_chatgpt_user_id()?,
-            workspace_id: auth.get_account_id()?,
-            email: auth.get_account_email(),
-        })
     }
 
     pub fn is_external_chatgpt_auth_active(&self) -> bool {
@@ -3641,18 +3541,11 @@ impl AuthManager {
         allowed_auth_modes: Option<Vec<AuthMode>>,
         network_policy_ownership: NetworkPolicyOwnership,
     ) -> Result<Arc<Self>, AuthManagerInitializationError> {
-        let external_auth = WorkloadIdentityExternalAuth::from_process_config(&auth_config)?;
         let mut manager =
             Self::new_from_auth_config(auth_config, enable_codex_api_key_env, allowed_auth_modes)
                 .await;
         manager.owns_network_policy =
             matches!(network_policy_ownership, NetworkPolicyOwnership::Primary);
-        manager.workload_identity_selected = external_auth.is_some();
-        if let Some(external_auth) = external_auth {
-            manager = manager
-                .with_initial_external_auth(Arc::new(external_auth))
-                .await?;
-        }
         Ok(Arc::new(manager))
     }
 
@@ -3883,12 +3776,6 @@ impl AuthManager {
     }
 
     fn ensure_logout_allowed(&self) -> std::io::Result<()> {
-        if self.workload_identity_selected {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::PermissionDenied,
-                "workload identity auth is managed by the host and cannot be logged out",
-            ));
-        }
         Ok(())
     }
 

@@ -122,7 +122,6 @@ mod dynamic_tools;
 mod effective_plugin_change;
 mod error_code;
 mod extensions;
-mod external_agent_migration;
 mod external_auth;
 mod filters;
 mod fs_watch;
@@ -157,8 +156,6 @@ mod transport;
 mod turn_admission;
 mod turn_cost_worker;
 mod turn_metadata;
-mod user_verification;
-mod user_verification_response;
 mod voice_backend;
 pub use voice_backend::cli_voice_gateway;
 
@@ -1068,9 +1065,6 @@ pub async fn run_main_with_transport_options(
             config_warnings,
             startup_warnings_tx,
             session_source,
-            user_verification: Arc::new(crate::user_verification::Service::new(Arc::clone(
-                &auth_manager,
-            ))),
             auth_manager,
             runtime_auth_slot,
             installation_id,

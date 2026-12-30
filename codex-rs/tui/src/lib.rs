@@ -66,7 +66,6 @@ use codex_login::AuthConfig;
 use codex_login::default_client::originator;
 use codex_login::default_client::set_default_client_residency_requirement;
 use codex_login::enforce_login_restrictions;
-use codex_login::is_workload_identity_selected;
 use codex_protocol::ThreadId;
 use codex_protocol::auth::AuthMode;
 use codex_protocol::config_types::AltScreenMode;
@@ -1285,7 +1284,7 @@ async fn run_ratatui_app(
         .http_client_factory()
         .network_policy()
         .clone();
-    let workload_identity_selected = is_workload_identity_selected();
+    let workload_identity_selected = false;
 
     tooltips::announcement::prewarm(initial_config.http_client_factory());
 

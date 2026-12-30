@@ -890,12 +890,7 @@ async fn update_cli_and_daemon(
     use anyhow::Context;
 
     // A replacement server would inherit this invocation's executor and credentials.
-    let pending = if codex_login::is_workload_identity_selected() {
-        eprintln!(
-            "Skipping the background server update because this shell uses workload identity."
-        );
-        Ok(None)
-    } else if codex_login::read_codex_access_token_from_env().is_some() {
+    let pending = if codex_login::read_codex_access_token_from_env().is_some() {
         eprintln!("Skipping the background server update because CODEX_ACCESS_TOKEN is set.");
         Ok(None)
     } else if std::env::var_os(codex_exec_server::CODEX_EXEC_SERVER_URL_ENV_VAR).is_some() {
