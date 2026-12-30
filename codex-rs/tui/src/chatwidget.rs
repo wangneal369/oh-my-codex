@@ -117,7 +117,7 @@ use codex_config::Constrained;
 use codex_config::ConstraintResult;
 use codex_config::types::ApprovalsReviewer;
 use codex_config::types::Notifications;
-use codex_connectors::AppInfo;
+use codex_app_server_protocol::AppInfo;
 use codex_features::Feature;
 use codex_git_utils::current_branch_name;
 use codex_git_utils::get_git_repo_root;

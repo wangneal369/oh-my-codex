@@ -29,8 +29,6 @@ pub(crate) use tool_catalog::BindingCatalogRevision;
 pub use tool_catalog::tool_is_model_visible;
 
 use codex_config::McpServerAuth;
-use codex_connectors::AppsMcpConfig;
-use codex_connectors::ConnectorRuntimeIdentity;
 use std::cell::LazyCell;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -467,7 +465,7 @@ impl McpConnectionSet {
             tx_event,
             startup_cancellation_token,
             runtime_context,
-            codex_apps_tools_cache,
+            codex_apps_tools_cache: _,
             tool_catalog_cache,
             codex_apps_tools_cache_key,
             client_mcp_extensions,
@@ -673,59 +671,7 @@ impl McpConnectionSet {
                                 != codex_http_client::OpenAiDestination::Other)
             });
             let runtime_auth_mode = openai_runtime.map(|(_, mode)| *mode);
-            let apps_cache_context = || {
-                if !eligible_for_apps_cache || !codex_apps_tools_cache.is_enabled() {
-                    return None;
-                }
-                // Only equivalent discovery inputs may share executable Apps tools.
-                // Host providers get the server config separately and choose which
-                // headers to include in the cache key. Including a per-connection
-                // token here would prevent cache hits across threads.
-                let mut transport = codex_apps_tools_cache
-                    .shares_account_snapshot()
-                    .then(|| configured_config.transport.clone());
-                if let Some(McpServerTransportConfig::StreamableHttp {
-                    http_headers: Some(headers),
-                    ..
-                }) = &mut transport
-                {
-                    // mcp_server_config_for_url in codex-rs/codex-mcp/src/mcp/mod.rs
-                    // adds thread attribution that threadless discovery does not carry.
-                    headers.retain(|name, _| !name.eq_ignore_ascii_case("originator"));
-                }
-                let mut scope = serde_json::json!([
-                    transport,
-                    &configured_config.auth,
-                    runtime_auth_mode,
-                    protocol_mode.preferred_protocol_version().as_str(),
-                    catalog_item_limit,
-                    &client_elicitation_capability,
-                    client_mcp_extensions
-                        .iter()
-                        .collect::<std::collections::BTreeMap<_, _>>(),
-                ]);
-                scope.sort_all_objects();
-                let context = codex_apps_tools_cache.context(
-                    ConnectorRuntimeIdentity {
-                        codex_home: codex_home.clone(),
-                        key: codex_apps_tools_cache_key.clone(),
-                    },
-                    Some(AppsMcpConfig {
-                        server: configured_config.clone(),
-                        client_scope: scope.to_string(),
-                    }),
-                )?;
-                if let Some(model) = runtime_context.apps_discovery_model.as_deref()
-                    && codex_apps_tools_cache.shares_account_snapshot()
-                    && crate::mcp::is_trusted_chatgpt_mcp_server(
-                        &configured_config.transport,
-                        &config.client.chatgpt_base_url,
-                    )
-                {
-                    return Some(context.with_discovery_model(model));
-                }
-                Some(context)
-            };
+            let apps_cache_context = || -> Option<()> { None };
             // The reserved Codex Apps registration follows the shared
             // AuthManager across refreshes. In the hosted-plugin path, this
             // is the ChatGPT /ps/mcp connection. User-configured MCP

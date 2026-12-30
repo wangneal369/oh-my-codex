@@ -78,7 +78,7 @@ use codex_analytics::TurnCodexErrorFact;
 use codex_async_utils::OrCancelExt;
 use codex_attachment_store::AttachmentStore;
 use codex_attachment_store::InlineAttachmentStore;
-use codex_connectors::connector_runtime_context_key;
+use codex_mcp::codex_apps_tools_cache_key as connector_runtime_context_key;
 use codex_context_fragments::RenderedFragment;
 use codex_environment_id::EnvironmentNames;
 use codex_exec_server::EnvironmentManager;

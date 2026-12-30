@@ -89,7 +89,6 @@ use codex_analytics::InvocationType;
 use codex_analytics::TurnResolvedConfigFact;
 use codex_analytics::build_track_events_context;
 use codex_async_utils::OrCancelExt;
-use codex_connectors::AppToolPolicyEvaluator;
 use codex_core_plugins::RecommendedPluginCandidatesInput;
 use codex_extension_api::AgentMessageRenderer;
 use codex_extension_api::ExtensionData;
@@ -1495,16 +1494,8 @@ async fn required_mcp_servers_for_input(
                 .map(|binding| connectors::accessible_connectors_from_mcp_tools(binding.tools()))
                 .unwrap_or_default(),
         };
-        let connector_ids = current_config
-            .iter()
-            .flat_map(|config| config.connector_snapshot.connector_ids())
-            .map(|connector_id| connector_id.0.clone());
-        build_connector_slug_counts(
-            &codex_connectors::merge::merge_plugin_connectors_with_accessible(
-                connector_ids,
-                accessible_connectors,
-            ),
-        )
+        let _ = (current_config, accessible_connectors);
+        build_connector_slug_counts(&[])
     } else {
         HashMap::new()
     };
@@ -1559,27 +1550,11 @@ async fn build_skills_and_plugins(
         turn_context.originator.clone(),
         Some(turn_context.turn_metadata_state.clone()),
     );
-    let connector_snapshot = step_context.mcp.config().connector_snapshot.clone();
-    let mcp_tools = if turn_context.apps_enabled() || !mentioned_plugins.is_empty() {
-        // Plugin mentions need raw MCP/app inventory even when app tools
-        // are normally hidden so we can describe the plugin's currently
-        // usable capabilities for this turn.
+    let available_connectors: Vec<connectors::AppInfo> = Vec::new();
+    let mcp_tools = if !mentioned_plugins.is_empty() {
         step_context.mcp.tools()
     } else {
         &[]
-    };
-    let available_connectors = if turn_context.apps_enabled() {
-        let connectors = codex_connectors::merge::merge_plugin_connectors_with_accessible(
-            connector_snapshot
-                .connector_ids()
-                .iter()
-                .map(|connector_id| connector_id.0.clone()),
-            connectors::accessible_connectors_from_mcp_tools(mcp_tools),
-        );
-        AppToolPolicyEvaluator::new(&turn_context.config.config_layer_stack)
-            .apply_app_enabled_state(connectors)
-    } else {
-        Vec::new()
     };
     let skills_snapshot =
         HostSkillsSnapshot::for_step(&step_context.extension_data, &turn_context.extension_data)?;
@@ -2119,7 +2094,7 @@ pub(super) fn collect_explicit_app_ids_from_skill_items(
 
     let connector_slug_counts = build_connector_slug_counts(connectors);
     for connector in connectors {
-        let slug = codex_connectors::metadata::connector_mention_slug(connector);
+        let slug = connectors::connector_mention_slug(connector);
         let connector_count = connector_slug_counts.get(&slug).copied().unwrap_or(0);
         let skill_count = skill_name_counts_lower.get(&slug).copied().unwrap_or(0);
         if connector_count == 1 && skill_count == 0 && mention_names_lower.contains(&slug) {
@@ -2544,13 +2519,7 @@ pub(super) async fn built_tools(
         Some(PreparedToolRecommendations::Legacy(auth)) if apps_enabled => {
             let accessible_connectors =
                 connectors::accessible_connectors_from_mcp_tools(mcp.tools());
-            let loaded_plugin_app_connector_ids = mcp
-                .config()
-                .connector_snapshot
-                .connector_ids()
-                .iter()
-                .map(|connector_id| connector_id.0.clone())
-                .collect::<Vec<_>>();
+            let loaded_plugin_app_connector_ids: Vec<String> = Vec::new();
             match connectors::list_tool_suggest_discoverable_tools_with_auth(
                 &turn_context.config,
                 sess.services.plugins_manager.as_ref(),

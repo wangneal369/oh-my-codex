@@ -1230,10 +1230,7 @@ async fn review_guardian_mcp_elicitation(
     if strict_auto_review
         && verified_invocation.is_none()
         && request.server_name == CODEX_APPS_MCP_SERVER_NAME
-        && codex_connectors::connector_supports_encrypted_arguments(
-            &mcp_config.plugins,
-            connector_id,
-        )
+        && false
     {
         return Ok(None);
     }

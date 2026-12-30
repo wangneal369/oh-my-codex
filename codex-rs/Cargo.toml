@@ -28,7 +28,6 @@ members = [
     "codex-home",
     "cli",
     "collaboration-mode-templates",
-    "connectors",
     "config",
     "config-schema",
     "context-fragments",
@@ -54,7 +53,6 @@ members = [
     "execpolicy",
     "execpolicy-rules",
     "ext/agent-message-board",
-    "ext/connectors",
     "ext/extension-api",
     "ext/multi-env-copy-file",
     "ext/goal",
@@ -201,13 +199,11 @@ codex-http-headers-helper = { path = "http-headers-helper" }
 codex-websocket-auth = { path = "websocket-auth" }
 codex-websocket-client = { path = "websocket-client" }
 codex-config = { path = "config" }
-codex-connectors = { path = "connectors" }
 codex-agent-message-board-client = { path = "agent-message-board-client" }
 codex-agent-message-board-extension = { path = "ext/agent-message-board" }
 codex-agent-message-board-host = { path = "agent-message-board-host" }
 codex-message-board = { path = "message-board" }
 codex-message-board-mcp = { path = "message-board-mcp" }
-codex-connectors-extension = { path = "ext/connectors" }
 codex-context-fragments = { path = "context-fragments" }
 codex-core = { path = "core" }
 codex-core-plugin-common = { path = "core-plugin-common" }

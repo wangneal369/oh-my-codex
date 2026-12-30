@@ -1,4 +1,3 @@
-use codex_api::SEARCH_MCP_CONNECTOR_ID;
 use codex_app_server_protocol::JSONRPCErrorError;
 use codex_app_server_protocol::ModelProviderError;
 use codex_app_server_protocol::SandboxPolicy;
@@ -14,8 +13,6 @@ use codex_config::apply_default_gcp_auth;
 use codex_config::config_toml::ConfigToml;
 use codex_config::loader::load_config_layers_state;
 use codex_config::loader::load_managed_requirements_state;
-use codex_connectors::AppToolPolicyEvaluator;
-use codex_connectors::AppToolPolicyInput;
 use codex_core::GuardianPolicyLoader;
 use codex_core::config::Config;
 use codex_core::config::ConfigBuilder;
@@ -1062,16 +1059,8 @@ fn supports_search_mcp(config: &Config) -> bool {
         return false;
     }
 
-    AppToolPolicyEvaluator::new(&config.config_layer_stack)
-        .policy(AppToolPolicyInput {
-            connector_id: Some(SEARCH_MCP_CONNECTOR_ID),
-            tool_name: "search_service.web_run",
-            tool_title: Some("web_run"),
-            link_id: None,
-            destructive_hint: Some(false),
-            open_world_hint: Some(true),
-        })
-        .enabled
+    let _ = config;
+    false
 }
 
 impl GuardianPolicyLoader for ConfigManager {

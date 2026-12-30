@@ -13406,8 +13406,15 @@ async fn mcp_refresh_rejects_clearing_apps_that_exposes_invalid_user_config() ->
         crate::ConfigRefreshOutcome::Rejected
     );
     let config = session.get_config().await;
-    let policy = codex_connectors::AppToolPolicyEvaluator::new(&config.config_layer_stack);
-    assert!(!policy.app_enabled("drive"));
+    let enabled = config
+        .config_layer_stack
+        .effective_config()
+        .get("apps")
+        .and_then(|v| v.get("drive"))
+        .and_then(|v| v.get("enabled"))
+        .and_then(toml::Value::as_bool)
+        .unwrap_or(true);
+    assert!(!enabled);
     Ok(())
 }
 

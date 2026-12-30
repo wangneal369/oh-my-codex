@@ -10,7 +10,7 @@ use codex_app_server_protocol::AppsReadParams;
 use codex_app_server_protocol::AppsReadResponse;
 use codex_app_server_protocol::ClientRequest;
 use codex_app_server_protocol::RequestId;
-use codex_connectors::AppInfo;
+use codex_app_server_protocol::AppInfo;
 use std::collections::HashMap;
 use uuid::Uuid;
 

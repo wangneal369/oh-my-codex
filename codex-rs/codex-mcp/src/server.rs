@@ -15,9 +15,9 @@ use codex_config::McpServerAuth;
 use codex_config::McpServerConfig;
 use codex_config::McpServerOAuthConfig;
 use codex_config::McpServerTransportConfig;
+use crate::CodexAppsToolsCacheKey;
 use codex_config::types::AuthKeyringBackendKind;
 use codex_config::types::OAuthCredentialsStoreMode;
-use codex_connectors::ConnectorRuntimeContextKey;
 use codex_exec_server::Environment;
 use codex_login::CodexAuth;
 use codex_protocol::mcp::ClientMcpExtensions;
@@ -220,7 +220,7 @@ pub(crate) struct McpServerConnectionIdentity {
     request_auth_provider: Option<McpRequestAuthSession>,
     request_hook: Option<crate::McpRequestHookProvider>,
     runtime_auth_mode: Option<codex_features::RuntimeAuthMode>,
-    codex_apps_cache_identity: Option<(PathBuf, ConnectorRuntimeContextKey)>,
+    codex_apps_cache_identity: Option<(PathBuf, CodexAppsToolsCacheKey)>,
     client_elicitation_capability: ElicitationCapability,
     client_mcp_extensions: ClientMcpExtensions,
     agent_plugin: bool,
@@ -241,7 +241,7 @@ impl McpServerConnectionIdentity {
         runtime_auth_provider: Option<&McpAuthProvider>,
         runtime_auth_mode: Option<codex_features::RuntimeAuthMode>,
         auth: Option<&CodexAuth>,
-        codex_apps_cache_identity: Option<(PathBuf, ConnectorRuntimeContextKey)>,
+        codex_apps_cache_identity: Option<(PathBuf, CodexAppsToolsCacheKey)>,
         client_elicitation_capability: ElicitationCapability,
         client_mcp_extensions: ClientMcpExtensions,
         previous_identity: Option<&Self>,

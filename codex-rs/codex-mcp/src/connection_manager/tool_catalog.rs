@@ -9,8 +9,6 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::anyhow;
 use codex_config::McpStartupReadiness;
-use codex_connectors::ConnectorRuntimeContext;
-use codex_connectors::ConnectorRuntimeFetchSource;
 use futures::FutureExt;
 use futures::future::join_all;
 use tracing::Instrument;
@@ -141,10 +139,7 @@ impl McpServerView {
     /// Never publish the switched definitions into the shared Apps inventory.
     async fn select_search_tools(&self, model: &str, tools: &mut Vec<ToolInfo>) -> Result<()> {
         let apps = &self.connection.client;
-        let initial = apps
-            .codex_apps_tools_cache_context
-            .as_ref()
-            .and_then(ConnectorRuntimeContext::discovery_model);
+        let initial: Option<&str> = None;
         if initial.is_none_or(|initial| initial == model) || !tools.iter().any(is_search_tool) {
             return Ok(());
         }
@@ -1000,13 +995,6 @@ impl McpConnectionSet {
         let Some(client) = self
             .servers
             .get(&McpServerKey::unscoped(CODEX_APPS_MCP_SERVER_NAME))
-            .filter(|view| {
-                view.connection
-                    .client
-                    .codex_apps_tools_cache_context
-                    .as_ref()
-                    .is_none_or(|context| !context.shares_account_snapshot())
-            })
             .and_then(|view| view.connection.client.ready_client())
         else {
             return Vec::new();
@@ -1037,17 +1025,9 @@ impl McpConnectionSet {
             .refresh(
                 || async {
                     let list_start = Instant::now();
-                    let fetch_ticket = managed_client.codex_apps_tools_cache_context.as_ref().map(
-                        |cache_context| {
-                            cache_context.begin_fetch(ConnectorRuntimeFetchSource::HardRefresh)
-                        },
-                    );
                     let (client_tools, meta) = list_tools_for_client_uncached(
                         CODEX_APPS_MCP_SERVER_NAME,
-                        managed_client
-                            .codex_apps_tools_cache_context
-                            .as_ref()
-                            .and_then(ConnectorRuntimeContext::discovery_model),
+                        None,
                         /*codex_apps_refresh_trigger*/ "explicit",
                         &managed_client.client,
                         view.tool_timeout,
@@ -1060,29 +1040,11 @@ impl McpConnectionSet {
                             "failed to refresh tools for MCP server '{CODEX_APPS_MCP_SERVER_NAME}'"
                         )
                     })?;
-                    Ok((client_tools, meta, (fetch_ticket, list_start)))
+                    Ok((client_tools, meta, list_start))
                 },
                 validate,
-                |client_tools, meta, (fetch_ticket, list_start)| {
-                    // Discovery can accept another scope's winner; executable catalogs
-                    // receive only the latest successful fetch from their own scope.
-                    let tools = match (
-                        managed_client.codex_apps_tools_cache_context.as_ref(),
-                        fetch_ticket,
-                    ) {
-                        (Some(cache_context), Some(fetch_ticket)) => cache_context
-                            .publish_runtime_if_newest_accepted(
-                                fetch_ticket,
-                                &managed_client.server_info,
-                                client_tools.to_vec(),
-                                meta,
-                            )
-                            .tools()
-                            .to_vec(),
-                        (None, None) => client_tools.to_vec(),
-                        _ => unreachable!("Codex Apps fetch ticket requires cache context"),
-                    };
-                    (tools, list_start)
+                |client_tools, _meta, list_start| {
+                    (client_tools.to_vec(), list_start)
                 },
             )
             .await?

@@ -1,4 +1,3 @@
-use std::cell::LazyCell;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -7,7 +6,6 @@ use super::step_context::StepContext;
 use super::turn_context::TurnContext;
 use crate::agent::host::AgentRuntimeServices;
 use crate::agent::host::AgentSessionReader;
-use crate::connectors;
 use crate::context::TokenBudgetContext;
 use crate::context::world_state::AgentsMdState;
 use crate::context::world_state::AppsInstructionsState;
@@ -40,7 +38,6 @@ use crate::context::world_state::format_agent_paths;
 use crate::tools::handlers::WAIT_FOR_ENVIRONMENT_TOOL_NAME;
 use crate::tools::handlers::list_agent_models::agent_model_listing;
 use crate::tools::handlers::multi_agents_spec::MULTI_AGENT_V1_NAMESPACE;
-use codex_connectors::AppToolPolicyEvaluator;
 use codex_extension_api::WorldStateContributionInput;
 use codex_features::Feature;
 use codex_file_system::FileSystemSandboxContext;
@@ -526,18 +523,7 @@ impl Session {
         let apps_usage_instructions_available = model_info.include_apps_usage_instructions
             && turn_context.config.include_apps_instructions
             && turn_context.apps_enabled()
-            && {
-                // Skip merging config layers when no Apps tool has a connector ID.
-                let policy = LazyCell::new(|| {
-                    AppToolPolicyEvaluator::new(&turn_context.config.config_layer_stack)
-                });
-                step_context
-                    .mcp
-                    .tools()
-                    .iter()
-                    .filter_map(connectors::accessible_connector_id)
-                    .any(|id| policy.app_enabled(id))
-            };
+            && false;
         let apps_messages = if turn_context
             .config
             .features

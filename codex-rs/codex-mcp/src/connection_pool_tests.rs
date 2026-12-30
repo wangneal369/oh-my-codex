@@ -153,7 +153,7 @@ pub(crate) fn key(context: &McpRuntimeContext, config: &McpServerConfig) -> Conn
     ConnectionKey {
         server_name: "test_server".to_string(),
         identity: reusable_server_identity("test_server", config, context),
-        account: ConnectorRuntimeContextKey::personal(
+        account: CodexAppsToolsCacheKey::personal(
             /*account_id*/ None, /*chatgpt_user_id*/ None,
         ),
         auth_state: None,

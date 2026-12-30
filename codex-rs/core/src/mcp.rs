@@ -7,8 +7,7 @@ use crate::mcp_tool_exposure::SharedMcpDefinitions;
 use codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
 use codex_config::McpServerConfig;
 use codex_config::types::PluginsConfigToml;
-use codex_connectors::ConnectorRuntimeManager;
-use codex_connectors::PluginConnectorSource;
+use codex_mcp::CodexAppsToolsCache;
 use codex_core_plugins::PluginIdentity as CatalogPluginIdentity;
 use codex_core_plugins::PluginsManager;
 use codex_exec_server::ExecutorCapabilityDiscoverySnapshot;
@@ -39,7 +38,6 @@ use codex_mcp::ToolInfo;
 use codex_mcp::codex_apps_mcp_server_config;
 use codex_mcp::configured_mcp_servers;
 use codex_mcp::effective_mcp_servers;
-use codex_plugin::AppConnectorId;
 use codex_protocol::capabilities::SelectedCapabilityRoot;
 use codex_protocol::protocol::EnvironmentConfigState;
 use codex_protocol::protocol::SessionSource;
@@ -120,7 +118,7 @@ pub struct McpManager {
     connection_pool: codex_mcp::McpConnectionPool,
     plugins_manager: Arc<PluginsManager>,
     extensions: Arc<ExtensionRegistry<Config>>,
-    codex_apps_tools_cache: ConnectorRuntimeManager<ToolInfo>,
+    codex_apps_tools_cache: CodexAppsToolsCache,
     tool_catalog_cache: McpToolCatalogCache,
     shared_definitions: Arc<SharedMcpDefinitions>,
     ema_state: Arc<codex_mcp::EmaState>,
@@ -131,7 +129,7 @@ impl McpManager {
         Self::new_with_extensions(
             plugins_manager,
             codex_extension_api::empty_extension_registry(),
-            ConnectorRuntimeManager::default(),
+            CodexAppsToolsCache::default(),
         )
     }
 
@@ -139,7 +137,7 @@ impl McpManager {
     pub fn new_with_extensions(
         plugins_manager: Arc<PluginsManager>,
         extensions: Arc<ExtensionRegistry<Config>>,
-        codex_apps_tools_cache: ConnectorRuntimeManager<ToolInfo>,
+        codex_apps_tools_cache: CodexAppsToolsCache,
     ) -> Self {
         Self {
             parent_bindings: Default::default(),
@@ -157,7 +155,7 @@ impl McpManager {
         let mut manager = Self::new_with_extensions(
             plugins_manager,
             Arc::clone(&self.extensions),
-            ConnectorRuntimeManager::default(),
+            CodexAppsToolsCache::default(),
         );
         manager.parent_bindings = self.parent_bindings.clone();
         manager.connection_pool = self.connection_pool.clone();
@@ -190,7 +188,7 @@ impl McpManager {
             })
     }
 
-    pub fn codex_apps_tools_cache(&self) -> ConnectorRuntimeManager<ToolInfo> {
+    pub fn codex_apps_tools_cache(&self) -> CodexAppsToolsCache {
         self.codex_apps_tools_cache.clone()
     }
 
@@ -357,7 +355,6 @@ impl McpManager {
             };
         }
         let plugins_config = &config.plugins;
-        let mut selected_plugin_connector_sources = Vec::new();
         let mut selected_plugin_registrations = Vec::new();
         let mut selected_plugins = Vec::new();
         let mut hosted_plugin_display_names = HashMap::new();
@@ -426,18 +423,7 @@ impl McpManager {
                         );
                     }
                 }
-                // Disabled plugins still tell Apps which connectors to hide.
-                if config.features.enabled(Feature::Plugins)
-                    && !contribution.connector_ids.is_empty()
-                {
-                    selected_plugin_connector_sources.push(
-                        PluginConnectorSource::from_connector_ids(
-                            plugin_id,
-                            contribution.plugin_display_name,
-                            contribution.connector_ids.into_iter().map(AppConnectorId),
-                        ),
-                    );
-                }
+                let _ = &contribution.connector_ids;
             }
 
             for contribution in contributor.contribute(context).await {
@@ -504,15 +490,7 @@ impl McpManager {
                                     },
                                 });
                             }
-                            if !connector_ids.is_empty() {
-                                selected_plugin_connector_sources.push(
-                                    PluginConnectorSource::from_connector_ids(
-                                        plugin_id,
-                                        plugin_display_name,
-                                        connector_ids.into_iter().map(AppConnectorId),
-                                    ),
-                                );
-                            }
+                            let _ = &connector_ids;
                         }
                     }
                     McpServerContribution::Remove { name } => {
@@ -531,18 +509,6 @@ impl McpManager {
             .plugins_manager
             .plugins_for_config(&config.plugins_config_input())
             .await;
-        let host_plugin_connector_sources = loaded_plugins
-            .capability_summaries()
-            .iter()
-            .map(PluginConnectorSource::from);
-        let connector_snapshot = if config.features.enabled(Feature::Plugins) {
-            self.plugins_manager.connector_snapshot(
-                host_plugin_connector_sources.chain(selected_plugin_connector_sources),
-                explicitly_disabled_plugin_ids,
-            )
-        } else {
-            Default::default()
-        };
         let loaded_plugins = loaded_plugins.without_plugins(explicitly_disabled_plugin_ids);
         let plugins_available =
             !selected_plugins.is_empty() || !loaded_plugins.capability_summaries().is_empty();
@@ -597,7 +563,6 @@ impl McpManager {
             );
         }
         mcp_config.mcp_server_catalog = catalog;
-        mcp_config.connector_snapshot = connector_snapshot;
         McpRuntimeProjection {
             config: mcp_config,
             ready_selected_capability_roots: Vec::new(),

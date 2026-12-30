@@ -1,8 +1,5 @@
-use crate::cloud_plugin::MAX_CONNECTOR_IDS_PER_PLUGIN;
-use crate::cloud_plugin::MAX_PLUGIN_DISPLAY_NAME_CHARS;
 use crate::plugin_contributor_state::SelectedPluginMetadata;
 use codex_config::types::PluginsConfigToml;
-use codex_connectors::parse_plugin_app_config;
 use codex_core_plugins::PluginCatalogEntry;
 use codex_core_plugins::PluginSourceLocation;
 use codex_core_plugins::manifest::UriPluginManifest;
@@ -21,7 +18,8 @@ use codex_protocol::capabilities::CapabilityRootLocation;
 use codex_protocol::capabilities::SelectedCapabilityRoot;
 use codex_protocol::protocol::EnvironmentConfigState;
 use codex_protocol::protocol::TurnEnvironmentSelection;
-use std::collections::HashSet;
+
+const MAX_PLUGIN_DISPLAY_NAME_CHARS: usize = 64;
 
 /// Record every installation for Core, retaining only enabled locations for deferred MCP setup.
 pub(super) fn filter_plugin_locations_for_mcp(
@@ -186,46 +184,11 @@ pub(super) fn metadata_from_discovery(
             })
             .unwrap_or_default(),
     };
-    let connector_ids = manifest
-        .paths
-        .apps
-        .as_ref()
-        .and_then(|path| {
-            plugin_files
-                .apps_config
-                .as_ref()
-                .filter(|file| file.path == *path)
-                .or_else(|| {
-                    tracing::warn!(
-                        selected_root = selected_root.id,
-                        path = %path,
-                        "exec-server capability bundle omitted declared connector config"
-                    );
-                    None
-                })
-        })
-        .and_then(|file| match parse_plugin_app_config(&file.contents) {
-            Ok(declarations) => Some(declarations),
-            Err(error) => {
-                tracing::warn!(
-                    selected_root = selected_root.id,
-                    path = %file.path,
-                    %error,
-                    "failed to parse exec-server-discovered connector config"
-                );
-                None
-            }
-        })
-        .unwrap_or_default()
-        .into_iter()
-        .map(|declaration| declaration.connector_id.0)
-        .collect();
-
     SelectedPluginContribution {
         plugin_display_name: manifest.display_name().to_string(),
         source_environment_id: environment_id.clone(),
         servers,
-        connector_ids,
+        connector_ids: Vec::new(),
     }
 }
 
@@ -238,14 +201,7 @@ pub(super) fn v2_metadata_from_catalog(
         .chars()
         .take(MAX_PLUGIN_DISPLAY_NAME_CHARS)
         .collect();
-    let mut seen_connector_ids = HashSet::new();
-    let connector_ids: Vec<String> = entry
-        .connector_ids
-        .iter()
-        .filter(|id| seen_connector_ids.insert(id.as_str()))
-        .take(MAX_CONNECTOR_IDS_PER_PLUGIN)
-        .cloned()
-        .collect();
+    let connector_ids = Vec::new();
     let installations = entry
         .locations
         .iter()
