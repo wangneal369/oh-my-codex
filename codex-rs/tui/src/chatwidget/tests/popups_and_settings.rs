@@ -2506,7 +2506,7 @@ async fn apps_popup_stays_loading_until_final_snapshot_updates() {
         .features
         .enable(Feature::Apps)
         .expect("test config should allow feature update");
-    chat.bottom_pane.set_connectors_enabled(/*enabled*/ true);
+    chat.sync_bottom_pane_surface();
     let notion_id = "unit_test_apps_popup_refresh_connector_1";
     let linear_id = "unit_test_apps_popup_refresh_connector_2";
 
@@ -2615,7 +2615,7 @@ async fn apps_notification_update_excludes_inaccessible_apps_from_mentions() {
         .features
         .enable(Feature::Apps)
         .expect("test config should allow feature update");
-    chat.bottom_pane.set_connectors_enabled(/*enabled*/ true);
+    chat.sync_bottom_pane_surface();
     chat.bottom_pane
         .set_composer_text("$".to_string(), Vec::new(), Vec::new());
 
@@ -2803,7 +2803,7 @@ async fn apps_refresh_failure_keeps_existing_full_snapshot() {
         .features
         .enable(Feature::Apps)
         .expect("test config should allow feature update");
-    chat.bottom_pane.set_connectors_enabled(/*enabled*/ true);
+    chat.sync_bottom_pane_surface();
     let notion_id = "unit_test_apps_refresh_failure_connector_1";
     let linear_id = "unit_test_apps_refresh_failure_connector_2";
 
@@ -2898,7 +2898,7 @@ async fn apps_popup_preserves_selected_app_across_refresh() {
         .features
         .enable(Feature::Apps)
         .expect("test config should allow feature update");
-    chat.bottom_pane.set_connectors_enabled(/*enabled*/ true);
+    chat.sync_bottom_pane_surface();
 
     chat.on_connectors_loaded(
         Ok(ConnectorsSnapshot {
@@ -3028,7 +3028,7 @@ async fn apps_refresh_failure_with_cached_snapshot_triggers_pending_force_refetc
         .features
         .enable(Feature::Apps)
         .expect("test config should allow feature update");
-    chat.bottom_pane.set_connectors_enabled(/*enabled*/ true);
+    chat.sync_bottom_pane_surface();
     chat.connectors.prefetch_in_flight = true;
     chat.connectors.force_refetch_pending = true;
 
@@ -3074,7 +3074,7 @@ async fn apps_popup_keeps_existing_full_snapshot_while_partial_refresh_loads() {
         .features
         .enable(Feature::Apps)
         .expect("test config should allow feature update");
-    chat.bottom_pane.set_connectors_enabled(/*enabled*/ true);
+    chat.sync_bottom_pane_surface();
 
     let full_connectors = vec![
         AppInfo {
@@ -3187,7 +3187,7 @@ async fn apps_popup_replaces_loading_state_after_initial_refresh_failure() {
         .features
         .enable(Feature::Apps)
         .expect("test config should allow feature update");
-    chat.bottom_pane.set_connectors_enabled(/*enabled*/ true);
+    chat.sync_bottom_pane_surface();
 
     chat.add_connectors_output();
     assert!(render_bottom_popup(&chat, /*width*/ 80).contains("Loading apps..."));
@@ -3227,7 +3227,7 @@ async fn apps_refresh_failure_without_full_snapshot_falls_back_to_installed_apps
         .features
         .enable(Feature::Apps)
         .expect("test config should allow feature update");
-    chat.bottom_pane.set_connectors_enabled(/*enabled*/ true);
+    chat.sync_bottom_pane_surface();
 
     chat.on_connectors_loaded(
         Ok(ConnectorsSnapshot {
@@ -3288,7 +3288,7 @@ async fn apps_popup_shows_disabled_status_for_installed_but_disabled_apps() {
         .features
         .enable(Feature::Apps)
         .expect("test config should allow feature update");
-    chat.bottom_pane.set_connectors_enabled(/*enabled*/ true);
+    chat.sync_bottom_pane_surface();
 
     chat.on_connectors_loaded(
         Ok(ConnectorsSnapshot {
@@ -3333,7 +3333,7 @@ async fn apps_refresh_preserves_toggled_enabled_state() {
         .features
         .enable(Feature::Apps)
         .expect("test config should allow feature update");
-    chat.bottom_pane.set_connectors_enabled(/*enabled*/ true);
+    chat.sync_bottom_pane_surface();
 
     chat.on_connectors_loaded(
         Ok(ConnectorsSnapshot {
@@ -3408,7 +3408,7 @@ async fn apps_popup_for_not_installed_app_uses_install_only_selected_description
         .features
         .enable(Feature::Apps)
         .expect("test config should allow feature update");
-    chat.bottom_pane.set_connectors_enabled(/*enabled*/ true);
+    chat.sync_bottom_pane_surface();
 
     chat.on_connectors_loaded(
         Ok(ConnectorsSnapshot {

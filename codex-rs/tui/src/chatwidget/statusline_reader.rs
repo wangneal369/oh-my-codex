@@ -162,7 +162,7 @@ impl ChatWidget {
             snapshots: watch::channel(None).0,
             cancel: CancellationToken::new(),
         });
-        self.bottom_pane.set_status_line_enabled(/*enabled*/ true);
+        self.sync_bottom_pane_surface();
         self.set_status_line(Some(
             UiTree(Some(UiNode::String("Initializing status line…".into()))).into(),
         ));

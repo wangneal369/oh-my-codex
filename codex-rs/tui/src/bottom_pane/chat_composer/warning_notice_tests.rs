@@ -15,7 +15,7 @@ fn composer() -> ChatComposer {
     );
     // Keep layout fixtures independent of platform-specific default shortcuts.
     composer.footer.show_warnings_key = Some(crate::key_hint::plain(KeyCode::F(2)).into());
-    composer.set_status_line_enabled(/*enabled*/ true);
+    { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
     composer.set_status_line(Some(Line::from("MODEL · ~/project").into()));
     composer
 }

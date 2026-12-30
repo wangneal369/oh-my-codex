@@ -16,7 +16,7 @@ fn composer() -> ChatComposer {
         "Ask Codex".to_string(),
         /*disable_paste_burst*/ true,
     );
-    composer.set_status_line_enabled(/*enabled*/ true);
+    { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
     composer.set_status_line(Some(
         Line::from("MODEL · ~/project · Context 20% used").into(),
     ));
@@ -158,7 +158,7 @@ fn extension_uses_the_full_width_after_resize() {
             .parse()
             .unwrap();
     composer.set_status_line(Some(StatusLine::from(tree)));
-    composer.set_collaboration_modes_enabled(/*enabled*/ true);
+    { let mut surface = composer.surface_config(); surface.command_flags.collaboration_modes_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
     let linked_number: String = "12345"
         .chars()
         .map(|digit| osc8_hyperlink("https://example.com/pr/12345", &digit.to_string()))
@@ -171,7 +171,7 @@ fn extension_uses_the_full_width_after_resize() {
             (27, Some(CollaborationModeIndicator::Plan), 1),
             (19, Some(CollaborationModeIndicator::Plan), 1),
         ] {
-            composer.set_collaboration_mode_indicator(mode);
+            { let mut surface = composer.surface_config(); surface.collaboration_mode_indicator = mode; composer.apply_surface_config(surface); }
             let options = ComposerRenderOptions {
                 separate_status_line: fullscreen,
                 warning_count: 1,
@@ -209,8 +209,8 @@ fn provider_status_and_hints_use_separate_rows() {
     .parse()
     .unwrap();
     composer.set_status_line(Some(tree.into()));
-    composer.set_collaboration_modes_enabled(/*enabled*/ true);
-    composer.set_collaboration_mode_indicator(Some(CollaborationModeIndicator::Plan));
+    { let mut surface = composer.surface_config(); surface.command_flags.collaboration_modes_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
+    { let mut surface = composer.surface_config(); surface.collaboration_mode_indicator = Some(CollaborationModeIndicator::Plan); composer.apply_surface_config(surface); }
     let options = ComposerRenderOptions {
         warning_count: 2,
         ..Default::default()
@@ -279,13 +279,13 @@ fn status_rows_respect_host_budget_and_yield_to_the_draft() {
             }
         }
     }
-    composer.set_collaboration_modes_enabled(/*enabled*/ true);
-    composer.set_collaboration_mode_indicator(Some(CollaborationModeIndicator::Plan));
+    { let mut surface = composer.surface_config(); surface.command_flags.collaboration_modes_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
+    { let mut surface = composer.surface_config(); surface.collaboration_mode_indicator = Some(CollaborationModeIndicator::Plan); composer.apply_surface_config(surface); }
     assert_eq!(
         render_status(&composer, Rect::new(0, 0, 48, 12), Default::default()).1,
         ["one…"]
     );
-    composer.set_collaboration_mode_indicator(/*indicator*/ None);
+    { let mut surface = composer.surface_config(); surface.collaboration_mode_indicator = /*indicator*/ None; composer.apply_surface_config(surface); }
     let options = ComposerRenderOptions {
         separate_status_line: true,
         max_height: Some(14),
@@ -363,7 +363,7 @@ fn thumbnails_fit_after_basic_footer_rows_and_before_extra_status() {
     composer.insert_str("draft");
     let tree: crate::ui_tree::UiTree = r#""one\ntwo\nthree\nfour""#.parse().unwrap();
     composer.set_status_line(Some(tree.into()));
-    composer.set_collaboration_mode_indicator(Some(CollaborationModeIndicator::Plan));
+    { let mut surface = composer.surface_config(); surface.collaboration_mode_indicator = Some(CollaborationModeIndicator::Plan); composer.apply_surface_config(surface); }
     let previews = crate::transcript_image::composer::ComposerImages::for_terminal(
         crate::image_protocol::ImageProtocol::Kitty,
         /*cell_size*/ None,
@@ -534,7 +534,7 @@ fn extension_status_keeps_its_rows_when_effort_changes() {
 #[test]
 fn native_status_wraps_links_within_the_host_budget() {
     let mut composer = composer();
-    composer.set_collaboration_modes_enabled(/*enabled*/ true);
+    { let mut surface = composer.surface_config(); surface.command_flags.collaboration_modes_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
     let url = "https://example.com/pr/42";
     let mut status = HyperlinkLine::from("لا ");
     status.push_span(
@@ -550,7 +550,7 @@ fn native_status_wraps_links_within_the_host_budget() {
         (false, None, 2),
         (false, Some(CollaborationModeIndicator::Plan), 1),
     ] {
-        composer.set_collaboration_mode_indicator(mode);
+        { let mut surface = composer.surface_config(); surface.collaboration_mode_indicator = mode; composer.apply_surface_config(surface); }
         let (_, rows) = render_status(
             &composer,
             Rect::new(0, 0, 18, 20),
@@ -728,7 +728,7 @@ fn passive_activity_keeps_shortcuts_only_when_the_complete_hint_fits() {
 #[test]
 fn paging_keeps_the_persistent_timer_on_one_row() {
     let mut composer = composer();
-    composer.set_ide_context_active(/*active*/ true);
+    { let mut surface = composer.surface_config(); surface.ide_context_active = /*active*/ true; composer.apply_surface_config(surface); }
     let footer = TranscriptFooter {
         text: Line::from(vec!["New activity · ".dim(), "enter/esc latest".into()]).into(),
         cursor_column: None,
@@ -736,9 +736,8 @@ fn paging_keeps_the_persistent_timer_on_one_row() {
     };
     let width = 83;
     for seconds in [292, 293] {
-        composer.set_goal_status_indicator(Some(GoalStatusIndicator::Persistent {
-            elapsed_secs: Some(seconds),
-        }));
+        { let mut surface = composer.surface_config(); surface.goal_status_indicator = Some(GoalStatusIndicator::Persistent {            elapsed_secs: Some(seconds),
+        }); composer.apply_surface_config(surface); }
         let (text, _) = render(&composer, width, Some(&footer));
         let row = text.lines().last().unwrap();
         assert_eq!(
@@ -761,8 +760,7 @@ fn paging_keeps_the_persistent_timer_on_one_row() {
 fn paging_keeps_the_idle_persistent_indicator_on_one_row() {
     let mut composer = composer();
     composer.command_center_enabled = true;
-    composer
-        .set_goal_status_indicator(Some(GoalStatusIndicator::Persistent { elapsed_secs: None }));
+    { let mut surface = composer.surface_config(); surface.goal_status_indicator = Some(GoalStatusIndicator::Persistent { elapsed_secs: None }); composer.apply_surface_config(surface); }
     let footer = TranscriptFooter {
         text: "enter/esc latest".into(),
         cursor_column: None,
@@ -780,8 +778,8 @@ fn paging_keeps_the_idle_persistent_indicator_on_one_row() {
         assert!(row.ends_with("∞ Persistent"), "{row}");
     }
 
-    composer.set_goal_status_indicator(Some(GoalStatusIndicator::Sleeping));
-    composer.set_ide_context_active(/*active*/ true);
+    { let mut surface = composer.surface_config(); surface.goal_status_indicator = Some(GoalStatusIndicator::Sleeping); composer.apply_surface_config(surface); }
+    { let mut surface = composer.surface_config(); surface.ide_context_active = /*active*/ true; composer.apply_surface_config(surface); }
     let width = 64;
     let (scrolled, _) = render(&composer, width, Some(&footer));
     insta::assert_snapshot!(scrolled.lines().last().unwrap(), @"  enter/esc latest | ? shortcuts       ∞ Sleeping | IDE context");
@@ -797,8 +795,8 @@ fn paging_keeps_the_idle_persistent_indicator_on_one_row() {
 #[test]
 fn fullscreen_plan_indicator_keeps_the_cycle_hint_when_it_fits() {
     let mut composer = composer();
-    composer.set_collaboration_modes_enabled(/*enabled*/ true);
-    composer.set_collaboration_mode_indicator(Some(CollaborationModeIndicator::Plan));
+    { let mut surface = composer.surface_config(); surface.command_flags.collaboration_modes_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
+    { let mut surface = composer.surface_config(); surface.collaboration_mode_indicator = Some(CollaborationModeIndicator::Plan); composer.apply_surface_config(surface); }
     let (wide, _) = render(&composer, /*width*/ 100, /*footer*/ None);
     assert!(
         wide.contains("Plan mode (⇧tab to cycle)"),
@@ -887,8 +885,8 @@ fn footer_layout_in_fullscreen_and_scrollback() {
     let mut composer = composer();
     composer.command_center_enabled = true;
     composer.set_vim_enabled(/*enabled*/ true);
-    composer.set_collaboration_modes_enabled(/*enabled*/ true);
-    composer.set_collaboration_mode_indicator(Some(CollaborationModeIndicator::Plan));
+    { let mut surface = composer.surface_config(); surface.command_flags.collaboration_modes_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
+    { let mut surface = composer.surface_config(); surface.collaboration_mode_indicator = Some(CollaborationModeIndicator::Plan); composer.apply_surface_config(surface); }
     composer.footer.ide_context_active = true;
     composer.set_status_line(Some("Build ready".into()));
     let mut frames = Vec::new();
@@ -944,8 +942,8 @@ fn footer_layout_in_fullscreen_and_scrollback() {
 #[test]
 fn active_side_action_keeps_plan_expanded_on_the_other_row() {
     let mut composer = composer();
-    composer.set_collaboration_mode_indicator(Some(CollaborationModeIndicator::Plan));
-    composer.set_side_conversation_active(/*active*/ true);
+    { let mut surface = composer.surface_config(); surface.collaboration_mode_indicator = Some(CollaborationModeIndicator::Plan); composer.apply_surface_config(surface); }
+    { let mut surface = composer.surface_config(); surface.command_flags.side_conversation_active = /*active*/ true; composer.apply_surface_config(surface); }
     let label = "Side from main thread · ctrl+/ to switch · ctrl+c to close";
     composer.set_side_conversation_context_label(Some(label.to_string()));
     let options = ComposerRenderOptions {
@@ -966,7 +964,7 @@ fn active_side_action_keeps_plan_expanded_on_the_other_row() {
 #[test]
 fn saved_side_shortcuts_follow_input_availability() {
     let mut composer = composer();
-    composer.set_side_conversation_active(/*active*/ true);
+    { let mut surface = composer.surface_config(); surface.command_flags.side_conversation_active = /*active*/ true; composer.apply_surface_config(surface); }
     let saved = "Side 1/1 from main · ctrl+/ to cycle · ctrl+c to stop & leave";
     composer.set_side_conversation_context_label(Some(saved.to_string()));
     composer.set_restricted_input_mode(Some(RestrictedInputMode::Disconnected));
@@ -1002,7 +1000,7 @@ fn saved_side_shortcuts_follow_input_availability() {
 #[test]
 fn oversized_goal_yields_to_an_eligible_whole_hint_with_status_disabled() {
     let mut composer = composer();
-    composer.set_status_line_enabled(/*enabled*/ false);
+    { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ false; composer.apply_surface_config(surface); }
     composer.set_context_window(Some(100), /*used_tokens*/ None);
     let (text, _) = render(&composer, /*width*/ 18, /*footer*/ None);
     assert_eq!(text.lines().last().map(str::trim), Some("? for shortcuts"));
@@ -1013,7 +1011,7 @@ fn oversized_goal_yields_to_an_eligible_whole_hint_with_status_disabled() {
     );
 
     composer.set_context_window_hidden(/*hidden*/ true);
-    composer.set_goal_status_indicator(Some(GoalStatusIndicator::Paused));
+    { let mut surface = composer.surface_config(); surface.goal_status_indicator = Some(GoalStatusIndicator::Paused); composer.apply_surface_config(surface); }
     let (text, _) = render(&composer, /*width*/ 18, /*footer*/ None);
     assert_eq!(text.lines().last().map(str::trim), Some("? for shortcuts"));
     let options = ComposerRenderOptions {
@@ -1126,7 +1124,7 @@ fn shortcut_help_keeps_bottom_anchored_composer_status_and_cursor_stable() {
 fn shortcut_help_keeps_input_and_close_hint_visible_when_height_is_tiny() {
     for status_enabled in [true, false] {
         let mut composer = composer();
-        composer.set_status_line_enabled(status_enabled);
+        { let mut surface = composer.surface_config(); surface.status_line_enabled = status_enabled; composer.apply_surface_config(surface); }
         composer.handle_key_event(KeyEvent::new(KeyCode::Char('?'), KeyModifiers::NONE));
         let options = composer.resolve_render_options(ComposerRenderOptions {
             separate_status_line: true,
@@ -1190,7 +1188,7 @@ fn shortcut_help_close_row_uses_runtime_binding_and_narrow_fallback() {
 #[test]
 fn status_survives_hints_feedback_and_queue() {
     let mut composer = composer();
-    composer.set_collaboration_mode_indicator(Some(CollaborationModeIndicator::Plan));
+    { let mut surface = composer.surface_config(); surface.collaboration_mode_indicator = Some(CollaborationModeIndicator::Plan); composer.apply_surface_config(surface); }
     let mut states = Vec::new();
     states.push(render(&composer, /*width*/ 64, /*footer*/ None).0);
     composer.footer.mode = FooterMode::ShortcutOverlay(Default::default());
@@ -1301,7 +1299,7 @@ fn slash_popup_preserves_footer_and_selection_style() {
         "Ask Codex to do anything".to_string(),
         /*disable_paste_burst*/ true,
     );
-    composer.set_status_line_enabled(/*enabled*/ true);
+    { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
     composer.set_status_line(Some("model · high · fast".into()));
     for ch in ['/', 'm'] {
         composer.handle_key_event(KeyEvent::from(KeyCode::Char(ch)));

@@ -133,7 +133,7 @@ fn agents_navigation_hint_snapshots() {
                         composer.handle_key_event(KeyCode::Char('?').into());
                     }
                     "agents_navigation_status" => {
-                        composer.set_status_line_enabled(/*enabled*/ true);
+                        { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
                         composer.set_status_line(Some(Line::from("model · project").into()));
                     }
                     _ => {}

@@ -15,9 +15,9 @@ fn composer() -> ChatComposer {
         "Ask Codex".to_string(),
         /*disable_paste_burst*/ true,
     );
-    composer.set_status_line_enabled(/*enabled*/ true);
+    { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
     composer.set_status_line(Some("MODEL STATUS".into()));
-    composer.set_mentions_v2_enabled(/*enabled*/ true);
+    { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
     composer.set_plugin_mentions(Some(
         (0..12)
             .map(|index| PluginCapabilitySummary {
@@ -244,8 +244,8 @@ fn fallback_completions_keep_the_draft_cursor_and_footer_anchored() {
 #[test]
 fn task_mention_titles_are_normalized_and_bounded_before_insertion() {
     let (mut composer, _rx) = new_test_composer();
-    composer.set_mentions_v2_enabled(/*enabled*/ true);
-    composer.set_task_mentions_enabled(/*enabled*/ true);
+    { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
+    { let mut surface = composer.surface_config(); surface.task_mentions_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
     composer.set_text_content("@task".to_string(), Vec::new(), Vec::new());
     let task = crate::task_mentions::TaskMention {
         thread_id: "task-123".to_string(),

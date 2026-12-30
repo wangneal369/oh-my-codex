@@ -99,22 +99,10 @@ impl ChatWidget {
             && self.status_account_display == Some(StatusAccountDisplay::ApiKey)
     }
 
-    pub(crate) fn sync_model_commands(&mut self) {
-        self.bottom_pane
-            .set_persistent_command_description(self.persistent_command_description());
-        self.refresh_goal_status_indicator_for_time_tick();
+    pub(super) fn composer_command_surface(&self) -> crate::bottom_pane::ComposerCommandSurface {
         let commands = self.current_model_service_tier_commands();
-        self.bottom_pane
-            .set_service_tier_commands_enabled(!commands.is_empty());
         let mut speeds = crate::slash_command_settings::ModelSpeeds::new();
-        let (selected_model, effort) = self.selected_model_and_effort();
-        // All selection paths, including shortcuts and staged Cloud choices, refresh here.
-        if let Some(effort) = effort
-            && effort != ReasoningEffort::Persistent
-        {
-            self.effort_before_persistent
-                .insert(self.persistent_effort_mode(), effort);
-        }
+        let (selected_model, _) = self.selected_model_and_effort();
         for model in self.model_catalog.models() {
             let tiers: Vec<_> = self
                 .model_speed_tiers(model)
@@ -127,12 +115,28 @@ impl ChatWidget {
                 speeds.insert(Some(model.model.clone()), tiers);
             }
         }
-        let description = (!selected_model.is_empty()).then(|| {
+        let model_command_description = (!selected_model.is_empty()).then(|| {
             let model = self.model_display_name_for(&selected_model);
             format!("{model} · choose model and reasoning effort")
         });
-        self.bottom_pane
-            .set_model_commands(description, commands, speeds);
+        crate::bottom_pane::ComposerCommandSurface {
+            model_command_description,
+            service_tier_commands: commands,
+            model_speeds: speeds,
+        }
+    }
+
+    pub(crate) fn sync_model_commands(&mut self) {
+        self.refresh_goal_status_indicator_for_time_tick();
+        let (_, effort) = self.selected_model_and_effort();
+        // All selection paths, including shortcuts and staged Cloud choices, refresh here.
+        if let Some(effort) = effort
+            && effort != ReasoningEffort::Persistent
+        {
+            self.effort_before_persistent
+                .insert(self.persistent_effort_mode(), effort);
+        }
+        self.sync_bottom_pane_surface();
     }
 
     pub(crate) fn current_model_service_tier_commands(&self) -> Vec<ServiceTierCommand> {

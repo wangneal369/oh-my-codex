@@ -59,7 +59,7 @@ impl ChatWidget {
     pub(crate) fn new_for_dot(init: ChatWidgetInit, room: String, name: &str) -> Self {
         let mut widget = Self::new_with_app_event(init);
         widget.dot_room = Some(room);
-        widget.sync_image_paste_enabled();
+        widget.sync_bottom_pane_surface();
         widget.thread_name = Some(normalize_thread_name(name).unwrap_or_else(|| "Your Dot".into()));
         widget.sync_context_window_visibility();
         widget.refresh_status_surfaces();
@@ -316,6 +316,7 @@ impl ChatWidget {
             thread_name: None,
             thread_rename_block_message: None,
             active_side_conversation: false,
+            task_mentions_enabled: false,
             opening_dot: None,
             dot_room: None,
             dot_typing: None,
@@ -404,32 +405,8 @@ impl ChatWidget {
         }
         if widget.local_settings.tui.vim_mode_default {
             widget.bottom_pane.enable_vim_in_insert_mode();
-        } else {
-            widget.bottom_pane.set_vim_enabled(/*enabled*/ false);
         }
-        widget
-            .bottom_pane
-            .set_status_line_enabled(!widget.configured_status_line_items().is_empty());
-        widget
-            .bottom_pane
-            .set_collaboration_modes_enabled(/*enabled*/ true);
         widget.sync_model_commands();
-        widget.sync_worktrees_enabled();
-        widget.sync_plugins_command_enabled();
-        widget.sync_goal_command_enabled();
-        widget
-            .bottom_pane
-            .set_dot_command_enabled(widget.config.features.enabled(Feature::TuiDots));
-        widget
-            .bottom_pane
-            .set_voice_command_enabled(/*enabled*/ false);
-        widget.sync_mentions_v2_enabled();
-        widget.update_collaboration_mode_indicator();
-
-        widget
-            .bottom_pane
-            .set_connectors_enabled(widget.connectors_enabled());
-        widget.sync_usage_command_enabled();
         widget.refresh_status_surfaces();
 
         widget

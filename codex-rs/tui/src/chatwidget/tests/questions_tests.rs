@@ -734,7 +734,9 @@ async fn question_editor_keeps_working_status_and_queued_messages_visible() {
     chat.input_queue.queued_user_messages.clear();
     chat.refresh_pending_input_preview();
     chat.handle_key_event(KeyEvent::from(KeyCode::Esc));
-    chat.bottom_pane.set_status_line_enabled(/*enabled*/ false);
+    let mut surface = chat.bottom_pane.surface_config();
+    surface.status_line_enabled = false;
+    chat.bottom_pane.apply_surface_config(surface);
     let completed = render_bottom_popup(&chat, /*width*/ 80);
     let completed = completed.split("\n\n›").next().unwrap();
     insta::assert_snapshot!(

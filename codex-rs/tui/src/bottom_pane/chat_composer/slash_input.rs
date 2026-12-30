@@ -285,49 +285,20 @@ impl ChatComposer {
         }
     }
 
-    pub fn set_daybreak_command_description(&mut self, description: Option<&'static str>) {
-        self.update_slash_command_catalog(|composer| {
-            composer.popups.daybreak_command_description = description
-        });
-    }
-
-    pub(crate) fn set_token_activity_command_enabled(&mut self, enabled: bool) {
-        if self.token_activity_command_enabled != enabled {
-            self.rebuild_command_popup(|composer| {
-                composer.token_activity_command_enabled = enabled
-            });
-        }
-    }
-
-    pub fn set_goal_command_enabled(&mut self, enabled: bool) {
-        self.update_slash_command_catalog(|composer| composer.goal_command_enabled = enabled);
-    }
-
-    pub(crate) fn set_persistent_command_description(&mut self, description: Option<&'static str>) {
-        if self.persistent_command_description != description {
-            self.rebuild_command_popup(|composer| {
-                composer.persistent_command_description = description
-            });
-        }
-    }
-
-    fn rebuild_command_popup(&mut self, update: impl FnOnce(&mut Self)) {
+    pub(super) fn rebuild_command_popup(&mut self, update: impl FnOnce(&mut Self)) {
         // An open command popup caches the catalog. Rebuild it without retargeting Enter.
         let mut previous_selection = None;
         if let ActivePopup::Command(popup) = &self.popups.active {
             previous_selection = Some(popup.current_item());
             self.popups.active = ActivePopup::None;
         }
-        self.update_slash_command_catalog(update);
+        update(self);
+        self.sync_popups();
         if let (Some(selected), ActivePopup::Command(popup)) =
             (previous_selection, &mut self.popups.active)
         {
             popup.restore_selection(selected);
         }
-    }
-
-    pub fn set_worktrees_enabled(&mut self, enabled: bool) {
-        self.update_slash_command_catalog(|composer| composer.worktrees_enabled = enabled);
     }
 
     /// Handle key event when the slash-command popup is visible.
@@ -893,7 +864,7 @@ mod tests {
     #[test]
     fn unavailable_side_conversation_command_still_opens_popup() {
         let mut composer = test_composer();
-        composer.set_side_conversation_active(/*active*/ true);
+        { let mut surface = composer.surface_config(); surface.command_flags.side_conversation_active = /*active*/ true; composer.apply_surface_config(surface); }
         composer.draft.textarea.set_text_clearing_elements("/comp");
         composer.draft.textarea.set_cursor(/*pos*/ 5);
         composer.sync_popups();
@@ -904,7 +875,7 @@ mod tests {
     #[test]
     fn side_conversation_tab_completes_available_match_after_unavailable_rows() {
         let mut composer = test_composer();
-        composer.set_side_conversation_active(/*active*/ true);
+        { let mut surface = composer.surface_config(); surface.command_flags.side_conversation_active = /*active*/ true; composer.apply_surface_config(surface); }
         composer.draft.textarea.set_text_clearing_elements("/a");
         composer.draft.textarea.set_cursor(/*pos*/ 2);
         composer.sync_popups();
@@ -916,7 +887,7 @@ mod tests {
     #[test]
     fn side_conversation_tab_does_not_queue_unavailable_match_while_task_running() {
         let mut composer = test_composer();
-        composer.set_side_conversation_active(/*active*/ true);
+        { let mut surface = composer.surface_config(); surface.command_flags.side_conversation_active = /*active*/ true; composer.apply_surface_config(surface); }
         composer.set_task_running(/*running*/ true);
         composer.draft.textarea.set_text_clearing_elements("/comp");
         composer.draft.textarea.set_cursor(/*pos*/ 5);
@@ -929,7 +900,7 @@ mod tests {
     #[test]
     fn side_conversation_tab_queues_exact_available_match_while_task_running() {
         let mut composer = test_composer();
-        composer.set_side_conversation_active(/*active*/ true);
+        { let mut surface = composer.surface_config(); surface.command_flags.side_conversation_active = /*active*/ true; composer.apply_surface_config(surface); }
         composer.set_task_running(/*running*/ true);
         composer
             .draft
@@ -953,7 +924,7 @@ mod tests {
     #[test]
     fn side_conversation_slash_is_inserted_after_unavailable_match() {
         let mut composer = test_composer();
-        composer.set_side_conversation_active(/*active*/ true);
+        { let mut surface = composer.surface_config(); surface.command_flags.side_conversation_active = /*active*/ true; composer.apply_surface_config(surface); }
         composer.set_disable_paste_burst(/*disabled*/ true);
         composer.draft.textarea.set_text_clearing_elements("/new");
         composer.draft.textarea.set_cursor(/*pos*/ 4);
@@ -996,8 +967,8 @@ mod tests {
     fn persistent_menu_selection_dispatches_existing_goal_controls() {
         for (text, cursor) in [("/goal pause", 0), ("/goal pause", 3), ("/GOAL pause", 5)] {
             let mut composer = composer_with_text_at_cursor(text, cursor);
-            composer.set_goal_command_enabled(/*enabled*/ true);
-            composer.set_persistent_command_description(Some("enable persistent mode"));
+            { let mut surface = composer.surface_config(); surface.command_flags.goal_command_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
+            { let mut surface = composer.surface_config(); surface.command_flags.persistent_command_description = Some("enable persistent mode"); composer.apply_surface_config(surface); }
             assert_eq!(
                 press(&mut composer, KeyCode::Enter),
                 InputResult::CommandWithArgs(SlashCommand::Goal, "pause".into(), Vec::new())
@@ -1017,7 +988,7 @@ mod tests {
             ("/persistent /clear", 0, SlashCommand::Persistent),
         ] {
             let mut composer = composer_with_text_at_cursor(text, cursor);
-            composer.set_persistent_command_description(Some("enable persistent mode"));
+            { let mut surface = composer.surface_config(); surface.command_flags.persistent_command_description = Some("enable persistent mode"); composer.apply_surface_config(surface); }
             assert_eq!(
                 press(&mut composer, KeyCode::Enter),
                 InputResult::Command(command)
@@ -1025,7 +996,7 @@ mod tests {
             assert_eq!(composer.current_text(), " /clear");
 
             let mut composer = composer_with_text_at_cursor(text, cursor);
-            composer.set_persistent_command_description(Some("enable persistent mode"));
+            { let mut surface = composer.surface_config(); surface.command_flags.persistent_command_description = Some("enable persistent mode"); composer.apply_surface_config(surface); }
             assert_eq!(press(&mut composer, KeyCode::Tab), InputResult::None);
             assert_eq!(
                 composer.current_text(),

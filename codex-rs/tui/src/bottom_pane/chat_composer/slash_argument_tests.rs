@@ -245,13 +245,13 @@ fn slash_argument_respects_catalog_and_unavailable_thread() {
     composer.sync_popups();
     assert!(!composer.popup_active());
 
-    composer.set_side_conversation_active(/*active*/ true);
+    { let mut surface = composer.surface_config(); surface.command_flags.side_conversation_active = /*active*/ true; composer.apply_surface_config(surface); }
     composer.draft.textarea.set_text_clearing_elements("/mcp ");
     composer.draft.textarea.set_cursor(/*pos*/ 5);
     composer.sync_popups();
     assert!(!composer.popup_active());
 
-    composer.set_side_conversation_active(/*active*/ false);
+    { let mut surface = composer.surface_config(); surface.command_flags.side_conversation_active = /*active*/ false; composer.apply_surface_config(surface); }
     composer.draft.textarea.set_text_clearing_elements("/raw");
     composer.draft.textarea.set_cursor(/*pos*/ 4);
     composer.sync_popups();
