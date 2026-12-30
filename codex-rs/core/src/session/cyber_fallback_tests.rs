@@ -198,7 +198,7 @@ async fn cancelling_while_settings_wait_for_state_prevents_publication() {
         assert!(update.as_mut().now_or_never().is_none());
         session
             .turn_coordinator
-            .mutate(|active| {
+            .update_active_turn(|active| {
                 let active = active.as_mut().expect("active turn");
                 let running = active.running().expect("running turn");
                 running.cancellation_token.cancel();
@@ -226,7 +226,7 @@ async fn a_steer_waiting_for_persistence_cannot_join_a_finished_turn() {
     tokio::pin!(steer);
     assert!(steer.as_mut().now_or_never().is_none());
     assert!(step.turn.extension_data.get::<Admission>().is_some());
-    assert!(session.turn_coordinator.try_inspect(|_| ()).is_some());
+    assert!(session.turn_coordinator.try_read_active_turn(|_| ()).is_some());
     finish_active_task(&session, &finish).await;
     drop(boundary);
     assert_eq!(

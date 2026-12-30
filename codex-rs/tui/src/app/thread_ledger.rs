@@ -458,25 +458,6 @@ impl App {
         self.thread_ledger.selected_backend_id()
     }
 
-    #[cfg(test)]
-    pub(super) fn bind_test_backend(&mut self, backend_id: BackendId) {
-        let address = match self.thread_ledger.selected {
-            ViewAddress::Pending(_) => ViewAddress::Pending(backend_id),
-            ViewAddress::Thread(key) => ViewAddress::Thread(backend_id.thread(key.thread_id)),
-        };
-        if let Some(root) = self.thread_ledger.current().task_root
-            && root.backend_id != backend_id
-        {
-            let key = backend_id.thread(root.thread_id);
-            if let Some(agents) = self.threads.agents.roots.remove(&root) {
-                self.threads.agents.roots.insert(key, agents);
-            }
-            self.thread_ledger.current_mut().task_root = Some(key);
-        }
-        let source = self.thread_ledger.current().view_source();
-        self.thread_ledger.bind_current(address, source);
-    }
-
     /// A confirmed task starts a navigation tree even when the stream
     /// has not yet attached or the server reports a different ancestor.
     pub(super) fn bind_task_root(&mut self, thread_id: ThreadId) -> ThreadKey {

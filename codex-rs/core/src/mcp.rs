@@ -7,7 +7,6 @@ use crate::mcp_tool_exposure::SharedMcpDefinitions;
 use codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
 use codex_config::McpServerConfig;
 use codex_config::types::PluginsConfigToml;
-use codex_mcp::CodexAppsToolsCache;
 use codex_core_plugins::PluginIdentity as CatalogPluginIdentity;
 use codex_core_plugins::PluginsManager;
 use codex_exec_server::ExecutorCapabilityDiscoverySnapshot;
@@ -118,7 +117,6 @@ pub struct McpManager {
     connection_pool: codex_mcp::McpConnectionPool,
     plugins_manager: Arc<PluginsManager>,
     extensions: Arc<ExtensionRegistry<Config>>,
-    codex_apps_tools_cache: CodexAppsToolsCache,
     tool_catalog_cache: McpToolCatalogCache,
     shared_definitions: Arc<SharedMcpDefinitions>,
     ema_state: Arc<codex_mcp::EmaState>,
@@ -129,7 +127,6 @@ impl McpManager {
         Self::new_with_extensions(
             plugins_manager,
             codex_extension_api::empty_extension_registry(),
-            CodexAppsToolsCache::default(),
         )
     }
 
@@ -137,14 +134,12 @@ impl McpManager {
     pub fn new_with_extensions(
         plugins_manager: Arc<PluginsManager>,
         extensions: Arc<ExtensionRegistry<Config>>,
-        codex_apps_tools_cache: CodexAppsToolsCache,
-    ) -> Self {
+        ) -> Self {
         Self {
             parent_bindings: Default::default(),
             connection_pool: codex_mcp::McpConnectionPool::default(),
             plugins_manager,
             extensions,
-            codex_apps_tools_cache,
             tool_catalog_cache: McpToolCatalogCache::default(),
             shared_definitions: Arc::new(SharedMcpDefinitions::default()),
             ema_state: Arc::default(),
@@ -155,7 +150,6 @@ impl McpManager {
         let mut manager = Self::new_with_extensions(
             plugins_manager,
             Arc::clone(&self.extensions),
-            CodexAppsToolsCache::default(),
         );
         manager.parent_bindings = self.parent_bindings.clone();
         manager.connection_pool = self.connection_pool.clone();
@@ -186,10 +180,6 @@ impl McpManager {
                     config.runtime_auth_mode,
                 )
             })
-    }
-
-    pub fn codex_apps_tools_cache(&self) -> CodexAppsToolsCache {
-        self.codex_apps_tools_cache.clone()
     }
 
     pub fn tool_catalog_cache(&self) -> McpToolCatalogCache {

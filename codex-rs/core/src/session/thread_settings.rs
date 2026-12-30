@@ -207,7 +207,7 @@ pub(super) async fn update(
     let commit = session.update_settings(updates).await?;
     let has_running_turn = session
         .turn_coordinator
-        .inspect(|active| active.is_some_and(|turn| turn.running().is_some()))
+        .read_active_turn(|active| active.is_some_and(|turn| turn.running().is_some()))
         .await;
     // A registered running task retains its lineage so it can be recovered after a daemon
     // restart. Reservations and finishing turns have no interrupted work to continue.
@@ -417,36 +417,47 @@ mod tests {
             Some(&42)
         );
 
-        for update in [&from_protocol, &from_with_ext, &from_core] {
-            assert_eq!(
-                update.step_settings.approval_policy,
-                Some(AskForApproval::Never)
-            );
-            assert_eq!(
-                update.step_settings.approvals_reviewer,
-                Some(ApprovalsReviewer::AutoReview)
-            );
-            assert_eq!(update.step_settings.model.as_deref(), Some("gpt-5.4"));
-            assert_eq!(update.step_settings.effort, Some(Some(ReasoningEffort::High)));
-            assert_eq!(
-                update.step_settings.reasoning_summary,
-                Some(ReasoningSummary::Detailed)
-            );
-            assert_eq!(update.step_settings.service_tier, Some(None));
-            assert_eq!(
-                update.step_settings.personality,
-                Some(Personality::Pragmatic)
-            );
-            assert_eq!(
-                update.disabled_plugin_ids.as_deref(),
-                Some(&["plugin-a".to_string()][..])
-            );
-        }
+        assert_eq!(from_protocol.step_settings.approval_policy, Some(AskForApproval::Never));
+        assert_eq!(from_protocol.step_settings.approvals_reviewer, Some(ApprovalsReviewer::AutoReview));
+        assert_eq!(from_protocol.step_settings.model.as_deref(), Some("gpt-5.4"));
+        assert_eq!(from_protocol.step_settings.effort, Some(Some(ReasoningEffort::High)));
+        assert_eq!(from_protocol.step_settings.reasoning_summary, Some(ReasoningSummary::Detailed));
+        assert_eq!(from_protocol.step_settings.service_tier, Some(None));
+        assert_eq!(from_protocol.step_settings.personality, Some(Personality::Pragmatic));
+        assert_eq!(from_protocol.disabled_plugin_ids.as_deref(), Some(&["plugin-a".to_string()][..]));
+
+        assert_eq!(from_with_ext.step_settings.approval_policy, Some(AskForApproval::Never));
+        assert_eq!(from_with_ext.step_settings.approvals_reviewer, Some(ApprovalsReviewer::AutoReview));
+        assert_eq!(from_with_ext.step_settings.model.as_deref(), Some("gpt-5.4"));
+        assert_eq!(from_with_ext.step_settings.effort, Some(Some(ReasoningEffort::High)));
+        assert_eq!(from_with_ext.step_settings.reasoning_summary, Some(ReasoningSummary::Detailed));
+        assert_eq!(from_with_ext.step_settings.service_tier, Some(None));
+        assert_eq!(from_with_ext.step_settings.personality, Some(Personality::Pragmatic));
+        assert_eq!(from_with_ext.disabled_plugin_ids.as_deref(), Some(&["plugin-a".to_string()][..]));
+
+        assert_eq!(from_core.step_settings.approval_policy, Some(AskForApproval::Never));
+        assert_eq!(from_core.step_settings.approvals_reviewer, Some(ApprovalsReviewer::AutoReview));
+        assert_eq!(from_core.step_settings.model.as_deref(), Some("gpt-5.4"));
+        assert_eq!(from_core.step_settings.effort, Some(Some(ReasoningEffort::High)));
+        assert_eq!(from_core.step_settings.reasoning_summary, Some(ReasoningSummary::Detailed));
+        assert_eq!(from_core.step_settings.service_tier, Some(None));
+        assert_eq!(from_core.step_settings.personality, Some(Personality::Pragmatic));
+        assert_eq!(from_core.disabled_plugin_ids.as_deref(), Some(&["plugin-a".to_string()][..]));
     }
 
     #[tokio::test]
     async fn preview_apply_and_restore_are_equivalent_through_unified_pipeline() {
         let (session, _turn, _events) = make_session_and_context_with_rx().await;
+        // Seed explicit baseline values so restoring the baseline verifies round-trip restore
+        // for summary and personality instead of leaving None fields unchanged.
+        session
+            .restore_thread_settings(ThreadSettingsOverrides {
+                summary: Some(ReasoningSummary::Auto),
+                personality: Some(Personality::Friendly),
+                ..Default::default()
+            })
+            .await
+            .expect("seed baseline");
         let baseline = session.restorable_thread_settings().await;
         let before = session.thread_config_snapshot().await;
 
@@ -468,14 +479,12 @@ mod tests {
             .preview_thread_settings_overrides(candidate.clone())
             .await
             .expect("valid override preview");
-        // Preview must not mutate live session state.
         let still_before = session.thread_config_snapshot().await;
         assert_eq!(still_before.approval_policy, before.approval_policy);
         assert_eq!(still_before.reasoning_summary, before.reasoning_summary);
         assert_eq!(still_before.personality, before.personality);
         assert_eq!(still_before.disabled_plugin_ids, before.disabled_plugin_ids);
 
-        // Apply through restore and verify live state matches preview exactly.
         session
             .restore_thread_settings(candidate)
             .await
@@ -500,8 +509,6 @@ mod tests {
             Some(&["disabled-one".to_string()][..])
         );
 
-        // Restoring the baseline snapshot brings back every captured field;
-        // Option<T> fields like summary/personality omit None ("leave unchanged").
         session
             .restore_thread_settings(baseline)
             .await
@@ -509,7 +516,7 @@ mod tests {
         let restored = session.thread_config_snapshot().await;
         assert_eq!(restored.approval_policy, before.approval_policy);
         assert_eq!(restored.disabled_plugin_ids, before.disabled_plugin_ids);
-        assert_eq!(restored.reasoning_summary, after.reasoning_summary);
-        assert_eq!(restored.personality, after.personality);
+        assert_eq!(restored.reasoning_summary, before.reasoning_summary);
+        assert_eq!(restored.personality, before.personality);
     }
 }

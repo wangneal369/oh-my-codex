@@ -24,7 +24,6 @@ use startup::chatgpt_auth_provider_for_server;
 use startup::emit_update;
 use startup::mcp_init_error_display;
 use startup::mcp_startup_failure_reason;
-use startup::should_share_codex_apps_tools_cache;
 pub(crate) use tool_catalog::BindingCatalogRevision;
 pub use tool_catalog::tool_is_model_visible;
 
@@ -465,9 +464,7 @@ impl McpConnectionSet {
             tx_event,
             startup_cancellation_token,
             runtime_context,
-            codex_apps_tools_cache: _,
             tool_catalog_cache,
-            codex_apps_tools_cache_key,
             client_mcp_extensions,
             auth,
             auth_manager,
@@ -653,13 +650,6 @@ impl McpConnectionSet {
                 } => bearer_token_env_var.is_some(),
                 McpServerTransportConfig::Stdio { .. } => false,
             };
-            // Filtered catalogs must not read or populate an unrestricted shared cache.
-            // Shared Apps discovery does not include per-registration providers in its key.
-            let eligible_for_apps_cache = is_host_owned_codex_apps
-                && server.request_hook().is_none()
-                && server.request_auth_provider().is_none()
-                && !server.requires_read_only_mcp_tools()
-                && should_share_codex_apps_tools_cache(&server_name, uses_env_bearer_token);
             let openai_runtime = runtime_auth.as_ref().filter(|_| {
                 !uses_env_bearer_token
                     && configured_config.is_local_environment()
@@ -671,7 +661,6 @@ impl McpConnectionSet {
                                 != codex_http_client::OpenAiDestination::Other)
             });
             let runtime_auth_mode = openai_runtime.map(|(_, mode)| *mode);
-            let apps_cache_context = || -> Option<()> { None };
             // The reserved Codex Apps registration follows the shared
             // AuthManager across refreshes. In the hosted-plugin path, this
             // is the ChatGPT /ps/mcp connection. User-configured MCP
@@ -734,8 +723,6 @@ impl McpConnectionSet {
                 runtime_auth_provider.as_ref(),
                 runtime_auth_mode,
                 auth,
-                eligible_for_apps_cache
-                    .then(|| (codex_home.clone(), codex_apps_tools_cache_key.clone())),
                 client_elicitation_capability.clone(),
                 client_mcp_extensions.clone(),
                 previous
@@ -1016,7 +1003,6 @@ impl McpConnectionSet {
                     ConnectionKey {
                         server_name: server_name.clone(),
                         identity: connection_identity.clone(),
-                        account: codex_apps_tools_cache_key.clone(),
                         auth_state: auth_manager.as_ref().map(|manager| {
                             (
                                 Arc::clone(manager),
@@ -1035,7 +1021,6 @@ impl McpConnectionSet {
                 } else {
                     (None, None)
                 };
-            let codex_apps_tools_cache_context = apps_cache_context();
             let initial_measurement = Arc::new(OnceLock::new());
             let mut async_managed_client = AsyncManagedClient::new(
                 connection_auth,
@@ -1049,7 +1034,6 @@ impl McpConnectionSet {
                 cancel_token.clone(),
                 tx_event.clone(),
                 elicitation_requests.clone(),
-                codex_apps_tools_cache_context,
                 tool_catalog_cache_context,
                 runtime_context.clone(),
                 resolved_environment,

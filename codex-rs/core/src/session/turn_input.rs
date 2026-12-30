@@ -1181,11 +1181,11 @@ impl Session {
                 && use_realtime
             {
                 self.turn_coordinator
-                    .with_turn_and(history, |active, history| step_fn(active, Some(history)))
+                    .with_active_turn_and(history, |active, history| step_fn(active, Some(history)))
                     .await
             } else {
                 self.turn_coordinator
-                    .mutate(|active| step_fn(active, None))
+                    .update_active_turn(|active| step_fn(active, None))
                     .await
             };
             match step {

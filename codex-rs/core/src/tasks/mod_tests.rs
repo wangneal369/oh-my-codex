@@ -130,7 +130,7 @@ async fn turn_completion_rejects_uploaded_audio_without_losing_other_pending_inp
 
     session
         .turn_coordinator
-        .mutate(|active| {
+        .update_active_turn(|active| {
             let running = active
                 .as_mut()
                 .and_then(crate::state::ActiveTurn::running_mut)

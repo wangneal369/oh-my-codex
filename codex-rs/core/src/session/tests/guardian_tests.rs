@@ -391,7 +391,7 @@ async fn request_permissions_uses_issuing_step_policy_and_reviewer() {
     .await;
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
     let mut step = StepContext::for_test(turn);
     let captured = Arc::get_mut(&mut step).expect("unshared step");
@@ -471,7 +471,7 @@ async fn request_permissions_guardian_review_stops_when_cancelled(
     let active_turn = ActiveTurn::default();
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(active_turn))
+        .update_active_turn(|active| *active = Some(active_turn))
         .await;
     let turn_context_raw = Arc::get_mut(&mut turn_context).expect("single turn context ref");
     Arc::make_mut(&mut turn_context_raw.config)
@@ -822,7 +822,7 @@ async fn network_approval_uses_published_task_authority_within_same_turn(
     // Inject later-step authority directly while live policy changes remain gated.
     session
         .turn_coordinator
-        .mutate(|active| {
+        .update_active_turn(|active| {
             let running = active
                 .as_mut()
                 .expect("active turn")

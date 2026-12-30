@@ -29,8 +29,6 @@ use codex_config::types::AppToolApproval;
 use codex_config::types::ApprovalsReviewer;
 use codex_config::types::AuthKeyringBackendKind;
 use codex_config::types::OAuthCredentialsStoreMode;
-use crate::CodexAppsToolsCache;
-use crate::codex_apps_tools_cache_key;
 use codex_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
 use codex_exec_server::FileSystemSandboxContext;
 use codex_login::CodexAuth;
@@ -485,7 +483,6 @@ pub async fn read_mcp_resource(
         codex_features::RuntimeAuthMode,
     )>,
     runtime_context: McpRuntimeContext,
-    codex_apps_tools_cache: CodexAppsToolsCache,
     tool_catalog_cache: crate::McpToolCatalogCache,
     server: &str,
     environment_id: Option<&str>,
@@ -515,9 +512,7 @@ pub async fn read_mcp_resource(
             tx_event: None,
             startup_cancellation_token: cancel_token.clone(),
             runtime_context,
-            codex_apps_tools_cache,
             tool_catalog_cache,
-            codex_apps_tools_cache_key: codex_apps_tools_cache_key(auth),
             client_mcp_extensions: ClientMcpExtensions::default(),
             auth: auth.cloned(),
             auth_manager: None,
@@ -571,7 +566,6 @@ pub async fn collect_mcp_server_status_snapshot_with_detail(
         codex_features::RuntimeAuthMode,
     )>,
     runtime_context: McpRuntimeContext,
-    codex_apps_tools_cache: CodexAppsToolsCache,
     tool_catalog_cache: crate::McpToolCatalogCache,
     detail: McpSnapshotDetail,
     mcp_servers: HashMap<McpServerKey, EffectiveMcpServer>,
@@ -612,9 +606,7 @@ pub async fn collect_mcp_server_status_snapshot_with_detail(
             tx_event: None,
             startup_cancellation_token: cancel_token.clone(),
             runtime_context,
-            codex_apps_tools_cache,
             tool_catalog_cache,
-            codex_apps_tools_cache_key: codex_apps_tools_cache_key(auth),
             client_mcp_extensions: ClientMcpExtensions::default(),
             auth: auth.cloned(),
             auth_manager: None,

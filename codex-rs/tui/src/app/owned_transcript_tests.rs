@@ -852,8 +852,8 @@ async fn owned_details_keep_the_composer_cursor_and_screen() -> Result<()> {
     }
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into()))
         .await?;
-    app.thread_ledger.current_mut().chat_widget
-        .set_pet_image_support_for_tests(crate::image_protocol::PetImageSupport::Supported(protocol));
+    let _ = protocol;
+    tui.probed_kitty_graphics = Some(true);
     app.thread_ledger.current_mut().transcript_cells
         .push(Arc::new(crate::test_support::image_generation_cell(
             "image-call".to_string(),
@@ -2529,8 +2529,7 @@ async fn composer_thumbnails_follow_draft_deletion_and_resize() -> Result<()> {
         let mut app = crate::app::test_support::make_test_app().await;
         let mut tui = crate::tui::test_support::make_test_tui()?;
         tui.set_owned_screen(owned)?;
-        app.thread_ledger.current_mut().chat_widget
-            .set_pet_image_support_for_tests(PetImageSupport::Supported(ImageProtocol::Kitty));
+        tui.probed_kitty_graphics = Some(true);
         app.thread_ledger.current_mut().chat_widget
             .attach_images([portrait.clone()], ClipboardPasteContext::Composer);
         app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Home.into());
@@ -2616,14 +2615,8 @@ async fn composer_thumbnails_follow_draft_deletion_and_resize() -> Result<()> {
         app.render_chat_widget_frame(&mut tui, wide)?;
         assert_eq!(tui.retained_images.len(), 1);
         // Both insufficient height and an unsupported terminal leave the references editable.
-        for (height, support) in [
-            (5, PetImageSupport::Supported(ImageProtocol::Kitty)),
-            (
-                24,
-                PetImageSupport::Unsupported(PetImageUnsupportedReason::Terminal),
-            ),
-        ] {
-            app.thread_ledger.current_mut().chat_widget.set_pet_image_support_for_tests(support);
+        for (height, probed_kitty) in [(5, true), (24, false)] {
+            tui.probed_kitty_graphics = Some(probed_kitty);
             app.render_chat_widget_frame(&mut tui, Size::new(wide.width, height))?;
             assert!(tui.retained_images.is_empty());
             assert!(

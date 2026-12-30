@@ -266,7 +266,7 @@ impl LiveTurn {
 impl Session {
     pub(crate) async fn live_turn_settings(&self, turn_id: &str) -> Option<LiveTurn> {
         self.turn_coordinator
-            .inspect(|active| {
+            .read_active_turn(|active| {
                 let active = active?;
                 let running = active.running()?;
                 let turn = &running.turn_context;
@@ -390,7 +390,7 @@ impl Session {
 
         // Confirm the task we originally targeted is still running.
         self.turn_coordinator
-            .with_turn_and(&self.state, |active, state| {
+            .with_active_turn_and(&self.state, |active, state| {
                 let Some(running) = active
                     .as_mut()
                     .and_then(|active| target.running_mut(active))

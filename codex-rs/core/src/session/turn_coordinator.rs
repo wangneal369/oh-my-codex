@@ -1,7 +1,5 @@
 //! Single owner of the active turn slot, reservation lifecycle, shutdown admission fence,
 //! sampling-interrupt coordination, and V3 worker-slot snapshots.
-//!
-//! No production module outside this file locks the raw active-turn mutex directly.
 
 use super::input_queue::InputQueue;
 use super::input_queue::InputQueueActivity;
@@ -218,12 +216,12 @@ impl TurnCoordinator {
         }
     }
 
-    pub(crate) async fn inspect<R>(&self, f: impl FnOnce(Option<&ActiveTurn>) -> R) -> R {
+    pub(crate) async fn read_active_turn<R>(&self, f: impl FnOnce(Option<&ActiveTurn>) -> R) -> R {
         let active = self.active_turn.lock().await;
         f(active.as_ref())
     }
 
-    pub(crate) fn try_inspect<R>(&self, f: impl FnOnce(Option<&ActiveTurn>) -> R) -> Option<R> {
+    pub(crate) fn try_read_active_turn<R>(&self, f: impl FnOnce(Option<&ActiveTurn>) -> R) -> Option<R> {
         let active = self.active_turn.try_lock().ok()?;
         Some(f(active.as_ref()))
     }
@@ -260,7 +258,7 @@ impl TurnCoordinator {
         active.as_ref().and_then(ActiveTurn::input_barrier)
     }
 
-    pub(crate) async fn mutate<R>(&self, f: impl FnOnce(&mut Option<ActiveTurn>) -> R) -> R {
+    pub(crate) async fn update_active_turn<R>(&self, f: impl FnOnce(&mut Option<ActiveTurn>) -> R) -> R {
         let mut active = self.active_turn.lock().await;
         f(&mut active)
     }
@@ -268,7 +266,7 @@ impl TurnCoordinator {
     /// Run `f` atomically against the turn slot and `other` without holding the
     /// turn-slot lock while waiting for `other`, so steering and teardown proceed
     /// unblocked when `other` is contended.
-    pub(crate) async fn with_turn_and<T, R>(
+    pub(crate) async fn with_active_turn_and<T, R>(
         &self,
         other: &Mutex<T>,
         f: impl FnOnce(&mut Option<ActiveTurn>, &mut T) -> R,
@@ -291,7 +289,7 @@ impl TurnCoordinator {
 
     /// Async-safe variant for coordinated turn-slot + `other` reads that do not
     /// mutate or need to check cancellation while acquiring.
-    pub(crate) async fn with_turn_and_or_cancel<T, R>(
+    pub(crate) async fn with_active_turn_and_or_cancel<T, R>(
         &self,
         other: &Mutex<T>,
         cancellation: &CancellationToken,
@@ -300,7 +298,7 @@ impl TurnCoordinator {
         tokio::select! {
             biased;
             () = cancellation.cancelled() => Err(CodexErr::TurnAborted),
-            value = self.with_turn_and(other, f) => Ok(value),
+            value = self.with_active_turn_and(other, f) => Ok(value),
         }
     }
 
@@ -776,7 +774,7 @@ mod tests {
         let cancel_clone = cancel.clone();
         let mcp_clone = mcp_cancel.clone();
         coordinator
-            .mutate(|active| {
+            .update_active_turn(|active| {
                 let turn = active.insert(ActiveTurn::default());
                 assert!(turn.try_bind(&turn_context.sub_id));
                 turn.install(|pending_input| RunningTurn {
@@ -845,7 +843,7 @@ mod tests {
         ));
         let handle = AbortOnDropHandle::new(tokio::spawn(std::future::pending::<()>()));
         coordinator
-            .mutate(|active| {
+            .update_active_turn(|active| {
                 let turn = active.as_mut().unwrap();
                 turn.install(|pending_input| RunningTurn {
                     pending_input,
@@ -1089,7 +1087,7 @@ mod tests {
         let coordinator = TurnCoordinator::new();
         let other = Mutex::new(0usize);
         let guard = other.lock().await;
-        let fut = coordinator.with_turn_and(&other, |active, val| {
+        let fut = coordinator.with_active_turn_and(&other, |active, val| {
             *val += 1;
             active.is_some()
         });

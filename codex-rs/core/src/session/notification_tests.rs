@@ -113,7 +113,7 @@ async fn turn_completion_preserves_notification_budget_and_queued_user_input() {
     let _ = tokio::join!(finish, async {
         while !session
             .turn_coordinator
-            .inspect(|active| {
+            .read_active_turn(|active| {
                 active
                     .expect("turn remains active while final recording is blocked")
                     .is_finishing()

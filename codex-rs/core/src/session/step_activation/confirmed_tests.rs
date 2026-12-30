@@ -58,7 +58,7 @@ async fn contended_confirmation_releases_the_active_turn_before_waiting() {
         let mut context = Context::from_waker(futures::task::noop_waker_ref());
         assert!(std::future::Future::poll(update.as_mut(), &mut context).is_pending());
         assert!(
-            session.turn_coordinator.try_inspect(|_| ()).is_some(),
+            session.turn_coordinator.try_read_active_turn(|_| ()).is_some(),
             "active turn held while waiting for state"
         );
         cancellation.cancel();

@@ -190,7 +190,7 @@ impl Session {
             }
             let outcome = self
                 .turn_coordinator
-                .with_turn_and(&self.state, |active, state| -> Result<Outcome, String> {
+                .with_active_turn_and(&self.state, |active, state| -> Result<Outcome, String> {
                     let running = active
                         .as_mut()
                         .filter(|_| !cancellation.is_cancelled())

@@ -315,7 +315,7 @@ impl Session {
     /// An idle parent's last turn may have a superseded grant.
     pub(crate) async fn current_owner_bindings(&self) -> TurnEnvironmentSnapshot {
         self.turn_coordinator
-            .with_turn_and(&self.state, |active, _state| {
+            .with_active_turn_and(&self.state, |active, _state| {
                 let bindings = &self.services.turn_environments;
                 if !self.features.enabled(Feature::SubagentThreadEnvironments)
                     && active.as_ref().is_some_and(|turn| turn.running().is_some())

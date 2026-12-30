@@ -323,6 +323,6 @@ async fn clear_active_turn(thread: &CodexThread) {
     thread
         .session
         .turn_coordinator
-        .mutate(|active| *active = None)
+        .update_active_turn(|active| *active = None)
         .await;
 }

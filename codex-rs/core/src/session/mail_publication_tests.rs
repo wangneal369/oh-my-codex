@@ -127,7 +127,7 @@ async fn replacement_keeps_its_mail_while_waiting_for_admission() -> anyhow::Res
     // Replacement releases the slot before signalling cancellation. Pause it there.
     let slot = session
         .turn_coordinator
-        .mutate(|active| active.take())
+        .update_active_turn(|active| active.take())
         .await;
     let old = slot.expect("first turn").detach().expect("running task");
     let next = session.new_default_turn().await;

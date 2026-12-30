@@ -1,5 +1,26 @@
 //! App-level orchestration tests for the TUI.
 
+impl super::App {
+    pub(super) fn bind_test_backend(&mut self, backend_id: crate::backend_id::BackendId) {
+        use super::thread_views::ViewAddress;
+        let address = match self.thread_ledger.selected {
+            ViewAddress::Pending(_) => ViewAddress::Pending(backend_id),
+            ViewAddress::Thread(key) => ViewAddress::Thread(backend_id.thread(key.thread_id)),
+        };
+        if let Some(root) = self.thread_ledger.current().task_root
+            && root.backend_id != backend_id
+        {
+            let key = backend_id.thread(root.thread_id);
+            if let Some(agents) = self.threads.agents.roots.remove(&root) {
+                self.threads.agents.roots.insert(key, agents);
+            }
+            self.thread_ledger.current_mut().task_root = Some(key);
+        }
+        let source = self.thread_ledger.current().view_source();
+        self.thread_ledger.bind_current(address, source);
+    }
+}
+
 #[path = "tests/conversation_width_tests.rs"]
 mod conversation_width_tests;
 
@@ -75,7 +96,7 @@ mod quick_dials_tests;
 #[path = "tests/unavailable_commands_tests.rs"]
 mod unavailable_commands;
 #[path = "tests/view_routing_tests.rs"]
-mod view_routing_tests;
+pub(super) mod view_routing_tests;
 pub(super) use view_routing_tests::make_routed_test_app;
 
 #[path = "tests/backend_sessions_tests.rs"]
@@ -4885,9 +4906,7 @@ async fn handle_start_side_seeds_navigation_before_thread_started() -> Result<()
             let image_path = app.config.codex_home.join("divider.png");
             image::RgbaImage::from_pixel(8, 16, image::Rgba([80, 30, 20, 255]))
                 .save(&image_path)?;
-            app.thread_ledger.current_mut().chat_widget.set_pet_image_support_for_tests(
-                crate::image_protocol::PetImageSupport::Supported(crate::image_protocol::ImageProtocol::Kitty),
-            );
+            tui.probed_kitty_graphics = Some(true);
             app.thread_ledger.current_mut().transcript_cells
                 .push(Arc::new(crate::test_support::image_generation_cell(
                     "divider".into(),

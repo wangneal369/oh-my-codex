@@ -308,8 +308,6 @@ impl ChatWidget {
             status_state: StatusState::default(),
             review: ReviewState::default(),
             active_hook_cell: None,
-            #[cfg(test)]
-            pet_image_support_override: None,
             thread_id: None,
             pending_cloud_thread: None,
             cloud_task_login: Default::default(),

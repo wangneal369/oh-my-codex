@@ -327,7 +327,7 @@ async fn steering_does_not_wait_for_realtime_history() {
     // handoff has the next lock, but ordinary text must still be accepted.
     let handoff = session
         .turn_coordinator
-        .with_turn_and(history, |active, history| {
+        .with_active_turn_and(history, |active, history| {
             let _ = (active, history);
         });
     tokio::pin!(handoff);
@@ -439,7 +439,7 @@ async fn saved_message_wake_checks_the_last_started_turn_during_admission() {
     let (session, _, _rx) = make_session_and_context_with_rx().await;
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
     for (last_started, reason) in [
         ("original", NotSubmittedReason::NotIdle),

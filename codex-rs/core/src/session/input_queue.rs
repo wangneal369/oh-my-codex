@@ -669,7 +669,7 @@ mod tests {
             coordinator: &super::super::turn_coordinator::TurnCoordinator,
         ) -> Vec<InputQueueEntry> {
             coordinator
-                .mutate(|active| {
+                .update_active_turn(|active| {
                     if let Some(running) = active
                         .as_mut()
                         .and_then(crate::state::ActiveTurn::running_mut)

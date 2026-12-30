@@ -31,13 +31,6 @@ pub(super) fn chatgpt_auth_provider_for_server(
     chatgpt_auth_provider
 }
 
-pub(super) fn should_share_codex_apps_tools_cache(
-    server_name: &str,
-    uses_env_bearer_token: bool,
-) -> bool {
-    server_name == CODEX_APPS_MCP_SERVER_NAME && !uses_env_bearer_token
-}
-
 pub(super) async fn emit_update(
     submit_id: &str,
     tx_event: &Sender<Event>,

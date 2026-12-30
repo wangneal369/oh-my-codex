@@ -63,6 +63,50 @@ pub(in crate::app) struct EventDispatcher {
 }
 
 impl EventDispatcher {
+    /// Route an already-gated `AppEvent` through its owning `EventFamily` handler.
+    pub(super) fn dispatch<'a>(
+        app: &'a mut super::super::App,
+        tui: &'a mut crate::tui::Tui,
+        app_server: &'a mut crate::app_server_session::AppServerSession,
+        event: AppEvent,
+        from_agents_overview: bool,
+        sparkle_model: Option<String>,
+    ) -> color_eyre::eyre::Result<super::DispatchOutcome<'a>> {
+        let family = Self::classify(&event);
+        match family {
+            EventFamily::AgentsAndSide => {
+                app.dispatch_agents_and_side(tui, app_server, event, from_agents_overview, sparkle_model)
+            }
+            EventFamily::ControlAndLifecycle => {
+                app.dispatch_control_and_lifecycle(tui, app_server, event, sparkle_model)
+            }
+            EventFamily::DiagnosticsAndWarnings => {
+                app.dispatch_diagnostics_and_warnings(tui, app_server, event, sparkle_model)
+            }
+            EventFamily::HistoryAndReplay => {
+                app.dispatch_history_and_replay(tui, app_server, event, sparkle_model)
+            }
+            EventFamily::ModelAndSettings => {
+                app.dispatch_model_and_settings(tui, app_server, event, sparkle_model)
+            }
+            EventFamily::OverlayAndUi => {
+                app.dispatch_overlay_and_ui(tui, app_server, event, sparkle_model)
+            }
+            EventFamily::SessionAndWorktree => {
+                app.dispatch_session_and_worktree(tui, app_server, event, sparkle_model)
+            }
+            EventFamily::ThreadRouting => {
+                app.dispatch_thread_routing(tui, app_server, event, from_agents_overview, sparkle_model)
+            }
+            EventFamily::ToolsAndExternal => {
+                app.dispatch_tools_and_external(tui, app_server, event, sparkle_model)
+            }
+            EventFamily::VoiceAndRealtime => {
+                app.dispatch_voice_and_realtime(tui, app_server, event, sparkle_model)
+            }
+        }
+    }
+
     /// Categorize every `AppEvent` variant into its owning domain family.
     pub(in crate::app) fn classify(event: &AppEvent) -> EventFamily {
         match event {
@@ -159,7 +203,6 @@ impl EventDispatcher {
             | AppEvent::SettingsSelectionClosed
             | AppEvent::SettingsSelectionSettled
             | AppEvent::PersistModelSelection { .. }
-            | AppEvent::PersistRealtimeVoiceSelection { .. }
             | AppEvent::PersistServiceTierSelection { .. }
             | AppEvent::PersistDaybreakSelection { .. }
             | AppEvent::FullscreenTranscriptSelected { .. }
@@ -350,6 +393,7 @@ impl EventDispatcher {
             | AppEvent::ChangeWorkingDirectory { .. }
             | AppEvent::ResolveCloudTaskRead { .. }
             | AppEvent::ImplementPlanInFreshSession { .. }
+            | AppEvent::ResumeBackendSession(..)
             | AppEvent::FocusCloudTask(..)
             | AppEvent::RetryCloudTask(..)
             | AppEvent::OpenDiff { .. }
@@ -388,7 +432,6 @@ impl EventDispatcher {
             | AppEvent::OpenResumePicker
             | AppEvent::ResumeSessionByIdOrName(..)
             | AppEvent::ResumeUnarchivedThread(..)
-            | AppEvent::ResumeBackendSession(..)
             | AppEvent::ArchiveCurrentThread
             | AppEvent::ArchivePrimaryChecked(..)
             | AppEvent::ArchiveFinished { .. }
@@ -441,7 +484,8 @@ impl EventDispatcher {
             | AppEvent::PersistRealtimeDevice { .. }
             | AppEvent::PersistRealtimeInputChannel { .. }
             | AppEvent::RealtimeVoicesLoaded { .. }
-            | AppEvent::RealtimeVoiceSaved { .. } => EventFamily::VoiceAndRealtime,
+            | AppEvent::RealtimeVoiceSaved { .. }
+            | AppEvent::PersistRealtimeVoiceSelection { .. } => EventFamily::VoiceAndRealtime,
         }
     }
 
@@ -712,5 +756,56 @@ mod tests {
             })
         ));
         assert!(dispatcher.take_next_transition(/*resume_picker_ready*/ true).is_none());
+    }
+
+    #[tokio::test]
+    async fn dispatch_routes_events_through_family_handlers() -> color_eyre::eyre::Result<()> {
+        use crate::app::AppRunControl;
+        use crate::app::ExitReason;
+        use crate::app_server_session::AppServerSession;
+        use crate::app_server_session::ThreadParamsMode;
+        use crate::backend_id::BackendId;
+        use codex_app_server_client::AppServerClient;
+        use codex_app_server_client::InProcessAppServerClient;
+
+        let (mut app, mut tui, _events) =
+            Box::pin(crate::app::tests::view_routing_tests::make_routed_test_app()).await?;
+        let (client, _commands, _server_events) = InProcessAppServerClient::channel(/*capacity*/ 8);
+        let mut app_server = AppServerSession::new(
+            BackendId::new(),
+            AppServerClient::InProcess(client),
+            ThreadParamsMode::Embedded,
+        );
+
+        let open_outcome = EventDispatcher::dispatch(
+            &mut app,
+            &mut tui,
+            &mut app_server,
+            AppEvent::OpenResumePicker,
+            /*from_agents_overview*/ false,
+            /*sparkle_model*/ None,
+        )?;
+        assert!(matches!(
+            open_outcome,
+            super::super::DispatchOutcome::Done(AppRunControl::Continue)
+        ));
+        drop(open_outcome);
+        assert!(app.dispatcher.open_resume_picker);
+
+        let exit_outcome = EventDispatcher::dispatch(
+            &mut app,
+            &mut tui,
+            &mut app_server,
+            AppEvent::FatalExitRequest("stop-now".into()),
+            /*from_agents_overview*/ false,
+            /*sparkle_model*/ None,
+        )?;
+        assert!(matches!(
+            exit_outcome,
+            super::super::DispatchOutcome::Done(AppRunControl::Exit(
+                ExitReason::Fatal(ref msg)
+            )) if msg == "stop-now"
+        ));
+        Ok(())
     }
 }

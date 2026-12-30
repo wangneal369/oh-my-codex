@@ -247,7 +247,7 @@ impl Session {
         // its input or starting plugin setup. Check again after setup.
         let attached = self
             .turn_coordinator
-            .mutate(|active| {
+            .update_active_turn(|active| {
                 let Some(queue) = active
                     .as_mut()
                     .filter(|turn| Arc::ptr_eq(&turn.turn_state, reservation.turn_state()))
