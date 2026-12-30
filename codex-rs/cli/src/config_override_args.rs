@@ -36,7 +36,6 @@ pub(super) fn try_parse_from(
         }
     }
     let mut matches = command.try_get_matches_from_mut(&args)?;
-    crate::queue_cmd::validate_options(&command, &matches)?;
     if supplied(&matches, "approvals_reviewer") && supplied(&matches, "auto_review") {
         return Err(command.error(
             clap::error::ErrorKind::ArgumentConflict,

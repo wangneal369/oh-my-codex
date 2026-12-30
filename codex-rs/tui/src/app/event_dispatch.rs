@@ -943,22 +943,6 @@ impl App {
             AppEvent::OpenDesktopThread { thread_id } => {
                 self.open_desktop_thread(thread_id);
             }
-            AppEvent::PetSelected { pet_id } => {
-                self.handle_pet_selected(tui, pet_id);
-            }
-            AppEvent::PetPreviewRequested { pet_id } => {
-                self.chat_widget.start_pet_picker_preview(pet_id);
-            }
-            AppEvent::PetPreviewLoaded { request_id, result } => {
-                self.handle_pet_preview_loaded(tui, request_id, result);
-            }
-            AppEvent::ConfiguredPetLoaded {
-                generation,
-                pet_id,
-                result,
-            } => {
-                self.handle_configured_pet_loaded(tui, generation, pet_id, result);
-            }
             AppEvent::RefreshConnectors { force_refetch } => {
                 self.chat_widget.refresh_connectors(force_refetch);
             }
@@ -2384,8 +2368,6 @@ impl App {
             | AppEvent::ThreadHistoryEntryResponse { .. }
             | AppEvent::OpenDiff { .. }
             | AppEvent::SidebarDiffLoaded { .. }
-            | AppEvent::PetDisabled
-            | AppEvent::PetSelectionLoaded { .. }
             | AppEvent::McpLoginStarted { .. }
             | AppEvent::StartFileSearch(..)
             | AppEvent::ApplyBackendBannerFallback { .. }

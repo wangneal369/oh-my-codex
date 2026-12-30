@@ -492,7 +492,7 @@ fn attachment_pixels_clip_independently_without_becoming_message_text() {
     };
     let cells: Vec<Arc<dyn HistoryCell>> = vec![Arc::new(cell)];
     let mut view = crate::transcript_view::TranscriptView::default();
-    view.image_protocol = Some(crate::pets::ImageProtocol::Kitty);
+    view.image_protocol = Some(crate::image_protocol::ImageProtocol::Kitty);
     view.set_dot_test_size(Some((8, 16)));
     let area = Rect::new(3, 2, 42, 12);
     let mut buf = Buffer::empty(area);
@@ -576,7 +576,7 @@ fn attachment_pixels_clip_independently_without_becoming_message_text() {
     let area = Rect::new(0, 0, 42, 1);
     let mut row = Buffer::empty(area);
     let view = reader.dot_view();
-    view.image_protocol = Some(crate::pets::ImageProtocol::Kitty);
+    view.image_protocol = Some(crate::image_protocol::ImageProtocol::Kitty);
     view.render(area, &mut row, &uploading);
     view.jump_to_entry(&uploading, /*index*/ 0);
     view.scroll(&uploading, /*rows*/ 2);

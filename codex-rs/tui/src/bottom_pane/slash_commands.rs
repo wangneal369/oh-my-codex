@@ -70,7 +70,6 @@ pub(crate) struct BuiltinCommandFlags {
     pub(crate) daybreak_command_description: Option<&'static str>,
     pub(crate) goal_command_enabled: bool,
     pub(crate) persistent_command_description: Option<&'static str>,
-    pub(crate) pets_command_enabled: bool,
     pub(crate) dots_enabled: bool,
     pub(crate) voice_command_enabled: bool,
     pub(crate) worktrees_enabled: bool,
@@ -95,7 +94,6 @@ pub(crate) fn builtins_for_input(flags: BuiltinCommandFlags) -> Vec<(&'static st
         .filter(|(_, cmd)| {
             flags.persistent_command_description.is_some() || *cmd != SlashCommand::Persistent
         })
-        .filter(|(_, cmd)| flags.pets_command_enabled || *cmd != SlashCommand::Pets)
         .filter(|(_, cmd)| flags.dots_enabled || *cmd != SlashCommand::Dot)
         .filter(|(_, cmd)| flags.worktrees_enabled || *cmd != SlashCommand::Worktree)
         .filter(|(_, cmd)| flags.voice_command_enabled || *cmd != SlashCommand::Voice)
@@ -248,7 +246,6 @@ mod tests {
             daybreak_command_description: Some(""),
             goal_command_enabled: true,
             persistent_command_description: Some("enable persistent mode"),
-            pets_command_enabled: true,
             dots_enabled: true,
             voice_command_enabled: true,
             worktrees_enabled: true,

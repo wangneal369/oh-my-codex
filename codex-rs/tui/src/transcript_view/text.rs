@@ -759,7 +759,7 @@ impl TextLayout {
     pub(super) fn from_dot_source(
         cell: &Arc<dyn crate::history_cell::HistoryCell>,
         width: u16,
-        protocol: Option<crate::pets::ImageProtocol>,
+        protocol: Option<crate::image_protocol::ImageProtocol>,
         cell_size: Option<(u32, u32)>,
     ) -> Option<Self> {
         let message = crate::dot::irc::DotMessageCell::from_cell(cell.as_ref())?;

@@ -925,18 +925,6 @@ impl App {
             AppEvent::SidebarDiffLoaded { request, text } => {
                 self.finish_sidebar_diff(tui, app_server.backend_id(), request, text).await;
             }
-            AppEvent::PetDisabled => {
-                self.handle_pet_disabled(tui).await;
-            }
-            AppEvent::PetSelectionLoaded {
-                request_id,
-                pet_id,
-                result,
-            } => {
-                return self
-                    .handle_pet_selection_loaded(tui, request_id, pet_id, result)
-                    .await;
-            }
             AppEvent::McpLoginStarted { request_id, result } => {
                 if let Some(pending) = self
                     .pending_mcp_login_start

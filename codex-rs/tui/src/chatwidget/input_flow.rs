@@ -110,7 +110,7 @@ impl ChatWidget {
                 if matches!(cmd,
                     SlashCommand::Keymap | SlashCommand::Theme | SlashCommand::Config
                     | SlashCommand::Tui | SlashCommand::Experimental
-                    | SlashCommand::Memories | SlashCommand::Pets
+                    | SlashCommand::Memories
                 )
         );
         let follow_transcript = match &input_result {

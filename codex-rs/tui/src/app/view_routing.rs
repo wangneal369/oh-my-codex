@@ -316,14 +316,6 @@ impl ThreadView {
                 self.chat_widget
                     .finish_thread_usage_refresh(thread_id, request_id, result);
             }
-            AppEvent::ConfiguredPetLoaded {
-                generation,
-                pet_id,
-                result,
-            } => {
-                self.chat_widget
-                    .finish_configured_pet_load(generation, pet_id, result);
-            }
             // A superseded load can finish after the current one. Check its
             // scope before coalescing so it cannot evict the valid completion.
             AppEvent::FetchModels { request_id }

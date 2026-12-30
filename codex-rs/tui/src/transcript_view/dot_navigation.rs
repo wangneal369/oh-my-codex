@@ -224,7 +224,7 @@ impl TranscriptView {
     pub(crate) fn visible_dot_files(&self) -> Vec<String> {
         let mut files = Vec::new();
         if self.image_protocol.is_none()
-            || (self.image_protocol == Some(crate::pets::ImageProtocol::Sixel)
+            || (self.image_protocol == Some(crate::image_protocol::ImageProtocol::Sixel)
                 && self.cache.cell_size().is_none())
         {
             return files;

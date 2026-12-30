@@ -267,7 +267,6 @@ mod native_history;
 mod owned_transcript;
 mod pending_interactive_replay;
 mod permission_shortcuts;
-mod pets;
 mod platform_actions;
 mod plugin_mentions;
 pub(crate) mod provider;
@@ -1655,8 +1654,7 @@ impl App {
                         // pasted first letter and Enter can cause premature submission in conhost.
                         if !cfg!(windows) && idle_draw && self.chat_widget.prepare_typing_preview()
                         {
-                            let area = self.render_chat_widget_frame(tui, screen_size)?;
-                            self.draw_pet_images(tui, screen_size, area)?;
+                            let _area = self.render_chat_widget_frame(tui, screen_size)?;
                             self.chat_widget.finish_typing_preview();
                         } else {
                             tui.defer_screen_size(screen_size);
@@ -1685,7 +1683,7 @@ impl App {
                             return Ok(InputAction::Handled);
                         }
                     }
-                    let rendered_area =
+                    let _rendered_area =
                         self.render_chat_frame(tui, screen_size, /*preserve_pet*/ true)?;
                     if drain_input && protect_modal {
                         self.finish_thread_input_drain(tui, ThreadTransition::DiscardTypeahead);
@@ -1702,7 +1700,6 @@ impl App {
                     {
                         self.discard_startup_modal_input(tui)?;
                     }
-                    self.draw_pet_images(tui, screen_size, rendered_area)?;
                     if self.chat_widget.external_editor_state() == ExternalEditorState::Requested {
                         self.chat_widget
                             .set_external_editor_state(ExternalEditorState::Active);
@@ -1775,7 +1772,6 @@ impl App {
     }
 
     pub(super) fn show_shutdown_feedback(&mut self, tui: &mut tui::Tui) -> Result<()> {
-        self.disable_ambient_pet_before_shutdown(tui)?;
         self.chat_widget.show_shutdown_in_progress();
         let screen_size = tui.prepare_draw_size()?;
         self.handle_draw_pre_render(tui, screen_size)?;
@@ -1784,15 +1780,15 @@ impl App {
         Ok(())
     }
 
-    fn preview_image_protocol(&self, tui: &tui::Tui) -> Option<crate::pets::ImageProtocol> {
+    fn preview_image_protocol(&self, tui: &tui::Tui) -> Option<crate::image_protocol::ImageProtocol> {
         match tui.probed_kitty_graphics {
-            Some(true) => Some(crate::pets::ImageProtocol::Kitty),
+            Some(true) => Some(crate::image_protocol::ImageProtocol::Kitty),
             Some(false) => None,
             None => self.chat_widget.pet_image_support().protocol(),
         }
     }
 
-    fn prepare_frame_images(&mut self, tui: &tui::Tui) -> Option<crate::pets::ImageProtocol> {
+    fn prepare_frame_images(&mut self, tui: &tui::Tui) -> Option<crate::image_protocol::ImageProtocol> {
         let protocol = self.preview_image_protocol(tui);
         let cell_size = protocol.and_then(|_| crate::tui::image_cells::terminal_cell_size());
         self.transcript_view.cell_size = cell_size;

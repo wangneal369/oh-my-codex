@@ -258,9 +258,8 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
     insta::assert_snapshot!("welcome_while_drafting", draft_welcome);
     app.chat_widget.apply_external_edit(String::new());
     let widget = &mut app.chat_widget;
-    let support = crate::pets::PetImageSupport::Supported(crate::pets::ImageProtocol::Kitty);
+    let support = crate::image_protocol::PetImageSupport::Supported(crate::image_protocol::ImageProtocol::Kitty);
     widget.set_pet_image_support_for_tests(support);
-    widget.install_test_ambient_pet_for_tests(/*animations_enabled*/ false);
     widget.set_plan_mode_reasoning_effort(Some(ReasoningEffort::Max));
     let (priority, speed) = (Some("priority".to_owned()), Some("default".to_owned()));
     widget.set_service_tier(speed.clone());
