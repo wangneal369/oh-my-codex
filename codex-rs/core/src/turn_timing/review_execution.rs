@@ -56,12 +56,12 @@ impl Drop for ReviewExecutionObservation {
     }
 }
 
-pub(crate) async fn observe_pending_review_execution(session: &Session, timing: &TurnTimingState) {
-    if let Some(execution) = session
+pub(crate) async fn observe_pending_review_execution(
+    session: &Session,
+    _timing: &TurnTimingState,
+) {
+    let _ = session
         .services
         .thread_extension_data
-        .remove::<PendingReviewExecution>()
-    {
-        timing.observe_review_execution(execution.0.clone()).await;
-    }
+        .remove::<PendingReviewExecution>();
 }

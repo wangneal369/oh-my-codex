@@ -19,16 +19,15 @@ async fn test_config() -> anyhow::Result<(TempDir, Config)> {
 #[tokio::test]
 async fn reconnect_reuses_the_writer_without_redirecting_detached_events() -> anyhow::Result<()> {
     let (_home, mut config) = test_config().await?;
-    let feedback = CodexFeedback::new();
     let (mut storage, layer) = EmbeddedStorage::with_log_layer();
     let subscriber = tracing::Dispatch::new(tracing_subscriber::registry().with(layer));
     // Reload rebuilds callsite interest using the active dispatcher.
     let _guard = tracing::dispatcher::set_default(&subscriber);
     let server_tracing = || tracing::enabled!(tracing::Level::TRACE);
     assert!(!server_tracing());
-    let (first, _) = storage.open(&config, &feedback).await?;
+    let (first, _) = storage.open(&config).await?;
     assert!(server_tracing());
-    let (second, _) = storage.open(&config, &feedback).await?;
+    let (second, _) = storage.open(&config).await?;
     assert!(Arc::ptr_eq(&first.state, &second.state));
     tracing::info!(target: "codex_tui::chatwidget", "storage-marker client");
     tracing::info!("storage-marker server");
@@ -37,11 +36,11 @@ async fn reconnect_reuses_the_writer_without_redirecting_detached_events() -> an
         .sqlite
         .clone()
         .enable_delete_mode_on_nfs(/*enabled*/ true);
-    let (refreshed, _) = storage.open(&config, &feedback).await?;
+    let (refreshed, _) = storage.open(&config).await?;
     tracing::info!("storage-marker refreshed");
     let other = TempDir::new()?;
     config.sqlite = SqliteConfig::new_for_testing(other.path().abs());
-    let (replacement, _) = storage.open(&config, &feedback).await?;
+    let (replacement, _) = storage.open(&config).await?;
     tracing::info!("storage-marker detached");
     refreshed.writer.unwrap().flush().await;
     assert!(replacement.writer.is_none());
@@ -64,7 +63,7 @@ async fn reports_the_backup_if_a_later_database_fails() -> anyhow::Result<()> {
     std::fs::write(config.sqlite.state_db_path(), "damaged sqlite file")?;
     std::fs::create_dir(config.sqlite.goals_db_path())?;
     let error = EmbeddedStorage::default()
-        .open(&config, &CodexFeedback::new())
+        .open(&config)
         .await
         .err()
         .expect("blocked goals database");
@@ -83,7 +82,7 @@ async fn failed_backup_preserves_the_damaged_database_path() -> anyhow::Result<(
     std::fs::write(&goals, "damaged sqlite file")?;
     std::fs::write(home.path().join("db-backups"), "blocked")?;
     let error = EmbeddedStorage::default()
-        .open(&config, &CodexFeedback::new())
+        .open(&config)
         .await
         .err()
         .expect("backup must fail");

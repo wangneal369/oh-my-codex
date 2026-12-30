@@ -95,6 +95,7 @@ pub enum GuardianReviewSessionOutcome {
 
 /// Provider identifiers for the inference that produced a reviewer decision.
 pub(crate) struct ReviewInference {
+    #[allow(dead_code)]
     pub request_id: Option<String>,
     pub response_id: String,
 }

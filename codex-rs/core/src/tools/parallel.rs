@@ -31,9 +31,6 @@ use crate::tools::router::ToolCallSource;
 use codex_analytics::IncompleteReason;
 use codex_analytics::IncompleteReason::Unclassified;
 use codex_analytics::IncompleteReason::UnsupportedOperation;
-use codex_direct_tool_timing::ToolAdmission;
-use codex_direct_tool_timing::ToolBatchTiming;
-use codex_direct_tool_timing::ToolGateTiming;
 use codex_extension_api::ToolCallOutcome;
 use codex_history::ResponseItemEnvelope;
 use codex_protocol::error::CodexErr;
@@ -57,13 +54,6 @@ pub(crate) struct ToolCallRuntime {
     pub(crate) step_context: Arc<StepContext>,
     tracker: SharedTurnDiffTracker,
     parallel_execution: Arc<RwLock<()>>,
-    timing: Option<DirectToolTiming>,
-}
-
-#[derive(Clone, Default)]
-struct DirectToolTiming {
-    gate: ToolGateTiming,
-    batch: ToolBatchTiming,
 }
 
 enum ToolDispatchError {
@@ -110,18 +100,11 @@ impl ToolCallRuntime {
         step_context: Arc<StepContext>,
         tracker: SharedTurnDiffTracker,
     ) -> Self {
-        let timing = step_context
-            .turn
-            .config
-            .features
-            .enabled(codex_features::Feature::CriticalPathTiming)
-            .then(DirectToolTiming::default);
         Self {
             session,
             step_context,
             tracker,
             parallel_execution: Arc::new(RwLock::new(())),
-            timing,
         }
     }
 
@@ -242,25 +225,7 @@ impl ToolCallRuntime {
         let nested_blocker = reason
             .filter(|_| matches!(source, ToolCallSource::CodeMode { .. }))
             .map(|reason| session.services.critical_path_blockers.start(reason));
-        let work_timing = self.timing.and_then(|timing| match &source {
-            ToolCallSource::Direct | ToolCallSource::DirectPlaintextMessage => {
-                let work = turn
-                    .turn_timing_state
-                    .direct_tool_timings
-                    .start_turn_direct_call(
-                        &call.call_id,
-                        &turn.sub_id,
-                        timing.batch,
-                        started,
-                        turn.turn_timing_state.snapshot_path(started),
-                    );
-                Some((timing.gate, work))
-            }
-            // Exec and wait are direct stages, each ending on return (including yield).
-            // Nested calls can outlive either stage. Timing them would charge background
-            // work or count time already included in the outer stage twice.
-            ToolCallSource::CodeMode { .. } => None,
-        });
+        let work_timing = false;
         let mut tool_call_timing_guard = ToolCallTimingGuard::capture(
             started,
             &session.thread_id,
@@ -334,7 +299,7 @@ impl ToolCallRuntime {
                     return Err(ToolDispatchError::Aborted(ToolAbort::BeforeDispatch));
                 }
                 // Readiness and admission remain cancellable even when the handler must finish.
-                let (guard, admission_started) = async {
+                let (guard, _admission_started) = async {
                     if let Some(tool_runtime) = tool_runtime
                         && let Some(readiness) = tool_runtime.wait_until_ready(&session)
                     {
@@ -371,20 +336,8 @@ impl ToolCallRuntime {
                     record_result_ready(&turn.sub_id, &dispatch_tool_name, &dispatch_call_id);
                     return Err(ToolDispatchError::Aborted(ToolAbort::BeforeDispatch));
                 }
-                // Publish the completed path before releasing the admission lock,
-                // including when cancellation drops the handler future.
-                let admitted_timing = work_timing.map(|(gate, work)| {
-                    gate.admit(
-                        work,
-                        if supports_parallel {
-                            ToolAdmission::Parallel
-                        } else {
-                            ToolAdmission::Exclusive
-                        },
-                        admission_started,
-                    )
-                });
-                let code_mode_stage = (admitted_timing.is_some()
+                let admitted_timing = work_timing;
+                let code_mode_stage = (admitted_timing
                     && dispatch_tool_name.is_default_namespace()
                     && matches!(
                         dispatch_tool_name.name.as_str(),
@@ -408,7 +361,6 @@ impl ToolCallRuntime {
                     )
                     .await;
                 drop(code_mode_stage);
-                drop(admitted_timing);
                 drop(guard);
                 // The sampling loop collects results in order only after its stream ends.
                 // Record readiness here, before either caller encodes or collects the result.
@@ -503,10 +455,6 @@ impl ToolCallRuntime {
 }
 
 impl ToolCallRuntime {
-    pub(crate) fn batch_timing(&self) -> Option<ToolBatchTiming> {
-        self.timing.as_ref().map(|timing| timing.batch.clone())
-    }
-
     fn tool_task_join_error(err: JoinError) -> FunctionCallError {
         FunctionCallError::Fatal(format!("tool task failed to receive: {err:?}"))
     }
@@ -911,8 +859,6 @@ mod tests {
         let step_context = step_context.with_tool_router_for_test(router);
         let tracker = Arc::new(tokio::sync::Mutex::new(TurnDiffTracker::new()));
         let runtime = ToolCallRuntime::new(session, step_context, tracker);
-        let batch = runtime.batch_timing();
-        assert_eq!(batch.is_some(), critical_path_timing);
         let execution_gate = Arc::clone(&runtime.parallel_execution);
         let execution_gate_guard = execution_gate
             .try_write_owned()

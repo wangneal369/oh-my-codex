@@ -513,7 +513,6 @@ pub(crate) struct ChatWidgetInit {
     pub(crate) requires_openai_auth: bool,
     pub(crate) has_codex_backend_auth: bool,
     pub(crate) model_catalog: Arc<ModelCatalog>,
-    pub(crate) feedback: codex_feedback::CodexFeedback,
     pub(crate) is_first_run: bool,
     pub(crate) status_account_display: Option<StatusAccountDisplay>,
     pub(crate) initial_plan_type: Option<PlanType>,
@@ -817,8 +816,6 @@ pub(crate) struct ChatWidget {
     // Runtime metrics accumulated across delta snapshots for the active turn.
     turn_runtime_metrics: RuntimeMetricsSummary,
     last_rendered_width: std::cell::Cell<Option<u16>>,
-    // Feedback sink for /feedback
-    feedback: codex_feedback::CodexFeedback,
     // Current session rollout path (if known)
     current_rollout_path: Option<PathBuf>,
     // Working directory of the displayed session.
@@ -1162,7 +1159,7 @@ impl ChatWidget {
             }
             return;
         }
-        let snapshot = self.feedback.snapshot(self.thread_id);
+        let diagnostics = crate::bottom_pane::FeedbackDiagnostics::default();
         #[cfg(target_os = "windows")]
         let include_windows_sandbox_log =
             codex_windows_sandbox::current_log_file_path_for_codex_home(
@@ -1179,7 +1176,7 @@ impl ChatWidget {
                 .map(|thread_id| format!("auto-review-rollout-{thread_id}.jsonl")),
             include_windows_sandbox_log,
             mode == crate::ThreadParamsMode::Embedded,
-            snapshot.feedback_diagnostics(),
+            &diagnostics,
         );
         self.bottom_pane.show_selection_view(params);
         self.request_redraw();

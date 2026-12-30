@@ -1,26 +1,22 @@
-mod accepted_lines;
-#[cfg(debug_assertions)]
-mod analytics_capture;
+//! Zero-export no-op analytics seam for local-only Codex CLI builds.
+//!
+//! Preserves domain fact/event types and the `AnalyticsEventsClient` interface
+//! with no background queue, HTTP client, OS detection, or telemetry delivery.
+
 mod client;
-mod event_transport;
 mod events;
 mod facts;
 mod guardian_v2;
 mod mcp_runtime_refresh;
 mod model_fallback;
 mod product_attribution;
-mod reducer;
 mod thread_hint;
 mod turn_critical_path;
 
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
-pub use accepted_lines::fingerprint_hash;
 pub use client::AnalyticsEventsClient;
-pub use event_transport::AnalyticsEventDelivery;
-pub use event_transport::AnalyticsEventTransport;
-pub use event_transport::AnalyticsTransportEvent;
 pub use events::AppServerRpcTransport;
 pub use events::GuardianAdditionalPermissions;
 pub use events::GuardianApprovalRequestSource;
@@ -100,9 +96,6 @@ pub use turn_critical_path::IncompleteReason;
 pub use turn_critical_path::TurnCriticalPath;
 pub use turn_critical_path::TurnCriticalPathDurations;
 
-#[cfg(test)]
-mod tests;
-
 pub fn now_unix_seconds() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -120,16 +113,14 @@ pub fn now_unix_millis() -> u64 {
     .unwrap_or(u64::MAX)
 }
 
-pub(crate) fn serialize_enum_as_string<T: serde::Serialize>(value: &T) -> Option<String> {
-    serde_json::to_value(value)
-        .ok()
-        .and_then(|value| value.as_str().map(str::to_string))
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-pub(crate) fn usize_to_u64(value: usize) -> u64 {
-    u64::try_from(value).unwrap_or(u64::MAX)
-}
-
-pub(crate) fn option_i64_to_u64(value: Option<i64>) -> Option<u64> {
-    value.and_then(|value| u64::try_from(value).ok())
+    #[test]
+    fn disabled_client_is_zero_cost_noop() {
+        let client = AnalyticsEventsClient::disabled();
+        assert!(!client.is_enabled());
+        client.track_accepted_user_input("turn-1", Some(false));
+    }
 }

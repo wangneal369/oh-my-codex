@@ -84,7 +84,6 @@ pub(in crate::guardian) fn start(
         shadow.captured_actor_history = None;
     }
     shadow.attached_reviewer = Some(Arc::clone(&observer.reviewer));
-    shadow.context.review_execution = None;
     let review_id = approval_id.to_owned();
     let cancel = observer.cancellation.child_token();
     let pending = cancel.clone().drop_guard();

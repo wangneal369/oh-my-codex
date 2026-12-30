@@ -8,7 +8,6 @@ use std::path::PathBuf;
 use std::process::Stdio;
 
 use anyhow::Context as _;
-use codex_app_server::in_process::EmbeddedNetworkPolicy;
 use codex_config::CloudConfigBundleLoader;
 use codex_config::LoaderOverrides;
 use codex_core::config::Config;
@@ -278,7 +277,6 @@ pub struct StartedSandboxChild {
     #[cfg(target_os = "linux")]
     credential_launch: Option<credential_files::Launch>,
     _network_proxy: Option<codex_core::config::StartedNetworkProxy>,
-    statsig: Option<std::sync::Arc<codex_core::statsig::StatsigRuntime>>,
     #[cfg(target_os = "macos")]
     denial_logger: Option<DenialLogger>,
 }
@@ -310,7 +308,6 @@ impl StartedSandboxChild {
                 }
             }
         }
-        codex_core::statsig::StatsigRuntime::finish(self.statsig.take()).await;
         handle_exit_status(status);
     }
 }
@@ -362,13 +359,13 @@ async fn start_command_under_sandbox(
         }
         None => codex_linux_sandbox_exe,
     };
-    let includes_managed_requirements = sandbox_state.is_none()
+    let _includes_managed_requirements = sandbox_state.is_none()
         && !config_options.loader_overrides.ignore_managed_requirements
         && matches!(
             config_options.managed_requirements_mode,
             ManagedRequirementsMode::Include
         );
-    let mut config = load_debug_sandbox_config(
+    let config = load_debug_sandbox_config(
         config_overrides
             .parse_overrides()
             .map_err(anyhow::Error::msg)?,
@@ -399,23 +396,6 @@ async fn start_command_under_sandbox(
             Vec::new()
         };
 
-    let statsig = if includes_managed_requirements
-        && config.statsig_enabled()
-        && config
-            .config_layer_stack
-            .ensure_config_server_applied()
-            .is_ok()
-    {
-        EmbeddedNetworkPolicy::default().activate(&mut config);
-        config
-            .start_statsig(
-                codex_core::statsig::StatsigSurface::Sandbox,
-                codex_core::statsig::HostIdentity::LocalAccount,
-            )
-            .await
-    } else {
-        None
-    };
     let cwd = &config.cwd;
     let env = create_env(
         &config.permissions.shell_environment_policy,
@@ -513,7 +493,6 @@ async fn start_command_under_sandbox(
                     env,
                 )
                 .await;
-                codex_core::statsig::StatsigRuntime::finish(statsig).await;
                 std::process::exit(exit_code);
             }
             #[cfg(not(windows))]
@@ -669,7 +648,6 @@ async fn start_command_under_sandbox(
         #[cfg(target_os = "linux")]
         credential_launch,
         _network_proxy: network_proxy,
-        statsig,
         #[cfg(target_os = "macos")]
         denial_logger,
     })

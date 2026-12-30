@@ -134,7 +134,6 @@ dependencies = [
  "cfg-if",
  "getrandom 0.3.4",
  "once_cell",
- "serde",
  "version_check",
  "zerocopy",
 ]
@@ -2082,28 +2081,13 @@ name = "codex-analytics"
 version = "0.0.0"
 dependencies = [
  "codex-app-server-protocol",
- "codex-features",
- "codex-git-utils",
- "codex-http-client",
- "codex-login",
- "codex-model-provider",
- "codex-model-provider-info",
  "codex-plugin",
  "codex-plugin-archive-verification",
  "codex-protocol",
- "codex-runtime-agent-instance",
  "codex-state",
- "codex-utils-absolute-path",
  "codex-utils-path-uri",
- "http 1.4.0",
- "os_info",
  "pretty_assertions",
  "serde",
- "serde_json",
- "sha1 0.10.6",
- "tokio",
- "tracing",
- "wiremock",
 ]
 
 [[package]]
@@ -2190,7 +2174,6 @@ dependencies = [
  "codex-extension-api",
  "codex-external-agent-migration",
  "codex-features",
- "codex-feedback",
  "codex-file-search",
  "codex-file-watcher",
  "codex-git-attribution",
@@ -2253,8 +2236,6 @@ dependencies = [
  "insta",
  "keyring",
  "libc",
- "opentelemetry",
- "opentelemetry_sdk",
  "pretty_assertions",
  "rcgen",
  "rmcp",
@@ -2277,7 +2258,6 @@ dependencies = [
  "toml 0.9.11+spec-1.1.0",
  "toml_edit 0.24.0+spec-1.1.0",
  "tracing",
- "tracing-opentelemetry",
  "tracing-subscriber",
  "url",
  "uuid",
@@ -2301,7 +2281,6 @@ dependencies = [
  "codex-core-plugins",
  "codex-exec-server",
  "codex-features",
- "codex-feedback",
  "codex-git-utils",
  "codex-http-client",
  "codex-login",
@@ -2836,7 +2815,6 @@ dependencies = [
  "codex-protocol",
  "futures",
  "http-body-util",
- "opentelemetry",
  "pretty_assertions",
  "prost",
  "rand 0.9.3",
@@ -2915,7 +2893,6 @@ dependencies = [
  "codex-utils-string",
  "deno_core_icudata",
  "futures",
- "opentelemetry",
  "pretty_assertions",
  "serde",
  "serde_json",
@@ -3069,7 +3046,6 @@ dependencies = [
  "codex-context-fragments",
  "codex-core-plugins",
  "codex-diagnostics",
- "codex-direct-tool-timing",
  "codex-environment-id",
  "codex-exec-server",
  "codex-exec-server-test-support",
@@ -3077,7 +3053,6 @@ dependencies = [
  "codex-extension-api",
  "codex-extension-items",
  "codex-features",
- "codex-feedback",
  "codex-file-system",
  "codex-git-utils",
  "codex-guardian-context",
@@ -3114,7 +3089,6 @@ dependencies = [
  "codex-skills",
  "codex-skills-extension",
  "codex-state",
- "codex-statsig",
  "codex-terminal-detection",
  "codex-test-binary-support",
  "codex-thread-context-ids",
@@ -3122,7 +3096,6 @@ dependencies = [
  "codex-thread-store",
  "codex-tool-call-id",
  "codex-tools",
- "codex-turn-milestones",
  "codex-user-input",
  "codex-utils-absolute-path",
  "codex-utils-audio",
@@ -3164,8 +3137,6 @@ dependencies = [
  "maplit",
  "once_cell",
  "openssl-sys",
- "opentelemetry",
- "opentelemetry_sdk",
  "os_info",
  "predicates",
  "pretty_assertions",
@@ -3194,7 +3165,6 @@ dependencies = [
  "tonic",
  "tower",
  "tracing",
- "tracing-opentelemetry",
  "tracing-subscriber",
  "tracing-test",
  "url",
@@ -3290,17 +3260,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "codex-direct-tool-timing"
-version = "0.0.0"
-dependencies = [
- "codex-utils-critical-path",
- "pretty_assertions",
- "test-case",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
 name = "codex-environment-id"
 version = "0.0.0"
 dependencies = [
@@ -3330,7 +3289,6 @@ dependencies = [
  "codex-core",
  "codex-exec-server",
  "codex-features",
- "codex-feedback",
  "codex-git-utils",
  "codex-history",
  "codex-login",
@@ -3349,8 +3307,6 @@ dependencies = [
  "core_test_support",
  "insta",
  "libc",
- "opentelemetry",
- "opentelemetry_sdk",
  "owo-colors",
  "predicates",
  "pretty_assertions",
@@ -3361,7 +3317,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
- "tracing-opentelemetry",
  "tracing-subscriber",
  "ts-rs",
  "uuid",
@@ -3425,8 +3380,6 @@ dependencies = [
  "libc",
  "lru",
  "notify",
- "opentelemetry",
- "opentelemetry_sdk",
  "pretty_assertions",
  "prost",
  "rcgen",
@@ -3443,7 +3396,6 @@ dependencies = [
  "tokio-util",
  "toml 0.9.11+spec-1.1.0",
  "tracing",
- "tracing-opentelemetry",
  "tracing-subscriber",
  "url",
  "uuid",
@@ -3654,34 +3606,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "codex-feedback"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "bytes",
- "codex-http-client",
- "codex-login",
- "codex-protocol",
- "codex-rollout",
- "codex-state",
- "flate2",
- "http 1.4.0",
- "httpdate",
- "log",
- "mime_guess",
- "pretty_assertions",
- "sentry",
- "serde_json",
- "tar",
- "tempfile",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "wiremock",
- "zip",
-]
-
-[[package]]
 name = "codex-file-search"
 version = "0.0.0"
 dependencies = [
@@ -3818,7 +3742,6 @@ dependencies = [
  "codex-context-fragments",
  "codex-extension-api",
  "codex-features",
- "codex-feedback",
  "codex-file-system",
  "codex-guardian-context",
  "codex-history",
@@ -3834,8 +3757,6 @@ dependencies = [
  "codex-utils-output-truncation",
  "codex-utils-path-uri",
  "codex-utils-string",
- "opentelemetry",
- "opentelemetry_sdk",
  "pretty_assertions",
  "rand 0.9.3",
  "rmcp",
@@ -4034,8 +3955,6 @@ dependencies = [
  "http-body 1.0.1",
  "httpdate",
  "native-tls",
- "opentelemetry",
- "opentelemetry_sdk",
  "pretty_assertions",
  "rcgen",
  "ref-cast",
@@ -4055,7 +3974,6 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tracing",
- "tracing-opentelemetry",
  "tracing-subscriber",
  "url",
  "windows-sys 0.61.2",
@@ -4209,7 +4127,6 @@ dependencies = [
  "keyring",
  "oauth2",
  "once_cell",
- "opentelemetry_sdk",
  "os_info",
  "pretty_assertions",
  "rand 0.9.3",
@@ -4268,8 +4185,6 @@ dependencies = [
  "http 1.4.0",
  "insta",
  "lru",
- "opentelemetry",
- "opentelemetry_sdk",
  "pretty_assertions",
  "regex-lite",
  "rmcp",
@@ -4281,7 +4196,6 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
- "tracing-opentelemetry",
  "tracing-subscriber",
  "url",
  "uuid",
@@ -4486,7 +4400,6 @@ dependencies = [
  "codex-api",
  "codex-aws-auth",
  "codex-features",
- "codex-feedback",
  "codex-http-client",
  "codex-keyring-store",
  "codex-login",
@@ -4545,7 +4458,6 @@ dependencies = [
  "codex-protocol",
  "codex-utils-cached-str",
  "codex-utils-output-truncation",
- "opentelemetry_sdk",
  "pretty_assertions",
  "serde",
  "serde_json",
@@ -4627,7 +4539,6 @@ dependencies = [
  "globset",
  "jsonwebtoken",
  "libc",
- "opentelemetry",
  "pretty_assertions",
  "rama-core",
  "rama-dns",
@@ -4687,44 +4598,18 @@ dependencies = [
 name = "codex-otel"
 version = "0.0.0"
 dependencies = [
- "arc-swap",
- "bytes",
- "chrono",
  "codex-api",
  "codex-http-client",
- "codex-http-headers-helper",
  "codex-model-provider-info",
  "codex-protocol",
  "codex-utils-absolute-path",
- "codex-utils-cargo-bin",
- "codex-utils-process",
- "codex-utils-stream-parser",
  "codex-utils-string",
- "eventsource-stream",
- "gethostname",
  "http 1.4.0",
- "libc",
- "opentelemetry",
- "opentelemetry-appender-tracing",
- "opentelemetry-http",
- "opentelemetry-otlp",
- "opentelemetry-semantic-conventions",
- "opentelemetry_sdk",
- "os_info",
  "pretty_assertions",
- "rcgen",
- "reqwest 0.12.28",
- "rustls",
- "seccompiler",
  "serde",
- "serde_json",
  "strum_macros 0.28.0",
- "tempfile",
  "thiserror 2.0.18",
- "tokio",
- "tokio-rustls",
  "tracing",
- "tracing-opentelemetry",
  "tracing-subscriber",
 ]
 
@@ -5026,7 +4911,6 @@ dependencies = [
  "libc",
  "memchr",
  "oauth2",
- "opentelemetry_sdk",
  "pretty_assertions",
  "rmcp",
  "serde",
@@ -5148,7 +5032,6 @@ dependencies = [
  "codex-otel",
  "codex-protocol",
  "codex-shell-command",
- "codex-statsig",
  "codex-uds",
  "codex-utils-absolute-path",
  "codex-utils-cargo-bin",
@@ -5302,30 +5185,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
-]
-
-[[package]]
-name = "codex-statsig"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "bytes",
- "codex-api",
- "codex-backend-client",
- "codex-http-client",
- "codex-login",
- "codex-model-provider",
- "codex-otel",
- "codex-runtime-agent-instance",
- "http 1.4.0",
- "oai-statsig-rust-client",
- "opentelemetry_sdk",
- "pretty_assertions",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
- "wiremock",
 ]
 
 [[package]]
@@ -5485,7 +5344,6 @@ dependencies = [
  "codex-exec-server",
  "codex-extension-items",
  "codex-features",
- "codex-feedback",
  "codex-file-search",
  "codex-git-utils",
  "codex-history",
@@ -5508,7 +5366,6 @@ dependencies = [
  "codex-shell-command",
  "codex-skills",
  "codex-state",
- "codex-statsig",
  "codex-terminal-detection",
  "codex-thread-store",
  "codex-uds",
@@ -5553,7 +5410,6 @@ dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
- "opentelemetry_sdk",
  "pathdiff",
  "pretty_assertions",
  "pulldown-cmark",
@@ -5601,14 +5457,6 @@ dependencies = [
  "wiremock",
  "wl-clipboard-rs",
  "zbus",
-]
-
-[[package]]
-name = "codex-turn-milestones"
-version = "0.0.0"
-dependencies = [
- "codex-protocol",
- "pretty_assertions",
 ]
 
 [[package]]
@@ -6276,18 +6124,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "const-hex"
-version = "1.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3bb320cac8a0750d7f25280aa97b09c26edfe161164238ecbbb31092b079e735"
-dependencies = [
- "cfg-if",
- "cpufeatures 0.2.17",
- "proptest",
- "serde_core",
-]
-
-[[package]]
 name = "const-oid"
 version = "0.9.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6462,8 +6298,6 @@ dependencies = [
  "ctor 0.6.3",
  "futures",
  "notify",
- "opentelemetry",
- "opentelemetry_sdk",
  "pretty_assertions",
  "rcgen",
  "regex-lite",
@@ -6475,7 +6309,6 @@ dependencies = [
  "tokio-tungstenite",
  "toml 0.9.11+spec-1.1.0",
  "tracing",
- "tracing-opentelemetry",
  "tracing-subscriber",
  "walkdir",
  "wiremock",
@@ -7068,16 +6901,6 @@ name = "deadpool-runtime"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "092966b41edc516079bdf31ec78a2e0588d1d0c08f78b91d8307215928642b2b"
-
-[[package]]
-name = "debugid"
-version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bef552e6f588e446098f6ba40d89ac146c8c7b64aade83c051ee00bb5d2bc18d"
-dependencies = [
- "serde",
- "uuid",
-]
 
 [[package]]
 name = "debugserver-types"
@@ -11544,27 +11367,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6aa2c4e539b869820a2b82e1aef6ff40aa85e65decdd5185e83fb4b1249cd00f"
 
 [[package]]
-name = "oai-statsig-rust-client"
-version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bfd7aa16fc69922f38a8b0050ca8c6855079aa68a29e3df6caf78bcce5cb5dc9"
-dependencies = [
- "ahash",
- "arc-swap",
- "bytes",
- "dashmap",
- "http 1.4.0",
- "serde",
- "serde_json",
- "serde_with",
- "thiserror 2.0.18",
- "tokio",
- "tracing",
- "url",
- "uuid",
-]
-
-[[package]]
 name = "oauth2"
 version = "5.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11966,106 +11768,6 @@ dependencies = [
  "openssl-src",
  "pkg-config",
  "vcpkg",
-]
-
-[[package]]
-name = "opentelemetry"
-version = "0.31.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b84bcd6ae87133e903af7ef497404dda70c60d0ea14895fc8a5e6722754fc2a0"
-dependencies = [
- "futures-core",
- "futures-sink",
- "js-sys",
- "pin-project-lite",
- "thiserror 2.0.18",
- "tracing",
-]
-
-[[package]]
-name = "opentelemetry-appender-tracing"
-version = "0.31.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ef6a1ac5ca3accf562b8c306fa8483c85f4390f768185ab775f242f7fe8fdcc2"
-dependencies = [
- "opentelemetry",
- "tracing",
- "tracing-core",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "opentelemetry-http"
-version = "0.31.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d7a6d09a73194e6b66df7c8f1b680f156d916a1a942abf2de06823dd02b7855d"
-dependencies = [
- "async-trait",
- "bytes",
- "http 1.4.0",
- "opentelemetry",
- "reqwest 0.12.28",
-]
-
-[[package]]
-name = "opentelemetry-otlp"
-version = "0.31.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a2366db2dca4d2ad033cad11e6ee42844fd727007af5ad04a1730f4cb8163bf"
-dependencies = [
- "http 1.4.0",
- "opentelemetry",
- "opentelemetry-http",
- "opentelemetry-proto",
- "opentelemetry_sdk",
- "prost",
- "reqwest 0.12.28",
- "serde_json",
- "thiserror 2.0.18",
- "tokio",
- "tonic",
- "tracing",
- "zstd 0.13.3",
-]
-
-[[package]]
-name = "opentelemetry-proto"
-version = "0.31.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a7175df06de5eaee9909d4805a3d07e28bb752c34cab57fa9cff549da596b30f"
-dependencies = [
- "base64 0.22.1",
- "const-hex",
- "opentelemetry",
- "opentelemetry_sdk",
- "prost",
- "serde",
- "serde_json",
- "tonic",
- "tonic-prost",
-]
-
-[[package]]
-name = "opentelemetry-semantic-conventions"
-version = "0.31.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e62e29dfe041afb8ed2a6c9737ab57db4907285d999ef8ad3a59092a36bdc846"
-
-[[package]]
-name = "opentelemetry_sdk"
-version = "0.31.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e14ae4f5991976fd48df6d843de219ca6d31b01daaab2dad5af2badeded372bd"
-dependencies = [
- "futures-channel",
- "futures-executor",
- "futures-util",
- "opentelemetry",
- "percent-encoding",
- "rand 0.9.3",
- "thiserror 2.0.18",
- "tokio",
- "tokio-stream",
 ]
 
 [[package]]
@@ -12822,21 +12524,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "proptest"
-version = "1.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bee689443a2bd0a16ab0348b52ee43e3b2d1b1f931c8aa5c9f8de4c86fbe8c40"
-dependencies = [
- "bitflags 2.13.1",
- "num-traits",
- "rand 0.9.3",
- "rand_chacha 0.9.0",
- "rand_xorshift",
- "regex-syntax",
- "unarray",
-]
-
-[[package]]
 name = "prost"
 version = "0.14.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -13573,15 +13260,6 @@ checksum = "04db2e382d13679a1e42400e90e306cdbb79dc5cd41bb035ba4eae72e78cdf37"
 dependencies = [
  "rand 0.9.3",
  "regex-syntax",
-]
-
-[[package]]
-name = "rand_xorshift"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "513962919efc330f829edb2535844d1b912b0fbe2ca165d613e4e8788bb05a5a"
-dependencies = [
- "rand_core 0.9.5",
 ]
 
 [[package]]
@@ -14818,45 +14496,6 @@ checksum = "d767eb0aabc880b29956c35734170f26ed551a859dbd361d140cdbeca61ab1e2"
 dependencies = [
  "serde",
  "serde_core",
-]
-
-[[package]]
-name = "sentry"
-version = "0.46.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2f925d575b468e88b079faf590a8dd0c9c99e2ec29e9bab663ceb8b45056312f"
-dependencies = [
- "sentry-core",
-]
-
-[[package]]
-name = "sentry-core"
-version = "0.46.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "26ab054c34b87f96c3e4701bea1888317cde30cc7e4a6136d2c48454ab96661c"
-dependencies = [
- "rand 0.9.3",
- "sentry-types",
- "serde",
- "serde_json",
- "url",
-]
-
-[[package]]
-name = "sentry-types"
-version = "0.46.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eecbd63e9d15a26a40675ed180d376fcb434635d2e33de1c24003f61e3e2230d"
-dependencies = [
- "debugid",
- "hex",
- "rand 0.9.3",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
- "time",
- "url",
- "uuid",
 ]
 
 [[package]]
@@ -17010,22 +16649,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tracing-opentelemetry"
-version = "0.32.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1ac28f2d093c6c477eaa76b23525478f38de514fa9aeb1285738d4b97a9552fc"
-dependencies = [
- "js-sys",
- "opentelemetry",
- "smallvec",
- "tracing",
- "tracing-core",
- "tracing-log",
- "tracing-subscriber",
- "web-time",
-]
-
-[[package]]
 name = "tracing-serde"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -17242,12 +16865,6 @@ dependencies = [
  "tempfile",
  "winapi",
 ]
-
-[[package]]
-name = "unarray"
-version = "0.1.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eaea85b334db583fe3274d12b4cd1880032beab409c0d774be044d4480ab9a94"
 
 [[package]]
 name = "unic-langid"

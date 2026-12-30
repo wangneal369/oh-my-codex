@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use codex_exec_server_protocol::JSONRPCErrorError;
 use codex_exec_server_protocol::RequestId;
 use codex_http_client::HttpClientFactory;
-use opentelemetry::trace::SpanContext;
+use codex_otel::TraceContext;
 use serde_json::to_value;
 use std::collections::HashSet;
 use tokio::sync::Mutex;
@@ -250,7 +250,7 @@ impl ExecServerHandler {
     pub(crate) async fn exec(
         &self,
         params: ExecParams,
-        launch_context: Option<SpanContext>,
+        launch_context: Option<TraceContext>,
     ) -> Result<ExecResponse, JSONRPCErrorError> {
         let session = self.require_initialized_for("exec")?;
         session

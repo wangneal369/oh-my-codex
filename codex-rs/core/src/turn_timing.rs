@@ -8,7 +8,6 @@ use std::time::UNIX_EPOCH;
 
 use codex_analytics::IncompleteReason;
 use codex_analytics::TurnProfile;
-use codex_direct_tool_timing::DirectToolTimings;
 use codex_otel::SessionTelemetry;
 use codex_otel::TURN_PRE_SAMPLING_DURATION_METRIC;
 use codex_otel::TURN_TTFM_DURATION_METRIC;
@@ -20,7 +19,6 @@ use tokio::sync::Mutex;
 use crate::ResponseEvent;
 use crate::session::turn_context::TurnContext;
 use crate::stream_events_utils::raw_assistant_output_text_from_item;
-use codex_direct_tool_timing::ToolBatchTiming;
 use codex_utils_critical_path::CriticalPath;
 use codex_utils_critical_path::EngineTiming;
 use codex_utils_critical_path::SamplingExecution;
@@ -92,16 +90,13 @@ pub(crate) async fn record_turn_ttfm_metric(turn_context: &TurnContext, item: &T
 
 #[derive(Debug, Default)]
 pub(crate) struct TurnTimingState {
-    pub(crate) direct_tool_timings: DirectToolTimings,
     state: Mutex<TurnTimingStateInner>,
     profile: StdMutex<TurnProfileState>,
     critical_path_metrics: std::sync::OnceLock<()>,
-    milestone_watches: std::sync::OnceLock<Box<milestones::BoundMilestoneWatches>>,
 }
 
 #[derive(Debug, Default)]
 struct TurnTimingStateInner {
-    review_execution: Option<codex_direct_tool_timing::ReviewExecution>,
     started_at: Option<Instant>,
     started_at_unix_secs: Option<i64>,
     completed_at: Option<(Instant, i64)>,
@@ -120,7 +115,6 @@ struct TurnProfileState {
     tool_dependency: Option<CriticalPath>,
     started_at: Option<Instant>,
     last_transition_at: Option<Instant>,
-    last_milestone_at: Option<Instant>,
     active_phase: Option<TurnProfilePhase>,
     seen_sampling: bool,
     sampling_execution: Option<SamplingExecution>,
@@ -149,7 +143,6 @@ pub(crate) struct TurnProfileTimingGuard {
     timing: Arc<TurnTimingState>,
     phase: TurnProfilePhase,
     active: bool,
-    tool_batch: Option<ToolBatchTiming>,
     engine_timing: Option<EngineTiming>,
     resampled: bool,
 }
@@ -184,19 +177,9 @@ impl TurnTimingState {
         }
     }
 
-    pub(crate) async fn observe_review_execution(
-        &self,
-        execution: codex_direct_tool_timing::ReviewExecution,
-    ) {
-        self.state.lock().await.review_execution = Some(execution);
-    }
-
     pub(crate) async fn mark_turn_started(&self, started_at: Instant) -> i64 {
         let started_at_unix_ms = now_unix_timestamp_ms();
         let mut state = self.state.lock().await;
-        if let Some(execution) = &state.review_execution {
-            execution.started(started_at);
-        }
         state.started_at = Some(started_at);
         state.completed_at = None;
         state.started_at_unix_secs = Some(started_at_unix_ms / 1000);
@@ -241,9 +224,6 @@ impl TurnTimingState {
             )
             .unwrap_or(i64::MAX)
         });
-        if let (Some(execution), Some(started_at)) = (&state.review_execution, state.started_at) {
-            execution.completed(started_at, completed_at_instant);
-        }
         let profile = self.profile_state().complete(completed_at_instant);
         (Some(completed_at), duration_ms, profile)
     }
@@ -287,7 +267,6 @@ impl TurnTimingState {
             timing: Arc::clone(self),
             phase: TurnProfilePhase::Sampling,
             active,
-            tool_batch: None,
             engine_timing: None,
             resampled: false,
         }
@@ -310,22 +289,17 @@ impl TurnTimingState {
             timing: Arc::clone(self),
             phase: TurnProfilePhase::Compaction,
             active,
-            tool_batch: None,
             engine_timing: None,
             resampled: false,
         }
     }
 
-    pub(crate) fn begin_tool_blocking(
-        self: &Arc<Self>,
-        batch: Option<ToolBatchTiming>,
-    ) -> TurnProfileTimingGuard {
+    pub(crate) fn begin_tool_blocking(self: &Arc<Self>) -> TurnProfileTimingGuard {
         let active = self.profile_state().begin_tool_blocking(Instant::now());
         TurnProfileTimingGuard {
             timing: Arc::clone(self),
             phase: TurnProfilePhase::ToolBlocking,
             active,
-            tool_batch: batch,
             engine_timing: None,
             resampled: false,
         }
@@ -376,9 +350,6 @@ impl Drop for TurnProfileTimingGuard {
             let mut state = self.timing.profile_state();
             if state.completed_profile.is_some() {
                 return;
-            }
-            if let Some(batch) = &self.tool_batch {
-                state.tool_dependency = batch.completed().and_then(|work| work.path);
             }
             let now = Instant::now();
             if matches!(self.phase, TurnProfilePhase::Sampling)
@@ -668,7 +639,6 @@ pub(crate) fn response_item_records_turn_ttft(item: &ResponseItem) -> bool {
 
 mod blockers;
 pub(crate) use blockers::CriticalPathBlockers;
-pub mod milestones;
 mod report;
 pub(crate) mod review_execution;
 
