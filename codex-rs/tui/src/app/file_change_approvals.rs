@@ -13,7 +13,7 @@ impl App {
         turn_id: &str,
         item_id: &str,
     ) -> Option<Vec<codex_app_server_protocol::FileUpdateChange>> {
-        let channel = self.threads.thread_event_channels.get(&thread_id)?;
+        let channel = self.thread_ledger.channels.get(&thread_id)?;
         let store = channel.store.lock().await;
         store.file_change_changes(turn_id, item_id)
     }
@@ -54,7 +54,7 @@ impl App {
         let ServerRequest::FileChangeRequestApproval { params, .. } = request else {
             return;
         };
-        self.chat_widget.on_apply_patch_approval_request(
+        self.thread_ledger.current_mut().chat_widget.on_apply_patch_approval_request(
             params.item_id.clone(),
             crate::approval_events::ApplyPatchApprovalRequestEvent {
                 call_id: params.item_id,
@@ -64,7 +64,7 @@ impl App {
                 grant_root: params.grant_root,
             },
         );
-        if self.startup_protected_input_boundary && !self.chat_widget.has_active_modal() {
+        if self.startup_protected_input_boundary && !self.thread_ledger.current_mut().chat_widget.has_active_modal() {
             self.startup_pending_protected_request = true;
         }
     }

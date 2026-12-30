@@ -52,8 +52,8 @@ impl App {
                 .record("codex.statusline.provider_changed", &[("change", change)]);
         }
         self.local_settings.tui.status_line_provider = Some(Box::new(provider.clone()));
-        self.chat_widget.local_settings.tui.status_line_provider = Some(Box::new(provider));
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget.local_settings.tui.status_line_provider = Some(Box::new(provider));
+        self.thread_ledger.current_mut().chat_widget
             .reselect_statusline_provider(provider_from_picker);
         Ok(())
     }

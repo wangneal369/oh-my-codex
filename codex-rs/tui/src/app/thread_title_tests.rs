@@ -92,7 +92,7 @@ async fn automatic_thread_title_respects_origin_metadata_after_switching() -> co
                 .thread_set_name(thread_id, name.to_string())
                 .await?;
         }
-        let displayed_thread = (app.chat_widget.thread_id(), app.chat_widget.thread_name());
+        let displayed_thread = (app.thread_ledger.current_mut().chat_widget.thread_id(), app.thread_ledger.current_mut().chat_widget.thread_name());
         automatic
             .save("Generated title".into(), &CancellationToken::new())
             .await;
@@ -119,7 +119,7 @@ async fn automatic_thread_title_respects_origin_metadata_after_switching() -> co
             expected_name
         );
         assert_eq!(
-            (app.chat_widget.thread_id(), app.chat_widget.thread_name()),
+            (app.thread_ledger.current_mut().chat_widget.thread_id(), app.thread_ledger.current_mut().chat_widget.thread_name()),
             displayed_thread
         );
         assert!(app.threads.pending_thread_titles.is_empty());
@@ -253,7 +253,7 @@ async fn check_thread_title_generation(scenario: TitleScenario) -> color_eyre::R
         std::fs::write(path, format!("model_reasoning_effort = 'high'\n{saved}"))?;
         app.model_catalog.select_default_for_test(provider_id);
         if matches!(scenario, TitleScenario::Automatic) {
-            app.provider_fallback = Some(crate::app_server_session::ProviderModelFallback {
+            app.thread_ledger.current_mut().provider_fallback = Some(crate::app_server_session::ProviderModelFallback {
                 provider: provider_id.into(),
                 model: "gpt-5.2".into(),
             });
@@ -306,20 +306,20 @@ async fn check_thread_title_generation(scenario: TitleScenario) -> color_eyre::R
             .await?;
         }
         assert_eq!(
-            app.chat_widget.thread_name().as_deref(),
+            app.thread_ledger.current_mut().chat_widget.thread_name().as_deref(),
             Some("Fix the login timeout")
         );
         if matches!(scenario, TitleScenario::Automatic) {
-            app.chat_widget.refresh_status_surfaces();
+            app.thread_ledger.current_mut().chat_widget.refresh_status_surfaces();
             insta::assert_snapshot!(
                 "automatic_thread_title_pending",
                 normalize_snapshot_paths(format!(
                     "terminal title: {}\nfooter:\n{}",
-                    app.chat_widget
+                    app.thread_ledger.current().chat_widget
                         .last_terminal_title
                         .as_deref()
                         .unwrap_or_default(),
-                    render_bottom_popup(&app.chat_widget, /*width*/ 120)
+                    render_bottom_popup(&app.thread_ledger.current().chat_widget, /*width*/ 120)
                 ))
             );
         }
@@ -334,7 +334,7 @@ async fn check_thread_title_generation(scenario: TitleScenario) -> color_eyre::R
         app_server
             .thread_set_name(thread_id, previous_title.to_string())
             .await?;
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .display_thread_name(thread_id, previous_title.to_string());
         let reply = |id, text: &str| title_agent_message(id, text, Some(MessagePhase::FinalAnswer));
         let unphased = |id, text: &str| title_agent_message(id, text, /*phase*/ None);
@@ -366,10 +366,10 @@ async fn check_thread_title_generation(scenario: TitleScenario) -> color_eyre::R
                     ),
                 ));
         }
-        app.chat_widget.apply_external_edit("/rename".to_string());
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget.apply_external_edit("/rename".to_string());
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-        assert!(render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Generating"));
+        assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Generating"));
     }
 
     enum TitleDriveEvent {
@@ -439,7 +439,7 @@ async fn check_thread_title_generation(scenario: TitleScenario) -> color_eyre::R
                 };
                 app.handle_event(&mut tui, &mut app_server, event).await?;
                 assert!(app.threads.pending_thread_titles.is_empty());
-                let popup = render_bottom_popup(&app.chat_widget, /*width*/ 120);
+                let popup = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 120);
                 assert!(popup.contains("Keep this title"));
                 if matches!(scenario, TitleScenario::ManualRename) {
                     insta::assert_snapshot!(
@@ -456,7 +456,7 @@ async fn check_thread_title_generation(scenario: TitleScenario) -> color_eyre::R
         if generated
             && (!cancel || (interrupted && app.threads.renames.is_empty()))
             && (!matches!(scenario, TitleScenario::Automatic)
-                || app.chat_widget.thread_name().as_deref() == Some("Fix login timeout"))
+                || app.thread_ledger.current_mut().chat_widget.thread_name().as_deref() == Some("Fix login timeout"))
         {
             break;
         }
@@ -471,7 +471,7 @@ async fn check_thread_title_generation(scenario: TitleScenario) -> color_eyre::R
             "Fix login timeout"
         };
         assert_eq!(
-            app.chat_widget.thread_name(),
+            app.thread_ledger.current_mut().chat_widget.thread_name(),
             Some(expected_name.to_string())
         );
         assert_eq!(
@@ -483,7 +483,7 @@ async fn check_thread_title_generation(scenario: TitleScenario) -> color_eyre::R
         );
         assert!(app.threads.pending_thread_titles.is_empty());
     } else {
-        let popup = render_bottom_popup(&app.chat_widget, /*width*/ 80);
+        let popup = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80);
         assert!(popup.contains("Sidebar preview fixes"));
         assert!(!popup.contains("Generating a title suggestion"));
         assert_eq!(
@@ -549,7 +549,7 @@ async fn canceled_thread_title_ignores_late_start_and_completion() -> color_eyre
     app.drain_active_thread_events(&mut tui).await?;
     app.enqueue_thread_notification(thread_id, name_update("Earlier title"))
         .await?;
-    assert_eq!(app.chat_widget.thread_name().unwrap(), "Earlier title");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_name().unwrap(), "Earlier title");
     let hidden = app_server.start_thread(&app.config).await?;
     let temporary_thread_id = hidden.session.thread_id;
     let cancellation = CancellationToken::new();
@@ -570,7 +570,7 @@ async fn canceled_thread_title_ignores_late_start_and_completion() -> color_eyre
     )
     .await?;
     app.drain_active_thread_events(&mut tui).await?;
-    assert_eq!(app.chat_widget.thread_name().unwrap(), "Keep this title");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_name().unwrap(), "Keep this title");
     automatic
         .now_or_never()
         .expect("canceled metadata read must finish");
@@ -579,7 +579,7 @@ async fn canceled_thread_title_ignores_late_start_and_completion() -> color_eyre
 
     let snapshot = app.snapshot_for_replay(thread_id).await.unwrap();
     app.replay_thread_snapshot(snapshot, /*resume_restored_queue*/ false);
-    insta::assert_snapshot!(app.chat_widget.thread_name().unwrap(), @"Keep this title");
+    insta::assert_snapshot!(app.thread_ledger.current_mut().chat_widget.thread_name().unwrap(), @"Keep this title");
 
     // A canceled producer must not clear a replacement request or launch its hidden turn.
     let replacement = CancellationToken::new();
@@ -632,7 +632,7 @@ async fn canceled_thread_title_ignores_late_start_and_completion() -> color_eyre
     app.handle_event(&mut tui, &mut app_server, saved).await?;
     let snapshot = app.snapshot_for_replay(thread_id).await.unwrap();
     app.replay_thread_snapshot(snapshot, /*resume_restored_queue*/ false);
-    assert_eq!(app.chat_widget.thread_name().unwrap(), "Keep this title");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_name().unwrap(), "Keep this title");
     assert_eq!(
         app_server
             .thread_read(thread_id, /*include_turns*/ false)

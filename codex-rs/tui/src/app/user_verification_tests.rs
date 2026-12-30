@@ -215,16 +215,16 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
         RpcScenario::Success | RpcScenario::CancelWithQueuedProof | RpcScenario::RemoteWorkspace
     );
     if shows_prompt {
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_elicitation_request_now(request_id.clone(), params.clone());
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(crossterm::event::KeyEvent::new(
                 crossterm::event::KeyCode::Enter,
                 crossterm::event::KeyModifiers::NONE,
             ));
         assert!(
             crate::chatwidget::tests::helpers::render_bottom_popup(
-                &app.chat_widget,
+                &app.thread_ledger.current_mut().chat_widget,
                 /*width*/ 80
             )
             .contains("Waiting for verification")
@@ -260,7 +260,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
     if scenario == RpcScenario::RemoteWorkspace {
         assert!(
             !crate::chatwidget::tests::helpers::render_bottom_popup(
-                &app.chat_widget,
+                &app.thread_ledger.current_mut().chat_widget,
                 /*width*/ 80
             )
             .contains("Waiting for verification")
@@ -302,7 +302,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
             AppEvent::UserVerificationFinished { .. }
         ));
         if scenario == RpcScenario::CancelWithQueuedProof {
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .handle_key_event(crossterm::event::KeyCode::Esc.into());
         }
         app.handle_event(&mut tui, &mut session, completion).await?;
@@ -315,7 +315,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
         if scenario == RpcScenario::Success {
             assert!(
                 !crate::chatwidget::tests::helpers::render_bottom_popup(
-                    &app.chat_widget,
+                    &app.thread_ledger.current_mut().chat_widget,
                     /*width*/ 80
                 )
                 .contains("Waiting for verification")
@@ -345,7 +345,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
     ) {
         // A failure for the background request must not enter the foreground transcript.
         assert!(event_rx.try_recv().is_err());
-        let snapshot = app.threads.thread_event_channels[&thread_id]
+        let snapshot = app.thread_ledger.channels[&thread_id]
             .store
             .lock()
             .await
@@ -371,7 +371,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
             }
         );
         // Render the buffered warning as it appears when the requesting thread is displayed.
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_server_notification(*notification.clone(), /*replay_kind*/ None);
         let AppEvent::InsertHistoryCell(cell) = event_rx.recv().await.expect("warning history")
         else {

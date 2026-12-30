@@ -149,7 +149,7 @@ async fn background_side_grants_withdraw_and_recheck_the_parent_record() -> colo
 
     let mut side = confirmed_session(project.path());
     let child = side.thread_id;
-    app.threads
+    app.thread_ledger
         .side_threads
         .insert(child, SideThreadState::new(id));
     let store = app.ensure_thread_channel(child).store.clone();

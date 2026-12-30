@@ -39,7 +39,7 @@ impl App {
                 side.storage = crate::app_server_session::SideChatStorage::Attached;
                 side.opening_message = pane.creation.take().and_then(|creation| creation.message);
                 pane.add_tab(child);
-                self.threads.side_threads.insert(child, side);
+                self.thread_ledger.side_threads.insert(child, side);
                 let channel = self.ensure_thread_channel(child);
                 channel.backend_id = Some(owner);
                 channel.mark_replay_only();
@@ -105,7 +105,8 @@ impl App {
                 *release = agents_overview::BlankRelease::Released;
             }
         }
-        self.threads.forget_parked_stores(reconnecting);
+        self.thread_ledger
+            .forget_parked_stores(reconnecting, &mut self.threads.agents);
         let registry = &self.backend_registry;
         // Unattributed legacy state belongs to the displayed backend.
         let keep = |thread: ThreadId| registry.owner(thread).unwrap_or(displayed) != reconnecting;
@@ -129,14 +130,14 @@ impl App {
             .overview
             .dispatched_requests
             .retain(|thread, _| keep(*thread));
-        for (key, input) in &mut self.threads.input_states {
+        for (key, input) in &mut self.thread_ledger.input_states {
             if key.backend_id == reconnecting {
                 input.reconnect_pending = true;
             }
         }
         // Move cached UI state into fresh channels. Old producers retain the old sender/store,
         // so their late requests cannot leak into recovery.
-        for (&thread_id, channel) in &mut self.threads.thread_event_channels {
+        for (&thread_id, channel) in &mut self.thread_ledger.channels {
             if registry
                 .owner(thread_id)
                 .or(channel.backend_id)

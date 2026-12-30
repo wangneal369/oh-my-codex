@@ -28,7 +28,7 @@ pub(in crate::app) async fn make_routed_test_app()
     let mut tui = make_test_tui()?;
     let (tx, events) = mpsc::unbounded_channel();
     app.app_event_tx = AppEventSender::for_app(tx);
-    app.chat_widget = widget(&app, &mut tui);
+    app.thread_ledger.current_mut().chat_widget = widget(&app, &mut tui);
     Ok((app, tui, events))
 }
 
@@ -138,12 +138,12 @@ async fn check_idle_root_eviction(retain_current: bool) -> Result<()> {
             app.observe_parked_root_event(owner, &event).await;
         }
         let parked = app
-            .threads
+            .thread_ledger
             .parked_stores
             .remove(&key)
             .expect("parked store");
         assert_eq!(parked.store.lock().await.has_parked_turn(), !completed);
-        let mut view = app.thread_views.remove(key).expect("parked view");
+        let mut view = app.thread_ledger.remove(key).expect("parked view");
         assert_eq!(
             view.chat_widget.is_user_turn_pending_or_running(),
             !completed
@@ -159,12 +159,12 @@ async fn check_idle_root_eviction(retain_current: bool) -> Result<()> {
         if key == drafting {
             view.chat_widget.insert_str("keep my draft");
         }
-        receiver.thread_views.insert(key, *view);
-        receiver.threads.parked_stores.insert(key, parked);
+        receiver.thread_ledger.insert(key, *view);
+        receiver.thread_ledger.parked_stores.insert(key, parked);
     }
 
     let older = receiver
-        .thread_views
+        .thread_ledger
         .get_mut(oldest)
         .expect("older idle view");
     let Some(ParkedView::Root(root)) = older.parked.as_mut() else {
@@ -176,8 +176,8 @@ async fn check_idle_root_eviction(retain_current: bool) -> Result<()> {
         // Losing the editor must not lose the subscription before cleanup.
         receiver.note_thread_stream_gap(finished);
         receiver
-            .threads
-            .prune_parked_stores(&receiver.thread_views)
+            .thread_ledger
+            .prune_parked_stores(&mut receiver.threads.agents)
             .await;
         receiver
             .release_idle_threads(&mut server, target, /*detach_current*/ false)
@@ -200,14 +200,14 @@ async fn check_idle_root_eviction(retain_current: bool) -> Result<()> {
         std::collections::HashSet::from([newest, running])
     );
     for key in [oldest, finished] {
-        assert!(!receiver.threads.parked_stores.contains_key(&key));
-        assert!(receiver.thread_views.get(key).is_none());
+        assert!(!receiver.thread_ledger.parked_stores.contains_key(&key));
+        assert!(receiver.thread_ledger.get(key).is_none());
     }
     for key in [newest, running, warm_agent, drafting, orphan] {
         assert!(
             receiver
-                .thread_views
-                .owns_parked_view(key, &receiver.threads.parked_stores[&key].store)
+                .thread_ledger
+                .owns_parked_view(key, receiver.thread_ledger.parked_stores[&key].store_id)
         );
     }
     server.shutdown().await?;
@@ -221,20 +221,20 @@ async fn connector_changes_invalidate_parked_views_on_their_backend() -> Result<
     let mut tui = make_test_tui()?;
     let key = BackendId::new().thread(ThreadId::new());
     let child = park_root(&mut app, &mut tui, key).await?;
-    app.threads
+    app.thread_ledger
         .side_threads
         .insert(ThreadId::new(), SideThreadState::new(key.thread_id));
     app.handle_background_notification(key, turn_started_notification(key.thread_id, "running"));
-    let store = Arc::clone(&app.threads.parked_stores[&key].store);
+    let store_id = app.thread_ledger.parked_stores[&key].store_id;
     let update = AppServerEvent::ServerNotification(Box::new(ServerNotification::AppListUpdated(
         codex_app_server_protocol::AppListUpdatedNotification { data: Vec::new() },
     )));
     for (owner, retained) in [(BackendId::new(), true), (key.backend_id, false)] {
         app.observe_parked_root_event(owner, &update).await;
-        let view = app.thread_views.get(key).unwrap();
+        let view = app.thread_ledger.get(key).unwrap();
         assert_eq!(view.parked.is_some(), retained);
         assert_eq!(view.chat_widget.is_agent_turn_running(), retained);
-        assert!(Arc::ptr_eq(&app.threads.parked_stores[&key].store, &store));
+        assert_eq!(app.thread_ledger.parked_stores[&key].store_id, store_id);
     }
     // Cold-open the same task before discovery. Its known children must
     // still be available when buffered requests are replayed.
@@ -271,8 +271,10 @@ async fn invalidated_root_unsubscribes_only_after_its_child_and_request_finish()
         });
     app.observe_parked_root_event(owner, &AppServerEvent::ServerNotification(Box::new(update)))
         .await;
-    assert!(app.thread_views.get(key).is_none());
-    app.threads.prune_parked_stores(&app.thread_views).await;
+    assert!(app.thread_ledger.get(key).is_none());
+    app.thread_ledger
+        .prune_parked_stores(&mut app.threads.agents)
+        .await;
     app.detach_idle_threads_for_navigation(&mut server, target)
         .await;
     assert!(recorded_params(&requests, "thread/unsubscribe").is_empty());
@@ -330,7 +332,7 @@ async fn invalidated_root_unsubscribes_only_after_its_child_and_request_finish()
         recorded_params(&requests, "thread/unsubscribe"),
         [serde_json::json!({"threadId": key.thread_id.to_string()})]
     );
-    assert!(!app.threads.parked_stores.contains_key(&key));
+    assert!(!app.thread_ledger.parked_stores.contains_key(&key));
     server.shutdown().await?;
     proxy.await??;
     Ok(())
@@ -340,12 +342,12 @@ fn add_parked_widget(app: &mut App, tui: &mut tui::Tui) -> (ThreadKey, AppEventS
     let key = app.thread_view_key(ThreadId::new());
     let widget = widget(app, tui);
     let sender = widget.event_sender().clone();
-    app.insert_attached_widget(key, widget, app.task_root);
+    app.insert_attached_widget(key, widget, app.thread_ledger.current().task_root);
     (key, sender)
 }
 
 fn queued_updates(app: &App, key: ThreadKey, include: fn(&AppEvent) -> bool) -> Vec<&AppEvent> {
-    let updates = &app.thread_views.get(key).unwrap().focus_updates;
+    let updates = &app.thread_ledger.get(key).unwrap().focus_updates;
     updates.iter().filter(|event| include(event)).collect()
 }
 
@@ -365,34 +367,34 @@ fn rows(view: &ThreadView) -> Vec<String> {
 #[tokio::test]
 async fn callbacks_follow_the_original_widget_until_replaced() -> Result<()> {
     let (mut app, mut tui, mut server, mut events) = Box::pin(live_app()).await?;
-    let original = app.chat_widget.event_sender().clone();
+    let original = app.thread_ledger.current_mut().chat_widget.event_sender().clone();
     original.send(row("before binding"));
 
     let first = app.thread_view_key(ThreadId::new());
     app.bind_thread_view(Some(first.thread_id));
     let (second, _) = add_parked_widget(&mut app, &mut tui);
-    assert!(app.thread_views.switch(second).is_some());
+    assert!(app.thread_ledger.switch(second).is_some());
     original.send(row("after parking"));
-    app.chat_widget.event_sender().send(row("foreground"));
+    app.thread_ledger.current_mut().chat_widget.event_sender().send(row("foreground"));
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
     assert_eq!(
-        rows(app.thread_views.get(first).expect("parked")),
+        rows(app.thread_ledger.get(first).expect("parked")),
         ["before binding", "after parking"]
     );
-    assert_eq!(rows(app.thread_views.current()), ["foreground"]);
+    assert_eq!(rows(app.thread_ledger.current()), ["foreground"]);
 
     let replacement = ThreadView::new(widget(&app, &mut tui));
     let fresh = replacement.chat_widget.event_sender().clone();
-    app.thread_views.insert(first, replacement);
+    app.thread_ledger.insert(first, replacement);
     original.send(row("obsolete"));
     fresh.send(row("new subscription"));
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
     assert_eq!(
-        rows(app.thread_views.get(first).expect("replacement")),
+        rows(app.thread_ledger.get(first).expect("replacement")),
         ["new subscription"]
     );
-    assert_eq!(rows(app.thread_views.current()), ["foreground"]);
-    assert!(app.thread_views.switch(first).is_some());
+    assert_eq!(rows(app.thread_ledger.current()), ["foreground"]);
+    assert!(app.thread_ledger.switch(first).is_some());
     assert_eq!(app.current_displayed_thread_id(), Some(first.thread_id));
     assert_eq!(app.active_thread_id(), None);
     server.shutdown().await?;
@@ -422,10 +424,10 @@ async fn parked_editors_apply_account_updates_only_to_compatible_providers() -> 
             /*status_account_display*/ None, /*plan_type*/ None,
             /*has_chatgpt_account*/ false, /*has_codex_backend_auth*/ false,
         );
-        app.thread_views.insert(key, ThreadView::new(widget));
+        app.thread_ledger.insert(key, ThreadView::new(widget));
     }
     let generation = |app: &App| {
-        app.thread_views
+        app.thread_ledger
             .get(external)
             .unwrap()
             .chat_widget
@@ -444,7 +446,7 @@ async fn parked_editors_apply_account_updates_only_to_compatible_providers() -> 
     .await;
     assert_ne!(generation(&app), before);
     let account = |key| {
-        let widget = &app.thread_views.get(key).unwrap().chat_widget;
+        let widget = &app.thread_ledger.get(key).unwrap().chat_widget;
         (
             widget.current_plan_type(),
             widget.has_chatgpt_account(),
@@ -455,7 +457,7 @@ async fn parked_editors_apply_account_updates_only_to_compatible_providers() -> 
     assert_eq!(account(external), (None, false, false));
     for (key, provider) in [(external, "amazon-bedrock"), (compatible, "alias")] {
         app.switch_resident_view(&mut tui, key, /*retain_previous*/ true);
-        assert_eq!(app.chat_widget.model_catalog().provider(), Some(provider));
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.model_catalog().provider(), Some(provider));
         assert_eq!(app.model_catalog.provider(), Some(provider));
     }
     server.shutdown().await?;
@@ -472,9 +474,9 @@ async fn parked_tool_preserves_native_output_order() -> Result<()> {
     let (main, agent) =
         agents_navigation_tests::start_agent_thread_pair(&mut app, &mut server).await?;
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
-    let sender = app.chat_widget.event_sender().clone();
+    let sender = app.thread_ledger.current_mut().chat_widget.event_sender().clone();
     let before = app.render_transcript_lines_for_reflow(/*width*/ 80).lines;
-    let initial_cells = app.transcript_cells.len();
+    let initial_cells = app.thread_ledger.current().transcript_cells.len();
     app.select_agent_thread(&mut tui, &mut server, agent)
         .await?;
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
@@ -503,8 +505,8 @@ async fn parked_tool_preserves_native_output_order() -> Result<()> {
     assert_eq!(tui.pending_history_lines_for_test(), agent_lines);
 
     app.select_agent_thread(&mut tui, &mut server, main).await?;
-    assert_eq!(app.chat_widget.view_id(), sender.view_id());
-    assert_eq!(app.transcript_cells.len(), initial_cells + 2);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.view_id(), sender.view_id());
+    assert_eq!(app.thread_ledger.current().transcript_cells.len(), initial_cells + 2);
     let rendered = app.render_transcript_lines_for_reflow(/*width*/ 80);
     assert_eq!(rendered.lines, before);
     app.flush_native_history(&mut tui);
@@ -537,7 +539,7 @@ async fn parked_view_coalesces_refreshes_and_expires_navigation() -> Result<()> 
     let (mut app, mut tui, mut server, mut events) = Box::pin(live_app()).await?;
     let owner = server.backend_id();
     let (key, sender) = add_parked_widget(&mut app, &mut tui);
-    let widget = &mut app.thread_views.get_mut(key).unwrap().chat_widget;
+    let widget = &mut app.thread_ledger.get_mut(key).unwrap().chat_widget;
     widget.update_account_state(
         Some(crate::status::StatusAccountDisplay::ApiKey),
         /*plan_type*/ None,
@@ -579,7 +581,7 @@ async fn parked_view_coalesces_refreshes_and_expires_navigation() -> Result<()> 
     sender.send(AppEvent::NewSession { name: None });
     let latest = Uuid::new_v4();
     sender.send(RefreshStatusLineWorkspaceHeadline { request_id: latest });
-    let widget = &mut app.thread_views.get_mut(key).unwrap().chat_widget;
+    let widget = &mut app.thread_ledger.get_mut(key).unwrap().chat_widget;
     let old_scope = widget.connector_scope_generation();
     widget.invalidate_connector_scope();
     let current_scope = widget.connector_scope_generation();
@@ -604,7 +606,7 @@ async fn parked_view_coalesces_refreshes_and_expires_navigation() -> Result<()> 
         RefreshStatusLineWorkspaceHeadline { request_id },
         AppEvent::InstalledConnectorMentionsLoaded { generation, .. },
     ] if *fetch == current && *loaded == current && *checked == current
-        && cwd == app.thread_views.get(key).unwrap().chat_widget.session_cwd()
+        && cwd == app.thread_ledger.get(key).unwrap().chat_widget.session_cwd()
         && *request_id == latest && *generation == current_scope);
     server.shutdown().await?;
     Ok(())
@@ -643,7 +645,7 @@ async fn parked_inventory_keeps_every_request_and_result() -> Result<()> {
             result: Ok(vec![]),
         });
     }
-    let widget = &app.thread_views.get(key).unwrap().chat_widget;
+    let widget = &app.thread_ledger.get(key).unwrap().chat_widget;
     let generation = widget.plugin_account_generation;
     sender.send(AppEvent::FetchPluginsList { cwd: cwd.clone() });
     sender.send(AppEvent::PluginsLoaded {
@@ -709,10 +711,10 @@ async fn parked_editors_revalidate_account_and_app_changes_on_their_backend() ->
         );
         widget.insert_str("$");
         assert!(render_bottom_popup(&widget, /*width*/ 80).contains("Docs"));
-        app.thread_views.insert(key, ThreadView::new(widget));
+        app.thread_ledger.insert(key, ThreadView::new(widget));
     }
     fn parked(app: &App, key: ThreadKey) -> &ChatWidget {
-        &app.thread_views.get(key).unwrap().chat_widget
+        &app.thread_ledger.get(key).unwrap().chat_widget
     }
     let scope = |app: &App, key| {
         let widget = parked(app, key);
@@ -746,13 +748,13 @@ async fn parked_editors_revalidate_account_and_app_changes_on_their_backend() ->
     // The selected provider changes before the original account read completes.
     session.thread_id = ThreadId::new();
     session.model_provider_id = "custom".into();
-    app.chat_widget.handle_thread_session(session);
+    app.thread_ledger.current_mut().chat_widget.handle_thread_session(session);
     app.handle_event(&mut tui, &mut server, identity).await?;
     let display = |key| parked(&app, key).status_account_display();
-    assert_eq!(display(other), app.chat_widget.status_account_display());
+    assert_eq!(display(other), app.thread_ledger.current().chat_widget.status_account_display());
     assert_ne!(display(other), display(own));
 
-    let widget = &mut app.thread_views.get_mut(own).unwrap().chat_widget;
+    let widget = &mut app.thread_ledger.get_mut(own).unwrap().chat_widget;
     widget.on_connector_mentions_loaded(old_generation, Ok(installed.clone()));
     assert!(!render_bottom_popup(widget, /*width*/ 80).contains("Docs"));
     widget.on_connector_mentions_loaded(generation, Ok(installed));
@@ -771,7 +773,7 @@ async fn parked_editors_revalidate_account_and_app_changes_on_their_backend() ->
     )
     .await;
     let request_id = uuid::Uuid::new_v4();
-    app.thread_views
+    app.thread_ledger
         .get_mut(own)
         .unwrap()
         .chat_widget
@@ -787,17 +789,17 @@ async fn parked_editors_revalidate_account_and_app_changes_on_their_backend() ->
         });
     }
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
-    let foreign = &app.thread_views.get(other).unwrap().focus_updates;
+    let foreign = &app.thread_ledger.get(other).unwrap().focus_updates;
     assert!(foreign.is_empty());
     activate_view(&mut app, own).await;
     let event = app.pop_deferred_view_event().expect("connector request");
     assert_matches!(app.route_thread_view_event(&tui, &server, event),
         Some(AppEvent::FetchInstalledConnectorMentions { force_refresh: true, generation: active }) if active == generation);
-    assert_matches!(app.focus_updates.back(),
+    assert_matches!(app.thread_ledger.current_mut().focus_updates.back(),
         Some(AppEvent::PluginMentionsLoaded { generation: active, .. }) if *active == generation);
     app.handle_event(&mut tui, &mut server, late_list).await?;
-    app.chat_widget.add_plugins_output();
-    assert!(render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Loading plugins"));
+    app.thread_ledger.current_mut().chat_widget.add_plugins_output();
+    assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Loading plugins"));
     server.shutdown().await?;
     Ok(())
 }
@@ -825,10 +827,10 @@ async fn check_input_recovery(prompt: &str, replace: bool) -> Result<()> {
             turn_started_notification(id, "turn"),
         )));
     }
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .submit_user_message_as_plain_user_turn(prompt.into())
         .expect("queued input");
-    assert!(app.chat_widget.has_undispatched_input());
+    assert!(app.thread_ledger.current_mut().chat_widget.has_undispatched_input());
     if replace {
         let mut replay = app.snapshot_for_replay(id).await.unwrap();
         replay
@@ -836,40 +838,40 @@ async fn check_input_recovery(prompt: &str, replace: bool) -> Result<()> {
             .push(test_turn("old", TurnStatus::Interrupted, Vec::new()));
         Box::pin(app.handle_event(&mut tui, &mut server, AppEvent::ClearUi { name: None })).await?;
         assert_ne!(app.current_displayed_thread_id().unwrap(), id);
-        app.chat_widget = widget(&app, &mut tui);
+        app.thread_ledger.current_mut().chat_widget = widget(&app, &mut tui);
         app.bind_thread_view(Some(id));
-        replay.input_state = app.threads.input_states.remove(&app.thread_view_key(id));
+        replay.input_state = app.thread_ledger.input_states.remove(&app.thread_view_key(id));
         app.replay_thread_snapshot(replay, /*resume_restored_queue*/ true);
     } else {
-        let saved = app.chat_widget.capture_thread_input_state();
-        app.chat_widget.restore_thread_input_state(saved, mode);
+        let saved = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state();
+        app.thread_ledger.current_mut().chat_widget.restore_thread_input_state(saved, mode);
     }
-    assert_eq!(app.chat_widget.queued_user_message_texts(), [prompt]);
-    assert!(!app.chat_widget.maybe_send_next_queued_input());
-    app.chat_widget
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(), [prompt]);
+    assert!(!app.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input());
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::ALT));
-    assert_eq!(app.chat_widget.composer_text_with_pending(), prompt);
-    app.chat_widget
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), prompt);
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::from(KeyCode::Home));
-    app.chat_widget.handle_paste("é ".into());
+    app.thread_ledger.current_mut().chat_widget.handle_paste("é ".into());
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         format!("é {prompt}")
     );
-    let recalled = app.chat_widget.capture_thread_input_state();
-    app.chat_widget.restore_thread_input_state(recalled, mode);
+    let recalled = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state();
+    app.thread_ledger.current_mut().chat_widget.restore_thread_input_state(recalled, mode);
     for key in [KeyCode::Home, KeyCode::Delete, KeyCode::Delete] {
-        app.chat_widget.handle_key_event(KeyEvent::from(key));
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyEvent::from(key));
     }
-    assert_eq!(app.chat_widget.composer_text_with_pending(), prompt);
-    app.chat_widget
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), prompt);
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::from(KeyCode::Enter));
-    app.chat_widget.queue_user_message_with_options(
+    app.thread_ledger.current_mut().chat_widget.queue_user_message_with_options(
         "next".into(),
         QueuedInputAction::Plain,
         Vec::new(),
     );
-    let mut snapshot = app.chat_widget.capture_thread_input_state().unwrap();
+    let mut snapshot = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state().unwrap();
     let mut submitted = Vec::new();
     while let Ok(event) = events.try_recv() {
         if let Some(AppEvent::CodexOp(AppCommand::UserTurn {
@@ -884,14 +886,14 @@ async fn check_input_recovery(prompt: &str, replace: bool) -> Result<()> {
     }
     assert_eq!(submitted.len(), 1);
     assert!(snapshot.has_unconfirmed_messages());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .restore_thread_input_state(Some(snapshot.clone()), mode);
-    assert!(!app.chat_widget.maybe_send_next_queued_input());
+    assert!(!app.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input());
     snapshot.reconcile_confirmed_messages(&submitted);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .restore_thread_input_state(Some(snapshot), mode);
-    assert_eq!(app.chat_widget.queued_user_message_texts(), ["next"]);
-    assert!(app.chat_widget.maybe_send_next_queued_input());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(), ["next"]);
+    assert!(app.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input());
     server.shutdown().await?;
     Ok(())
 }
@@ -911,7 +913,7 @@ async fn switching_as_a_turn_finishes_keeps_its_queued_side_command() -> Result<
     app.handle_thread_event_now(ThreadBufferedEvent::Notification(Box::new(
         turn_started_notification(parent, "turn"),
     )));
-    app.chat_widget.queue_user_message_with_options(
+    app.thread_ledger.current_mut().chat_widget.queue_user_message_with_options(
         "/side investigate this".into(),
         QueuedInputAction::ParseSlash,
         Vec::new(),
@@ -937,7 +939,7 @@ async fn switching_as_a_turn_finishes_keeps_its_queued_side_command() -> Result<
                 ..
             } = *event
         {
-            assert_eq!(&view_id, app.chat_widget.view_id());
+            assert_eq!(&view_id, app.thread_ledger.current_mut().chat_widget.view_id());
             side_prompts.push((parent_thread_id, message.text));
         }
     }
@@ -991,7 +993,7 @@ async fn activation_presents_only_requests_still_pending_in_the_ledger() -> Resu
             .await?;
         let first = app.thread_view_key(id);
         let (second, _) = add_parked_widget(&mut app, &mut tui);
-        assert!(app.thread_views.switch(second).is_some());
+        assert!(app.thread_ledger.switch(second).is_some());
         let request = exec_approval_request(id, "turn", "item", /*approval_id*/ None);
         let ledger = &mut app.threads.pending_app_server_requests;
         assert!(ledger.note_server_request(&request).is_none());
@@ -1002,20 +1004,20 @@ async fn activation_presents_only_requests_still_pending_in_the_ledger() -> Resu
             let completed = turn_completed_notification(id, "turn", TurnStatus::Completed);
             app.enqueue_thread_notification(id, completed).await?;
         }
-        assert!(app.thread_views.switch(first).is_some());
+        assert!(app.thread_ledger.switch(first).is_some());
         if reattach {
             let replacement = PreparedAttachment::Live(Box::new(started));
             app.install_thread_attachment(&mut server, id, replacement, ChannelMode::ReplaceLive)
                 .await;
         }
-        app.chat_widget.handle_key_event(KeyCode::Char('x').into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Char('x').into());
         app.startup_protected_input_boundary = false;
         app.finish_resident_selection(&mut tui, &mut server, id)
             .await;
         assert!(app.startup_protected_input_boundary);
         assert_eq!(app.startup_pending_protected_request, !resolved);
         let visible =
-            app.chat_widget.has_active_modal() || app.chat_widget.has_pending_protected_request();
+            app.thread_ledger.current_mut().chat_widget.has_active_modal() || app.thread_ledger.current_mut().chat_widget.has_pending_protected_request();
         assert_eq!(visible, !resolved);
         server.shutdown().await?;
     }
@@ -1024,7 +1026,7 @@ async fn activation_presents_only_requests_still_pending_in_the_ledger() -> Resu
 
 
 async fn activate_view(app: &mut App, key: ThreadKey) {
-    assert!(app.thread_views.switch(key).is_some());
+    assert!(app.thread_ledger.switch(key).is_some());
     app.bind_thread_view(Some(key.thread_id));
     app.resume_thread_view_events().await;
 }
@@ -1046,7 +1048,7 @@ async fn assert_one_submission(
         }
     }
     assert_eq!(submissions, 1);
-    assert!(app.chat_widget.queued_user_message_texts().is_empty());
+    assert!(app.thread_ledger.current_mut().chat_widget.queued_user_message_texts().is_empty());
     Ok(())
 }
 
@@ -1057,22 +1059,22 @@ async fn closing_settings_before_switching_settles_only_the_original_queue() -> 
         let first = start_primary(&mut app, &mut server).await?;
         let (second, _) = add_parked_widget(&mut app, &mut tui);
         let prompt = "after settings";
-        let chat = &mut app.chat_widget;
+        let chat = &mut app.thread_ledger.current_mut().chat_widget;
         chat.queue_user_message_with_options(command.into(), QueuedInputAction::ParseSlash, vec![]);
         chat.queue_user_message_with_options(prompt.into(), QueuedInputAction::Plain, vec![]);
         if command == "/permissions" {
-            assert!(app.chat_widget.permission_popup_pending);
-            assert!(app.thread_views.switch(second).is_some());
+            assert!(app.thread_ledger.current_mut().chat_widget.permission_popup_pending);
+            assert!(app.thread_ledger.switch(second).is_some());
             drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
             activate_view(&mut app, first).await;
-            assert!(app.chat_widget.permission_popup_pending);
-            assert!(!app.chat_widget.maybe_send_next_queued_input());
+            assert!(app.thread_ledger.current_mut().chat_widget.permission_popup_pending);
+            assert!(!app.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input());
             drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
         }
-        assert!(!app.chat_widget.no_modal_or_popup_active());
-        app.chat_widget.handle_key_event(KeyCode::Esc.into());
-        assert!(app.chat_widget.no_modal_or_popup_active());
-        assert!(app.thread_views.switch(second).is_some());
+        assert!(!app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
+        assert!(app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
+        assert!(app.thread_ledger.switch(second).is_some());
         drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
         let closed = |event: &AppEvent| matches!(event, AppEvent::SettingsSelectionClosed);
         assert_eq!(queued_updates(&app, first, closed).len(), 1);
@@ -1088,14 +1090,14 @@ async fn closing_settings_before_switching_settles_only_the_original_queue() -> 
             }
         }
         // Another switch can intervene between the close and its settlement.
-        assert!(app.thread_views.switch(second).is_some());
+        assert!(app.thread_ledger.switch(second).is_some());
         drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
         let settled = |event: &AppEvent| matches!(event, AppEvent::SettingsSelectionSettled);
         assert_eq!(queued_updates(&app, first, settled).len(), 1);
-        assert!(app.chat_widget.queued_user_message_texts().is_empty());
-        assert!(app.thread_views.switch(first).is_some());
+        assert!(app.thread_ledger.current_mut().chat_widget.queued_user_message_texts().is_empty());
+        assert!(app.thread_ledger.switch(first).is_some());
         app.bind_thread_view(Some(first.thread_id));
-        assert_eq!(app.chat_widget.queued_user_message_texts(), [prompt]);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(), [prompt]);
         app.resume_thread_view_events().await;
         assert_one_submission(&mut app, &mut tui, &mut server, &mut events).await?;
         server.shutdown().await?;
@@ -1111,10 +1113,10 @@ async fn server_permission_confirmation_settles_its_editor_after_switching() -> 
     let second = app.thread_view_key(destination.session.thread_id);
     let mut other = widget(&app, &mut tui);
     other.handle_thread_session(destination.session);
-    app.insert_attached_widget(second, other, app.task_root);
+    app.insert_attached_widget(second, other, app.thread_ledger.current().task_root);
     let prompt = "after confirmation";
     for key in [first, second] {
-        let chat = &mut app.thread_views.get_mut(key).unwrap().chat_widget;
+        let chat = &mut app.thread_ledger.get_mut(key).unwrap().chat_widget;
         chat.set_queue_autosend_suppressed(/*suppressed*/ true);
         chat.queue_user_message_with_options(prompt.into(), QueuedInputAction::Plain, Vec::new());
     }
@@ -1134,10 +1136,10 @@ async fn server_permission_confirmation_settles_its_editor_after_switching() -> 
         .await?;
     let pending = &app.threads.pending_server_profiles;
     assert!(!pending.contains_key(&first.thread_id));
-    assert!(app.thread_views.switch(second).is_some());
+    assert!(app.thread_ledger.switch(second).is_some());
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
-    assert_eq!(app.chat_widget.queued_user_message_texts(), [prompt]);
-    assert!(!app.chat_widget.maybe_send_next_queued_input());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(), [prompt]);
+    assert!(!app.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input());
     activate_view(&mut app, first).await;
     assert_one_submission(&mut app, &mut tui, &mut server, &mut events).await?;
     server.shutdown().await?;
@@ -1149,7 +1151,7 @@ async fn parked_editor_keeps_accepted_permission_actions_in_order() -> Result<()
     let (mut app, mut tui, mut server, mut events) = Box::pin(live_app()).await?;
     let first = start_primary(&mut app, &mut server).await?;
     let (second, _) = add_parked_widget(&mut app, &mut tui);
-    app.chat_widget.request_permission_profiles();
+    app.thread_ledger.current_mut().chat_widget.request_permission_profiles();
     let request_id = loop {
         if let Some(AppEvent::FetchPermissionProfiles { request_id, .. }) =
             app.route_thread_view_event(&tui, &server, events.try_recv()?)
@@ -1157,9 +1159,9 @@ async fn parked_editor_keeps_accepted_permission_actions_in_order() -> Result<()
             break request_id;
         }
     };
-    let sender = app.chat_widget.event_sender().clone();
+    let sender = app.thread_ledger.current_mut().chat_widget.event_sender().clone();
     let discovery = crate::permission_discovery::PermissionDiscovery::local(&app.config);
-    app.chat_widget.handle_key_event(KeyCode::Esc.into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
     sender.send(AppEvent::PermissionProfilesLoaded {
         request_id,
         result: Ok(discovery),
@@ -1168,7 +1170,7 @@ async fn parked_editor_keeps_accepted_permission_actions_in_order() -> Result<()
         request_id: uuid::Uuid::new_v4(),
         result: Err("obsolete".into()),
     });
-    assert!(app.thread_views.switch(second).is_some());
+    assert!(app.thread_ledger.switch(second).is_some());
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
     let loaded = queued_updates(&app, first, |_| true);
     assert_matches!(
@@ -1177,31 +1179,31 @@ async fn parked_editor_keeps_accepted_permission_actions_in_order() -> Result<()
     );
     activate_view(&mut app, first).await;
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
-    app.chat_widget.handle_key_event(KeyCode::Esc.into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
     let keys = toml::from_str("[chat]\nnext_permission_mode = 'f8'")?;
     let runtime = crate::keymap::RuntimeKeymap::from_config(&keys).unwrap();
-    app.chat_widget.apply_keymap_update(keys, &runtime);
+    app.thread_ledger.current_mut().chat_widget.apply_keymap_update(keys, &runtime);
     #[cfg(target_os = "windows")]
     {
-        app.chat_widget.windows_sandbox_host = WindowsSandboxHost::Local;
-        app.chat_widget.set_windows_sandbox_mode(Some(
+        app.thread_ledger.current_mut().chat_widget.windows_sandbox_host = WindowsSandboxHost::Local;
+        app.thread_ledger.current_mut().chat_widget.set_windows_sandbox_mode(Some(
             codex_app_server_protocol::WindowsSandboxSetupMode::Unelevated,
         ));
     }
-    app.chat_widget.handle_key_event(KeyCode::F(8).into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::F(8).into());
     let writable = ":workspace";
     let read_only = ":read-only";
     for profile in [writable, read_only] {
-        app.chat_widget.select_permission_profile(profile);
+        app.thread_ledger.current_mut().chat_widget.select_permission_profile(profile);
     }
     sender.send(AppEvent::CodexOp(AppCommand::Compact));
     sender.send(AppEvent::CodexOp(AppCommand::list_skills(
-        app.chat_widget.session_cwd().clone(),
+        app.thread_ledger.current_mut().chat_widget.session_cwd().clone(),
         /*force_reload*/ true,
     )));
-    assert!(app.thread_views.switch(second).is_some());
+    assert!(app.thread_ledger.switch(second).is_some());
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
-    let view = app.thread_views.get_mut(first).unwrap();
+    let view = app.thread_ledger.get_mut(first).unwrap();
     view.chat_widget.select_permission_profile(writable);
     activate_view(&mut app, first).await;
     let mut actions = Vec::new();
@@ -1221,7 +1223,7 @@ async fn parked_editor_keeps_accepted_permission_actions_in_order() -> Result<()
         "shortcut", writable, read_only, "compact", "skills", writable,
     ];
     assert_eq!(actions, expected);
-    app.chat_widget.handle_key_event(KeyCode::F(8).into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::F(8).into());
     loop {
         let event = next_app_event(&mut app, &mut events).expect("shortcut is available again");
         let next = app.route_thread_view_event(&tui, &server, event);
@@ -1248,9 +1250,9 @@ async fn history_search_uses_the_retained_editors_store_without_its_channel() ->
             .await?;
         let key = app.thread_view_key(id);
         let store = Arc::clone(&app.ensure_thread_channel(id).store);
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL));
-        app.chat_widget.handle_key_event(KeyCode::Char('n').into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Char('n').into());
         let (offset, log_id) = std::iter::from_fn(|| events.try_recv().ok())
             .find_map(|event| match event {
                 AppEvent::LookupMessageHistoryEntry { offset, log_id, .. } => {
@@ -1260,8 +1262,8 @@ async fn history_search_uses_the_retained_editors_store_without_its_channel() ->
             })
             .expect("composer search requested history");
         let (other, _) = add_parked_widget(&mut app, &mut tui);
-        assert!(app.thread_views.switch(other).is_some());
-        app.threads.thread_event_channels.remove(&id);
+        assert!(app.thread_ledger.switch(other).is_some());
+        app.thread_ledger.channels.remove(&id);
         if replace_channel {
             app.ensure_thread_channel(id);
         }
@@ -1275,18 +1277,18 @@ async fn history_search_uses_the_retained_editors_store_without_its_channel() ->
         )
         .await?;
         assert_eq!(
-            app.threads.thread_event_channels.contains_key(&id),
+            app.thread_ledger.channels.contains_key(&id),
             replace_channel
         );
         assert_eq!(store.lock().await.buffer.len(), 1);
-        if let Some(channel) = app.threads.thread_event_channels.get(&id) {
+        if let Some(channel) = app.thread_ledger.channels.get(&id) {
             assert!(channel.store.lock().await.buffer.is_empty());
             assert!(channel.pending_events.is_empty());
         }
         assert!(
-            !render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("needle from history")
+            !render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("needle from history")
         );
-        let view = app.thread_views.get_mut(key).unwrap();
+        let view = app.thread_ledger.get_mut(key).unwrap();
         assert!(
             render_bottom_popup(&view.chat_widget, /*width*/ 80).contains("needle from history")
         );
@@ -1315,7 +1317,7 @@ async fn invalidated_root_unsubscribes_after_its_child_finishes() -> Result<()> 
         .await;
     app.release_idle_threads(&mut server, target, /*detach_current*/ false)
         .await;
-    assert!(app.threads.parked_stores.contains_key(&key));
+    assert!(app.thread_ledger.parked_stores.contains_key(&key));
     let approval = exec_approval_request(child, "child", "item", /*approval_id*/ None);
     let request = crate::app::app_server_requests::BufferedServerRequest::new(
         approval,
@@ -1332,14 +1334,16 @@ async fn invalidated_root_unsubscribes_after_its_child_finishes() -> Result<()> 
         .await;
     app.release_idle_threads(&mut server, target, /*detach_current*/ false)
         .await;
-    assert!(app.threads.parked_stores.contains_key(&key));
+    assert!(app.thread_ledger.parked_stores.contains_key(&key));
     app.threads.overview.dispatched_requests.remove(&child);
-    app.threads.prune_parked_stores(&app.thread_views).await;
+    app.thread_ledger
+        .prune_parked_stores(&mut app.threads.agents)
+        .await;
     app.release_idle_threads(&mut server, target, /*detach_current*/ false)
         .await;
 
     assert_unsubscribed(&mut server, thread_id).await?;
-    assert!(!app.threads.parked_stores.contains_key(&key));
+    assert!(!app.thread_ledger.parked_stores.contains_key(&key));
     server.shutdown().await?;
     Ok(())
 }

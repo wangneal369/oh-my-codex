@@ -22,7 +22,7 @@ async fn quota_warnings_are_emitted_once_and_survive_native_replay() -> Result<(
                 "primary": {"usedPercent": 80, "windowDurationMins": 300},
             }))?;
         for _ in 0..2 {
-            app.chat_widget.on_rate_limit_snapshot(Some(quota.clone()));
+            app.thread_ledger.current_mut().chat_widget.on_rate_limit_snapshot(Some(quota.clone()));
             while let Ok(event) = events.try_recv() {
                 if let AppEvent::InsertHistoryCell(cell) = event {
                     app.insert_history_cell(&mut tui, cell);
@@ -40,7 +40,7 @@ async fn quota_warnings_are_emitted_once_and_survive_native_replay() -> Result<(
         );
         app.flush_native_history(&mut tui);
         assert_eq!(tui.pending_history_lines_for_test(), inserted);
-        assert_eq!(history_cell::warning_count(&app.transcript_cells), 2);
+        assert_eq!(history_cell::warning_count(&app.thread_ledger.current_mut().transcript_cells), 2);
     }
     Ok(())
 }
@@ -51,7 +51,7 @@ async fn mcp_tool_call_progress_stays_visible_above_the_active_command() -> Resu
     let size = Size::new(/*width*/ 80, /*height*/ 24);
     let mut tui = crate::tui::test_support::make_test_tui_with_size(size)?;
     assert!(!tui.is_owned_screen());
-    app.chat_widget.local_settings.tui.animations = false;
+    app.thread_ledger.current_mut().chat_widget.local_settings.tui.animations = false;
     let calls = history_cell::ActiveMcpCalls::default();
     let call = |tool: &str| {
         history_cell::new_active_mcp_tool_call(
@@ -67,7 +67,7 @@ async fn mcp_tool_call_progress_stays_visible_above_the_active_command() -> Resu
     };
     calls.start(call("query"));
     app.insert_history_cell(&mut tui, Box::new(calls.clone()));
-    crate::chatwidget::tests::helpers::begin_exec(&mut app.chat_widget, "command", "sleep 5");
+    crate::chatwidget::tests::helpers::begin_exec(&mut app.thread_ledger.current_mut().chat_widget, "command", "sleep 5");
     calls.update_progress("query", "Scanning".into());
     let frame = crate::app::test_support::side_frame(&mut app, &mut tui, size)?;
     insta::assert_snapshot!(frame.trim_start().lines().take(4).collect::<Vec<_>>().join("\n"), @"
@@ -87,7 +87,7 @@ async fn mcp_tool_call_progress_stays_visible_above_the_active_command() -> Resu
     assert!(tui.pending_history_lines_for_test().is_empty());
 
     calls.complete("query", Duration::ZERO, Err("cancelled".into()));
-    assert_eq!(app.native_history.live_mcp_rows().count(), 2);
+    assert_eq!(app.thread_ledger.current_mut().native_history.live_mcp_rows().count(), 2);
     app.flush_native_history(&mut tui);
     let printed = tui.pending_history_lines_for_test();
     assert_eq!(
@@ -120,8 +120,8 @@ async fn settled_tool_precedes_queued_output_and_is_not_emitted_twice() -> Resul
         history_cell::DynamicToolCallCell::from_item(item(DynamicToolCallStatus::InProgress))
             .unwrap();
     // Stale in-progress history is not in the live queue and cannot hide later context.
-    app.transcript_cells.push(Arc::new(cell.clone()));
-    app.transcript_cells
+    app.thread_ledger.current_mut().transcript_cells.push(Arc::new(cell.clone()));
+    app.thread_ledger.current_mut().transcript_cells
         .push(Arc::new(history_cell::PlainHistoryCell::new(vec![
             "past context".into(),
         ])));
@@ -162,7 +162,7 @@ async fn settled_tool_precedes_queued_output_and_is_not_emitted_twice() -> Resul
         ))),
     )?;
     assert!(tui.pending_history_lines_for_test().is_empty());
-    assert!(!app.transcript_reflow.has_pending_reflow());
+    assert!(!app.thread_ledger.current_mut().transcript_reflow.has_pending_reflow());
     // A long-lived tool must not lose output queued behind it.
     for index in 0..4097 {
         app.insert_history_cell(
@@ -174,7 +174,7 @@ async fn settled_tool_precedes_queued_output_and_is_not_emitted_twice() -> Resul
     }
     app.flush_native_history(&mut tui);
     assert!(tui.pending_history_lines_for_test().is_empty());
-    app.native_history.replayed();
+    app.thread_ledger.current_mut().native_history.replayed();
     assert!(
         app.render_transcript_lines_for_reflow(/*width*/ 80)
             .lines
@@ -220,7 +220,7 @@ async fn settled_tool_precedes_queued_output_and_is_not_emitted_twice() -> Resul
     app.flush_native_history(&mut tui);
     assert_eq!(tui.pending_history_lines_for_test(), lines);
     // Rollback replay consumes even a queue larger than one frame's drain budget.
-    let thread_view = app.thread_views.current_mut();
+    let thread_view = app.thread_ledger.current_mut();
     for cell in thread_view
         .transcript_cells
         .iter()

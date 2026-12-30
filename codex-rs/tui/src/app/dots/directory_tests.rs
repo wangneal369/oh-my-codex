@@ -36,7 +36,7 @@ fn toggle_dots_off_and_on(app: &mut App) -> Result<()> {
     for enabled in [false, true] {
         app.config.features.set_enabled(Feature::TuiDots, enabled)?;
         app.sync_dot_availability();
-        app.thread_views
+        app.thread_ledger
             .current_mut()
             .chat_widget
             .sync_plugin_mentions_config(&app.config);
@@ -52,15 +52,15 @@ async fn rapid_opt_in_keeps_the_open_room_live_on_escape() -> Result<()> {
     let (tx, mut events) = tokio::sync::mpsc::unbounded_channel();
     app.app_event_tx = AppEventSender::new(tx);
     super::tests::install_fixture_dot(&mut app, &mut tui, client);
-    app.chat_widget.apply_external_edit("Unsent draft".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("Unsent draft".into());
     toggle_dots_off_and_on(&mut app)?;
     let close = next_directory_event(&mut events, |e| matches!(e, Event::OptOut(_))).await;
     Box::pin(app.handle_dot(&mut tui, &mut server, close)).await?;
-    assert!(app.chat_widget.opening_dot.is_none());
+    assert!(app.thread_ledger.current_mut().chat_widget.opening_dot.is_none());
     Box::pin(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into())))
         .await?;
-    assert_eq!(app.chat_widget.dot_room.as_deref(), Some("room"));
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "Unsent draft");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.dot_room.as_deref(), Some("room"));
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "Unsent draft");
     let room = app.threads.dots.room.as_ref().unwrap();
     assert!(
         room.sync
@@ -80,7 +80,7 @@ async fn opting_out_of_an_active_dot_keeps_the_unsent_draft() -> Result<()> {
     let (tx, mut events) = tokio::sync::mpsc::unbounded_channel();
     app.app_event_tx = AppEventSender::new(tx);
     super::tests::install_fixture_dot(&mut app, &mut tui, client);
-    app.chat_widget.apply_external_edit("Save for later".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("Save for later".into());
     // The replacement widget hasn't received the parked draft yet.
     app.park_dot();
     let room = app.threads.dots.room.as_mut().unwrap();
@@ -98,7 +98,7 @@ async fn opting_out_of_an_active_dot_keeps_the_unsent_draft() -> Result<()> {
         &app.app_event_tx,
     );
     room.reply_histories.push(replies);
-    app.chat_widget.apply_external_edit(String::new());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
     app.pending_thread_switch_resets += 1;
     app.config.features.disable(Feature::TuiDots)?;
     app.sync_dot_availability();
@@ -118,16 +118,16 @@ async fn opting_out_of_an_active_dot_keeps_the_unsent_draft() -> Result<()> {
     .await?;
     let event = next_directory_event(&mut events, |e| matches!(e, Event::OptOut(_))).await;
     Box::pin(app.handle_dot(&mut tui, &mut server, event)).await?;
-    assert!(app.chat_widget.dot_room.is_none());
+    assert!(app.thread_ledger.current_mut().chat_widget.dot_room.is_none());
     let input = app.threads.dots.room.as_mut().unwrap().input.take();
-    app.chat_widget.restore_thread_input_state(
+    app.thread_ledger.current_mut().chat_widget.restore_thread_input_state(
         input,
         ThreadInputStateRestoreMode {
             preserve_in_flight_turn: false,
         },
     );
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "Save for later"
     );
     server.shutdown().await?;
@@ -143,7 +143,7 @@ async fn changing_login_after_a_cached_open_cannot_restore_the_previous_draft() 
     let (tx, mut events) = tokio::sync::mpsc::unbounded_channel();
     app.app_event_tx = AppEventSender::new(tx);
     super::tests::install_fixture_dot(&mut app, &mut tui, client);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("first account draft".into());
     app.park_dot();
     let init = app.chatwidget_init_for_forked_or_resumed_thread(
@@ -153,7 +153,7 @@ async fn changing_login_after_a_cached_open_cannot_restore_the_previous_draft() 
     );
     app.replace_chat_widget(ChatWidget::new_with_app_event(init));
     app.bind_thread_view(Some(ThreadId::new()));
-    app.chat_widget.apply_external_edit("coding draft".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("coding draft".into());
     let room = app.threads.dots.room.as_mut().unwrap();
     room.sync.poll = Some(AbortOnDropHandle::new(tokio::spawn(std::future::pending())));
     app.request_dot(&server, Some("dot".into()), OpenOrigin::Conversation);
@@ -166,10 +166,10 @@ async fn changing_login_after_a_cached_open_cannot_restore_the_previous_draft() 
     super::tests::seed_dot_login_with_account(&app, "second");
     Box::pin(app.handle_dot(&mut tui, &mut server, event)).await?;
     assert!(app.threads.dots.room.is_none());
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "coding draft");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "coding draft");
     // An old directory response must not cancel the new login's independent open.
     app.request_dot(&server, /*target*/ None, OpenOrigin::Conversation);
-    let opening = app.chat_widget.opening_dot.as_mut().unwrap();
+    let opening = app.thread_ledger.current_mut().chat_widget.opening_dot.as_mut().unwrap();
     let generation = opening.generation;
     opening.display_name = Some("Previous account".into());
     let request = Uuid::new_v4();
@@ -181,7 +181,7 @@ async fn changing_login_after_a_cached_open_cannot_restore_the_previous_draft() 
     let event = Event::Discovered(request, Some(Box::new((old_login, catalog))));
     Box::pin(app.handle_dot(&mut tui, &mut server, event)).await?;
     assert!(app.threads.dots.rows().is_empty());
-    let opening = app.chat_widget.opening_dot.as_ref().unwrap();
+    let opening = app.thread_ledger.current_mut().chat_widget.opening_dot.as_ref().unwrap();
     assert_eq!(opening.generation, generation);
     assert!(opening.display_name.is_none());
     server.shutdown().await?;
@@ -223,7 +223,7 @@ async fn visible_directory_refreshes_after_account_switch_in_either_event_order(
         super::tests::install_fixture_dot(&mut old, &mut tui, old_client.clone());
         app.threads.dots.room = old.threads.dots.room.take();
         let view = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
-        app.chat_widget.show_bottom_pane_view(Box::new(view));
+        app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
         app.recheck_dot_login(&server);
 
         // Process the first request and the login check in both possible orders.
@@ -262,7 +262,7 @@ async fn visible_directory_refreshes_after_account_switch_in_either_event_order(
             Box::pin(app.handle_dot(&mut tui, &mut server, event)).await?;
         }
         assert!(app.threads.dots.room.is_none());
-        assert!(render_bottom_popup(&app.chat_widget, /*width*/ 88).contains("New account Dot"));
+        assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 88).contains("New account Dot"));
         server.shutdown().await?;
     }
     old_server.shutdown().await?;
@@ -320,7 +320,7 @@ async fn park_shared_dot(
         .await
         .expect("connect with fixture login");
     super::tests::install_fixture_dot(app, tui, client);
-    app.chat_widget.apply_external_edit("Dot draft".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("Dot draft".into());
     app.park_dot();
     let room = app.threads.dots.room.as_mut().unwrap();
     room.profile.id = "shared".into();
@@ -339,7 +339,7 @@ async fn park_shared_dot(
     );
     app.replace_chat_widget(ChatWidget::new_with_app_event(init));
     app.bind_thread_view(Some(thread));
-    app.chat_widget.apply_external_edit("Coding draft".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("Coding draft".into());
     Ok(server)
 }
 
@@ -359,7 +359,7 @@ async fn selecting_a_parked_dot_keeps_the_sidebar_open_by_default() -> Result<()
     Box::pin(app.handle_dot(&mut tui, &mut server, open)).await?;
     finish_dot_open(&mut app, &mut tui, &mut server, &mut events).await?;
 
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "Dot draft");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "Dot draft");
     assert!(app.agents_overview.workspace.is_open());
     assert!(!app.workspace_center_owns_input());
     server.shutdown().await?;
@@ -381,7 +381,7 @@ async fn cycling_to_a_parked_dot_keeps_a_later_command_center_open() -> Result<(
     app.open_agents_overview(&server);
     finish_dot_open(&mut app, &mut tui, &mut server, &mut events).await?;
 
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "Dot draft");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "Dot draft");
     assert!(app.workspace_center_owns_input());
     server.shutdown().await?;
     Ok(())
@@ -411,7 +411,7 @@ async fn a_pending_dot_cannot_dismiss_a_reopened_command_center() -> Result<()> 
 
     finish_dot_open(&mut app, &mut tui, &mut server, &mut events).await?;
 
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "Dot draft");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "Dot draft");
     assert!(app.workspace_center_owns_input());
     server.shutdown().await?;
     Ok(())
@@ -468,7 +468,7 @@ async fn queued_dot_result_survives_rotation(discover: bool) -> Result<()> {
         let presented =
             next_directory_event(&mut events, |e| matches!(e, Event::PresentHistory(..))).await;
         Box::pin(app.handle_dot(&mut tui, &mut server, presented)).await?;
-        assert_eq!(app.chat_widget.composer_text_with_pending(), "Dot draft");
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "Dot draft");
     }
     server.shutdown().await?;
     Ok(())
@@ -497,12 +497,12 @@ async fn parked_dot_requires_fresh_access_after_opt_in() -> Result<()> {
     toggle_dots_off_and_on(&mut app)?;
     assert!(app.cycle_dot(&mut tui, &mut server).await?);
     Box::pin(app.handle_dot(&mut tui, &mut server, stale)).await?;
-    assert!(app.chat_widget.dot_room.is_none());
+    assert!(app.thread_ledger.current_mut().chat_widget.dot_room.is_none());
     let refused = next_directory_event(&mut events, loaded).await;
     assert!(matches!(&refused, Event::Loaded(_, Err(e)) if e.is::<RoomUnavailable>()));
     Box::pin(app.handle_dot(&mut tui, &mut server, refused)).await?;
-    assert!(app.chat_widget.dot_room.is_none());
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "Coding draft");
+    assert!(app.thread_ledger.current_mut().chat_widget.dot_room.is_none());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "Coding draft");
 
     drop(denied);
     shared_dm()
@@ -515,9 +515,9 @@ async fn parked_dot_requires_fresh_access_after_opt_in() -> Result<()> {
     let presented =
         next_directory_event(&mut events, |e| matches!(e, Event::PresentHistory(..))).await;
     Box::pin(app.handle_dot(&mut tui, &mut server, presented)).await?;
-    assert_eq!(app.chat_widget.dot_room.as_deref(), Some(key.as_str()));
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.dot_room.as_deref(), Some(key.as_str()));
     assert!(app.threads.dots.room.as_ref().unwrap().messages.is_empty());
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "Dot draft");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "Dot draft");
     server.shutdown().await?;
     Ok(())
 }
@@ -556,10 +556,10 @@ async fn interrupted_cached_presentation_leaves_safely_on_escape_or_denial() -> 
                 TuiEvent::Key(KeyCode::Esc.into()),
             ))
             .await?;
-            assert!(app.chat_widget.dot_room.is_none());
+            assert!(app.thread_ledger.current_mut().chat_widget.dot_room.is_none());
         }
         Box::pin(app.handle_dot(&mut tui, &mut server, refused)).await?;
-        assert!(app.chat_widget.dot_room.is_none());
+        assert!(app.thread_ledger.current_mut().chat_widget.dot_room.is_none());
         assert_eq!(app.threads.dots.room.as_ref().unwrap().input, draft);
         server.shutdown().await?;
     }
@@ -628,7 +628,7 @@ async fn embedded_shared_dot_open_preserves_dock_until_success() -> Result<()> {
                 TuiEvent::Key(KeyCode::Esc.into()),
             ))
             .await?;
-            assert!(app.chat_widget.opening_dot.is_none());
+            assert!(app.thread_ledger.current_mut().chat_widget.opening_dot.is_none());
         } else {
             let event =
                 next_directory_event(&mut events, |event| matches!(event, Event::Loaded(..))).await;
@@ -645,7 +645,7 @@ async fn embedded_shared_dot_open_preserves_dock_until_success() -> Result<()> {
             Box::pin(app.handle_dot(&mut tui, &mut server, event)).await?;
         }
         assert!(app.workspace_center_owns_input());
-        assert!(app.chat_widget.dot_room.is_none());
+        assert!(app.thread_ledger.current_mut().chat_widget.dot_room.is_none());
     }
 
     drop(no_access);
@@ -658,7 +658,7 @@ async fn embedded_shared_dot_open_preserves_dock_until_success() -> Result<()> {
         .await;
     let event = next_directory_event(&mut events, |event| matches!(event, Event::Open(..))).await;
     Box::pin(app.handle_dot(&mut tui, &mut server, event)).await?;
-    let generation = app.chat_widget.opening_dot.as_ref().unwrap().generation;
+    let generation = app.thread_ledger.current_mut().chat_widget.opening_dot.as_ref().unwrap().generation;
     loop {
         let event =
             next_directory_event(&mut events, |event| matches!(event, Event::Loaded(..))).await;
@@ -698,7 +698,7 @@ async fn embedded_shared_dot_open_preserves_dock_until_success() -> Result<()> {
     assert!(app.workspace_center_owns_input());
     Box::pin(app.handle_dot(&mut tui, &mut server, presented)).await?;
     assert!(!app.threads.dots.room.as_ref().unwrap().viewer.is_empty());
-    assert_eq!(app.chat_widget.dot_room.as_deref(), Some(room.as_str()));
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.dot_room.as_deref(), Some(room.as_str()));
     assert!(!app.agents_overview.workspace.is_open());
     server.shutdown().await?;
     tokio::time::timeout(Duration::from_secs(10), rpc).await???;
@@ -766,7 +766,7 @@ async fn paged_discovery_lists_shared_dots_without_opening_their_rooms() -> Resu
     app.discover_dot_for_agents(&server);
     assert!(app.threads.dots.directory.discovery == Discovery::Idle);
     let view = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
-    app.chat_widget.show_bottom_pane_view(Box::new(view));
+    app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
     app.config.features.enable(Feature::TuiDots)?;
     app.sync_dot_availability();
     let discover = next_directory_event(&mut events, |e| matches!(e, Event::Discover)).await;
@@ -840,22 +840,22 @@ async fn paged_discovery_lists_shared_dots_without_opening_their_rooms() -> Resu
         /*initial_user_message*/ None,
     );
     app.replace_chat_widget(ChatWidget::new_with_app_event(init));
-    app.chat_widget.update_account_state(
+    app.thread_ledger.current_mut().chat_widget.update_account_state(
         /*status_account_display*/ None, /*plan_type*/ None,
         /*has_chatgpt_account*/ true, /*has_codex_backend_auth*/ true,
     );
     let view = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
-    app.chat_widget.show_bottom_pane_view(Box::new(view));
+    app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
     // This width shows the list columns without opening the task details pane.
     let width = 88;
     // A different project can disable Dots while the backend retains its directory.
     app.config.features.disable(Feature::TuiDots)?;
     app.repaint_agents_overview();
-    assert!(!render_bottom_popup(&app.chat_widget, width).contains("My Dot"));
+    assert!(!render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, width).contains("My Dot"));
     let generation = app.threads.dots.room.as_ref().unwrap().generation;
     app.config.features.enable(Feature::TuiDots)?;
     app.repaint_agents_overview();
-    let popup = render_bottom_popup(&app.chat_widget, width);
+    let popup = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, width);
     assert!(
         popup
             .lines()
@@ -870,7 +870,7 @@ async fn paged_discovery_lists_shared_dots_without_opening_their_rooms() -> Resu
             offsets: Default::default(),
         },
     );
-    let popup = render_bottom_popup(&app.chat_widget, width);
+    let popup = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, width);
     assert!(
         popup
             .lines()
@@ -885,7 +885,7 @@ async fn paged_discovery_lists_shared_dots_without_opening_their_rooms() -> Resu
             "content": {"text": "New message"}
         }))?],
     );
-    let popup = render_bottom_popup(&app.chat_widget, width);
+    let popup = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, width);
     assert!(
         popup
             .lines()
@@ -896,7 +896,7 @@ async fn paged_discovery_lists_shared_dots_without_opening_their_rooms() -> Resu
     let request = Uuid::new_v4();
     app.threads.dots.directory.discovery = Discovery::Loading(request);
     Box::pin(app.handle_dot(&mut tui, &mut server, Event::Discovered(request, None))).await?;
-    let popup = render_bottom_popup(&app.chat_widget, width);
+    let popup = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, width);
     assert!(popup.contains("Shared Dot"));
     let notice = popup.lines().find(|line| line.contains("refresh Dots"));
     insta::assert_snapshot!(notice.unwrap_or_default().trim(), @"Couldn’t refresh Dots");
@@ -930,7 +930,7 @@ async fn paged_discovery_lists_shared_dots_without_opening_their_rooms() -> Resu
             .text,
         "queued"
     );
-    app.thread_views
+    app.thread_ledger
         .current_mut()
         .chat_widget
         .sync_plugin_mentions_config(&app.config);

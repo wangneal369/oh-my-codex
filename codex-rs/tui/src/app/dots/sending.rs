@@ -57,12 +57,12 @@ pub(super) struct Retry {
 impl App {
     pub(super) fn reconcile_dot_retry_draft(&mut self) {
         let Some(room) = self.threads.dots.room.as_ref().filter(|room| {
-            self.chat_widget.dot_room.as_ref() == Some(&room.profile.messaging_room_id)
+            self.thread_ledger.current_mut().chat_widget.dot_room.as_ref() == Some(&room.profile.messaging_room_id)
         }) else {
             return;
         };
         let Some(confirmed) = self
-            .thread_views
+            .thread_ledger
             .current_mut()
             .chat_widget
             .dot_retry_draft
@@ -81,9 +81,9 @@ impl App {
         else {
             return;
         };
-        let draft = self.chat_widget.composer_draft_snapshot();
-        if confirmed.composer_revision == Some(self.chat_widget.composer_text_revision())
-            && self.chat_widget.dot_reply.as_ref().map(|r| &r.message_id)
+        let draft = self.thread_ledger.current_mut().chat_widget.composer_draft_snapshot();
+        if confirmed.composer_revision == Some(self.thread_ledger.current_mut().chat_widget.composer_text_revision())
+            && self.thread_ledger.current_mut().chat_widget.dot_reply.as_ref().map(|r| &r.message_id)
                 == confirmed.reply_id.as_ref()
             && draft.text == confirmed.text
             && draft.text_elements.is_empty()
@@ -91,14 +91,14 @@ impl App {
             && draft.remote_image_urls.is_empty()
             && draft.pending_pastes.is_empty()
         {
-            self.chat_widget.dot_reply = None;
-            self.chat_widget.apply_external_edit(String::new());
+            self.thread_ledger.current_mut().chat_widget.dot_reply = None;
+            self.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
             self.restore_next_dot_send();
         }
     }
 
     pub(super) fn restore_next_dot_send(&mut self) -> bool {
-        let thread_view = self.thread_views.current_mut();
+        let thread_view = self.thread_ledger.current_mut();
         let Some(room) = self.threads.dots.room.as_mut().filter(|room| {
             thread_view.chat_widget.dot_room.as_ref() == Some(&room.profile.messaging_room_id)
                 && thread_view.chat_widget.composer_is_empty()
@@ -230,9 +230,9 @@ impl App {
             let missing = reply_id.is_some() && parent.is_none_or(|m| !room.can_send_reply(m));
             if closed || missing {
                 room.retries.push_back(retry);
-                if self.chat_widget.dot_room.as_ref() == Some(&key) && missing {
+                if self.thread_ledger.current_mut().chat_widget.dot_room.as_ref() == Some(&key) && missing {
                     self.restore_next_dot_send();
-                    self.chat_widget.add_error_message("Reply target unavailable. Choose another message or press Esc to clear the reply.".into());
+                    self.thread_ledger.current_mut().chat_widget.add_error_message("Reply target unavailable. Choose another message or press Esc to clear the reply.".into());
                 }
                 return;
             }
@@ -262,7 +262,7 @@ impl App {
             });
             let config = self.config.clone();
             let handle = server.request_handle();
-            let visible = self.thread_views.current().chat_widget.dot_room.as_ref() == Some(&key);
+            let visible = self.thread_ledger.current().chat_widget.dot_room.as_ref() == Some(&key);
             room.sends.push(async move {
                 let result = async {
                     let current = Client::connect(&config, &handle)
@@ -311,7 +311,7 @@ impl App {
         else {
             return;
         };
-        let visible = self.thread_views.current().chat_widget.dot_room.as_ref()
+        let visible = self.thread_ledger.current().chat_widget.dot_room.as_ref()
             == Some(&room.profile.messaging_room_id);
         let Some(index) = room.pending_sends.iter().position(|p| p.attempt == attempt) else {
             // A live history update already confirmed this send, or the room was replaced.
@@ -331,7 +331,7 @@ impl App {
                     } else {
                         "Your draft is queued behind the current draft."
                     };
-                    self.chat_widget
+                    self.thread_ledger.current_mut().chat_widget
                         .add_error_message(format!("{error}. {notice}"));
                 }
             }

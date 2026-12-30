@@ -54,7 +54,7 @@ async fn viewed_image_links_follow_workspace_locality() -> Result<()> {
         );
         app.insert_history_cell(&mut tui, Box::new(cell));
         let rows = app
-            .transcript_cells
+            .thread_ledger.current_mut().transcript_cells
             .last()
             .unwrap()
             .compact_hyperlink_lines(/*width*/ 80);
@@ -72,22 +72,22 @@ async fn owned_clear_resets_navigation_and_retains_one_fresh_header() -> Result<
         &mut tui,
         Box::new(PlainHistoryCell::new(vec!["old".into()])),
     );
-    app.jump_to_transcript_entry(/*index*/ 0);
+    app.thread_ledger.current_mut().jump_to_transcript_entry(/*index*/ 0);
     app.reset_transcript_state_after_clear();
     app.queue_clear_ui_header(&mut tui);
     app.queue_clear_ui_header(&mut tui);
 
-    assert_eq!(app.transcript_cells.len(), 1);
+    assert_eq!(app.thread_ledger.current_mut().transcript_cells.len(), 1);
     assert_eq!(
-        app.transcript_cells[0].display_lines(/*width*/ 80),
+        app.thread_ledger.current_mut().transcript_cells[0].display_lines(/*width*/ 80),
         app.clear_ui_header_lines(/*width*/ 80),
     );
-    app.chat_widget.set_raw_output_mode(/*enabled*/ true);
+    app.thread_ledger.current_mut().chat_widget.set_raw_output_mode(/*enabled*/ true);
     assert_eq!(
-        app.transcript_cells[0].raw_lines(),
+        app.thread_ledger.current_mut().transcript_cells[0].raw_lines(),
         app.clear_ui_header_lines(/*width*/ 80),
     );
-    assert!(app.transcript_view.is_following());
+    assert!(app.thread_ledger.current_mut().transcript_view.is_following());
     assert!(tui.pending_history_lines_for_test().is_empty());
     tui.set_owned_screen(/*owned*/ false)?;
     Ok(())

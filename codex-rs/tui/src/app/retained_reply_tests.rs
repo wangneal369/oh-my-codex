@@ -222,7 +222,7 @@ async fn closed_origin_consumes_reply_without_falling_through() -> color_eyre::R
         .await?
     );
     assert!(
-        app.threads.thread_event_channels[&thread]
+        app.thread_ledger.channels[&thread]
             .store
             .lock()
             .await
@@ -249,7 +249,7 @@ async fn only_the_live_question_gets_a_reply_and_history() -> color_eyre::Result
         },
         /*animations_enabled*/ false,
     );
-    set_active_cell(&mut app.chat_widget, Box::new(call));
+    set_active_cell(&mut app.thread_ledger.current_mut().chat_widget, Box::new(call));
     let pending = &mut app.threads.pending_app_server_requests;
     for id in [8, 9] {
         let request = ServerRequest::ToolRequestUserInput {
@@ -291,10 +291,10 @@ async fn only_the_live_question_gets_a_reply_and_history() -> color_eyre::Result
     let AppEvent::ThreadViewEvent { view_id, event } = events.try_recv()? else {
         panic!("expected a result addressed to the answering editor");
     };
-    assert_eq!(&view_id, app.chat_widget.view_id());
+    assert_eq!(&view_id, app.thread_ledger.current_mut().chat_widget.view_id());
     assert!(matches!(*event, AppEvent::InsertHistoryCell(_)));
     assert!(
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .active_cell_transcript_lines(/*width*/ 80)
             .is_some()
     );

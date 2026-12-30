@@ -24,12 +24,12 @@ async fn reloading_the_local_provider_preserves_the_server_feature_gate() {
     )];
     app.refresh_in_memory_config_from_disk().await.unwrap();
     assert!(
-        !render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Initializing status line…")
+        !render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Initializing status line…")
     );
-    app.chat_widget.statusline_feature_enabled = true;
-    app.chat_widget.refresh_status_line();
+    app.thread_ledger.current_mut().chat_widget.statusline_feature_enabled = true;
+    app.thread_ledger.current_mut().chat_widget.refresh_status_line();
     assert!(
-        render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Initializing status line…")
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Initializing status line…")
     );
 
     let selected = app
@@ -51,6 +51,6 @@ async fn reloading_the_local_provider_preserves_the_server_feature_gate() {
     std::fs::write(&path, configured.replace("= true", "= false")).unwrap();
     app.refresh_in_memory_config_from_disk().await.unwrap();
     assert!(
-        render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Initializing status line…")
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Initializing status line…")
     );
 }

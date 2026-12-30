@@ -14,14 +14,14 @@ impl App {
             KeyEventAction::DotSubmitted => {
                 if self.dot_composer_focused() {
                     self.close_dot_exchange(tui);
-                    self.transcript_view.jump_to_latest();
+                    self.thread_ledger.current_mut().transcript_view.jump_to_latest();
                 }
             }
             KeyEventAction::CopyLastResponse(text) => {
                 let result = tui
                     .clipboard
                     .copy(text, CopyFormat::Markdown, tui.frame_requester());
-                self.chat_widget.show_copy_result("last message", result);
+                self.thread_ledger.current_mut().chat_widget.show_copy_result("last message", result);
             }
             KeyEventAction::PasteImage {
                 text_fallback,
@@ -51,13 +51,13 @@ impl App {
                     if implicit {
                         return;
                     }
-                    self.chat_widget
+                    self.thread_ledger.current_mut().chat_widget
                         .add_info_message("Clipboard busy; try again".into(), /*hint*/ None);
                 } else if implicit || crate::terminal_capabilities::needs_image_paste_worker() {
-                    self.chat_widget
+                    self.thread_ledger.current_mut().chat_widget
                         .start_image_paste(context, |frames| tui.clipboard.images.start(frames));
                 } else {
-                    match self.chat_widget.paste_image(context, text_fallback) {
+                    match self.thread_ledger.current_mut().chat_widget.paste_image(context, text_fallback) {
                         Ok(()) => {}
                         Err(err) if text_fallback.is_some() && err.allows_text_fallback() => {
                             let image_error = matches!(err, PasteImageError::ImageReadFailed(_))
@@ -71,7 +71,7 @@ impl App {
                         }
                         Err(err) => {
                             tracing::warn!("failed to paste image: {err}");
-                            self.chat_widget
+                            self.thread_ledger.current_mut().chat_widget
                                 .add_error_message(format!("Failed to paste image: {err}"));
                         }
                     }
@@ -82,7 +82,7 @@ impl App {
 
     pub(super) fn finish_clipboard(&mut self, tui: &mut tui::Tui, event: &TuiEvent) {
         let composer_open = self.overlay.is_none();
-        self.chat_widget.finish_image_paste(event, composer_open);
+        self.thread_ledger.current_mut().chat_widget.finish_image_paste(event, composer_open);
         let current = tui.is_owned_screen() && composer_open;
         let composer_visible = current;
         let composer_visible = composer_visible || self.dot_composer_focused();
@@ -91,10 +91,10 @@ impl App {
                 .conversation_frame
                 .side_pane()
                 .map(|panes| self.thread_view_key(panes.passive_thread));
-            let selected = self.thread_views.current_key();
+            let selected = self.thread_ledger.current_key();
             let mut follow_selected = false;
             for (key, thread) in self
-                .thread_views
+                .thread_ledger
                 .iter_including_voice_mut(&mut self.background_voice)
             {
                 let focused = key == selected;
@@ -134,26 +134,26 @@ impl App {
                 pane.finish_document_copy(completion, panel_visible && parent == *owner);
             }
             let pending_exit_key = if current {
-                self.backtrack
+                self.thread_ledger.current_mut().backtrack
                     .finish_pending_select_exit_key(completion.0, /*select_mode_closed*/ true)
             } else {
                 None
             };
             if follow_selected {
-                if self.backtrack.overlay_preview_active {
+                if self.thread_ledger.current_mut().backtrack.overlay_preview_active {
                     self.close_transcript_overlay(tui);
                 }
-                self.transcript_view.finish_select_copy();
-                self.backtrack.select_exit_key = pending_exit_key;
+                self.thread_ledger.current_mut().transcript_view.finish_select_copy();
+                self.thread_ledger.current_mut().backtrack.select_exit_key = pending_exit_key;
             }
         }
         let reset = matches!(event, TuiEvent::FocusLost | TuiEvent::Resume);
         if !composer_visible || reset {
-            self.chat_widget.cancel_composer_primary();
+            self.thread_ledger.current_mut().chat_widget.cancel_composer_primary();
         }
         if !current || reset {
             for (_, thread) in self
-                .thread_views
+                .thread_ledger
                 .iter_including_voice_mut(&mut self.background_voice)
             {
                 thread.transcript_view.cancel_primary();

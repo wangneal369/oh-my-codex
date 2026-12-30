@@ -85,7 +85,7 @@ pub(super) async fn run_lifecycle_modal<T>(
                     app.cancel_pending_key_chord();
                 }
                 let dock_owns_input = app.workspace_center_owns_input();
-                let dashboard_active = dock_owns_input || app.chat_widget
+                let dashboard_active = dock_owns_input || app.thread_ledger.current_mut().chat_widget
                     .selected_index_for_active_view(AGENTS_OVERVIEW_VIEW_ID)
                     .is_some();
                 match event {
@@ -98,13 +98,13 @@ pub(super) async fn run_lifecycle_modal<T>(
                                 if let Some(view) = &mut app.agents_overview.workspace.view {
                                     super::conversation_workspace::dispatch_docked_key(
                                         view,
-                                        &mut app.thread_views.current_mut().chat_widget,
+                                        &mut app.thread_ledger.current_mut().chat_widget,
                                         key,
                                         app.routed_key_activation,
                                     );
                                 }
                             } else {
-                                app.thread_views.current_mut().chat_widget.handle_key_event_with_activation_key(key, app.routed_key_activation);
+                                app.thread_ledger.current_mut().chat_widget.handle_key_event_with_activation_key(key, app.routed_key_activation);
                             }
                         }
                         tui.frame_requester().schedule_frame();
@@ -115,7 +115,7 @@ pub(super) async fn run_lifecycle_modal<T>(
                                 view.handle_paste(text);
                             }
                         } else {
-                            app.chat_widget.handle_paste(text);
+                            app.thread_ledger.current_mut().chat_widget.handle_paste(text);
                         }
                         tui.frame_requester().schedule_frame();
                     }
@@ -352,7 +352,7 @@ impl App {
             ),
         };
         let app_event_tx = self.app_event_tx.clone();
-        self.chat_widget.show_selection_view(SelectionViewParams {
+        self.thread_ledger.current_mut().chat_widget.show_selection_view(SelectionViewParams {
             view_id: Some(ACTION_VIEW_ID),
             header: Box::new(LifecycleHeader(vec![
                 title.bold().into(),
@@ -437,7 +437,7 @@ impl App {
                 != crate::app_server_session::ThreadParamsMode::Cloud;
         // The overview may lack intermediate ancestors, or even the primary's metadata.
         let root_thread_id = self
-            .task_root
+            .thread_ledger.current_mut().task_root
             .filter(|root| root.backend_id == app_server.backend_id())
             .map(|root| root.thread_id);
         let mut removes_primary = root_thread_id == Some(thread_id);
@@ -624,7 +624,7 @@ impl App {
                 self.threads.overview.last_messages.remove(&removed_id);
                 self.threads.overview.usage.remove(&removed_id);
                 self.threads.overview.refresh_thread_ids.remove(&removed_id);
-                self.threads
+                self.thread_ledger
                     .input_states
                     .remove(&app_server.backend_id().thread(removed_id));
                 self.threads
@@ -649,12 +649,12 @@ impl App {
         let (action, attempted) = (removal.action, removal.attempted);
         let mut detach_primary = backend_id == app_server.backend_id()
             && removal.detached.is_some()
-            && removal.detached == self.root_thread_id();
+            && removal.detached == self.thread_ledger.current_mut().root_thread_id();
         if attempted {
             // Discard reads started before the mutation after recording the removed threads.
             self.cancel_agents_overview_refresh(backend_id);
         }
-        if detach_primary && self.chat_widget.dot_room.is_some() {
+        if detach_primary && self.thread_ledger.current_mut().chat_widget.dot_room.is_some() {
             self.detach_current_thread_for_navigation(app_server, /*destination*/ None)
                 .await;
             self.threads.dots.origin = None;
@@ -668,13 +668,13 @@ impl App {
                 .or_else(|| self.overview_selected_thread_id());
             self.reset_for_thread_switch(tui)?;
             let action_views: Vec<_> =
-                std::iter::from_fn(|| self.chat_widget.take_active_view(ACTION_VIEW_ID)).collect();
+                std::iter::from_fn(|| self.thread_ledger.current_mut().chat_widget.take_active_view(ACTION_VIEW_ID)).collect();
             self.detach_current_thread_for_navigation(app_server, /*destination*/ None)
                 .await;
             self.reset_after_leaving_thread(tui).await;
             self.open_agents_overview(app_server);
             for view in action_views.into_iter().rev() {
-                self.chat_widget.show_bottom_pane_view(view);
+                self.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(view);
             }
         } else {
             self.repaint_agents_overview();
@@ -688,9 +688,9 @@ impl App {
                 AgentsOverviewAction::Delete => "delete",
             };
             let in_overview =
-                self.agents_overview_has_focus() || self.chat_widget.active_view_is(ACTION_VIEW_ID);
+                self.agents_overview_has_focus() || self.thread_ledger.current_mut().chat_widget.active_view_is(ACTION_VIEW_ID);
             if action == AgentsOverviewAction::Archive && !in_overview {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_error_message(format!("Could not archive task {error}"));
                 return Ok(());
             }
@@ -705,7 +705,7 @@ impl App {
                         .into(),
                 );
             }
-            self.chat_widget.show_selection_view(SelectionViewParams {
+            self.thread_ledger.current_mut().chat_widget.show_selection_view(SelectionViewParams {
                 view_id: Some(ACTION_VIEW_ID),
                 header: Box::new(LifecycleHeader(header)),
                 items: vec![SelectionItem {

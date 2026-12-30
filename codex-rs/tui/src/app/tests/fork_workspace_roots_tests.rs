@@ -130,9 +130,9 @@ async fn check_fork_dispatch(mode: ThreadParamsMode) -> Result<()> {
         ServerNotification::ThreadSettingsUpdated(update),
     )
     .await?;
-    assert_eq!(app.chat_widget.config_ref().workspace_roots, expected_roots);
-    app.threads
-        .thread_event_listener_tasks
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.config_ref().workspace_roots, expected_roots);
+    app.thread_ledger
+        .listener_tasks
         .insert(source_thread_id, tokio::spawn(std::future::pending::<()>()));
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let pending = if mode == ThreadParamsMode::Remote {
@@ -156,7 +156,7 @@ async fn check_fork_dispatch(mode: ThreadParamsMode) -> Result<()> {
     app.upsert_agent_picker_thread(
         child_id, /*agent_nickname*/ None, /*agent_role*/ None, /*is_closed*/ false,
     );
-    app.chat_widget.set_service_tier(Some("flex".into()));
+    app.thread_ledger.current_mut().chat_widget.set_service_tier(Some("flex".into()));
     Box::pin(app.handle_event(
         &mut tui,
         &mut server,
@@ -164,8 +164,8 @@ async fn check_fork_dispatch(mode: ThreadParamsMode) -> Result<()> {
     ))
     .await?;
 
-    assert_ne!(app.chat_widget.thread_id(), Some(source_thread_id));
-    assert_eq!(app.chat_widget.config_ref().workspace_roots, expected_roots);
+    assert_ne!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(source_thread_id));
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.config_ref().workspace_roots, expected_roots);
     assert_eq!(
         recorded_params(&requests, "thread/fork")[0]["serviceTier"],
         "flex"
@@ -176,7 +176,7 @@ async fn check_fork_dispatch(mode: ThreadParamsMode) -> Result<()> {
         .collect();
     assert_eq!(fork_roots, vec![serde_json::json!(expected_roots)]);
     assert!(recorded_params(&requests, "thread/unsubscribe").is_empty());
-    assert!(!app.threads.thread_event_listener_tasks[&source_thread_id].is_finished());
+    assert!(!app.thread_ledger.listener_tasks[&source_thread_id].is_finished());
     assert_eq!(
         app.threads.overview.dispatched_requests[&source_thread_id]
             .iter()
@@ -197,7 +197,7 @@ async fn check_fork_dispatch(mode: ThreadParamsMode) -> Result<()> {
             .map(|pending| &pending.request),
         Some(&question)
     );
-    assert!(!app.chat_widget.has_active_view());
+    assert!(!app.thread_ledger.current_mut().chat_widget.has_active_view());
     Box::pin(app.select_agents_overview_thread(&mut tui, &mut server, source_thread_id)).await?;
     app.drain_active_thread_events(&mut tui).await?;
     assert!(

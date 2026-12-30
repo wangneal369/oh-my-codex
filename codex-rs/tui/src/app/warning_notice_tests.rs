@@ -25,7 +25,7 @@ async fn warning_notice_keeps_details_in_transcript_and_preserves_draft() -> Res
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     let size = Size::new(/*width*/ 80, /*height*/ 24);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("draft stays here".into());
     let before = app.render_owned_transcript(&mut tui, size)?;
     let original_cursor = tui.terminal.last_known_cursor_pos;
@@ -76,7 +76,7 @@ async fn warning_notice_keeps_details_in_transcript_and_preserves_draft() -> Res
         .positions()
         .find(|position| buffer[*position].symbol() == "⚠")
         .expect("warning badge");
-    let thread_view = app.thread_views.current_mut();
+    let thread_view = app.thread_ledger.current_mut();
     assert!(thread_view.chat_widget.handle_warning_event(
         &TuiEvent::Mouse(crossterm::event::MouseEvent {
             kind: crossterm::event::MouseEventKind::Down(crossterm::event::MouseButton::Left),
@@ -86,7 +86,7 @@ async fn warning_notice_keeps_details_in_transcript_and_preserves_draft() -> Res
         }),
         &thread_view.transcript_cells
     ));
-    app.chat_widget.handle_key_event(KeyCode::Esc.into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
     app.open_transcript_overlay(&mut tui);
     app.render_owned_transcript(&mut tui, size)?;
     let detailed = screen(&tui);
@@ -102,7 +102,7 @@ async fn warning_notice_keeps_details_in_transcript_and_preserves_draft() -> Res
     app.reset_transcript_state_after_clear();
     app.render_owned_transcript(&mut tui, size)?;
     assert!(!screen(&tui).contains("warnings"));
-    assert_eq!(history_cell::warning_count(&app.transcript_cells), 0);
+    assert_eq!(history_cell::warning_count(&app.thread_ledger.current_mut().transcript_cells), 0);
     tui.set_owned_screen(/*owned*/ false)?;
     Ok(())
 }

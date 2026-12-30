@@ -85,7 +85,7 @@ impl App {
                         SidebarAction::Restore => self.restore_sidebar(tui, server).await,
                     };
                     if let Err(err) = result {
-                        self.chat_widget.add_error_message(err.to_string());
+                        self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
                     }
                     return true;
                 }

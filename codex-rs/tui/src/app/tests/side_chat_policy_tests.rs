@@ -154,7 +154,7 @@ async fn check_side_chat_first_request(storage: SideChatStorage) -> Result<()> {
     );
 
     // A resumed parent can have no saved effort even when config.toml selects Persistent.
-    app.chat_widget.set_reasoning_effort(/*effort*/ None);
+    app.thread_ledger.current_mut().chat_widget.set_reasoning_effort(/*effort*/ None);
     let unset = server
         .sidebar_fork(
             app.local_settings.clone(),
@@ -185,22 +185,22 @@ async fn temporary_side_archive_warns_about_queued_input_and_keeps_chat_on_failu
         test_thread_session(child, app.config.cwd.to_path_buf()),
         Vec::new(),
     );
-    app.threads.thread_event_channels.insert(child, channel);
-    app.threads
+    app.thread_ledger.channels.insert(child, channel);
+    app.thread_ledger
         .side_threads
         .insert(child, SideThreadState::new(parent));
     let mut tui = crate::tui::test_support::make_test_tui()?;
     app.select_agent_thread(&mut tui, &mut server, child)
         .await?;
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .set_queue_autosend_suppressed(/*suppressed*/ true);
-    assert!(app.chat_widget.queue_user_message_with_options(
+    assert!(app.thread_ledger.current_mut().chat_widget.queue_user_message_with_options(
         "queued follow-up".into(),
         crate::bottom_pane::QueuedInputAction::Plain,
         Vec::new(),
     ));
-    app.chat_widget.insert_str("/archive");
+    app.thread_ledger.current_mut().chat_widget.insert_str("/archive");
     boxed_future!(app.handle_tui_event(
         &mut tui,
         &mut server,
@@ -209,7 +209,7 @@ async fn temporary_side_archive_warns_about_queued_input_and_keeps_chat_on_failu
     .await?;
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
     // Isolate the wrapped warning from the queued message behind the dialog.
-    let dialog = app.chat_widget.centered_dialog().expect("archive dialog");
+    let dialog = app.thread_ledger.current_mut().chat_widget.centered_dialog().expect("archive dialog");
     let area = Rect::new(
         /*x*/ 0,
         /*y*/ 0,
@@ -226,8 +226,8 @@ async fn temporary_side_archive_warns_about_queued_input_and_keeps_chat_on_failu
         .collect::<Vec<_>>()
         .join(" ");
     insta::assert_snapshot!(warning, @"This will discard unsent input and lose this temporary chat’s history.");
-    app.chat_widget.handle_key_event(KeyCode::Down.into());
-    app.chat_widget.handle_key_event(KeyCode::Enter.into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Down.into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
     loop {
         let event = time::timeout(Duration::from_secs(/*secs*/ 5), events.recv())
             .await?
@@ -243,10 +243,10 @@ async fn temporary_side_archive_warns_about_queued_input_and_keeps_chat_on_failu
         }
     }
     assert_eq!(app.current_displayed_thread_id(), Some(parent));
-    assert!(app.threads.side_threads[&child].close_request.is_none());
+    assert!(app.thread_ledger.side_threads[&child].close_request.is_none());
     assert!(!app.threads.abandoned_side_threads.contains(&child));
     assert!(
-        app.threads.thread_event_channels[&child]
+        app.thread_ledger.channels[&child]
             .store
             .lock()
             .await
@@ -483,11 +483,11 @@ async fn check_background_side_chat(departure: SideDeparture) -> Result<()> {
     }
     let child = app.side_thread_for_parent(parent).unwrap();
     drain_app_events(&mut app, &mut tui, &mut source, &mut events).await?;
-    app.chat_widget.insert_str("side draft");
-    let original = app.chat_widget.event_sender().clone();
+    app.thread_ledger.current_mut().chat_widget.insert_str("side draft");
+    let original = app.thread_ledger.current_mut().chat_widget.event_sender().clone();
     if reconnected {
         assert_eq!(
-            app.threads.side_threads[&child].storage,
+            app.thread_ledger.side_threads[&child].storage,
             SideChatStorage::Temporary
         );
         tui.set_owned_screen(/*owned*/ true)?;
@@ -502,7 +502,7 @@ async fn check_background_side_chat(departure: SideDeparture) -> Result<()> {
         .refresh_reverted_history(child, &history, &mut [])
         .await?;
     let completed = {
-        let mut store = app.threads.thread_event_channels[&child].store.lock().await;
+        let mut store = app.thread_ledger.channels[&child].store.lock().await;
         let older = test_turn("older-turn", TurnStatus::Completed, Vec::new());
         store.turns.insert(/*index*/ 0, older);
         store.recap_progress().completed_turns
@@ -551,9 +551,9 @@ async fn check_background_side_chat(departure: SideDeparture) -> Result<()> {
     if reconnected {
         callback("Queued side callback");
         app.rotate_event_receiver(&mut events);
-        let view = app.thread_views.get(owner.thread(child)).unwrap();
+        let view = app.thread_ledger.get(owner.thread(child)).unwrap();
         assert!(view.chat_widget.is_agent_turn_running());
-        app.threads.thread_event_channels[&child]
+        app.thread_ledger.channels[&child]
             .store
             .lock()
             .await
@@ -600,18 +600,18 @@ async fn check_background_side_chat(departure: SideDeparture) -> Result<()> {
             .filter(|line| line.to_string().contains(text))
             .count()
     };
-    assert_eq!(answers(&app, "Side answer"), 0);
-    assert_eq!(answers(&app, "Earlier side reply"), 0);
-    let channel = &app.threads.thread_event_channels[&child];
+    assert_eq!(answers(app.thread_ledger.current(), "Side answer"), 0);
+    assert_eq!(answers(app.thread_ledger.current(), "Earlier side reply"), 0);
+    let channel = &app.thread_ledger.channels[&child];
     {
         let store = channel.store.lock().await;
         assert_eq!(store.active_turn_id(), None);
         assert_eq!(store.recap_progress().completed_turns, completed + 1);
     }
-    let view = app.thread_views.get(owner.thread(child)).unwrap();
+    let view = app.thread_ledger.get(owner.thread(child)).unwrap();
     assert!(!view.chat_widget.is_agent_turn_running());
     if lagged {
-        assert!(!view.receives_from(&channel.store));
+        assert!(!view.receives_from(channel.store_id));
         assert_eq!(answers(view, "Side answer"), 0);
         backends.shutdown().await?;
         return Ok(());
@@ -631,11 +631,11 @@ async fn check_background_side_chat(departure: SideDeparture) -> Result<()> {
     app.select_agent_thread(&mut tui, source, child).await?;
     drain_app_events(&mut app, &mut tui, source, &mut events).await?;
     assert_eq!(app.current_displayed_thread_id(), Some(child));
-    assert_eq!(answers(&app, "Side answer"), 1);
-    assert_eq!(app.chat_widget.view_id(), original.view_id());
+    assert_eq!(answers(app.thread_ledger.current(), "Side answer"), 1);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.view_id(), original.view_id());
     if reconnected {
         let callbacks = app
-            .transcript_cells
+            .thread_ledger.current_mut().transcript_cells
             .iter()
             .flat_map(|cell| cell.raw_lines())
             .map(|line| line.to_string())
@@ -643,10 +643,10 @@ async fn check_background_side_chat(departure: SideDeparture) -> Result<()> {
             .collect::<Vec<_>>();
         assert_eq!(callbacks, ["Queued side callback", "Late side callback"]);
     }
-    assert_eq!(answers(&app, "Earlier side reply"), 1);
+    assert_eq!(answers(app.thread_ledger.current(), "Earlier side reply"), 1);
     assert!(!source.has_older_history(child));
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "side draft");
-    assert!(!app.chat_widget.is_agent_turn_running());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "side draft");
+    assert!(!app.thread_ledger.current_mut().chat_widget.is_agent_turn_running());
     backends.shutdown().await?;
     Ok(())
 }
@@ -681,7 +681,7 @@ async fn reopening_a_saved_side_chat_restores_search_only_on_cold_resume() -> Re
     ))
     .await?;
     app.bind_task_root(parent);
-    app.threads.side_threads.insert(
+    app.thread_ledger.side_threads.insert(
         child,
         SideThreadState {
             storage: SideChatStorage::Attached,
@@ -722,7 +722,7 @@ async fn pending_scrollback_switch_keeps_pasted_input_in_the_source_draft() -> R
     for event in [cycle, TuiEvent::Paste(draft.into()), enter.clone()] {
         boxed_future!(app.handle_tui_event(&mut tui, &mut server, event)).await?;
     }
-    assert_eq!(app.chat_widget.composer_text_with_pending(), draft);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), draft);
     let size = Size::new(/*width*/ 48, /*height*/ 12);
     let discovering = side_frame(&mut app, &mut tui, size)?;
 
@@ -745,7 +745,7 @@ async fn pending_scrollback_switch_keeps_pasted_input_in_the_source_draft() -> R
         boxed_future!(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(key.into())))
             .await?;
     }
-    assert_eq!(app.chat_widget.composer_text_with_pending(), draft);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), draft);
     assert!(
         !std::iter::from_fn(|| ops.try_recv().ok()).any(|op| matches!(op, Op::UserTurn { .. }))
     );
@@ -773,7 +773,7 @@ async fn pending_scrollback_switch_keeps_pasted_input_in_the_source_draft() -> R
         }
     }
     assert_eq!(app.current_displayed_thread_id(), Some(parent));
-    assert_eq!(app.chat_widget.composer_text_with_pending(), draft);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), draft);
     boxed_future!(app.handle_tui_event(&mut tui, &mut server, enter)).await?;
     assert!(matches!(ops.try_recv()?, Op::UserTurn { .. }));
     server.shutdown().await?;
@@ -827,7 +827,7 @@ async fn scrollback_cycles_saved_side_chats_after_resume() -> Result<()> {
     app.refresh_saved_chats(&server, parent);
     let stale = app.sidebar().unwrap().discovery.request().unwrap();
     boxed_future!(app.handle_tui_event(&mut tui, &mut server, cycle.clone())).await?;
-    assert!(app.chat_widget.opening_dot.is_none());
+    assert!(app.thread_ledger.current_mut().chat_widget.opening_dot.is_none());
     assert_eq!(app.sidebar().unwrap().discovery.request(), Some(stale));
     assert_eq!(app.current_displayed_thread_id(), Some(parent));
     app.bind_test_backend(crate::backend_id::BackendId::new());
@@ -894,11 +894,11 @@ async fn scrollback_cycles_saved_side_chats_after_resume() -> Result<()> {
             boxed_future!(app.handle_event(&mut tui, &mut server, event)).await?;
         }
         drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
-        assert!(app.chat_widget.composer_text_with_pending().is_empty());
+        assert!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending().is_empty());
         if let Some((title, prompt)) = details {
-            assert_eq!(app.chat_widget.thread_name().as_deref(), Some(title));
+            assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_name().as_deref(), Some(title));
             let transcript = app
-                .transcript_cells
+                .thread_ledger.current_mut().transcript_cells
                 .iter()
                 .flat_map(|cell| cell.display_lines(/*width*/ 100))
                 .map(|row| row.to_string())
@@ -906,9 +906,9 @@ async fn scrollback_cycles_saved_side_chats_after_resume() -> Result<()> {
             assert!(transcript.contains(prompt) && !transcript.contains("Main-only prompt"));
             // The second chat has a draft, so Ctrl+C would clear it instead of leaving.
             if !footers.is_empty() {
-                app.chat_widget.insert_str("draft");
+                app.thread_ledger.current_mut().chat_widget.insert_str("draft");
             }
-            let footer = render_bottom_popup(&app.chat_widget, /*width*/ 120);
+            let footer = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 120);
             let (_, side_footer) = footer.split_once("Side ").expect("side chat footer");
             footers.push(side_footer.lines().next().unwrap().trim().to_string());
         }
@@ -929,7 +929,7 @@ async fn scrollback_cycles_saved_side_chats_after_resume() -> Result<()> {
     .await?;
     boxed_future!(app.handle_tui_event(&mut tui, &mut server, cycle.clone())).await?;
     let id = app
-        .chat_widget
+        .thread_ledger.current_mut().chat_widget
         .opening_dot
         .as_ref()
         .expect("cycle to Dot")
@@ -942,7 +942,7 @@ async fn scrollback_cycles_saved_side_chats_after_resume() -> Result<()> {
     .await?;
     assert_eq!(app.current_displayed_thread_id(), Some(parent));
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
-    assert_eq!(app.chat_widget.composer_text_with_pending(), draft);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), draft);
     assert!(!tui.is_alt_screen_active());
     insta::assert_snapshot!(footers.join("\n"), @"
     1/3 from main · ⌃/ to cycle · ⌃c to stop & leave
@@ -1018,7 +1018,7 @@ async fn reselecting_a_rebound_side_chat_restores_evicted_history() -> Result<()
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
     enable_side_retention(&mut app)?;
     let child = fork_saved_chat(&app, &mut server, parent).await?;
-    app.threads.side_threads.insert(
+    app.thread_ledger.side_threads.insert(
         child,
         SideThreadState {
             storage: SideChatStorage::Attached,
@@ -1029,14 +1029,14 @@ async fn reselecting_a_rebound_side_chat_restores_evicted_history() -> Result<()
     app.select_agent_thread(&mut tui, &mut server, child)
         .await?;
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
-    app.chat_widget.insert_str("side draft");
+    app.thread_ledger.current_mut().chat_widget.insert_str("side draft");
     app.select_agent_thread(&mut tui, &mut server, parent)
         .await?;
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
 
     // The server retains the completed answer after the final event evicts its delta.
     ask(&mut server, &model, child, "Saved side question").await?;
-    app.threads.thread_event_channels[&child]
+    app.thread_ledger.channels[&child]
         .store
         .lock()
         .await
@@ -1058,7 +1058,7 @@ async fn reselecting_a_rebound_side_chat_restores_evicted_history() -> Result<()
             .join("\n")
     };
     assert!(
-        app.threads.thread_event_channels[&child]
+        app.thread_ledger.channels[&child]
             .store
             .lock()
             .await
@@ -1072,9 +1072,9 @@ async fn reselecting_a_rebound_side_chat_restores_evicted_history() -> Result<()
     app.select_agent_thread(&mut tui, &mut server, child)
         .await?;
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
-    let text = transcript(&app);
+    let text = transcript(app.thread_ledger.current());
     assert_eq!(app.current_displayed_thread_id(), Some(child));
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "side draft");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "side draft");
     assert_eq!(text.matches("Answer").count(), 1, "{text}");
     assert!(text.contains("Saved side question"), "{text}");
     assert!(!text.contains("Main-only prompt"), "{text}");

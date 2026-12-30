@@ -68,11 +68,11 @@ impl ThreadView {
 impl App {
     /// A page can start inside an answer, leaving its oldest prompt far from the viewport edge.
     pub(crate) fn browsing_needs_history(&self) -> bool {
-        self.backtrack.overlay_preview_active
-            && matches!(self.backtrack.nth_user_message, 0 | usize::MAX)
+        self.thread_ledger.current().backtrack.overlay_preview_active
+            && matches!(self.thread_ledger.current().backtrack.nth_user_message, 0 | usize::MAX)
             && match &self.overlay {
                 Some(Overlay::Transcript(overlay)) => !overlay.has_active_interaction(),
-                _ => !self.transcript_view.has_active_interaction(),
+                _ => !self.thread_ledger.current().transcript_view.has_active_interaction(),
             }
     }
 
@@ -87,29 +87,29 @@ impl App {
             | TuiEvent::FocusGained
             | TuiEvent::FocusLost => false,
         };
-        if self.backtrack.primed
-            && !self.backtrack.overlay_preview_active
-            && self.backtrack.nth_user_message == usize::MAX
+        if self.thread_ledger.current_mut().backtrack.primed
+            && !self.thread_ledger.current_mut().backtrack.overlay_preview_active
+            && self.thread_ledger.current_mut().backtrack.nth_user_message == usize::MAX
             && interrupts_escape_pair
         {
-            self.reset_backtrack_state();
+            self.thread_ledger.current_mut().reset_backtrack_state();
         }
     }
 
     pub(super) fn remember_browsing_origin(&mut self, tui: &tui::Tui) {
-        if self.backtrack.origin.is_some() {
+        if self.thread_ledger.current_mut().backtrack.origin.is_some() {
             return;
         }
-        self.backtrack.origin = Some(match &mut self.overlay {
+        self.thread_ledger.current_mut().backtrack.origin = Some(match &mut self.overlay {
             Some(Overlay::Transcript(overlay)) => BrowsingOrigin::Overlay(overlay.bookmark()),
-            _ if tui.is_owned_screen() => BrowsingOrigin::Owned(self.transcript_bookmark()),
+            _ if tui.is_owned_screen() => BrowsingOrigin::Owned(self.thread_ledger.current_mut().transcript_bookmark()),
             _ => BrowsingOrigin::Inline,
         });
     }
 
     pub(crate) fn cancel_transcript_browsing(&mut self, tui: &mut tui::Tui) {
         if self
-            .thread_views
+            .thread_ledger
             .current_mut()
             .cancel_browsing(self.overlay.as_mut())
         {
@@ -119,24 +119,26 @@ impl App {
     }
 
     pub(super) fn set_browsing_details(&mut self, detailed: bool) {
-        let mode = self.chat_widget.history_render_mode();
+        let mode = self.thread_ledger.current().chat_widget.history_render_mode();
         if let Some(Overlay::Transcript(overlay)) = &mut self.overlay {
             overlay.set_presentation(detailed, mode);
         } else {
-            self.transcript_view.set_presentation(detailed, mode);
+            let view = self.thread_ledger.current_mut();
+            view.transcript_view.set_presentation(detailed, mode);
             if let Some(index) =
-                nth_user_position(&self.transcript_cells, self.backtrack.nth_user_message)
+                nth_user_position(&view.transcript_cells, view.backtrack.nth_user_message)
             {
-                self.jump_to_transcript_entry(index);
+                view.jump_to_transcript_entry(index);
             }
         }
-        self.apply_backtrack_selection_internal(self.backtrack.nth_user_message);
+        let nth = self.thread_ledger.current().backtrack.nth_user_message;
+        self.apply_backtrack_selection_internal(nth);
     }
 
     pub(super) fn browsing_details(&self) -> bool {
         match &self.overlay {
             Some(Overlay::Transcript(overlay)) => overlay.is_detailed(),
-            _ => self.transcript_view.is_detailed(),
+            _ => self.thread_ledger.current().transcript_view.is_detailed(),
         }
     }
 }

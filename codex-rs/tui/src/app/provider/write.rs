@@ -78,7 +78,7 @@ impl Write {
             .entry(backend)
             .or_insert_with(|| app.model_catalog.provider_write.clone());
         let Ok(mut provider_changed) = write.clone().try_lock_owned() else {
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .add_error_message("A provider change is already saving.".into());
             return;
         };
@@ -88,7 +88,7 @@ impl Write {
             Self::Settings(_) => editor::VIEW_ID,
         };
         if !app
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .replace_selection_view_if_present(source, view)
         {
             return;
@@ -100,11 +100,11 @@ impl Write {
                 widget.cancel_provider_model_requests(id);
                 catalogs.push(widget.model_catalog());
             }
-            app.model_catalog = app.chat_widget.model_catalog();
+            app.model_catalog = app.thread_ledger.current_mut().chat_widget.model_catalog();
         }
-        app.chat_widget.sync_model_commands();
+        app.thread_ledger.current_mut().chat_widget.sync_model_commands();
         let handle = server.request_handle();
-        let scoped = app.chat_widget.model_catalog().provider().is_some();
+        let scoped = app.thread_ledger.current_mut().chat_widget.model_catalog().provider().is_some();
         let selected = provider_changed
             .selected_provider(server.catalogs.bootstrap_provider.as_deref())
             .map(str::to_owned);
@@ -221,12 +221,12 @@ impl Completion {
         {
             return;
         }
-        app.chat_widget.sync_model_commands();
+        app.thread_ledger.current_mut().chat_widget.sync_model_commands();
         if app.model_catalog.provider_may_have_changed()
             || matches!(self.result, Ok(SaveNotice::Selected { .. }))
         {
-            app.chat_widget.finish_daybreak_refresh();
-            app.chat_widget.dismiss_stale_model_picker();
+            app.thread_ledger.current_mut().chat_widget.finish_daybreak_refresh();
+            app.thread_ledger.current_mut().chat_widget.dismiss_stale_model_picker();
         }
         match self.result {
             Ok(notice) => {
@@ -235,19 +235,19 @@ impl Completion {
                     SaveNotice::Selected { message, .. } | SaveNotice::Saved(message) => message,
                     SaveNotice::UnconfirmedCreate => {
                         let message = rpc::UNCONFIRMED_CREATE.to_string();
-                        app.chat_widget.add_error_message(message.clone());
+                        app.thread_ledger.current_mut().chat_widget.add_error_message(message.clone());
                         message
                     }
                 };
                 if saved && !present {
-                    app.chat_widget
+                    app.thread_ledger.current_mut().chat_widget
                         .add_info_message(message.clone(), /*hint*/ None);
                 }
                 if present {
                     let view = match self.write {
                         Write::Default { .. } => SAVING_VIEW,
                         Write::Settings(_) => {
-                            app.chat_widget.dismiss_provider_view(SAVING_VIEW);
+                            app.thread_ledger.current_mut().chat_widget.dismiss_provider_view(SAVING_VIEW);
                             LIST_VIEW
                         }
                     };
@@ -260,14 +260,14 @@ impl Completion {
             Err(error) if present => {
                 if let Write::Settings(settings) = self.write {
                     let view = edit_view(app, backend, settings.0, Some(error));
-                    app.chat_widget
+                    app.thread_ledger.current_mut().chat_widget
                         .replace_bottom_pane_view_if_present(SAVING_VIEW, view);
                     return;
                 }
-                app.chat_widget.add_error_message(error.clone());
+                app.thread_ledger.current_mut().chat_widget.add_error_message(error.clone());
                 reload(app, SAVING_VIEW, Some(error));
             }
-            Err(error) => app.chat_widget.add_error_message(error),
+            Err(error) => app.thread_ledger.current_mut().chat_widget.add_error_message(error),
         }
     }
 }
@@ -275,7 +275,7 @@ impl Completion {
 fn reload(app: &mut App, view_id: &'static str, notice: Option<String>) -> bool {
     let (view, load) = loading_with_notice(notice);
     if app
-        .chat_widget
+        .thread_ledger.current_mut().chat_widget
         .replace_selection_view_if_present(view_id, view)
     {
         app.app_event_tx.send(AppEvent::Provider(load));

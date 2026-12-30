@@ -59,7 +59,7 @@ async fn proposed_plan_preserves_interleaved_warnings_in_transcript_and_reflow()
     };
     let warning: Arc<dyn HistoryCell> =
         Arc::new(history_cell::new_warning_event("Diagnostic".into()));
-    app.transcript_cells = vec![
+    app.thread_ledger.current_mut().transcript_cells = vec![
         fragment("First", /*continuation*/ false),
         warning.clone(),
         fragment("Second", /*continuation*/ true),
@@ -67,13 +67,13 @@ async fn proposed_plan_preserves_interleaved_warnings_in_transcript_and_reflow()
     app.open_transcript_overlay(&mut tui);
     app.apply_stream_event(&mut tui, plan(/*emitted_cells*/ 2))?;
 
-    assert_eq!(app.transcript_cells.len(), 2);
-    assert!(Arc::ptr_eq(&app.transcript_cells[1], &warning));
+    assert_eq!(app.thread_ledger.current().transcript_cells.len(), 2);
+    assert!(Arc::ptr_eq(&app.thread_ledger.current().transcript_cells[1], &warning));
     let Some(Overlay::Transcript(overlay)) = &app.overlay else {
         panic!("viewer closed")
     };
-    assert!(overlay.has_same_cells(&app.transcript_cells));
-    assert!(app.transcript_reflow.has_pending_reflow());
+    assert!(overlay.has_same_cells(&app.thread_ledger.current_mut().transcript_cells));
+    assert!(app.thread_ledger.current_mut().transcript_reflow.has_pending_reflow());
     let lines = app
         .render_transcript_lines_for_reflow(/*width*/ 60)
         .lines
@@ -89,10 +89,10 @@ async fn proposed_plan_preserves_interleaved_warnings_in_transcript_and_reflow()
     // No fragments were emitted for this completion. Leave the interrupted plan intact.
     let previous = fragment("Interrupted", /*continuation*/ false);
     let (mut app, _rx, _op_rx) = make_test_app_with_channels().await;
-    app.transcript_cells = vec![previous.clone()];
+    app.thread_ledger.current_mut().transcript_cells = vec![previous.clone()];
     app.apply_stream_event(&mut tui, plan(/*emitted_cells*/ 0))?;
-    assert_eq!(app.transcript_cells.len(), 2);
-    assert!(Arc::ptr_eq(&app.transcript_cells[0], &previous));
+    assert_eq!(app.thread_ledger.current().transcript_cells.len(), 2);
+    assert!(Arc::ptr_eq(&app.thread_ledger.current().transcript_cells[0], &previous));
     Ok(())
 }
 
@@ -102,7 +102,7 @@ async fn interleaved_notices_preserve_the_answer_in_transcript_and_reflow() -> R
     for trailing_error in [false, true] {
         let (mut app, _rx, _op_rx) = make_test_app_with_channels().await;
         let mut tui = crate::tui::test_support::make_test_tui()?;
-        app.transcript_cells = vec![
+        app.thread_ledger.current_mut().transcript_cells = vec![
             Arc::new(AgentMarkdownCell::new(
                 "Earlier answer".into(),
                 &app.config.cwd,
@@ -126,7 +126,7 @@ async fn interleaved_notices_preserve_the_answer_in_transcript_and_reflow() -> R
         } else {
             [error, tail]
         };
-        app.transcript_cells.extend(last);
+        app.thread_ledger.current_mut().transcript_cells.extend(last);
         app.open_transcript_overlay(&mut tui);
         app.handle_consolidate_agent_message(
             &mut tui,
@@ -137,7 +137,7 @@ async fn interleaved_notices_preserve_the_answer_in_transcript_and_reflow() -> R
         )?;
 
         // Only a visible notice between fragments warrants clearing native scrollback.
-        assert_eq!(app.transcript_reflow.has_pending_reflow(), !trailing_error);
+        assert_eq!(app.thread_ledger.current_mut().transcript_reflow.has_pending_reflow(), !trailing_error);
         for width in [80, 60, 80] {
             let rendered = app.render_transcript_lines_for_reflow(width);
             let lines = rendered
@@ -176,7 +176,7 @@ async fn analytics_preserves_the_draft_and_retains_the_view_on_reopen() -> Resul
     let (mut app, mut events, _op_rx) = make_test_app_with_channels().await;
     let mut app_server = start_config_write_test_app_server(&app).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("preserved draft".into());
     app.handle_event(
         &mut tui,
@@ -192,7 +192,7 @@ async fn analytics_preserves_the_draft_and_retains_the_view_on_reopen() -> Resul
     ] {
         press_key(&mut app, &mut tui, &mut app_server, code).await?;
         assert!(matches!(app.overlay, Some(Overlay::Analytics(_))));
-        assert!(!app.backtrack.overlay_preview_active);
+        assert!(!app.thread_ledger.current_mut().backtrack.overlay_preview_active);
     }
     press_key(&mut app, &mut tui, &mut app_server, KeyCode::Char('q')).await?;
     assert!(app.overlay.is_none());
@@ -207,7 +207,7 @@ async fn analytics_preserves_the_draft_and_retains_the_view_on_reopen() -> Resul
     assert!(app.retained_analytics.is_none());
     press_key(&mut app, &mut tui, &mut app_server, KeyCode::Char('q')).await?;
     while events.try_recv().is_ok() {}
-    app.chat_widget.has_local_app_server = false;
+    app.thread_ledger.current_mut().chat_widget.has_local_app_server = false;
     app.handle_event(
         &mut tui,
         &mut app_server,
@@ -217,7 +217,7 @@ async fn analytics_preserves_the_draft_and_retains_the_view_on_reopen() -> Resul
     assert!(app.overlay.is_none());
     insta::assert_snapshot!(next_history_message(&mut events), @"■ Analytics is only available with a local app server.");
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "preserved draft"
     );
     Ok(())
@@ -250,11 +250,11 @@ async fn analytics_keeps_queued_and_late_startup_history_out_of_the_overlay() ->
             ])),
         );
         assert!(tui.pending_history_lines_for_test().is_empty());
-        let deferred = app.deferred_history_lines.clone();
+        let deferred = app.thread_ledger.current_mut().deferred_history_lines.clone();
         assert!(!deferred.is_empty());
         press_key(&mut app, &mut tui, &mut app_server, KeyCode::Char('q')).await?;
         assert_eq!(tui.pending_history_lines_for_test(), deferred);
-        assert_eq!(app.transcript_cells.len(), 2);
+        assert_eq!(app.thread_ledger.current().transcript_cells.len(), 2);
     }
     Ok(())
 }
@@ -270,7 +270,7 @@ async fn transcript_flag_off_preserves_viewer_and_backtracking() -> Result<()> {
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let session = test_thread_session(ThreadId::new(), app.config.cwd.to_path_buf());
     app.configure_test_session(session);
-    app.transcript_cells = ["first", "second"]
+    app.thread_ledger.current_mut().transcript_cells = ["first", "second"]
         .map(|message| {
             Arc::new(UserHistoryCell {
                 message: message.into(),
@@ -281,7 +281,7 @@ async fn transcript_flag_off_preserves_viewer_and_backtracking() -> Result<()> {
             }) as Arc<dyn HistoryCell>
         })
         .to_vec();
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("preserved draft".into());
     app.open_transcript_overlay(&mut tui);
     for event in [
@@ -292,14 +292,14 @@ async fn transcript_flag_off_preserves_viewer_and_backtracking() -> Result<()> {
             .await?;
     }
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "preserved draft"
     );
     let chord_prefix = KeyEvent::new(KeyCode::Char('x'), KeyModifiers::CONTROL);
     app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Key(chord_prefix))
         .await?;
     assert!(!app.key_chord_matcher.is_pending());
-    assert!(!app.backtrack.overlay_preview_active);
+    assert!(!app.thread_ledger.current_mut().backtrack.overlay_preview_active);
     let area = Rect::new(
         /*x*/ 0, /*y*/ 0, /*width*/ 100, /*height*/ 12,
     );
@@ -331,7 +331,7 @@ async fn transcript_flag_off_preserves_viewer_and_backtracking() -> Result<()> {
             overlay.set_history_state(TranscriptHistoryState::Complete),
             TranscriptHistoryState::LoadingOlder,
         );
-        assert_eq!(app.backtrack.nth_user_message, selected);
+        assert_eq!(app.thread_ledger.current().backtrack.nth_user_message, selected);
     }
     press_key(&mut app, &mut tui, &mut app_server, KeyCode::Enter).await?;
     assert!(app.overlay.is_none());
@@ -341,7 +341,7 @@ async fn transcript_flag_off_preserves_viewer_and_backtracking() -> Result<()> {
             AppEvent::RevertSessionForPromptEdit {
                 selected_cell,
                 ..
-            } if Arc::ptr_eq(&selected_cell, &app.transcript_cells[crate::app_backtrack::nth_user_position(&app.transcript_cells, /*nth*/ 1).unwrap()])
+            } if Arc::ptr_eq(&selected_cell, &app.thread_ledger.current().transcript_cells[crate::app_backtrack::nth_user_position(&app.thread_ledger.current().transcript_cells, /*nth*/ 1).unwrap()])
         ))
     );
     Ok(())
@@ -350,7 +350,7 @@ async fn transcript_flag_off_preserves_viewer_and_backtracking() -> Result<()> {
 async fn assert_transcript_close_repaints_inline_draft(mut app: Box<App>) -> Result<()> {
     let mut app_server = start_config_write_test_app_server(&app).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
-    app.chat_widget.insert_str("EDGE-DRAFT-MUST-SURVIVE");
+    app.thread_ledger.current_mut().chat_widget.insert_str("EDGE-DRAFT-MUST-SURVIVE");
     app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Draw)
         .await?;
     let inline_viewport = tui.terminal.viewport_area;
@@ -360,13 +360,13 @@ async fn assert_transcript_close_repaints_inline_draft(mut app: Box<App>) -> Res
         &mut tui,
         Box::new(PlainHistoryCell::new(vec!["arrived in transcript".into()])),
     );
-    let deferred_history = app.deferred_history_lines.clone();
+    let deferred_history = app.thread_ledger.current_mut().deferred_history_lines.clone();
     assert!(!deferred_history.is_empty());
     app.apply_raw_output_mode(&mut tui, /*enabled*/ true, /*notify*/ false);
     app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Draw)
         .await?;
-    assert_eq!(app.deferred_history_lines, deferred_history);
-    assert!(app.transcript_reflow.has_pending_reflow());
+    assert_eq!(app.thread_ledger.current_mut().deferred_history_lines, deferred_history);
+    assert!(app.thread_ledger.current_mut().transcript_reflow.has_pending_reflow());
 
     app.handle_tui_event(
         &mut tui,
@@ -377,8 +377,8 @@ async fn assert_transcript_close_repaints_inline_draft(mut app: Box<App>) -> Res
     assert_eq!(tui.terminal.viewport_area, inline_viewport);
     app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Draw)
         .await?;
-    assert!(!app.transcript_reflow.has_pending_reflow());
-    assert!(app.deferred_history_lines.is_empty());
+    assert!(!app.thread_ledger.current_mut().transcript_reflow.has_pending_reflow());
+    assert!(app.thread_ledger.current_mut().deferred_history_lines.is_empty());
 
     insta::assert_snapshot!(
         "transcript_close_restores_inline_draft",

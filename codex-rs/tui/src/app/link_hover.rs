@@ -81,29 +81,29 @@ impl App {
             .side_pane()
             .is_some_and(|panes| panes.passive.contains(point))
             || self.conversation_frame.panel_covers_transcript();
-        let ordinary_input = self.chat_widget.no_modal_or_popup_active();
+        let ordinary_input = self.thread_ledger.current().chat_widget.no_modal_or_popup_active();
         if !passive {
             // Inline approvals allow disclosure in the transcript above the prompt.
             if mouse.modifiers.is_empty()
                 && (ordinary_input
-                    || (self.chat_widget.has_active_modal()
-                        && self.chat_widget.centered_dialog().is_none()))
-                && let Some(area) = self.transcript_view.disclosure_hover_area(point)
+                    || (self.thread_ledger.current().chat_widget.has_active_modal()
+                        && self.thread_ledger.current().chat_widget.centered_dialog().is_none()))
+                && let Some(area) = self.thread_ledger.current().transcript_view.disclosure_hover_area(point)
             {
                 return Some((vec![area], None));
             }
-            if let Some(area) = self.chat_widget.warning_notice_at(point) {
+            if let Some(area) = self.thread_ledger.current().chat_widget.warning_notice_at(point) {
                 return Some((vec![area], None));
             }
         }
         if !ordinary_input {
             return None;
         }
-        if !passive && self.chat_widget.status_line_area().contains(point) {
+        if !passive && self.thread_ledger.current().chat_widget.status_line_area().contains(point) {
             let (area, url) = painted_link(buf, point)?;
             return Some((vec![area], Some(ReaderLink::External(url.to_owned()))));
         }
-        if !passive && self.transcript_view.is_select_mode() {
+        if !passive && self.thread_ledger.current().transcript_view.is_select_mode() {
             return None;
         }
         let view = self.link_view_at(mouse)?;
@@ -139,9 +139,9 @@ impl App {
         }
 
         // Leave search, selection and prompt navigation in control of their hints.
-        let selection = &self.chat_widget.rendered_selection;
+        let selection = &self.thread_ledger.current().chat_widget.rendered_selection;
         let view = self.link_view_at(mouse);
-        if self.backtrack.overlay_preview_active
+        if self.thread_ledger.current().backtrack.overlay_preview_active
             || selection.borrow().view.has_active_interaction()
             || view.is_some_and(TranscriptView::has_active_interaction)
         {
@@ -156,8 +156,8 @@ impl App {
         };
         let main_footer = row(main)
             .filter(|_| !self.conversation_frame.panel_covers_transcript())
-            .filter(|_| !self.transcript_view.has_active_interaction())
-            .and_then(|row| self.chat_widget.link_preview_area(row));
+            .filter(|_| !self.thread_ledger.current().transcript_view.has_active_interaction())
+            .and_then(|row| self.thread_ledger.current().chat_widget.link_preview_area(row));
         let preview = match &self.conversation_frame.sidebar {
             Some(SidebarLayout::Panel { sidebar, .. }) if sidebar.contains(point) => {
                 // Only use empty space below the document. Other rows can contain
@@ -232,7 +232,7 @@ impl App {
             }
             passive
         } else {
-            &self.transcript_view
+            &self.thread_ledger.current().transcript_view
         };
         Some(view)
     }
@@ -244,11 +244,11 @@ impl App {
         id: ThreadId,
         event: &TuiEvent,
     ) -> bool {
-        let agent_links = self.transcript_view.agent_links;
-        let mouse_scroll_speed = self.transcript_view.mouse_scroll_speed;
-        let copy_on_select = self.transcript_view.copy_on_select;
-        let clear_selection = self.transcript_view.copy_on_select_clear_selection;
-        let primary_selection = self.transcript_view.primary_selection;
+        let agent_links = self.thread_ledger.current_mut().transcript_view.agent_links;
+        let mouse_scroll_speed = self.thread_ledger.current_mut().transcript_view.mouse_scroll_speed;
+        let copy_on_select = self.thread_ledger.current_mut().transcript_view.copy_on_select;
+        let clear_selection = self.thread_ledger.current_mut().transcript_view.copy_on_select_clear_selection;
+        let primary_selection = self.thread_ledger.current_mut().transcript_view.primary_selection;
         let Some(peer) = self.view_for_thread_mut(id) else {
             return false;
         };
@@ -279,13 +279,13 @@ impl App {
         );
         // A drag in the other chat takes ownership of the next copy shortcut.
         if selected {
-            let current = self.thread_views.current_mut();
+            let current = self.thread_ledger.current_mut();
             current.transcript_view.end_select_mode();
             current.end_transcript_selection();
             current.chat_widget.clear_composer_selection();
         }
         if let Some((count, result)) = copied {
-            self.transcript_view.show_copy_feedback(&result, count);
+            self.thread_ledger.current_mut().transcript_view.show_copy_feedback(&result, count);
         } else if let ViewAction::OpenLink(url) = action {
             self.open_url_in_browser(url);
         } else if let ViewAction::OpenDocument(link) = action {
@@ -390,7 +390,7 @@ impl App {
             })
         {
             PointerShape::Resize
-        } else if self.chat_widget.no_modal_or_popup_active()
+        } else if self.thread_ledger.current().chat_widget.no_modal_or_popup_active()
             && tui
                 .link_hover
                 .mouse

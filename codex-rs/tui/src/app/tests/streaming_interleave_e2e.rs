@@ -98,9 +98,9 @@ async fn command_start_before_message_completion_does_not_duplicate_preamble() -
     .await?;
     while app_events.try_recv().is_ok() {}
 
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .restore_user_message_to_composer("inspect the stream".into());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(crossterm::event::KeyEvent::new(
             crossterm::event::KeyCode::Enter,
             crossterm::event::KeyModifiers::NONE,
@@ -174,7 +174,7 @@ async fn command_start_before_message_completion_does_not_duplicate_preamble() -
                     app.handle_backend_event(&app_server, event).await;
                     app.drain_active_thread_events(&mut tui).await?;
                     if capture_preview {
-                        let lines = app.chat_widget.active_cell_transcript_lines(/*width*/ 80)
+                        let lines = app.thread_ledger.current_mut().chat_widget.active_cell_transcript_lines(/*width*/ 80)
                             .expect("opening reply should already be visible");
                         let preview = ratatui::text::Text::from(lines).to_string();
                         if observed_order.last() == Some(&"agent started") {
@@ -237,7 +237,7 @@ async fn command_start_before_message_completion_does_not_duplicate_preamble() -
             }
         }
         let transcript_snapshot = app
-            .transcript_cells
+            .thread_ledger.current_mut().transcript_cells
             .iter()
             // Replay also restores the session header and submitted user prompt.
             .filter(|cell| {

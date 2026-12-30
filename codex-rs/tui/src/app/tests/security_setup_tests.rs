@@ -52,7 +52,7 @@ async fn security_setup_fetch_with_default_features_uses_authenticated_codex_end
         .expect(3)
         .mount(&backend)
         .await;
-    let request_id = app.chat_widget.security_setup_request_id;
+    let request_id = app.thread_ledger.current_mut().chat_widget.security_setup_request_id;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let init = app.chatwidget_init_for_forked_or_resumed_thread(
         &mut tui,
@@ -60,7 +60,7 @@ async fn security_setup_fetch_with_default_features_uses_authenticated_codex_end
         /*initial_user_message*/ None,
     );
     app.replace_chat_widget(ChatWidget::new_with_app_event(init));
-    assert_eq!(app.chat_widget.security_setup_request_id, request_id);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.security_setup_request_id, request_id);
     crate::security_setup::prefetch(&app.config, &server, app.app_event_tx.clone(), request_id);
     let notice = tokio::time::timeout(Duration::from_secs(5), async {
         loop {
@@ -98,14 +98,14 @@ async fn security_setup_fetch_with_default_features_uses_authenticated_codex_end
         },
     )
     .await?;
-    assert!(render_bottom_popup(&app.chat_widget, /*width*/ 70).contains("Set up security"));
-    app.chat_widget
+    assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 70).contains("Set up security"));
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
-    assert!(!render_bottom_popup(&app.chat_widget, /*width*/ 70).contains("Set up security"));
+    assert!(!render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 70).contains("Set up security"));
 
     // Reconnect can emit AccountUpdated for the same identity more than once.
     for _ in 0..2 {
-        let stale_request_id = app.chat_widget.security_setup_request_id;
+        let stale_request_id = app.thread_ledger.current_mut().chat_widget.security_setup_request_id;
         app.handle_app_server_event(
             &server,
             AppServerEvent::ServerNotification(Box::new(ServerNotification::AccountUpdated(
@@ -117,7 +117,7 @@ async fn security_setup_fetch_with_default_features_uses_authenticated_codex_end
             ))),
         )
         .await;
-        let request_id = app.chat_widget.security_setup_request_id;
+        let request_id = app.thread_ledger.current_mut().chat_widget.security_setup_request_id;
         assert_ne!(request_id, stale_request_id);
         app.handle_event(
             &mut tui,
@@ -132,7 +132,7 @@ async fn security_setup_fetch_with_default_features_uses_authenticated_codex_end
             },
         )
         .await?;
-        assert!(!render_bottom_popup(&app.chat_widget, /*width*/ 70).contains("Set up security"));
+        assert!(!render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 70).contains("Set up security"));
 
         let init = app.chatwidget_init_for_forked_or_resumed_thread(
             &mut tui,
@@ -177,7 +177,7 @@ async fn security_setup_fetch_with_default_features_uses_authenticated_codex_end
         )
         .await?;
         assert_eq!(
-            app.chat_widget.status_account_display(),
+            app.thread_ledger.current_mut().chat_widget.status_account_display(),
             Some(&StatusAccountDisplay::ChatGpt {
                 email: Some("user@example.com".into()),
                 plan: None,
@@ -185,7 +185,7 @@ async fn security_setup_fetch_with_default_features_uses_authenticated_codex_end
             })
         );
         app.handle_event(&mut tui, &mut server, event).await?;
-        assert!(!render_bottom_popup(&app.chat_widget, /*width*/ 70).contains("Set up security"));
+        assert!(!render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 70).contains("Set up security"));
     }
     backend.verify().await;
     server.shutdown().await?;

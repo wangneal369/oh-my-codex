@@ -6,11 +6,11 @@ use crate::update_versions::ServerVersionNoticeKind;
 impl App {
     pub(super) fn refresh_server_version_overview_notice(&mut self, client_version: &str) {
         if !self.local_settings.tui.show_server_version_notice {
-            self.pending_server_version_notice = None;
+            self.dispatcher.server_version_notice = None;
             self.reconnect.seen_version_notice = None;
         }
         let server_version = self
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .remote_connection
             .as_ref()
             .and_then(|connection| connection.version.as_deref())

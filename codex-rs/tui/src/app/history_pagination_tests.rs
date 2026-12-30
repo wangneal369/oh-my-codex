@@ -85,7 +85,7 @@ async fn owned_paged_yank_only_copies_for_the_focused_thread() -> Result<()> {
         app.config.clone(),
         /*initial_user_message*/ None,
     ));
-    app.insert_attached_widget(other, widget, app.task_root);
+    app.insert_attached_widget(other, widget, app.thread_ledger.current().task_root);
     for (id, expected) in [(other.thread_id, ""), (current, "old\nnew")] {
         let (target, overlay) = app.history_page_target(id).unwrap();
         target.transcript_cells = vec![Arc::new(PlainHistoryCell::new(vec!["new".into()]))];
@@ -119,7 +119,7 @@ async fn owned_paged_yank_only_copies_for_the_focused_thread() -> Result<()> {
 #[tokio::test]
 async fn fork_lineage_stays_before_repeated_older_history_pages() {
     let mut app = make_test_app().await;
-    app.transcript_cells = vec![
+    app.thread_ledger.current_mut().transcript_cells = vec![
         Arc::new(ForkedThreadHistoryCell(
             crate::history_cell::PlainHistoryCell::new(vec!["Thread forked from parent".into()]),
         )),
@@ -136,7 +136,7 @@ async fn fork_lineage_stays_before_repeated_older_history_pages() {
     ))]);
 
     let rendered = app
-        .transcript_cells
+        .thread_ledger.current_mut().transcript_cells
         .iter()
         .flat_map(|cell| cell.display_lines(/*width*/ 80))
         .map(|line| {
@@ -182,7 +182,7 @@ async fn resume_places_interruption_before_searches_split_across_pages() {
     };
     let mut audit = turn("audit", TurnStatus::Completed, &[]);
     audit.items = vec![search("newer")];
-    app.chat_widget.replay_thread_turns(
+    app.thread_ledger.current_mut().chat_widget.replay_thread_turns(
         vec![canceled.clone(), audit.clone()],
         ReplayKind::ResumeInitialMessages,
     );
@@ -424,8 +424,8 @@ async fn browsing_waits_for_a_prompt_outside_the_initial_history_window() -> Res
     app.bind_thread_view(Some(thread_id));
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
-    app.scrollback_has_older_history = true;
-    app.transcript_cells = vec![
+    app.thread_ledger.current_mut().scrollback_has_older_history = true;
+    app.thread_ledger.current_mut().transcript_cells = vec![
         user_cell(""),
         Arc::new(crate::history_cell::PlainHistoryCell::new(vec![
             "recent answer".into(),
@@ -433,7 +433,7 @@ async fn browsing_waits_for_a_prompt_outside_the_initial_history_window() -> Res
     ];
     app.handle_backtrack_esc_key(&mut tui);
     app.handle_backtrack_esc_key(&mut tui);
-    assert!(app.backtrack.overlay_preview_active && app.browsing_needs_history());
+    assert!(app.thread_ledger.current_mut().backtrack.overlay_preview_active && app.browsing_needs_history());
     app.prepend_older_transcript_cells(vec![
         user_cell(""),
         Arc::new(crate::history_cell::PlainHistoryCell::new(vec![
@@ -446,13 +446,13 @@ async fn browsing_waits_for_a_prompt_outside_the_initial_history_window() -> Res
         user_cell("older prompt"),
         user_cell("latest prompt"),
     ]);
-    app.apply_backtrack_selection_internal(app.backtrack.nth_user_message);
+    app.apply_backtrack_selection_internal(app.thread_ledger.current().backtrack.nth_user_message);
     assert_eq!(
         (
-            app.backtrack.nth_user_message,
+            app.thread_ledger.current().backtrack.nth_user_message,
             crate::app_backtrack::nth_user_position(
-                &app.transcript_cells,
-                app.backtrack.nth_user_message
+                &app.thread_ledger.current().transcript_cells,
+                app.thread_ledger.current().backtrack.nth_user_message
             )
         ),
         (1, Some(2))
@@ -495,9 +495,9 @@ async fn browsing_waits_for_a_prompt_outside_the_initial_history_window() -> Res
         &app.config.cwd.clone(),
         RawReasoningVisibility::Hidden,
     );
-    assert!(!app.backtrack.overlay_preview_active);
+    assert!(!app.thread_ledger.current_mut().backtrack.overlay_preview_active);
     assert_eq!(
-        app.transcript_cells
+        app.thread_ledger.current_mut().transcript_cells
             .iter()
             .filter_map(|cell| cell.as_any().downcast_ref::<UserHistoryCell>())
             .filter(|cell| !cell.message.is_empty())

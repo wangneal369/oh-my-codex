@@ -174,7 +174,7 @@ impl App {
     }
 
     pub(super) fn cancel_archived_cloud_send(&mut self, key: ThreadKey) {
-        if let Some(view) = self.thread_views.get_mut(key)
+        if let Some(view) = self.thread_ledger.get_mut(key)
             && view.chat_widget.has_cloud_task_submission()
         {
             view.chat_widget.cancel_startup_submission();
@@ -268,7 +268,7 @@ impl App {
     pub(super) fn eligible_cloud_row(&self, key: ThreadKey) -> bool {
         let id = key.thread_id;
         let overview = &self.threads.overview;
-        let view = self.thread_views.get(key);
+        let view = self.thread_ledger.get(key);
         self.backend_registry.owner(id) == Some(key.backend_id)
             && self.check_thread_owner(key).is_ok()
             && !overview.is_archiving(&id)
@@ -276,7 +276,7 @@ impl App {
             && view.is_none_or(|v| !v.chat_widget.is_archived_view())
             && !overview.removed_threads.contains(&id)
             && !overview.is_unused_startup(id)
-            && !self.threads.side_threads.contains_key(&id)
+            && !self.thread_ledger.side_threads.contains_key(&id)
     }
 
     pub(super) fn update_cloud_rows(&mut self, tui: &tui::Tui, backends: &BackendSessions) {
@@ -297,9 +297,9 @@ impl App {
         let Some(handle) = rows.handle.clone() else {
             return;
         };
-        let current = self.thread_views.current_key();
+        let current = self.thread_ledger.current_key();
         let editing = current
-            .filter(|k| k.backend_id == owner && self.chat_widget.cloud_connection_pending());
+            .filter(|k| k.backend_id == owner && self.thread_ledger.current_mut().chat_widget.cloud_connection_pending());
         let mut wanted = Vec::new();
         if self.overview_selected_index().is_some() {
             let state = self.agents_overview.view();
@@ -321,7 +321,7 @@ impl App {
             let denied = self.check_cloud_access(owner).is_err();
             let rows = &mut self.agents_overview.cloud_rows;
             if editing.is_some_and(|k| denied || (rows.contains(k) && !wanted.contains(&k))) {
-                let editor = &mut self.thread_views.current_mut().chat_widget;
+                let editor = &mut self.thread_ledger.current_mut().chat_widget;
                 editor.fail_cloud_connection();
             }
             if denied {
@@ -330,12 +330,12 @@ impl App {
             let _ = handle;
             rows.rows.retain(|key, _| wanted.contains(key));
             for key in rows.wanted.iter().filter(|key| !wanted.contains(key)) {
-                if self.thread_views.get(*key).is_some_and(|v| {
+                if self.thread_ledger.get(*key).is_some_and(|v| {
                     v.chat_widget.cloud_connection_pending()
                         && !v.chat_widget.has_unsent_input()
                         && v.event_store().is_none()
                 }) {
-                    self.thread_views.remove(*key);
+                    self.thread_ledger.remove(*key);
                 }
             }
             rows.wanted.clone_from(&wanted);
@@ -345,8 +345,8 @@ impl App {
         // Don't reselect the parent between the fork shortcut and its queued handoff.
         // A saved login can also change in the external editor. Revoke even buffered success.
         let selecting = editing.filter(|_| {
-            !self.chat_widget.fork_in_progress
-                && self.chat_widget.external_editor_state() == ExternalEditorState::Closed
+            !self.thread_ledger.current_mut().chat_widget.fork_in_progress
+                && self.thread_ledger.current_mut().chat_widget.external_editor_state() == ExternalEditorState::Closed
         });
         let rows = &mut self.agents_overview.cloud_rows;
         let mut loading = 0;
@@ -360,13 +360,13 @@ impl App {
         for key in wanted {
             let id = key.thread_id;
             let focused = Some(key) == editing;
-            let channel = self.threads.thread_event_channels.get(&id);
+            let channel = self.thread_ledger.channels.get(&id);
             // An early notification can create a channel without a session.
             let live = channel.is_some_and(|c| {
                 !c.history_may_be_incomplete && c.attachment() == ThreadEventAttachment::Live
             });
-            let parked = self.threads.parked_stores.get(&key);
-            let warm = parked.is_some_and(|p| self.thread_views.owns_parked_view(key, &p.store));
+            let parked = self.thread_ledger.parked_stores.get(&key);
+            let warm = parked.is_some_and(|p| self.thread_ledger.owns_parked_view(key, p.store_id));
             let attached =
                 channel.is_some_and(|c| c.store.try_lock().is_ok_and(|s| s.session.is_some()));
             let resident = live && attached;
@@ -463,7 +463,7 @@ impl App {
             row.work = Some(load);
             loading += 1;
             if focused {
-                let chat = &mut self.thread_views.current_mut().chat_widget;
+                let chat = &mut self.thread_ledger.current_mut().chat_widget;
                 chat.begin_cloud_connection(id, chat.thread_name());
             }
         }
@@ -477,8 +477,8 @@ impl App {
         result: Result<Progress>,
     ) {
         let (owner, id) = (key.backend_id, key.thread_id);
-        let editing = self.thread_views.current_key() == Some(key)
-            && self.chat_widget.cloud_connection_pending();
+        let editing = self.thread_ledger.current_key() == Some(key)
+            && self.thread_ledger.current_mut().chat_widget.cloud_connection_pending();
         if editing && matches!(result, Ok(Progress::Selected)) {
             use futures::FutureExt;
             let server = backends.session_at_mut(backends.registered_slot(owner));
@@ -512,9 +512,9 @@ impl App {
             if self.agents_overview.cloud_rows.sign_in_required(owner) {
                 self.cancel_agents_overview_refresh(owner);
             }
-            if self.chat_widget.cloud_connection_pending() && self.selected_backend_id() == owner {
-                self.chat_widget.cancel_startup_submission();
-                self.chat_widget
+            if self.thread_ledger.current_mut().chat_widget.cloud_connection_pending() && self.selected_backend_id() == owner {
+                self.thread_ledger.current_mut().chat_widget.cancel_startup_submission();
+                self.thread_ledger.current_mut().chat_widget
                     .set_footer_hint_override(Some(vec![(reason.into(), String::new())]));
             }
             return;
@@ -554,13 +554,13 @@ impl App {
                 }
                 // While connecting, replay cannot submit ListSkills. Warm a cold account once.
                 self.preload_cloud_account_skills(server);
-                let handoff = self.chat_widget.pause_input_for_resume_handoff();
-                self.chat_widget.finish_cloud_connection(id);
+                let handoff = self.thread_ledger.current_mut().chat_widget.pause_input_for_resume_handoff();
+                self.thread_ledger.current_mut().chat_widget.finish_cloud_connection(id);
                 self.drain_outgoing_thread_events(/*reattached*/ None).await;
                 self.replay_agents_overview_requests(server, id).await;
-                self.chat_widget.warn_unconfirmed_input(fresh);
+                self.thread_ledger.current_mut().chat_widget.warn_unconfirmed_input(fresh);
                 drop(handoff);
-                self.chat_widget.maybe_send_next_queued_input();
+                self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
                 tui.frame_requester().schedule_frame();
             }
             Ok(Progress::Selected | Progress::Committed) => row.retry = Duration::ZERO,
@@ -571,7 +571,7 @@ impl App {
             }
             Err(err) => {
                 rows.capacity_check = None;
-                if selecting && let Some(channel) = self.threads.thread_event_channels.get_mut(&id)
+                if selecting && let Some(channel) = self.thread_ledger.channels.get_mut(&id)
                 {
                     channel.mark_history_gap();
                 }

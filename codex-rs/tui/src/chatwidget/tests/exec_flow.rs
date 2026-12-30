@@ -878,10 +878,10 @@ async fn unified_exec_late_exit_updates_the_original_row() -> color_eyre::Result
         }
     }
     let native = lines_to_single_string(&crate::terminal_hyperlinks::visible_lines(
-        app.deferred_history_lines.clone(),
+        app.thread_ledger.current_mut().deferred_history_lines.clone(),
     ));
     let finished = app
-        .transcript_cells
+        .thread_ledger.current_mut().transcript_cells
         .iter()
         .map(|cell| lines_to_single_string(&cell.transcript_lines(/*width*/ 80)))
         .collect::<String>();

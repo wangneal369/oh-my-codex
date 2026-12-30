@@ -55,8 +55,8 @@ async fn choose_model(
     preset.show_in_picker = true;
     preset.supported_reasoning_efforts.truncate(/*len*/ 1);
     preset.default_reasoning_effort = preset.supported_reasoning_efforts[0].effort.clone();
-    app.chat_widget.open_model_popup_with_presets(vec![preset]);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.open_model_popup_with_presets(vec![preset]);
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(key, KeyModifiers::NONE));
 
     let mut sparkle_offers = 0;
@@ -70,17 +70,17 @@ async fn choose_model(
                 | AppEvent::AstraSelectedFromModelPicker { .. }
         ) {
             if let AppEvent::AstraSelectedFromModelPicker { thread_id, .. } = &event {
-                assert_eq!(Some(*thread_id), app.chat_widget.thread_id());
+                assert_eq!(Some(*thread_id), app.thread_ledger.current_mut().chat_widget.thread_id());
             }
             let changes_model = matches!(&event, AppEvent::AstraSelectedFromModelPicker { model, .. }
-                if app.chat_widget.current_model() != model);
+                if app.thread_ledger.current().chat_widget.current_model() != model);
             app.handle_event(tui, server, event).await?;
-            if changes_model && app.chat_widget.current_model() == model {
+            if changes_model && app.thread_ledger.current().chat_widget.current_model() == model {
                 sparkle_offers += 1;
             }
         }
     }
-    assert!(!app.chat_widget.has_active_view());
+    assert!(!app.thread_ledger.current_mut().chat_widget.has_active_view());
     Ok(sparkle_offers)
 }
 
@@ -125,11 +125,11 @@ async fn only_a_confirmed_empty_new_task_shows_the_sparkle() -> Result<()> {
             initial_message,
         )
         .await?;
-        assert_eq!(visible(&app.chat_widget), scenario == "fresh", "{scenario}");
-        app.chat_widget.set_model("gpt-5.5");
-        app.chat_widget.set_model("gpt-6-astra");
+        assert_eq!(visible(&app.thread_ledger.current_mut().chat_widget), scenario == "fresh", "{scenario}");
+        app.thread_ledger.current_mut().chat_widget.set_model("gpt-5.5");
+        app.thread_ledger.current_mut().chat_widget.set_model("gpt-6-astra");
         assert!(
-            !visible(&app.chat_widget),
+            !visible(&app.thread_ledger.current_mut().chat_widget),
             "automatic model update: {scenario}"
         );
     }
@@ -153,7 +153,7 @@ async fn disconnected_sparkle_input_routed_by_app_consumes_the_opportunity_witho
                 /*initial_user_message*/ None,
             )
             .await?;
-            assert_eq!(visible(&app.chat_widget), model == "gpt-6-astra");
+            assert_eq!(visible(&app.thread_ledger.current_mut().chat_widget), model == "gpt-6-astra");
             app.app_server_target = AppServerTarget::Cloud;
             assert!(app.begin_reconnect());
             if edited {
@@ -166,14 +166,14 @@ async fn disconnected_sparkle_input_routed_by_app_consumes_the_opportunity_witho
                     .await?;
                 }
             }
-            assert_eq!(app.chat_widget.composer_text_with_pending(), "");
-            app.chat_widget.set_footer_hint_override(/*items*/ None);
-            app.chat_widget.pause_unavailable_thread();
-            app.chat_widget.set_model("gpt-6-astra");
-            app.chat_widget
+            assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "");
+            app.thread_ledger.current_mut().chat_widget.set_footer_hint_override(/*items*/ None);
+            app.thread_ledger.current_mut().chat_widget.pause_unavailable_thread();
+            app.thread_ledger.current_mut().chat_widget.set_model("gpt-6-astra");
+            app.thread_ledger.current_mut().chat_widget
                 .on_sparkle_model_selected_from_picker("gpt-6-astra");
             assert_eq!(
-                visible(&app.chat_widget),
+                visible(&app.thread_ledger.current_mut().chat_widget),
                 !edited,
                 "{model}, edited: {edited}"
             );
@@ -207,55 +207,55 @@ async fn commands_can_precede_the_sparkle_but_inserted_or_typed_drafts_cannot() 
             /*initial_user_message*/ None,
         )
         .await?;
-        assert!(!visible(&app.chat_widget));
+        assert!(!visible(&app.thread_ledger.current_mut().chat_widget));
         match earlier_input {
             "typed" => {
-                type_into(&mut app.chat_widget, "x");
-                app.chat_widget
+                type_into(&mut app.thread_ledger.current_mut().chat_widget, "x");
+                app.thread_ledger.current_mut().chat_widget
                     .handle_key_event(KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE));
             }
             "paste" | "paste_question_mark" => {
                 let pasted = if earlier_input == "paste" { "x" } else { "?" };
-                app.chat_widget.handle_paste(pasted.into());
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget.handle_paste(pasted.into());
+                app.thread_ledger.current_mut().chat_widget
                     .handle_key_event(KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE));
             }
             "shortcut_help" => {
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget
                     .handle_key_event(KeyEvent::new(KeyCode::Char('?'), KeyModifiers::SHIFT));
                 assert!(
-                    render_bottom_popup(&app.chat_widget, /*width*/ 80)
+                    render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80)
                         .contains("Keyboard shortcuts")
                 );
             }
             "commands" => {
                 for command in ["/status", "/pwd"] {
-                    type_into(&mut app.chat_widget, command);
-                    app.chat_widget
+                    type_into(&mut app.thread_ledger.current_mut().chat_widget, command);
+                    app.thread_ledger.current_mut().chat_widget
                         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
                     if command == "/status" {
-                        app.chat_widget.handle_key_event(KeyCode::Esc.into());
+                        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
                     }
                 }
             }
             "mention" => {
-                type_into(&mut app.chat_widget, "/mention");
-                app.chat_widget
+                type_into(&mut app.thread_ledger.current_mut().chat_widget, "/mention");
+                app.thread_ledger.current_mut().chat_widget
                     .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget
                     .handle_key_event(KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE));
             }
             "" | "cancel_picker" => {}
             _ => unreachable!(),
         }
-        type_into(&mut app.chat_widget, "/model");
-        app.chat_widget
+        type_into(&mut app.thread_ledger.current_mut().chat_widget, "/model");
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
         if earlier_input == "cancel_picker" {
-            assert!(app.chat_widget.has_active_view());
-            app.chat_widget
+            assert!(app.thread_ledger.current_mut().chat_widget.has_active_view());
+            app.thread_ledger.current_mut().chat_widget
                 .handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
-            app.chat_widget.set_model("gpt-6-astra");
+            app.thread_ledger.current_mut().chat_widget.set_model("gpt-6-astra");
         } else {
             assert_eq!(
                 choose_model(
@@ -271,7 +271,7 @@ async fn commands_can_precede_the_sparkle_but_inserted_or_typed_drafts_cannot() 
             );
         }
         assert_eq!(
-            visible(&app.chat_widget),
+            visible(&app.thread_ledger.current_mut().chat_widget),
             matches!(earlier_input, "" | "commands" | "shortcut_help"),
             "{earlier_input}"
         );
@@ -296,7 +296,7 @@ async fn overlays_shortcuts_and_key_chords_leave_the_main_sparkle_untouched() ->
     let keymap_config = toml::from_str("[global]\ntoggle_raw_output = [\"ctrl-x r\"]")?;
     app.keymap = RuntimeKeymap::from_config(&keymap_config).expect("valid app chord");
     app.update_chat_keymap(keymap_config);
-    assert!(visible(&app.chat_widget));
+    assert!(visible(&app.thread_ledger.current_mut().chat_widget));
 
     let ctrl = |ch| KeyEvent::new(KeyCode::Char(ch), KeyModifiers::CONTROL);
     for (event, pending, raw) in [
@@ -310,8 +310,8 @@ async fn overlays_shortcuts_and_key_chords_leave_the_main_sparkle_untouched() ->
         assert_eq!(
             (
                 app.key_chord_matcher.is_pending(),
-                app.chat_widget.raw_output_mode(),
-                visible(&app.chat_widget)
+                app.thread_ledger.current_mut().chat_widget.raw_output_mode(),
+                visible(&app.thread_ledger.current_mut().chat_widget)
             ),
             (pending, raw, true)
         );
@@ -330,15 +330,15 @@ async fn overlays_shortcuts_and_key_chords_leave_the_main_sparkle_untouched() ->
     assert!(app.overlay.is_none());
     assert_eq!(
         (
-            app.chat_widget.composer_is_empty(),
-            visible(&app.chat_widget)
+            app.thread_ledger.current_mut().chat_widget.composer_is_empty(),
+            visible(&app.thread_ledger.current_mut().chat_widget)
         ),
         (true, true)
     );
 
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into()))
         .await?;
-    assert!(!visible(&app.chat_widget));
+    assert!(!visible(&app.thread_ledger.current_mut().chat_widget));
     Ok(())
 }
 
@@ -346,26 +346,26 @@ async fn overlays_shortcuts_and_key_chords_leave_the_main_sparkle_untouched() ->
 async fn a_command_pending_on_fresh_astra_start_can_finish_before_the_sparkle() -> Result<()> {
     for (command, visible_after) in [("/status", true), ("/mention", false)] {
         let (mut app, _events, _ops) = make_test_app_with_channels().await;
-        app.chat_widget.local_settings.tui.animations = true;
-        app.chat_widget.local_settings.tui.effects.starfield = true;
-        app.pending_startup_thread_start = true;
-        app.chat_widget.handle_paste(command.into());
+        app.thread_ledger.current_mut().chat_widget.local_settings.tui.animations = true;
+        app.thread_ledger.current_mut().chat_widget.local_settings.tui.effects.starfield = true;
+        app.dispatcher.startup_thread_start = true;
+        app.thread_ledger.current_mut().chat_widget.handle_paste(command.into());
         let mut server = crate::start_embedded_app_server_for_picker(&app.config).await?;
         app.handle_startup_thread_started(&mut server, Ok(started("gpt-6-astra")))
             .await?;
         assert_eq!(
             (
-                app.chat_widget.composer_text_with_pending(),
-                visible(&app.chat_widget)
+                app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
+                visible(&app.thread_ledger.current_mut().chat_widget)
             ),
             (command.into(), false)
         );
 
-        app.chat_widget.handle_key_event(KeyCode::Enter.into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
         if command == "/status" {
-            app.chat_widget.handle_key_event(KeyCode::Esc.into());
+            app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
         }
-        assert_eq!(visible(&app.chat_widget), visible_after, "{command}");
+        assert_eq!(visible(&app.thread_ledger.current_mut().chat_widget), visible_after, "{command}");
     }
     Ok(())
 }
@@ -395,10 +395,10 @@ async fn only_confirmed_picker_model_changes_can_arm_the_sparkle() -> Result<()>
             /*initial_user_message*/ None,
         )
         .await?;
-        assert!(!visible(&app.chat_widget));
-        type_into(&mut app.chat_widget, "/model");
-        app.chat_widget.handle_key_event(KeyCode::Enter.into());
-        assert!(app.chat_widget.has_active_view());
+        assert!(!visible(&app.thread_ledger.current_mut().chat_widget));
+        type_into(&mut app.thread_ledger.current_mut().chat_widget, "/model");
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
+        assert!(app.thread_ledger.current_mut().chat_widget.has_active_view());
 
         match completion {
             "esc" | "ctrl_c" => {
@@ -407,9 +407,9 @@ async fn only_confirmed_picker_model_changes_can_arm_the_sparkle() -> Result<()>
                 } else {
                     KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)
                 };
-                app.chat_widget.handle_key_event(key);
-                assert!(!app.chat_widget.has_active_view());
-                app.chat_widget.set_model("gpt-6-astra");
+                app.thread_ledger.current_mut().chat_widget.handle_key_event(key);
+                assert!(!app.thread_ledger.current_mut().chat_widget.has_active_view());
+                app.thread_ledger.current_mut().chat_widget.set_model("gpt-6-astra");
             }
             "same_model" => {
                 assert_eq!(
@@ -424,13 +424,13 @@ async fn only_confirmed_picker_model_changes_can_arm_the_sparkle() -> Result<()>
                     .await?,
                     0
                 );
-                app.chat_widget.set_model("gpt-6-astra");
+                app.thread_ledger.current_mut().chat_widget.set_model("gpt-6-astra");
             }
             "automatic_while_open" => {
-                app.chat_widget.set_model("gpt-6-astra");
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget.set_model("gpt-6-astra");
+                app.thread_ledger.current_mut().chat_widget
                     .handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
-                assert!(!app.chat_widget.has_active_view());
+                assert!(!app.thread_ledger.current_mut().chat_widget.has_active_view());
             }
             "pick_astra" => {
                 assert_eq!(
@@ -454,7 +454,7 @@ async fn only_confirmed_picker_model_changes_can_arm_the_sparkle() -> Result<()>
                     /*initial_user_message*/ None,
                 )
                 .await?;
-                app.chat_widget.set_model("gpt-6-astra");
+                app.thread_ledger.current_mut().chat_widget.set_model("gpt-6-astra");
                 app.handle_event(
                     &mut tui,
                     &mut server,
@@ -469,7 +469,7 @@ async fn only_confirmed_picker_model_changes_can_arm_the_sparkle() -> Result<()>
             _ => unreachable!(),
         }
         assert_eq!(
-            visible(&app.chat_widget),
+            visible(&app.thread_ledger.current_mut().chat_widget),
             completion == "pick_astra",
             "{completion}"
         );
@@ -505,9 +505,9 @@ async fn astra_picker_confirms_the_model_at_application_after_an_automatic_updat
         )
         .await?;
         if switches_away {
-            app.chat_widget.set_model("gpt-6-astra");
+            app.thread_ledger.current_mut().chat_widget.set_model("gpt-6-astra");
         }
-        assert!(!visible(&app.chat_widget));
+        assert!(!visible(&app.thread_ledger.current_mut().chat_widget));
 
         let mut preset = crate::test_support::TEST_MODEL_PRESETS[0].clone();
         preset.model = "gpt-6-astra".into();
@@ -527,22 +527,22 @@ async fn astra_picker_confirms_the_model_at_application_after_an_automatic_updat
             },
         ];
         if picker.starts_with("advanced") {
-            app.chat_widget.open_advanced_reasoning_popup(preset);
+            app.thread_ledger.current_mut().chat_widget.open_advanced_reasoning_popup(preset);
         } else {
-            app.chat_widget.open_reasoning_popup(preset);
+            app.thread_ledger.current_mut().chat_widget.open_reasoning_popup(preset);
         }
-        assert!(app.chat_widget.has_active_view());
+        assert!(app.thread_ledger.current_mut().chat_widget.has_active_view());
         if !picker.contains("queued") {
-            app.chat_widget.set_model(if switches_away {
+            app.thread_ledger.current_mut().chat_widget.set_model(if switches_away {
                 "gpt-5.5"
             } else {
                 "gpt-6-astra"
             });
-            assert!(app.chat_widget.has_active_view());
+            assert!(app.thread_ledger.current_mut().chat_widget.has_active_view());
         }
-        app.chat_widget.handle_key_event(key.into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(key.into());
         if picker.contains("queued") {
-            app.chat_widget.set_model("gpt-6-astra");
+            app.thread_ledger.current_mut().chat_widget.set_model("gpt-6-astra");
         }
         while let Ok(event) = events.try_recv() {
             if matches!(
@@ -557,11 +557,11 @@ async fn astra_picker_confirms_the_model_at_application_after_an_automatic_updat
                 app.handle_event(&mut tui, &mut server, event).await?;
             }
         }
-        assert!(!app.chat_widget.has_active_view(), "{picker}");
-        assert_eq!(app.chat_widget.current_model(), "gpt-6-astra", "{picker}");
-        assert_eq!(visible(&app.chat_widget), switches_away, "{picker}");
+        assert!(!app.thread_ledger.current_mut().chat_widget.has_active_view(), "{picker}");
+        assert_eq!(app.thread_ledger.current().chat_widget.current_model(), "gpt-6-astra", "{picker}");
+        assert_eq!(visible(&app.thread_ledger.current_mut().chat_widget), switches_away, "{picker}");
         if picker.starts_with("default") && !picker.contains("queued") {
-            let rendered = render_with_sparkle_palette(&app.chat_widget);
+            let rendered = render_with_sparkle_palette(&app.thread_ledger.current_mut().chat_widget);
             let lines = rendered.lines().collect::<Vec<_>>();
             let prompt = lines
                 .iter()
@@ -618,8 +618,8 @@ fn astra_picker_xhigh_applies_on_a_bounded_stack() -> Result<()> {
                         description: "Low".into(),
                     },
                 ];
-                app.chat_widget.open_reasoning_popup(preset);
-                app.chat_widget.handle_key_event(KeyCode::Enter.into());
+                app.thread_ledger.current_mut().chat_widget.open_reasoning_popup(preset);
+                app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
                 let mut confirmed = false;
                 while let Ok(event) = events.try_recv() {
                     confirmed |= matches!(event, AppEvent::AstraSelectedFromModelPicker { .. });
@@ -636,8 +636,8 @@ fn astra_picker_xhigh_applies_on_a_bounded_stack() -> Result<()> {
                 assert!(confirmed);
                 assert_eq!(
                     (
-                        app.chat_widget.current_model(),
-                        app.chat_widget.current_reasoning_effort(),
+                        app.thread_ledger.current().chat_widget.current_model(),
+                        app.thread_ledger.current().chat_widget.current_reasoning_effort(),
                     ),
                     ("gpt-6-astra", Some(ReasoningEffortConfig::XHigh)),
                 );
@@ -674,14 +674,14 @@ async fn session_only_astra_picker_shows_stars_only_on_an_untouched_task() -> Re
             /*initial_user_message*/ None,
         )
         .await?;
-        assert!(!visible(&app.chat_widget));
+        assert!(!visible(&app.thread_ledger.current_mut().chat_widget));
         if scenario == "typed then erased" {
-            type_into(&mut app.chat_widget, "x");
-            app.chat_widget.handle_key_event(KeyCode::Backspace.into());
+            type_into(&mut app.thread_ledger.current_mut().chat_widget, "x");
+            app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Backspace.into());
         }
-        type_into(&mut app.chat_widget, "/model");
-        app.chat_widget.handle_key_event(KeyCode::Enter.into());
-        assert!(app.chat_widget.has_active_view());
+        type_into(&mut app.thread_ledger.current_mut().chat_widget, "/model");
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
+        assert!(app.thread_ledger.current_mut().chat_widget.has_active_view());
         assert_eq!(
             choose_model(
                 &mut app,
@@ -694,9 +694,9 @@ async fn session_only_astra_picker_shows_stars_only_on_an_untouched_task() -> Re
             .await?,
             1
         );
-        assert_eq!(app.chat_widget.current_model(), "gpt-6-astra");
+        assert_eq!(app.thread_ledger.current().chat_widget.current_model(), "gpt-6-astra");
 
-        let rendered = render_with_sparkle_palette(&app.chat_widget);
+        let rendered = render_with_sparkle_palette(&app.thread_ledger.current_mut().chat_widget);
         let lines = rendered.lines().collect::<Vec<_>>();
         let prompt = lines
             .iter()
@@ -717,8 +717,8 @@ async fn session_only_astra_picker_shows_stars_only_on_an_untouched_task() -> Re
             )
         );
 
-        type_into(&mut app.chat_widget, "x");
-        app.chat_widget.handle_key_event(KeyCode::Backspace.into());
+        type_into(&mut app.thread_ledger.current_mut().chat_widget, "x");
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Backspace.into());
         assert_eq!(
             choose_model(
                 &mut app,
@@ -731,7 +731,7 @@ async fn session_only_astra_picker_shows_stars_only_on_an_untouched_task() -> Re
             .await?,
             0
         );
-        assert!(!visible(&app.chat_widget));
+        assert!(!visible(&app.thread_ledger.current_mut().chat_widget));
     }
 
     insta::assert_snapshot!(snapshots.join("\n\n"));
@@ -753,19 +753,19 @@ async fn a_read_only_command_can_return_to_active_stars_but_mention_ends_them() 
         /*initial_user_message*/ None,
     )
     .await?;
-    assert!(visible(&app.chat_widget));
-    type_into(&mut app.chat_widget, "/status");
-    assert!(!visible(&app.chat_widget));
-    app.chat_widget
+    assert!(visible(&app.thread_ledger.current_mut().chat_widget));
+    type_into(&mut app.thread_ledger.current_mut().chat_widget, "/status");
+    assert!(!visible(&app.thread_ledger.current_mut().chat_widget));
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-    app.chat_widget.handle_key_event(KeyCode::Esc.into());
-    assert!(visible(&app.chat_widget));
-    type_into(&mut app.chat_widget, "/mention");
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
+    assert!(visible(&app.thread_ledger.current_mut().chat_widget));
+    type_into(&mut app.thread_ledger.current_mut().chat_widget, "/mention");
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE));
-    assert!(!visible(&app.chat_widget));
+    assert!(!visible(&app.thread_ledger.current_mut().chat_widget));
     Ok(())
 }
 
@@ -773,17 +773,17 @@ async fn a_read_only_command_can_return_to_active_stars_but_mention_ends_them() 
 async fn early_input_and_real_work_consume_the_sparkle() -> Result<()> {
     for scenario in ["untouched", "typed_then_erased", "paste", "turn", "review"] {
         let (mut app, _events, _ops) = make_test_app_with_channels().await;
-        app.chat_widget.local_settings.tui.animations = true;
-        app.chat_widget.local_settings.tui.effects.starfield = true;
-        app.pending_startup_thread_start = true;
+        app.thread_ledger.current_mut().chat_widget.local_settings.tui.animations = true;
+        app.thread_ledger.current_mut().chat_widget.local_settings.tui.effects.starfield = true;
+        app.dispatcher.startup_thread_start = true;
         match scenario {
             "typed_then_erased" => {
-                app.chat_widget.handle_paste("x".into());
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget.handle_paste("x".into());
+                app.thread_ledger.current_mut().chat_widget
                     .handle_key_event(KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE));
             }
             "paste" => {
-                app.chat_widget.handle_paste("draft".into());
+                app.thread_ledger.current_mut().chat_widget.handle_paste("draft".into());
             }
             "untouched" | "turn" | "review" => {}
             _ => unreachable!(),
@@ -804,10 +804,10 @@ async fn early_input_and_real_work_consume_the_sparkle() -> Result<()> {
             let mut tui = crate::tui::test_support::make_test_tui()?;
             app.drain_active_thread_events(&mut tui).await?;
         } else if scenario == "review" {
-            app.chat_widget.on_review_started();
+            app.thread_ledger.current_mut().chat_widget.on_review_started();
         }
         assert_eq!(
-            visible(&app.chat_widget),
+            visible(&app.thread_ledger.current_mut().chat_widget),
             scenario == "untouched",
             "{scenario}"
         );

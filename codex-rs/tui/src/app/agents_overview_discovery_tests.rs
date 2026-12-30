@@ -97,15 +97,15 @@ async fn enter_overview_thread(
         .unwrap();
     for _ in 0..app.agents_overview.visible_thread_ids.len() {
         if app
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .selected_index_for_present_view(AGENTS_OVERVIEW_VIEW_ID)
             == Some(index)
         {
             break;
         }
-        app.chat_widget.handle_key_event(KeyCode::Down.into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Down.into());
     }
-    app.chat_widget.handle_key_event(KeyCode::Enter.into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
     tokio::time::timeout(Duration::from_secs(/*secs*/ 10), async {
         loop {
             if let AppEvent::SelectAgentsOverviewThread { thread_id } =
@@ -428,7 +428,7 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
     app.bind_test_backend(owner);
     app.backend_registry.connect(&session);
     let view = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
-    app.chat_widget.show_bottom_pane_view(Box::new(view));
+    app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     app.app_event_tx = AppEventSender::new(tx);
     app.refresh_agents_overview_threads(&session);
@@ -478,8 +478,8 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
     Box::pin(app.run_agents_overview_action(&mut tui, &mut session, ids[23], action)).await?;
     app.drain_archives(&mut tui, &mut session).await?;
     finish_overview_refresh(&mut app, &session, &mut rx).await;
-    app.chat_widget.handle_key_event(KeyCode::Enter.into());
-    assert!(render_bottom_popup(&app.chat_widget, /*width*/ 100).contains("Task 23"));
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
+    assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 100).contains("Task 23"));
     view.handle_key_event(KeyCode::Esc.into());
     assert_eq!(view.thread_ids()[view.selected_index().unwrap()], ids[4]);
     assert_eq!(app.threads.overview.threads, browse);
@@ -777,7 +777,7 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
             "Shelf"
         );
         assert!(app.threads.overview.archived_threads.contains(&shelf_id));
-        app.chat_widget.handle_key_event(KeyCode::Enter.into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
     }
     session.shutdown().await?;
     assert_eq!(

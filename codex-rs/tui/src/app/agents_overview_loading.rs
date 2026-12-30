@@ -50,7 +50,7 @@ impl App {
         thread_id: ThreadId,
     ) -> bool {
         // Both local attachment and cross-backend resume finish here, including popups.
-        self.chat_widget.resume_task_input();
+        self.thread_ledger.current_mut().chat_widget.resume_task_input();
         if let Ok(mut state) = self.agents_overview.view_state.lock()
             && state
                 .opening_task

@@ -17,9 +17,9 @@ async fn provider_error_escape_opens_resume_picker() -> Result<()> {
     ] {
         let (mut app, mut events, _operations) = make_test_app_with_channels().await;
         attach_thread(&mut app, ThreadId::new());
-        app.transcript_cells = vec![user_cell("first prompt"), user_cell("second prompt")];
-        app.chat_widget.apply_external_edit(draft.to_string());
-        app.chat_widget.show_provider_error(
+        app.thread_ledger.current_mut().transcript_cells = vec![user_cell("first prompt"), user_cell("second prompt")];
+        app.thread_ledger.current_mut().chat_widget.apply_external_edit(draft.to_string());
+        app.thread_ledger.current_mut().chat_widget.show_provider_error(
             ModelProviderError::ModelProviderMismatch {
                 model_provider: "old-provider".into(),
                 current_model_provider: "test-provider".into(),
@@ -32,17 +32,17 @@ async fn provider_error_escape_opens_resume_picker() -> Result<()> {
         while events.try_recv().is_ok() {}
         if owned {
             app.render_owned_transcript(&mut tui, Size::new(/*width*/ 80, /*height*/ 16))?;
-            app.jump_to_transcript_entry(/*index*/ 0);
+            app.thread_ledger.current_mut().jump_to_transcript_entry(/*index*/ 0);
             for search in [true, false] {
                 if search {
-                    app.transcript_view.begin_search();
+                    app.thread_ledger.current_mut().transcript_view.begin_search();
                 } else {
-                    assert!(app.begin_transcript_selection());
+                    assert!(app.thread_ledger.current_mut().begin_transcript_selection());
                 }
-                assert!(app.transcript_view.has_active_interaction());
+                assert!(app.thread_ledger.current_mut().transcript_view.has_active_interaction());
                 app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into()))
                     .await?;
-                assert!(!app.transcript_view.has_active_interaction());
+                assert!(!app.thread_ledger.current_mut().transcript_view.has_active_interaction());
                 assert!(
                     !std::iter::from_fn(|| events.try_recv().ok())
                         .any(|event| matches!(event, AppEvent::OpenResumePicker))
@@ -70,11 +70,11 @@ async fn provider_error_escape_opens_resume_picker() -> Result<()> {
         );
         assert_eq!(
             (
-                app.chat_widget.has_provider_error(),
-                app.backtrack.primed,
-                app.backtrack.overlay_preview_active,
-                app.chat_widget.composer_text_with_pending(),
-                app.transcript_cells.len(),
+                app.thread_ledger.current_mut().chat_widget.has_provider_error(),
+                app.thread_ledger.current_mut().backtrack.primed,
+                app.thread_ledger.current_mut().backtrack.overlay_preview_active,
+                app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
+                app.thread_ledger.current_mut().transcript_cells.len(),
             ),
             (true, false, false, draft.to_string(), 2)
         );
@@ -88,7 +88,7 @@ async fn provider_error_escape_opens_resume_picker() -> Result<()> {
 async fn escape_restores_reading_origin_after_details_navigation_and_resize() -> Result<()> {
     let mut app = crate::app::test_support::make_test_app().await;
     attach_thread(&mut app, ThreadId::new());
-    app.transcript_cells = vec![
+    app.thread_ledger.current_mut().transcript_cells = vec![
         user_cell("first prompt"),
         Arc::new(PlainHistoryCell::new(
             (0..30)
@@ -102,15 +102,15 @@ async fn escape_restores_reading_origin_after_details_navigation_and_resize() ->
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     for detailed in [false, true] {
-        app.transcript_view
+        app.thread_ledger.current_mut().transcript_view
             .set_presentation(detailed, HistoryRenderMode::Rich);
         app.render_owned_transcript(&mut tui, Size::new(/*width*/ 80, /*height*/ 16))?;
-        app.scroll_transcript(/*rows*/ -12);
+        app.thread_ledger.current_mut().scroll_transcript(/*rows*/ -12);
         let area = Rect::new(
             /*x*/ 0, /*y*/ 0, /*width*/ 80, /*height*/ 8,
         );
         let mut before = Buffer::empty(area);
-        app.render_transcript(area, &mut before);
+        app.thread_ledger.current_mut().render_transcript(area, &mut before);
         let escape_count = if detailed { 1 } else { 2 };
         for _ in 0..escape_count {
             app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into()))
@@ -118,8 +118,8 @@ async fn escape_restores_reading_origin_after_details_navigation_and_resize() ->
         }
         assert_eq!(
             (
-                app.backtrack.overlay_preview_active,
-                app.transcript_view.is_detailed()
+                app.thread_ledger.current_mut().backtrack.overlay_preview_active,
+                app.thread_ledger.current_mut().transcript_view.is_detailed()
             ),
             (true, false)
         );
@@ -136,23 +136,23 @@ async fn escape_restores_reading_origin_after_details_navigation_and_resize() ->
         ] {
             app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(key))
                 .await?;
-            assert_eq!(app.transcript_view.is_detailed(), expected_details);
+            assert_eq!(app.thread_ledger.current_mut().transcript_view.is_detailed(), expected_details);
             let mut selected = Buffer::empty(area);
-            app.render_transcript(area, &mut selected);
+            app.thread_ledger.current_mut().render_transcript(area, &mut selected);
             assert!(buffer_text(&selected).contains("first prompt"));
         }
-        assert_eq!(app.backtrack.nth_user_message, 0);
+        assert_eq!(app.thread_ledger.current_mut().backtrack.nth_user_message, 0);
         app.render_owned_transcript(&mut tui, Size::new(/*width*/ 40, /*height*/ 12))?;
         app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into()))
             .await?;
         let mut after = Buffer::empty(area);
-        app.render_transcript(area, &mut after);
+        app.thread_ledger.current_mut().render_transcript(area, &mut after);
         assert_eq!(buffer_text(&after), buffer_text(&before));
         assert_eq!(
             (
-                app.backtrack.overlay_preview_active,
-                app.transcript_view.is_detailed(),
-                app.transcript_view.is_following()
+                app.thread_ledger.current_mut().backtrack.overlay_preview_active,
+                app.thread_ledger.current_mut().transcript_view.is_detailed(),
+                app.thread_ledger.current_mut().transcript_view.is_following()
             ),
             (false, detailed, false)
         );
@@ -166,14 +166,14 @@ async fn escape_restores_reading_origin_after_details_navigation_and_resize() ->
 async fn browsing_search_and_selection_consume_escape_before_mode_exit() -> Result<()> {
     let mut app = crate::app::test_support::make_test_app().await;
     attach_thread(&mut app, ThreadId::new());
-    app.transcript_cells = vec![user_cell("first prompt"), user_cell("second prompt")];
+    app.thread_ledger.current_mut().transcript_cells = vec![user_cell("first prompt"), user_cell("second prompt")];
     let mut server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     app.handle_backtrack_esc_key(&mut tui);
     app.handle_backtrack_esc_key(&mut tui);
     app.render_owned_transcript(&mut tui, Size::new(/*width*/ 80, /*height*/ 16))?;
-    app.transcript_view.begin_search();
+    app.thread_ledger.current_mut().transcript_view.begin_search();
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Paste("first".to_string()))
         .await?;
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Draw)
@@ -182,8 +182,8 @@ async fn browsing_search_and_selection_consume_escape_before_mode_exit() -> Resu
         .await?;
     assert_eq!(
         (
-            app.transcript_view.is_search_editing(),
-            app.backtrack.overlay_preview_active
+            app.thread_ledger.current_mut().transcript_view.is_search_editing(),
+            app.thread_ledger.current_mut().backtrack.overlay_preview_active
         ),
         (false, true)
     );
@@ -195,23 +195,23 @@ async fn browsing_search_and_selection_consume_escape_before_mode_exit() -> Resu
         app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(key))
             .await?;
     }
-    assert!(app.transcript_view.has_active_interaction());
-    assert_eq!(app.backtrack.nth_user_message, 1);
+    assert!(app.thread_ledger.current_mut().transcript_view.has_active_interaction());
+    assert_eq!(app.thread_ledger.current_mut().backtrack.nth_user_message, 1);
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into()))
         .await?;
-    assert!(app.transcript_view.has_active_interaction());
+    assert!(app.thread_ledger.current_mut().transcript_view.has_active_interaction());
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into()))
         .await?;
     assert_eq!(
         (
-            app.transcript_view.has_active_interaction(),
-            app.backtrack.overlay_preview_active
+            app.thread_ledger.current_mut().transcript_view.has_active_interaction(),
+            app.thread_ledger.current_mut().backtrack.overlay_preview_active
         ),
         (false, true)
     );
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into()))
         .await?;
-    assert!(!app.backtrack.overlay_preview_active);
+    assert!(!app.thread_ledger.current_mut().backtrack.overlay_preview_active);
     server.shutdown().await?;
     tui.set_owned_screen(/*owned*/ false)?;
     Ok(())
@@ -221,7 +221,7 @@ async fn browsing_search_and_selection_consume_escape_before_mode_exit() -> Resu
 async fn browsing_footer_adapts_to_width() -> Result<()> {
     let mut app = crate::app::test_support::make_test_app().await;
     attach_thread(&mut app, ThreadId::new());
-    app.transcript_cells = vec![user_cell("first prompt"), user_cell("second prompt")];
+    app.thread_ledger.current_mut().transcript_cells = vec![user_cell("first prompt"), user_cell("second prompt")];
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     app.handle_backtrack_esc_key(&mut tui);
@@ -233,7 +233,7 @@ async fn browsing_footer_adapts_to_width() -> Result<()> {
         assert_eq!(footer.text.lines.len(), 1);
         assert!(footer.text.width() <= usize::from(width));
     }
-    app.transcript_view.history = TranscriptHistoryState::Failed;
+    app.thread_ledger.current_mut().transcript_view.history = TranscriptHistoryState::Failed;
     app.render_owned_transcript(&mut tui, Size::new(/*width*/ 80, /*height*/ 12))?;
     assert!(
         buffer_text(crate::custom_terminal::test_support::last_rendered_buffer(
@@ -241,7 +241,7 @@ async fn browsing_footer_adapts_to_width() -> Result<()> {
         ))
         .contains("Retry history")
     );
-    app.transcript_view.history = TranscriptHistoryState::Complete;
+    app.thread_ledger.current_mut().transcript_view.history = TranscriptHistoryState::Complete;
     app.cancel_transcript_browsing(&mut tui);
     tui.set_owned_screen(/*owned*/ false)?;
     app.handle_backtrack_esc_key(&mut tui);
@@ -284,7 +284,7 @@ async fn browsing_footer_adapts_to_width() -> Result<()> {
 async fn inline_browsing_is_compact_and_escape_restores_the_existing_overlay() -> Result<()> {
     let mut app = crate::app::test_support::make_test_app().await;
     attach_thread(&mut app, ThreadId::new());
-    app.transcript_cells = vec![user_cell("first prompt"), user_cell("second prompt")];
+    app.thread_ledger.current_mut().transcript_cells = vec![user_cell("first prompt"), user_cell("second prompt")];
     let mut server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     app.open_transcript_overlay(&mut tui);
@@ -303,7 +303,7 @@ async fn inline_browsing_is_compact_and_escape_restores_the_existing_overlay() -
             panic!("overlay must remain open")
         };
         assert_eq!(
-            (overlay.is_detailed(), app.backtrack.overlay_preview_active),
+            (overlay.is_detailed(), app.thread_ledger.current_mut().backtrack.overlay_preview_active),
             (expected_details, browsing)
         );
     }
@@ -321,7 +321,7 @@ async fn inline_browsing_is_compact_and_escape_restores_the_existing_overlay() -
 async fn browsing_details_use_the_remapped_chord_without_cancelling_preview() -> Result<()> {
     let mut app = crate::app::test_support::make_test_app().await;
     attach_thread(&mut app, ThreadId::new());
-    app.transcript_cells = vec![
+    app.thread_ledger.current_mut().transcript_cells = vec![
         user_cell("first prompt"),
         user_cell(&"second prompt\n".repeat(80)),
     ];
@@ -357,11 +357,11 @@ async fn browsing_details_use_the_remapped_chord_without_cancelling_preview() ->
             for key in keys {
                 app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(key))
                     .await?;
-                assert!(app.backtrack.overlay_preview_active);
+                assert!(app.thread_ledger.current_mut().backtrack.overlay_preview_active);
             }
             let detailed = match &app.overlay {
                 Some(Overlay::Transcript(overlay)) => overlay.is_detailed(),
-                _ => app.transcript_view.is_detailed(),
+                _ => app.thread_ledger.current_mut().transcript_view.is_detailed(),
             };
             assert_eq!(detailed, expected_details);
         }
@@ -396,31 +396,31 @@ async fn browsing_details_use_the_remapped_chord_without_cancelling_preview() ->
             "configured page-down moved the viewport"
         );
         assert!(text.contains("second prompt"));
-        assert!(app.backtrack.overlay_preview_active);
+        assert!(app.thread_ledger.current_mut().backtrack.overlay_preview_active);
         for code in [KeyCode::Char('h'), KeyCode::Right] {
             if let Some(Overlay::Transcript(overlay)) = &mut app.overlay {
                 overlay.set_history_state(TranscriptHistoryState::LoadingBeginning);
             } else {
-                app.transcript_view.history = TranscriptHistoryState::LoadingBeginning;
+                app.thread_ledger.current_mut().transcript_view.history = TranscriptHistoryState::LoadingBeginning;
             }
             app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(code.into()))
                 .await?;
             let state = match &app.overlay {
                 Some(Overlay::Transcript(overlay)) => overlay.history_state(),
-                _ => app.transcript_view.history,
+                _ => app.thread_ledger.current_mut().transcript_view.history,
             };
             assert_eq!(state, TranscriptHistoryState::LoadingOlder);
         }
         app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Up.into()))
             .await?;
-        assert!(app.backtrack.overlay_preview_active);
+        assert!(app.thread_ledger.current_mut().backtrack.overlay_preview_active);
         app.handle_tui_event(
             &mut tui,
             &mut server,
             TuiEvent::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::CONTROL)),
         )
         .await?;
-        assert!(!app.backtrack.overlay_preview_active);
+        assert!(!app.thread_ledger.current_mut().backtrack.overlay_preview_active);
     }
     server.shutdown().await?;
     Ok(())
@@ -430,19 +430,19 @@ async fn browsing_details_use_the_remapped_chord_without_cancelling_preview() ->
 async fn browsing_requires_fresh_escape_presses_and_ignores_confirmation_repeats() -> Result<()> {
     let (mut app, mut events, _operations) = make_test_app_with_channels().await;
     attach_thread(&mut app, ThreadId::new());
-    app.transcript_cells = vec![user_cell("first prompt"), user_cell("second prompt")];
+    app.thread_ledger.current_mut().transcript_cells = vec![user_cell("first prompt"), user_cell("second prompt")];
     let mut server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
-    app.transcript_view
+    app.thread_ledger.current_mut().transcript_view
         .set_presentation(/*detailed*/ true, HistoryRenderMode::Rich);
-    app.chat_widget.apply_external_edit("draft".to_string());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("draft".to_string());
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into()))
         .await?;
-    assert!(!app.backtrack.overlay_preview_active);
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "draft");
-    app.chat_widget.apply_external_edit(String::new());
-    app.transcript_view
+    assert!(!app.thread_ledger.current_mut().backtrack.overlay_preview_active);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "draft");
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
+    app.thread_ledger.current_mut().transcript_view
         .set_presentation(/*detailed*/ false, HistoryRenderMode::Rich);
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into()))
         .await?;
@@ -456,14 +456,14 @@ async fn browsing_requires_fresh_escape_presses_and_ignores_confirmation_repeats
         )),
     )
     .await?;
-    assert!(!app.backtrack.overlay_preview_active);
+    assert!(!app.thread_ledger.current_mut().backtrack.overlay_preview_active);
     for key in [KeyCode::PageUp, KeyCode::F(8)] {
         app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(key.into()))
             .await?;
-        assert!(!app.backtrack.primed);
+        assert!(!app.thread_ledger.current_mut().backtrack.primed);
         app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into()))
             .await?;
-        assert!(!app.backtrack.overlay_preview_active);
+        assert!(!app.thread_ledger.current_mut().backtrack.overlay_preview_active);
     }
     app.handle_tui_event(
         &mut tui,
@@ -489,13 +489,13 @@ async fn browsing_requires_fresh_escape_presses_and_ignores_confirmation_repeats
             TuiEvent::Key(KeyEvent::new_with_kind(code, KeyModifiers::NONE, kind)),
         )
         .await?;
-        assert!(app.backtrack.overlay_preview_active);
+        assert!(app.thread_ledger.current_mut().backtrack.overlay_preview_active);
     }
     // Enter during history loading has no selected prompt to confirm.
-    app.backtrack.nth_user_message = usize::MAX;
+    app.thread_ledger.current_mut().backtrack.nth_user_message = usize::MAX;
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Enter.into()))
         .await?;
-    assert!(app.backtrack.overlay_preview_active);
+    assert!(app.thread_ledger.current_mut().backtrack.overlay_preview_active);
     assert!(
         !std::iter::from_fn(|| events.try_recv().ok())
             .any(|event| matches!(event, AppEvent::RevertSessionForPromptEdit { .. }))
@@ -508,16 +508,16 @@ async fn browsing_requires_fresh_escape_presses_and_ignores_confirmation_repeats
             "[chat]\ntoggle_voice = '{binding}'"
         ))?)
         .expect("valid voice binding");
-        let thread_id = app.chat_widget.thread_id().unwrap();
-        crate::chatwidget::activate_voice_for_thread(&mut app.chat_widget, thread_id);
+        let thread_id = app.thread_ledger.current_mut().chat_widget.thread_id().unwrap();
+        crate::chatwidget::activate_voice_for_thread(&mut app.thread_ledger.current_mut().chat_widget, thread_id);
         for key in keys {
             app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(key.into()))
                 .await?;
         }
         assert_eq!(
             (
-                app.backtrack.overlay_preview_active,
-                app.chat_widget.realtime_conversation_is_running()
+                app.thread_ledger.current_mut().backtrack.overlay_preview_active,
+                app.thread_ledger.current_mut().chat_widget.realtime_conversation_is_running()
             ),
             (false, false)
         );
@@ -525,7 +525,7 @@ async fn browsing_requires_fresh_escape_presses_and_ignores_confirmation_repeats
             app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into()))
                 .await?;
         }
-        assert!(app.backtrack.overlay_preview_active);
+        assert!(app.thread_ledger.current_mut().backtrack.overlay_preview_active);
     }
     app.keymap = RuntimeKeymap::from_config(&toml::from_str(
         "[global]\nopen_external_editor = [\"f6 f7\"]",
@@ -533,14 +533,14 @@ async fn browsing_requires_fresh_escape_presses_and_ignores_confirmation_repeats
     .expect("valid editor chord");
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::F(6).into()))
         .await?;
-    assert!(!app.backtrack.overlay_preview_active);
+    assert!(!app.thread_ledger.current_mut().backtrack.overlay_preview_active);
     assert!(app.key_chord_matcher.is_pending());
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::F(7).into()))
         .await?;
     assert_eq!(
         (
-            app.backtrack.overlay_preview_active,
-            app.chat_widget.external_editor_state()
+            app.thread_ledger.current_mut().backtrack.overlay_preview_active,
+            app.thread_ledger.current_mut().chat_widget.external_editor_state()
         ),
         (false, ExternalEditorState::Requested)
     );
@@ -553,7 +553,7 @@ async fn browsing_requires_fresh_escape_presses_and_ignores_confirmation_repeats
 async fn browsing_arrows_and_vim_keys_navigate_without_editing_the_draft() -> Result<()> {
     let mut app = crate::app::test_support::make_test_app().await;
     attach_thread(&mut app, ThreadId::new());
-    app.transcript_cells = vec![
+    app.thread_ledger.current_mut().transcript_cells = vec![
         user_cell("first prompt"),
         Arc::new(PlainHistoryCell::new(
             (0..30)
@@ -566,7 +566,7 @@ async fn browsing_arrows_and_vim_keys_navigate_without_editing_the_draft() -> Re
     tui.set_owned_screen(/*owned*/ true)?;
     app.handle_backtrack_esc_key(&mut tui);
     app.handle_backtrack_esc_key(&mut tui);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("untouched draft".to_string());
     let size = Size::new(/*width*/ 80, /*height*/ 16);
     app.render_owned_transcript(&mut tui, size)?;
@@ -592,13 +592,13 @@ async fn browsing_arrows_and_vim_keys_navigate_without_editing_the_draft() -> Re
         (KeyCode::Right, 1),
     ] {
         assert!(app.handle_owned_backtrack_event(&mut tui, &TuiEvent::Key(code.into()))?);
-        assert_eq!(app.backtrack.nth_user_message, selected);
+        assert_eq!(app.thread_ledger.current_mut().backtrack.nth_user_message, selected);
     }
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "untouched draft"
     );
-    assert!(app.backtrack.overlay_preview_active);
+    assert!(app.thread_ledger.current_mut().backtrack.overlay_preview_active);
     tui.set_owned_screen(/*owned*/ false)?;
     Ok(())
 }

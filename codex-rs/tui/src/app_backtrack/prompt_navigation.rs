@@ -9,10 +9,10 @@ use ratatui::text::Line;
 
 impl App {
     pub(crate) fn prompt_navigation_footer(&self, width: u16) -> Option<TranscriptFooter> {
-        if !self.backtrack.overlay_preview_active
+        if !self.thread_ledger.current().backtrack.overlay_preview_active
             || (self.overlay.is_none()
-                && (self.transcript_view.has_active_interaction()
-                    || self.transcript_view.history == TranscriptHistoryState::Failed))
+                && (self.thread_ledger.current().transcript_view.has_active_interaction()
+                    || self.thread_ledger.current().transcript_view.history == TranscriptHistoryState::Failed))
         {
             return None;
         }

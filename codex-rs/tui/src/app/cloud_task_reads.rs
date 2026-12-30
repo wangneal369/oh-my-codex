@@ -289,8 +289,8 @@ impl App {
         let epoch =
             cloud_epoch.unwrap_or_else(|| Arc::downgrade(&self.backend_registry.cloud_task_epoch));
         let Some(store) = self
-            .threads
-            .thread_event_channels
+            .thread_ledger
+            .channels
             .get(&caller.thread_id)
             .filter(|channel| {
                 channel
@@ -299,7 +299,7 @@ impl App {
             })
             .map(|channel| &channel.store)
             .or_else(|| {
-                self.threads
+                self.thread_ledger
                     .parked_stores
                     .get(&caller)
                     .map(|parked| &parked.store)

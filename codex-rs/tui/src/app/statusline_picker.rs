@@ -173,13 +173,13 @@ impl StatuslinePicker {
 
 impl App {
     pub(super) fn open_statusline_picker(&mut self, owner: &AppServerSession) {
-        if !self.chat_widget.custom_statusline_enabled() {
+        if !self.thread_ledger.current_mut().chat_widget.custom_statusline_enabled() {
             return;
         }
         self.statusline_metrics
             .record("codex.statusline.picker_opened", &[]);
         let selected = self
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .configured_statusline_provider()
             .map(ProviderId::from);
         let id = Uuid::new_v4();
@@ -197,13 +197,13 @@ impl App {
         let picker = StatuslinePicker {
             id,
             backend: owner.backend_id(),
-            thread: self.chat_widget.thread_id(),
+            thread: self.thread_ledger.current_mut().chat_widget.thread_id(),
             selected,
             providers: Vec::new(),
             offline: self.reconnect.offline,
             worker,
         };
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .show_selection_view(picker.view(/*initial_selected_idx*/ None));
         self.statusline_picker = Some(picker);
     }
@@ -217,7 +217,7 @@ impl App {
             .statusline_picker
             .as_mut()
             .filter(|picker| picker.id == scan)?;
-        let thread_view = self.thread_views.current();
+        let thread_view = self.thread_ledger.current();
         if thread_view
             .chat_widget
             .selected_index_for_present_view(PICKER)
@@ -237,7 +237,7 @@ impl App {
         updates: Vec<DiscoveryUpdate>,
         owner: &AppServerSession,
     ) {
-        let selected_index = self.chat_widget.selected_index_for_present_view(PICKER);
+        let selected_index = self.thread_ledger.current_mut().chat_widget.selected_index_for_present_view(PICKER);
         let Some(picker) = self.statusline_picker_for(scan, owner) else {
             return;
         };
@@ -267,9 +267,9 @@ impl App {
             .providers
             .sort_unstable_by(|a, b| (&a.title, &a.id).cmp(&(&b.title, &b.id)));
         let view = picker.view(selected_index);
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .set_statusline_discovery_warning(scan, failures.into_details());
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .replace_selection_view_if_present(PICKER, view);
     }
 
@@ -280,7 +280,7 @@ impl App {
         key: crate::key_hint::KeyBinding,
         owner: &AppServerSession,
     ) {
-        if !self.chat_widget.active_view_is(PICKER) {
+        if !self.thread_ledger.current_mut().chat_widget.active_view_is(PICKER) {
             return;
         }
         let offline = self.reconnect.offline;
@@ -304,15 +304,15 @@ impl App {
             .save_status_line_provider(selection, provider_from_picker)
             .await
         {
-            self.chat_widget.report_config_save_error(format!(
+            self.thread_ledger.current_mut().chat_widget.report_config_save_error(format!(
                 "Failed to save status line selection: {}",
                 format_config_error(&error)
             ));
             return;
         }
         self.statusline_picker = None;
-        self.chat_widget.dismiss_provider_view(PICKER);
-        self.chat_widget.suppress_current_view_key_until_release(
+        self.thread_ledger.current_mut().chat_widget.dismiss_provider_view(PICKER);
+        self.thread_ledger.current_mut().chat_widget.suppress_current_view_key_until_release(
             key,
             Instant::now(),
             crate::activation_key_guard::ActivationKeySuppression::ViewTransition,

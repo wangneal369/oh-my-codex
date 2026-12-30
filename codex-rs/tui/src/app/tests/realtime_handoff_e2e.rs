@@ -146,11 +146,11 @@ async fn delegated_core_events_keep_private_output_hidden_and_deliver_final_spee
             "■ Sign in with ChatGPT to use voice chat."
         );
     }
-    assert!(!app.chat_widget.has_active_view());
-    assert!(!app.chat_widget.realtime_conversation_is_running());
+    assert!(!app.thread_ledger.current_mut().chat_widget.has_active_view());
+    assert!(!app.thread_ledger.current_mut().chat_widget.realtime_conversation_is_running());
 
     super::realtime_requests::use_local_voice_account(&mut app.config, &model_server.uri());
-    crate::chatwidget::activate_voice_for_thread(&mut app.chat_widget, thread_id);
+    crate::chatwidget::activate_voice_for_thread(&mut app.thread_ledger.current_mut().chat_widget, thread_id);
     while ops.try_recv().is_ok() {}
     let thread = app_server
         .thread_read(thread_id, /*include_turns*/ false)
@@ -189,7 +189,7 @@ async fn delegated_core_events_keep_private_output_hidden_and_deliver_final_spee
     )
     .await?;
     assert_eq!(app.voice_owner_thread_id(), Some(thread_id));
-    assert_eq!(app.chat_widget.thread_id(), Some(other_id));
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(other_id));
 
     let mut rendered = Vec::new();
     let speech = timeout(Duration::from_secs(15), async {
@@ -242,11 +242,11 @@ async fn delegated_core_events_keep_private_output_hidden_and_deliver_final_spee
             "channel": "speakable"
         })
     );
-    assert_eq!(app.chat_widget.thread_id(), Some(other_id));
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(other_id));
     assert_eq!(app.voice_owner_thread_id(), Some(thread_id));
     app.select_agent_thread(&mut tui, &mut app_server, thread_id)
         .await?;
-    assert!(app.chat_widget.realtime_conversation_is_running());
+    assert!(app.thread_ledger.current_mut().chat_widget.realtime_conversation_is_running());
     let rendered = rendered.join("\n");
     assert!(!rendered.contains("PRIVATE REASONING"), "{rendered}");
     assert!(!rendered.contains("PRIVATE COMMENTARY"), "{rendered}");
@@ -254,7 +254,7 @@ async fn delegated_core_events_keep_private_output_hidden_and_deliver_final_spee
         /*x*/ 0, /*y*/ 0, /*width*/ 80, /*height*/ 24,
     );
     let mut buffer = Buffer::empty(area);
-    app.chat_widget.render(area, &mut buffer);
+    app.thread_ledger.current_mut().chat_widget.render(area, &mut buffer);
     let visible = buffer
         .content()
         .iter()
@@ -268,7 +268,7 @@ async fn delegated_core_events_keep_private_output_hidden_and_deliver_final_spee
     );
 
     // Replaying a still-live answer must not duplicate the caption that arrives later.
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::ThreadRealtimeTranscriptDone(
             codex_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
                 thread_id: thread_id.to_string(),
@@ -282,7 +282,7 @@ async fn delegated_core_events_keep_private_output_hidden_and_deliver_final_spee
         app.handle_event(&mut tui, &mut app_server, event).await?;
     }
     assert_eq!(
-        app.transcript_cells
+        app.thread_ledger.current_mut().transcript_cells
             .iter()
             .flat_map(|cell| cell.display_lines(/*width*/ 100))
             .filter(|line| line
@@ -293,9 +293,9 @@ async fn delegated_core_events_keep_private_output_hidden_and_deliver_final_spee
     );
 
     // A typed request on the same live thread must follow the normal visible path.
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .restore_user_message_to_composer(UserMessage::from("typed follow-up"));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(crossterm::event::KeyEvent::new(
             crossterm::event::KeyCode::Enter,
             crossterm::event::KeyModifiers::NONE,

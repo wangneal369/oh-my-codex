@@ -28,7 +28,7 @@ fn gateway(auth: GatewayAuth) -> ModelProviderSummary {
 #[tokio::test]
 async fn clearing_configured_url_keeps_the_form_open_until_corrected() {
     let mut app = make_test_app().await;
-    app.chat_widget.toggle_vim_mode_and_notify();
+    app.thread_ledger.current_mut().chat_widget.toggle_vim_mode_and_notify();
     let mut provider = gateway(GatewayAuth::EnvironmentVariable {
         env_key: "TEAM_KEY".into(),
     });
@@ -55,7 +55,7 @@ async fn clearing_configured_url_keeps_the_form_open_until_corrected() {
     let mut buf = Buffer::empty(area);
     form.render(area, &mut buf);
     assert_eq!(buf[form.cursor_pos(area).unwrap()].symbol(), "h");
-    let chat = &mut app.chat_widget;
+    let chat = &mut app.thread_ledger.current_mut().chat_widget;
     chat.show_bottom_pane_view(form);
     for key in [KeyCode::Tab, KeyCode::Tab, KeyCode::Enter] {
         chat.handle_key_event(key.into());
@@ -86,9 +86,9 @@ async fn clearing_configured_url_keeps_the_form_open_until_corrected() {
     );
     let error = "Server validation failed.";
     let retry = view(&app, draft, Some(error.into()), |_, _| {});
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .replace_bottom_pane_view_if_present(VIEW_ID, retry);
-    let rendered = render_bottom_popup(&app.chat_widget, /*width*/ 72);
+    let rendered = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 72);
     assert!(rendered.contains("https://new.example"));
     assert!(rendered.contains(error));
 }
@@ -121,7 +121,7 @@ async fn entering_a_key_for_a_legacy_gateway_prompts_for_its_address() {
             panic!("submitted a gateway key without an endpoint");
         },
     );
-    let chat = &mut app.chat_widget;
+    let chat = &mut app.thread_ledger.current_mut().chat_widget;
     chat.show_bottom_pane_view(form);
     chat.handle_key_event(KeyCode::Tab.into());
     chat.handle_key_event(KeyCode::Tab.into());

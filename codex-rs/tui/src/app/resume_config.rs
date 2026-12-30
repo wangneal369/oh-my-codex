@@ -30,7 +30,7 @@ impl App {
     // Keep the original chat responsive to approvals. Retry by ID through its editable
     // slash command queue so a rename cannot redirect the switch while the turn finishes.
     fn queue_interactive_resume(&mut self, thread_id: ThreadId) {
-        self.chat_widget.queue_user_message_with_options(
+        self.thread_ledger.current_mut().chat_widget.queue_user_message_with_options(
             format!("/resume {thread_id}").into(),
             crate::bottom_pane::QueuedInputAction::ParseSlash,
             Vec::new(),
@@ -367,7 +367,7 @@ impl App {
                 })? {
                     StartupHooksReviewOutcome::Continue => {}
                     StartupHooksReviewOutcome::OpenHooksBrowser(hooks) => {
-                        self.chat_widget.open_hooks_browser(hooks);
+                        self.thread_ledger.current_mut().chat_widget.open_hooks_browser(hooks);
                         return Err(AppRunControl::Continue);
                     }
                 }

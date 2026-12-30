@@ -39,7 +39,7 @@ impl App {
         event: &TuiEvent,
         pointer_action: Option<ChooserAction>,
     ) -> bool {
-        let new_chat = self.chat_widget.side_chat_creation_state();
+        let new_chat = self.thread_ledger.current_mut().chat_widget.side_chat_creation_state();
         let chooser_area = self.chooser_area(tui);
         let selection_visible = self.sidebar().is_some_and(|pane| {
             chooser_area.is_none_or(|area| {
@@ -305,7 +305,7 @@ impl App {
                     .any(|(id, _)| id == agent)
                     && let Err(error) = Box::pin(self.open_sidebar_agent(tui, server, *agent)).await
                 {
-                    self.chat_widget.add_error_message(error.to_string());
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(error.to_string());
                 }
                 self.guard_chooser_key(activation);
                 return true;
@@ -371,7 +371,7 @@ impl App {
                 pane.recent_tab(/*excluding*/ None)
         {
             if let Err(err) = self.activate_sidebar_tab(tui, server, tab).await {
-                self.chat_widget.add_error_message(err.to_string());
+                self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
             }
         } else {
             let target = match action {
@@ -390,10 +390,10 @@ impl App {
                         child: id,
                     };
                     if let Err(err) = Box::pin(self.open_saved_chat(tui, server, target)).await {
-                        self.chat_widget.add_error_message(err.to_string());
+                        self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
                     }
                 }
-            } else if open && let Some(parent_thread_id) = self.chat_widget.thread_id() {
+            } else if open && let Some(parent_thread_id) = self.thread_ledger.current_mut().chat_widget.thread_id() {
                 self.app_event_tx.send(AppEvent::StartSide {
                     parent_thread_id,
                     user_message: None,
@@ -401,7 +401,7 @@ impl App {
                 });
             } else {
                 if open {
-                    self.chat_widget
+                    self.thread_ledger.current_mut().chat_widget
                         .dispatch_command(crate::slash_command::SlashCommand::Side);
                 }
                 self.sidebar_mut().hide();
@@ -414,7 +414,7 @@ impl App {
 
     fn guard_chooser_key(&mut self, activation: Option<KeyBinding>) {
         if let Some(activation) = activation {
-            self.chat_widget.suppress_current_view_key_until_release(
+            self.thread_ledger.current_mut().chat_widget.suppress_current_view_key_until_release(
                 activation,
                 Instant::now(),
                 ActivationKeySuppression::ViewTransition,

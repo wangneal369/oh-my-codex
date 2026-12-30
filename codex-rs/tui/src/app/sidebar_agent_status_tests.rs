@@ -195,7 +195,7 @@ async fn discovery_updates_provisional_status_without_overwriting_newer_outcomes
     let (mut app, mut events, _ops) = Box::pin(make_test_app_with_channels()).await;
     enable_side_retention(&mut app)?;
     app.local_settings.tui.animations = false;
-    let config = app.chat_widget.config_ref().clone();
+    let config = app.thread_ledger.current_mut().chat_widget.config_ref().clone();
     let mut server = Box::pin(crate::start_embedded_app_server_for_picker(&config)).await?;
     let root = ThreadId::new();
     let child = ThreadId::from_string(
@@ -451,7 +451,7 @@ async fn opens_agent_transcript_beside_parent_and_returns_to_chooser() -> color_
     let (mut app, mut rx, _ops) = Box::pin(make_test_app_with_channels()).await;
     enable_side_retention(&mut app)?;
     app.local_settings.tui.animations = false;
-    let config = app.chat_widget.config_ref().clone();
+    let config = app.thread_ledger.current_mut().chat_widget.config_ref().clone();
     let root = ThreadId::from_string(
         &app_test_support::create_fake_paginated_rollout(
             config.codex_home.as_path(),
@@ -668,7 +668,7 @@ async fn opens_agent_transcript_beside_parent_and_returns_to_chooser() -> color_
     assert!(pane.agents.pending_link.is_none());
 
     // Use the same activity cell as replay and click the link in the parent transcript.
-    app.transcript_view.agent_links = Some(backend);
+    app.thread_ledger.current_mut().transcript_view.agent_links = Some(backend);
     app.insert_history_cell(&mut tui, Box::new(cell));
     let screen = side_frame(&mut app, &mut tui, Size::new(140, 20))?;
     let (row, column) = screen
@@ -747,25 +747,25 @@ async fn opens_agent_transcript_beside_parent_and_returns_to_chooser() -> color_
         .1
         .trim();
     insta::assert_snapshot!(footer, @"↑/↓ read · f3 find · ⌃x [ select");
-    assert!(app.transcript_view.is_following());
+    assert!(app.thread_ledger.current_mut().transcript_view.is_following());
     // The docked pager owns F11 and leaves the main chat's chord prefix alone.
     let prefix = KeyCode::F(10).into();
     assert_eq!(app.route_key_chord_event(&mut tui, prefix), Some(prefix));
     Box::pin(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Up.into())))
         .await?;
-    assert!(!app.transcript_view.is_following());
+    assert!(!app.thread_ledger.current_mut().transcript_view.is_following());
     Box::pin(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::F(11).into())))
         .await?;
-    assert!(app.transcript_view.is_following());
+    assert!(app.thread_ledger.current_mut().transcript_view.is_following());
     side_frame(&mut app, &mut tui, Size::new(/*width*/ 180, /*height*/ 20))?;
 
     app.keymap.pager.jump_top = vec![crate::key_hint::plain(KeyCode::F(6))];
     Box::pin(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::F(6).into())))
         .await?;
-    assert!(!app.transcript_view.is_following());
+    assert!(!app.thread_ledger.current_mut().transcript_view.is_following());
     Box::pin(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::End.into())))
         .await?;
-    assert!(app.transcript_view.is_following());
+    assert!(app.thread_ledger.current_mut().transcript_view.is_following());
 
     tui.screen_size_for_event(&TuiEvent::Resize(Size::new(180, 20)))?;
     app.begin_pane_resize(&mut tui)?;
@@ -886,8 +886,8 @@ async fn opens_agent_transcript_beside_parent_and_returns_to_chooser() -> color_
         row,
         modifiers: KeyModifiers::CONTROL,
     };
-    app.transcript_view.begin_search();
-    app.transcript_view.paste_search("reviewer");
+    app.thread_ledger.current_mut().transcript_view.begin_search();
+    app.thread_ledger.current_mut().transcript_view.paste_search("reviewer");
     let reader = &mut app.view_for_thread_mut(child).unwrap().transcript_view;
     reader.begin_search();
     reader.paste_search("Review result");
@@ -927,7 +927,7 @@ async fn opens_agent_transcript_beside_parent_and_returns_to_chooser() -> color_
 
     assert_eq!(app.current_displayed_thread_id(), Some(root));
     assert_eq!(app.docked_agent(), Some((root, child)));
-    assert!(app.transcript_view.is_search_editing());
+    assert!(app.thread_ledger.current_mut().transcript_view.is_search_editing());
     assert!(app.view_for_thread(nested).is_none());
     let reader = &mut app.view_for_thread_mut(child).unwrap().transcript_view;
     assert!(reader.is_search_editing());
@@ -948,8 +948,8 @@ async fn opens_agent_transcript_beside_parent_and_returns_to_chooser() -> color_
         .await?;
     assert!(app.sidebar_is_hidden());
     drain_app_events(&mut app, &mut tui, &mut server, &mut rx).await?;
-    assert!(app.transcript_view.is_search_editing());
-    app.transcript_view.cancel_search();
+    assert!(app.thread_ledger.current_mut().transcript_view.is_search_editing());
+    app.thread_ledger.current_mut().transcript_view.cancel_search();
     app.restore_sidebar(&mut tui, &mut server).await?;
     assert_eq!(app.displayed_docked_agent(), Some((root, child)));
     drain_app_events(&mut app, &mut tui, &mut server, &mut rx).await?;
@@ -994,10 +994,10 @@ async fn opens_agent_transcript_beside_parent_and_returns_to_chooser() -> color_
         .lock()
         .await
         .set_session(started.session, started.turns);
-    app.threads.thread_event_channels.insert(side, channel);
+    app.thread_ledger.channels.insert(side, channel);
     let mut state = crate::app::side::SideThreadState::new(root);
     state.storage = crate::app_server_session::SideChatStorage::Attached;
-    app.threads.side_threads.insert(side, state);
+    app.thread_ledger.side_threads.insert(side, state);
     app.activate_sidebar_tab(&mut tui, &mut server, SidebarTab::Chat(side))
         .await?;
     while let Ok(event) = rx.try_recv() {
@@ -1007,7 +1007,7 @@ async fn opens_agent_transcript_beside_parent_and_returns_to_chooser() -> color_
     app.close_sidebar_tab(&mut tui, &mut server, SidebarTab::Chat(side))
         .await?;
     assert_eq!(app.current_displayed_thread_id(), Some(child));
-    assert!(app.threads.side_threads[&side].close_request.is_some());
+    assert!(app.thread_ledger.side_threads[&side].close_request.is_some());
     while let Ok(event) = rx.try_recv() {
         Box::pin(app.handle_event(&mut tui, &mut server, event)).await?;
     }

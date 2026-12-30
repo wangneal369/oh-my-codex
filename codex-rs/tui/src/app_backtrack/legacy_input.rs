@@ -27,13 +27,13 @@ impl App {
         if !matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat) {
             return Ok(false);
         }
-        if self.backtrack.overlay_preview_active {
+        if self.thread_ledger.current_mut().backtrack.overlay_preview_active {
             if self.handle_backtrack_preview_key(tui, *key) {
                 return Ok(true);
             }
-            let thread_view = self.thread_views.current_mut();
+            let thread_view = self.thread_ledger.current_mut();
             if self.keymap.pager.find.is_pressed(*key) {
-                self.transcript_view.begin_search();
+                self.thread_ledger.current_mut().transcript_view.begin_search();
             } else if self.keymap.pager.close.is_pressed(*key)
                 || self.keymap.pager.close_transcript.is_pressed(*key)
             {
@@ -48,11 +48,11 @@ impl App {
             tui.frame_requester().schedule_frame();
             return Ok(true);
         }
-        if !self.transcript_view.is_detailed() {
+        if !self.thread_ledger.current_mut().transcript_view.is_detailed() {
             return Ok(false);
         }
         if self.keymap.pager.close_transcript.is_pressed(*key) {
-            if !self.transcript_view.has_active_interaction() {
+            if !self.thread_ledger.current_mut().transcript_view.has_active_interaction() {
                 self.close_transcript_overlay(tui);
             }
             return Ok(true);
@@ -76,7 +76,7 @@ impl App {
         if let TuiEvent::Key(key) = &event
             && matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat)
             && (key.code == KeyCode::Esc
-                || (self.backtrack.overlay_preview_active
+                || (self.thread_ledger.current_mut().backtrack.overlay_preview_active
                     && matches!(key.code, KeyCode::Left | KeyCode::Right)))
             && let Some(Overlay::Transcript(overlay)) = self.overlay.as_mut()
         {
@@ -86,9 +86,9 @@ impl App {
         let explicit_input = matches!(event, TuiEvent::Key(_))
             || matches!(&event, TuiEvent::Mouse(mouse) if mouse.kind != crossterm::event::MouseEventKind::Moved);
         let interaction_active = matches!(&self.overlay, Some(Overlay::Transcript(overlay)) if overlay.has_active_interaction());
-        if interaction_active || (self.is_offline() && !self.backtrack.overlay_preview_active) {
+        if interaction_active || (self.is_offline() && !self.thread_ledger.current_mut().backtrack.overlay_preview_active) {
             self.overlay_forward_event(tui, event)?;
-        } else if self.backtrack.overlay_preview_active {
+        } else if self.thread_ledger.current_mut().backtrack.overlay_preview_active {
             self.handle_backtrack_preview_event(tui, event)?;
         } else {
             match event {
@@ -97,7 +97,7 @@ impl App {
                     kind: KeyEventKind::Press,
                     ..
                 }) => {
-                    if self.chat_widget.is_read_only_view() {
+                    if self.thread_ledger.current_mut().chat_widget.is_read_only_view() {
                         self.close_transcript_overlay(tui);
                     } else {
                         self.begin_overlay_backtrack_preview(tui);
@@ -152,12 +152,12 @@ impl App {
         app_server: &mut AppServerSession,
         request: Option<TranscriptHistoryState>,
     ) {
-        if self.chat_widget.dot_room.is_some() && request.is_some() {
+        if self.thread_ledger.current_mut().chat_widget.dot_room.is_some() && request.is_some() {
             self.request_older_dot_messages();
             return;
         }
         if let Some(state) = request
-            && let Some(thread_id) = self.chat_widget.thread_id()
+            && let Some(thread_id) = self.thread_ledger.current_mut().chat_widget.thread_id()
             && app_server.has_older_history(thread_id)
             // A reopened reader can inherit an in-flight request from the previous one.
             && (self.request_older_history_page(app_server, thread_id)
@@ -211,7 +211,7 @@ impl App {
             return false;
         }
         match (key.code, key.kind) {
-            (KeyCode::Enter, KeyEventKind::Press) if self.backtrack.base_id.is_some() => {
+            (KeyCode::Enter, KeyEventKind::Press) if self.thread_ledger.current_mut().backtrack.base_id.is_some() => {
                 if !self.is_offline() {
                     self.overlay_confirm_backtrack(tui);
                 }
@@ -222,11 +222,11 @@ impl App {
             (
                 code @ (KeyCode::Left | KeyCode::Right | KeyCode::Char('h' | 'l')),
                 KeyEventKind::Press | KeyEventKind::Repeat,
-            ) if self.backtrack.base_id.is_some() => {
+            ) if self.thread_ledger.current_mut().backtrack.base_id.is_some() => {
                 if let Some(Overlay::Transcript(overlay)) = &mut self.overlay {
                     overlay.cancel_pending_jump();
                 } else {
-                    self.transcript_view.cancel_beginning();
+                    self.thread_ledger.current_mut().transcript_view.cancel_beginning();
                 }
                 if matches!(code, KeyCode::Left | KeyCode::Char('h')) {
                     self.step_backtrack_and_highlight(tui);
@@ -246,7 +246,7 @@ impl App {
                 if let Some(Overlay::Transcript(overlay)) = &mut self.overlay {
                     overlay.scroll(rows);
                 } else {
-                    self.scroll_transcript(rows);
+                    self.thread_ledger.current_mut().scroll_transcript(rows);
                 }
                 tui.frame_requester().schedule_frame();
             }

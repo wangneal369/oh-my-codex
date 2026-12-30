@@ -1,5 +1,6 @@
 //! Regression coverage for overlapping starts, replacement attempts, and thread-scoped results.
 use super::*;
+use crate::app::event_dispatch::PendingMcpLoginStart;
 use codex_app_server_protocol::McpServerOauthLoginCompletedNotification;
 use codex_app_server_protocol::McpServerOauthLoginResponse;
 use pretty_assertions::assert_eq;
@@ -8,12 +9,12 @@ use pretty_assertions::assert_eq;
 async fn overlapping_mcp_login_preserves_first_start() {
     let (mut app, mut events, _op_rx) = make_test_app_with_channels().await;
     while events.try_recv().is_ok() {}
-    let mut server = crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref())
+    let mut server = crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref())
         .await
         .unwrap();
     let mut tui = crate::tui::test_support::make_test_tui().unwrap();
     let thread_id = ThreadId::new();
-    app.pending_mcp_login_start = Some(PendingMcpLoginStart {
+    app.dispatcher.mcp_login_start = Some(PendingMcpLoginStart {
         request_id: "first".into(),
         name: "enterprise".into(),
         environment_id: None,
@@ -32,7 +33,7 @@ async fn overlapping_mcp_login_preserves_first_start() {
     .await
     .unwrap();
     assert_eq!(
-        app.pending_mcp_login_start.as_ref().unwrap().request_id,
+        app.dispatcher.mcp_login_start.as_ref().unwrap().request_id,
         "first"
     );
     assert_snapshot!("overlapping_mcp_login", next_history_message(&mut events));
@@ -46,7 +47,7 @@ async fn overlapping_mcp_login_preserves_first_start() {
     )
     .await
     .unwrap();
-    let snapshot = app.threads.thread_event_channels[&thread_id]
+    let snapshot = app.thread_ledger.channels[&thread_id]
         .store
         .lock()
         .await
@@ -55,7 +56,7 @@ async fn overlapping_mcp_login_preserves_first_start() {
         app.handle_thread_event_replay(event);
     }
     assert!(next_history_message(&mut events).contains("first start failed"));
-    assert!(app.pending_mcp_login_start.is_none());
+    assert!(app.dispatcher.mcp_login_start.is_none());
     server.shutdown().await.unwrap();
 }
 
@@ -63,7 +64,7 @@ async fn overlapping_mcp_login_preserves_first_start() {
 async fn mcp_login_retry_suppresses_old_completion_and_late_browser_open() {
     let (mut app, mut events, _op_rx) = make_test_app_with_channels().await;
     while events.try_recv().is_ok() {}
-    let mut server = crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref())
+    let mut server = crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref())
         .await
         .unwrap();
     let mut tui = crate::tui::test_support::make_test_tui().unwrap();
@@ -82,7 +83,7 @@ async fn mcp_login_retry_suppresses_old_completion_and_late_browser_open() {
         ),
         ("other-login".into(), ("other".into(), None)),
     ]);
-    app.pending_mcp_login_start = Some(PendingMcpLoginStart {
+    app.dispatcher.mcp_login_start = Some(PendingMcpLoginStart {
         request_id: "retry".into(),
         name: "enterprise".into(),
         environment_id: Some("env-a".into()),
@@ -121,7 +122,7 @@ async fn mcp_login_retry_suppresses_old_completion_and_late_browser_open() {
     )
     .await
     .unwrap();
-    let snapshot = app.threads.thread_event_channels[&thread_id]
+    let snapshot = app.thread_ledger.channels[&thread_id]
         .store
         .lock()
         .await
@@ -152,7 +153,7 @@ async fn mcp_login_retry_suppresses_old_completion_and_late_browser_open() {
     )
     .await;
     assert_eq!(
-        app.threads.thread_event_channels[&thread_id]
+        app.thread_ledger.channels[&thread_id]
             .store
             .lock()
             .await
@@ -180,7 +181,7 @@ async fn mcp_login_retry_suppresses_old_completion_and_late_browser_open() {
             )),
         )
         .await;
-        let snapshot = app.threads.thread_event_channels[&thread_id]
+        let snapshot = app.thread_ledger.channels[&thread_id]
             .store
             .lock()
             .await
@@ -200,7 +201,7 @@ async fn mcp_login_results_survive_thread_switch_and_session_refresh() {
     for success in [true, false] {
         let (mut app, mut events, _op_rx) = make_test_app_with_channels().await;
         while events.try_recv().is_ok() {}
-        let server = crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref())
+        let server = crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref())
             .await
             .unwrap();
         let origin = ThreadId::new();
@@ -225,7 +226,7 @@ async fn mcp_login_results_survive_thread_switch_and_session_refresh() {
         .await;
         assert!(events.try_recv().is_err());
         let snapshot = {
-            let mut store = app.threads.thread_event_channels[&origin]
+            let mut store = app.thread_ledger.channels[&origin]
                 .store
                 .lock()
                 .await;
@@ -249,7 +250,7 @@ async fn mcp_login_results_survive_thread_switch_and_session_refresh() {
 async fn rejected_mcp_login_retry_preserves_previous_result() {
     let (mut app, mut events, _op_rx) = make_test_app_with_channels().await;
     while events.try_recv().is_ok() {}
-    let mut server = crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref())
+    let mut server = crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref())
         .await
         .unwrap();
     let mut tui = crate::tui::test_support::make_test_tui().unwrap();
@@ -258,7 +259,7 @@ async fn rejected_mcp_login_retry_preserves_previous_result() {
     app.bind_thread_view(Some(thread_id));
     app.active_mcp_login_ids
         .insert("old".into(), ("enterprise".into(), None));
-    app.pending_mcp_login_start = Some(PendingMcpLoginStart {
+    app.dispatcher.mcp_login_start = Some(PendingMcpLoginStart {
         request_id: "typo".into(),
         name: "typo".into(),
         environment_id: None,
@@ -282,7 +283,7 @@ async fn rejected_mcp_login_retry_preserves_previous_result() {
     .await;
     // The other server's result is already retained while this start is still pending.
     assert_eq!(
-        app.threads.thread_event_channels[&thread_id]
+        app.thread_ledger.channels[&thread_id]
             .store
             .lock()
             .await
@@ -301,7 +302,7 @@ async fn rejected_mcp_login_retry_preserves_previous_result() {
     )
     .await
     .unwrap();
-    let snapshot = app.threads.thread_event_channels[&thread_id]
+    let snapshot = app.thread_ledger.channels[&thread_id]
         .store
         .lock()
         .await
@@ -361,7 +362,7 @@ async fn resolved_sign_in_ignores_stale_back_and_late_reply() -> Result<()> {
         app.enqueue_thread_request(thread_id, request).await?;
     }
     boxed_future!(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Draw)).await?;
-    assert!(render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Reconnect GitHub."));
+    assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Reconnect GitHub."));
 
     let resolved = ServerNotification::ServerRequestResolved(
         codex_app_server_protocol::ServerRequestResolvedNotification {
@@ -374,12 +375,12 @@ async fn resolved_sign_in_ignores_stale_back_and_late_reply() -> Result<()> {
         codex_app_server_client::AppServerEvent::ServerNotification(Box::new(resolved)),
     )
     .await;
-    let remaining = render_bottom_popup(&app.chat_widget, /*width*/ 80);
+    let remaining = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80);
     assert!(remaining.contains("Reconnect Calendar."));
     let back = TuiEvent::Key(KeyCode::Esc.into());
     boxed_future!(app.handle_tui_event(&mut tui, &mut server, back)).await?;
     assert_eq!(
-        render_bottom_popup(&app.chat_widget, /*width*/ 80),
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80),
         remaining
     );
 

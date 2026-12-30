@@ -25,10 +25,10 @@ pub(super) async fn continue_with_rewrite(
 ) {
     if !supports_server(app_server)
         || app.active_thread_id() != Some(thread_id)
-        || app.root_thread_id() != Some(thread_id)
-        || app.chat_widget.last_turn_id() != Some(turn_id.as_str())
-        || app.chat_widget.is_user_turn_pending_or_running()
-        || app.chat_widget.has_queued_follow_up_messages()
+        || app.thread_ledger.current_mut().root_thread_id() != Some(thread_id)
+        || app.thread_ledger.current_mut().chat_widget.last_turn_id() != Some(turn_id.as_str())
+        || app.thread_ledger.current_mut().chat_widget.is_user_turn_pending_or_running()
+        || app.thread_ledger.current_mut().chat_widget.has_queued_follow_up_messages()
     {
         return;
     }
@@ -51,16 +51,16 @@ pub(super) async fn continue_with_rewrite(
                 && (source_turns.data.len() > 1 || source_turns.next_cursor.is_none()),
             "the blocked turn is no longer the latest turn"
         );
-        let mut config = app.chat_widget.config_ref().clone();
-        config.model = Some(app.chat_widget.current_model().to_string());
-        config.model_reasoning_effort = app.chat_widget.current_reasoning_effort();
-        config.daybreak_enabled = app.chat_widget.daybreak_enabled;
+        let mut config = app.thread_ledger.current_mut().chat_widget.config_ref().clone();
+        config.model = Some(app.thread_ledger.current_mut().chat_widget.current_model().to_string());
+        config.model_reasoning_effort = app.thread_ledger.current_mut().chat_widget.current_reasoning_effort();
+        config.daybreak_enabled = app.thread_ledger.current_mut().chat_widget.daybreak_enabled;
         let selected_profile = app.selected_server_profile(thread_id);
         let started = app_server
             .fork_thread_at(
                 &app.local_settings,
                 config.clone(),
-                app.chat_widget.fork_parent_permissions().as_ref(),
+                app.thread_ledger.current_mut().chat_widget.fork_parent_permissions().as_ref(),
                 thread_id,
                 /*last_turn_id*/ None,
                 /*before_turn_id*/ Some(turn_id.clone()),
@@ -87,8 +87,8 @@ pub(super) async fn continue_with_rewrite(
             "the fork boundary could not be verified"
         );
         app.config = config;
-        if let Some(input) = app.chat_widget.capture_thread_input_state() {
-            app.threads
+        if let Some(input) = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state() {
+            app.thread_ledger
                 .input_states
                 .insert(app.thread_view_key(thread_id), input);
         }
@@ -108,8 +108,8 @@ pub(super) async fn continue_with_rewrite(
     }
     .await;
     match result {
-        Ok(fork_id) if app.chat_widget.daybreak_refresh_pending => {
-            app.chat_widget.pending_safety_rewrite = Some((fork_id, prompt));
+        Ok(fork_id) if app.thread_ledger.current_mut().chat_widget.daybreak_refresh_pending => {
+            app.thread_ledger.current_mut().chat_widget.pending_safety_rewrite = Some((fork_id, prompt));
         }
         Ok(fork_id) => submit_rewrite(app, app_server, fork_id, prompt).await,
         Err(error) => finish_rewrite(app, attached_fork, prompt, Err(error)),
@@ -125,7 +125,7 @@ pub(super) async fn submit_rewrite(
     let result = async {
         ensure!(!app.thread_unavailable(fork_id), "the fork is unavailable");
         let turn = app
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .prepare_safety_recourse_rewrite(&prompt)
             .ok_or_eyre("the follow-up could not be submitted")?;
         app.submit_thread_op(app_server, fork_id, turn).await
@@ -141,19 +141,19 @@ fn finish_rewrite(
     result: Result<()>,
 ) {
     match result {
-        Ok(()) if app.chat_widget.is_user_turn_pending_or_running() => return,
+        Ok(()) if app.thread_ledger.current_mut().chat_widget.is_user_turn_pending_or_running() => return,
         Ok(()) => {} // Submission was rejected and already showed its error.
         Err(error) if app.recover_transport_error(&error) && attached_fork.is_some() => return,
         Err(_) => {
             let text = history_cell::sanitize_user_text((&prompt).into());
             let message = format!("Couldn’t start a new chat for this rewrite. {text}");
-            if !app.chat_widget.handle_turn_start_rejection(message.clone()) {
-                app.chat_widget.add_error_message(message);
+            if !app.thread_ledger.current_mut().chat_widget.handle_turn_start_rejection(message.clone()) {
+                app.thread_ledger.current_mut().chat_widget.add_error_message(message);
             }
         }
     }
     if attached_fork.is_some_and(|fork_id| app.active_thread_id() == Some(fork_id)) {
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .restore_user_message_to_composer(prompt.into());
     }
 }

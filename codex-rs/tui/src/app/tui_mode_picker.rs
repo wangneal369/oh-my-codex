@@ -18,14 +18,14 @@ impl App {
         match result {
             Ok(()) => {
                 self.local_settings.tui.fullscreen_transcript = enabled;
-                self.chat_widget.local_settings.tui.fullscreen_transcript = enabled;
+                self.thread_ledger.current_mut().chat_widget.local_settings.tui.fullscreen_transcript = enabled;
                 let mode = if enabled { "Fullscreen" } else { "Scrollback" };
-                self.chat_widget.add_info_message(
+                self.thread_ledger.current_mut().chat_widget.add_info_message(
                     format!("Saved TUI mode: {mode}. Restart Codex to apply; launch overrides still apply."),
                     /*hint*/ None,
                 );
             }
-            Err(error) => self.chat_widget.add_error_message(format!(
+            Err(error) => self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                 "Failed to save TUI mode: {}",
                 format_config_error(&error),
             )),

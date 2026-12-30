@@ -16,16 +16,16 @@ async fn backend_banner_fallback_applies_before_initial_and_queued_startup_promp
         Some(UserMessage::from("initial prompt")),
     );
     app.replace_chat_widget(ChatWidget::new_with_app_event(init));
-    set_chatgpt_auth(&mut app.chat_widget);
-    set_fast_mode_test_catalog_for_models(&mut app.chat_widget, "gpt-5.5", "gpt-5.6-terra");
-    app.model_catalog = app.chat_widget.model_catalog();
-    app.pending_startup_thread_start = true;
-    app.chat_widget.set_model("gpt-5.5");
-    app.chat_widget
+    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
+    set_fast_mode_test_catalog_for_models(&mut app.thread_ledger.current_mut().chat_widget, "gpt-5.5", "gpt-5.6-terra");
+    app.model_catalog = app.thread_ledger.current_mut().chat_widget.model_catalog();
+    app.dispatcher.startup_thread_start = true;
+    app.thread_ledger.current_mut().chat_widget.set_model("gpt-5.5");
+    app.thread_ledger.current_mut().chat_widget
         .set_queue_submissions_until_session_configured(/*queue*/ true);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("queued follow-up".into());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     let (mut server, requests, proxy) = session_lifecycle_requests::start_recording_app_server(
         &config, /*blocked_thread_list*/ None, /*failed_thread_name*/ None,
@@ -48,7 +48,7 @@ async fn backend_banner_fallback_applies_before_initial_and_queued_startup_promp
     .await?;
     assert!(requests.lock().unwrap().is_empty());
     assert!(
-        !render_bottom_popup(&app.chat_widget, /*width*/ 72)
+        !render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 72)
             .contains("Selected model usage exhausted")
     );
     let started = server.start_thread(&config).await?;
@@ -78,7 +78,7 @@ async fn backend_banner_fallback_applies_before_initial_and_queued_startup_promp
         )]
     );
     assert_eq!(
-        app.chat_widget.queued_user_message_texts(),
+        app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(),
         vec!["queued follow-up"]
     );
     assert_eq!(

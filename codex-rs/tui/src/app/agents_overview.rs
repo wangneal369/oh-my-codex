@@ -329,7 +329,7 @@ impl Drop for AgentsOverviewState {
 
 impl App {
     pub(super) fn agents_overview_present(&self) -> bool {
-        self.chat_widget
+        self.thread_ledger.current().chat_widget
             .selected_index_for_present_view(AGENTS_OVERVIEW_VIEW_ID)
             .is_some()
     }
@@ -340,7 +340,7 @@ impl App {
         if workspace.is_open() {
             return workspace.selected_index();
         }
-        self.chat_widget
+        self.thread_ledger.current().chat_widget
             .selected_index_for_present_view(AGENTS_OVERVIEW_VIEW_ID)
     }
 
@@ -352,12 +352,12 @@ impl App {
     pub(super) fn archive_blocks_chat(&self) -> bool {
         let blocked = |id| self.threads.overview.blocks_open(&id);
         self.current_displayed_thread_id()
-            .is_some_and(|id| blocked(id) || self.root_thread_id().is_some_and(blocked))
+            .is_some_and(|id| blocked(id) || self.thread_ledger.current().root_thread_id().is_some_and(blocked))
     }
 
     pub(super) fn agents_overview_has_focus(&self) -> bool {
         self.workspace_center_owns_input()
-            || self.chat_widget.active_view_is(AGENTS_OVERVIEW_VIEW_ID)
+            || self.thread_ledger.current().chat_widget.active_view_is(AGENTS_OVERVIEW_VIEW_ID)
     }
 
     pub(super) fn open_agents_overview_from_key(
@@ -370,7 +370,7 @@ impl App {
         if key != crate::key_hint::plain(crossterm::event::KeyCode::Left)
             && key != crate::key_hint::plain(crossterm::event::KeyCode::Esc)
         {
-            self.chat_widget.set_view_transition_key_guard(
+            self.thread_ledger.current_mut().chat_widget.set_view_transition_key_guard(
                 crate::activation_key_guard::ActivationKeyGuard::for_task_action(
                     key,
                     std::time::Instant::now(),
@@ -400,12 +400,12 @@ impl App {
         let view = self.agents_overview_view(threads, selected_thread_id);
         self.agents_overview.visible_thread_ids = view.thread_ids();
         if dock {
-            self.chat_widget.dismiss_main_screen();
+            self.thread_ledger.current_mut().chat_widget.dismiss_main_screen();
             self.agents_overview.workspace.replace_view(view);
             self.agents_overview.workspace.focus_center();
-            self.chat_widget.request_redraw();
+            self.thread_ledger.current_mut().chat_widget.request_redraw();
         } else {
-            self.chat_widget.show_bottom_pane_view(Box::new(view));
+            self.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
         }
         if self.reconnect.offline {
             self.reconnect.presentation = reconnect::ReconnectPresentation::Overview;
@@ -904,7 +904,7 @@ impl App {
                 .rename_target
                 .is_some_and(|id| !self.agents_overview.visible_thread_ids.contains(&id))
         {
-            self.thread_views
+            self.thread_ledger
                 .current_mut()
                 .chat_widget
                 .add_info_message(
@@ -919,15 +919,15 @@ impl App {
         }
         if self.agents_overview.workspace.is_open() {
             self.agents_overview.workspace.replace_view(view);
-            self.chat_widget.request_redraw();
+            self.thread_ledger.current_mut().chat_widget.request_redraw();
         } else {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .replace_bottom_pane_view_if_present(AGENTS_OVERVIEW_VIEW_ID, Box::new(view));
         }
     }
 
     pub(super) fn has_overview_draft(&self) -> bool {
-        self.chat_widget.has_unsent_input() || self.chat_widget.has_pending_submission()
+        self.thread_ledger.current().chat_widget.has_unsent_input() || self.thread_ledger.current().chat_widget.has_pending_submission()
     }
 
     pub(super) fn agents_overview_view(
@@ -949,7 +949,7 @@ impl App {
                 .view_state
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            state.vim_enabled = self.chat_widget.composer_is_vim_enabled();
+            state.vim_enabled = self.thread_ledger.current().chat_widget.composer_is_vim_enabled();
             if state
                 .history
                 .as_ref()
@@ -1029,7 +1029,7 @@ impl App {
             let has_draft = if self.current_displayed_thread_id() == Some(thread_id) {
                 self.has_overview_draft()
             } else {
-                let saved = self.threads.input_states.get(&key);
+                let saved = self.thread_ledger.input_states.get(&key);
                 overview.draft_tasks.contains(&thread_id)
                     || saved.is_some_and(ThreadInputState::has_unsent_input)
             };
@@ -1074,7 +1074,7 @@ impl App {
                 thread: root.clone(),
                 thread_id,
                 group,
-                is_current: self.root_thread_id() == Some(thread_id),
+                is_current: self.thread_ledger.current().root_thread_id() == Some(thread_id),
                 has_voice: voice_session == Some(&root.session_id),
             });
         }
@@ -1093,7 +1093,7 @@ impl App {
         );
         if self.config.features.enabled(Feature::TuiDots) {
             let dots = self.threads.dots.rows();
-            if self.chat_widget.has_chatgpt_account() {
+            if self.thread_ledger.current().chat_widget.has_chatgpt_account() {
                 view.dot_notice = match self.threads.dots.directory.discovery {
                     super::dots::Discovery::Loading(_) if dots.is_empty() => {
                         Some("◌ Loading Dots…")
@@ -1120,9 +1120,9 @@ impl App {
             }
         }
         view.can_return_to_chat =
-            self.pending_startup_thread_start || self.current_displayed_thread_id().is_some();
+            self.dispatcher.startup_thread_start || self.current_displayed_thread_id().is_some();
         view.can_return_to_chat &= !self.archive_blocks_chat();
-        view.can_return_to_chat |= self.chat_widget.dot_room.is_some();
+        view.can_return_to_chat |= self.thread_ledger.current().chat_widget.dot_room.is_some();
         view.pin_action_pending = self.agents_overview.pending_pin_change.is_some();
         view.select_first_ranked_match(selected_thread_id);
         // A covered dock may not paint again after a refresh. Include the final pin order.
@@ -1143,8 +1143,8 @@ impl App {
 
     pub(super) fn viewing_overview_thread(&self, thread_id: ThreadId) -> bool {
         self.current_displayed_thread_id() == Some(thread_id)
-            && !self.chat_widget.cloud_connection_pending()
-            && (!self.thread_unavailable(thread_id) || self.chat_widget.is_read_only_view())
+            && !self.thread_ledger.current().chat_widget.cloud_connection_pending()
+            && (!self.thread_unavailable(thread_id) || self.thread_ledger.current().chat_widget.is_read_only_view())
     }
 
     pub(super) async fn select_agents_overview_thread(
@@ -1155,12 +1155,12 @@ impl App {
     ) -> Result<AppRunControl> {
         // Selecting an already visible chat can just dismiss the overview.
         let viewing_task =
-            self.viewing_overview_thread(thread_id) && !self.chat_widget.is_archived_view();
+            self.viewing_overview_thread(thread_id) && !self.thread_ledger.current_mut().chat_widget.is_archived_view();
         if let Some(owner) = self.backend_registry.owner(thread_id)
             && (owner != app_server.backend_id()
                 || (app_server.thread_params_mode()
                     == crate::app_server_session::ThreadParamsMode::Cloud
-                    && !self.chat_widget.fork_in_progress
+                    && !self.thread_ledger.current_mut().chat_widget.fork_in_progress
                     && !viewing_task))
         {
             let Some(thread) = self
@@ -1235,7 +1235,7 @@ impl App {
             .archived_threads
             .contains(&root_thread_id);
         let refresh_archive = self.current_displayed_thread_id() == Some(root_thread_id)
-            && (self.chat_widget.is_archived_view() || listed_archive);
+            && (self.thread_ledger.current_mut().chat_widget.is_archived_view() || listed_archive);
         if !refresh_archive && self.viewing_overview_thread(root_thread_id) {
             self.cancel_cloud_inventory_refresh(app_server).await;
             self.finish_selected_search(root_thread_id);
@@ -1247,7 +1247,7 @@ impl App {
             return Ok(AppRunControl::Continue);
         }
         self.cancel_cloud_selection();
-        if !is_new_session && self.root_thread_id() != Some(root_thread_id) {
+        if !is_new_session && self.thread_ledger.current_mut().root_thread_id() != Some(root_thread_id) {
             let key = app_server.backend_id().thread(root_thread_id);
             if let Some(control) = self
                 .select_loaded_root(tui, app_server, key, /*from_picker*/ false)
@@ -1267,31 +1267,31 @@ impl App {
         let mut restored_blank_session = false;
         let mut resumed_mode = None;
         let mut provider_resume_checked = false;
-        if self.root_thread_id() != Some(root_thread_id) || refresh_archive {
+        if self.thread_ledger.current_mut().root_thread_id() != Some(root_thread_id) || refresh_archive {
             let previous_displayed_thread_id = self.current_displayed_thread_id();
             let mut previous_thread_ids =
-                Vec::from_iter(self.threads.thread_event_channels.keys().copied());
+                Vec::from_iter(self.thread_ledger.channels.keys().copied());
             previous_thread_ids.extend(
                 self.agents()
                     .tracked_thread_ids()
                     .into_iter()
                     .filter(|thread_id| {
-                        !self.threads.thread_event_channels.contains_key(thread_id)
+                        !self.thread_ledger.channels.contains_key(thread_id)
                     }),
             );
             let mut previous_running_thread_ids = Vec::new();
             let mut previous_pending_requests = Vec::new();
             for thread_id in &previous_thread_ids {
-                if self.threads.side_threads.contains_key(thread_id) {
+                if self.thread_ledger.side_threads.contains_key(thread_id) {
                     continue;
                 }
-                if let Some(channel) = self.threads.thread_event_channels.get(thread_id) {
+                if let Some(channel) = self.thread_ledger.channels.get(thread_id) {
                     let store = channel.store.lock().await;
                     if store.active_turn_id().is_some() {
                         previous_running_thread_ids.push(*thread_id);
                     }
                     if let Some(input_state) = store.input_state.clone() {
-                        self.threads
+                        self.thread_ledger
                             .input_states
                             .insert(self.thread_view_key(*thread_id), input_state);
                     }
@@ -1315,10 +1315,10 @@ impl App {
                     previous_running_thread_ids.push(*thread_id);
                 }
             }
-            if let Some(key) = self.thread_views.current_key()
-                && let Some(input_state) = self.chat_widget.capture_thread_input_state()
+            if let Some(key) = self.thread_ledger.current_key()
+                && let Some(input_state) = self.thread_ledger.current_mut().chat_widget.capture_thread_input_state()
             {
-                self.threads.input_states.insert(key, input_state);
+                self.thread_ledger.input_states.insert(key, input_state);
             }
 
             let thread_read = app_server.thread_read(root_thread_id, /*include_turns*/ false);
@@ -1480,7 +1480,7 @@ impl App {
             }
             if !previous_running_thread_ids.is_empty() {
                 for thread_id in &previous_thread_ids {
-                    if !self.threads.side_threads.contains_key(thread_id) {
+                    if !self.thread_ledger.side_threads.contains_key(thread_id) {
                         self.threads
                             .overview
                             .dispatched_requests
@@ -1535,7 +1535,7 @@ impl App {
             if startup_draft.is_none() && !docked_resume {
                 self.redraw_during_task_attach(tui)?;
             }
-            let mut destination_config = self.chat_widget.config_ref().clone();
+            let mut destination_config = self.thread_ledger.current_mut().chat_widget.config_ref().clone();
             if self.app_server_target.uses_remote_workspace() {
                 destination_config.cwd.clone_from(&self.config.cwd);
                 destination_config
@@ -1594,7 +1594,7 @@ impl App {
             for thread_id in previous_thread_ids {
                 if previous_running_thread_ids.is_empty()
                     && thread_id != root_thread_id
-                    && !self.threads.side_threads.contains_key(&thread_id)
+                    && !self.thread_ledger.side_threads.contains_key(&thread_id)
                     && self.voice_owner_thread_id() != Some(thread_id)
                     && Some(thread_id) != previous_displayed_thread_id
                     && !self
@@ -1621,14 +1621,14 @@ impl App {
             self.finish_selected_search(root_thread_id);
             self.remember_attached_host_project(app_server);
         }
-        let read_only = self.chat_widget.is_read_only_view();
+        let read_only = self.thread_ledger.current_mut().chat_widget.is_read_only_view();
         if !read_only {
             self.replay_agents_overview_requests(app_server, root_thread_id)
                 .await;
         }
         if self.current_displayed_thread_id() == Some(root_thread_id)
             && let Some(mut input_state) = self
-                .threads
+                .thread_ledger
                 .input_states
                 .remove(&self.thread_view_key(root_thread_id))
         {
@@ -1637,7 +1637,7 @@ impl App {
                 input_state.provider_error = None;
             }
             if let Some(has_resumed_mode) = resumed_mode {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .update_input_collaboration_mode(&mut input_state, has_resumed_mode);
             }
             // A saved draft includes model settings, so apply newer server settings after it.
@@ -1647,7 +1647,7 @@ impl App {
             self.restore_session_draft(root_thread_id, input_state, pending_settings)
                 .await;
         }
-        if !read_only && !is_new_session && !self.chat_widget.fork_in_progress {
+        if !read_only && !is_new_session && !self.thread_ledger.current_mut().chat_widget.fork_in_progress {
             self.resume_welcome(app_server, root_thread_id).await;
             self.maybe_prompt_resume_paused_goal_after_resume(app_server, root_thread_id)
                 .await;
@@ -1668,18 +1668,18 @@ impl App {
         mut input: ThreadInputState,
         pending_settings: Option<codex_app_server_protocol::ThreadSettingsUpdatedNotification>,
     ) {
-        let preserve_in_flight_turn = !self.chat_widget.is_read_only_view()
+        let preserve_in_flight_turn = !self.thread_ledger.current_mut().chat_widget.is_read_only_view()
             && self.active_turn_id_for_thread(thread_id).await.is_some();
         let confirmed = self
             .reconcile_saved_session_input(thread_id, &mut input)
             .await;
         if input.reconnect_pending {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .restore_reconnected_input(Some(input), &confirmed);
         } else {
             // Missing receipts must not turn a previously submitted steer into unsent input.
             input.reconnect_pending |= !preserve_in_flight_turn && !input.pending_steers.is_empty();
-            self.chat_widget.restore_thread_input_state(
+            self.thread_ledger.current_mut().chat_widget.restore_thread_input_state(
                 Some(input),
                 ThreadInputStateRestoreMode {
                     preserve_in_flight_turn,
@@ -1687,10 +1687,10 @@ impl App {
             );
         }
         if let Some(settings) = pending_settings {
-            self.chat_widget.on_thread_settings_updated(settings);
+            self.thread_ledger.current_mut().chat_widget.on_thread_settings_updated(settings);
         }
         if !preserve_in_flight_turn {
-            self.chat_widget.maybe_send_next_queued_input();
+            self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
         }
     }
 
@@ -1700,7 +1700,7 @@ impl App {
         root_thread_id: ThreadId,
     ) {
         self.restore_parked_agents(app_server.backend_id().thread(root_thread_id));
-        let agents = self.threads.agents.get(self.task_root);
+        let agents = self.threads.agents.get(self.thread_ledger.current_mut().task_root);
         let requests = self
             .threads
             .overview
@@ -1726,7 +1726,7 @@ impl App {
         Option<PathBuf>,
         crate::app_server_session::StartupLaunchChoices,
     )> {
-        if self.chat_widget.thread_id().is_some_and(|thread_id| {
+        if self.thread_ledger.current_mut().chat_widget.thread_id().is_some_and(|thread_id| {
             self.threads
                 .pending_server_profiles
                 .contains_key(&thread_id)
@@ -1740,7 +1740,7 @@ impl App {
             (self.config.cwd.to_path_buf(), cwd)
         } else {
             (
-                cwd.unwrap_or_else(|| self.chat_widget.session_cwd().to_path_buf()),
+                cwd.unwrap_or_else(|| self.thread_ledger.current_mut().chat_widget.session_cwd().to_path_buf()),
                 None,
             )
         };
@@ -1774,7 +1774,7 @@ impl App {
             && match &profile.active_permission_profile {
                 Some(active) => {
                     !active.id.starts_with(':')
-                        && self.chat_widget.thread_id().is_none_or(|thread_id| {
+                        && self.thread_ledger.current_mut().chat_widget.thread_id().is_none_or(|thread_id| {
                             self.threads
                                 .overview
                                 .selected_permission_profiles

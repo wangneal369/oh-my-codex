@@ -90,7 +90,7 @@ impl App {
         if !self.dot_is_active() {
             return;
         }
-        let thread = self.thread_views.current();
+        let thread = self.thread_ledger.current();
         let Some(room) =
             self.threads.dots.room.as_mut().filter(|r| {
                 thread.chat_widget.dot_room.as_ref() == Some(&r.profile.messaging_room_id)
@@ -164,7 +164,7 @@ impl App {
         preview: Option<ReceivedFile>,
     ) {
         let Some(room) = self.threads.dots.room.as_mut().filter(|r| {
-            self.thread_views.current().chat_widget.dot_room.as_ref()
+            self.thread_ledger.current().chat_widget.dot_room.as_ref()
                 == Some(&r.profile.messaging_room_id)
                 && r.previews
                     .jobs

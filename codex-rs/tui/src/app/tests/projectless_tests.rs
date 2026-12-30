@@ -56,9 +56,9 @@ async fn check_projectless_new(capabilities: HistoryCapabilities) -> Result<()> 
         /*new_thread_name*/ None,
     )
     .await;
-    assert_ne!(app.chat_widget.thread_id().expect("fresh thread"), previous);
+    assert_ne!(app.thread_ledger.current_mut().chat_widget.thread_id().expect("fresh thread"), previous);
     assert_eq!(
-        app.chat_widget.config_ref().approvals_reviewer,
+        app.thread_ledger.current_mut().chat_widget.config_ref().approvals_reviewer,
         ApprovalsReviewer::AutoReview
     );
     assert!(!recorded_params(&requests, "configRequirements/read").is_empty());
@@ -137,14 +137,14 @@ sandbox = "unelevated"
     // Saving history must not turn implicit writable defaults into read-only on /cd.
     server
         .thread_inject_items(
-            app.chat_widget.thread_id().expect("fresh task"),
+            app.thread_ledger.current_mut().chat_widget.thread_id().expect("fresh task"),
             vec![side_conversation_boundary()],
         )
         .await?;
     let fresh_destination = tempfile::tempdir()?;
     for cwd in [fresh_destination.path(), source.path()] {
         assert!(
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .rollout_path()
                 .as_deref()
                 .is_some_and(rollout_path_is_resumable)
@@ -187,7 +187,7 @@ sandbox = "unelevated"
         },
     )
     .await?;
-    assert_eq!(app.chat_widget.thread_id(), Some(saved.session.thread_id));
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(saved.session.thread_id));
     assert_eq!(
         app.config.permissions.active_permission_profile(),
         Some(ActivePermissionProfile::new(":read-only"))
@@ -195,8 +195,8 @@ sandbox = "unelevated"
     // A normal turn must leave the saved profile on the server, even though the
     // widget knows its ID. Complete the turn so /cd exercises saved history.
     while events.try_recv().is_ok() {}
-    app.chat_widget.apply_external_edit("hello".into());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("hello".into());
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     let op = std::iter::from_fn(|| events.try_recv().ok())
         .find_map(|event| match event {
@@ -234,7 +234,7 @@ sandbox = "unelevated"
         next.permissions.permission_profile(),
         &PermissionProfile::workspace_write()
     );
-    let before = app.chat_widget.thread_id();
+    let before = app.thread_ledger.current_mut().chat_widget.thread_id();
     app.change_working_directory(
         &mut tui,
         &mut server,
@@ -242,7 +242,7 @@ sandbox = "unelevated"
     )
     .await;
     assert_eq!(app.config.cwd.as_path(), destination.path());
-    assert_ne!(app.chat_widget.thread_id(), before);
+    assert_ne!(app.thread_ledger.current_mut().chat_widget.thread_id(), before);
     assert!(
         !app.config
             .permissions
@@ -280,7 +280,7 @@ sandbox = "unelevated"
         .await?;
     server
         .thread_inject_items(
-            app.chat_widget.thread_id().expect("new project task"),
+            app.thread_ledger.current_mut().chat_widget.thread_id().expect("new project task"),
             vec![side_conversation_boundary()],
         )
         .await?;

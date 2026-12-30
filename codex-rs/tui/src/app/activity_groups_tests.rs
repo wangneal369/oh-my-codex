@@ -76,24 +76,24 @@ async fn older_page_hydration_keeps_pending_computer_and_exploration_completion(
         let mut app = make_test_app().await;
         match kind {
             ActivityKind::Computer => {
-                app.chat_widget.handle_mcp_tool_call_completed_now(call(
+                app.thread_ledger.current_mut().chat_widget.handle_mcp_tool_call_completed_now(call(
                     "newer",
                     kind,
                     "completed",
                 ));
-                app.chat_widget.handle_mcp_tool_call_started_now(call(
+                app.thread_ledger.current_mut().chat_widget.handle_mcp_tool_call_started_now(call(
                     "pending",
                     kind,
                     "inProgress",
                 ));
             }
             ActivityKind::Exploration => {
-                app.chat_widget.handle_command_execution_completed_now(call(
+                app.thread_ledger.current_mut().chat_widget.handle_command_execution_completed_now(call(
                     "newer",
                     kind,
                     "completed",
                 ));
-                app.chat_widget.handle_command_execution_started_now(call(
+                app.thread_ledger.current_mut().chat_widget.handle_command_execution_started_now(call(
                     "pending",
                     kind,
                     "inProgress",
@@ -108,34 +108,34 @@ async fn older_page_hydration_keeps_pending_computer_and_exploration_completion(
         ]);
         current.status = TurnStatus::InProgress;
         // Separate projections model reasoning arriving on its own intervening page.
-        app.transcript_cells = project(&app, &current.items[..1]);
+        app.thread_ledger.current_mut().transcript_cells = project(&app, &current.items[..1]);
         let reasoning = project(&app, &current.items[1..2]);
-        app.transcript_cells.extend(reasoning);
+        app.thread_ledger.current_mut().transcript_cells.extend(reasoning);
         app.join_older_activity_group(/*boundary*/ 1, std::slice::from_ref(&current));
-        assert!(app.transcript_cells.is_empty());
+        assert!(app.thread_ledger.current_mut().transcript_cells.is_empty());
         if matches!(kind, ActivityKind::Computer) {
             assert!(
                 crate::chatwidget::tests::helpers::render_bottom_popup(
-                    &app.chat_widget,
+                    &app.thread_ledger.current_mut().chat_widget,
                     /*width*/ 80
                 )
                 .contains("Using computer · 3 actions")
             );
         }
         match kind {
-            ActivityKind::Computer => app.chat_widget.handle_mcp_tool_call_completed_now(call(
+            ActivityKind::Computer => app.thread_ledger.current_mut().chat_widget.handle_mcp_tool_call_completed_now(call(
                 "pending",
                 kind,
                 "completed",
             )),
             ActivityKind::Exploration => app
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .handle_command_execution_completed_now(call("pending", kind, "completed")),
         }
         current.items[3] = ThreadItem::untimed(call("pending", kind, "completed"));
         let expected = project(&app, &current.items);
         assert_eq!(
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .active_cell_transcript_lines(/*width*/ 80)
                 .unwrap(),
             expected[0].transcript_lines(/*width*/ 80),
@@ -162,16 +162,16 @@ async fn trailing_reasoning_identity_rejects_identical_text_from_another_turn() 
         for detail in [same_turn, next_turn] {
             let older = project(&app, &turns[0].items[..1]).remove(/*index*/ 0);
             let trailing = project(&app, std::slice::from_ref(&detail)).remove(/*index*/ 0);
-            app.transcript_cells = vec![Arc::clone(&older), Arc::clone(&trailing)];
+            app.thread_ledger.current_mut().transcript_cells = vec![Arc::clone(&older), Arc::clone(&trailing)];
             app.join_older_activity_group(/*boundary*/ 1, &turns);
             if detail.id() == "same-turn-detail" {
                 let expected = project(&app, &turns[0].items);
-                assert_eq!(app.transcript_cells.len(), 1);
-                assert_eq!(app.transcript_cells[0].raw_lines(), expected[0].raw_lines());
+                assert_eq!(app.thread_ledger.current_mut().transcript_cells.len(), 1);
+                assert_eq!(app.thread_ledger.current_mut().transcript_cells[0].raw_lines(), expected[0].raw_lines());
             } else {
-                assert_eq!(app.transcript_cells.len(), 2);
-                assert!(Arc::ptr_eq(&app.transcript_cells[0], &older));
-                assert!(Arc::ptr_eq(&app.transcript_cells[1], &trailing));
+                assert_eq!(app.thread_ledger.current_mut().transcript_cells.len(), 2);
+                assert!(Arc::ptr_eq(&app.thread_ledger.current_mut().transcript_cells[0], &older));
+                assert!(Arc::ptr_eq(&app.thread_ledger.current_mut().transcript_cells[1], &trailing));
             }
         }
         // Live reasoning without persisted identity cannot prove an older-page relationship.
@@ -181,11 +181,11 @@ async fn trailing_reasoning_identity_rejects_identical_text_from_another_turn() 
             app.config.cwd.as_path(),
             /*transcript_only*/ true,
         ));
-        app.transcript_cells = project(&app, &turns[0].items[..1]);
-        app.transcript_cells.push(Arc::clone(&unidentified));
+        app.thread_ledger.current_mut().transcript_cells = project(&app, &turns[0].items[..1]);
+        app.thread_ledger.current_mut().transcript_cells.push(Arc::clone(&unidentified));
         app.join_older_activity_group(/*boundary*/ 1, &turns);
-        assert_eq!(app.transcript_cells.len(), 2);
-        assert!(Arc::ptr_eq(&app.transcript_cells[1], &unidentified));
+        assert_eq!(app.thread_ledger.current_mut().transcript_cells.len(), 2);
+        assert!(Arc::ptr_eq(&app.thread_ledger.current_mut().transcript_cells[1], &unidentified));
     }
 }
 
@@ -221,7 +221,7 @@ async fn every_page_split_folds_reasoning_before_answer_and_completion_boundarie
                 let mut newer = project(&app, &current.items[split..]);
                 newer.push(Arc::clone(&separator));
                 let boundary = older.len();
-                app.transcript_cells = older.into_iter().chain(newer).collect();
+                app.thread_ledger.current_mut().transcript_cells = older.into_iter().chain(newer).collect();
                 app.join_older_activity_group(boundary, std::slice::from_ref(&current));
                 for width in [24, 80] {
                     let rendered = |cells: &[Arc<dyn HistoryCell>]| {
@@ -237,13 +237,13 @@ async fn every_page_split_folds_reasoning_before_answer_and_completion_boundarie
                             .collect::<Vec<_>>()
                     };
                     assert_eq!(
-                        rendered(&app.transcript_cells),
+                        rendered(&app.thread_ledger.current_mut().transcript_cells),
                         rendered(&expected),
                         "{kind:?}, answer {answer:?}, split {split}"
                     );
                 }
                 assert!(Arc::ptr_eq(
-                    app.transcript_cells.last().unwrap(),
+                    app.thread_ledger.current_mut().transcript_cells.last().unwrap(),
                     &separator
                 ));
             }
@@ -269,7 +269,7 @@ async fn failed_exploration_retains_following_reasoning_at_every_page_split() {
     for split in 1..current.items.len() {
         let older = project(&app, &current.items[..split]);
         let boundary = older.len();
-        app.transcript_cells = older
+        app.thread_ledger.current_mut().transcript_cells = older
             .into_iter()
             .chain(project(&app, &current.items[split..]))
             .collect();
@@ -281,7 +281,7 @@ async fn failed_exploration_retains_following_reasoning_at_every_page_split() {
                 .collect::<Vec<_>>()
         };
         assert_eq!(
-            rendered(&app.transcript_cells),
+            rendered(&app.thread_ledger.current_mut().transcript_cells),
             rendered(&expected),
             "split {split}"
         );
