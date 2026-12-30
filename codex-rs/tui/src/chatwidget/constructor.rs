@@ -158,10 +158,6 @@ impl ChatWidget {
             .as_ref()
             .map(|keymap| keymap.chat.clone())
             .unwrap_or_else(|| default_keymap.chat.clone());
-        let pet_http_client = codex_http_client::RouteAwareClientPool::new(
-            config.http_client_factory(),
-            codex_http_client::ClientRouteClass::Other,
-        );
         let config_panel_tui = local_settings.tui.clone();
         let mut widget = Self {
             model_welcome: (!is_first_run).then(crate::app::ModelWelcome::default),
@@ -312,14 +308,6 @@ impl ChatWidget {
             status_state: StatusState::default(),
             review: ReviewState::default(),
             active_hook_cell: None,
-            pet_http_client,
-            ambient_pet: None,
-            configured_pet_load_generation: None,
-            pet_picker_preview_state: crate::pets::PetPickerPreviewState::default(),
-            pet_picker_preview_pet: None,
-            pet_picker_preview_request_id: None,
-            pet_picker_preview_image_visible: std::cell::Cell::new(/*value*/ false),
-            pet_selection_load_request_id: None,
             #[cfg(test)]
             pet_image_support_override: None,
             thread_id: None,
@@ -429,7 +417,6 @@ impl ChatWidget {
         widget.sync_worktrees_enabled();
         widget.sync_plugins_command_enabled();
         widget.sync_goal_command_enabled();
-        widget.sync_pets_enabled();
         widget
             .bottom_pane
             .set_dot_command_enabled(widget.config.features.enabled(Feature::TuiDots));

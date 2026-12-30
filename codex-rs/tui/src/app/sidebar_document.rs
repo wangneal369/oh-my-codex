@@ -26,7 +26,7 @@ use crate::markdown_render::FileLink;
 use crate::markdown_render::PreviewTarget;
 use crate::markdown_render::SourceLocation;
 use crate::motion::MotionMode;
-use crate::pets::ImageProtocol;
+use crate::image_protocol::ImageProtocol;
 use crate::sidebar_chooser::ChooserScroll;
 use crate::sidebar_chooser::Directory;
 use crate::sidebar_image::DocumentContent;

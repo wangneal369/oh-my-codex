@@ -638,7 +638,7 @@ async fn sixel_geometry_changes_keep_dot_find_in_place_and_the_draft_intact() ->
     let thread = app.thread_views.current_mut();
     let view = &mut thread.transcript_view;
     let cells = &thread.transcript_cells;
-    view.image_protocol = Some(crate::pets::ImageProtocol::Sixel);
+    view.image_protocol = Some(crate::image_protocol::ImageProtocol::Sixel);
     view.set_dot_test_size(Some((8, 16)));
     view.render(area, &mut Buffer::empty(area), cells);
     view.begin_search();

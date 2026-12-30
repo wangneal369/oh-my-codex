@@ -14,7 +14,8 @@ use crossterm::queue;
 use image::imageops::FilterType;
 use ratatui::layout::Rect;
 
-use super::sixel;
+use crate::sixel;
+pub(crate) use crate::sixel::encode_rgba;
 use crate::terminal_capabilities::images::wrap_graphics_command;
 
 const ESC: &str = "\x1b";

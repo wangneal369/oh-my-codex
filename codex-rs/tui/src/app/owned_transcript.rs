@@ -509,8 +509,7 @@ impl App {
             hud.viewport = caller_inset;
         }
         prepared.floating_shortcuts = hud.is_some();
-        let virtual_pet =
-            preserve_pet && tui.terminal.virtual_image_base.is_some() && hud.is_none();
+        let _ = preserve_pet;
         let mut painted = PaintedConversation::default();
         self.chat_widget.begin_steer_hint_draw();
         tui.draw_with_shortcut_hud(screen_size.height, hud, |frame| {
@@ -895,17 +894,6 @@ impl App {
                 }
             }
             self.paint_centered_dialog(frame);
-            if virtual_pet
-                && let Some(pet) = self
-                    .chat_widget
-                    .ambient_pet_request(prepared.area, painted.bottom_area.bottom())
-            {
-                // The image pass replaces these cells. Keep the text pass (including
-                // clear-to-end-of-line) from erasing the currently visible frame.
-                for pos in pet.area().intersection(frame.area()).positions() {
-                    frame.buffer[pos].set_diff_option(ratatui::buffer::CellDiffOption::Skip);
-                }
-            }
         })?;
         self.chat_widget.finish_steer_hint_draw();
         // A shortcut HUD is painted after the conversation and can move over a stationary pointer.
@@ -1439,8 +1427,8 @@ impl App {
 
     pub(super) fn refresh_owned_transcript(&mut self, tui: &mut tui::Tui) -> Result<()> {
         let size = tui.prepare_draw_size()?;
-        let rendered_area = self.render_owned_transcript(tui, size)?;
-        self.draw_pet_images(tui, size, rendered_area)
+        let _rendered_area = self.render_owned_transcript(tui, size)?;
+        Ok(())
     }
 
     /// Keep modal input ownership while allowing selection, copying, and disclosure in the visible transcript.

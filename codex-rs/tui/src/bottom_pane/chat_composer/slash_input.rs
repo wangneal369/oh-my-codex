@@ -202,7 +202,6 @@ impl<'a> SlashInput<'a> {
                 daybreak_command_description: self.command_flags.daybreak_command_description,
                 goal_command_enabled: self.command_flags.goal_command_enabled,
                 persistent_command_description: self.command_flags.persistent_command_description,
-                pets_command_enabled: self.command_flags.pets_command_enabled,
                 dots_enabled: self.command_flags.dots_enabled,
                 voice_command_enabled: self.command_flags.voice_command_enabled,
                 worktrees_enabled: self.command_flags.worktrees_enabled,
@@ -278,7 +277,6 @@ impl ChatComposer {
             daybreak_command_description: self.popups.daybreak_command_description,
             goal_command_enabled: self.goal_command_enabled,
             persistent_command_description: self.persistent_command_description,
-            pets_command_enabled: self.pets_command_enabled,
             dots_enabled: self.dots_enabled,
             voice_command_enabled: self.voice_command_enabled,
             worktrees_enabled: self.worktrees_enabled,
@@ -299,13 +297,6 @@ impl ChatComposer {
                 composer.token_activity_command_enabled = enabled
             });
         }
-    }
-
-    pub(crate) fn set_pets_command_enabled(&mut self, enabled: bool) {
-        if self.pets_command_enabled == enabled {
-            return;
-        }
-        self.rebuild_command_popup(|composer| composer.pets_command_enabled = enabled);
     }
 
     pub fn set_goal_command_enabled(&mut self, enabled: bool) {

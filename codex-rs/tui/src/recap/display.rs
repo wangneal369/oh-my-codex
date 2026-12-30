@@ -14,7 +14,7 @@ use image::codecs::png::PngEncoder;
 
 use super::ocean::HEIGHT;
 use super::ocean::WIDTH;
-use crate::pets;
+use crate::image_protocol as pets;
 use crate::terminal_capabilities::images::FullscreenGraphics;
 use crate::tui::image_cells::terminal_cell_size;
 use crate::width::AmbiguousWidth;

@@ -657,7 +657,7 @@ async fn load_plugin_command_context(
     .build()
     .await
     .context("failed to load configuration")?;
-    plugin_command_context_from_config(config, marketplace_name).await
+    plugin_command_context_from_config(config, _marketplace_name).await
 }
 
 async fn plugin_command_context_from_config(
