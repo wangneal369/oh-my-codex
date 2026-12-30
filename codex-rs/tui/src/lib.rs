@@ -61,7 +61,6 @@ use codex_login::AuthConfig;
 use codex_login::default_client::originator;
 use codex_login::default_client::set_default_client_residency_requirement;
 use codex_login::enforce_login_restrictions;
-use codex_login::is_workload_identity_selected;
 use codex_protocol::ThreadId;
 use codex_protocol::auth::AuthMode;
 use codex_protocol::config_types::AltScreenMode;
@@ -315,7 +314,6 @@ async fn start_embedded_app_server(
     loader_overrides: LoaderOverrides,
     strict_config: bool,
     cloud_config_bundle: CloudConfigBundleLoader,
-    feedback: codex_feedback::CodexFeedback,
     environment_manager: Arc<EnvironmentManager>,
     embedded_network_policy: codex_app_server_client::EmbeddedNetworkPolicy,
     storage: &mut EmbeddedStorage,
@@ -342,7 +340,6 @@ async fn start_embedded_app_server(
         loader_overrides,
         strict_config,
         cloud_config_bundle,
-        feedback,
         environment_manager,
         embedded_network_policy,
         |args| InProcessAppServerClient::start_with_local_storage(args, storage),
@@ -396,7 +393,6 @@ async fn start_app_server(
     loader_overrides: LoaderOverrides,
     strict_config: bool,
     cloud_config_bundle: CloudConfigBundleLoader,
-    feedback: codex_feedback::CodexFeedback,
     environment_manager: Arc<EnvironmentManager>,
     embedded_network_policy: codex_app_server_client::EmbeddedNetworkPolicy,
     storage: &mut EmbeddedStorage,
@@ -420,7 +416,6 @@ async fn start_app_server(
         loader_overrides,
         strict_config,
         cloud_config_bundle,
-        feedback,
         environment_manager,
         embedded_network_policy,
         storage,
@@ -460,7 +455,6 @@ pub(crate) async fn start_app_server_for_picker(
         loader_overrides,
         /*strict_config*/ false,
         CloudConfigBundleLoader::default(),
-        codex_feedback::CodexFeedback::new(),
         environment_manager,
         embedded_network_policy,
         &mut EmbeddedStorage::default(),
@@ -492,7 +486,6 @@ async fn start_embedded_app_server_for_test(
         LoaderOverrides::without_managed_config_for_tests(),
         /*strict_config*/ false,
         CloudConfigBundleLoader::default(),
-        codex_feedback::CodexFeedback::new(),
         Arc::new(EnvironmentManager::default_for_tests()),
         Default::default(),
         &mut EmbeddedStorage::default(),
@@ -514,7 +507,6 @@ async fn start_embedded_app_server_with<F, Fut>(
     loader_overrides: LoaderOverrides,
     strict_config: bool,
     cloud_config_bundle: CloudConfigBundleLoader,
-    feedback: codex_feedback::CodexFeedback,
     environment_manager: Arc<EnvironmentManager>,
     embedded_network_policy: codex_app_server_client::EmbeddedNetworkPolicy,
     start_client: F,
@@ -542,7 +534,6 @@ where
         strict_config,
         cloud_config_bundle,
         embedded_network_policy,
-        feedback,
         log_db: None,
         state_db: None,
         environment_manager,
@@ -1073,13 +1064,12 @@ async fn run_ratatui_app(
     initial_config: Config,
     mut local_settings: LocalSettings,
     statusline_metrics: statusline_metrics::StatuslineMetrics,
-    analytics_enabled: Option<bool>,
+    _analytics_enabled: Option<bool>,
     manually_selected_oss_provider: Option<String>,
     overrides: ConfigOverrides,
     cli_kv_overrides: Vec<(String, toml::Value)>,
     mut cloud_config_bundle: CloudConfigBundleLoader,
     policy_base_url: Option<String>,
-    feedback: codex_feedback::CodexFeedback,
     environment_manager: Arc<EnvironmentManager>,
     embedded_network_policy: codex_app_server_client::EmbeddedNetworkPolicy,
     mut embedded_storage: EmbeddedStorage,
@@ -1106,7 +1096,7 @@ async fn run_ratatui_app(
         .http_client_factory()
         .network_policy()
         .clone();
-    let workload_identity_selected = is_workload_identity_selected();
+    let workload_identity_selected = false;
 
     tooltips::announcement::prewarm(initial_config.http_client_factory());
 
@@ -1192,7 +1182,6 @@ async fn run_ratatui_app(
             loader_overrides.clone(),
             strict_config,
             bundle.clone(),
-            feedback.clone(),
             environment_manager.clone(),
             embedded_network_policy.clone(),
             &mut embedded_storage,
@@ -1994,27 +1983,6 @@ async fn run_ratatui_app(
     }
     startup_draft.apply_settings(&local_settings, config.cwd.as_path());
 
-    let statsig = if matches!(app_server_target, AppServerTarget::Embedded) {
-        codex_statsig::StatsigRuntime::current()
-    } else if config.statsig_enabled()
-        && config
-            .config_layer_stack
-            .ensure_config_server_applied()
-            .is_ok()
-    {
-        let identity = crate::legacy_core::config::StatsigHostIdentity::LocalAccount;
-        let mut config = config.clone();
-        config.analytics_enabled = analytics_enabled;
-        if app_server_target == AppServerTarget::Cloud {
-            codex_app_server_client::EmbeddedNetworkPolicy::default().activate(&mut config);
-        }
-        config
-            .start_statsig(crate::legacy_core::config::StatsigSurface::Tui, identity)
-            .await
-    } else {
-        None
-    };
-
     let display = &local_settings.tui;
     // Count launches that reach final config resolution, regardless of screen policy.
     if tui.terminal_size_tags.analytics_enabled
@@ -2328,7 +2296,6 @@ async fn run_ratatui_app(
         images,
         session_selection,
         initial_permission_config,
-        feedback,
         tui_log_dir,
         is_first_run,
         should_prompt_windows_sandbox_nux_at_startup,
@@ -2350,7 +2317,6 @@ async fn run_ratatui_app(
     if let Some(task) = daemon_update_task {
         let _ = task.await;
     }
-    codex_statsig::StatsigRuntime::finish(statsig).await;
     // ignore error when collecting usage – report underlying error instead
     app_result
 }

@@ -1012,10 +1012,7 @@ impl App {
                                     &config,
                                     &server,
                                     &thread,
-                                    || {
-                                        codex_statsig::Gate::new("codex-cli-voice-vb-enabled")
-                                            .is_enabled()
-                                    },
+                                    || false,
                                 );
                                 live_call.map_or(
                                     crate::realtime_call::CallBackend::Local,

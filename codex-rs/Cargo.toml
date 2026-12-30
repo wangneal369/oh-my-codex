@@ -1,6 +1,5 @@
 [workspace]
 members = [
-    "aws-auth",
     "analytics",
     "agent-graph-store",
     "agent-message-board-client",
@@ -21,7 +20,6 @@ members = [
     "app-server-protocol-noop-macros",
     "apply-patch",
     "arg0",
-    "feedback",
     "features",
     "install-context",
     "codex-backend-openapi-models",
@@ -44,7 +42,6 @@ members = [
     "core-plugin-common",
     "core-plugins",
     "diagnostics",
-    "direct-tool-timing",
     "guardian-context",
     "hooks",
     "history",
@@ -77,7 +74,6 @@ members = [
     "ext/queue",
     "ext/skills",
     "ext/web-search",
-    "external-agent-migration",
     "keyring-store",
     "file-search",
     "file-watcher",
@@ -87,7 +83,6 @@ members = [
     "codex-mcp",
     "memories/read",
     "memories/write",
-    "mermaid",
     "message-board",
     "message-board-mcp",
     "model-provider-info",
@@ -112,9 +107,7 @@ members = [
     "otel",
     "otel-trace-websocket",
     "tui",
-    "turn-milestones",
     "user-input",
-    "user-verification",
     "tool-call-id",
     "tools",
     "websocket-auth",
@@ -122,7 +115,6 @@ members = [
     "windows-sandbox-rs/tests/support",
     "windows-sandbox-service",
     "worktree",
-    "workload-identity",
     "utils/absolute-path",
     "utils/audio",
     "utils/path-uri",
@@ -158,7 +150,6 @@ members = [
     "codex-client",
     "codex-api",
     "state",
-    "statsig",
     "terminal-detection",
     "test-binary-support",
     "thread-context-ids",
@@ -193,7 +184,6 @@ codex-agent-roles = { path = "agent-roles" }
 codex-ansi-escape = { path = "ansi-escape" }
 codex-api = { path = "codex-api" }
 codex-attachment-store = { path = "attachment-store" }
-codex-aws-auth = { path = "aws-auth" }
 codex-app-server = { path = "app-server" }
 codex-app-server-transport = { path = "app-server-transport" }
 codex-app-server-client = { path = "app-server-client" }
@@ -230,7 +220,6 @@ codex-core = { path = "core" }
 codex-core-plugin-common = { path = "core-plugin-common" }
 codex-core-plugins = { path = "core-plugins" }
 codex-diagnostics = { path = "diagnostics" }
-codex-direct-tool-timing = { path = "direct-tool-timing" }
 codex-environment-id = { path = "environment-id" }
 codex-exec = { path = "exec" }
 codex-file-system = { path = "file-system" }
@@ -250,10 +239,8 @@ codex-guardian-v2 = { path = "ext/guardian-v2" }
 codex-guardian-v3 = { path = "ext/guardian-v3" }
 codex-history-notes-extension = { path = "ext/history-notes" }
 codex-image-generation-extension = { path = "ext/image-generation" }
-codex-external-agent-migration = { path = "external-agent-migration" }
 codex-experimental-api-macros = { path = "codex-experimental-api-macros" }
 codex-features = { path = "features" }
-codex-feedback = { path = "feedback" }
 codex-install-context = { path = "install-context" }
 codex-file-search = { path = "file-search" }
 codex-file-watcher = { path = "file-watcher" }
@@ -265,7 +252,6 @@ codex-keyring-store = { path = "keyring-store" }
 codex-linux-sandbox = { path = "linux-sandbox" }
 codex-lmstudio = { path = "lmstudio" }
 codex-login = { path = "login" }
-codex-mermaid = { path = "mermaid" }
 codex-message-history = { path = "message-history" }
 codex-memories-extension = { path = "ext/memories" }
 codex-web-search-extension = { path = "ext/web-search" }
@@ -302,7 +288,6 @@ codex-shell-command = { path = "shell-command" }
 codex-skills-extension = { path = "ext/skills" }
 codex-skills = { path = "skills" }
 codex-state = { path = "state" }
-codex-statsig = { path = "statsig" }
 codex-terminal-detection = { path = "terminal-detection" }
 codex-test-binary-support = { path = "test-binary-support" }
 codex-thread-context-ids = { path = "thread-context-ids" }
@@ -311,7 +296,6 @@ codex-thread-store = { path = "thread-store" }
 codex-tool-call-id = { path = "tool-call-id" }
 codex-tools = { path = "tools" }
 codex-tui = { path = "tui" }
-codex-turn-milestones = { path = "turn-milestones" }
 codex-uds = { path = "uds" }
 codex-utils-absolute-path = { path = "utils/absolute-path" }
 codex-utils-approval-presets = { path = "utils/approval-presets" }
@@ -346,8 +330,6 @@ codex-utils-stream-parser = { path = "utils/stream-parser" }
 codex-utils-string = { path = "utils/string" }
 codex-utils-template = { path = "utils/template" }
 codex-user-input = { path = "user-input" }
-codex-user-verification = { path = "user-verification" }
-codex-workload-identity = { path = "workload-identity" }
 codex-windows-sandbox = { path = "windows-sandbox-rs" }
 codex-windows-sandbox-test-support = { path = "windows-sandbox-rs/tests/support" }
 core_test_support = { path = "core/tests/common" }
@@ -363,13 +345,11 @@ assert_matches = "1.5.0"
 async-channel = "2.3.1"
 async-io = "2.6.0"
 async-stream = "0.3.6"
-aws-config = "1"
 aws-credential-types = "1"
 aws-lc-rs = "1.18.1"
 aws-sigv4 = "1"
 aws-smithy-runtime-api = { version = "1", features = ["client", "http-1x"] }
 aws-smithy-types = { version = "1", features = ["http-body-1-x"] }
-aws-types = "1"
 axum = { version = "0.8", default-features = false }
 base64 = "0.22.1"
 bitflags = "2.13.1"
@@ -453,11 +433,6 @@ notify = "8.2.0"
 nucleo = { git = "https://github.com/helix-editor/nucleo.git", rev = "4253de9faabb4e5c6d81d946a5e35a90f87347ee" }
 once_cell = "1.20.2"
 openssl-sys = "*"
-opentelemetry = "0.31.0"
-opentelemetry-appender-tracing = "0.31.0"
-opentelemetry-otlp = "0.31.0"
-opentelemetry-semantic-conventions = "0.31.0"
-opentelemetry_sdk = "0.31.0"
 os_info = "3.12.0"
 owo-colors = "4.3.0"
 pathdiff = "0.2"
@@ -509,7 +484,6 @@ sha2 = "0.10"
 shlex = "1.3.0"
 signal-hook = "0.3.18"
 similar = "2.7.0"
-spiffe = { version = "0.18.0", default-features = false, features = ["transport-grpc"] }
 symphonia = { version = "0.6.0", default-features = false, features = [
     "isomp4",
     "mkv",
@@ -561,7 +535,6 @@ toml = "0.9.5"
 toml_edit = "0.24.0"
 tracing = "0.1.44"
 tracing-appender = "0.2.3"
-tracing-opentelemetry = "0.32.0"
 tracing-subscriber = "0.3.22"
 tracing-test = "0.2.5"
 tonic = { version = "0.14.3", default-features = false, features = ["channel", "codegen"] }

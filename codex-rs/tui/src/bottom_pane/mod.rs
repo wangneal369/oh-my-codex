@@ -209,6 +209,9 @@ mod feedback_view;
 mod hooks_browser_view;
 pub(crate) use cloud_feedback_consent::CloudFeedbackConsentView;
 pub(crate) use feedback_view::FeedbackAudience;
+#[cfg(test)]
+pub(crate) use feedback_view::FeedbackDiagnostic;
+pub(crate) use feedback_view::FeedbackDiagnostics;
 pub(crate) use feedback_view::feedback_classification;
 pub(crate) use feedback_view::feedback_consent_params;
 pub(crate) use feedback_view::feedback_selection_params;

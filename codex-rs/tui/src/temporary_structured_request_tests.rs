@@ -130,7 +130,6 @@ async fn managed_workspace_default_respects_read_only_availability() -> color_ey
             loader_overrides,
             /*strict_config*/ false,
             Default::default(),
-            codex_feedback::CodexFeedback::new(),
             Arc::new(EnvironmentManager::default_for_tests()),
             Default::default(),
             &mut codex_app_server_client::EmbeddedStorage::default(),

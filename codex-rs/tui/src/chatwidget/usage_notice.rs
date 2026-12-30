@@ -26,7 +26,7 @@ pub(super) fn warnings_hidden() -> bool {
     {
         return true;
     }
-    codex_statsig::Gate::new("codex-app-hide-usage-limit-warnings").is_enabled()
+    false
 }
 
 #[derive(Default)]

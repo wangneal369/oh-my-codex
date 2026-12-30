@@ -272,7 +272,7 @@ pub(super) async fn start_app_server_for_session_command(
     };
     let app_server_target = super::app_server_target_for_launch(
         /*cloud*/ false,
-        codex_login::is_workload_identity_selected(),
+        /*workload_identity_selected*/ false,
     )?;
     // Discovery starts no connections. A remote executor owns its cwd, but an
     // incomplete executor environment must not block an existing daemon.
@@ -361,7 +361,6 @@ pub(super) async fn start_app_server_for_session_command(
         loader_overrides,
         strict_config,
         cloud_config_bundle,
-        codex_feedback::CodexFeedback::new(),
         environment_manager,
         embedded_network_policy,
         &mut codex_app_server_client::EmbeddedStorage::default(),

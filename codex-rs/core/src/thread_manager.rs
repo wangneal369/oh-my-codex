@@ -3254,31 +3254,10 @@ impl ThreadManagerState {
                     self.plugins_manager
                         .for_auth_context(Arc::clone(&auth_manager), Arc::clone(&runtime_auth)),
                 );
-                let runtime_provider = config
-                    .features
-                    .enabled(Feature::RuntimeAgentInstances)
-                    .then(|| (Arc::clone(&runtime_auth), config.runtime_auth_mode));
-                let analytics = self.analytics_events_client.as_ref().map(|client| {
-                        let api_key_headers = if codex_model_provider::provider_uses_first_party_auth_path(
-                            &config.model_provider,
-                        ) {
-                            match config.model_provider.build_header_map() {
-                                Ok(headers) => headers,
-                                Err(error) => {
-                                    tracing::warn!(%error, "failed to resolve analytics resource selectors");
-                                    return codex_analytics::AnalyticsEventsClient::disabled();
-                                }
-                            }
-                        } else {
-                            Default::default()
-                        };
-                        client.for_auth_context(
-                            Arc::clone(&auth_manager),
-                            config.chatgpt_base_url.clone(),
-                            runtime_provider,
-                            api_key_headers,
-                        )
-                    });
+                let analytics = self
+                    .analytics_events_client
+                    .as_ref()
+                    .map(|_| codex_analytics::AnalyticsEventsClient::disabled());
                 if let Some(client) = &analytics {
                     plugins.set_analytics_events_client(client.clone());
                 }

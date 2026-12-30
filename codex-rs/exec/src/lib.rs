@@ -98,14 +98,12 @@ use codex_core::format_exec_policy_error_with_source;
 use codex_core::path_utils;
 use codex_core::read_session_meta_line;
 use codex_features::Feature;
-use codex_feedback::CodexFeedback;
 use codex_git_utils::get_git_repo_root;
 use codex_history::RolloutItem;
 use codex_history::RolloutLine;
 use codex_login::default_client::set_default_client_residency_requirement;
 use codex_login::default_client::set_default_originator;
 use codex_login::enforce_login_restrictions;
-use codex_login::is_workload_identity_selected;
 use codex_model_provider_info::LMSTUDIO_OSS_PROVIDER_ID;
 use codex_model_provider_info::OLLAMA_OSS_PROVIDER_ID;
 use codex_model_provider_info::OPENAI_PROVIDER_ID;
@@ -756,7 +754,6 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
     // Cloud checks the saved ChatGPT login at connection time. The local check
     // prefers CODEX_API_KEY and can clear the saved login on a mismatch.
     if !cloud.enabled
-        && !is_workload_identity_selected()
         && let Err(err) = enforce_login_restrictions(&config.auth_config()).await
     {
         eprintln!("{err}");
@@ -893,7 +890,6 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
         strict_config,
         cloud_config_bundle,
         embedded_network_policy,
-        feedback: CodexFeedback::new(),
         log_db: None,
         state_db: state_db.clone(),
         environment_manager: std::sync::Arc::new(environment_manager),
@@ -1180,7 +1176,6 @@ async fn run_exec_session(args: ExecRunArgs) -> anyhow::Result<()> {
     if !matches!(initial_operation, InitialOperation::ForkOnly)
         && config.model_provider_id == OPENAI_PROVIDER_ID
         && config.model_provider.base_url.is_none()
-        && !is_workload_identity_selected()
         && let Ok(status) = client
             .request_typed::<GetAuthStatusResponse>(ClientRequest::GetAuthStatus {
                 request_id: request_ids.next(),

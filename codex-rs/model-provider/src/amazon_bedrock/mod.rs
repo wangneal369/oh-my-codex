@@ -1,7 +1,6 @@
 mod auth;
 mod auth_refresh;
 mod catalog;
-mod credential_export;
 mod error;
 mod mantle;
 mod region;
@@ -46,7 +45,6 @@ pub(crate) use auth_refresh::AwsAuthRecovery;
 use catalog::normalize_bedrock_catalog;
 use catalog::static_gov_model_catalog;
 pub(crate) use catalog::static_model_catalog;
-pub(crate) use credential_export::AwsCredentialExport;
 use mantle::bedrock_mantle_runtime_base_url;
 pub use mantle::is_amazon_bedrock_gov_cloud_region;
 pub use mantle::is_supported_amazon_bedrock_region;
@@ -68,7 +66,6 @@ pub(crate) struct AmazonBedrockModelProvider {
     aws: ModelProviderAwsAuthInfo,
     endpoint: BedrockEndpoint,
     auth_manager: Option<Arc<AuthManager>>,
-    credential_export: Option<Arc<AwsCredentialExport>>,
     auth_recovery: Option<Arc<AwsAuthRecovery>>,
 }
 
@@ -92,11 +89,6 @@ impl AmazonBedrockModelProvider {
                 auth_refresh: None,
             });
         let auth_source = auth::auth_source(&provider_info, auth_manager.as_deref(), std::env::var);
-        let credential_export = if auth_source == auth::BedrockAuthSource::CredentialExport {
-            process_shared_state().aws_credential_export(&aws)
-        } else {
-            None
-        };
         let uses_aws_sdk_auth = matches!(
             auth_source,
             auth::BedrockAuthSource::CredentialExport
@@ -127,7 +119,6 @@ impl AmazonBedrockModelProvider {
             aws,
             endpoint,
             auth_manager,
-            credential_export,
             auth_recovery,
         }
     }
@@ -344,17 +335,6 @@ impl ModelProvider for AmazonBedrockModelProvider {
                 return Ok(ProviderUnauthorizedRecovery::NotConfigured);
             }
 
-            // Hold the cache guard across both steps so concurrent callers share recovery.
-            let export_refresh = if let Some(exporter) = &self.credential_export {
-                let refresh = exporter.begin_refresh().await;
-                if refresh.is_none() {
-                    // Another caller completed recovery while we were waiting.
-                    return Ok(ProviderUnauthorizedRecovery::Recovered);
-                }
-                refresh
-            } else {
-                None
-            };
             let network_policy = self
                 .http_client_factory
                 .network_policy()
@@ -367,9 +347,6 @@ impl ModelProvider for AmazonBedrockModelProvider {
                 .run(async {
                     if let Some(recovery) = &self.auth_recovery {
                         recovery.refresh().await?;
-                    }
-                    if let Some(exporter) = export_refresh {
-                        exporter.refresh().await?;
                     }
                     Ok(())
                 })
@@ -646,23 +623,18 @@ mod tests {
                     requires_openai_auth: false,
                 })
             );
-            assert_eq!(
+            assert!(
                 configured_profile_provider
                     .runtime_base_url()
                     .await
-                    .expect("configured AWS profile region should resolve"),
-                Some("https://bedrock-mantle.us-west-2.api.aws/openai/v1".to_string())
+                    .expect_err("AWS SDK auth is disabled in this build")
+                    .to_string()
+                    .contains("not available in this build")
             );
-            assert!(
-                configured_profile_provider
-                    .api_auth()
-                    .await
-                    .expect("configured AWS profile auth should resolve")
-                    .to_auth_headers()
-                    .unwrap()
-                    .get(http::header::AUTHORIZATION)
-                    .is_none()
-            );
+            match configured_profile_provider.api_auth().await {
+                Err(err) => assert!(err.to_string().contains("not available in this build")),
+                Ok(_) => panic!("AWS SDK auth is disabled in this build"),
+            }
             assert!(configured_profile_provider.uses_aws_auth_recovery());
         }
     }

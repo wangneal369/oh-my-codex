@@ -28,7 +28,6 @@ use crate::tools::lifecycle::process_mcp_tool_result;
 use crate::tools::sandboxing::ApprovalAction;
 use crate::tools::sandboxing::ToolError;
 use crate::turn_metadata::ExecutionMetadata;
-use crate::turn_milestones::DirectToolStartCandidate;
 use anyhow::Context;
 use codex_analytics::AppInvocation;
 use codex_analytics::ElicitationType;
@@ -528,7 +527,7 @@ impl McpToolCallItemMetadata {
 async fn handle_approved_mcp_tool_call(
     sess: &Arc<Session>,
     step_context: &StepContext,
-    cancellation_token: &CancellationToken,
+    _cancellation_token: &CancellationToken,
     call_id: &ToolCallId,
     originating_call: Option<&ToolCallOrigin>,
     invocation: McpInvocation,
@@ -557,13 +556,13 @@ async fn handle_approved_mcp_tool_call(
     let mut request_error_code = None;
     let mut request_rpc_error_code = None;
     let mut admission_error = None;
-    let is_direct_apps_call = is_host_owned_apps
+    let _is_direct_apps_call = is_host_owned_apps
         && matches!(
             source,
             crate::tools::context::ToolCallSource::Direct
                 | crate::tools::context::ToolCallSource::DirectPlaintextMessage
         );
-    let timing = &turn_context.turn_timing_state;
+    let _timing = &turn_context.turn_timing_state;
     let admit = || {
         // The actor or review requirements may have changed during argument preparation.
         approval_application.validate_grant(sess, turn_context)?;
@@ -575,20 +574,6 @@ async fn handle_approved_mcp_tool_call(
                 "aborted before MCP handoff: {reason}"
             )))
             .into());
-        }
-        if is_direct_apps_call
-            && timing.has_pending_direct_apps_tool_start()
-            && let Some(resource_uri) = metadata.apps_resource_uri()
-        {
-            timing.observe_direct_apps_tool_start(
-                DirectToolStartCandidate {
-                    thread_id: sess.thread_id,
-                    turn_id: &turn_context.sub_id,
-                    call_id: call_id.as_str(),
-                    resource_uri,
-                },
-                cancellation_token,
-            );
         }
         Ok(())
     };

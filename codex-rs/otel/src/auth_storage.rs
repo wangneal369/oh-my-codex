@@ -1,13 +1,38 @@
-//! Credential-storage metrics contain only bounded classifications, never credentials or paths.
-//! Shared metrics infrastructure supplies OS/version metadata and startup buffering.
+//! Credential-storage classifications with no-op metrics and local fallback diagnostics.
 
-mod originator;
-
-pub use originator::AuthStorageOriginator;
 use std::error::Error;
-use std::time::Duration;
-use std::time::Instant;
+use std::future::Future;
 use strum_macros::AsRefStr;
+
+/// A bounded client identity retained for auth-storage callers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AuthStorageOriginator(&'static str);
+
+impl AuthStorageOriginator {
+    pub fn from_client_name(name: &str) -> Self {
+        let name = match name {
+            "Codex Desktop" => "codex_desktop",
+            _ => name,
+        };
+        Self(crate::bounded_originator_tag_value(name))
+    }
+
+    pub fn current() -> Self {
+        Self("none")
+    }
+
+    pub fn as_str(self) -> &'static str {
+        self.0
+    }
+
+    pub async fn scope<F: Future>(self, future: F) -> F::Output {
+        future.await
+    }
+
+    pub fn sync_scope<R>(self, operation: impl FnOnce() -> R) -> R {
+        operation()
+    }
+}
 
 #[derive(Clone, Copy, Debug, AsRefStr)]
 #[strum(serialize_all = "snake_case")]
@@ -32,7 +57,6 @@ pub enum Store {
     DirectKeyring,
     Secrets,
     Ephemeral,
-    /// A deletion spanning the selected backend, plaintext fallback, and legacy entries.
     Multiple,
 }
 
@@ -55,29 +79,14 @@ enum Outcome {
     Error,
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Observation {
-    credential_kind: CredentialKind,
-    mode: StoreMode,
-    selected_store: Store,
-    actual_store: Store,
-    operation: Operation,
-    secure_outcome: Outcome,
-    outcome: Outcome,
-    duration: Duration,
-    phase: StoragePhase,
-    secure_error: &'static str,
-    save_failure: Option<SaveFailure>,
-    originator: AuthStorageOriginator,
+#[derive(Clone, Copy, Debug, PartialEq, Eq, AsRefStr)]
+#[strum(serialize_all = "snake_case")]
+pub enum StoragePhase {
+    Policy,
+    Pinned,
 }
 
-#[derive(Clone, Copy, Debug)]
-struct SaveFailure {
-    stage: &'static str,
-    reason: Option<&'static str>,
-}
-
-/// Stable secure-store categories shared by the aggregate and detailed save metrics.
+/// Stable secure-store categories retained for callers.
 pub fn secure_error_kind(kind: std::io::ErrorKind) -> Option<&'static str> {
     match kind {
         std::io::ErrorKind::PermissionDenied => Some("access_denied"),
@@ -89,97 +98,19 @@ pub fn secure_error_kind(kind: std::io::ErrorKind) -> Option<&'static str> {
     }
 }
 
-impl Observation {
-    fn record(self) {
-        let fallback = match (
-            self.mode,
-            self.phase,
-            self.actual_store,
-            self.secure_outcome,
-        ) {
-            (StoreMode::Auto, StoragePhase::Policy, Store::File, Outcome::Error) => "secure_error",
-            (StoreMode::Auto, StoragePhase::Policy, Store::File, Outcome::NotFound) => {
-                "secure_entry_missing"
-            }
-            _ => "none",
-        };
-        let tags = &[
-            ("credential_kind", self.credential_kind.as_ref()),
-            ("store_mode", self.mode.as_ref()),
-            ("selected_store", self.selected_store.as_ref()),
-            ("actual_store", self.actual_store.as_ref()),
-            ("operation", self.operation.as_ref()),
-            ("secure_outcome", self.secure_outcome.as_ref()),
-            ("outcome", self.outcome.as_ref()),
-            ("fallback_reason", fallback),
-            ("secure_error", self.secure_error),
-            ("storage_phase", self.phase.as_ref()),
-            (crate::ORIGINATOR_TAG, self.originator.as_str()),
-        ];
-        if fallback != "none" {
-            tracing::warn!(
-                credential_kind = self.credential_kind.as_ref(),
-                store_mode = self.mode.as_ref(),
-                selected_store = self.selected_store.as_ref(),
-                actual_store = self.actual_store.as_ref(),
-                operation = self.operation.as_ref(),
-                secure_outcome = self.secure_outcome.as_ref(),
-                outcome = self.outcome.as_ref(),
-                fallback_reason = fallback,
-                secure_error = self.secure_error,
-                storage_phase = self.phase.as_ref(),
-                originator = self.originator.as_str(),
-                "credential storage file fallback completed"
-            );
-        }
-        let (count, duration) = match self.operation {
-            Operation::RefreshPersist => (
-                "codex.auth_storage.refresh_persist",
-                "codex.auth_storage.refresh_persist.duration",
-            ),
-            Operation::Load | Operation::Save | Operation::Delete | Operation::Cleanup => (
-                "codex.auth_storage.operation",
-                "codex.auth_storage.duration",
-            ),
-        };
-        // Only failed secure account saves need the extra dimensions. Keep the
-        // same observation even when a subsequent file fallback succeeds.
-        let mut detailed;
-        let tags = if let (CredentialKind::Codex, Operation::Save, Outcome::Error, Some(failure)) = (
-            self.credential_kind,
-            self.operation,
-            self.secure_outcome,
-            self.save_failure,
-        ) {
-            let reason = failure.reason.unwrap_or(match self.secure_error {
-                "other" => "unknown",
-                category => category,
-            });
-            detailed = tags.to_vec();
-            detailed.extend([("failure_stage", failure.stage), ("failure_reason", reason)]);
-            detailed.as_slice()
-        } else {
-            tags.as_slice()
-        };
-        let _ = crate::record_global_operation(count, duration, self.duration, tags);
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, AsRefStr)]
-#[strum(serialize_all = "snake_case")]
-pub enum StoragePhase {
-    Policy,
-    Pinned,
-}
-
-/// Records one logical storage operation, including the secure attempt and any file fallback.
-/// Callers execute each attempt and pass its result by reference; error messages and payloads
-/// are not read. The combined outcome and elapsed time are recorded when this guard is dropped.
-/// Client attribution is supplied at construction and retained until emission.
+/// Emits local fallback warnings on drop without recording or exporting any metrics.
 #[derive(Debug)]
 pub struct StorageTelemetry {
-    observation: Observation,
-    started: Instant,
+    credential_kind: CredentialKind,
+    mode: StoreMode,
+    selected_store: Store,
+    actual_store: Store,
+    operation: Operation,
+    secure_outcome: Outcome,
+    outcome: Outcome,
+    phase: StoragePhase,
+    secure_error: &'static str,
+    originator: AuthStorageOriginator,
 }
 
 impl StorageTelemetry {
@@ -191,38 +122,30 @@ impl StorageTelemetry {
         originator: AuthStorageOriginator,
     ) -> Self {
         Self {
-            observation: Observation {
-                credential_kind,
-                mode,
-                selected_store,
-                actual_store: selected_store,
-                operation,
-                secure_outcome: Outcome::NotAttempted,
-                outcome: Outcome::NotAttempted,
-                duration: Duration::ZERO,
-                phase: StoragePhase::Policy,
-                secure_error: "none",
-                save_failure: None,
-                originator,
-            },
-            started: Instant::now(),
+            credential_kind,
+            mode,
+            selected_store,
+            actual_store: selected_store,
+            operation,
+            secure_outcome: Outcome::NotAttempted,
+            outcome: Outcome::NotAttempted,
+            phase: StoragePhase::Policy,
+            secure_error: "none",
+            originator,
         }
     }
 
-    /// Pinned operations retain their configured mode but never re-evaluate fallback policy.
     pub fn with_phase(mut self, phase: StoragePhase) -> Self {
-        self.observation.phase = phase;
+        self.phase = phase;
         self
     }
 
-    /// Classifies typed causes only; never formats errors or parses their messages.
-    /// May be called before or after recording the corresponding failed secure attempt.
     pub fn record_secure_error(&mut self, error: &(dyn Error + 'static)) {
         let mut cause = Some(error);
         while let Some(error) = cause {
             if let Some(error) = error.downcast_ref::<std::io::Error>() {
                 if let Some(category) = secure_error_kind(error.kind()) {
-                    self.observation.secure_error = category;
+                    self.secure_error = category;
                     return;
                 }
                 cause = error.get_ref().map(|error| error as &dyn Error);
@@ -230,13 +153,10 @@ impl StorageTelemetry {
                 cause = error.source();
             }
         }
-        self.observation.secure_error = "other";
+        self.secure_error = "other";
     }
 
-    /// Supply only fixed classifications from the account store, never diagnostic messages.
-    pub fn record_save_failure(&mut self, stage: &'static str, reason: Option<&'static str>) {
-        self.observation.save_failure = Some(SaveFailure { stage, reason });
-    }
+    pub fn record_save_failure(&mut self, _stage: &'static str, _reason: Option<&'static str>) {}
 
     pub fn record_load_attempt<T, E>(&mut self, store: Store, result: &Result<Option<T>, E>) {
         let outcome = match result {
@@ -265,15 +185,14 @@ impl StorageTelemetry {
     }
 
     fn record_attempt(&mut self, store: Store, outcome: Outcome) {
-        self.observation.actual_store = store;
-        self.observation.outcome = outcome;
+        self.actual_store = store;
+        self.outcome = outcome;
         if matches!(store, Store::DirectKeyring | Store::Secrets) {
-            self.observation.secure_outcome = outcome;
+            self.secure_outcome = outcome;
             if outcome != Outcome::Error {
-                self.observation.secure_error = "none";
-                self.observation.save_failure = None;
-            } else if self.observation.secure_error == "none" {
-                self.observation.secure_error = "other";
+                self.secure_error = "none";
+            } else if self.secure_error == "none" {
+                self.secure_error = "other";
             }
         }
     }
@@ -281,14 +200,36 @@ impl StorageTelemetry {
 
 impl Drop for StorageTelemetry {
     fn drop(&mut self) {
-        if self.observation.outcome == Outcome::NotAttempted {
+        if self.outcome == Outcome::NotAttempted {
             return;
         }
-        self.observation.duration = self.started.elapsed();
-        self.observation.record();
+        let fallback = match (
+            self.mode,
+            self.phase,
+            self.actual_store,
+            self.secure_outcome,
+        ) {
+            (StoreMode::Auto, StoragePhase::Policy, Store::File, Outcome::Error) => "secure_error",
+            (StoreMode::Auto, StoragePhase::Policy, Store::File, Outcome::NotFound) => {
+                "secure_entry_missing"
+            }
+            _ => "none",
+        };
+        if fallback != "none" {
+            tracing::warn!(
+                credential_kind = self.credential_kind.as_ref(),
+                store_mode = self.mode.as_ref(),
+                selected_store = self.selected_store.as_ref(),
+                actual_store = self.actual_store.as_ref(),
+                operation = self.operation.as_ref(),
+                secure_outcome = self.secure_outcome.as_ref(),
+                outcome = self.outcome.as_ref(),
+                fallback_reason = fallback,
+                secure_error = self.secure_error,
+                storage_phase = self.phase.as_ref(),
+                originator = self.originator.as_str(),
+                "credential storage file fallback completed"
+            );
+        }
     }
 }
-
-#[cfg(test)]
-#[path = "auth_storage_tests.rs"]
-mod tests;

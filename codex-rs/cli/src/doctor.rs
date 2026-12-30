@@ -445,7 +445,7 @@ async fn build_report(
                 },
                 async {
                     run_sync_check("auth", progress.clone(), || match &auth_manager_result {
-                        Ok(manager) => auth_check(config, manager.is_workload_identity_selected()),
+                        Ok(_manager) => auth_check(config, /*workload_identity_selected*/ false),
                         Err(error) => DoctorCheck::new(
                             "auth.load",
                             "auth",

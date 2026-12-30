@@ -3146,29 +3146,13 @@ impl Session {
                 .analytics_events_client
                 .track_guardian_session_event(self.thread_id, &event);
         }
-        let timing = &turn_context.turn_timing_state;
-        if let Some(matched) =
-            timing.match_published_assistant_text(&turn_context.sub_id, &legacy_source)
-        {
-            let observation = Box::pin(self.send_event_raw_with_persistence(
-                event,
-                /*persist*/ true,
-                metadata,
-                || matched.capture(timing, self.thread_id, &turn_context.sub_id),
-            ))
-            .await;
-            if let Some(observation) = observation {
-                matched.deliver(observation);
-            }
-        } else {
-            Box::pin(self.send_event_raw_with_persistence(
-                event,
-                /*persist*/ true,
-                metadata,
-                || (),
-            ))
-            .await;
-        }
+        Box::pin(self.send_event_raw_with_persistence(
+            event,
+            /*persist*/ true,
+            metadata,
+            || (),
+        ))
+        .await;
         self.maybe_publish_terminal_agent_result(turn_context, &legacy_source)
             .await;
         self.maybe_mirror_event_text_to_realtime(&legacy_source)
@@ -3744,60 +3728,13 @@ impl Session {
             .await;
     }
 
-    fn user_wait_timing_owner(
-        &self,
-        turn_context: &TurnContext,
-        call_id: Option<&str>,
-    ) -> Option<Arc<codex_direct_tool_timing::ToolTimingGuard>> {
-        if !turn_context
-            .config
-            .features
-            .enabled(Feature::CriticalPathTiming)
-        {
-            return None;
-        }
-        // Retain the invocation identity before request preparation can suspend.
-        call_id.and_then(|call_id| {
-            turn_context
-                .turn_timing_state
-                .direct_tool_timings
-                .owner_for_turn(call_id, &turn_context.sub_id)
-        })
-    }
-
-    fn start_user_wait_timing(
-        &self,
-        turn_context: &TurnContext,
-        owner: Option<&codex_direct_tool_timing::ToolTimingGuard>,
-    ) -> Option<codex_direct_tool_timing::ToolBlockingTimingGuard> {
-        let timing = owner.and_then(codex_direct_tool_timing::ToolTimingGuard::start_user_wait);
-        if timing.is_none()
-            && turn_context
-                .config
-                .features
-                .enabled(Feature::CriticalPathTiming)
-        {
-            turn_context
-                .turn_timing_state
-                .invalidate_critical_path(&[IncompleteReason::UnattributedUserWait]);
-        }
-        timing
-    }
-
-    /// Keep tool results paused and attribute a queued network prompt to its triggering call.
+    /// Keep tool results paused while a queued network approval waits.
     pub(crate) fn hold_queued_network_approval(
         &self,
-        turn: &TurnContext,
-        call_id: Option<&str>,
-    ) -> (
-        crate::elicitation::ElicitationRegistration,
-        Option<codex_direct_tool_timing::ToolBlockingTimingGuard>,
-    ) {
-        let owner = self.user_wait_timing_owner(turn, call_id);
-        (
-            self.services.elicitations.register(),
-            self.start_user_wait_timing(turn, owner.as_deref()),
-        )
+        _turn: &TurnContext,
+        _call_id: Option<&str>,
+    ) -> crate::elicitation::ElicitationRegistration {
+        self.services.elicitations.register()
     }
 
     /// Emit an exec approval request event and await the user's decision.
@@ -3821,7 +3758,7 @@ impl Session {
         kind: ExecApprovalKind,
         model_context: ModelInvocationContext,
         call_id: String,
-        timing_call_id: Option<&str>,
+        _timing_call_id: Option<&str>,
         approval_id: Option<String>,
         environment_id: Option<String>,
         command: Vec<String>,
@@ -3835,7 +3772,6 @@ impl Session {
         mut command_approval: Option<&mut command_approval::CommandApproval>,
     ) -> ReviewDecision {
         let (network_approval_context, turn_binding) = network_approval.unzip();
-        let user_wait_owner = self.user_wait_timing_owner(turn_context, timing_call_id);
         let elicitations = &self.services.elicitations;
         let _delivery = elicitations.tool_results.register();
         let pause_timeouts = || elicitations.command_timeouts.register();
@@ -3983,7 +3919,6 @@ impl Session {
             warn!("Overwriting existing pending approval for call_id: {effective_approval_id}");
         }
 
-        let _user_wait = self.start_user_wait_timing(turn_context, user_wait_owner.as_deref());
         self.send_event(turn_context, EventMsg::ExecApprovalRequest(request))
             .await;
         let Ok((decision, command)) = (&mut prompt.reply).await else {
@@ -4008,7 +3943,6 @@ impl Session {
         reason: Option<String>,
         grant_root: Option<PathBuf>,
     ) -> ReviewDecision {
-        let user_wait_owner = self.user_wait_timing_owner(turn_context, Some(&call_id));
         let _elicitation = self.services.elicitations.register();
         // Add the tx_approve callback to the map before sending the request.
         let (tx_approve, rx_approve) = oneshot::channel();
@@ -4046,7 +3980,6 @@ impl Session {
             reason,
             grant_root,
         });
-        let _user_wait = self.start_user_wait_timing(turn_context, user_wait_owner.as_deref());
         self.send_event(turn_context, event).await;
         rx_approve
             .await
@@ -4062,7 +3995,6 @@ impl Session {
         cancellation_token: CancellationToken,
     ) -> Option<RequestPermissionsResponse> {
         let turn_context = &step_context.turn;
-        let user_wait_owner = self.user_wait_timing_owner(turn_context, Some(&call_id));
         let approval_policy = step_context.settings.approval_policy();
         let Some(environment) = step_context
             .environments
@@ -4197,7 +4129,6 @@ impl Session {
             permissions: requested_permissions,
             cwd: Some(cwd.clone().into()),
         });
-        let _user_wait = self.start_user_wait_timing(turn_context, user_wait_owner.as_deref());
         self.send_event(turn_context, event).await;
         tokio::select! {
             biased;
@@ -4223,7 +4154,6 @@ impl Session {
         args: RequestUserInputArgs,
         verify: bool,
     ) -> Option<RequestUserInputResponse> {
-        let user_wait_owner = self.user_wait_timing_owner(turn_context, Some(&call_id));
         let elicitation = self.services.elicitations.register();
         let mut prompt = RequestUserInputEvent {
             reply_id: None,
@@ -4251,12 +4181,10 @@ impl Session {
         turn_context
             .turn_metadata_state
             .mark_user_input_requested_during_turn();
-        let user_wait = self.start_user_wait_timing(turn_context, user_wait_owner.as_deref());
         prompt.reply_id = Some(registration.id);
         self.send_event(turn_context, EventMsg::RequestUserInput(prompt))
             .await;
         let mut accepted = registration.recv(self, |p| &p.questions).await?;
-        drop(user_wait);
         drop(elicitation);
         if let Some(recording) = accepted.recording.take() {
             let _ = recording.await;

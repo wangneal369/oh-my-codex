@@ -369,9 +369,6 @@ impl AccountRequestProcessor {
         request_id: ConnectionRequestId,
         params: LoginAccountParams,
     ) -> Result<(), JSONRPCErrorError> {
-        if self.auth_manager.is_workload_identity_selected() {
-            return Err(self.configured_auth_owned_by_host_error());
-        }
         self.enterprise_login.cancel(/*login_id*/ None).await;
         match params {
             LoginAccountParams::ApiKey { api_key } => {
@@ -458,19 +455,10 @@ impl AccountRequestProcessor {
         )
     }
 
-    fn configured_auth_owned_by_host_error(&self) -> JSONRPCErrorError {
-        invalid_request(
-            "Configured external authentication is owned by the app-server host and cannot be changed through account RPCs.",
-        )
-    }
-
     fn ensure_provider_login_allowed(
         &self,
         provider: CloudLoginProvider,
     ) -> Result<(), JSONRPCErrorError> {
-        if self.auth_manager.is_workload_identity_selected() {
-            return Err(self.configured_auth_owned_by_host_error());
-        }
         if self.auth_manager.is_external_chatgpt_auth_active() {
             return Err(self.external_auth_active_error());
         }
@@ -1068,9 +1056,6 @@ impl AccountRequestProcessor {
     }
 
     async fn logout_common(&self) -> std::result::Result<Option<AuthMode>, JSONRPCErrorError> {
-        if self.auth_manager.is_workload_identity_selected() {
-            return Err(self.configured_auth_owned_by_host_error());
-        }
         self.cancel_active_login().await;
         self.logout_gateway().await?;
         let (config, _) =
@@ -1173,13 +1158,12 @@ impl AccountRequestProcessor {
                         self.auth_manager.refresh_failure_for_auth(&auth).is_some();
                     let auth_mode = auth_mode_to_api(auth.api_auth_mode());
                     let (reported_auth_method, token_opt) =
-                        if self.auth_manager.is_workload_identity_selected()
-                            || matches!(
-                                auth,
-                                CodexAuth::Headers(_)
-                                    | CodexAuth::AgentIdentity(_)
-                                    | CodexAuth::PersonalAccessToken(_)
-                            )
+                        if matches!(
+                            auth,
+                            CodexAuth::Headers(_)
+                                | CodexAuth::AgentIdentity(_)
+                                | CodexAuth::PersonalAccessToken(_)
+                        )
                             || include_token && permanent_refresh_failure
                         {
                             // Host-owned and metadata-bearing credentials are never exported.

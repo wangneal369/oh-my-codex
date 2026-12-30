@@ -47,7 +47,6 @@ use crate::state::TurnAdmission;
 use crate::state::TurnKind;
 use crate::state::TurnState;
 use crate::turn_diff_tracker::TurnDiffTracker;
-use crate::turn_milestones::TurnMilestoneWatches;
 use codex_analytics::IncompleteReason;
 use codex_analytics::TurnProfileFact;
 use codex_analytics::TurnTokenUsageFact;
@@ -387,13 +386,6 @@ impl Session {
             {
                 turn.injected_mail_ids.insert(id.clone());
             }
-        }
-        if turn_kind == TurnKind::Regular
-            && let Some(watches) = turn_context.extension_data.get::<TurnMilestoneWatches>()
-        {
-            turn_context
-                .turn_timing_state
-                .bind_milestone_watches(&watches);
         }
         let host_admission = self.host_turn_admission();
         let user_item_uuid = match input.as_slice() {

@@ -211,7 +211,6 @@ pub(super) async fn prepare(
             loader_overrides.clone(),
             strict_config,
             source_bundle.clone(),
-            codex_feedback::CodexFeedback::new(),
             Arc::new(environment),
             embedded_network_policy.clone(),
             &mut codex_app_server_client::EmbeddedStorage::default(),

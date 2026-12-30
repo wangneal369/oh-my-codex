@@ -2333,6 +2333,7 @@ pub(crate) enum FeedbackConsent {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(dead_code)]
 pub(crate) enum FeedbackReceipt {
     Uploaded { thread_id: String },
     Saved { path: String },

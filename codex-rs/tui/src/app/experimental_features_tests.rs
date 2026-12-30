@@ -30,7 +30,6 @@ async fn start_feature_server(
         loader,
         /*strict_config*/ false,
         Default::default(),
-        codex_feedback::CodexFeedback::new(),
         Arc::new(EnvironmentManager::default_for_tests()),
         Default::default(),
         &mut codex_app_server_client::EmbeddedStorage::default(),
