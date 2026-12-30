@@ -5,7 +5,6 @@ use codex_config::LoaderOverrides;
 use codex_config::loader::load_guardian_policy_snapshot;
 use codex_config::test_support::CloudConfigBundleFixture;
 use codex_config::types::WindowsSandboxModeToml;
-use codex_core::CodexThreadSettingsOverrides;
 use codex_core::config::ConfigBuilder;
 use codex_exec_server::LOCAL_FS;
 use codex_features::Feature;
@@ -341,7 +340,7 @@ async fn managed_deny_read_requirements_follow_thread_permission_updates() -> Re
     );
     let error = test
         .codex
-        .preview_thread_settings_overrides(CodexThreadSettingsOverrides {
+        .preview_thread_settings_overrides(ThreadSettingsOverrides {
             permission_profile: Some(conflicting_profile),
             ..Default::default()
         })

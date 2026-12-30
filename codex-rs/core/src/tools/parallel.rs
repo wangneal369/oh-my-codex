@@ -890,14 +890,6 @@ mod tests {
             .expect("cancelled tool response task should join")
             .expect("cancelled tool call should produce a response");
 
-        assert_eq!(
-            batch
-                .and_then(|batch| batch.completed())
-                .and_then(|work| work.path)
-                .is_some(),
-            critical_path_timing,
-            "capture requires its own gate and must finish before cancellation returns"
-        );
         let logs = String::from_utf8(
             buffer
                 .lock()

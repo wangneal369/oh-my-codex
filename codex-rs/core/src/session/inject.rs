@@ -22,6 +22,8 @@ use codex_protocol::openai_models::ModelInfo;
 use codex_protocol::protocol::AgentStatus;
 use codex_protocol::protocol::InterAgentCommunication;
 use codex_protocol::protocol::MultiAgentVersion;
+use codex_protocol::turn_input::InjectedResponseItem;
+use codex_protocol::turn_input::ItemRetention;
 use codex_thread_store::PersistContext;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -469,6 +471,69 @@ impl Session {
         };
         self.record_conversation_items(turn_context, turn_context.model_info(), &items)
             .await;
+    }
+
+    /// Injects Responses items with persisted retention policies. After the durable checkpoint,
+    /// plaintext agent mail follows the same wake policy for native and hosted roots.
+    pub(crate) async fn inject_response_items_with_retention(
+        self: &Arc<Self>,
+        items: Vec<impl Into<InjectedResponseItem>>,
+    ) -> CodexResult<()> {
+        let items: Vec<InjectedResponseItem> = items.into_iter().map(Into::into).collect();
+        let agent_mail = items
+            .iter()
+            .all(|item| item.retention == ItemRetention::Unspecified)
+            && plaintext_agent_messages(items.iter().map(|item| &item.item)).is_some();
+        let recorded_through = self.record_injected_items(items).await?;
+        self.checkpoint_client_injection(agent_mail.then_some(recorded_through))
+            .await?;
+        Ok(())
+    }
+
+    /// Validates and records raw client-injected Responses items immediately before
+    /// admitting a user turn or durable checkpoint.
+    pub(crate) async fn record_injected_items(
+        self: &Arc<Self>,
+        items: Vec<impl Into<InjectedResponseItem>>,
+    ) -> CodexResult<u64> {
+        if items.is_empty() {
+            return Err(CodexErr::InvalidRequest(
+                "items must not be empty".to_string(),
+            ));
+        }
+        let items: Vec<InjectedResponseItem> = items.into_iter().map(Into::into).collect();
+        for item in &items {
+            self.validate_injected_response_item(&item.item)?;
+        }
+        Self::validate_item_retention(&items)?;
+        let turn_context = self.history_injection_context().await?;
+        self.inject_client_response_items(items, &turn_context)
+            .await
+    }
+
+    fn validate_item_retention(items: &[InjectedResponseItem]) -> CodexResult<()> {
+        let mut indexed_items = items.iter().enumerate();
+        while let Some((index, item)) = indexed_items.next() {
+            if matches!(
+                item.retention,
+                ItemRetention::Unspecified | ItemRetention::Default
+            ) {
+                continue;
+            }
+            let needs_call = crate::tools::output_call_id(&item.item).is_some()
+                && !matches!(&item.item, ResponseItem::ToolSearchOutput { execution, .. } if execution == "server");
+            if (crate::tools::input_call_id(&item.item).is_some() || needs_call)
+                && !indexed_items.next().is_some_and(|(_, output)| {
+                    output.retention == item.retention
+                        && crate::tools::is_matching_tool_output(&item.item, &output.item)
+                })
+            {
+                return Err(CodexErr::InvalidRequest(format!(
+                    "items[{index}]: retained tool calls and outputs must be adjacent in the same request, call first, with the same retention policy"
+                )));
+            }
+        }
+        Ok(())
     }
 }
 

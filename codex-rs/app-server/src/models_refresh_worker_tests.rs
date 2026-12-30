@@ -10,7 +10,6 @@ use codex_config::LoaderOverrides;
 use codex_config::test_support::CloudConfigBundleFixture;
 use codex_core::config::ConfigBuilder;
 use codex_core::config::ConfigOverrides;
-use codex_feedback::CodexFeedback;
 use codex_http_client::HttpClientFactory;
 use codex_models_manager::manager::ModelCatalogSettings;
 use codex_models_manager::manager::ModelsEndpointClient;
@@ -289,10 +288,25 @@ async fn background_refresh_blocks_invalid_requirements_then_recovers() -> anyho
         Arc::clone(&config),
         test_thread_manager(&config, Some(models_manager), auth_manager),
     ));
-    let feedback = CodexFeedback::new();
+    let captured_logs = Arc::new(Mutex::new(Vec::<u8>::new()));
+    let writer_logs = Arc::clone(&captured_logs);
+    struct SharedBuf(Arc<Mutex<Vec<u8>>>);
+    impl std::io::Write for SharedBuf {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
     // This test uses Tokio's current-thread runtime, so spawned refreshes share the subscriber.
     let _subscriber_guard = tracing::subscriber::set_default(
-        tracing_subscriber::registry().with(feedback.logger_layer()),
+        tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_max_level(tracing::Level::WARN)
+            .with_writer(move || SharedBuf(Arc::clone(&writer_logs)))
+            .finish(),
     );
     let worker = spawn_with_interval(&catalog, Duration::from_millis(/*millis*/ 10));
     tokio::time::timeout(Duration::from_secs(/*secs*/ 10), async {
@@ -325,12 +339,7 @@ async fn background_refresh_blocks_invalid_requirements_then_recovers() -> anyho
     })
     .await?;
     drop(worker);
-    let logs = String::from_utf8(
-        feedback
-            .snapshot(/*session_id*/ None)
-            .log_attachment(/*logs_override*/ None)
-            .buffer,
-    )?;
+    let logs = String::from_utf8(captured_logs.lock().unwrap().clone())?;
     assert!(logs.contains("model catalog refresh blocked by provider requirements"));
     assert!(logs.contains("error_kind=InvalidData"));
     assert!(!logs.contains("private-provider-token-marker"));

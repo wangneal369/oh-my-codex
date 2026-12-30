@@ -15,7 +15,6 @@ pub(crate) use shutdown::thread_store_error_kind;
 
 use self::registry::ThreadRegistry;
 use crate::CodexAppsToolsCache;
-use crate::CodexThreadSettingsOverrides;
 use crate::agent::AgentStatus;
 use crate::agent::LocalAgentControl;
 use crate::agent::api::AgentControl;
@@ -2047,7 +2046,10 @@ impl ThreadManager {
     pub async fn fork_options_from_parent(
         &self,
         source_thread_id: ThreadId,
-    ) -> CodexResult<(StartThreadOptions, CodexThreadSettingsOverrides)> {
+    ) -> CodexResult<(
+        StartThreadOptions,
+        codex_protocol::protocol::ThreadSettingsOverrides,
+    )> {
         let parent = self.get_thread(source_thread_id).await?;
         let (config, settings, windows_sandbox_level, environments, reasoning_effort_pin) =
             parent.session.fork_config().await;
@@ -2065,7 +2067,7 @@ impl ThreadManager {
                 turn_extension_init: settings.turn_extension_init,
                 ..StartThreadOptions::new(config)
             },
-            CodexThreadSettingsOverrides {
+            codex_protocol::protocol::ThreadSettingsOverrides {
                 collaboration_mode: Some(settings.collaboration_mode),
                 windows_sandbox_level: Some(windows_sandbox_level),
                 ..Default::default()

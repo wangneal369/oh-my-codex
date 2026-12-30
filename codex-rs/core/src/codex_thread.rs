@@ -6,16 +6,14 @@ use crate::context::ContextualUserFragment;
 use crate::context::GuardianReviewEvidence;
 use crate::elicitation::ElicitationRegistration;
 use crate::session::SessionIo;
-use crate::session::SessionSettingsUpdate;
 use crate::session::Submission;
-use crate::session::emit_subagent_session_started;
+use crate::session::ThreadSettingsUpdate;
 use crate::session::inject::plaintext_agent_messages;
 use crate::session::new_submission_id;
 use crate::session::session::AppServerClientMetadata;
 use crate::session::session::Session;
 use crate::session::startup_prewarm::PrewarmEligibility;
 use crate::session::startup_prewarm::PrewarmInput;
-use crate::session::step_settings::StepSettingsUpdate;
 use crate::thread_startup_metadata::ThreadStartupMetadata;
 use chrono::DateTime;
 use chrono::Utc;
@@ -27,7 +25,6 @@ use codex_extension_api::ExtensionDataInit;
 use codex_extension_api::SessionIsolation;
 use codex_extension_api::ThreadIdleCause;
 use codex_features::Feature;
-use codex_history::HistoryInitialization;
 use codex_history::RolloutItem;
 use codex_models_manager::ModelsManagerConfig;
 use codex_otel::SessionTelemetry;
@@ -39,7 +36,6 @@ use codex_protocol::config_types::ApprovalsReviewer;
 use codex_protocol::config_types::CollaborationMode;
 use codex_protocol::config_types::Personality;
 use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::config_types::WindowsSandboxLevel;
 use codex_protocol::error::CodexErr;
 use codex_protocol::error::Result as CodexResult;
 use codex_protocol::mcp::CallToolResult;
@@ -59,19 +55,16 @@ use codex_protocol::protocol::MultiAgentVersion;
 use codex_protocol::protocol::Op;
 use codex_protocol::protocol::SandboxPolicy;
 use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
 use codex_protocol::protocol::ThreadHistoryMode;
 use codex_protocol::protocol::ThreadMemoryMode;
 use codex_protocol::protocol::ThreadSettingsOverrides;
 use codex_protocol::protocol::ThreadSettingsSnapshot;
 use codex_protocol::protocol::ThreadSource;
 use codex_protocol::protocol::TokenUsageInfo;
-use codex_protocol::protocol::TurnEnvironmentRequests;
 use codex_protocol::protocol::TurnEnvironmentSelection;
 use codex_protocol::protocol::TurnEnvironmentSelections;
 use codex_protocol::protocol::W3cTraceContext;
 use codex_protocol::turn_input::InjectedResponseItem;
-use codex_protocol::turn_input::ItemRetention;
 use codex_protocol::turn_input::RecoverTurnRequest;
 use codex_protocol::turn_input::StartIfIdleSubmission;
 use codex_protocol::turn_input::SteerSubmission;
@@ -200,33 +193,6 @@ impl ThreadConfigSnapshot {
             self.cwd().as_path(),
         )
     }
-}
-
-/// Thread settings overrides that app-server validates before starting a turn.
-#[derive(Clone, Default)]
-pub struct CodexThreadSettingsOverrides {
-    /// Omission preserves the runtime country.
-    pub request_country: Option<RequestCountry>,
-    /// Replaces the data captured by future turns. Omission preserves it.
-    pub turn_extension_init: Option<codex_extension_api::ExtensionDataInit>,
-    pub environments: Option<TurnEnvironmentRequests>,
-    pub runtime_workspace_roots: Option<Vec<AbsolutePathBuf>>,
-    pub profile_workspace_roots: Option<Vec<ProfileWorkspaceRoot>>,
-    pub approval_policy: Option<AskForApproval>,
-    pub approvals_reviewer: Option<ApprovalsReviewer>,
-    /// Retained selection when restoring an effective reviewer forced by policy.
-    pub requested_approvals_reviewer: Option<ApprovalsReviewer>,
-    pub sandbox_policy: Option<SandboxPolicy>,
-    pub permission_profile: Option<PermissionProfile>,
-    pub active_permission_profile: Option<ActivePermissionProfile>,
-    pub windows_sandbox_level: Option<WindowsSandboxLevel>,
-    pub model: Option<String>,
-    pub effort: Option<Option<ReasoningEffort>>,
-    pub summary: Option<ReasoningSummary>,
-    pub service_tier: Option<Option<String>>,
-    pub collaboration_mode: Option<CollaborationMode>,
-    pub personality: Option<Personality>,
-    pub disabled_plugin_ids: Option<Vec<String>>,
 }
 
 /// Controls how cloud catalog refresh shares time with catalog lock contention.
@@ -446,21 +412,9 @@ impl CodexThread {
         else {
             return;
         };
-
-        for contributor in self
-            .session
-            .services
-            .extensions
-            .thread_lifecycle_contributors()
-        {
-            contributor
-                .on_thread_reattach(codex_extension_api::ThreadReattachInput {
-                    session_store: &self.session.services.session_extension_data,
-                    thread_store: &self.session.services.thread_extension_data,
-                    reattach_data,
-                })
-                .await;
-        }
+        self.session
+            .emit_thread_reattach_lifecycle(reattach_data)
+            .await;
     }
 
     /// Whether analytics is enabled for this thread after configuration and host overrides.
@@ -583,65 +537,19 @@ impl CodexThread {
         client_metadata: AppServerClientMetadata,
         resumed_created_at: Option<DateTime<Utc>>,
     ) {
-        let SessionSource::SubAgent(source @ SubAgentSource::ThreadSpawn { .. }) =
-            &self.session_source
-        else {
-            return;
-        };
-        let config = self.config_snapshot().await;
-        emit_subagent_session_started(
-            &self.session.services.analytics_events_client,
-            client_metadata,
-            self.session.session_id(),
-            self.session.thread_id(),
-            config.parent_thread_id,
-            config,
-            source.clone(),
-            resumed_created_at,
-        );
+        self.session
+            .emit_subagent_session_started(&self.session_source, client_metadata, resumed_created_at)
+            .await;
     }
 
     pub(crate) async fn emit_thread_ready_lifecycle(&self) {
-        let contributors = self
-            .session
-            .services
-            .extensions
-            .thread_lifecycle_contributors();
-        // Hook-free reviewers must reach their owner without suspending after registration.
-        // Otherwise cancellation can strand the registered thread before cleanup is installed.
-        if contributors.is_empty() {
-            return;
-        }
-        let (config, history_initialization, history_mode) =
-            self.session.thread_ready_config().await;
-        for contributor in contributors {
-            contributor
-                .on_thread_ready(codex_extension_api::ThreadReadyInput {
-                    config: config.as_ref(),
-                    session_source: &self.session_source,
-                    history_initialization,
-                    history_mode,
-                    session_store: &self.session.services.session_extension_data,
-                    thread_store: &self.session.services.thread_extension_data,
-                })
-                .await;
-        }
+        self.session
+            .emit_thread_ready_lifecycle(&self.session_source)
+            .await;
     }
 
     pub(crate) async fn emit_thread_resume_lifecycle(&self) {
-        for contributor in self
-            .session
-            .services
-            .extensions
-            .thread_lifecycle_contributors()
-        {
-            contributor
-                .on_thread_resume(codex_extension_api::ThreadResumeInput {
-                    session_store: &self.session.services.session_extension_data,
-                    thread_store: &self.session.services.thread_extension_data,
-                })
-                .await;
-        }
+        self.session.emit_thread_resume_lifecycle().await;
     }
 
     pub async fn emit_thread_idle_lifecycle_if_idle(&self, cause: ThreadIdleCause) {
@@ -1092,10 +1000,11 @@ impl CodexThread {
     /// Preview the settings Core would save, including the selected service tier.
     pub async fn preview_thread_settings_overrides(
         &self,
-        overrides: CodexThreadSettingsOverrides,
+        overrides: impl Into<ThreadSettingsUpdate>,
     ) -> ConstraintResult<ThreadConfigSnapshot> {
-        let updates = self.thread_settings_update(overrides);
-        self.session.preview_settings(&updates).await
+        self.session
+            .preview_thread_settings_overrides(overrides)
+            .await
     }
 
     /// Queues settings for future turns and waits for Core to accept or reject them.
@@ -1129,14 +1038,9 @@ impl CodexThread {
     /// rather than reverting to the original layer-backed config.
     pub async fn restore_thread_settings(
         &self,
-        settings: CodexThreadSettingsOverrides,
+        settings: impl Into<ThreadSettingsUpdate>,
     ) -> ConstraintResult<()> {
-        let updates = self.thread_settings_update(settings);
-        let commit = self.session.update_settings(updates).await?;
-        if let Some(accepted) = commit.host_acceptance {
-            let _ = accepted.await;
-        }
-        Ok(())
+        self.session.restore_thread_settings(settings).await
     }
 
     /// Replaces tools for subsequent model steps and future turns, preserving in-flight calls.
@@ -1162,58 +1066,6 @@ impl CodexThread {
     /// Serializes snapshot capture and persistence with accepted settings updates.
     pub async fn checkpoint_thread_settings(&self) -> ThreadStoreResult<()> {
         self.session.checkpoint_thread_settings().await
-    }
-
-    fn thread_settings_update(
-        &self,
-        overrides: CodexThreadSettingsOverrides,
-    ) -> SessionSettingsUpdate {
-        let CodexThreadSettingsOverrides {
-            request_country,
-            turn_extension_init,
-            environments: environment_requests,
-            runtime_workspace_roots,
-            profile_workspace_roots,
-            approval_policy,
-            approvals_reviewer,
-            requested_approvals_reviewer,
-            sandbox_policy,
-            permission_profile,
-            active_permission_profile,
-            windows_sandbox_level,
-            model,
-            effort,
-            summary,
-            service_tier,
-            collaboration_mode,
-            personality,
-            disabled_plugin_ids,
-        } = overrides;
-        SessionSettingsUpdate {
-            requested_approvals_reviewer,
-            turn_extension_init,
-            step_settings: StepSettingsUpdate {
-                request_country,
-                model,
-                effort,
-                collaboration_mode,
-                reasoning_summary: summary,
-                service_tier,
-                personality,
-                approval_policy,
-                approvals_reviewer,
-            },
-            environments: environment_requests
-                .map(|requests| requests.select(&self.session.services.selected_capability_roots)),
-            runtime_workspace_roots,
-            profile_workspace_roots,
-            sandbox_policy,
-            permission_profile,
-            active_permission_profile,
-            windows_sandbox_level,
-            disabled_plugin_ids,
-            ..Default::default()
-        }
     }
 
     pub async fn next_event(&self) -> CodexResult<Event> {
@@ -1290,35 +1142,8 @@ impl CodexThread {
         mode: crate::guardian_review::RecordedReviewMode,
         cancellation: &CancellationToken,
     ) -> CodexResult<crate::guardian_review::GuardianReviewResult> {
-        if self.session.turn_coordinator.has_turn().await {
-            return Err(CodexErr::InvalidRequest("thread has an active turn".into()));
-        }
-        if matches!(
-            mode,
-            crate::guardian_review::RecordedReviewMode::Attached(_)
-        ) {
-            // On resume or fork, evidence intake starts at the existing history tail.
-            let (config, initialization, history_mode) = self.session.thread_ready_config().await;
-            if !matches!(initialization, HistoryInitialization::New)
-                || self.session_source().is_non_root_agent()
-                || config.ephemeral
-                || history_mode != ThreadHistoryMode::Paginated
-            {
-                return Err(CodexErr::InvalidRequest(
-                    "Guardian V3 recorded review requires a fresh, non-ephemeral root thread with paginated history".into(),
-                ));
-            }
-        }
-        if mode.root_evidence().is_some()
-            && (!self.config().await.ephemeral
-                || matches!(self.session_source(), SessionSource::SubAgent(_)))
-        {
-            return Err(CodexErr::InvalidRequest(
-                "recorded worker review requires an ephemeral non-subagent thread".into(),
-            ));
-        }
-        let history = self.session.clone_history().await;
-        crate::guardian::review_tool_call(&self.session, history, tool_call, mode, cancellation)
+        self.session
+            .review_recorded_call(&self.session_source, tool_call, mode, cancellation)
             .await
     }
 
@@ -1375,16 +1200,9 @@ impl CodexThread {
         &self,
         items: Vec<impl Into<InjectedResponseItem>>,
     ) -> CodexResult<()> {
-        let items: Vec<InjectedResponseItem> = items.into_iter().map(Into::into).collect();
-        let agent_mail = items
-            .iter()
-            .all(|item| item.retention == ItemRetention::Unspecified)
-            && plaintext_agent_messages(items.iter().map(|item| &item.item)).is_some();
-        let recorded_through = self.record_injected_items(items).await?;
         self.session
-            .checkpoint_client_injection(agent_mail.then_some(recorded_through))
-            .await?;
-        Ok(())
+            .inject_response_items_with_retention(items)
+            .await
     }
 
     /// Returns the first prompt for an approved plan, recording untrusted context if needed.
@@ -1409,52 +1227,7 @@ impl CodexThread {
         &self,
         items: Vec<ResponseItem>,
     ) -> CodexResult<()> {
-        self.record_injected_items(items).await.map(|_| ())
-    }
-
-    async fn record_injected_items(
-        &self,
-        items: Vec<impl Into<InjectedResponseItem>>,
-    ) -> CodexResult<u64> {
-        if items.is_empty() {
-            return Err(CodexErr::InvalidRequest(
-                "items must not be empty".to_string(),
-            ));
-        }
-        let items: Vec<InjectedResponseItem> = items.into_iter().map(Into::into).collect();
-        for item in &items {
-            self.session.validate_injected_response_item(&item.item)?;
-        }
-        Self::validate_item_retention(&items)?;
-        let turn_context = self.session.history_injection_context().await?;
-        self.session
-            .inject_client_response_items(items, &turn_context)
-            .await
-    }
-
-    fn validate_item_retention(items: &[InjectedResponseItem]) -> CodexResult<()> {
-        let mut indexed_items = items.iter().enumerate();
-        while let Some((index, item)) = indexed_items.next() {
-            if matches!(
-                item.retention,
-                ItemRetention::Unspecified | ItemRetention::Default
-            ) {
-                continue;
-            }
-            let needs_call = crate::tools::output_call_id(&item.item).is_some()
-                && !matches!(&item.item, ResponseItem::ToolSearchOutput { execution, .. } if execution == "server");
-            if (crate::tools::input_call_id(&item.item).is_some() || needs_call)
-                && !indexed_items.next().is_some_and(|(_, output)| {
-                    output.retention == item.retention
-                        && crate::tools::is_matching_tool_output(&item.item, &output.item)
-                })
-            {
-                return Err(CodexErr::InvalidRequest(format!(
-                    "items[{index}]: retained tool calls and outputs must be adjacent in the same request, call first, with the same retention policy"
-                )));
-            }
-        }
-        Ok(())
+        self.session.record_injected_items(items).await.map(|_| ())
     }
 
     pub fn rollout_path(&self) -> Option<PathBuf> {
@@ -1596,16 +1369,7 @@ impl CodexThread {
 
     /// Returns the active turn's reviewer, including live updates, or the thread default.
     pub async fn approvals_reviewer_for_turn(&self, turn_id: &str) -> ApprovalsReviewer {
-        if let Some((turn, settings, _, _)) = self
-            .session
-            .active_turn_context_and_strict_auto_review()
-            .await
-            && turn.sub_id == turn_id
-        {
-            settings.approvals_reviewer()
-        } else {
-            self.config_snapshot().await.approvals_reviewer
-        }
+        self.session.approvals_reviewer_for_turn(turn_id).await
     }
 
     /// Returns thread-owned settings suitable for rollout persistence and resume.
@@ -1614,7 +1378,7 @@ impl CodexThread {
     }
 
     /// Captures thread-owned settings and environment selections for runtime restoration.
-    pub async fn restorable_thread_settings(&self) -> CodexThreadSettingsOverrides {
+    pub async fn restorable_thread_settings(&self) -> ThreadSettingsUpdate {
         self.session.restorable_thread_settings().await
     }
 
@@ -1648,12 +1412,7 @@ impl CodexThread {
 
     /// List the thread's current hook declarations, including its selected, ready environments.
     pub fn list_hooks(&self) -> codex_hooks::HookListOutcome {
-        let environments = self.session.services.turn_environments.snapshot_now();
-        let sources = crate::hook_environment_executor::environment_hook_sources(
-            &environments,
-            /*target_environments*/ &[],
-        );
-        self.session.hooks().list_with_environment_hooks(sources)
+        self.session.list_hooks()
     }
 
     /// Rebuilds the MCP projection on the next regular turn, after turn start and before
@@ -1958,17 +1717,8 @@ impl CodexThread {
         arguments: serde_json::Value,
         meta: Option<serde_json::Value>,
     ) -> anyhow::Result<codex_mcp::McpEventStream> {
-        let meta = match meta.as_ref() {
-            Some(serde_json::Value::Object(meta)) => Some(meta),
-            Some(other) => {
-                anyhow::bail!("MCP event request _meta must be a JSON object, got {other}")
-            }
-            None => None,
-        };
-        let _ = self.session.services.auth_manager.auth().await;
-        self.session.refresh_mcp_if_dirty().await;
-        codex_mcp::McpResourceClient::new(Arc::clone(&self.session.services.mcp_runtime))
-            .open_event_stream(name, &arguments, meta)
+        self.session
+            .start_mcp_event_stream(name, arguments, meta)
             .await
     }
 
@@ -1980,31 +1730,8 @@ impl CodexThread {
         arguments: Option<serde_json::Value>,
         meta: Option<serde_json::Value>,
     ) -> anyhow::Result<CallToolResult> {
-        // Direct calls skip the model's per-action approval checks.
-        if server == codex_mcp::CODEX_APPS_MCP_SERVER_NAME
-            && self
-                .thread_extension_data()
-                .get::<crate::DenyUserReviewedAppActions>()
-                .is_some()
-        {
-            return Ok(CallToolResult::from_error_text(
-                "Direct app tool calls are unavailable on this thread.".into(),
-            ));
-        }
-        self.session.refresh_mcp_if_dirty().await;
-        if crate::search_mcp::can_route_to_web_run(
-            server,
-            tool,
-            meta.as_ref()
-                .and_then(serde_json::Value::as_object)
-                .and_then(crate::search_mcp::request_resource_uri),
-        ) {
-            crate::search_mcp::check_raw_web_run(&self.session).await?;
-        }
         self.session
-            .services
-            .mcp_runtime
-            .latest_call_tool_without_attribution(server, environment_id, tool, arguments, meta)
+            .call_mcp_tool(server, environment_id, tool, arguments, meta)
             .await
     }
 

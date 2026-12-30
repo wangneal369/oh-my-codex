@@ -1,4 +1,3 @@
-use super::ToolBatchTiming;
 use codex_analytics::IncompleteReason;
 use codex_analytics::IncompleteReason::*;
 use codex_analytics::TurnCriticalPath;
@@ -521,7 +520,7 @@ async fn invalidation_and_late_guard_drop_cannot_restore_a_frozen_path() {
     timing.enable_critical_path();
     timing.invalidate_critical_path(&[UnattributedReview]);
     timing.mark_turn_started(Instant::now()).await;
-    let guard = timing.begin_tool_blocking(Some(ToolBatchTiming::default()));
+    let guard = timing.begin_tool_blocking();
     let barrier = std::sync::Barrier::new(2);
     std::thread::scope(|scope| {
         for reason in [UnsupportedOperation, UnattributedUserWait] {
@@ -564,50 +563,6 @@ fn critical_path_fallback_depends_on_whether_the_turn_started() {
     );
 }
 
-#[tokio::test]
-async fn completed_batch_guard_retains_its_path_across_turns() {
-    let started_at = Instant::now() - Duration::from_secs(2);
-    let previous_turn = TurnTimingState::default();
-    let previous_batch = ToolBatchTiming::default();
-    let previous_call = previous_turn.direct_tool_timings.start_turn_direct_call(
-        "reviewed",
-        "turn",
-        previous_batch.clone(),
-        started_at,
-        Some(CriticalPath::default()),
-    );
-    drop(previous_turn);
-    let timing = Arc::new(TurnTimingState::default());
-    timing.enable_critical_path();
-    timing.mark_turn_started(started_at).await;
-    let batch = ToolBatchTiming::default();
-    let review_path = CriticalPath::default().work(
-        started_at,
-        started_at + Duration::from_secs(1),
-        WorkKind::AutoReview,
-    );
-    let call = timing.direct_tool_timings.start_turn_direct_call(
-        "reviewed",
-        "turn",
-        batch.clone(),
-        started_at + Duration::from_secs(1),
-        Some(review_path),
-    );
-    // A late guard from an earlier turn cannot finish or invalidate the reused ID.
-    drop(previous_call);
-    assert!(previous_batch.completed().unwrap().path.is_some());
-    assert!(batch.completed().is_none());
-    let guard = timing.begin_tool_blocking(Some(batch));
-    drop(call);
-    drop(guard);
-    timing.complete_profile_and_duration_ms().await;
-    let path = timing.snapshot_path(Instant::now()).unwrap();
-    let totals = path.durations(started_at, path.end().unwrap());
-    assert_eq!(totals.auto_review, Duration::from_secs(1));
-    assert_eq!(totals.unknown, Duration::ZERO);
-    assert!(totals.tools >= Duration::from_secs(1));
-}
-
 #[test]
 fn critical_path_report_retains_fractional_millisecond_rounding_and_compaction() {
     let start = Instant::now();
@@ -643,35 +598,6 @@ fn critical_path_report_retains_fractional_millisecond_rounding_and_compaction()
     );
 }
 
-#[test_case::test_case(false; "child_capture_disabled")]
-#[test_case::test_case(true; "child_capture_enabled")]
-#[tokio::test]
-async fn review_execution_uses_frozen_profile_window(capture_enabled: bool) {
-    let timing = super::TurnTimingState::default();
-    let execution = codex_direct_tool_timing::ReviewExecution::default();
-    execution.observe();
-    timing.observe_review_execution(execution.clone()).await;
-    if capture_enabled {
-        timing.enable_critical_path();
-    }
-    let start = Instant::now() - Duration::from_millis(25);
-    timing.mark_turn_started(start).await;
-    let first = timing.complete_profile_and_duration_ms().await;
-    let end = timing.state.lock().await.completed_at.unwrap().0;
-    assert_eq!(timing.complete_profile_and_duration_ms().await, first);
-    execution.seal();
-    let review_start = start - Duration::from_millis(100);
-    let review_end = end + Duration::from_millis(200);
-    let path = CriticalPath::default().auto_review(review_start, review_end, vec![execution]);
-    let totals = path.durations(review_start, review_end);
-    assert_eq!(
-        totals.auto_review_overhead,
-        Some(Duration::from_millis(300))
-    );
-    assert_eq!(totals.auto_review, review_end.duration_since(review_start));
-    assert_eq!(first.1, Some(end.duration_since(start).as_millis() as i64));
-}
-
 #[tokio::test]
 async fn sampling_guard_maps_optional_engine_timing_and_freezes_profile() {
     let durations = |(ttft, generation)| codex_api::ResponseEngineDurations {
@@ -693,7 +619,6 @@ async fn sampling_guard_maps_optional_engine_timing_and_freezes_profile() {
             timing: Arc::clone(&timing),
             phase: TurnProfilePhase::Sampling,
             active: true,
-            tool_batch: None,
             engine_timing: None,
             resampled: false,
         };
