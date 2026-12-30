@@ -602,7 +602,6 @@ fn parent_owned_command_is_allowed(command: SlashCommand, args: &str) -> bool {
                 | SlashCommand::Ide
                 | SlashCommand::DebugConfig
                 | SlashCommand::Theme
-                | SlashCommand::Pets
                 | SlashCommand::Ps
                 | SlashCommand::Stop
                 | SlashCommand::MemoryDrop
@@ -730,7 +729,6 @@ pub(crate) struct ChatComposer {
     mentions_v2_enabled: bool,
     goal_command_enabled: bool,
     persistent_command_description: Option<&'static str>,
-    pets_command_enabled: bool,
     voice_command_enabled: bool,
     worktrees_enabled: bool,
     windows_degraded_sandbox_active: bool,
@@ -895,7 +893,6 @@ impl ChatComposer {
             mentions_v2_enabled: false,
             goal_command_enabled: false,
             persistent_command_description: None,
-            pets_command_enabled: false,
             voice_command_enabled: false,
             worktrees_enabled: false,
             windows_degraded_sandbox_active: false,
@@ -9468,7 +9465,6 @@ mod tests {
             ("/mo", "model"),
             ("/res", "resume"),
             ("/ar", "archive"),
-            ("/pet", "pets"),
             ("/bt", "btw"),
             ("/si", "side"),
         ] {
@@ -9481,7 +9477,6 @@ mod tests {
                 "Ask Codex to do anything".to_string(),
                 /*disable_paste_burst*/ false,
             );
-            composer.set_pets_command_enabled(/*enabled*/ true);
             type_chars_humanlike(&mut composer, &input.chars().collect::<Vec<_>>());
 
             match &composer.popups.active {

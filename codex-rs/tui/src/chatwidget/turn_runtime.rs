@@ -136,10 +136,6 @@ impl ChatWidget {
         self.reasoning_header = None;
         self.status_state.reasoning_item_id = None;
         self.status_state.reasoning_resume_turn_id = None;
-        self.set_ambient_pet_notification(
-            crate::pets::PetNotificationKind::Running,
-            /*body*/ None,
-        );
         self.request_redraw();
     }
 
@@ -218,10 +214,6 @@ impl ChatWidget {
         self.clear_safety_buffering();
         self.update_task_running_state();
         self.clear_turn_command_state();
-        if !from_replay {
-            let body = Notification::agent_turn_preview(&notification_response);
-            self.set_ambient_pet_notification(crate::pets::PetNotificationKind::Review, body);
-        }
         self.request_redraw();
 
         let had_pending_steers = !self.input_queue.pending_steers.is_empty();
@@ -442,10 +434,6 @@ impl ChatWidget {
         self.input_queue.submit_pending_steers_after_interrupt = false;
         self.finalize_turn();
         self.add_to_history(history_cell::new_error_event(message));
-        self.set_ambient_pet_notification(
-            crate::pets::PetNotificationKind::Failed,
-            /*body*/ None,
-        );
         self.request_redraw();
 
         // After an error ends the turn, try sending the next queued input.

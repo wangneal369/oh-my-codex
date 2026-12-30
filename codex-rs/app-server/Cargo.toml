@@ -49,14 +49,12 @@ codex-exec-server = { workspace = true }
 codex-extension-api = { workspace = true }
 codex-features = { workspace = true }
 codex-multi-env-copy-file = { workspace = true }
-codex-goal-extension = { workspace = true }
 codex-git-attribution = { workspace = true }
 codex-guardian-v2 = { workspace = true }
 codex-guardian-v3 = { workspace = true }
 codex-git-utils = { workspace = true }
 codex-file-watcher = { workspace = true }
 codex-hooks = { workspace = true }
-codex-history-notes-extension = { workspace = true }
 codex-http-client = { workspace = true }
 codex-otel = { workspace = true }
 codex-plugin = { workspace = true }
@@ -68,7 +66,6 @@ codex-utils-pty = { workspace = true }
 codex-file-search = { workspace = true }
 codex-login = { workspace = true }
 codex-runtime-agent-instance = { workspace = true }
-codex-image-generation-extension = { workspace = true }
 codex-memories-extension = { workspace = true }
 codex-web-search-extension = { workspace = true }
 codex-websocket-auth = { workspace = true }
@@ -80,7 +77,6 @@ codex-model-provider-info = { workspace = true }
 codex-models-manager = { workspace = true }
 codex-prompts = { workspace = true }
 codex-protocol = { workspace = true }
-codex-queue-extension = { workspace = true }
 codex-app-server-protocol = { workspace = true }
 codex-app-server-transport = { workspace = true }
 codex-rmcp-client = { workspace = true }

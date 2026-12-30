@@ -183,11 +183,11 @@ pub(super) struct CellPresentation {
     bidi_layout: bool,
     disclosure: bool,
     detailed: bool,
-    image_protocol: Option<crate::pets::ImageProtocol>,
+    image_protocol: Option<crate::image_protocol::ImageProtocol>,
 }
 
 impl TranscriptView {
-    fn rich_image_protocol(&self, mode: HistoryRenderMode) -> Option<crate::pets::ImageProtocol> {
+    fn rich_image_protocol(&self, mode: HistoryRenderMode) -> Option<crate::image_protocol::ImageProtocol> {
         self.image_protocol
             .filter(|_| mode == HistoryRenderMode::Rich)
     }

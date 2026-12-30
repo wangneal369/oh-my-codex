@@ -74,7 +74,7 @@ fn entering_dot_messages_prefers_the_accepted_find_result() {
     let mut cells = vec![image_cell(/*preview*/ None), dot_message(text)];
     let area = Rect::new(0, 0, 60, 8);
     let mut view = TranscriptView {
-        image_protocol: Some(crate::pets::ImageProtocol::Kitty),
+        image_protocol: Some(crate::image_protocol::ImageProtocol::Kitty),
         ..Default::default()
     };
     view.render(area, &mut Buffer::empty(area), &cells);
@@ -343,7 +343,7 @@ fn retained_dot_search_match_keeps_frame_after_resize() {
     ];
     let area = Rect::new(0, 0, 60, 12);
     let mut view = TranscriptView {
-        image_protocol: Some(crate::pets::ImageProtocol::Kitty),
+        image_protocol: Some(crate::image_protocol::ImageProtocol::Kitty),
         ..Default::default()
     };
     view.render(area, &mut Buffer::empty(area), &cells);
