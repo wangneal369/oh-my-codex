@@ -78,7 +78,6 @@ use codex_analytics::TurnCodexErrorFact;
 use codex_async_utils::OrCancelExt;
 use codex_attachment_store::AttachmentStore;
 use codex_attachment_store::InlineAttachmentStore;
-use codex_mcp::codex_apps_tools_cache_key as connector_runtime_context_key;
 use codex_context_fragments::RenderedFragment;
 use codex_environment_id::EnvironmentNames;
 use codex_exec_server::EnvironmentManager;
@@ -3850,7 +3849,7 @@ impl Session {
         let serving_turn = if proposing_command && request.starts_command() {
             let Some(state) = self
                 .turn_coordinator
-                .inspect(|active| active.map(|turn| Arc::clone(&turn.turn_state)))
+                .read_active_turn(|active| active.map(|turn| Arc::clone(&turn.turn_state)))
                 .await
             else {
                 return ReviewDecision::Abort;
@@ -5044,7 +5043,7 @@ impl Session {
         // Wait for executor startup below, after releasing both locks.
         let (mut settings, active_collaboration_mode, environments, inherited_environments) = self
             .turn_coordinator
-            .with_turn_and_or_cancel(&self.state, cancellation_token, |_active, state| {
+            .with_active_turn_and_or_cancel(&self.state, cancellation_token, |_active, state| {
                 let settings = turn_context.next_step_settings();
                 let active_collaboration_mode = settings
                     .active_collaboration_mode(state.history.reference_context_item_ref());

@@ -127,7 +127,7 @@ async fn non_utf8_cwd_preserves_approval_routing(
         .extensions = Arc::new(extensions.build());
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(crate::state::ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(crate::state::ActiveTurn::default()))
         .await;
     let mut review_context = GuardianReviewContext::from(&turn);
     review_context.approval_policy = AskForApproval::OnRequest;

@@ -7,9 +7,6 @@
 //! the thread becomes untracked. Client targets resolve against the same runtime
 //! publication whose connections execute the operation.
 
-#[cfg(test)]
-#[path = "runtime/apps_tool_refresh_tests.rs"]
-mod apps_tool_refresh_tests;
 mod status;
 pub use status::McpStatusSelection;
 
@@ -33,8 +30,6 @@ use anyhow::Context;
 use arc_swap::ArcSwap;
 use async_channel::Sender;
 use codex_config::types::McpServerDisabledReason;
-use crate::CodexAppsToolsCache;
-use crate::CodexAppsToolsCacheKey;
 use codex_exec_server::Environment;
 use codex_exec_server::EnvironmentManager;
 use codex_exec_server::HttpClient;
@@ -126,9 +121,7 @@ pub struct McpRuntimeInput {
     pub tx_event: Option<Sender<Event>>,
     pub startup_cancellation_token: CancellationToken,
     pub runtime_context: McpRuntimeContext,
-    pub codex_apps_tools_cache: CodexAppsToolsCache,
     pub tool_catalog_cache: McpToolCatalogCache,
-    pub codex_apps_tools_cache_key: CodexAppsToolsCacheKey,
     pub client_mcp_extensions: ClientMcpExtensions,
     pub auth: Option<CodexAuth>,
     pub auth_manager: Option<Arc<AuthManager>>,
@@ -1595,153 +1588,6 @@ mod tests {
         assert!(!gate.wait().await);
     }
 
-    #[tokio::test]
-    async fn cached_bindings_follow_the_clients_catalog_revision() -> anyhow::Result<()> {
-        let codex_home = tempfile::tempdir()?;
-        // Cloud connector runtime cache removed; apps context is inert.
-    let _ = crate::CodexAppsToolsCache::default();
-        let connections =
-            crate::connection_manager::tests::create_test_manager_with_ready_apps_client(
-                cache_context,
-                "search",
-                /*list_started*/ None,
-                /*release_list*/ None,
-            )
-            .await?;
-        // Complete the fixture's shared startup future before testing stable reuse.
-        connections.list_all_tools().await;
-        let mut config = crate::mcp::tests::test_mcp_config(codex_home.path().to_path_buf());
-        config.server_permissions.insert(
-            crate::McpServerKey::unscoped(CODEX_APPS_MCP_SERVER_NAME),
-            McpServerPermissions::Thread,
-        );
-        let published = Arc::new(PublishedMcpRuntime {
-            startup_input: None,
-            connections: Arc::clone(&connections),
-            config: Some(Arc::new(config)),
-            auth: None,
-            auth_token: None,
-            auth_manager: None,
-            auth_owner: None,
-            auth_generation: Arc::new(()),
-            plugins_available: false,
-            ready_selected_capability_roots: Vec::new(),
-            environment_selections: Arc::default(),
-            ready_environments: HashMap::new(),
-            cached_binding: Mutex::new(None),
-        });
-        let runtime = McpRuntime::empty(/*prefix_mcp_tool_names*/ true);
-        runtime.current.store(Arc::clone(&published));
-        runtime
-            .latest_call_tool_without_attribution(
-                CODEX_APPS_MCP_SERVER_NAME,
-                /*environment_id*/ None,
-                "search",
-                /*arguments*/ None,
-                /*meta*/ None,
-            )
-            .await?;
-        assert!(published.cached_binding.lock().unwrap().is_none());
-        let before = McpRuntime::binding_from_published_runtime(
-            Arc::clone(&published),
-            /*model*/ None,
-            /*required_servers*/ &[],
-            /*required_plugins*/ &HashSet::new(),
-        )
-        .await
-        .expect("initial binding");
-        let repeated = McpRuntime::binding_from_published_runtime(
-            Arc::clone(&published),
-            /*model*/ None,
-            /*required_servers*/ &[],
-            /*required_plugins*/ &HashSet::new(),
-        )
-        .await
-        .expect("cached initial binding");
-        assert!(Arc::ptr_eq(&before, &repeated));
-
-        connections.refresh_codex_apps_tools_for_discovery().await?;
-
-        let refreshed = McpRuntime::binding_from_published_runtime(
-            Arc::clone(&published),
-            /*model*/ None,
-            /*required_servers*/ &[],
-            /*required_plugins*/ &HashSet::new(),
-        )
-        .await
-        .expect("refreshed binding");
-        assert!(!Arc::ptr_eq(&before, &refreshed));
-        let call = refreshed
-            .prepare_call(
-                &crate::McpServerKey::unscoped(CODEX_APPS_MCP_SERVER_NAME),
-                "search",
-            )
-            .expect("refreshed call");
-        let error = call
-            .call_with_preparation(/*requested_timeout*/ None, || async {
-                Err(anyhow::anyhow!("reached refreshed call preparation"))
-            })
-            .await
-            .expect_err("stop before dispatch");
-        assert!(
-            error
-                .to_string()
-                .contains("reached refreshed call preparation")
-        );
-        let repeated = McpRuntime::binding_from_published_runtime(
-            Arc::clone(&published),
-            /*model*/ None,
-            /*required_servers*/ &[],
-            /*required_plugins*/ &HashSet::new(),
-        )
-        .await
-        .expect("cached refreshed binding");
-        assert!(Arc::ptr_eq(&refreshed, &repeated));
-        let released = Arc::downgrade(&refreshed);
-        let catalog = Arc::downgrade(&refreshed.catalog);
-        drop(refreshed);
-        drop(repeated);
-        assert!(
-            released.upgrade().is_none(),
-            "the runtime cache must not pin an unused binding"
-        );
-        let rebound = McpRuntime::binding_from_published_runtime(
-            Arc::clone(&published),
-            /*model*/ None,
-            /*required_servers*/ &[],
-            /*required_plugins*/ &HashSet::new(),
-        )
-        .await
-        .expect("rebound catalog");
-        assert!(Arc::ptr_eq(
-            &catalog.upgrade().expect("retained descriptions"),
-            &rebound.catalog
-        ));
-        let call = rebound
-            .prepare_call(
-                &crate::McpServerKey::unscoped(CODEX_APPS_MCP_SERVER_NAME),
-                "search",
-            )
-            .expect("rebound call");
-        call.call(
-            /*arguments*/ None, /*meta*/ None, /*timeout*/ None,
-        )
-        .await?;
-        let templates = rebound
-            .list_resource_templates(
-                &crate::McpServerKey::unscoped(CODEX_APPS_MCP_SERVER_NAME),
-                /*params*/ None,
-            )
-            .await?;
-        assert_eq!(
-            templates.resource_templates,
-            vec![rmcp::model::ResourceTemplate::new(
-                "test://{id}",
-                "test-template"
-            )]
-        );
-        Ok(())
-    }
 
     #[tokio::test]
     async fn cached_bindings_are_scoped_to_the_published_runtime() {

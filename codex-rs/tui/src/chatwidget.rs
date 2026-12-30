@@ -726,8 +726,6 @@ pub(crate) struct ChatWidget {
     review: ReviewState,
     // Active hook runs render in a dedicated live cell so they can run alongside tools.
     active_hook_cell: Option<HookCell>,
-    #[cfg(test)]
-    pet_image_support_override: Option<crate::image_protocol::PetImageSupport>,
     thread_id: Option<ThreadId>,
     /// Selected Cloud thread before its first session arrives. Keep the configured ID
     /// empty so startup and queued input continue to wait for server settings.
@@ -2165,28 +2163,11 @@ impl ChatWidget {
     }
 
     pub(crate) fn pet_image_support(&self) -> crate::image_protocol::PetImageSupport {
-        #[cfg(test)]
-        if let Some(support) = self.pet_image_support_override {
-            return support;
-        }
-        #[cfg(test)]
-        return crate::image_protocol::PetImageSupport::Unsupported(
-            crate::image_protocol::PetImageUnsupportedReason::Terminal,
-        );
-        #[cfg(not(test))]
         crate::image_protocol::detect_pet_image_support()
     }
 
     pub(crate) fn history_wrap_width(&self, width: u16) -> u16 {
         self.local_settings.conversation_width(width).max(1)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_pet_image_support_for_tests(
-        &mut self,
-        support: crate::image_protocol::PetImageSupport,
-    ) {
-        self.pet_image_support_override = Some(support);
     }
 
     pub(crate) fn token_usage(&self) -> TokenUsage {

@@ -47,7 +47,7 @@ async fn start_or_steer_preserves_input_when_the_old_turn_finishes() -> anyhow::
     );
     tokio::pin!(submit);
     assert!(submit.as_mut().now_or_never().is_none());
-    assert!(session.turn_coordinator.try_inspect(|_| ()).is_some());
+    assert!(session.turn_coordinator.try_read_active_turn(|_| ()).is_some());
     finish_active_task(&session, &finish).await;
     drop(boundary);
 

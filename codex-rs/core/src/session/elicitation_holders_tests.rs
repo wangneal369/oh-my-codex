@@ -56,7 +56,7 @@ async fn command_approval_holds_an_elicitation_until_response(capture: bool, pro
     start_timing(&mut turn_context, capture);
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
     let pause_state = session.subscribe_elicitation_pause_state();
     let timeout_pause = session.services.elicitations.command_timeouts.subscribe();
@@ -138,7 +138,7 @@ async fn patch_approval_holds_an_elicitation_until_response(capture: bool) {
     start_timing(&mut turn_context, capture);
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
     let mut pause_state = session.subscribe_elicitation_pause_state();
 
@@ -176,7 +176,7 @@ async fn permission_request_holds_an_elicitation_until_response(capture: bool) {
     start_timing(&mut turn_context, capture);
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
     let mut pause_state = session.subscribe_elicitation_pause_state();
 
@@ -238,7 +238,7 @@ async fn request_user_input_holds_an_elicitation_until_response(
     start_timing(&mut turn_context, capture);
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
     let mut pause_state = session.subscribe_elicitation_pause_state();
 
@@ -297,7 +297,7 @@ async fn withdrawing_a_question_closes_only_its_callback() {
     let thread = Arc::new(thread);
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
     let ask = || {
         session.request_user_input(
@@ -388,7 +388,7 @@ async fn permission_grant_commits_when_core_accepts_the_reply(first: FirstAction
     let thread = Arc::new(thread);
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
     let step = StepContext::for_test(Arc::clone(&turn));
     let cancel = CancellationToken::new();
@@ -453,7 +453,7 @@ async fn invalid_permission_paths_preserve_the_turn_reservation(withdrawn: bool)
     let (session, turn, events) = make_session_and_context_with_rx().await;
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
     let step = StepContext::for_test(Arc::clone(&turn));
     let mut request = Box::pin(session.request_permissions_for_environment(
@@ -471,7 +471,7 @@ async fn invalid_permission_paths_preserve_the_turn_reservation(withdrawn: bool)
     };
     let old = session
         .turn_coordinator
-        .mutate(|active| {
+        .update_active_turn(|active| {
             if withdrawn {
                 active.replace(ActiveTurn::default())
             } else {

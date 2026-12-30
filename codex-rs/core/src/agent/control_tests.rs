@@ -1232,7 +1232,7 @@ async fn cancelled_v2_send_finishes_reload_registration() {
     thread
         .session
         .turn_coordinator
-        .mutate(|active| *active = None)
+        .update_active_turn(|active| *active = None)
         .await;
     assert_eq!(
         harness.manager.try_evict_v2_thread(thread).await.unwrap(),
@@ -1543,7 +1543,7 @@ async fn check_v2_agent_reload(route: V2ReloadRoute) {
             parent_thread
                 .session
                 .turn_coordinator
-                .mutate(|active| *active = None)
+                .update_active_turn(|active| *active = None)
                 .await;
             let _ = parent_thread
                 .session
@@ -4081,7 +4081,6 @@ async fn spawn_agent_full_fork_legacy_compaction_rebuilds_child_instructions_onc
                     parent_config.codex_home.to_path_buf(),
                 )),
             ),
-            crate::CodexAppsToolsCache::default(),
             Arc::new(CompositePluginProvider::local_and_remote()),
             SessionSource::Exec,
             Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
@@ -5163,7 +5162,6 @@ async fn resume_thread_subagent_restores_stored_metadata() {
             uuid::Uuid::new_v4().to_string(),
             Arc::new(ModelCatalogSettings::disk(config.codex_home.to_path_buf())),
         ),
-        crate::CodexAppsToolsCache::default(),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
         Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),

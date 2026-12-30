@@ -14,7 +14,6 @@ pub use shutdown::SuspendedAgentTree;
 pub(crate) use shutdown::thread_store_error_kind;
 
 use self::registry::ThreadRegistry;
-use crate::CodexAppsToolsCache;
 use crate::agent::AgentStatus;
 use crate::agent::LocalAgentControl;
 use crate::agent::api::AgentControl;
@@ -846,7 +845,6 @@ impl ThreadManager {
     pub fn new(
         config: &Config,
         startup: StartupModels,
-        codex_apps_tools_cache: CodexAppsToolsCache,
         plugin_provider: Arc<dyn PluginProvider>,
         session_source: SessionSource,
         environment_manager: Arc<EnvironmentManager>,
@@ -884,7 +882,6 @@ impl ThreadManager {
         let mcp_manager = Arc::new(McpManager::new_with_extensions(
             Arc::clone(&plugins_manager),
             Arc::clone(&extensions),
-            codex_apps_tools_cache,
         ));
         let code_mode_session_provider: Arc<dyn CodeModeSessionProvider> =
             if config.features.enabled(Feature::CodeModeHost)
@@ -3203,7 +3200,6 @@ impl ThreadManagerState {
             let mcp_manager = McpManager::new_with_extensions(
                 Arc::clone(&self.plugins_manager),
                 Arc::clone(&extensions),
-                CodexAppsToolsCache::default(),
             );
             (extensions, Arc::new(mcp_manager))
         } else {

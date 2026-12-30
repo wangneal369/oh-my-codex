@@ -100,7 +100,6 @@ impl App {
         app_server: &'a mut AppServerSession,
         event: AppEvent,
     ) -> Result<DispatchOutcome<'a>> {
-        let _family = EventDispatcher::classify(&event);
         let from_agents_overview = matches!(event, AppEvent::ForkAgentsOverviewThreadReady { .. });
         let event = if let AppEvent::ForkAgentsOverviewThreadReady { thread_id } = event {
             if self.current_displayed_thread_id() != Some(thread_id)
@@ -223,6 +222,542 @@ impl App {
             }
             event => (event, None),
         };
+        EventDispatcher::dispatch(
+            self,
+            tui,
+            app_server,
+            event,
+            from_agents_overview,
+            sparkle_model,
+        )
+    }
+
+    fn finish_dispatch<'a>(&mut self, sparkle_model: Option<String>) -> DispatchOutcome<'a> {
+        if let Some(model) = sparkle_model {
+            self.thread_ledger
+                .current_mut()
+                .chat_widget
+                .on_sparkle_model_selected_from_picker(&model);
+        }
+        DispatchOutcome::Done(AppRunControl::Continue)
+    }
+
+    #[rustfmt::skip]
+    fn dispatch_agents_and_side<'a>(
+        &'a mut self,
+        tui: &'a mut tui::Tui,
+        app_server: &'a mut AppServerSession,
+        event: AppEvent,
+        _from_agents_overview: bool,
+        sparkle_model: Option<String>,
+    ) -> Result<DispatchOutcome<'a>> {
+        match event {
+            AppEvent::AgentsOverviewUsageLoaded { thread_id, request_id, result } => {
+                self.finish_agents_overview_usage(thread_id, request_id, result);
+            }
+            AppEvent::OpenAgentsOverview => self.open_agents_overview(app_server),
+            AppEvent::OpenAgentsOverviewFromKey(key) => {
+                self.open_agents_overview_from_key(app_server, key);
+            }
+            AppEvent::SearchAgentsOverview(id, limit) => {
+                self.search_agents_overview(tui.frame_requester(), app_server, id, limit);
+            }
+            AppEvent::AgentsOverviewSearchPage { id, backend_id, rows, cursor, ok } => {
+                self.apply_agents_overview_search_page(id, backend_id, rows, cursor, ok);
+            }
+            AppEvent::ShowMoreAgentsOverview => self.show_more_agents_overview(app_server),
+            AppEvent::AgentsOverviewGroupsUpdated => self.repaint_agents_overview(),
+            AppEvent::AgentsOverviewThreadsLoaded { request_id, result } => {
+                self.apply_agents_overview_thread_refresh(app_server, request_id, result);
+            }
+            AppEvent::SelectAgentsOverviewThread { thread_id }
+                if self.threads.overview.blocks_open(&thread_id) => {}
+            AppEvent::ForkAgentsOverviewThreadReady { .. } => unreachable!("normalized above"),
+            AppEvent::RenameAgentsOverviewThread { thread_id, name } => {
+                let selection = self.overview_selected_thread_id();
+                self.rename_thread(app_server, thread_id, name, RenameOrigin::Overview { selection });
+            }
+            AppEvent::ToggleAgentsOverviewPin { thread_id, pinned, target } => {
+                self.toggle_agents_overview_pin(thread_id, pinned, target, async |_| false);
+            }
+            AppEvent::AgentsOverviewPinToggled {
+                backend_id,
+                request_id,
+                thread_id,
+                pinned,
+                result,
+            } => {
+                self.complete_agents_overview_pin(
+                    app_server, backend_id, request_id, thread_id, pinned, result,
+                );
+            }
+            AppEvent::HideAgentsOverviewThread { thread_id } => {
+                self.prepare_agents_overview_removal(&HashSet::from([thread_id]));
+                self.threads.overview.hidden_threads.insert(thread_id);
+                self.repaint_agents_overview();
+            }
+            AppEvent::ConfirmAgentsOverviewAction { thread_id, action } => {
+                self.confirm_agents_overview_action(thread_id, action);
+            }
+            AppEvent::DiscoverSidebarAgents(root) => {
+                if self.thread_ledger.current_mut().task_root == Some(root) && app_server.backend_id() == root.backend_id && !self.reconnect.offline {
+                    self.refresh_agent_picker_threads(app_server, root.thread_id);
+                    tui.frame_requester().schedule_frame();
+                }
+            }
+            AppEvent::OpenSidebarDocument { fallback_for, backend_id, source, focused_thread, link } => {
+                if app_server.backend_id() == backend_id
+                    && fallback_for.is_none_or(|id| self.sidebar()
+                        .and_then(|pane| pane.desktop_click.as_ref())
+                        .is_some_and(|task| task.abort_handle().id() == id))
+                    && self.document_request_is_current(tui, app_server, focused_thread, source)
+                {
+                    self.open_document(tui, app_server, source, link);
+                }
+            }
+            AppEvent::OpenModelSidebarDocument { backend, thread_id, document } => {
+                let pending = self.threads.sidebars.entry(Some(thread_id)).or_default()
+                    .pending_documents.entry(backend).or_default();
+                const MAX_PENDING_PER_THREAD: usize = 8;
+                pending.retain(|request| request.path != document.path);
+                if pending.len() == MAX_PENDING_PER_THREAD {
+                    pending.pop_front();
+                }
+                pending.push_back(document);
+                tui.frame_requester().schedule_frame();
+            }
+            AppEvent::SidebarDocumentLoaded { backend_id, parent, tab, request, local_file, result } => {
+                let model_load = self.model_preview_load == Some(request);
+                if model_load {
+                    self.model_preview_load = None;
+                    tui.frame_requester().schedule_frame();
+                }
+                if let Some(doc) = self.threads.sidebars.get_mut(&Some(parent)).and_then(|pane| pane.documents.get_mut(&tab))
+                    && doc.backend == backend_id
+                {
+                    let snapshot = model_load && doc.model_loading() && app_server.backend_id() == backend_id;
+                    if snapshot || doc.watch.as_ref().is_some_and(|watch| watch.request == request) {
+                        doc.path_actions.set_local_file(local_file.map(|file| file.for_preview(&result)));
+                        doc.loaded(result);
+                        tui.frame_requester().schedule_frame();
+                    }
+                }
+            }
+            AppEvent::SidebarFilesLoaded { backend_id, parent, request, page } => {
+                if backend_id == app_server.backend_id()
+                    && let Some(pane) = self.threads.sidebars.get_mut(&Some(parent))
+                    && pane.files.as_ref().and_then(|files| files.scan.as_ref())
+                        .is_some_and(|(id, _)| *id == request)
+                {
+                    let selected = pane.chat_tabs().file(pane.choice).cloned();
+                    let Some(files) = pane.files.as_mut() else {
+                        return Ok(DispatchOutcome::Done(AppRunControl::Continue));
+                    };
+                    files.scan = None;
+                    if let Some(page) = page {
+                        if files.apply_page(page) {
+                            pane.restore_file_selection(selected.as_ref());
+                            pane.tabs_revision += 1;
+                        }
+                        self.start_sidebar_files_scan(app_server, parent);
+                    }
+                    tui.frame_requester().schedule_frame();
+                }
+            }
+            AppEvent::RequestSideArchive(target) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                sidebar_close::confirm_archive(self, target).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::ArchiveSideThread { thread_id, key } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if self.current_displayed_thread_id() == Some(thread_id) {
+                    if let Err(err) = crate::boxed_future!(sidebar_close::execute(self, tui, app_server, thread_id, sidebar_close::Action::Archive)).await
+                        && !self.recover_transport_error(&err)
+                    {
+                        self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
+                    }
+                    self.thread_ledger.current_mut().chat_widget.suppress_current_view_key_until_release(
+                        key,
+                        Instant::now(),
+                        crate::activation_key_guard::ActivationKeySuppression::PressOnlyFallback,
+                    );
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::OpenThreadLink { thread_id } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                return Box::pin(thread_links::open_thread_link(self, tui, app_server, thread_id)).await;
+            
+                })));
+            }
+            AppEvent::SelectAgentsOverviewThread { thread_id } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                let selection = self.docked_selection(thread_id);
+                let result = crate::boxed_future!(self.select_agents_overview_thread(tui, app_server, thread_id)).await;
+                match result? {
+                    AppRunControl::Continue
+                        if self.thread_ledger.current_mut().task_root.is_none()
+                            && self.overview_selected_index().is_none() => {
+                        self.open_agents_overview(app_server);
+                    }
+                    AppRunControl::Continue => {
+                        self.finish_docked_selection(tui, app_server, selection).await;
+                    }
+                    AppRunControl::Exit(reason) => return Ok(AppRunControl::Exit(reason)),
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::BackfillResumedSubagents { thread_id, backend_id } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if self.thread_ledger.current_mut().task_root == Some(backend_id.thread(thread_id)) && app_server.backend_id() == backend_id {
+                    // Earlier replay events have populated the destination's transcript.
+                    self.refresh_owned_transcript(tui)?;
+                    if !crate::boxed_future!(self.backfill_loaded_subagent_threads(app_server)).await.completed {
+                        crate::boxed_future!(self.backfill_loaded_subagent_threads(app_server)).await;
+                    }
+                    // The scan may outlast the press-only guard window.
+                    if self.startup_protected_input_boundary && self.thread_ledger.current_mut().chat_widget.has_active_modal() {
+                        self.discard_startup_modal_input(tui)?;
+                    }
+                    if !self.thread_ledger.current_mut().chat_widget.is_read_only_view() {
+                        // Backfill makes parked child requests eligible for replay.
+                        // The event loop paints and protects any newly opened modal.
+                        crate::boxed_future!(self.replay_agents_overview_requests(app_server, thread_id)).await;
+                    }
+                    tui.frame_requester().schedule_frame();
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::ForkAgentsOverviewThread { thread_id } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if self.reconnect.offline {
+                    return Ok(AppRunControl::Continue);
+                }
+                if !self.thread_ledger.side_threads.is_empty()
+                    && self.current_displayed_thread_id() != Some(thread_id)
+                {
+                    self.add_agents_overview_error(
+                        "Close the side conversation before forking another task.".into(),
+                    );
+                    return Ok(AppRunControl::Continue);
+                }
+                // Attachment replay must not submit queued input on the source task.
+                self.thread_ledger.current_mut().chat_widget.fork_in_progress = true;
+                let control = crate::boxed_future!(self.select_agents_overview_thread(tui, app_server, thread_id)).await;
+                if matches!(&control, Ok(AppRunControl::Continue))
+                    && self.current_displayed_thread_id() == Some(thread_id)
+                {
+                    if let Some(input) = self.thread_ledger.current_mut().chat_widget.capture_thread_input_state() {
+                        self.thread_ledger.input_states.insert(self.thread_view_key(thread_id), input);
+                    }
+                    self.app_event_tx.send(AppEvent::ForkAgentsOverviewThreadReady { thread_id });
+                } else {
+                    self.thread_ledger.current_mut().chat_widget.fork_in_progress = false;
+                }
+                control
+                })));
+            }
+            AppEvent::RunAgentsOverviewAction { thread_id, action } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.run_agents_overview_action_with_login(tui, app_server, thread_id, action, async |_| false).await?;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::StopAgentsOverviewThread { thread_id } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.stop_agents_overview_thread(app_server, thread_id)
+                    .await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::OpenAgentPicker => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.open_agent_picker(app_server).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::AgentPickerThreadsLoaded {
+                root,
+                request_id,
+                result,
+            } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if self.thread_ledger.current_mut().task_root == Some(root)
+                    && app_server.backend_id() == root.backend_id
+                    && let Some(link) = self.apply_agent_picker_thread_refresh(
+                        app_server,
+                        root.thread_id,
+                        request_id,
+                        result,
+                    )
+                    && self.sidebar_agent_link_root(tui, link.source) == Some(root.thread_id)
+                {
+                    Box::pin(self.follow_sidebar_link(tui, app_server, sidebar_visibility::Link::Agent(link.agent))).await?;
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::SelectAgentThread(thread_id) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.select_agent_thread(tui, app_server, thread_id)
+                    .await?;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::StartSide {
+                parent_thread_id,
+                user_message,
+                mode,
+            } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                return crate::boxed_future!(self.handle_start_side(tui, app_server, parent_thread_id, user_message, mode)).await;
+            
+                })));
+            }
+            AppEvent::SideCreated {
+                backend_id: _,
+                parent,
+                request,
+                result,
+            } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                Box::pin(self.finish_side_creation(tui, app_server, parent, request, result)).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::SideChatRemovalFinished { backend_id, target, request, action, result } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if backend_id == app_server.backend_id()
+                    && let Some(side) = self.thread_ledger.side_threads.get_mut(&target)
+                    && side.close_request == Some(request)
+                {
+                    side.close_request = None;
+                    match (action, result) {
+                        (sidebar_close::Action::Archive, Ok(())) => {
+                            self.invalidate_saved_chat_discovery(
+                                app_server, target, /*removed*/ true, /*displayed*/ true,
+                            );
+                            sidebar_close::forget_archived(self, tui, app_server, target).await?;
+                        }
+                        (sidebar_close::Action::CloseTab, Ok(())) => {
+                            self.threads.abandoned_side_threads.insert(target);
+                            self.discard_thread_local_state(target).await;
+                        }
+                        (_, Err(message)) => {
+                            if action == sidebar_close::Action::Archive {
+                                // The server may have stopped the writer before the file move failed.
+                                if let Some(channel) = self.thread_ledger.channels.get_mut(&target) {
+                                    channel.mark_replay_only();
+                                }
+                                self.mark_agent_picker_thread_closed(target);
+                            }
+                            self.add_agents_overview_error(message);
+                        }
+                    }
+                    tui.frame_requester().schedule_frame();
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::SideChatArchived { backend_id, target } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if backend_id == app_server.backend_id() {
+                    sidebar_close::forget_archived(self, tui, app_server, target).await?;
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::OpenSidebarAgent { backend, source, agent } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if backend == app_server.backend_id()
+                    && let Some(root) = self.sidebar_agent_link_root(tui, source)
+                {
+                    if self.is_confirmed_sidebar_agent(root, agent) {
+                        Box::pin(self.follow_sidebar_link(tui, app_server, sidebar_visibility::Link::Agent(agent))).await?;
+                    } else if self.agents().picker_refresh.as_ref().is_some_and(|refresh| refresh.root == root) {
+                        // Resume can paint a link before its owning thread list returns.
+                        self.sidebar_mut().agents.pending_link = Some(sidebar_subagents::PendingLink { backend, source, agent });
+                    }
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::SidebarDocumentResolved { backend_id, parent, source, focused_thread, request, original_path, path, target, } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                let requested = self.threads.sidebars.get_mut(&Some(parent))
+                    .and_then(|pane| pane.focus_document_request.take_if(|id| *id == request))
+                    .is_some();
+                if requested {
+                    tui.frame_requester().schedule_frame();
+                }
+                if backend_id == app_server.backend_id()
+                    && self.sidebar_parent() == Some(parent)
+                    && self.threads.sidebars.contains_key(&Some(parent))
+                {
+                    // Late opens can add their tabs without taking back the user's focus.
+                    let focus = requested
+                        && self.document_request_is_current(tui, app_server, focused_thread, source);
+                    match path {
+                        Ok(path) => Box::pin(self.open_resolved_document(tui, app_server, source, original_path, path, target, focus)).await?,
+                        Err(error) if focus => {
+                            if let Some(view) = self.view_for_thread_mut(source) {
+                                view.chat_widget.add_error_message(format!("Could not open {original_path}: {error}"));
+                            }
+                        }
+                        Err(_) => {}
+                    }
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::SavedSideChatsLoaded { backend_id, parent, request, result } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                use crate::app_event::SavedSideChatData;
+                use crate::sidebar_chooser::Discovery;
+                let displayed = self.selected_backend_id() == backend_id
+                    && self.current_displayed_thread_id() == Some(parent);
+                let can_cycle = displayed && self.can_cycle_scrollback_chats();
+                if let Some(pane) = self.threads.sidebars.get_mut(&Some(parent))
+                    && let Discovery::Loading { request: pending, backend_id: owner, cycle, .. } = &mut pane.discovery
+                    && *pending == request && *owner == backend_id
+                {
+                    let cycle = std::mem::take(cycle) && can_cycle;
+                    match result {
+                        _ if backend_id != app_server.backend_id() => pane.set_discovery(Discovery::Idle),
+                        Err(error) => {
+                            if cycle {
+                                self.thread_ledger.current_mut().chat_widget.add_error_message(format!("Failed to load saved side chats: {error}"));
+                            }
+                            pane.set_discovery(Discovery::Failed(error));
+                        }
+                        Ok(SavedSideChatData::LatestPrompts(prompts)) => {
+                            pane.latest_prompts = prompts;
+                            pane.set_discovery(Discovery::Idle);
+                        }
+                        Ok(SavedSideChatData::Choices(mut chats)) => {
+                            chats.retain(|chat| self.backend_registry.observe(backend_id, chat.id));
+                            pane.update_saved_chats(chats);
+                            self.refresh_visible_side_chat_prompts(tui, app_server, parent, request);
+                            if self.sidebar_parent() == Some(parent) && self.scrollback_side_chats_enabled() {
+                                self.sync_side_thread_ui();
+                            }
+                            if cycle {
+                                Box::pin(self.advance_conversation(tui, app_server)).await;
+                            }
+                        }
+                    }
+                    tui.frame_requester().schedule_frame();
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::PersistAgentsOverviewGrouping(grouping) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.persist_agents_overview_grouping(grouping).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            other => unreachable!("EventDispatcher::classify routed unexpected variant to AgentsAndSide: {other:?}"),
+        }
+        Ok(self.finish_dispatch(sparkle_model))
+    }
+
+    #[rustfmt::skip]
+    fn dispatch_control_and_lifecycle<'a>(
+        &'a mut self,
+        tui: &'a mut tui::Tui,
+        app_server: &'a mut AppServerSession,
+        event: AppEvent,
+        sparkle_model: Option<String>,
+    ) -> Result<DispatchOutcome<'a>> {
         match event {
             AppEvent::SystemSleep => {
                 if let Some(thread_id) = self.voice_owner_thread_id()
@@ -231,10 +766,6 @@ impl App {
                     owner.on_system_sleep();
                 }
                 self.repaint_agents_overview();
-            }
-            AppEvent::ThreadViewEvent { .. } | AppEvent::BackendCompletion { .. } => {}
-            AppEvent::ThreadInterruptFailed(failure) => {
-                self.report_interrupt_failure(failure);
             }
             AppEvent::RetryReconnect => {
                 if self.can_retry_reconnect() {
@@ -246,229 +777,181 @@ impl App {
                     self.confirm_reconnect_exit();
                 }
             }
+            AppEvent::FatalExitRequest(message) => {
+                return Ok(DispatchOutcome::Done(AppRunControl::Exit(ExitReason::Fatal(message))));
+            }
+            AppEvent::ClearUi { name } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                // Fresh session attachment clears the terminal after preserving the source view.
+                crate::boxed_future!(self.start_fresh_session(
+                    tui,
+                    app_server,
+                    FreshSessionStart::PreserveCurrentView(Some(ThreadStartSource::Clear)),
+                    /*initial_user_message*/ None,
+                    name,
+                ))
+                .await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::Exit(mode)
+                if matches!(self.app_server_target, AppServerTarget::Embedded) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+                    let has_running = self.threads.overview.threads.iter().any(|(id, thread)| {
+                        (mode == ExitMode::Immediate
+                            || Some(*id) != self.current_displayed_thread_id()
+                            || self.agents_overview_has_focus())
+                            && matches!(thread.as_ref().map(|t| &t.status), Some(ThreadStatus::Active { .. }))
+                    }) || self.running_side_thread_id().await.is_some();
+                    if has_running {
+                        self.thread_ledger.current_mut().chat_widget.show_selection_view(SelectionViewParams {
+                            title: Some("Quit and stop running sessions?".into()),
+                            subtitle: Some("Quitting this TUI will stop its running sessions.".into()),
+                            items: vec![
+                                SelectionItem {
+                                    name: "Stay in Codex".into(),
+                                    dismiss_on_select: true,
+                                    ..Default::default()
+                                },
+                                SelectionItem {
+                                    name: "Stop sessions and quit".into(),
+                                    actions: vec![Box::new(move |tx| {
+                                        tx.send(AppEvent::ConfirmedEmbeddedExit(mode))
+                                    })],
+                                    dismiss_on_select: true,
+                                    ..Default::default()
+                                },
+                            ],
+                            ..SelectionViewParams::confirmation()
+                        });
+                        if let Some(model) = sparkle_model {
+                            self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                        }
+                        Ok(AppRunControl::Continue)
+                    } else {
+                        if matches!(mode, ExitMode::ShutdownFirst | ExitMode::ShutdownAfterInterrupt) {
+                            self.show_shutdown_feedback(tui)?;
+                        }
+                        Ok(self.handle_exit_mode(app_server, mode).await)
+                    }
+                })));
+            }
+            AppEvent::Exit(mode) | AppEvent::ConfirmedEmbeddedExit(mode) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+                    if matches!(mode, ExitMode::ShutdownFirst | ExitMode::ShutdownAfterInterrupt) {
+                        self.show_shutdown_feedback(tui)?;
+                    }
+                    Ok(self.handle_exit_mode(app_server, mode).await)
+                })));
+            }
+            AppEvent::RunningTaskExit { action, thread_id } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+match action {
+                RunningTaskExitAction::RunInBackground => {
+                    return Ok(self.handle_exit_mode(app_server, ExitMode::Immediate).await);
+                }
+                RunningTaskExitAction::CancelTask => {
+                    if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id)
+                        && self.thread_ledger.current_mut().chat_widget.is_agent_turn_running()
+                        && self.thread_ledger.current_mut().chat_widget.submit_op(AppCommand::interrupt())
+                    {
+                        self.thread_ledger.current_mut().chat_widget.pause_active_goal_for_interrupt();
+                    } else if self.thread_ledger.side_threads.contains_key(&thread_id)
+                        && let Err(error) = self
+                            .try_submit_active_thread_op_via_app_server(
+                                app_server,
+                                thread_id,
+                                &AppCommand::interrupt(),
+                            )
+                            .await
+                    {
+                        self.thread_ledger.current_mut().chat_widget
+                            .add_error_message(format!("Failed to interrupt task: {error}"));
+                    }
+                }
+                RunningTaskExitAction::Exit => {
+                    if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id)
+                        && self.thread_ledger.current_mut().chat_widget.is_active_goal_turn_running()
+                        && let Err(error) = app_server
+                            .thread_goal_set(
+                                thread_id,
+                                /*objective*/ None,
+                                Some(codex_app_server_protocol::ThreadGoalStatus::Paused),
+                                /*token_budget*/ None,
+                            )
+                            .await
+                    {
+                        self.thread_ledger.current_mut().chat_widget
+                            .add_error_message(format!("Failed to pause task goal: {error}"));
+                        return Ok(AppRunControl::Continue);
+                    }
+                    let turn_id = self
+                        .active_turn_id_for_thread(thread_id)
+                        .await
+                        .unwrap_or_default();
+                    match app_server.turn_interrupt(thread_id, turn_id).await {
+                        Ok(()) => {
+                            self.app_event_tx
+                                .send(AppEvent::Exit(ExitMode::ShutdownAfterInterrupt));
+                        }
+                        Err(error) => {
+                            self.thread_ledger.current_mut().chat_widget
+                                .add_error_message(format!("Failed to interrupt task: {error}"));
+                        }
+                    }
+                }
+            };
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::Logout => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+match app_server.logout_account().await {
+                Ok(()) => {
+                    self.show_shutdown_feedback(tui)?;
+                    return Ok(self
+                        .handle_exit_mode(app_server, ExitMode::ShutdownFirst)
+                        .await);
+                }
+                Err(err) => {
+                    tracing::error!("failed to logout: {err}");
+                    self.thread_ledger.current_mut().chat_widget
+                        .add_error_message(format!("Logout failed: {err}"));
+                }
+            };
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            other => unreachable!("EventDispatcher::classify routed unexpected variant to ControlAndLifecycle: {other:?}"),
+        }
+        Ok(self.finish_dispatch(sparkle_model))
+    }
+
+    #[rustfmt::skip]
+    fn dispatch_diagnostics_and_warnings<'a>(
+        &'a mut self,
+        tui: &'a mut tui::Tui,
+        app_server: &'a mut AppServerSession,
+        event: AppEvent,
+        sparkle_model: Option<String>,
+    ) -> Result<DispatchOutcome<'a>> {
+        match event {
             AppEvent::ReviewMisalignment(review) => {
                 self.open_misalignment_review(tui, review);
             }
             AppEvent::CloseMisalignmentReview => self.thread_ledger.current_mut().chat_widget.show_misalignment_policy_precaution(),
             // A newer refresh can finish before the one background startup request.
-            AppEvent::SkillsListLoaded { .. } if self.thread_ledger.current_mut().skill_load_warnings.startup_complete => {}
-            AppEvent::SkillsListLoaded { ref cwd, .. }
-                if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud
-                    || self.thread_ledger.current_mut().chat_widget.session_cwd() != cwd =>
-            {
-                self.thread_ledger.current_mut().skill_load_warnings.startup_complete = true;
-            }
-            AppEvent::PluginMentionsLoaded { backend, request_id, ref cwd, .. }
-                if backend != app_server.backend_id()
-                    || self.thread_ledger.current_mut().chat_widget.pending_plugin_mentions_refresh != Some(request_id)
-                    || cwds_differ(cwd, self.config.cwd.as_path()) => {}
-            AppEvent::ChooseNewSessionCheckout { name }
-                if self.thread_ledger.current_mut().chat_widget.managed_worktree_available() =>
-            {
-                self.thread_ledger.current_mut().chat_widget
-                    .open_session_checkout_picker(crate::app_event::ManagedWorktreeMode::New, name);
-            }
-            AppEvent::StartManagedWorktree { mode, name } => {
-                if self.dispatcher.start_managed_worktree.is_some() {
-                    self.thread_ledger.current_mut().chat_widget
-                        .add_error_message("A worktree is already being created.".to_string());
-                } else {
-                    self.dispatcher.start_managed_worktree = Some((mode, name));
-                }
-            }
-            AppEvent::ManagedWorktreeCreated(created) => {
-                self.dispatcher.managed_worktree_created = Some(created);
-            }
-            AppEvent::BrowseManagedWorktrees => {
-                if let Some(request) = self.thread_ledger.current_mut().chat_widget.request_managed_worktrees() {
-                    crate::worktree_browser::fetch(
-                        request,
-                        self.config.codex_home.to_path_buf(),
-                        app_server.request_handle(),
-                        self.app_event_tx.clone(),
-                    );
-                }
-            }
-            AppEvent::ManagedWorktreesLoaded { request, result } => {
-                self.thread_ledger.current_mut().chat_widget.on_managed_worktrees_loaded(request, result);
-            }
-            AppEvent::ManagedWorktreeAction { request, action } => {
-                if let Some(event) = self.thread_ledger.current_mut().chat_widget.managed_worktree_action(&request, action) {
-                    self.app_event_tx.send(event);
-                }
-            }
-            AppEvent::ShowManagedWorktreeActions { request, entry } => {
-                self.thread_ledger.current_mut().chat_widget.show_managed_worktree_actions(request, entry);
-            }
-            AppEvent::ConfirmManagedWorktreeRemoval { request, root } => {
-                self.thread_ledger.current_mut().chat_widget.confirm_managed_worktree_removal(request, root);
-            }
-            AppEvent::RemoveManagedWorktree { request, root } => {
-                if self.thread_ledger.current_mut().chat_widget.worktree_request_is_current(&request)
-                    && !request.cwd.starts_with(&root)
-                {
-                    let codex_home = self.config.codex_home.to_path_buf();
-                    self.app_event_tx.send_when_ready(async move {
-                        let result = crate::worktree_browser::remove(
-                            codex_home,
-                            request.cwd,
-                            root.clone(),
-                        )
-                        .await
-                        .map_err(|error| error.to_string());
-                        AppEvent::ManagedWorktreeRemoved { root, result }
-                    });
-                }
-            }
-            AppEvent::ManagedWorktreeRemoved { root, result } => match result {
-                Ok(()) => self.thread_ledger.current_mut().chat_widget.add_info_message(
-                    format!("Removed worktree at {}. Thread history was kept.", root.display()),
-                    /*hint*/ None,
-                ),
-                Err(error) => self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
-                    "Could not remove worktree at {}: {error}",
-                    root.display()
-                )),
-            },
-            AppEvent::ChangeWorkingDirectory {
-                thread_id,
-                requested_cwd,
-            } => {
-                if self.dispatcher.working_directory_change.is_some()
-                    || self.thread_ledger.current_mut().root_thread_id() != Some(thread_id)
-                    || !self.thread_ledger.current_mut().chat_widget.can_change_working_directory(thread_id)
-                {
-                    self.thread_ledger.current_mut().chat_widget.add_error_message(
-                        "Changing directories requires an idle primary session without queued input."
-                            .to_string(),
-                    );
-                } else if crate::uses_remote_workspace_or_environment(
-                    &self.app_server_target,
-                    self.environment_manager.as_ref(),
-                ) {
-                    self.thread_ledger.current_mut().chat_widget.add_error_message(
-                        "Changing directories is not supported for remote workspaces or remote execution environments."
-                            .to_string(),
-                    );
-                } else {
-                    let cwd = AbsolutePathBuf::resolve_path_against_base(
-                        requested_cwd.as_path(),
-                        self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path(),
-                    );
-                    match std::fs::metadata(cwd.as_path()) {
-                        Ok(metadata) if metadata.is_dir() => {
-                            self.dispatcher.working_directory_change =
-                                Some(working_directory::PendingWorkingDirectoryChange {
-                                    source_thread_id: thread_id,
-                                    source_cwd: self.config.cwd.clone(),
-                                    destination: cwd,
-                                });
-                        }
-                        Ok(_) => self
-                            .thread_ledger.current_mut().chat_widget
-                            .add_error_message(format!("Not a directory: {}", cwd.display())),
-                        Err(error) => self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
-                            "Cannot access directory {}: {error}",
-                            cwd.display()
-                        )),
-                    }
-                }
-            }
-            AppEvent::DynamicToolResumeFailed { backend_id, thread_id, release } => {
-                let key = app_server.backend_id().thread(thread_id);
-                // A selected side chat or root can be replay-only. Prefer the
-                // channel's attachment state once the view has a channel.
-                let live = match self.thread_ledger.channels.get(&thread_id) {
-                    Some(channel) => channel.attachment() == ThreadEventAttachment::Live
-                        && channel.backend_id.is_none_or(|owner| owner == key.backend_id)
-                        && !self.saved_openings.created_channel(key, channel),
-                    None => self.thread_ledger.current_mut().root_thread_id() == Some(thread_id)
-                        || self.thread_ledger.side_threads.contains_key(&thread_id)
-                        || self.thread_ledger.get(key).is_some(),
-                };
-                if backend_id.is_none_or(|owner| owner == key.backend_id)
-                    && !live
-                    && !self.thread_ledger.parked_stores.contains_key(&key)
-                    && !self.threads.overview.dispatched_requests.contains_key(&thread_id)
-                {
-                    // The worker waits for any in-flight foreground attempt.
-                    // Never block the event loop on a resume or unsubscribe.
-                    let _ = release.send(app_server.resume_locks.for_thread(thread_id));
-                }
-            }
-            AppEvent::ResolveCloudTaskRead { caller, target, cloud_epoch, reply } => {
-                self.resolve_cloud_task_read(app_server, caller, target, cloud_epoch, reply);
-            }
-            AppEvent::DynamicToolThreadStarted {
-                backend_id, thread,
-                task_tools_available,
-                registered,
-            } => {
-                let Ok(thread_id) = ThreadId::from_string(&thread.id) else {
-                    return Ok(DispatchOutcome::Done(AppRunControl::Continue));
-                };
-                if backend_id.is_some_and(|owner| {
-                    owner != app_server.backend_id() || self.backend_registry.request_handle(owner).is_none()
-                }) || !self.backend_registry.observe(app_server.backend_id(), thread_id) {
-                    return Ok(DispatchOutcome::Done(AppRunControl::Continue));
-                }
-                self.threads.overview
-                    .dispatched_requests
-                    .entry(thread_id)
-                    .or_default();
-                if task_tools_available {
-                    app_server.remember_task_tool_thread(thread_id);
-                }
-                // Fallback metadata must not replay after fresh reads or newer notifications.
-                if !thread.ephemeral
-                    && !self.threads.overview.removed_threads.contains(&thread_id)
-                    && !self.threads.overview.threads.get(&thread_id).is_some_and(Option::is_some) {
-                    self.threads.overview.search_matches.remove(&thread_id);
-                    self.threads.overview.threads.insert(thread_id, Some(thread));
-                    self.threads.overview.refresh_thread_ids.insert(thread_id);
-                }
-                self.refresh_changed_agents_overview_threads(app_server);
-                self.repaint_agents_overview();
-                let _ = registered.send(());
-            }
-            AppEvent::DynamicToolCallCompleted { backend_id, generation, request_id, response } => {
-                let key = (backend_id, request_id);
-                if self.threads.dynamic_tool_tasks.get(&key).is_some_and(|task| task.generation == generation)
-                    && let Some(task) = self.threads.dynamic_tool_tasks.remove(&key)
-                {
-                    self.queue_tool_reply(task, response);
-                }
-            }
-            AppEvent::OpenStatuslinePicker(key) => {
-                if self.thread_ledger.current_mut().chat_widget.active_view_is(crate::bottom_pane::StatusLineSetupView::VIEW_ID) {
-                    self.open_statusline_picker(app_server);
-                    self.thread_ledger.current_mut().chat_widget.suppress_current_view_key_until_release(
-                        key,
-                        Instant::now(),
-                        crate::activation_key_guard::ActivationKeySuppression::ViewTransition,
-                    );
-                }
-            }
-            AppEvent::CloseStatuslinePicker(scan) => {
-                if self.statusline_picker.as_ref().is_some_and(|picker| picker.id == scan) {
-                    self.statusline_picker = None;
-                }
-            }
-            AppEvent::StatuslinePicker { scan, updates } => self.finish_statusline_discovery(scan, updates, app_server),
-            AppEvent::TaskToolsAvailable { backend_id, thread_id } => {
-                if backend_id == app_server.backend_id() {
-                    app_server.remember_task_tool_thread(thread_id);
-                }
-            }
-            AppEvent::RequestOlderScrollbackHistory { thread_id } => {
-                if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id)
-                    && self.overlay.is_none()
-                    && self.thread_ledger.current_mut().scrollback_has_older_history
-                    && !app_server.pages_on_demand(Some(thread_id))
-                {
-                    self.request_older_history_page(app_server, thread_id);
-                }
-            }
             AppEvent::UpdateWarnings { transcript, dismissed, kept } => {
                 if !Arc::ptr_eq(&transcript, &self.thread_ledger.current_mut().chat_widget.warning_display_state.transcript) {
                     return Ok(DispatchOutcome::Done(AppRunControl::Continue));
@@ -483,6 +966,147 @@ impl App {
                 self.thread_ledger.current_mut().chat_widget.warning_display_state.synced_cells = None;
                 tui.frame_requester().schedule_frame();
             }
+            AppEvent::OpenOrganizationAnnouncement { body } => {
+                tui.enter_alt_screen()?;
+                self.overlay = Some(Overlay::new_static_with_lines(
+                    body.lines().map(|line| ratatui::text::Line::from(line.to_owned())).collect(),
+                    "Organization announcement".to_string(),
+                    self.keymap.pager.clone(),
+                ));
+                tui.frame_requester().schedule_frame();
+            }
+            AppEvent::OpenFeedbackNote {
+                category,
+                consent,
+                share,
+            } => {
+                self.thread_ledger.current_mut().chat_widget.open_feedback_note(
+                    category,
+                    consent,
+                    share,
+                    self.feedback_audience,
+                    !app_server.uses_remote_workspace(),
+                );
+            }
+            AppEvent::OpenFeedbackConsent { category, share } => {
+                self.thread_ledger.current_mut().chat_widget.open_feedback_consent(share, category, app_server.thread_params_mode());
+            }
+            AppEvent::SubmitFeedback {
+                category,
+                reason,
+                turn_id,
+                consent,
+                destination,
+            } => {
+                self.submit_feedback(app_server, category, reason, turn_id, consent, destination);
+            }
+            AppEvent::FullScreenUserVerificationRequest(request) => {
+                let _ = tui.enter_alt_screen();
+                self.overlay = Some(Overlay::new_static_with_renderables(
+                    vec![crate::bottom_pane::user_verification::prompt_header(&request)],
+                    "U S E R  V E R I F I C A T I O N".to_string(),
+                    self.keymap.pager.clone(),
+                ));
+            }
+            AppEvent::UserVerificationApproved { prompt_cancelled, thread_id, server_name, request_id } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if !prompt_cancelled.is_cancelled() {
+                    Box::pin(self.start_user_verification(app_server, thread_id, server_name, request_id, prompt_cancelled)).await?;
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::UserVerificationFinished { prompt_cancelled, backend_id: _, thread_id, server_name, request_id, attempt_id, result } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                // Keep this RPC future out of the event loop's stack frame.
+                if !prompt_cancelled.is_cancelled() {
+                    Box::pin(self.finish_user_verification(app_server, thread_id, server_name, request_id, attempt_id, result)).await?;
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::ContinueMisalignment(review) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.continue_misalignment(app_server, review).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::OpenWarnings => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+self.thread_ledger.current_mut().open_warnings();
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::OpenFeedback => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                let share = self.feedback_share_target(app_server).await;
+                self.thread_ledger.current_mut().chat_widget.open_feedback(app_server.thread_params_mode(), share);
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::FeedbackSubmitted {
+                origin_thread_id,
+                category,
+                include_logs,
+                result,
+            } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.handle_feedback_submitted(origin_thread_id, category, include_logs, result)
+                    .await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            other => unreachable!("EventDispatcher::classify routed unexpected variant to DiagnosticsAndWarnings: {other:?}"),
+        }
+        Ok(self.finish_dispatch(sparkle_model))
+    }
+
+    #[rustfmt::skip]
+    fn dispatch_history_and_replay<'a>(
+        &'a mut self,
+        tui: &'a mut tui::Tui,
+        app_server: &'a mut AppServerSession,
+        event: AppEvent,
+        sparkle_model: Option<String>,
+    ) -> Result<DispatchOutcome<'a>> {
+        match event {
+            AppEvent::RequestOlderScrollbackHistory { thread_id } => {
+                if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id)
+                    && self.overlay.is_none()
+                    && self.thread_ledger.current_mut().scrollback_has_older_history
+                    && !app_server.pages_on_demand(Some(thread_id))
+                {
+                    self.request_older_history_page(app_server, thread_id);
+                }
+            }
             AppEvent::CopyWarning(text) => {
                 let result = tui.copy_transcript_selection(&text, crate::clipboard_copy::CopyFormat::PlainText);
                 self.thread_ledger.current_mut().chat_widget.show_selection_copy_result(result);
@@ -492,10 +1116,6 @@ impl App {
                     Some(path) => self.thread_ledger.current_mut().chat_widget.show_transcript_checkpoint_prompt(&path, loaded_only),
                     None => self.thread_ledger.current_mut().chat_widget.show_transcript_export_file_prompt(loaded_only),
                 }
-            }
-            AppEvent::ResumeQueuedInput(hold) => {
-                drop(hold);
-                self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
             }
             AppEvent::TranscriptCopyClosed => {
                 self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
@@ -514,43 +1134,6 @@ impl App {
             }
             AppEvent::RawOutputModeChanged { enabled } => {
                 self.apply_raw_output_mode(tui, enabled, /*notify*/ false);
-            }
-            AppEvent::OpenResumePicker => {
-                self.dispatcher.open_resume_picker = true;
-            }
-            AppEvent::RetryCloudTask(key) => self.retry_cloud_task(key),
-            AppEvent::FocusCloudTask(_)
-            | AppEvent::ResumeBackendSession(_)
-            | AppEvent::CycleNewConversationBackend
-            | AppEvent::ChooseCloudEnvironment
-            | AppEvent::StartCloudConversation { .. } => {
-                unreachable!("backend selection is handled by the session manager")
-            }
-            AppEvent::ArchivePrimaryChecked(key, removes_primary) => {
-                if let Some(archive) = self.threads.overview.pending_archives.get_mut(&key) {
-                    archive.targets.extend(archive.unchecked_primary.take().filter(|_| removes_primary));
-                    if !removes_primary {
-                        let input = archive.input_hold.take_if(|(k, _)| !archive.targets.contains(&k.thread_id) && !archive.restored.contains(&k.thread_id));
-                        self.resume_archive_work(key, input);
-                    }
-                    self.repaint_agents_overview();
-                }
-            }
-            AppEvent::FinishPromptRevert { thread_id, nth_user_message } => {
-                self.pending_thread_switch_resets -= 1;
-                if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id) {
-                    if let Some(index) = crate::app_backtrack::nth_user_position(&self.thread_ledger.current_mut().transcript_cells, nth_user_message) {
-                        self.thread_ledger.current_mut().transcript_cells.truncate(index);
-                self.thread_ledger.current_mut().retain_native_history();
-                    }
-                    self.thread_ledger.current_mut().transcript_view = Default::default();
-                    self.thread_ledger.current_mut().scrollback_has_older_history = app_server.has_older_history(thread_id);
-                    self.thread_ledger.current_mut().deferred_history_lines.clear();
-                    self.thread_ledger.current_mut().backtrack_render_pending = !tui.is_owned_screen();
-                    // Input was blocked through the transcript reset. A queued Enter must
-                    // not submit the prompt we just restored for editing.
-                    self.finish_thread_input_drain(tui, ThreadTransition::PromptReverted(thread_id));
-                }
             }
             AppEvent::BeginInitialHistoryReplayBuffer => {
                 self.begin_initial_history_replay_buffer();
@@ -615,10 +1198,6 @@ impl App {
                     self.insert_history_cell(tui, cell);
                 }
             }
-            AppEvent::FollowTranscript => {
-                self.thread_ledger.current_mut().transcript_view.jump_to_latest();
-                tui.frame_requester().schedule_frame();
-            }
             AppEvent::InsertHistoryCell(mut cell) => {
                 self.prepare_collab_history(app_server, cell.as_mut());
                 self.insert_history_cell(tui, cell);
@@ -663,60 +1242,8 @@ impl App {
             AppEvent::StopCommitAnimation => {
                 self.thread_ledger.current_mut().commit_animation = None;
             }
-            AppEvent::FatalExitRequest(message) => {
-                return Ok(DispatchOutcome::Done(AppRunControl::Exit(ExitReason::Fatal(message))));
-            }
             AppEvent::ImagesPrepared(id) => {
                 self.thread_ledger.current_mut().chat_widget.on_images_prepared(id);
-            }
-            AppEvent::CodexOp(AppCommand::ListSkills { .. }) if self.active_thread_id().is_none() => {}
-            AppEvent::CodexOp(AppCommand::ListSkills { force_reload, .. })
-                if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud =>
-            {
-                if force_reload {
-                    self.refresh_cloud_account_skills(app_server);
-                } else {
-                    self.preload_cloud_account_skills(app_server);
-                }
-            }
-            AppEvent::CodexOp(AppCommand::ListSkills { cwd, force_reload: true })
-                if self.awaiting_side_replay(tui)
-                    && let Some(thread_id) = self.active_thread_id()
-                    && self.side_pair_key(thread_id).is_some()
-                    && !self.thread_unavailable(thread_id) =>
-            {
-                // Session replay refreshes skill metadata. Let focus paint while that RPC is pending.
-                if &cwd == self.thread_ledger.current_mut().chat_widget.session_cwd() {
-                    let request_id = Uuid::new_v4();
-                    app_server.pending_side_skills_refresh = Some(request_id);
-                    let rpc_id = app_server.next_request_id();
-                    let request_handle = app_server.request_handle();
-                    self.app_event_tx.send_when_ready(async move {
-                        let result = background_requests::fetch_skills_list(
-                            request_handle,
-                            rpc_id,
-                            SkillsListParams { cwds: vec![cwd.to_path_buf()], force_reload: true },
-                        )
-                        .await
-                        .map_err(|err| format!("{err:#}"));
-                        AppEvent::SideReplaySkillsLoaded {
-                            request_id, thread_id, cwd, result,
-                        }
-                    });
-                }
-            }
-            // The archive worker owns the bounded stop even if the app queue wins the race.
-            AppEvent::CodexOp(AppCommand::RealtimeConversationStop { thread_id })
-                if self.threads.overview.voice_stop == Some(thread_id) => {}
-            AppEvent::ConfirmSafetyBufferedRetry {
-                thread_id,
-                turn_id,
-                model,
-                turn,
-                prompt,
-            } => {
-                self.thread_ledger.current_mut().chat_widget
-                    .confirm_safety_buffered_retry(thread_id, turn_id, model, turn, prompt);
             }
             AppEvent::AppendMessageHistoryEntry { thread_id, text } => {
                 self.append_message_history_entry(thread_id, text);
@@ -735,60 +1262,379 @@ impl App {
             } => {
                 self.lookup_message_history_batch(thread_id, cursor, log_id);
             }
-            AppEvent::ApproveRecentAutoReviewDenial { thread_id, id } => {
-                self.thread_ledger.current_mut().chat_widget
-                    .approve_recent_auto_review_denial(thread_id, id);
-            }
-            AppEvent::OpenOrganizationAnnouncement { body } => {
-                tui.enter_alt_screen()?;
-                self.overlay = Some(Overlay::new_static_with_lines(
-                    body.lines().map(|line| ratatui::text::Line::from(line.to_owned())).collect(),
-                    "Organization announcement".to_string(),
-                    self.keymap.pager.clone(),
-                ));
-                tui.frame_requester().schedule_frame();
-            }
-            AppEvent::DiffResult { thread_id, cwd, text } => {
-                if thread_id != self.thread_ledger.current_mut().chat_widget.thread_id() || &cwd != self.thread_ledger.current_mut().chat_widget.session_cwd() {
-                    return Ok(DispatchOutcome::Done(AppRunControl::Continue));
+            AppEvent::SideReplaySkillsLoaded { request_id, thread_id, cwd, result } => {
+                if app_server.pending_side_skills_refresh == Some(request_id) {
+                    app_server.pending_side_skills_refresh = None;
+                    if !self.awaiting_side_replay(tui)
+                        && self.current_displayed_thread_id() == Some(thread_id)
+                        && self.thread_ledger.current_mut().chat_widget.session_cwd() == &cwd
+                    {
+                        self.handle_skills_list_result(
+                            result.map_err(|err| color_eyre::eyre::eyre!(err)),
+                            "failed to refresh skills",
+                        );
+                    }
                 }
-                // Enter alternate screen using TUI helper and build pager lines
-                let _ = tui.enter_alt_screen();
-                let pager_lines: Vec<ratatui::text::Line<'static>> = if text.trim().is_empty() {
-                    vec!["No changes detected.".italic().into()]
-                } else {
-                    text.lines().map(ansi_escape_line).collect()
-                };
-                self.overlay = Some(Overlay::new_static_with_lines(
-                    pager_lines,
-                    "D I F F".to_string(),
-                    self.keymap.pager.clone(),
-                ));
-                tui.frame_requester().schedule_frame();
             }
-            AppEvent::OpenAppLink {
-                app_id,
-                title,
-                description,
-                instructions,
-                url,
-                is_installed,
-                is_enabled,
+            AppEvent::SettingsSelectionClosed => {
+                #[cfg(any(target_os = "windows", test))]
+                let windows_sandbox_setup_pending =
+                    self.windows_sandbox.pending_setup.is_some();
+                #[cfg(not(any(target_os = "windows", test)))]
+                let windows_sandbox_setup_pending = false;
+                if self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
+                    && !windows_sandbox_setup_pending
+                {
+                    self.thread_ledger.current_mut().chat_widget
+                        .recover_inline_permission_profile_selection();
+                }
+                self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::SettingsSelectionSettled);
+            }
+            AppEvent::SettingsSelectionSettled => {
+                if !self.thread_ledger.current_mut().chat_widget.permission_popup_pending
+                    && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
+                    && !self
+                        .thread_ledger.current_mut().chat_widget
+                        .inline_permission_profile_selection_pending()
+                    && !self
+                        .thread_ledger.current_mut().chat_widget
+                        .thread_id()
+                        .is_some_and(|thread_id| {
+                            self.threads.pending_server_profiles.contains_key(&thread_id)
+                                || self
+                                    .threads.overview.requested_permission_profiles
+                                    .get(&thread_id)
+                                    .is_some_and(|selection| {
+                                        let config = self.thread_ledger.current_mut().chat_widget.config_ref();
+                                        config
+                                            .permissions
+                                            .active_permission_profile()
+                                            .is_none_or(|active| {
+                                                active.id != selection.profile_id
+                                            })
+                                            || selection.approval_policy.is_some_and(|policy| {
+                                                config.permissions.approval_policy.value()
+                                                    != policy.to_core()
+                                            })
+                                            || selection
+                                                .approvals_reviewer
+                                                .is_some_and(|reviewer| {
+                                                    config.approvals_reviewer != reviewer
+                                                })
+                                    })
+                        })
+                {
+                    let config = self.thread_ledger.current_mut().chat_widget.config_ref();
+                    let permissions_override = Self::turn_permissions_override_from_config(
+                        config,
+                        config.permissions.active_permission_profile().as_ref(),
+                        self.runtime_permission_profile_override
+                            .as_ref()
+                            .and_then(RuntimePermissionProfileOverride::turn_permission_profile),
+                    );
+                    if turn_permissions_overrides(permissions_override, config.cwd.as_path())
+                        .is_ok()
+                    {
+                        self.thread_ledger.current_mut().chat_widget
+                            .set_queue_autosend_suppressed(/*suppressed*/ false);
+                        self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
+                    }
+                }
+            }
+            AppEvent::GenerateRecap { thread_id } => {
+                if self.current_displayed_thread_id() == Some(thread_id) {
+                    self.request_recap(app_server, thread_id, RecapTrigger::Manual);
+                }
+            }
+            AppEvent::CheckRecap { thread_id } => {
+                if self.current_displayed_thread_id() == Some(thread_id)
+                    && !self.thread_ledger.current_mut().chat_widget.is_user_turn_pending_or_running()
+                    && self
+                        .thread_ledger.current_mut().recap
+                        .should_generate(tokio::time::Instant::now().into_std())
+                {
+                    self.request_recap(app_server, thread_id, RecapTrigger::Automatic);
+                }
+            }
+            AppEvent::RecapStarted {
+                backend_id: _,
+                origin,
+                thread_id,
+                request_id,
+                trigger,
+                completed_turn_count,
+                turn_revision,
+                history,
+                result,
             } => {
-                self.thread_ledger.current_mut().chat_widget
-                    .open_app_link_view(crate::bottom_pane::AppLinkViewParams {
-                        app_id,
-                        title,
-                        description,
-                        instructions,
-                        url,
-                        is_installed,
-                        is_enabled,
-                        suggest_reason: None,
-                        suggestion_type: None,
-                        elicitation_target: None,
-                    });
+                self.handle_recap_started(
+                    app_server,
+                    origin.0,
+                    recap::RecapRequest {
+                        thread_id,
+                        request_id,
+                        trigger,
+                        completed_turn_count,
+                        turn_revision,
+                    },
+                    history,
+                    result,
+                );
             }
+            AppEvent::RecapGenerated {
+                backend_id: _,
+                thread_id,
+                request_id,
+                trigger,
+                temporary_thread_id,
+                completed_turn_count,
+                turn_revision,
+                result,
+            } => {
+                self.threads.temporary_structured_requests.remove(&temporary_thread_id);
+                if let Some(cell) = self.handle_generated_recap(
+                    recap::RecapRequest {
+                        thread_id,
+                        request_id,
+                        trigger,
+                        completed_turn_count,
+                        turn_revision,
+                    },
+                    temporary_thread_id,
+                    result,
+                ) {
+                    self.insert_history_cell(tui, Box::new(cell));
+                }
+            }
+            AppEvent::OlderThreadHistoryLoaded { key, cursor, result } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if key.backend_id != app_server.backend_id() {
+                    return Ok(AppRunControl::Continue);
+                }
+                let thread_id = key.thread_id;
+                if let Err(err) = self
+                    .handle_older_history_page(tui, app_server, thread_id, &cursor, result)
+                    .await
+                {
+                    app_server.cancel_older_history_page(thread_id, &cursor);
+                    self.fail_older_history_page(tui, thread_id);
+                    tracing::warn!(%thread_id, error = %err, "failed to load older transcript history");
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::ExportTranscript { destination, loaded_only } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if let Err(error) = self.export_transcript(tui, app_server, destination, loaded_only).await {
+                    self.thread_ledger.current_mut().chat_widget
+                        .add_command_feedback(Err(format!("Export failed: {error}")));
+                }
+                if self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active() {
+                    self.thread_ledger.current_mut().chat_widget
+                        .set_queue_autosend_suppressed(/*suppressed*/ false);
+                    self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::ApplyModelSelection { model, effort } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if app_server.thread_params_mode().settings_owner()
+                    == ThreadSettingsOwner::Server
+                {
+                    self.select_session_model(
+                        app_server,
+                        model,
+                        effort,
+                        /*service_tier*/ None,
+                        ModelSelectionScope::CloudDefault,
+                    )
+                    .await;
+                } else {
+                    self.apply_default_model_selection(app_server, model, effort)
+                        .await;
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::PersistModelSelection { model, effort } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.persist_default_model_selection(app_server.request_handle(), model, effort)
+                    .await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::PersistDaybreakSelection { thread_id, enabled } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                Box::pin(self.persist_daybreak_selection(app_server, thread_id, enabled)).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::PersistServiceTierSelection { service_tier } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.refresh_status_line();
+                self.config.service_tier = service_tier.clone();
+                self.sync_active_thread_service_tier_to_cached_session()
+                    .await;
+                let edits = crate::config_update::build_service_tier_selection_edits(
+                    service_tier.as_deref(),
+                );
+                match self.persist_model_defaults(app_server.request_handle(), edits, "default service tier")
+                    .await
+                {
+                    Ok(_) => {
+                        let message = if let Some(service_tier) = service_tier {
+                            format!("Service tier set to {service_tier}")
+                        } else {
+                            "Service tier cleared".to_string()
+                        };
+                        self.thread_ledger.current_mut().chat_widget.add_info_message(message, /*hint*/ None);
+                    }
+                    Err(err) => {
+                        tracing::error!(error = %err, "failed to persist service tier selection");
+                        let error = format_config_error(&err);
+                        self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
+                            "Failed to save default service tier: {error}\n\
+                             You can continue this task. To save the default, resolve the error above, then switch to a different tier and back to the desired tier."
+                        ));
+                    }
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::ReplayAgentApprovals(root) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if app_server.backend_id() == root.backend_id && self.thread_ledger.current_mut().task_root == Some(root) {
+                    self.replay_agents_overview_requests(app_server, root.thread_id).await;
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::FullscreenTranscriptSelected { enabled } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.save_fullscreen_transcript(enabled).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::YearRecap(action) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if !crate::uses_remote_workspace_or_environment(
+                    &self.app_server_target,
+                    &self.environment_manager,
+                ) && self.overlay.is_none()
+                    && !self.has_queued_startup_protected_request()
+                    && !self.thread_ledger.current_mut().chat_widget.has_pending_protected_request()
+                {
+                    // The player owns keyboard input, including voice mute and stop shortcuts.
+                    let voice_active = self.voice_owner_thread_id().is_some();
+                    if matches!(action, crate::chatwidget::year_recap::Action::Watch | crate::chatwidget::year_recap::Action::Replay)
+                        && (voice_active || self.running_side_thread_id().await.is_some())
+                    {
+                        self.thread_ledger.current_mut().chat_widget.retire_year_recap();
+                        let message = if voice_active {
+                            "Stop voice mode before watching your recap from /usage."
+                        } else {
+                            "A side chat is running. Try again from /usage when it finishes."
+                        };
+                        self.thread_ledger.current_mut().chat_widget.add_info_message(
+                            message.into(),
+                            /*hint*/ None,
+                        );
+                    } else {
+                        Box::pin(self.thread_ledger.current_mut().chat_widget.year_recap_action(tui, action, app_server.request_handle())).await;
+                    }
+                } else {
+                    self.thread_ledger.current_mut().chat_widget.retire_year_recap();
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            other => unreachable!("EventDispatcher::classify routed unexpected variant to HistoryAndReplay: {other:?}"),
+        }
+        Ok(self.finish_dispatch(sparkle_model))
+    }
+
+    #[rustfmt::skip]
+    fn dispatch_model_and_settings<'a>(
+        &'a mut self,
+        tui: &'a mut tui::Tui,
+        app_server: &'a mut AppServerSession,
+        event: AppEvent,
+        sparkle_model: Option<String>,
+    ) -> Result<DispatchOutcome<'a>> {
+        match event {
+            AppEvent::SkillsListLoaded { .. } if self.thread_ledger.current_mut().skill_load_warnings.startup_complete => {}
+            AppEvent::SkillsListLoaded { ref cwd, .. }
+                if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud
+                    || self.thread_ledger.current_mut().chat_widget.session_cwd() != cwd =>
+            {
+                self.thread_ledger.current_mut().skill_load_warnings.startup_complete = true;
+            }
+            AppEvent::PluginMentionsLoaded { backend, request_id, ref cwd, .. }
+                if backend != app_server.backend_id()
+                    || self.thread_ledger.current_mut().chat_widget.pending_plugin_mentions_refresh != Some(request_id)
+                    || cwds_differ(cwd, self.config.cwd.as_path()) => {}
+            AppEvent::OpenStatuslinePicker(key) => {
+                if self.thread_ledger.current_mut().chat_widget.active_view_is(crate::bottom_pane::StatusLineSetupView::VIEW_ID) {
+                    self.open_statusline_picker(app_server);
+                    self.thread_ledger.current_mut().chat_widget.suppress_current_view_key_until_release(
+                        key,
+                        Instant::now(),
+                        crate::activation_key_guard::ActivationKeySuppression::ViewTransition,
+                    );
+                }
+            }
+            AppEvent::CloseStatuslinePicker(scan) => {
+                if self.statusline_picker.as_ref().is_some_and(|picker| picker.id == scan) {
+                    self.statusline_picker = None;
+                }
+            }
+            AppEvent::StatuslinePicker { scan, updates } => self.finish_statusline_discovery(scan, updates, app_server),
             AppEvent::AccountEmailLoaded { request_id, email, workspace, plan_type, chatgpt_identity } => {
                 if let Some(request) = self.account_email_request_id.take_if(|r| r.id == request_id)
                     && request.backend_id == app_server.backend_id()
@@ -809,31 +1655,6 @@ impl App {
                 tracing::debug!(current = request_id == self.thread_ledger.current_mut().chat_widget.security_setup_request_id, "handling security setup notice");
                 if request_id == self.thread_ledger.current_mut().chat_widget.security_setup_request_id {
                     self.thread_ledger.current_mut().chat_widget.show_security_setup(identity, notice);
-                }
-            }
-            AppEvent::OpenUrlInBrowser { url } => {
-                self.open_url_in_browser(url);
-            }
-            AppEvent::OpenDesktopThread { thread_id } => {
-                self.open_desktop_thread(thread_id);
-            }
-            AppEvent::RefreshConnectors { force_refetch } => {
-                self.thread_ledger.current_mut().chat_widget.refresh_connectors(force_refetch);
-            }
-            AppEvent::FetchConnectorsList {
-                force_refetch,
-                generation,
-            } => {
-                if generation == self.thread_ledger.current_mut().chat_widget.connector_scope_generation() {
-                    self.fetch_connectors_list(app_server, force_refetch);
-                }
-            }
-            AppEvent::FetchInstalledConnectorMentions {
-                force_refresh,
-                generation,
-            } => {
-                if generation == self.thread_ledger.current_mut().chat_widget.connector_scope_generation() {
-                    self.fetch_installed_connector_mentions(app_server, force_refresh, generation);
                 }
             }
             AppEvent::PluginInstallAuthAdvance { refresh_connectors } => {
@@ -868,31 +1689,6 @@ impl App {
             }
             AppEvent::FetchHooksList { target } => {
                 self.fetch_hooks_list(app_server, target);
-            }
-            AppEvent::OpenMarketplaceAddPrompt => {
-                self.thread_ledger.current_mut().chat_widget.open_marketplace_add_prompt();
-            }
-            AppEvent::OpenMarketplaceAddLoading { source } => {
-                self.thread_ledger.current_mut().chat_widget.open_marketplace_add_loading_popup(&source);
-            }
-            AppEvent::OpenMarketplaceRemoveConfirm {
-                marketplace_name,
-                marketplace_display_name,
-            } => {
-                self.thread_ledger.current_mut().chat_widget.open_marketplace_remove_confirmation(
-                    marketplace_name,
-                    marketplace_display_name,
-                );
-            }
-            AppEvent::OpenMarketplaceRemoveLoading {
-                marketplace_display_name,
-            } => {
-                self.thread_ledger.current_mut().chat_widget
-                    .open_marketplace_remove_loading_popup(&marketplace_display_name);
-            }
-            AppEvent::OpenMarketplaceUpgradeLoading { marketplace_name } => {
-                self.thread_ledger.current_mut().chat_widget
-                    .open_marketplace_upgrade_loading_popup(marketplace_name.as_deref());
             }
             AppEvent::OpenPluginDetailLoading {
                 plugin_display_name,
@@ -936,79 +1732,6 @@ impl App {
             }
             AppEvent::HooksLoaded { target, result } => {
                 self.thread_ledger.current_mut().chat_widget.on_hooks_loaded(target, result);
-            }
-            AppEvent::FetchMarketplaceAdd { cwd, source } => {
-                self.fetch_marketplace_add(app_server, cwd, source);
-            }
-            AppEvent::FetchMarketplaceUpgrade {
-                cwd,
-                marketplace_name,
-            } => {
-                self.fetch_marketplace_upgrade(app_server, cwd, marketplace_name);
-            }
-            AppEvent::MarketplaceAddLoaded {
-                owner,
-                cwd,
-                source,
-                result,
-            } => {
-                let add_succeeded = result.is_ok();
-                if add_succeeded {
-                    self.refresh_parked_plugin_inventory(owner);
-                }
-                self.thread_ledger.current_mut().chat_widget
-                    .on_marketplace_add_loaded(cwd.clone(), source, result);
-                if add_succeeded && self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path() == cwd.as_path() {
-                    self.fetch_plugins_list(app_server, cwd);
-                }
-            }
-            AppEvent::MarketplaceUpgradeLoaded { owner, cwd, result } => {
-                let marketplace_contents_changed =
-                    matches!(&result, Ok(response) if !response.upgraded_roots.is_empty());
-                if marketplace_contents_changed {
-                    self.refresh_parked_plugin_inventory(owner);
-                    self.refresh_plugin_mentions_after_config_write();
-                }
-                self.thread_ledger.current_mut().chat_widget
-                    .on_marketplace_upgrade_loaded(cwd.clone(), result);
-                if self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path() == cwd.as_path() {
-                    self.fetch_plugins_list(app_server, cwd);
-                }
-            }
-            AppEvent::FetchMarketplaceRemove {
-                cwd,
-                marketplace_name,
-                marketplace_display_name,
-            } => {
-                self.fetch_marketplace_remove(
-                    app_server,
-                    cwd,
-                    marketplace_name,
-                    marketplace_display_name,
-                );
-            }
-            AppEvent::MarketplaceRemoveLoaded {
-                owner,
-                cwd,
-                marketplace_name,
-                marketplace_display_name,
-                result,
-            } => {
-                let remove_succeeded = result.is_ok();
-                if remove_succeeded {
-                    self.refresh_parked_plugin_inventory(owner);
-                }
-                self.thread_ledger.current_mut().chat_widget.on_marketplace_remove_loaded(
-                    cwd.clone(),
-                    marketplace_name,
-                    marketplace_display_name,
-                    result,
-                );
-                if remove_succeeded && self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path() == cwd.as_path()
-                {
-                    self.refresh_plugin_mentions_after_config_write();
-                    self.fetch_plugins_list(app_server, cwd);
-                }
             }
             AppEvent::FetchPluginDetail { cwd, params } => {
                 self.fetch_plugin_detail(app_server, cwd, params);
@@ -1084,85 +1807,12 @@ impl App {
                 }
             }
             AppEvent::ConfigToggleSaved(saved) => self.finish_config_toggle(saved),
-            AppEvent::FetchMcpInventory { detail, thread_id } => {
-                self.fetch_mcp_inventory(app_server, detail, thread_id);
-            }
-            AppEvent::FetchMcpServerNames { request_id, environment_id } => {
-                self.fetch_mcp_server_names(app_server, request_id, environment_id);
-            }
-            AppEvent::McpServerNamesLoaded { request_id, names } => {
-                self.thread_ledger.current_mut().chat_widget.on_mcp_server_names(request_id, names);
-            }
-            AppEvent::StartMcpLogin { name, environment_id, thread_id } => {
-                if self.dispatcher.mcp_login_start.is_some() {
-                    self.thread_ledger.current_mut().chat_widget.add_info_message(
-                        "MCP sign-in is starting. Wait for it to finish before trying again.".to_string(),
-                        /*hint*/ None,
-                    );
-                    return Ok(DispatchOutcome::Done(AppRunControl::Continue));
-                }
-                let request_id = format!("mcp-login-{}", uuid::Uuid::new_v4());
-                self.dispatcher.mcp_login_start = Some(PendingMcpLoginStart {
-                    request_id: request_id.clone(),
-                    name: name.clone(),
-                    environment_id: environment_id.clone(),
-                    thread_id,
-                    completions: Vec::new(),
-                });
-                self.start_mcp_login(app_server, request_id, name, environment_id, thread_id);
-            }
-            AppEvent::McpInventoryLoaded {
-                result,
-                detail,
-                thread_id,
-            } => {
-                self.handle_mcp_inventory_result(result, detail, thread_id);
-            }
-            AppEvent::SideReplaySkillsLoaded { request_id, thread_id, cwd, result } => {
-                if app_server.pending_side_skills_refresh == Some(request_id) {
-                    app_server.pending_side_skills_refresh = None;
-                    if !self.awaiting_side_replay(tui)
-                        && self.current_displayed_thread_id() == Some(thread_id)
-                        && self.thread_ledger.current_mut().chat_widget.session_cwd() == &cwd
-                    {
-                        self.handle_skills_list_result(
-                            result.map_err(|err| color_eyre::eyre::eyre!(err)),
-                            "failed to refresh skills",
-                        );
-                    }
-                }
-            }
-            AppEvent::CloudAccountLoginChecked { backend, check_id, current } => {
-                self.finish_cloud_login_check(backend, check_id, current);
-            }
-            AppEvent::CloudAccountAccessLost { backend } => {
-                self.cloud_account_access_lost(backend);
-            }
-            AppEvent::CloudAccountSkillsLoaded { backend, request_id, result } => {
-                self.finish_cloud_account_skills(backend, request_id, result);
-            }
             AppEvent::SkillsListLoaded { result, .. } => {
                 self.handle_skills_list_result(
                     result.map_err(|err| color_eyre::eyre::eyre!(err)),
                     "failed to load skills on startup",
                 );
                 self.thread_ledger.current_mut().skill_load_warnings.startup_complete = true;
-            }
-            AppEvent::FileSearchResult { query, matches } => {
-                self.thread_ledger.current_mut().chat_widget.apply_file_search_result(query, matches);
-            }
-            AppEvent::TaskSearchResult {
-                thread_id,
-                cloud_epoch,
-                query,
-                matches,
-            } => {
-                if self.active_thread_id() == Some(thread_id)
-                    && self.thread_ledger.current_mut().chat_widget.task_mentions_enabled()
-                    && cloud_epoch.as_ref().is_none_or(|epoch| epoch.strong_count() > 0)
-                {
-                    self.thread_ledger.current_mut().chat_widget.on_task_search_result(Some(&query), cloud_epoch.is_some(), matches);
-                }
             }
             AppEvent::RefreshRateLimits { origin } => {
                 // A queued recovery can outlive the chat's ChatGPT account.
@@ -1172,67 +1822,8 @@ impl App {
                     self.refresh_rate_limits(app_server, origin);
                 }
             }
-            AppEvent::RestoreBackgroundTerminals(thread_id) => {
-                if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id) {
-                    let request_id = self.thread_ledger.current_mut().chat_widget.begin_background_terminal_restore();
-                    let mut server = app_server.request_view();
-                    self.thread_ledger.current_mut().chat_widget.event_sender().send_when_ready(async move {
-                        let terminals = server.list_background_terminals(thread_id).await.unwrap_or_default();
-                        AppEvent::BackgroundTerminalsLoaded { request_id, terminals }
-                    });
-                }
-            }
-            AppEvent::BackgroundTerminalsLoaded { request_id, terminals } => {
-                self.thread_ledger.current_mut().chat_widget.restore_background_terminals(request_id, terminals);
-            }
-            AppEvent::RefreshThreadUsage {
-                thread_id,
-                request_id,
-            } => {
-                self.refresh_thread_usage(app_server, thread_id, request_id);
-            }
             AppEvent::RefreshStatusLineWorkspaceHeadline { request_id } => {
                 self.refresh_status_line_workspace_headline(app_server, request_id);
-            }
-            AppEvent::SendAddCreditsNudgeEmail { credit_type } => {
-                if let Some(request_id) = self
-                    .thread_ledger.current_mut().chat_widget
-                    .start_add_credits_nudge_email_request(credit_type)
-                {
-                    self.send_add_credits_nudge_email(app_server, request_id, credit_type);
-                }
-            }
-            AppEvent::AddCreditsNudgeEmailFinished { request_id, result } => {
-                self.thread_ledger.current_mut().chat_widget
-                    .finish_add_credits_nudge_email_request(request_id, result);
-            }
-            AppEvent::OpenAnalytics { .. } if crate::analytics::member_usage_hidden() => {
-                self.thread_ledger.current_mut().chat_widget.add_error_message("Usage analytics are unavailable.".into());
-            }
-            AppEvent::OpenAnalytics { .. }
-                if app_server.uses_remote_workspace() || !self.thread_ledger.current_mut().chat_widget.has_local_app_server =>
-            {
-                self.thread_ledger.current_mut().chat_widget.add_error_message("Analytics is only available with a local app server.".into());
-            }
-            AppEvent::OpenAnalytics { view: summary_view } => {
-                tui.enter_alt_screen()?;
-                let mut view = self.retained_analytics.take().unwrap_or_else(|| {
-                    Box::new(crate::analytics::AnalyticsView::new(self.keymap.list.clone()))
-                });
-                view.keymap = self.keymap.list.clone();
-                if summary_view.is_some() {
-                    if let Some(summary_view) = summary_view {
-                        view.select_summary(summary_view);
-                    }
-                }
-                view.open(
-                    app_server.request_handle(),
-                    tui.frame_requester(),
-                    self.model_catalog.try_list_models()?,
-                    self.environment_manager.http_client_factory().clone(),
-                );
-                self.overlay = Some(Overlay::Analytics(view));
-                tui.frame_requester().schedule_frame();
             }
             AppEvent::OpenRateLimitResetCredits => {
                 let request_id = self.thread_ledger.current_mut().chat_widget.show_rate_limit_reset_loading_popup();
@@ -1302,183 +1893,7 @@ impl App {
                     );
                 }
             }
-            AppEvent::ThreadUsageLoaded {
-                thread_id,
-                request_id,
-                result,
-            } => {
-                self.thread_ledger.current_mut().chat_widget.finish_thread_usage_refresh(thread_id, request_id, result);
-            }
-            AppEvent::AgentsOverviewUsageLoaded { thread_id, request_id, result } => {
-                self.finish_agents_overview_usage(thread_id, request_id, result);
-            }
-            AppEvent::CommitPendingUsageOutput => {
-                self.insert_pending_usage_output_if_ready(tui);
-            }
-            AppEvent::CommitPendingUsageOutputAfterStreamShutdown => {
-                self.insert_pending_usage_output_after_stream_shutdown(tui);
-            }
-            AppEvent::ConnectorsLoaded {
-                thread_id,
-                cwd,
-                generation,
-                result,
-                is_final,
-            } => {
-                if thread_id == self.current_displayed_thread_id()
-                    && cwd.as_path() == self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path()
-                    && generation == self.thread_ledger.current_mut().chat_widget.connector_scope_generation()
-                {
-                    self.thread_ledger.current_mut().chat_widget.on_connectors_loaded(result, is_final);
-                }
-            }
-            AppEvent::InstalledConnectorMentionsLoaded {
-                thread_id,
-                cwd,
-                generation,
-                result,
-            } => {
-                if thread_id == self.current_displayed_thread_id()
-                    && cwd.as_path() == self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path()
-                    && generation == self.thread_ledger.current_mut().chat_widget.connector_scope_generation()
-                {
-                    self.thread_ledger.current_mut().chat_widget
-                        .on_connector_mentions_loaded(generation, result);
-                }
-            }
             AppEvent::ScopedModelPicker { .. } | AppEvent::AstraSelectedFromModelPicker { .. } => unreachable!("picker event unwrapped"),
-            AppEvent::BackgroundVoiceError { thread_id, message } => {
-                if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id) {
-                    self.thread_ledger.current_mut().chat_widget.add_error_message(message);
-                } else {
-                    self.threads.background_voice_error = Some((thread_id, message));
-                }
-            }
-            AppEvent::RealtimeConversationStateChanged => {
-                self.repaint_agents_overview();
-            }
-            AppEvent::ResetRemovedVoice(key, thread_id, revoked, ready) => {
-                self.reset_removed_voice(key, thread_id, revoked, ready);
-            }
-            AppEvent::RealtimeSleepStopTimeout { thread_id, attempt_id } => {
-                if let Some(owner) = self.voice_widget_for_thread(thread_id) {
-                    owner.on_realtime_sleep_stop_timeout(attempt_id);
-                }
-            }
-            AppEvent::RealtimeSessionLockStopped { thread_id } => {
-                if let Some(owner) = self.voice_widget_for_thread(thread_id) {
-                    owner.stop_if_session_locked();
-                }
-            }
-            AppEvent::RealtimeWebrtcOfferCreated {
-                thread_id,
-                attempt_id,
-                result,
-            } => {
-                if let Some(owner) = self.voice_widget_for_thread(thread_id) {
-                    owner.on_realtime_webrtc_offer_created(thread_id, attempt_id, result);
-                } else if let Ok(offer) = result {
-                    offer.handle.close();
-                }
-            }
-            AppEvent::CloudRealtimeAttached {
-                thread_id,
-                attempt_id,
-                result,
-            } => {
-                if let Some(owner) = self.voice_widget_for_thread(thread_id)
-                    && owner.finish_cloud_attachment(thread_id, attempt_id)
-                {
-                    self.handle_realtime_start_result(thread_id, result);
-                }
-            }
-            AppEvent::CloudRealtimeStopFailed { thread_id, attempt_id, error } => {
-                if let Some(owner) = self.voice_widget_for_thread(thread_id)
-                    && owner.stopping_realtime_attempt(thread_id) == Some(attempt_id)
-                {
-                    owner.record_realtime_failure(crate::chatwidget::RealtimeFailureCause::AppServerRequest);
-                    if !self.recover_voice_transport_error(thread_id, &error)
-                        && let Some(owner) = self.voice_widget_for_thread(thread_id)
-                    {
-                        owner.reset_realtime_conversation();
-                        owner.add_realtime_error(format!("Voice conversation failed: {error:#}"));
-                    }
-                }
-            }
-            AppEvent::RealtimeWebrtcConnected {
-                thread_id,
-                attempt_id,
-                result,
-            } => {
-                if let Some(owner) = self.voice_widget_for_thread(thread_id) {
-                    owner.on_realtime_webrtc_connected(attempt_id, result);
-                }
-            }
-            AppEvent::SettingsSelectionClosed => {
-                #[cfg(any(target_os = "windows", test))]
-                let windows_sandbox_setup_pending =
-                    self.windows_sandbox.pending_setup.is_some();
-                #[cfg(not(any(target_os = "windows", test)))]
-                let windows_sandbox_setup_pending = false;
-                if self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
-                    && !windows_sandbox_setup_pending
-                {
-                    self.thread_ledger.current_mut().chat_widget
-                        .recover_inline_permission_profile_selection();
-                }
-                self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::SettingsSelectionSettled);
-            }
-            AppEvent::SettingsSelectionSettled => {
-                if !self.thread_ledger.current_mut().chat_widget.permission_popup_pending
-                    && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
-                    && !self
-                        .thread_ledger.current_mut().chat_widget
-                        .inline_permission_profile_selection_pending()
-                    && !self
-                        .thread_ledger.current_mut().chat_widget
-                        .thread_id()
-                        .is_some_and(|thread_id| {
-                            self.threads.pending_server_profiles.contains_key(&thread_id)
-                                || self
-                                    .threads.overview.requested_permission_profiles
-                                    .get(&thread_id)
-                                    .is_some_and(|selection| {
-                                        let config = self.thread_ledger.current_mut().chat_widget.config_ref();
-                                        config
-                                            .permissions
-                                            .active_permission_profile()
-                                            .is_none_or(|active| {
-                                                active.id != selection.profile_id
-                                            })
-                                            || selection.approval_policy.is_some_and(|policy| {
-                                                config.permissions.approval_policy.value()
-                                                    != policy.to_core()
-                                            })
-                                            || selection
-                                                .approvals_reviewer
-                                                .is_some_and(|reviewer| {
-                                                    config.approvals_reviewer != reviewer
-                                                })
-                                    })
-                        })
-                {
-                    let config = self.thread_ledger.current_mut().chat_widget.config_ref();
-                    let permissions_override = Self::turn_permissions_override_from_config(
-                        config,
-                        config.permissions.active_permission_profile().as_ref(),
-                        self.runtime_permission_profile_override
-                            .as_ref()
-                            .and_then(RuntimePermissionProfileOverride::turn_permission_profile),
-                    );
-                    if turn_permissions_overrides(permissions_override, config.cwd.as_path())
-                        .is_ok()
-                    {
-                        self.thread_ledger.current_mut().chat_widget
-                            .set_queue_autosend_suppressed(/*suppressed*/ false);
-                        self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
-                    }
-                }
-            }
             AppEvent::FetchPermissionProfiles { request_id, thread_cwd } => {
                 let widget = &self.thread_ledger.current().chat_widget;
                 if widget.permission_popup_request_is_current(request_id) {
@@ -1528,45 +1943,6 @@ impl App {
             }
             AppEvent::OpenAllModelsPopup => {
                 self.thread_ledger.current_mut().chat_widget.open_all_models_popup();
-            }
-            AppEvent::OpenFullAccessConfirmation {
-                preset,
-                return_to_permissions,
-                profile_selection,
-            } => {
-                self.thread_ledger.current_mut().chat_widget.open_full_access_confirmation(
-                    preset,
-                    return_to_permissions,
-                    profile_selection,
-                );
-            }
-            AppEvent::OpenFeedbackNote {
-                category,
-                consent,
-                share,
-            } => {
-                self.thread_ledger.current_mut().chat_widget.open_feedback_note(
-                    category,
-                    consent,
-                    share,
-                    self.feedback_audience,
-                    !app_server.uses_remote_workspace(),
-                );
-            }
-            AppEvent::OpenFeedbackConsent { category, share } => {
-                self.thread_ledger.current_mut().chat_widget.open_feedback_consent(share, category, app_server.thread_params_mode());
-            }
-            AppEvent::SubmitFeedback {
-                category,
-                reason,
-                turn_id,
-                consent,
-                destination,
-            } => {
-                self.submit_feedback(app_server, category, reason, turn_id, consent, destination);
-            }
-            AppEvent::CloudFeedbackReady(key, cell) => {
-                self.threads.pending_feedback.entry(key).or_default().push(cell);
             }
             AppEvent::OpenWindowsSandboxEnablePrompt {
                 preset,
@@ -1680,58 +2056,6 @@ impl App {
                     self.thread_ledger.current_mut().chat_widget.show_cached_cloud_plugins();
                 }
             }
-            AppEvent::OpenRealtimeSoundDevices => self.thread_ledger.current_mut().chat_widget.open_realtime_sound_devices(),
-            AppEvent::OpenRealtimeVoices | AppEvent::PersistRealtimeVoiceSelection { .. }
-                if self.voice_settings_pending =>
-            {
-                self.thread_ledger.current_mut().chat_widget.add_info_message(
-                    "Voice settings request in progress.".to_owned(),
-                    /*hint*/ None,
-                );
-            }
-            AppEvent::OpenRealtimeVoices => self.load_realtime_voices(app_server),
-            AppEvent::RealtimeVoicesLoaded { origin, result } => {
-                self.voice_settings_pending = false;
-                if origin == self.active_thread_id() {
-                    match result {
-                        Ok(settings) => {
-                            self.thread_ledger.current_mut().chat_widget.open_realtime_voices(settings);
-                        }
-                        Err(error) => {
-                            tracing::warn!(%error, "failed to read voice settings");
-                            self.thread_ledger.current_mut().chat_widget.add_error_message("Failed to read voice settings".to_owned());
-                        }
-                    }
-                }
-            }
-            AppEvent::OpenRealtimeDevicePicker { kind } => self.list_realtime_devices(kind),
-            AppEvent::OpenRealtimeInputChannels { device } => self.thread_ledger.current_mut().chat_widget.open_realtime_input_channels(device),
-            AppEvent::RealtimeDevicesListed { origin, kind, result } => {
-                if origin == self.active_thread_id() {
-                    match result {
-                        Ok(devices) => self.thread_ledger.current_mut().chat_widget.open_realtime_device_picker(kind, devices),
-                        Err(error) => self.thread_ledger.current_mut().chat_widget.add_error_message(error),
-                    }
-                }
-            }
-            AppEvent::PersistRealtimeVoiceSelection { voice } => {
-                self.persist_realtime_voice(app_server, voice);
-            }
-            AppEvent::RealtimeVoiceSaved { origin, result } => {
-                self.voice_settings_pending = false;
-                if origin == self.active_thread_id() {
-                    match result {
-                        Ok(name) => self.thread_ledger.current_mut().chat_widget.add_info_message(
-                            format!("Voice set to {name}."),
-                            /*hint*/ None,
-                        ),
-                        Err(error) => {
-                            tracing::warn!(%error, "failed to save voice");
-                            self.thread_ledger.current_mut().chat_widget.add_error_message("Failed to save voice".to_owned());
-                        }
-                    }
-                }
-            }
             AppEvent::ToggleCloudServiceTier { thread_id, tier } => {
                 if self.active_thread_id() == Some(thread_id)
                     && self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id)
@@ -1774,182 +2098,6 @@ impl App {
             AppEvent::UpdateRateLimitSwitchPromptHidden(hidden) => {
                 self.thread_ledger.current_mut().chat_widget.set_rate_limit_switch_prompt_hidden(hidden);
             }
-            AppEvent::Dot(_) => unreachable!("Dot events have a separate dispatch path"),
-            AppEvent::OpenAgentsOverview => self.open_agents_overview(app_server),
-            AppEvent::GuardAgentsTaskKey(key) => {
-                self.thread_ledger.current_mut().chat_widget.set_view_transition_key_guard(
-                    crate::activation_key_guard::ActivationKeyGuard::for_task_action(key, std::time::Instant::now()),
-                );
-            }
-            AppEvent::OpenAgentsOverviewFromKey(key) => {
-                self.open_agents_overview_from_key(app_server, key);
-            }
-            AppEvent::SearchAgentsOverview(id, limit) => {
-                self.search_agents_overview(tui.frame_requester(), app_server, id, limit);
-            }
-            AppEvent::AgentsOverviewSearchPage { id, backend_id, rows, cursor, ok } => {
-                self.apply_agents_overview_search_page(id, backend_id, rows, cursor, ok);
-            }
-            AppEvent::ShowMoreAgentsOverview => self.show_more_agents_overview(app_server),
-            AppEvent::RefreshViewedThread { backend_id, thread_id, revision } => {
-                if app_server.backend_id() == backend_id {
-                    app_server.frozen_receipt.take_if(|(id, rev)| *id == thread_id && *rev == revision);
-                    self.threads.overview.refresh_thread_ids.insert(thread_id);
-                    self.refresh_changed_agents_overview_threads(app_server);
-                }
-            }
-            AppEvent::AgentsOverviewGroupsUpdated => self.repaint_agents_overview(),
-            AppEvent::AgentsOverviewThreadsLoaded { request_id, result } => {
-                self.apply_agents_overview_thread_refresh(app_server, request_id, result);
-            }
-            AppEvent::SelectAgentsOverviewThread { thread_id }
-                if self.threads.overview.blocks_open(&thread_id) => {}
-            AppEvent::ForkAgentsOverviewThreadReady { .. } => unreachable!("normalized above"),
-            AppEvent::RenameAgentsOverviewThread { thread_id, name } => {
-                let selection = self.overview_selected_thread_id();
-                self.rename_thread(app_server, thread_id, name, RenameOrigin::Overview { selection });
-            }
-            AppEvent::ToggleAgentsOverviewPin { thread_id, pinned, target } => {
-                self.toggle_agents_overview_pin(thread_id, pinned, target, async |_| false);
-            }
-            AppEvent::AgentsOverviewPinToggled {
-                backend_id,
-                request_id,
-                thread_id,
-                pinned,
-                result,
-            } => {
-                self.complete_agents_overview_pin(
-                    app_server, backend_id, request_id, thread_id, pinned, result,
-                );
-            }
-            AppEvent::ThreadTitleStarted {
-                backend_id: _,
-                origin,
-                cancellation,
-                thread_id,
-                destination,
-                prompt,
-                expected_name,
-                fallback_title,
-                effort,
-                provider_model,
-                result,
-            } => {
-                self.on_thread_title_started(
-                    app_server,
-                    origin.0,
-                    thread_id,
-                    destination,
-                    prompt,
-                    expected_name,
-                    fallback_title,
-                    effort,
-                    provider_model,
-                    result,
-                    cancellation,
-                );
-            }
-            AppEvent::GeneratedThreadTitle {
-                backend_id: _,
-                cancellation,
-                thread_id,
-                temporary_thread_id,
-                destination,
-                result,
-            } => {
-                if let Some(temporary_thread_id) = temporary_thread_id {
-                    self.threads.temporary_structured_requests.remove(&temporary_thread_id);
-                }
-
-                if cancellation.is_cancelled() {
-                    return Ok(DispatchOutcome::Done(AppRunControl::Continue));
-                }
-                self.finish_thread_title_generation(thread_id, destination);
-                if let ThreadTitleDestination::RenameSuggestion { request_id } = destination {
-                    let suggestion = result.ok()
-                        .and_then(|response| super::thread_title::parse_thread_title(&response));
-                    self.thread_ledger.current_mut().chat_widget.apply_thread_name_suggestion(
-                        thread_id, request_id, suggestion.as_deref(),
-                    );
-                }
-            }
-            AppEvent::HideAgentsOverviewThread { thread_id } => {
-                self.prepare_agents_overview_removal(&HashSet::from([thread_id]));
-                self.threads.overview.hidden_threads.insert(thread_id);
-                self.repaint_agents_overview();
-            }
-            AppEvent::ConfirmAgentsOverviewAction { thread_id, action } => {
-                self.confirm_agents_overview_action(thread_id, action);
-            }
-            AppEvent::DiscoverSidebarAgents(root) => {
-                if self.thread_ledger.current_mut().task_root == Some(root) && app_server.backend_id() == root.backend_id && !self.reconnect.offline {
-                    self.refresh_agent_picker_threads(app_server, root.thread_id);
-                    tui.frame_requester().schedule_frame();
-                }
-            }
-            AppEvent::SavedChatReleased { target, request } => {
-                self.finish_saved_release(target, request);
-            }
-            AppEvent::OpenSidebarDocument { fallback_for, backend_id, source, focused_thread, link } => {
-                if app_server.backend_id() == backend_id
-                    && fallback_for.is_none_or(|id| self.sidebar()
-                        .and_then(|pane| pane.desktop_click.as_ref())
-                        .is_some_and(|task| task.abort_handle().id() == id))
-                    && self.document_request_is_current(tui, app_server, focused_thread, source)
-                {
-                    self.open_document(tui, app_server, source, link);
-                }
-            }
-            AppEvent::OpenModelSidebarDocument { backend, thread_id, document } => {
-                let pending = self.threads.sidebars.entry(Some(thread_id)).or_default()
-                    .pending_documents.entry(backend).or_default();
-                const MAX_PENDING_PER_THREAD: usize = 8;
-                pending.retain(|request| request.path != document.path);
-                if pending.len() == MAX_PENDING_PER_THREAD {
-                    pending.pop_front();
-                }
-                pending.push_back(document);
-                tui.frame_requester().schedule_frame();
-            }
-            AppEvent::SidebarDocumentLoaded { backend_id, parent, tab, request, local_file, result } => {
-                let model_load = self.model_preview_load == Some(request);
-                if model_load {
-                    self.model_preview_load = None;
-                    tui.frame_requester().schedule_frame();
-                }
-                if let Some(doc) = self.threads.sidebars.get_mut(&Some(parent)).and_then(|pane| pane.documents.get_mut(&tab))
-                    && doc.backend == backend_id
-                {
-                    let snapshot = model_load && doc.model_loading() && app_server.backend_id() == backend_id;
-                    if snapshot || doc.watch.as_ref().is_some_and(|watch| watch.request == request) {
-                        doc.path_actions.set_local_file(local_file.map(|file| file.for_preview(&result)));
-                        doc.loaded(result);
-                        tui.frame_requester().schedule_frame();
-                    }
-                }
-            }
-            AppEvent::SidebarFilesLoaded { backend_id, parent, request, page } => {
-                if backend_id == app_server.backend_id()
-                    && let Some(pane) = self.threads.sidebars.get_mut(&Some(parent))
-                    && pane.files.as_ref().and_then(|files| files.scan.as_ref())
-                        .is_some_and(|(id, _)| *id == request)
-                {
-                    let selected = pane.chat_tabs().file(pane.choice).cloned();
-                    let Some(files) = pane.files.as_mut() else {
-                        return Ok(DispatchOutcome::Done(AppRunControl::Continue));
-                    };
-                    files.scan = None;
-                    if let Some(page) = page {
-                        if files.apply_page(page) {
-                            pane.restore_file_selection(selected.as_ref());
-                            pane.tabs_revision += 1;
-                        }
-                        self.start_sidebar_files_scan(app_server, parent);
-                    }
-                    tui.frame_requester().schedule_frame();
-                }
-            }
             AppEvent::OpenSkillsList => {
                 self.thread_ledger.current_mut().chat_widget.open_skills_list();
             }
@@ -1970,26 +2118,8 @@ impl App {
                     self.thread_ledger.current_mut().chat_widget.add_error_message(err);
                 }
             }
-            AppEvent::OpenReviewCustomPrompt => {
-                self.thread_ledger.current_mut().chat_widget.show_review_custom_prompt();
-            }
-            AppEvent::SubmitUserMessageWithMode {
-                text,
-                collaboration_mode,
-            } => {
-                self.thread_ledger.current_mut().chat_widget
-                    .submit_user_message_with_mode(text, collaboration_mode);
-            }
             AppEvent::ManageSkillsClosed => {
                 self.thread_ledger.current_mut().chat_widget.handle_manage_skills_closed();
-            }
-            AppEvent::FullScreenUserVerificationRequest(request) => {
-                let _ = tui.enter_alt_screen();
-                self.overlay = Some(Overlay::new_static_with_renderables(
-                    vec![crate::bottom_pane::user_verification::prompt_header(&request)],
-                    "U S E R  V E R I F I C A T I O N".to_string(),
-                    self.keymap.pager.clone(),
-                ));
             }
             AppEvent::FullScreenApprovalRequest(request) => match request {
                 ApprovalRequest::ApplyPatch(request) => {
@@ -2137,108 +2267,1655 @@ impl App {
             AppEvent::OpenKeymapDebug => {
                 self.thread_ledger.current_mut().chat_widget.open_keymap_debug(&self.keymap);
             }
-            AppEvent::GenerateRecap { thread_id } => {
-                if self.current_displayed_thread_id() == Some(thread_id) {
-                    self.request_recap(app_server, thread_id, RecapTrigger::Manual);
+            AppEvent::ChooseStatuslineProvider { scan, id, key } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+self.choose_statusline_provider(scan, id, key, app_server).await;
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
                 }
+                Ok(AppRunControl::Continue)
+                })));
             }
-            AppEvent::CheckRecap { thread_id } => {
-                if self.current_displayed_thread_id() == Some(thread_id)
-                    && !self.thread_ledger.current_mut().chat_widget.is_user_turn_pending_or_running()
-                    && self
-                        .thread_ledger.current_mut().recap
-                        .should_generate(tokio::time::Instant::now().into_std())
+            AppEvent::CreateCustomStatusline { backend, thread_id, key } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if app_server.thread_params_mode() != crate::ThreadParamsMode::Cloud
+                    && self.thread_ledger.current_mut().chat_widget.custom_statusline_enabled()
+                    && self.thread_ledger.current_mut().chat_widget.active_view_is(crate::bottom_pane::StatusLineSetupView::VIEW_ID)
+                    && self.thread_ledger.current_mut().chat_widget.model_catalog().backend == backend
+                    && backend.is_none_or(|id| id == app_server.backend_id())
+                    && self.current_displayed_thread_id() == thread_id
                 {
-                    self.request_recap(app_server, thread_id, RecapTrigger::Automatic);
+                    crate::boxed_future!(self.start_statusline_authoring(tui, app_server)).await;
+                    if self.current_displayed_thread_id() != thread_id {
+                        self.thread_ledger.current_mut().chat_widget.suppress_current_view_key_until_release(
+                            key,
+                            Instant::now(),
+                            crate::activation_key_guard::ActivationKeySuppression::PressOnlyFallback,
+                        );
+                    }
                 }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
             }
-            AppEvent::RecapStarted {
-                backend_id: _,
-                origin,
-                thread_id,
+            AppEvent::StatuslineRead(event) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.thread_ledger.current_mut().chat_widget.handle_statusline_read(event, app_server, &self.statusline_metrics).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::OpenExternalAgentConfigMigration => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                let cwd = if self.thread_ledger.current_mut().chat_widget.thread_id().is_some()
+                    || !app_server.uses_remote_workspace()
+                {
+                    Some(self.thread_ledger.current_mut().chat_widget.config_ref().cwd.to_path_buf())
+                } else {
+                    app_server.remote_cwd_override().map(Path::to_path_buf)
+                };
+                match crate::external_agent_config_migration::flow::handle_external_agent_config_migration_prompt(
+                    tui,
+                    app_server,
+                    cwd.as_deref(),
+                )
+                .await
+                {
+                    Ok(ExternalAgentConfigMigrationFlowOutcome::Started(lines)) => {
+                        self.thread_ledger.current_mut().chat_widget.add_plain_history_lines(lines);
+                    }
+                    Ok(ExternalAgentConfigMigrationFlowOutcome::NoItems) => {
+                        self.thread_ledger.current_mut().chat_widget.add_info_message(
+                            crate::external_agent_config_migration::flow::EXTERNAL_AGENT_CONFIG_MIGRATION_NO_ITEMS_MESSAGE
+                                .to_string(),
+                            /*hint*/ None,
+                        );
+                    }
+                    Ok(ExternalAgentConfigMigrationFlowOutcome::Cancelled) => {}
+                    Ok(ExternalAgentConfigMigrationFlowOutcome::TerminalError(err)) => {
+                        return Err(err.into());
+                    }
+                    Err(error_message) => {
+                        self.thread_ledger.current_mut().chat_widget.add_error_message(error_message);
+                    }
+                }
+                tui.frame_requester().schedule_frame();
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::RateLimitsLoaded {
                 request_id,
-                trigger,
-                completed_turn_count,
-                turn_revision,
-                history,
+                origin,
+                hard_stop_generation,
+                source,
                 result,
             } => {
-                self.handle_recap_started(
-                    app_server,
-                    origin.0,
-                    recap::RecapRequest {
-                        thread_id,
-                        request_id,
-                        trigger,
-                        completed_turn_count,
-                        turn_revision,
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                let target_matches = self.rate_limit_source().as_ref() == Some(&source);
+                // An explicit lack of usage support is authoritative, subject to the same
+                // ordering and thread checks as a successful spend read.
+                let authoritative = matches!(
+                    &result,
+                    Ok(_) | Err(RateLimitReadError::UsageUnavailable)
+                );
+                let apply = match self.rate_limit_refresh_state.finish(
+                    request_id,
+                    hard_stop_generation,
+                    self.rate_limit_hard_stop_generation,
+                    if target_matches && authoritative {
+                        RateLimitReadStatus::Succeeded
+                    } else {
+                        RateLimitReadStatus::Failed
                     },
-                    history,
-                    result,
+                ) {
+                    RateLimitRefreshOutcome::Apply => true,
+                    RateLimitRefreshOutcome::Ignore => false,
+                    RateLimitRefreshOutcome::RefreshRecovery => {
+                        // Start in this account's event turn; a queued refresh could cross an account change.
+                        self.refresh_rate_limits(app_server, RateLimitRefreshOrigin::Recovery);
+                        false
+                    }
+                };
+                let accepted = apply && result.is_ok();
+                match result {
+                Ok(response) => {
+                    let rate_limit_reset_credits = response.rate_limit_reset_credits.clone();
+                    let snapshots = match source {
+                        RateLimitSource::Provider { .. } if accepted => {
+                            self.thread_ledger.current_mut().chat_widget.on_provider_usage_read(&response.rate_limits);
+                            Vec::new()
+                        }
+                        RateLimitSource::Account if accepted => {
+                            self.thread_ledger.current_mut().chat_widget.apply_usage_notice_read(request_id);
+                            self.thread_ledger.current_mut().chat_widget.update_backend_banner(&response);
+                            self.apply_backend_banner_fallback(app_server).await;
+                            let snapshots = app_server_rate_limit_snapshots(response);
+                            // The account can outlive the popup or chat that requested this read.
+                            for snapshot in &snapshots {
+                                self.thread_ledger.current_mut().chat_widget.observe_quota_plan(snapshot);
+                            }
+                            snapshots
+                        }
+                        RateLimitSource::Account | RateLimitSource::Provider { .. } => Vec::new(),
+                    };
+                    match origin {
+                        RateLimitRefreshOrigin::Recovery | RateLimitRefreshOrigin::Periodic => {
+                            for snapshot in snapshots {
+                                self.thread_ledger.current_mut().chat_widget.on_rate_limit_snapshot(Some(snapshot));
+                            }
+                        }
+                        RateLimitRefreshOrigin::StartupPrefetch {
+                            reset_hint_request_id,
+                        } => {
+                            if self.thread_ledger.current_mut().chat_widget.finish_rate_limit_reset_hint_refresh(
+                                reset_hint_request_id,
+                                snapshots,
+                                rate_limit_reset_credits.ok_or_else(|| {
+                                    "account/rateLimits/read response did not include rateLimitResetCredits"
+                                        .to_string()
+                                }),
+                            ) {
+                                self.insert_pending_usage_output_if_ready(tui);
+                            }
+                            tui.frame_requester().schedule_frame();
+                        }
+                        RateLimitRefreshOrigin::ResetConsume { request_id } => {
+                            self.thread_ledger.current_mut().chat_widget.finish_post_consume_reset_credits_refresh(
+                                request_id,
+                                snapshots,
+                                rate_limit_reset_credits.ok_or_else(|| {
+                                    "account/rateLimits/read response did not include rateLimitResetCredits"
+                                        .to_string()
+                                }),
+                            );
+                            tui.frame_requester().schedule_frame();
+                        }
+                        RateLimitRefreshOrigin::StatusCommand { request_id } => {
+                            self.thread_ledger.current_mut().chat_widget.finish_status_rate_limit_refresh(request_id, snapshots);
+                        }
+                        RateLimitRefreshOrigin::UsageMenu { request_id } => {
+                            self.thread_ledger.current_mut().chat_widget.finish_usage_menu_rate_limit_refresh(
+                                request_id,
+                                snapshots,
+                                rate_limit_reset_credits.ok_or_else(|| {
+                                    "account/rateLimits/read response did not include rateLimitResetCredits"
+                                    .to_string()
+                                }),
+                            );
+                        }
+                        RateLimitRefreshOrigin::ResetPicker { request_id } => {
+                            self.thread_ledger.current_mut().chat_widget.finish_rate_limit_reset_credits_refresh(
+                                request_id,
+                                snapshots,
+                                rate_limit_reset_credits.ok_or_else(|| {
+                                    "account/rateLimits/read response did not include rateLimitResetCredits"
+                                        .to_string()
+                                }),
+                            );
+                        }
+                    }
+                }
+                Err(RateLimitReadError::UsageUnavailable) => {
+                    if apply && let RateLimitSource::Provider { thread_id, .. } = source {
+                        self.thread_ledger.current_mut().chat_widget.provider_usage_unavailable_for = Some(thread_id);
+                    }
+                    if let RateLimitRefreshOrigin::StatusCommand { request_id } = origin {
+                        self.thread_ledger.current_mut().chat_widget.finish_status_rate_limit_refresh(request_id, Vec::new());
+                    }
+                }
+                Err(RateLimitReadError::Failed(err)) => {
+                    // A failed read is not authoritative recovery. Keep the last valid banner.
+                    tracing::warn!("account/rateLimits/read failed during TUI refresh: {err}");
+                    match origin {
+                        RateLimitRefreshOrigin::Recovery | RateLimitRefreshOrigin::Periodic => {
+                            // Re-evaluate snapshot age even when the backend cannot refresh it.
+                            // This updates display freshness without authorizing model recovery.
+                            self.thread_ledger.current_mut().chat_widget.refresh_status_surfaces();
+                        },
+                        RateLimitRefreshOrigin::StartupPrefetch {
+                            reset_hint_request_id,
+                        } => {
+                            self.thread_ledger.current_mut().chat_widget.finish_rate_limit_reset_hint_refresh(
+                                reset_hint_request_id,
+                                Vec::new(),
+                                Err(err),
+                            );
+                        }
+                        RateLimitRefreshOrigin::ResetConsume { request_id } => {
+                            self.thread_ledger.current_mut().chat_widget.finish_post_consume_reset_credits_refresh(
+                                request_id,
+                                Vec::new(),
+                                Err(err),
+                            );
+                        }
+                        RateLimitRefreshOrigin::StatusCommand { request_id } => {
+                            self.thread_ledger.current_mut().chat_widget.finish_status_rate_limit_refresh(request_id, Vec::new());
+                        }
+                        RateLimitRefreshOrigin::UsageMenu { request_id } => {
+                            self.thread_ledger.current_mut().chat_widget.finish_usage_menu_rate_limit_refresh(
+                                request_id,
+                                Vec::new(),
+                                Err(err),
+                            );
+                        }
+                        RateLimitRefreshOrigin::ResetPicker { request_id } => {
+                            self.thread_ledger.current_mut().chat_widget.finish_rate_limit_reset_credits_refresh(
+                                request_id,
+                                Vec::new(),
+                                Err(err),
+                            );
+                        }
+                    }
+                }
+                }
+                if (accepted || matches!(
+                    origin,
+                    RateLimitRefreshOrigin::Recovery | RateLimitRefreshOrigin::ResetConsume { .. }
+                )) && !self.rate_limit_refresh_state.has_pending_recovery()
+                {
+                    self.thread_ledger.current_mut().chat_widget.finish_rate_limit_recovery();
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::UpdateReasoningEffort(effort) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.on_update_reasoning_effort(effort.clone());
+                self.sync_active_thread_reasoning_setting(app_server, effort)
+                    .await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::UpdateLunaReserveReasoning { thread_id, effort } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.update_luna_reserve_reasoning(app_server, thread_id, effort)
+                    .await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::UpdateModel(model) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if self
+                    .active_thread_model_setting_update_params(model.clone())
+                    .is_some_and(|params| params.permissions.is_some())
+                    && self.reject_pending_permission_change()
+                {
+                    return Ok(AppRunControl::Continue);
+                }
+                let model_changed = self.thread_ledger.current_mut().chat_widget.current_model() != model
+                    || self.thread_ledger.current_mut().chat_widget.current_collaboration_mode().model() != model;
+                if model_changed {
+                    self.thread_ledger.current_mut().chat_widget.set_model(&model);
+                    self.sync_active_thread_model_setting(app_server, model, /*effort*/ None)
+                        .await;
+                    self.sync_active_thread_service_tier_to_cached_session()
+                        .await;
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::ModelsLoaded { request_id, result }
+            | AppEvent::ApiKeyCompatModelsLoaded { request_id, result } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                let result = result;
+                self.thread_ledger.current_mut().chat_widget.on_models_loaded(request_id, result);
+                if !self.thread_ledger.current_mut().chat_widget.daybreak_refresh_pending
+                    && let Some((fork_id, prompt)) = self.thread_ledger.current_mut().chat_widget.pending_safety_rewrite.take()
+                    && self.active_thread_id() == Some(fork_id)
+                {
+                    super::safety_recourse::submit_rewrite(self, app_server, fork_id, prompt).await;
+                }
+                let catalog = self.thread_ledger.current_mut().chat_widget.model_catalog();
+                if !Arc::ptr_eq(&self.model_catalog, &catalog) {
+                    self.model_catalog = catalog;
+                    self.sync_active_thread_service_tier_to_cached_session().await;
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::ApplyAdvancedReasoning { model, effort } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.request_follow_transcript();
+                if app_server.thread_params_mode().settings_owner()
+                    == ThreadSettingsOwner::Server
+                {
+                    self.select_session_model(
+                        app_server,
+                        model,
+                        Some(effort),
+                        /*service_tier*/ None,
+                        ModelSelectionScope::CloudDefault,
+                    )
+                    .await;
+                    if let Some(model) = sparkle_model.as_ref() {
+                        self.thread_ledger.current_mut().chat_widget
+                            .on_sparkle_model_selected_from_picker(model);
+                    }
+                    return Ok(AppRunControl::Continue);
+                }
+                if self
+                    .active_thread_model_setting_update_params(model.clone())
+                    .is_some_and(|params| params.permissions.is_some())
+                    && self.reject_pending_permission_change()
+                {
+                    return Ok(AppRunControl::Continue);
+                }
+                let model_changed = self.thread_ledger.current_mut().chat_widget.current_model() != model
+                    || self.thread_ledger.current_mut().chat_widget.current_collaboration_mode().model() != model;
+                let default_effort =
+                    self.on_apply_advanced_reasoning(model.as_str(), effort.clone());
+                if model_changed {
+                    self.sync_active_thread_model_setting(
+                        app_server,
+                        model.clone(),
+                        Some(effort.clone()),
+                    )
+                    .await;
+                } else if let Some(mut params) =
+                    self.active_thread_reasoning_setting_update_params(Some(effort.clone()))
+                {
+                    params.collaboration_mode =
+                        Some(self.thread_ledger.current_mut().chat_widget.effective_collaboration_mode());
+                    self.send_thread_settings_update(app_server, params).await;
+                }
+                self.sync_active_thread_service_tier_to_cached_session()
+                    .await;
+
+                if let Some(default_effort) = default_effort.as_ref()
+                    && let Err(err) = self.persist_model_defaults(
+                        app_server.request_handle(),
+                        crate::config_update::build_model_selection_edits(
+                            model.as_str(),
+                            Some(default_effort),
+                        ),
+                        "default model and reasoning effort",
+                    )
+                    .await
+                {
+                    let error = format_config_error(&err);
+                    tracing::error!(error = %error, "failed to persist conversation model");
+                    self.thread_ledger.current_mut().chat_widget
+                        .add_error_message(format!("Failed to save default model: {error}"));
+                } else {
+                    self.thread_ledger.current_mut().chat_widget.add_info_message(
+                        format!("Model changed to {model} {effort} for this conversation"),
+                        /*hint*/ None,
+                    );
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::OpenPlanReasoningScopePrompt { model, effort } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud {
+                    self.select_session_model(
+                        app_server,
+                        model,
+                        effort,
+                        /*service_tier*/ None,
+                        ModelSelectionScope::CloudDefault,
+                    )
+                    .await;
+                } else {
+                    self.thread_ledger.current_mut().chat_widget
+                        .open_plan_reasoning_scope_prompt(model, effort);
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::ApplyPermissionShortcut { thread_id, selection } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.apply_permission_shortcut(app_server, thread_id, selection).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::RefreshWindowsSandbox { thread_id } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                #[cfg(any(target_os = "windows", test))]
+                self.refresh_windows_sandbox_for_thread(app_server, thread_id).await;
+                #[cfg(not(any(target_os = "windows", test)))]
+                let _ = thread_id;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::BeginWindowsSandboxElevatedSetup {
+                preset,
+                profile_selection,
+            } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                #[cfg(target_os = "windows")]
+                self.begin_windows_sandbox_setup(
+                    app_server,
+                    preset,
+                    profile_selection,
+                    WindowsSandboxEnableMode::Elevated,
+                )
+                .await;
+                #[cfg(not(target_os = "windows"))]
+                let _ = (preset, profile_selection);
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::BeginWindowsSandboxLegacySetup {
+                preset,
+                profile_selection,
+            } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                #[cfg(target_os = "windows")]
+                self.begin_windows_sandbox_setup(
+                    app_server,
+                    preset,
+                    profile_selection,
+                    WindowsSandboxEnableMode::Legacy,
+                )
+                .await;
+                #[cfg(not(target_os = "windows"))]
+                let _ = (preset, profile_selection);
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::EnableWindowsSandboxForAgentMode {
+                preset,
+                mode,
+                profile_selection,
+            } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                #[cfg(any(target_os = "windows", test))]
+                {
+                    self.windows_sandbox.pending_setup = None;
+                }
+                #[cfg(target_os = "windows")]
+                {
+                    self.thread_ledger.current_mut().chat_widget.clear_windows_sandbox_setup_status();
+                    if let Some(started_at) = self.windows_sandbox.setup_started_at.take()
+                        && mode == WindowsSandboxEnableMode::Elevated
+                    {
+                        self.session_telemetry.record_duration(
+                            "codex.windows_sandbox.elevated_setup_duration_ms",
+                            started_at.elapsed(),
+                            &[("result", "success")],
+                        );
+                    }
+                    let selected_mode = match mode {
+                        WindowsSandboxEnableMode::Elevated => WindowsSandboxSetupMode::Elevated,
+                        WindowsSandboxEnableMode::Legacy => WindowsSandboxSetupMode::Unelevated,
+                    };
+                    let elevated_enabled = selected_mode == WindowsSandboxSetupMode::Elevated;
+                    if self
+                        .verify_windows_sandbox_mode_after_setup(app_server, selected_mode)
+                        .await
+                    {
+                            self.thread_ledger.current_mut().chat_widget.windows_sandbox_elevated_setup_complete =
+                                elevated_enabled;
+                            if let Some(selection) = profile_selection {
+                                let inline = self.thread_ledger.current_mut().chat_widget.complete_inline_permission_profile_selection();
+                                self.select_permission_profile(app_server, selection).await;
+                                if inline {
+                                    self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::SettingsSelectionClosed);
+                                }
+                            } else {
+                                self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::CodexOp(
+                                    AppCommand::override_turn_context(
+                                        /*cwd*/ None,
+                                        Some(AskForApproval::from(preset.approval)),
+                                        Some(self.config.approvals_reviewer),
+                                        Some(preset.permission_profile.clone()),
+                                        Some(preset.active_permission_profile.clone()),
+                                        /*model*/ None,
+                                        /*effort*/ None,
+                                        /*summary*/ None,
+                                        /*service_tier*/ None,
+                                        /*collaboration_mode*/ None,
+                                    ),
+                                ));
+                                self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::UpdateAskForApprovalPolicy(
+                                    AskForApproval::from(preset.approval),
+                                ));
+                                self.thread_ledger.current_mut().chat_widget.event_sender()
+                                    .send(AppEvent::UpdateActivePermissionProfile(
+                                        preset.active_permission_profile.clone(),
+                                    ));
+                            }
+                                self.thread_ledger.current_mut().chat_widget.add_plain_history_lines(vec![
+                                    Line::from(vec!["• ".dim(), "Sandbox ready".into()]),
+                                    Line::from(vec![
+                                        "  ".into(),
+                                        "Codex can now safely edit files and execute commands in your computer"
+                                            .dark_gray(),
+                                    ]),
+                                ]);
+                    } else if self
+                        .thread_ledger.current_mut().chat_widget
+                        .recover_inline_permission_profile_selection()
+                    {
+                        self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::SettingsSelectionClosed);
+                    } else {
+                        self.thread_ledger.current_mut().chat_widget
+                            .retain_input_after_failed_permission_selection();
+                    }
+                }
+                #[cfg(not(target_os = "windows"))]
+                {
+                    let _ = (preset, mode, profile_selection);
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::SwitchToDaybreakModel { thread_id, model } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                Box::pin(self.switch_to_daybreak_model(app_server, thread_id, model)).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::SaveQuickDial { slot, dial } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.request_follow_transcript();
+                self.save_quick_dial(slot, dial).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::UpdateAskForApprovalPolicy(policy) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if self.reject_pending_permission_change() {
+                    return Ok(AppRunControl::Continue);
+                }
+                let mut config = self.config.clone();
+                if !self.try_set_approval_policy_on_config(
+                    &mut config,
+                    policy,
+                    "Failed to set approval policy",
+                    "failed to set approval policy on app config",
+                ) {
+                    return Ok(AppRunControl::Continue);
+                }
+                self.config = config;
+                let approval_policy =
+                    AskForApproval::from(self.config.permissions.approval_policy.value());
+                self.runtime_approval_policy_override =
+                    Some(RuntimeApprovalPolicyOverride::Explicit(approval_policy));
+                self.thread_ledger.current_mut().chat_widget.set_approval_policy(approval_policy);
+                self.sync_active_thread_permission_settings_to_cached_session()
+                    .await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::UpdateActivePermissionProfile(active_permission_profile) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if self.reject_pending_permission_change() {
+                    return Ok(AppRunControl::Continue);
+                }
+                let mut config = self.config.clone();
+                let Some(permission_profile) = self
+                    .try_set_builtin_active_permission_profile_on_config(
+                        &mut config,
+                        active_permission_profile.clone(),
+                        "Failed to set permission profile",
+                        "failed to set active permission profile on app config",
+                    )
+                else {
+                    return Ok(AppRunControl::Continue);
+                };
+                let permission_profile_for_chat = permission_profile.clone();
+
+                self.config = config;
+                if let Err(err) = self
+                    .thread_ledger.current_mut().chat_widget
+                    .set_permission_profile_from_session_snapshot(
+                        PermissionProfileSnapshot::active(
+                            permission_profile_for_chat,
+                            active_permission_profile.clone(),
+                        ),
+                    )
+                {
+                    tracing::warn!(%err, "failed to set permission profile on chat config");
+                    self.thread_ledger.current_mut().chat_widget
+                        .add_error_message(format!("Failed to set permission profile: {err}"));
+                    return Ok(AppRunControl::Continue);
+                }
+                self.remember_selected_profile(&active_permission_profile);
+                self.sync_active_thread_permission_settings_to_cached_session()
+                    .await;
+                self.thread_ledger.current_mut().chat_widget.submit_initial_user_message_if_pending();
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::SelectPermissionProfile(selection) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                let inline_selection = self
+                    .thread_ledger.current_mut().chat_widget
+                    .complete_inline_permission_profile_selection();
+                self.select_permission_profile(app_server, selection).await;
+                if inline_selection {
+                    self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::SettingsSelectionClosed);
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::UpdateApprovalsReviewer(policy) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if self.reject_pending_permission_change() {
+                    return Ok(AppRunControl::Continue);
+                }
+                self.runtime_approvals_reviewer_override = Some(policy);
+                self.config.approvals_reviewer = policy;
+                self.thread_ledger.current_mut().chat_widget.set_approvals_reviewer(policy);
+                self.sync_active_thread_permission_settings_to_cached_session()
+                    .await;
+                if let Err(err) = crate::config_update::write_config_batch(
+                    app_server.request_handle(),
+                    vec![crate::config_update::replace_config_value(
+                        "approvals_reviewer",
+                        serde_json::json!(policy.to_string()),
+                    )],
+                )
+                .await
+                {
+                    tracing::error!(
+                        error = %err,
+                        "failed to persist approvals reviewer update"
+                    );
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
+                        "Failed to save approvals reviewer: {}",
+                        format_config_error(&err)
+                    ));
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::EnableFeatureForNewThreads(feature) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.enable_feature_for_new_threads(tui, app_server, feature)
+                    .await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::UpdateFeatureFlags { updates } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.update_feature_flags(app_server, updates).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::UpdateMemorySettings {
+                use_memories,
+                generate_memories,
+            } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.update_memory_settings_with_app_server(
+                    app_server,
+                    use_memories,
+                    generate_memories,
+                )
+                .await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::ResetMemories => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.reset_memories_with_app_server(app_server).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::UpdatePlanModeReasoningEffort(effort) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.on_update_plan_mode_reasoning_effort(effort);
+                self.sync_active_thread_plan_mode_reasoning_setting(app_server)
+                    .await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::PersistRateLimitSwitchPromptHidden => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.local_settings.notices.hide_rate_limit_model_nudge = Some(true);
+                if let Err(err) = ConfigEditsBuilder::for_config_path(self.local_settings.user_config_path.as_path())
+                    .set_hide_rate_limit_model_nudge(/*acknowledged*/ true)
+                    .apply()
+                    .await
+                {
+                    tracing::error!(
+                        error = %err,
+                        "failed to persist rate limit switch prompt preference"
+                    );
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
+                        "Failed to save rate limit reminder preference: {err}"
+                    ));
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::PersistPlanModeReasoningEffort(effort) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.request_follow_transcript();
+                let key_path = "plan_mode_reasoning_effort";
+                let edit = if let Some(effort) = &effort {
+                    crate::config_update::replace_config_value(
+                        key_path,
+                        serde_json::json!(effort.to_string()),
+                    )
+                } else {
+                    crate::config_update::clear_config_value(key_path)
+                };
+                match self.persist_model_defaults(
+                    app_server.request_handle(),
+                    vec![edit],
+                    "Plan mode reasoning effort",
+                ).await {
+                    Ok(DefaultSave::Saved) => self.config.plan_mode_reasoning_effort = effort,
+                    Ok(DefaultSave::SessionOnly) => self.thread_ledger.current_mut().chat_widget.add_info_message(
+                        "Plan mode reasoning changed for this session only".to_string(),
+                        /*hint*/ None,
+                    ),
+                    Err(err) => {
+                        tracing::error!(error = %err, "failed to persist plan mode reasoning effort");
+                        self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
+                            "Failed to save Plan mode reasoning effort: {err}"
+                        ));
+                    }
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::PersistModelMigrationPromptAcknowledged {
+                from_model,
+                to_model,
+            } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if let Err(err) = ConfigEditsBuilder::for_config_path(self.local_settings.user_config_path.as_path())
+                    .record_model_migration_seen(from_model.as_str(), to_model.as_str())
+                    .apply()
+                    .await
+                {
+                    tracing::error!(
+                        error = %err,
+                        "failed to persist model migration prompt acknowledgement"
+                    );
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
+                        "Failed to save model migration prompt preference: {err}"
+                    ));
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::SetSkillEnabled { path, enabled } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                match crate::config_update::write_skill_enabled(
+                    app_server.request_handle(),
+                    path.clone(),
+                    enabled,
+                )
+                .await
+                {
+                    Ok(()) => {
+                        self.thread_ledger.current_mut().chat_widget.update_skill_enabled(path, enabled);
+                    }
+                    Err(err) => {
+                        let path_display = path.inferred_native_path_string();
+                        self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
+                            "Failed to update skill config for {path_display}: {err}"
+                        ));
+                    }
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::SetAppEnabled { id, enabled } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                let edits = if enabled {
+                    vec![
+                        crate::config_update::clear_config_value(
+                            crate::config_update::app_scoped_key_path(&id, "enabled"),
+                        ),
+                        crate::config_update::clear_config_value(
+                            crate::config_update::app_scoped_key_path(&id, "disabled_reason"),
+                        ),
+                    ]
+                } else {
+                    vec![
+                        crate::config_update::replace_config_value(
+                            crate::config_update::app_scoped_key_path(&id, "enabled"),
+                            serde_json::json!(false),
+                        ),
+                        crate::config_update::replace_config_value(
+                            crate::config_update::app_scoped_key_path(&id, "disabled_reason"),
+                            serde_json::json!("user"),
+                        ),
+                    ]
+                };
+                match crate::config_update::write_config_batch(app_server.request_handle(), edits)
+                    .await
+                {
+                    Ok(_) => {
+                        self.thread_ledger.current_mut().chat_widget.update_connector_enabled(&id, enabled);
+                    }
+                    Err(err) => {
+                        self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
+                            "Failed to update app config for {id}: {err}"
+                        ));
+                    }
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::ResolvePermissionProfile { profile_id } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if self.reject_pending_permission_change() {
+                    self.thread_ledger.current_mut().chat_widget
+                        .retain_input_after_failed_permission_selection();
+                    self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::SettingsSelectionClosed);
+                    return Ok(AppRunControl::Continue);
+                }
+                #[cfg(any(target_os = "windows", test))]
+                if self.thread_ledger.current_mut().chat_widget.windows_sandbox_local_server
+                    && self.windows_sandbox_host() != WindowsSandboxHost::Remote
+                    && self.thread_ledger.current_mut().chat_widget.windows_sandbox_config.requirements.is_none()
+                    && !self.refresh_windows_sandbox_config(app_server).await
+                {
+                    self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::SettingsSelectionClosed);
+                    return Ok(AppRunControl::Continue);
+                }
+                self.thread_ledger.current_mut().chat_widget
+                    .select_permission_profile(&profile_id);
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::OpenPermissionsPopup | AppEvent::OpenApprovalsPopup => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.thread_ledger.current_mut().chat_widget.permission_popup_pending = false;
+                if self.reject_pending_permission_change() {
+                    self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::SettingsSelectionClosed);
+                    return Ok(AppRunControl::Continue);
+                }
+                #[cfg(any(target_os = "windows", test))]
+                if self.thread_ledger.current_mut().chat_widget.windows_sandbox_local_server
+                    && self.windows_sandbox_host() != WindowsSandboxHost::Remote
+                    && self.thread_ledger.current_mut().chat_widget.windows_sandbox_config.requirements.is_none()
+                    && !self.refresh_windows_sandbox_config(app_server).await
+                {
+                    self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::SettingsSelectionClosed);
+                    return Ok(AppRunControl::Continue);
+                }
+                if app_server.uses_remote_workspace() {
+                    self.thread_ledger.current_mut().chat_widget.request_permission_profiles();
+                } else {
+                    self.thread_ledger.current_mut().chat_widget.open_approvals_popup();
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::StatusLineSetup {
+                items,
+                use_theme_colors,
+            } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                let ids = items.iter().map(ToString::to_string).collect::<Vec<_>>();
+                let items_edit = crate::legacy_core::config::edit::status_line_items_edit(&ids);
+                let colors_edit =
+                    crate::legacy_core::config::edit::status_line_use_colors_edit(use_theme_colors);
+                let apply_result = ConfigEditsBuilder::for_config_path(self.local_settings.user_config_path.as_path())
+                    .with_edits([items_edit, colors_edit])
+                    .apply()
+                    .await;
+                match apply_result {
+                    Ok(()) => {
+                        self.local_settings.tui.status_line = Some(ids.clone());
+                        self.local_settings.tui.status_line_use_colors = use_theme_colors;
+                        self.thread_ledger.current_mut().chat_widget.setup_status_line(items, use_theme_colors);
+                        self.thread_ledger.current_mut().chat_widget.refresh_config_panel(/*notice*/ None);
+                    }
+                    Err(err) => {
+                        let error = format_config_error(&err);
+                        tracing::error!(error = %error, "failed to persist status line settings; keeping previous selection");
+                        self.request_follow_transcript();
+                        let message = format!("Failed to save status line settings: {error}");
+                        self.thread_ledger.current_mut().chat_widget.report_config_save_error(message);
+                    }
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::TerminalTitleSetup { items } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                let ids = items.iter().map(ToString::to_string).collect::<Vec<_>>();
+                let edit = crate::legacy_core::config::edit::terminal_title_items_edit(&ids);
+                let apply_result = ConfigEditsBuilder::for_config_path(self.local_settings.user_config_path.as_path())
+                    .with_edits([edit])
+                    .apply()
+                    .await;
+                match apply_result {
+                    Ok(()) => {
+                        self.local_settings.tui.terminal_title = Some(ids.clone());
+                        self.thread_ledger.current_mut().chat_widget.setup_terminal_title(items);
+                        self.thread_ledger.current_mut().chat_widget.refresh_config_panel(/*notice*/ None);
+                    }
+                    Err(err) => {
+                        tracing::error!(error = %err, "failed to persist terminal title items; keeping previous selection");
+                        self.request_follow_transcript();
+                        self.thread_ledger.current_mut().chat_widget.revert_terminal_title_setup_preview();
+                        let message = format!("Failed to save terminal title items: {err}");
+                        self.thread_ledger.current_mut().chat_widget.report_config_save_error(message);
+                    }
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::SaveConfigPreference(preference) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.save_config_preference(tui, preference).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::SaveReasoningSummary { backend, summary } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if backend == app_server.backend_id() {
+                    self.update_reasoning_summary(app_server, Some(summary)).await;
+                }
+                tui.frame_requester().schedule_frame();
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::RefreshConfigReasoningSummary => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.update_reasoning_summary(app_server, /*requested*/ None).await;
+                tui.frame_requester().schedule_frame();
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::SyntaxThemeSelected { name } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                let edit = crate::legacy_core::config::edit::syntax_theme_edit(&name);
+                let apply_result = ConfigEditsBuilder::for_config_path(self.local_settings.user_config_path.as_path())
+                    .with_edits([edit])
+                    .apply()
+                    .await;
+                match apply_result {
+                    Ok(()) => {
+                        // Ensure the selected theme is active in the current
+                        // session.  The preview callback covers arrow-key
+                        // navigation, but if the user presses Enter without
+                        // navigating, the runtime theme must still be applied.
+                        if let Some(theme) = crate::render::highlight::resolve_theme_by_name(
+                            &name,
+                            Some(&self.local_settings.codex_home),
+                        ) {
+                            crate::render::highlight::set_syntax_theme(theme);
+                        }
+                        self.sync_tui_theme_selection(name);
+                        self.thread_ledger.current_mut().chat_widget.refresh_config_panel(/*notice*/ None);
+                        self.refresh_status_line();
+                        tui.frame_requester().schedule_frame();
+                    }
+                    Err(err) => {
+                        self.restore_runtime_theme_from_config();
+                        self.refresh_status_line();
+                        tracing::error!(error = %err, "failed to persist theme selection");
+                        self.request_follow_transcript();
+                        let message = format!("Failed to save theme: {err}");
+                        self.thread_ledger.current_mut().chat_widget.report_config_save_error(message);
+                    }
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::KeymapCaptured {
+                context,
+                action,
+                key,
+                intent,
+            } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.apply_keymap_capture(app_server, context, action, key, intent)
+                    .await;
+                self.merge_startup_warnings(tui, &history_cell::StartupWarningsCell::default());
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::KeymapCleared { context, action } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.apply_keymap_clear(context, action).await;
+                self.merge_startup_warnings(tui, &history_cell::StartupWarningsCell::default());
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            other => unreachable!("EventDispatcher::classify routed unexpected variant to ModelAndSettings: {other:?}"),
+        }
+        Ok(self.finish_dispatch(sparkle_model))
+    }
+
+    #[rustfmt::skip]
+    fn dispatch_overlay_and_ui<'a>(
+        &'a mut self,
+        tui: &'a mut tui::Tui,
+        app_server: &'a mut AppServerSession,
+        event: AppEvent,
+        sparkle_model: Option<String>,
+    ) -> Result<DispatchOutcome<'a>> {
+        match event {
+            AppEvent::OpenAppLink {
+                app_id,
+                title,
+                description,
+                instructions,
+                url,
+                is_installed,
+                is_enabled,
+            } => {
+                self.thread_ledger.current_mut().chat_widget
+                    .open_app_link_view(crate::bottom_pane::AppLinkViewParams {
+                        app_id,
+                        title,
+                        description,
+                        instructions,
+                        url,
+                        is_installed,
+                        is_enabled,
+                        suggest_reason: None,
+                        suggestion_type: None,
+                        elicitation_target: None,
+                    });
+            }
+            AppEvent::OpenUrlInBrowser { url } => {
+                self.open_url_in_browser(url);
+            }
+            AppEvent::OpenDesktopThread { thread_id } => {
+                self.open_desktop_thread(thread_id);
+            }
+            AppEvent::RefreshConnectors { force_refetch } => {
+                self.thread_ledger.current_mut().chat_widget.refresh_connectors(force_refetch);
+            }
+            AppEvent::FetchConnectorsList {
+                force_refetch,
+                generation,
+            } => {
+                if generation == self.thread_ledger.current_mut().chat_widget.connector_scope_generation() {
+                    self.fetch_connectors_list(app_server, force_refetch);
+                }
+            }
+            AppEvent::FetchInstalledConnectorMentions {
+                force_refresh,
+                generation,
+            } => {
+                if generation == self.thread_ledger.current_mut().chat_widget.connector_scope_generation() {
+                    self.fetch_installed_connector_mentions(app_server, force_refresh, generation);
+                }
+            }
+            AppEvent::OpenMarketplaceAddPrompt => {
+                self.thread_ledger.current_mut().chat_widget.open_marketplace_add_prompt();
+            }
+            AppEvent::OpenMarketplaceAddLoading { source } => {
+                self.thread_ledger.current_mut().chat_widget.open_marketplace_add_loading_popup(&source);
+            }
+            AppEvent::OpenMarketplaceRemoveConfirm {
+                marketplace_name,
+                marketplace_display_name,
+            } => {
+                self.thread_ledger.current_mut().chat_widget.open_marketplace_remove_confirmation(
+                    marketplace_name,
+                    marketplace_display_name,
                 );
             }
-            AppEvent::RecapGenerated {
-                backend_id: _,
-                thread_id,
-                request_id,
-                trigger,
-                temporary_thread_id,
-                completed_turn_count,
-                turn_revision,
+            AppEvent::OpenMarketplaceRemoveLoading {
+                marketplace_display_name,
+            } => {
+                self.thread_ledger.current_mut().chat_widget
+                    .open_marketplace_remove_loading_popup(&marketplace_display_name);
+            }
+            AppEvent::OpenMarketplaceUpgradeLoading { marketplace_name } => {
+                self.thread_ledger.current_mut().chat_widget
+                    .open_marketplace_upgrade_loading_popup(marketplace_name.as_deref());
+            }
+            AppEvent::FetchMarketplaceAdd { cwd, source } => {
+                self.fetch_marketplace_add(app_server, cwd, source);
+            }
+            AppEvent::FetchMarketplaceUpgrade {
+                cwd,
+                marketplace_name,
+            } => {
+                self.fetch_marketplace_upgrade(app_server, cwd, marketplace_name);
+            }
+            AppEvent::MarketplaceAddLoaded {
+                owner,
+                cwd,
+                source,
                 result,
             } => {
-                self.threads.temporary_structured_requests.remove(&temporary_thread_id);
-                if let Some(cell) = self.handle_generated_recap(
-                    recap::RecapRequest {
-                        thread_id,
-                        request_id,
-                        trigger,
-                        completed_turn_count,
-                        turn_revision,
-                    },
-                    temporary_thread_id,
+                let add_succeeded = result.is_ok();
+                if add_succeeded {
+                    self.refresh_parked_plugin_inventory(owner);
+                }
+                self.thread_ledger.current_mut().chat_widget
+                    .on_marketplace_add_loaded(cwd.clone(), source, result);
+                if add_succeeded && self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path() == cwd.as_path() {
+                    self.fetch_plugins_list(app_server, cwd);
+                }
+            }
+            AppEvent::MarketplaceUpgradeLoaded { owner, cwd, result } => {
+                let marketplace_contents_changed =
+                    matches!(&result, Ok(response) if !response.upgraded_roots.is_empty());
+                if marketplace_contents_changed {
+                    self.refresh_parked_plugin_inventory(owner);
+                    self.refresh_plugin_mentions_after_config_write();
+                }
+                self.thread_ledger.current_mut().chat_widget
+                    .on_marketplace_upgrade_loaded(cwd.clone(), result);
+                if self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path() == cwd.as_path() {
+                    self.fetch_plugins_list(app_server, cwd);
+                }
+            }
+            AppEvent::FetchMarketplaceRemove {
+                cwd,
+                marketplace_name,
+                marketplace_display_name,
+            } => {
+                self.fetch_marketplace_remove(
+                    app_server,
+                    cwd,
+                    marketplace_name,
+                    marketplace_display_name,
+                );
+            }
+            AppEvent::MarketplaceRemoveLoaded {
+                owner,
+                cwd,
+                marketplace_name,
+                marketplace_display_name,
+                result,
+            } => {
+                let remove_succeeded = result.is_ok();
+                if remove_succeeded {
+                    self.refresh_parked_plugin_inventory(owner);
+                }
+                self.thread_ledger.current_mut().chat_widget.on_marketplace_remove_loaded(
+                    cwd.clone(),
+                    marketplace_name,
+                    marketplace_display_name,
                     result,
+                );
+                if remove_succeeded && self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path() == cwd.as_path()
+                {
+                    self.refresh_plugin_mentions_after_config_write();
+                    self.fetch_plugins_list(app_server, cwd);
+                }
+            }
+            AppEvent::TaskSearchResult {
+                thread_id,
+                cloud_epoch,
+                query,
+                matches,
+            } => {
+                if self.active_thread_id() == Some(thread_id)
+                    && self.thread_ledger.current_mut().chat_widget.task_mentions_enabled()
+                    && cloud_epoch.as_ref().is_none_or(|epoch| epoch.strong_count() > 0)
+                {
+                    self.thread_ledger.current_mut().chat_widget.on_task_search_result(Some(&query), cloud_epoch.is_some(), matches);
+                }
+            }
+            AppEvent::RestoreBackgroundTerminals(thread_id) => {
+                if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id) {
+                    let request_id = self.thread_ledger.current_mut().chat_widget.begin_background_terminal_restore();
+                    let mut server = app_server.request_view();
+                    self.thread_ledger.current_mut().chat_widget.event_sender().send_when_ready(async move {
+                        let terminals = server.list_background_terminals(thread_id).await.unwrap_or_default();
+                        AppEvent::BackgroundTerminalsLoaded { request_id, terminals }
+                    });
+                }
+            }
+            AppEvent::BackgroundTerminalsLoaded { request_id, terminals } => {
+                self.thread_ledger.current_mut().chat_widget.restore_background_terminals(request_id, terminals);
+            }
+            AppEvent::RefreshThreadUsage {
+                thread_id,
+                request_id,
+            } => {
+                self.refresh_thread_usage(app_server, thread_id, request_id);
+            }
+            AppEvent::SendAddCreditsNudgeEmail { credit_type } => {
+                if let Some(request_id) = self
+                    .thread_ledger.current_mut().chat_widget
+                    .start_add_credits_nudge_email_request(credit_type)
+                {
+                    self.send_add_credits_nudge_email(app_server, request_id, credit_type);
+                }
+            }
+            AppEvent::AddCreditsNudgeEmailFinished { request_id, result } => {
+                self.thread_ledger.current_mut().chat_widget
+                    .finish_add_credits_nudge_email_request(request_id, result);
+            }
+            AppEvent::ThreadUsageLoaded {
+                thread_id,
+                request_id,
+                result,
+            } => {
+                self.thread_ledger.current_mut().chat_widget.finish_thread_usage_refresh(thread_id, request_id, result);
+            }
+            AppEvent::CommitPendingUsageOutput => {
+                self.insert_pending_usage_output_if_ready(tui);
+            }
+            AppEvent::CommitPendingUsageOutputAfterStreamShutdown => {
+                self.insert_pending_usage_output_after_stream_shutdown(tui);
+            }
+            AppEvent::ConnectorsLoaded {
+                thread_id,
+                cwd,
+                generation,
+                result,
+                is_final,
+            } => {
+                if thread_id == self.current_displayed_thread_id()
+                    && cwd.as_path() == self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path()
+                    && generation == self.thread_ledger.current_mut().chat_widget.connector_scope_generation()
+                {
+                    self.thread_ledger.current_mut().chat_widget.on_connectors_loaded(result, is_final);
+                }
+            }
+            AppEvent::InstalledConnectorMentionsLoaded {
+                thread_id,
+                cwd,
+                generation,
+                result,
+            } => {
+                if thread_id == self.current_displayed_thread_id()
+                    && cwd.as_path() == self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path()
+                    && generation == self.thread_ledger.current_mut().chat_widget.connector_scope_generation()
+                {
+                    self.thread_ledger.current_mut().chat_widget
+                        .on_connector_mentions_loaded(generation, result);
+                }
+            }
+            AppEvent::GuardAgentsTaskKey(key) => {
+                self.thread_ledger.current_mut().chat_widget.set_view_transition_key_guard(
+                    crate::activation_key_guard::ActivationKeyGuard::for_task_action(key, std::time::Instant::now()),
+                );
+            }
+            AppEvent::RefreshViewedThread { backend_id, thread_id, revision } => {
+                if app_server.backend_id() == backend_id {
+                    app_server.frozen_receipt.take_if(|(id, rev)| *id == thread_id && *rev == revision);
+                    self.threads.overview.refresh_thread_ids.insert(thread_id);
+                    self.refresh_changed_agents_overview_threads(app_server);
+                }
+            }
+            AppEvent::SubmitUserMessageWithMode {
+                text,
+                collaboration_mode,
+            } => {
+                self.thread_ledger.current_mut().chat_widget
+                    .submit_user_message_with_mode(text, collaboration_mode);
+            }
+            other => unreachable!("EventDispatcher::classify routed unexpected variant to OverlayAndUi: {other:?}"),
+        }
+        Ok(self.finish_dispatch(sparkle_model))
+    }
+
+    #[rustfmt::skip]
+    fn dispatch_session_and_worktree<'a>(
+        &'a mut self,
+        tui: &'a mut tui::Tui,
+        app_server: &'a mut AppServerSession,
+        event: AppEvent,
+        sparkle_model: Option<String>,
+    ) -> Result<DispatchOutcome<'a>> {
+        match event {
+            AppEvent::ChooseNewSessionCheckout { name }
+                if self.thread_ledger.current_mut().chat_widget.managed_worktree_available() =>
+            {
+                self.thread_ledger.current_mut().chat_widget
+                    .open_session_checkout_picker(crate::app_event::ManagedWorktreeMode::New, name);
+            }
+            AppEvent::StartManagedWorktree { mode, name } => {
+                if self.dispatcher.start_managed_worktree.is_some() {
+                    self.thread_ledger.current_mut().chat_widget
+                        .add_error_message("A worktree is already being created.".to_string());
+                } else {
+                    self.dispatcher.start_managed_worktree = Some((mode, name));
+                }
+            }
+            AppEvent::ManagedWorktreeCreated(created) => {
+                self.dispatcher.managed_worktree_created = Some(created);
+            }
+            AppEvent::BrowseManagedWorktrees => {
+                if let Some(request) = self.thread_ledger.current_mut().chat_widget.request_managed_worktrees() {
+                    crate::worktree_browser::fetch(
+                        request,
+                        self.config.codex_home.to_path_buf(),
+                        app_server.request_handle(),
+                        self.app_event_tx.clone(),
+                    );
+                }
+            }
+            AppEvent::ManagedWorktreesLoaded { request, result } => {
+                self.thread_ledger.current_mut().chat_widget.on_managed_worktrees_loaded(request, result);
+            }
+            AppEvent::ManagedWorktreeAction { request, action } => {
+                if let Some(event) = self.thread_ledger.current_mut().chat_widget.managed_worktree_action(&request, action) {
+                    self.app_event_tx.send(event);
+                }
+            }
+            AppEvent::ShowManagedWorktreeActions { request, entry } => {
+                self.thread_ledger.current_mut().chat_widget.show_managed_worktree_actions(request, entry);
+            }
+            AppEvent::ConfirmManagedWorktreeRemoval { request, root } => {
+                self.thread_ledger.current_mut().chat_widget.confirm_managed_worktree_removal(request, root);
+            }
+            AppEvent::RemoveManagedWorktree { request, root } => {
+                if self.thread_ledger.current_mut().chat_widget.worktree_request_is_current(&request)
+                    && !request.cwd.starts_with(&root)
+                {
+                    let codex_home = self.config.codex_home.to_path_buf();
+                    self.app_event_tx.send_when_ready(async move {
+                        let result = crate::worktree_browser::remove(
+                            codex_home,
+                            request.cwd,
+                            root.clone(),
+                        )
+                        .await
+                        .map_err(|error| error.to_string());
+                        AppEvent::ManagedWorktreeRemoved { root, result }
+                    });
+                }
+            }
+            AppEvent::ManagedWorktreeRemoved { root, result } => match result {
+                Ok(()) => self.thread_ledger.current_mut().chat_widget.add_info_message(
+                    format!("Removed worktree at {}. Thread history was kept.", root.display()),
+                    /*hint*/ None,
+                ),
+                Err(error) => self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
+                    "Could not remove worktree at {}: {error}",
+                    root.display()
+                )),
+            },
+            AppEvent::ChangeWorkingDirectory {
+                thread_id,
+                requested_cwd,
+            } => {
+                if self.dispatcher.working_directory_change.is_some()
+                    || self.thread_ledger.current_mut().root_thread_id() != Some(thread_id)
+                    || !self.thread_ledger.current_mut().chat_widget.can_change_working_directory(thread_id)
+                {
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(
+                        "Changing directories requires an idle primary session without queued input."
+                            .to_string(),
+                    );
+                } else if crate::uses_remote_workspace_or_environment(
+                    &self.app_server_target,
+                    self.environment_manager.as_ref(),
                 ) {
-                    self.insert_history_cell(tui, Box::new(cell));
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(
+                        "Changing directories is not supported for remote workspaces or remote execution environments."
+                            .to_string(),
+                    );
+                } else {
+                    let cwd = AbsolutePathBuf::resolve_path_against_base(
+                        requested_cwd.as_path(),
+                        self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path(),
+                    );
+                    match std::fs::metadata(cwd.as_path()) {
+                        Ok(metadata) if metadata.is_dir() => {
+                            self.dispatcher.working_directory_change =
+                                Some(working_directory::PendingWorkingDirectoryChange {
+                                    source_thread_id: thread_id,
+                                    source_cwd: self.config.cwd.clone(),
+                                    destination: cwd,
+                                });
+                        }
+                        Ok(_) => self
+                            .thread_ledger.current_mut().chat_widget
+                            .add_error_message(format!("Not a directory: {}", cwd.display())),
+                        Err(error) => self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
+                            "Cannot access directory {}: {error}",
+                            cwd.display()
+                        )),
+                    }
                 }
             }
-            AppEvent::UserVerificationApproved { prompt_cancelled, thread_id, server_name, request_id } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if !prompt_cancelled.is_cancelled() {
-                    Box::pin(self.start_user_verification(app_server, thread_id, server_name, request_id, prompt_cancelled)).await?;
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
+            AppEvent::ResolveCloudTaskRead { caller, target, cloud_epoch, reply } => {
+                self.resolve_cloud_task_read(app_server, caller, target, cloud_epoch, reply);
             }
-            AppEvent::UserVerificationFinished { prompt_cancelled, backend_id: _, thread_id, server_name, request_id, attempt_id, result } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                // Keep this RPC future out of the event loop's stack frame.
-                if !prompt_cancelled.is_cancelled() {
-                    Box::pin(self.finish_user_verification(app_server, thread_id, server_name, request_id, attempt_id, result)).await?;
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
+            AppEvent::RetryCloudTask(key) => self.retry_cloud_task(key),
+            AppEvent::FocusCloudTask(_)
+            | AppEvent::ResumeBackendSession(_)
+            | AppEvent::CycleNewConversationBackend
+            | AppEvent::ChooseCloudEnvironment
+            | AppEvent::StartCloudConversation { .. } => {
+                unreachable!("backend selection is handled by the session manager")
             }
-            AppEvent::ContinueMisalignment(review) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.continue_misalignment(app_server, review).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+            AppEvent::DiffResult { thread_id, cwd, text } => {
+                if thread_id != self.thread_ledger.current_mut().chat_widget.thread_id() || &cwd != self.thread_ledger.current_mut().chat_widget.session_cwd() {
+                    return Ok(DispatchOutcome::Done(AppRunControl::Continue));
                 }
-                Ok(AppRunControl::Continue)
-                })));
+                // Enter alternate screen using TUI helper and build pager lines
+                let _ = tui.enter_alt_screen();
+                let pager_lines: Vec<ratatui::text::Line<'static>> = if text.trim().is_empty() {
+                    vec!["No changes detected.".italic().into()]
+                } else {
+                    text.lines().map(ansi_escape_line).collect()
+                };
+                self.overlay = Some(Overlay::new_static_with_lines(
+                    pager_lines,
+                    "D I F F".to_string(),
+                    self.keymap.pager.clone(),
+                ));
+                tui.frame_requester().schedule_frame();
+            }
+            AppEvent::CloudAccountLoginChecked { backend, check_id, current } => {
+                self.finish_cloud_login_check(backend, check_id, current);
+            }
+            AppEvent::CloudAccountAccessLost { backend } => {
+                self.cloud_account_access_lost(backend);
+            }
+            AppEvent::CloudAccountSkillsLoaded { backend, request_id, result } => {
+                self.finish_cloud_account_skills(backend, request_id, result);
+            }
+            AppEvent::RealtimeSessionLockStopped { thread_id } => {
+                if let Some(owner) = self.voice_widget_for_thread(thread_id) {
+                    owner.stop_if_session_locked();
+                }
+            }
+            AppEvent::CloudFeedbackReady(key, cell) => {
+                self.threads.pending_feedback.entry(key).or_default().push(cell);
+            }
+            AppEvent::OpenReviewCustomPrompt => {
+                self.thread_ledger.current_mut().chat_widget.show_review_custom_prompt();
             }
             AppEvent::ChooseNewSessionCheckout { name }
             | AppEvent::NewSession { name }
@@ -2259,6 +3936,286 @@ impl App {
                 }
                 Ok(AppRunControl::Continue)
                 })));
+            }
+            AppEvent::ImplementPlanInFreshSession { plan } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                crate::boxed_future!(self.implement_plan_in_fresh_session(tui, app_server, plan)).await?;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::OpenDiff { thread_id, cwd } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if thread_id == self.thread_ledger.current_mut().chat_widget.thread_id() && &cwd == self.thread_ledger.current_mut().chat_widget.session_cwd() {
+                    Box::pin(self.open_diff(tui, app_server, thread_id, cwd)).await?;
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::SidebarDiffLoaded { request, text } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.finish_sidebar_diff(tui, app_server.backend_id(), request, text).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::SelectSessionModel { model, effort, service_tier } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.request_follow_transcript();
+                self.select_session_model(
+                    app_server,
+                    model,
+                    effort,
+                    service_tier,
+                    ModelSelectionScope::Session,
+                )
+                .await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::NewAgentsOverviewSession { cwd, .. } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                return Box::pin(self.new_agents_overview_session(tui, app_server, cwd)).await;
+            
+                })));
+            }
+            AppEvent::NewAgentsOverviewWorktree { cwd, .. } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                Box::pin(self.new_agents_overview_worktree(tui, app_server, cwd)).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::AgentsOverviewWorktreeCreated(result) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.dispatcher.managed_worktree_creation = false;
+                self.agents_overview.view_state.lock().unwrap_or_else(std::sync::PoisonError::into_inner).creating_worktree = false;
+                match result {
+                    Ok(mut pending) => {
+                        let Some(checkout) = pending.checkout.take() else {
+                            return Ok(AppRunControl::Continue);
+                        };
+                        let manager = pending.manager.clone();
+                        let cwd = AbsolutePathBuf::try_from(checkout.cwd.clone())?;
+                        return Box::pin(self.start_agents_overview_session(tui, app_server, Some(cwd.into()), Some((manager, checkout)), /*startup_draft*/ None)).await;
+                    }
+                    Err(error) => self.add_agents_overview_error(error),
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::OpenReviewBranchPicker(cwd) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.thread_ledger.current_mut().chat_widget.show_review_branch_picker(&cwd).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::OpenReviewCommitPicker(cwd) => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.thread_ledger.current_mut().chat_widget.show_review_commit_picker(&cwd).await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            other => unreachable!("EventDispatcher::classify routed unexpected variant to SessionAndWorktree: {other:?}"),
+        }
+        Ok(self.finish_dispatch(sparkle_model))
+    }
+
+    #[rustfmt::skip]
+    fn dispatch_thread_routing<'a>(
+        &'a mut self,
+        tui: &'a mut tui::Tui,
+        app_server: &'a mut AppServerSession,
+        event: AppEvent,
+        from_agents_overview: bool,
+        sparkle_model: Option<String>,
+    ) -> Result<DispatchOutcome<'a>> {
+        match event {
+            AppEvent::ThreadViewEvent { .. } | AppEvent::BackendCompletion { .. } => {}
+            AppEvent::ThreadInterruptFailed(failure) => {
+                self.report_interrupt_failure(failure);
+            }
+            AppEvent::ResumeQueuedInput(hold) => {
+                drop(hold);
+                self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
+            }
+            AppEvent::OpenResumePicker => {
+                self.dispatcher.open_resume_picker = true;
+            }
+            AppEvent::ArchivePrimaryChecked(key, removes_primary) => {
+                if let Some(archive) = self.threads.overview.pending_archives.get_mut(&key) {
+                    archive.targets.extend(archive.unchecked_primary.take().filter(|_| removes_primary));
+                    if !removes_primary {
+                        let input = archive.input_hold.take_if(|(k, _)| !archive.targets.contains(&k.thread_id) && !archive.restored.contains(&k.thread_id));
+                        self.resume_archive_work(key, input);
+                    }
+                    self.repaint_agents_overview();
+                }
+            }
+            AppEvent::FinishPromptRevert { thread_id, nth_user_message } => {
+                self.pending_thread_switch_resets -= 1;
+                if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id) {
+                    if let Some(index) = crate::app_backtrack::nth_user_position(&self.thread_ledger.current_mut().transcript_cells, nth_user_message) {
+                        self.thread_ledger.current_mut().transcript_cells.truncate(index);
+                self.thread_ledger.current_mut().retain_native_history();
+                    }
+                    self.thread_ledger.current_mut().transcript_view = Default::default();
+                    self.thread_ledger.current_mut().scrollback_has_older_history = app_server.has_older_history(thread_id);
+                    self.thread_ledger.current_mut().deferred_history_lines.clear();
+                    self.thread_ledger.current_mut().backtrack_render_pending = !tui.is_owned_screen();
+                    // Input was blocked through the transcript reset. A queued Enter must
+                    // not submit the prompt we just restored for editing.
+                    self.finish_thread_input_drain(tui, ThreadTransition::PromptReverted(thread_id));
+                }
+            }
+            AppEvent::FollowTranscript => {
+                self.thread_ledger.current_mut().transcript_view.jump_to_latest();
+                tui.frame_requester().schedule_frame();
+            }
+            AppEvent::CodexOp(AppCommand::ListSkills { .. }) if self.active_thread_id().is_none() => {}
+            AppEvent::CodexOp(AppCommand::ListSkills { force_reload, .. })
+                if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud =>
+            {
+                if force_reload {
+                    self.refresh_cloud_account_skills(app_server);
+                } else {
+                    self.preload_cloud_account_skills(app_server);
+                }
+            }
+            AppEvent::CodexOp(AppCommand::ListSkills { cwd, force_reload: true })
+                if self.awaiting_side_replay(tui)
+                    && let Some(thread_id) = self.active_thread_id()
+                    && self.side_pair_key(thread_id).is_some()
+                    && !self.thread_unavailable(thread_id) =>
+            {
+                // Session replay refreshes skill metadata. Let focus paint while that RPC is pending.
+                if &cwd == self.thread_ledger.current_mut().chat_widget.session_cwd() {
+                    let request_id = Uuid::new_v4();
+                    app_server.pending_side_skills_refresh = Some(request_id);
+                    let rpc_id = app_server.next_request_id();
+                    let request_handle = app_server.request_handle();
+                    self.app_event_tx.send_when_ready(async move {
+                        let result = background_requests::fetch_skills_list(
+                            request_handle,
+                            rpc_id,
+                            SkillsListParams { cwds: vec![cwd.to_path_buf()], force_reload: true },
+                        )
+                        .await
+                        .map_err(|err| format!("{err:#}"));
+                        AppEvent::SideReplaySkillsLoaded {
+                            request_id, thread_id, cwd, result,
+                        }
+                    });
+                }
+            }
+            // The archive worker owns the bounded stop even if the app queue wins the race.
+            AppEvent::CodexOp(AppCommand::RealtimeConversationStop { thread_id })
+                if self.threads.overview.voice_stop == Some(thread_id) => {}
+            AppEvent::ConfirmSafetyBufferedRetry {
+                thread_id,
+                turn_id,
+                model,
+                turn,
+                prompt,
+            } => {
+                self.thread_ledger.current_mut().chat_widget
+                    .confirm_safety_buffered_retry(thread_id, turn_id, model, turn, prompt);
+            }
+            AppEvent::ApproveRecentAutoReviewDenial { thread_id, id } => {
+                self.thread_ledger.current_mut().chat_widget
+                    .approve_recent_auto_review_denial(thread_id, id);
+            }
+            AppEvent::ThreadTitleStarted {
+                backend_id: _,
+                origin,
+                cancellation,
+                thread_id,
+                destination,
+                prompt,
+                expected_name,
+                fallback_title,
+                effort,
+                provider_model,
+                result,
+            } => {
+                self.on_thread_title_started(
+                    app_server,
+                    origin.0,
+                    thread_id,
+                    destination,
+                    prompt,
+                    expected_name,
+                    fallback_title,
+                    effort,
+                    provider_model,
+                    result,
+                    cancellation,
+                );
+            }
+            AppEvent::GeneratedThreadTitle {
+                backend_id: _,
+                cancellation,
+                thread_id,
+                temporary_thread_id,
+                destination,
+                result,
+            } => {
+                if let Some(temporary_thread_id) = temporary_thread_id {
+                    self.threads.temporary_structured_requests.remove(&temporary_thread_id);
+                }
+
+                if cancellation.is_cancelled() {
+                    return Ok(DispatchOutcome::Done(AppRunControl::Continue));
+                }
+                self.finish_thread_title_generation(thread_id, destination);
+                if let ThreadTitleDestination::RenameSuggestion { request_id } = destination {
+                    let suggestion = result.ok()
+                        .and_then(|response| super::thread_title::parse_thread_title(&response));
+                    self.thread_ledger.current_mut().chat_widget.apply_thread_name_suggestion(
+                        thread_id, request_id, suggestion.as_deref(),
+                    );
+                }
+            }
+            AppEvent::SavedChatReleased { target, request } => {
+                self.finish_saved_release(target, request);
             }
             AppEvent::ContinueProviderChat { thread_id } => {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
@@ -2315,175 +4272,6 @@ impl App {
                 {
                     self.threads.overview.draft_cloud_environments.insert(thread_id, (app_server.backend_id(), environment));
                 }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::ChooseStatuslineProvider { scan, id, key } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-self.choose_statusline_provider(scan, id, key, app_server).await;
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::CreateCustomStatusline { backend, thread_id, key } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if app_server.thread_params_mode() != crate::ThreadParamsMode::Cloud
-                    && self.thread_ledger.current_mut().chat_widget.custom_statusline_enabled()
-                    && self.thread_ledger.current_mut().chat_widget.active_view_is(crate::bottom_pane::StatusLineSetupView::VIEW_ID)
-                    && self.thread_ledger.current_mut().chat_widget.model_catalog().backend == backend
-                    && backend.is_none_or(|id| id == app_server.backend_id())
-                    && self.current_displayed_thread_id() == thread_id
-                {
-                    crate::boxed_future!(self.start_statusline_authoring(tui, app_server)).await;
-                    if self.current_displayed_thread_id() != thread_id {
-                        self.thread_ledger.current_mut().chat_widget.suppress_current_view_key_until_release(
-                            key,
-                            Instant::now(),
-                            crate::activation_key_guard::ActivationKeySuppression::PressOnlyFallback,
-                        );
-                    }
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::StatuslineRead(event) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.thread_ledger.current_mut().chat_widget.handle_statusline_read(event, app_server, &self.statusline_metrics).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::OlderThreadHistoryLoaded { key, cursor, result } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if key.backend_id != app_server.backend_id() {
-                    return Ok(AppRunControl::Continue);
-                }
-                let thread_id = key.thread_id;
-                if let Err(err) = self
-                    .handle_older_history_page(tui, app_server, thread_id, &cursor, result)
-                    .await
-                {
-                    app_server.cancel_older_history_page(thread_id, &cursor);
-                    self.fail_older_history_page(tui, thread_id);
-                    tracing::warn!(%thread_id, error = %err, "failed to load older transcript history");
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::OpenWarnings => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-self.thread_ledger.current_mut().open_warnings();
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::ExportTranscript { destination, loaded_only } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if let Err(error) = self.export_transcript(tui, app_server, destination, loaded_only).await {
-                    self.thread_ledger.current_mut().chat_widget
-                        .add_command_feedback(Err(format!("Export failed: {error}")));
-                }
-                if self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active() {
-                    self.thread_ledger.current_mut().chat_widget
-                        .set_queue_autosend_suppressed(/*suppressed*/ false);
-                    self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::ClearUi { name } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                // Fresh session attachment clears the terminal after preserving the source view.
-                crate::boxed_future!(self.start_fresh_session(
-                    tui,
-                    app_server,
-                    FreshSessionStart::PreserveCurrentView(Some(ThreadStartSource::Clear)),
-                    /*initial_user_message*/ None,
-                    name,
-                ))
-                .await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::ImplementPlanInFreshSession { plan } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                crate::boxed_future!(self.implement_plan_in_fresh_session(tui, app_server, plan)).await?;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::OpenExternalAgentConfigMigration => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                let cwd = if self.thread_ledger.current_mut().chat_widget.thread_id().is_some()
-                    || !app_server.uses_remote_workspace()
-                {
-                    Some(self.thread_ledger.current_mut().chat_widget.config_ref().cwd.to_path_buf())
-                } else {
-                    app_server.remote_cwd_override().map(Path::to_path_buf)
-                };
-                match crate::external_agent_config_migration::flow::handle_external_agent_config_migration_prompt(
-                    tui,
-                    app_server,
-                    cwd.as_deref(),
-                )
-                .await
-                {
-                    Ok(ExternalAgentConfigMigrationFlowOutcome::Started(lines)) => {
-                        self.thread_ledger.current_mut().chat_widget.add_plain_history_lines(lines);
-                    }
-                    Ok(ExternalAgentConfigMigrationFlowOutcome::NoItems) => {
-                        self.thread_ledger.current_mut().chat_widget.add_info_message(
-                            crate::external_agent_config_migration::flow::EXTERNAL_AGENT_CONFIG_MIGRATION_NO_ITEMS_MESSAGE
-                                .to_string(),
-                            /*hint*/ None,
-                        );
-                    }
-                    Ok(ExternalAgentConfigMigrationFlowOutcome::Cancelled) => {}
-                    Ok(ExternalAgentConfigMigrationFlowOutcome::TerminalError(err)) => {
-                        return Err(err.into());
-                    }
-                    Err(error_message) => {
-                        self.thread_ledger.current_mut().chat_widget.add_error_message(error_message);
-                    }
-                }
-                tui.frame_requester().schedule_frame();
             
                 if let Some(model) = sparkle_model {
                     self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
@@ -2557,39 +4345,6 @@ self.thread_ledger.current_mut().open_warnings();
 
                 return self.archive_current_thread(tui, app_server).await;
             
-                })));
-            }
-            AppEvent::RequestSideArchive(target) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                sidebar_close::confirm_archive(self, target).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::ArchiveSideThread { thread_id, key } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if self.current_displayed_thread_id() == Some(thread_id) {
-                    if let Err(err) = crate::boxed_future!(sidebar_close::execute(self, tui, app_server, thread_id, sidebar_close::Action::Archive)).await
-                        && !self.recover_transport_error(&err)
-                    {
-                        self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
-                    }
-                    self.thread_ledger.current_mut().chat_widget.suppress_current_view_key_until_release(
-                        key,
-                        Instant::now(),
-                        crate::activation_key_guard::ActivationKeySuppression::PressOnlyFallback,
-                    );
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
                 })));
             }
             AppEvent::ArchiveFinished { backend_id, thread_id, result, mut overview } => {
@@ -3055,140 +4810,6 @@ self.thread_ledger.current_mut().open_warnings();
                 Ok(AppRunControl::Continue)
                 })));
             }
-            AppEvent::Exit(mode)
-                if matches!(self.app_server_target, AppServerTarget::Embedded) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-                    let has_running = self.threads.overview.threads.iter().any(|(id, thread)| {
-                        (mode == ExitMode::Immediate
-                            || Some(*id) != self.current_displayed_thread_id()
-                            || self.agents_overview_has_focus())
-                            && matches!(thread.as_ref().map(|t| &t.status), Some(ThreadStatus::Active { .. }))
-                    }) || self.running_side_thread_id().await.is_some();
-                    if has_running {
-                        self.thread_ledger.current_mut().chat_widget.show_selection_view(SelectionViewParams {
-                            title: Some("Quit and stop running sessions?".into()),
-                            subtitle: Some("Quitting this TUI will stop its running sessions.".into()),
-                            items: vec![
-                                SelectionItem {
-                                    name: "Stay in Codex".into(),
-                                    dismiss_on_select: true,
-                                    ..Default::default()
-                                },
-                                SelectionItem {
-                                    name: "Stop sessions and quit".into(),
-                                    actions: vec![Box::new(move |tx| {
-                                        tx.send(AppEvent::ConfirmedEmbeddedExit(mode))
-                                    })],
-                                    dismiss_on_select: true,
-                                    ..Default::default()
-                                },
-                            ],
-                            ..SelectionViewParams::confirmation()
-                        });
-                        if let Some(model) = sparkle_model {
-                            self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                        }
-                        Ok(AppRunControl::Continue)
-                    } else {
-                        if matches!(mode, ExitMode::ShutdownFirst | ExitMode::ShutdownAfterInterrupt) {
-                            self.show_shutdown_feedback(tui)?;
-                        }
-                        Ok(self.handle_exit_mode(app_server, mode).await)
-                    }
-                })));
-            }
-            AppEvent::Exit(mode) | AppEvent::ConfirmedEmbeddedExit(mode) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-                    if matches!(mode, ExitMode::ShutdownFirst | ExitMode::ShutdownAfterInterrupt) {
-                        self.show_shutdown_feedback(tui)?;
-                    }
-                    Ok(self.handle_exit_mode(app_server, mode).await)
-                })));
-            }
-            AppEvent::RunningTaskExit { action, thread_id } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-match action {
-                RunningTaskExitAction::RunInBackground => {
-                    return Ok(self.handle_exit_mode(app_server, ExitMode::Immediate).await);
-                }
-                RunningTaskExitAction::CancelTask => {
-                    if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id)
-                        && self.thread_ledger.current_mut().chat_widget.is_agent_turn_running()
-                        && self.thread_ledger.current_mut().chat_widget.submit_op(AppCommand::interrupt())
-                    {
-                        self.thread_ledger.current_mut().chat_widget.pause_active_goal_for_interrupt();
-                    } else if self.thread_ledger.side_threads.contains_key(&thread_id)
-                        && let Err(error) = self
-                            .try_submit_active_thread_op_via_app_server(
-                                app_server,
-                                thread_id,
-                                &AppCommand::interrupt(),
-                            )
-                            .await
-                    {
-                        self.thread_ledger.current_mut().chat_widget
-                            .add_error_message(format!("Failed to interrupt task: {error}"));
-                    }
-                }
-                RunningTaskExitAction::Exit => {
-                    if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id)
-                        && self.thread_ledger.current_mut().chat_widget.is_active_goal_turn_running()
-                        && let Err(error) = app_server
-                            .thread_goal_set(
-                                thread_id,
-                                /*objective*/ None,
-                                Some(codex_app_server_protocol::ThreadGoalStatus::Paused),
-                                /*token_budget*/ None,
-                            )
-                            .await
-                    {
-                        self.thread_ledger.current_mut().chat_widget
-                            .add_error_message(format!("Failed to pause task goal: {error}"));
-                        return Ok(AppRunControl::Continue);
-                    }
-                    let turn_id = self
-                        .active_turn_id_for_thread(thread_id)
-                        .await
-                        .unwrap_or_default();
-                    match app_server.turn_interrupt(thread_id, turn_id).await {
-                        Ok(()) => {
-                            self.app_event_tx
-                                .send(AppEvent::Exit(ExitMode::ShutdownAfterInterrupt));
-                        }
-                        Err(error) => {
-                            self.thread_ledger.current_mut().chat_widget
-                                .add_error_message(format!("Failed to interrupt task: {error}"));
-                        }
-                    }
-                }
-            };
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::Logout => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-match app_server.logout_account().await {
-                Ok(()) => {
-                    self.show_shutdown_feedback(tui)?;
-                    return Ok(self
-                        .handle_exit_mode(app_server, ExitMode::ShutdownFirst)
-                        .await);
-                }
-                Err(err) => {
-                    tracing::error!("failed to logout: {err}");
-                    self.thread_ledger.current_mut().chat_widget
-                        .add_error_message(format!("Logout failed: {err}"));
-                }
-            };
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
             AppEvent::CodexOp(mut op) => {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
@@ -3385,11 +5006,17 @@ match app_server.logout_account().await {
                 Ok(AppRunControl::Continue)
                 })));
             }
-            AppEvent::OpenDiff { thread_id, cwd } => {
+            AppEvent::ApplyBackendBannerFallback { thread_id } => {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
-                if thread_id == self.thread_ledger.current_mut().chat_widget.thread_id() && &cwd == self.thread_ledger.current_mut().chat_widget.session_cwd() {
-                    Box::pin(self.open_diff(tui, app_server, thread_id, cwd)).await?;
+                if self.active_thread_id() == Some(thread_id)
+                    && self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id)
+                {
+                    self.apply_backend_banner_fallback(app_server).await;
+                    if !self.rate_limit_refresh_state.has_pending_recovery() {
+                        self.thread_ledger.current_mut().chat_widget.finish_rate_limit_recovery();
+                    }
+                    self.refresh_rate_limits(app_server, RateLimitRefreshOrigin::Periodic);
                 }
             
                 if let Some(model) = sparkle_model {
@@ -3398,10 +5025,10 @@ match app_server.logout_account().await {
                 Ok(AppRunControl::Continue)
                 })));
             }
-            AppEvent::SidebarDiffLoaded { request, text } => {
+            AppEvent::ThreadNameSaved { key, saved } => {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
-                self.finish_sidebar_diff(tui, app_server.backend_id(), request, text).await;
+                self.finish_thread_rename(app_server, key, saved).await;
             
                 if let Some(model) = sparkle_model {
                     self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
@@ -3409,6 +5036,210 @@ match app_server.logout_account().await {
                 Ok(AppRunControl::Continue)
                 })));
             }
+            AppEvent::SuggestThreadName {
+                thread_id,
+                request_id,
+            } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                self.suggest_thread_name(app_server, thread_id, request_id)
+                    .await;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::SavedChatPrepared { target, request, result } => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                Box::pin(self.finish_saved_chat(tui, app_server, target, request, *result)).await?;
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            AppEvent::StartQueuedSavedChat => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if let Some(target) = self.waiting_saved_chat()
+                    && target.backend_id == app_server.backend_id()
+                {
+                    let wanted = self.wants_saved_chat(target);
+                    self.sidebar_mut().opening = None;
+                    if wanted {
+                        Box::pin(self.open_saved_chat(tui, app_server, target)).await?;
+                    }
+                    tui.frame_requester().schedule_frame();
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            other => unreachable!("EventDispatcher::classify routed unexpected variant to ThreadRouting: {other:?}"),
+        }
+        Ok(self.finish_dispatch(sparkle_model))
+    }
+
+    #[rustfmt::skip]
+    fn dispatch_tools_and_external<'a>(
+        &'a mut self,
+        tui: &'a mut tui::Tui,
+        app_server: &'a mut AppServerSession,
+        event: AppEvent,
+        sparkle_model: Option<String>,
+    ) -> Result<DispatchOutcome<'a>> {
+        match event {
+            AppEvent::DynamicToolResumeFailed { backend_id, thread_id, release } => {
+                let key = app_server.backend_id().thread(thread_id);
+                // A selected side chat or root can be replay-only. Prefer the
+                // channel's attachment state once the view has a channel.
+                let live = match self.thread_ledger.channels.get(&thread_id) {
+                    Some(channel) => channel.attachment() == ThreadEventAttachment::Live
+                        && channel.backend_id.is_none_or(|owner| owner == key.backend_id)
+                        && !self.saved_openings.created_channel(key, channel),
+                    None => self.thread_ledger.current_mut().root_thread_id() == Some(thread_id)
+                        || self.thread_ledger.side_threads.contains_key(&thread_id)
+                        || self.thread_ledger.get(key).is_some(),
+                };
+                if backend_id.is_none_or(|owner| owner == key.backend_id)
+                    && !live
+                    && !self.thread_ledger.parked_stores.contains_key(&key)
+                    && !self.threads.overview.dispatched_requests.contains_key(&thread_id)
+                {
+                    // The worker waits for any in-flight foreground attempt.
+                    // Never block the event loop on a resume or unsubscribe.
+                    let _ = release.send(app_server.resume_locks.for_thread(thread_id));
+                }
+            }
+            AppEvent::DynamicToolThreadStarted {
+                backend_id, thread,
+                task_tools_available,
+                registered,
+            } => {
+                let Ok(thread_id) = ThreadId::from_string(&thread.id) else {
+                    return Ok(DispatchOutcome::Done(AppRunControl::Continue));
+                };
+                if backend_id.is_some_and(|owner| {
+                    owner != app_server.backend_id() || self.backend_registry.request_handle(owner).is_none()
+                }) || !self.backend_registry.observe(app_server.backend_id(), thread_id) {
+                    return Ok(DispatchOutcome::Done(AppRunControl::Continue));
+                }
+                self.threads.overview
+                    .dispatched_requests
+                    .entry(thread_id)
+                    .or_default();
+                if task_tools_available {
+                    app_server.remember_task_tool_thread(thread_id);
+                }
+                // Fallback metadata must not replay after fresh reads or newer notifications.
+                if !thread.ephemeral
+                    && !self.threads.overview.removed_threads.contains(&thread_id)
+                    && !self.threads.overview.threads.get(&thread_id).is_some_and(Option::is_some) {
+                    self.threads.overview.search_matches.remove(&thread_id);
+                    self.threads.overview.threads.insert(thread_id, Some(thread));
+                    self.threads.overview.refresh_thread_ids.insert(thread_id);
+                }
+                self.refresh_changed_agents_overview_threads(app_server);
+                self.repaint_agents_overview();
+                let _ = registered.send(());
+            }
+            AppEvent::DynamicToolCallCompleted { backend_id, generation, request_id, response } => {
+                let key = (backend_id, request_id);
+                if self.threads.dynamic_tool_tasks.get(&key).is_some_and(|task| task.generation == generation)
+                    && let Some(task) = self.threads.dynamic_tool_tasks.remove(&key)
+                {
+                    self.queue_tool_reply(task, response);
+                }
+            }
+            AppEvent::TaskToolsAvailable { backend_id, thread_id } => {
+                if backend_id == app_server.backend_id() {
+                    app_server.remember_task_tool_thread(thread_id);
+                }
+            }
+            AppEvent::FetchMcpInventory { detail, thread_id } => {
+                self.fetch_mcp_inventory(app_server, detail, thread_id);
+            }
+            AppEvent::FetchMcpServerNames { request_id, environment_id } => {
+                self.fetch_mcp_server_names(app_server, request_id, environment_id);
+            }
+            AppEvent::McpServerNamesLoaded { request_id, names } => {
+                self.thread_ledger.current_mut().chat_widget.on_mcp_server_names(request_id, names);
+            }
+            AppEvent::StartMcpLogin { name, environment_id, thread_id } => {
+                if self.dispatcher.mcp_login_start.is_some() {
+                    self.thread_ledger.current_mut().chat_widget.add_info_message(
+                        "MCP sign-in is starting. Wait for it to finish before trying again.".to_string(),
+                        /*hint*/ None,
+                    );
+                    return Ok(DispatchOutcome::Done(AppRunControl::Continue));
+                }
+                let request_id = format!("mcp-login-{}", uuid::Uuid::new_v4());
+                self.dispatcher.mcp_login_start = Some(PendingMcpLoginStart {
+                    request_id: request_id.clone(),
+                    name: name.clone(),
+                    environment_id: environment_id.clone(),
+                    thread_id,
+                    completions: Vec::new(),
+                });
+                self.start_mcp_login(app_server, request_id, name, environment_id, thread_id);
+            }
+            AppEvent::McpInventoryLoaded {
+                result,
+                detail,
+                thread_id,
+            } => {
+                self.handle_mcp_inventory_result(result, detail, thread_id);
+            }
+            AppEvent::FileSearchResult { query, matches } => {
+                self.thread_ledger.current_mut().chat_widget.apply_file_search_result(query, matches);
+            }
+            AppEvent::OpenAnalytics { .. } if crate::analytics::member_usage_hidden() => {
+                self.thread_ledger.current_mut().chat_widget.add_error_message("Usage analytics are unavailable.".into());
+            }
+            AppEvent::OpenAnalytics { .. }
+                if app_server.uses_remote_workspace() || !self.thread_ledger.current_mut().chat_widget.has_local_app_server =>
+            {
+                self.thread_ledger.current_mut().chat_widget.add_error_message("Analytics is only available with a local app server.".into());
+            }
+            AppEvent::OpenAnalytics { view: summary_view } => {
+                tui.enter_alt_screen()?;
+                let mut view = self.retained_analytics.take().unwrap_or_else(|| {
+                    Box::new(crate::analytics::AnalyticsView::new(self.keymap.list.clone()))
+                });
+                view.keymap = self.keymap.list.clone();
+                if summary_view.is_some() {
+                    if let Some(summary_view) = summary_view {
+                        view.select_summary(summary_view);
+                    }
+                }
+                view.open(
+                    app_server.request_handle(),
+                    tui.frame_requester(),
+                    self.model_catalog.try_list_models()?,
+                    self.environment_manager.http_client_factory().clone(),
+                );
+                self.overlay = Some(Overlay::Analytics(view));
+                tui.frame_requester().schedule_frame();
+            }
+            AppEvent::OpenFullAccessConfirmation {
+                preset,
+                return_to_permissions,
+                profile_selection,
+            } => {
+                self.thread_ledger.current_mut().chat_widget.open_full_access_confirmation(
+                    preset,
+                    return_to_permissions,
+                    profile_selection,
+                );
+            }
+            AppEvent::Dot(_) => unreachable!("Dot events have a separate dispatch path"),
             AppEvent::McpLoginStarted { request_id, result } => {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
@@ -3519,25 +5350,6 @@ match app_server.logout_account().await {
                 Ok(AppRunControl::Continue)
                 })));
             }
-            AppEvent::ApplyBackendBannerFallback { thread_id } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if self.active_thread_id() == Some(thread_id)
-                    && self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id)
-                {
-                    self.apply_backend_banner_fallback(app_server).await;
-                    if !self.rate_limit_refresh_state.has_pending_recovery() {
-                        self.thread_ledger.current_mut().chat_widget.finish_rate_limit_recovery();
-                    }
-                    self.refresh_rate_limits(app_server, RateLimitRefreshOrigin::Periodic);
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
             AppEvent::OpenThreadGoalMenu { thread_id } => {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
@@ -3599,261 +5411,146 @@ match app_server.logout_account().await {
                 Ok(AppRunControl::Continue)
                 })));
             }
-            AppEvent::RateLimitsLoaded {
-                request_id,
-                origin,
-                hard_stop_generation,
-                source,
+            AppEvent::LaunchExternalEditor => {
+                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
+
+                if self.thread_ledger.current_mut().chat_widget.external_editor_state() == ExternalEditorState::Active {
+                    self.launch_external_editor(tui).await;
+                }
+            
+                if let Some(model) = sparkle_model {
+                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+                }
+                Ok(AppRunControl::Continue)
+                })));
+            }
+            other => unreachable!("EventDispatcher::classify routed unexpected variant to ToolsAndExternal: {other:?}"),
+        }
+        Ok(self.finish_dispatch(sparkle_model))
+    }
+
+    #[rustfmt::skip]
+    fn dispatch_voice_and_realtime<'a>(
+        &'a mut self,
+        _tui: &'a mut tui::Tui,
+        app_server: &'a mut AppServerSession,
+        event: AppEvent,
+        sparkle_model: Option<String>,
+    ) -> Result<DispatchOutcome<'a>> {
+        match event {
+            AppEvent::BackgroundVoiceError { thread_id, message } => {
+                if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id) {
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(message);
+                } else {
+                    self.threads.background_voice_error = Some((thread_id, message));
+                }
+            }
+            AppEvent::RealtimeConversationStateChanged => {
+                self.repaint_agents_overview();
+            }
+            AppEvent::ResetRemovedVoice(key, thread_id, revoked, ready) => {
+                self.reset_removed_voice(key, thread_id, revoked, ready);
+            }
+            AppEvent::RealtimeSleepStopTimeout { thread_id, attempt_id } => {
+                if let Some(owner) = self.voice_widget_for_thread(thread_id) {
+                    owner.on_realtime_sleep_stop_timeout(attempt_id);
+                }
+            }
+            AppEvent::RealtimeWebrtcOfferCreated {
+                thread_id,
+                attempt_id,
                 result,
             } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                let target_matches = self.rate_limit_source().as_ref() == Some(&source);
-                // An explicit lack of usage support is authoritative, subject to the same
-                // ordering and thread checks as a successful spend read.
-                let authoritative = matches!(
-                    &result,
-                    Ok(_) | Err(RateLimitReadError::UsageUnavailable)
+                if let Some(owner) = self.voice_widget_for_thread(thread_id) {
+                    owner.on_realtime_webrtc_offer_created(thread_id, attempt_id, result);
+                } else if let Ok(offer) = result {
+                    offer.handle.close();
+                }
+            }
+            AppEvent::CloudRealtimeAttached {
+                thread_id,
+                attempt_id,
+                result,
+            } => {
+                if let Some(owner) = self.voice_widget_for_thread(thread_id)
+                    && owner.finish_cloud_attachment(thread_id, attempt_id)
+                {
+                    self.handle_realtime_start_result(thread_id, result);
+                }
+            }
+            AppEvent::CloudRealtimeStopFailed { thread_id, attempt_id, error } => {
+                if let Some(owner) = self.voice_widget_for_thread(thread_id)
+                    && owner.stopping_realtime_attempt(thread_id) == Some(attempt_id)
+                {
+                    owner.record_realtime_failure(crate::chatwidget::RealtimeFailureCause::AppServerRequest);
+                    if !self.recover_voice_transport_error(thread_id, &error)
+                        && let Some(owner) = self.voice_widget_for_thread(thread_id)
+                    {
+                        owner.reset_realtime_conversation();
+                        owner.add_realtime_error(format!("Voice conversation failed: {error:#}"));
+                    }
+                }
+            }
+            AppEvent::RealtimeWebrtcConnected {
+                thread_id,
+                attempt_id,
+                result,
+            } => {
+                if let Some(owner) = self.voice_widget_for_thread(thread_id) {
+                    owner.on_realtime_webrtc_connected(attempt_id, result);
+                }
+            }
+            AppEvent::OpenRealtimeSoundDevices => self.thread_ledger.current_mut().chat_widget.open_realtime_sound_devices(),
+            AppEvent::OpenRealtimeVoices | AppEvent::PersistRealtimeVoiceSelection { .. }
+                if self.voice_settings_pending =>
+            {
+                self.thread_ledger.current_mut().chat_widget.add_info_message(
+                    "Voice settings request in progress.".to_owned(),
+                    /*hint*/ None,
                 );
-                let apply = match self.rate_limit_refresh_state.finish(
-                    request_id,
-                    hard_stop_generation,
-                    self.rate_limit_hard_stop_generation,
-                    if target_matches && authoritative {
-                        RateLimitReadStatus::Succeeded
-                    } else {
-                        RateLimitReadStatus::Failed
-                    },
-                ) {
-                    RateLimitRefreshOutcome::Apply => true,
-                    RateLimitRefreshOutcome::Ignore => false,
-                    RateLimitRefreshOutcome::RefreshRecovery => {
-                        // Start in this account's event turn; a queued refresh could cross an account change.
-                        self.refresh_rate_limits(app_server, RateLimitRefreshOrigin::Recovery);
-                        false
-                    }
-                };
-                let accepted = apply && result.is_ok();
-                match result {
-                Ok(response) => {
-                    let rate_limit_reset_credits = response.rate_limit_reset_credits.clone();
-                    let snapshots = match source {
-                        RateLimitSource::Provider { .. } if accepted => {
-                            self.thread_ledger.current_mut().chat_widget.on_provider_usage_read(&response.rate_limits);
-                            Vec::new()
-                        }
-                        RateLimitSource::Account if accepted => {
-                            self.thread_ledger.current_mut().chat_widget.apply_usage_notice_read(request_id);
-                            self.thread_ledger.current_mut().chat_widget.update_backend_banner(&response);
-                            self.apply_backend_banner_fallback(app_server).await;
-                            let snapshots = app_server_rate_limit_snapshots(response);
-                            // The account can outlive the popup or chat that requested this read.
-                            for snapshot in &snapshots {
-                                self.thread_ledger.current_mut().chat_widget.observe_quota_plan(snapshot);
-                            }
-                            snapshots
-                        }
-                        RateLimitSource::Account | RateLimitSource::Provider { .. } => Vec::new(),
-                    };
-                    match origin {
-                        RateLimitRefreshOrigin::Recovery | RateLimitRefreshOrigin::Periodic => {
-                            for snapshot in snapshots {
-                                self.thread_ledger.current_mut().chat_widget.on_rate_limit_snapshot(Some(snapshot));
-                            }
-                        }
-                        RateLimitRefreshOrigin::StartupPrefetch {
-                            reset_hint_request_id,
-                        } => {
-                            if self.thread_ledger.current_mut().chat_widget.finish_rate_limit_reset_hint_refresh(
-                                reset_hint_request_id,
-                                snapshots,
-                                rate_limit_reset_credits.ok_or_else(|| {
-                                    "account/rateLimits/read response did not include rateLimitResetCredits"
-                                        .to_string()
-                                }),
-                            ) {
-                                self.insert_pending_usage_output_if_ready(tui);
-                            }
-                            tui.frame_requester().schedule_frame();
-                        }
-                        RateLimitRefreshOrigin::ResetConsume { request_id } => {
-                            self.thread_ledger.current_mut().chat_widget.finish_post_consume_reset_credits_refresh(
-                                request_id,
-                                snapshots,
-                                rate_limit_reset_credits.ok_or_else(|| {
-                                    "account/rateLimits/read response did not include rateLimitResetCredits"
-                                        .to_string()
-                                }),
-                            );
-                            tui.frame_requester().schedule_frame();
-                        }
-                        RateLimitRefreshOrigin::StatusCommand { request_id } => {
-                            self.thread_ledger.current_mut().chat_widget.finish_status_rate_limit_refresh(request_id, snapshots);
-                        }
-                        RateLimitRefreshOrigin::UsageMenu { request_id } => {
-                            self.thread_ledger.current_mut().chat_widget.finish_usage_menu_rate_limit_refresh(
-                                request_id,
-                                snapshots,
-                                rate_limit_reset_credits.ok_or_else(|| {
-                                    "account/rateLimits/read response did not include rateLimitResetCredits"
-                                    .to_string()
-                                }),
-                            );
-                        }
-                        RateLimitRefreshOrigin::ResetPicker { request_id } => {
-                            self.thread_ledger.current_mut().chat_widget.finish_rate_limit_reset_credits_refresh(
-                                request_id,
-                                snapshots,
-                                rate_limit_reset_credits.ok_or_else(|| {
-                                    "account/rateLimits/read response did not include rateLimitResetCredits"
-                                        .to_string()
-                                }),
-                            );
-                        }
-                    }
-                }
-                Err(RateLimitReadError::UsageUnavailable) => {
-                    if apply && let RateLimitSource::Provider { thread_id, .. } = source {
-                        self.thread_ledger.current_mut().chat_widget.provider_usage_unavailable_for = Some(thread_id);
-                    }
-                    if let RateLimitRefreshOrigin::StatusCommand { request_id } = origin {
-                        self.thread_ledger.current_mut().chat_widget.finish_status_rate_limit_refresh(request_id, Vec::new());
-                    }
-                }
-                Err(RateLimitReadError::Failed(err)) => {
-                    // A failed read is not authoritative recovery. Keep the last valid banner.
-                    tracing::warn!("account/rateLimits/read failed during TUI refresh: {err}");
-                    match origin {
-                        RateLimitRefreshOrigin::Recovery | RateLimitRefreshOrigin::Periodic => {
-                            // Re-evaluate snapshot age even when the backend cannot refresh it.
-                            // This updates display freshness without authorizing model recovery.
-                            self.thread_ledger.current_mut().chat_widget.refresh_status_surfaces();
-                        },
-                        RateLimitRefreshOrigin::StartupPrefetch {
-                            reset_hint_request_id,
-                        } => {
-                            self.thread_ledger.current_mut().chat_widget.finish_rate_limit_reset_hint_refresh(
-                                reset_hint_request_id,
-                                Vec::new(),
-                                Err(err),
-                            );
-                        }
-                        RateLimitRefreshOrigin::ResetConsume { request_id } => {
-                            self.thread_ledger.current_mut().chat_widget.finish_post_consume_reset_credits_refresh(
-                                request_id,
-                                Vec::new(),
-                                Err(err),
-                            );
-                        }
-                        RateLimitRefreshOrigin::StatusCommand { request_id } => {
-                            self.thread_ledger.current_mut().chat_widget.finish_status_rate_limit_refresh(request_id, Vec::new());
-                        }
-                        RateLimitRefreshOrigin::UsageMenu { request_id } => {
-                            self.thread_ledger.current_mut().chat_widget.finish_usage_menu_rate_limit_refresh(
-                                request_id,
-                                Vec::new(),
-                                Err(err),
-                            );
-                        }
-                        RateLimitRefreshOrigin::ResetPicker { request_id } => {
-                            self.thread_ledger.current_mut().chat_widget.finish_rate_limit_reset_credits_refresh(
-                                request_id,
-                                Vec::new(),
-                                Err(err),
-                            );
-                        }
-                    }
-                }
-                }
-                if (accepted || matches!(
-                    origin,
-                    RateLimitRefreshOrigin::Recovery | RateLimitRefreshOrigin::ResetConsume { .. }
-                )) && !self.rate_limit_refresh_state.has_pending_recovery()
-                {
-                    self.thread_ledger.current_mut().chat_widget.finish_rate_limit_recovery();
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
             }
-            AppEvent::UpdateReasoningEffort(effort) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.on_update_reasoning_effort(effort.clone());
-                self.sync_active_thread_reasoning_setting(app_server, effort)
-                    .await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+            AppEvent::OpenRealtimeVoices => self.load_realtime_voices(app_server),
+            AppEvent::RealtimeVoicesLoaded { origin, result } => {
+                self.voice_settings_pending = false;
+                if origin == self.active_thread_id() {
+                    match result {
+                        Ok(settings) => {
+                            self.thread_ledger.current_mut().chat_widget.open_realtime_voices(settings);
+                        }
+                        Err(error) => {
+                            tracing::warn!(%error, "failed to read voice settings");
+                            self.thread_ledger.current_mut().chat_widget.add_error_message("Failed to read voice settings".to_owned());
+                        }
+                    }
                 }
-                Ok(AppRunControl::Continue)
-                })));
             }
-            AppEvent::UpdateLunaReserveReasoning { thread_id, effort } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.update_luna_reserve_reasoning(app_server, thread_id, effort)
-                    .await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
+            AppEvent::OpenRealtimeDevicePicker { kind } => self.list_realtime_devices(kind),
+            AppEvent::OpenRealtimeInputChannels { device } => self.thread_ledger.current_mut().chat_widget.open_realtime_input_channels(device),
+            AppEvent::RealtimeDevicesListed { origin, kind, result } => {
+                if origin == self.active_thread_id() {
+                    match result {
+                        Ok(devices) => self.thread_ledger.current_mut().chat_widget.open_realtime_device_picker(kind, devices),
+                        Err(error) => self.thread_ledger.current_mut().chat_widget.add_error_message(error),
+                    }
                 }
-                Ok(AppRunControl::Continue)
-                })));
             }
-            AppEvent::UpdateModel(model) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if self
-                    .active_thread_model_setting_update_params(model.clone())
-                    .is_some_and(|params| params.permissions.is_some())
-                    && self.reject_pending_permission_change()
-                {
-                    return Ok(AppRunControl::Continue);
-                }
-                let model_changed = self.thread_ledger.current_mut().chat_widget.current_model() != model
-                    || self.thread_ledger.current_mut().chat_widget.current_collaboration_mode().model() != model;
-                if model_changed {
-                    self.thread_ledger.current_mut().chat_widget.set_model(&model);
-                    self.sync_active_thread_model_setting(app_server, model, /*effort*/ None)
-                        .await;
-                    self.sync_active_thread_service_tier_to_cached_session()
-                        .await;
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
+            AppEvent::PersistRealtimeVoiceSelection { voice } => {
+                self.persist_realtime_voice(app_server, voice);
             }
-            AppEvent::ApplyModelSelection { model, effort } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if app_server.thread_params_mode().settings_owner()
-                    == ThreadSettingsOwner::Server
-                {
-                    self.select_session_model(
-                        app_server,
-                        model,
-                        effort,
-                        /*service_tier*/ None,
-                        ModelSelectionScope::CloudDefault,
-                    )
-                    .await;
-                } else {
-                    self.apply_default_model_selection(app_server, model, effort)
-                        .await;
+            AppEvent::RealtimeVoiceSaved { origin, result } => {
+                self.voice_settings_pending = false;
+                if origin == self.active_thread_id() {
+                    match result {
+                        Ok(name) => self.thread_ledger.current_mut().chat_widget.add_info_message(
+                            format!("Voice set to {name}."),
+                            /*hint*/ None,
+                        ),
+                        Err(error) => {
+                            tracing::warn!(%error, "failed to save voice");
+                            self.thread_ledger.current_mut().chat_widget.add_error_message("Failed to save voice".to_owned());
+                        }
+                    }
                 }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
             }
             AppEvent::VoiceControl { thread_id, control } => {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
@@ -3950,400 +5647,6 @@ match app_server.logout_account().await {
                 Ok(AppRunControl::Continue)
                 })));
             }
-            AppEvent::ModelsLoaded { request_id, result }
-            | AppEvent::ApiKeyCompatModelsLoaded { request_id, result } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                let result = result;
-                self.thread_ledger.current_mut().chat_widget.on_models_loaded(request_id, result);
-                if !self.thread_ledger.current_mut().chat_widget.daybreak_refresh_pending
-                    && let Some((fork_id, prompt)) = self.thread_ledger.current_mut().chat_widget.pending_safety_rewrite.take()
-                    && self.active_thread_id() == Some(fork_id)
-                {
-                    super::safety_recourse::submit_rewrite(self, app_server, fork_id, prompt).await;
-                }
-                let catalog = self.thread_ledger.current_mut().chat_widget.model_catalog();
-                if !Arc::ptr_eq(&self.model_catalog, &catalog) {
-                    self.model_catalog = catalog;
-                    self.sync_active_thread_service_tier_to_cached_session().await;
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::ApplyAdvancedReasoning { model, effort } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.request_follow_transcript();
-                if app_server.thread_params_mode().settings_owner()
-                    == ThreadSettingsOwner::Server
-                {
-                    self.select_session_model(
-                        app_server,
-                        model,
-                        Some(effort),
-                        /*service_tier*/ None,
-                        ModelSelectionScope::CloudDefault,
-                    )
-                    .await;
-                    if let Some(model) = sparkle_model.as_ref() {
-                        self.thread_ledger.current_mut().chat_widget
-                            .on_sparkle_model_selected_from_picker(model);
-                    }
-                    return Ok(AppRunControl::Continue);
-                }
-                if self
-                    .active_thread_model_setting_update_params(model.clone())
-                    .is_some_and(|params| params.permissions.is_some())
-                    && self.reject_pending_permission_change()
-                {
-                    return Ok(AppRunControl::Continue);
-                }
-                let model_changed = self.thread_ledger.current_mut().chat_widget.current_model() != model
-                    || self.thread_ledger.current_mut().chat_widget.current_collaboration_mode().model() != model;
-                let default_effort =
-                    self.on_apply_advanced_reasoning(model.as_str(), effort.clone());
-                if model_changed {
-                    self.sync_active_thread_model_setting(
-                        app_server,
-                        model.clone(),
-                        Some(effort.clone()),
-                    )
-                    .await;
-                } else if let Some(mut params) =
-                    self.active_thread_reasoning_setting_update_params(Some(effort.clone()))
-                {
-                    params.collaboration_mode =
-                        Some(self.thread_ledger.current_mut().chat_widget.effective_collaboration_mode());
-                    self.send_thread_settings_update(app_server, params).await;
-                }
-                self.sync_active_thread_service_tier_to_cached_session()
-                    .await;
-
-                if let Some(default_effort) = default_effort.as_ref()
-                    && let Err(err) = self.persist_model_defaults(
-                        app_server.request_handle(),
-                        crate::config_update::build_model_selection_edits(
-                            model.as_str(),
-                            Some(default_effort),
-                        ),
-                        "default model and reasoning effort",
-                    )
-                    .await
-                {
-                    let error = format_config_error(&err);
-                    tracing::error!(error = %error, "failed to persist conversation model");
-                    self.thread_ledger.current_mut().chat_widget
-                        .add_error_message(format!("Failed to save default model: {error}"));
-                } else {
-                    self.thread_ledger.current_mut().chat_widget.add_info_message(
-                        format!("Model changed to {model} {effort} for this conversation"),
-                        /*hint*/ None,
-                    );
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::OpenPlanReasoningScopePrompt { model, effort } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud {
-                    self.select_session_model(
-                        app_server,
-                        model,
-                        effort,
-                        /*service_tier*/ None,
-                        ModelSelectionScope::CloudDefault,
-                    )
-                    .await;
-                } else {
-                    self.thread_ledger.current_mut().chat_widget
-                        .open_plan_reasoning_scope_prompt(model, effort);
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::ApplyPermissionShortcut { thread_id, selection } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.apply_permission_shortcut(app_server, thread_id, selection).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::OpenFeedback => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                let share = self.feedback_share_target(app_server).await;
-                self.thread_ledger.current_mut().chat_widget.open_feedback(app_server.thread_params_mode(), share);
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::FeedbackSubmitted {
-                origin_thread_id,
-                category,
-                include_logs,
-                result,
-            } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.handle_feedback_submitted(origin_thread_id, category, include_logs, result)
-                    .await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::LaunchExternalEditor => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if self.thread_ledger.current_mut().chat_widget.external_editor_state() == ExternalEditorState::Active {
-                    self.launch_external_editor(tui).await;
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::RefreshWindowsSandbox { thread_id } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                #[cfg(any(target_os = "windows", test))]
-                self.refresh_windows_sandbox_for_thread(app_server, thread_id).await;
-                #[cfg(not(any(target_os = "windows", test)))]
-                let _ = thread_id;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::BeginWindowsSandboxElevatedSetup {
-                preset,
-                profile_selection,
-            } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                #[cfg(target_os = "windows")]
-                self.begin_windows_sandbox_setup(
-                    app_server,
-                    preset,
-                    profile_selection,
-                    WindowsSandboxEnableMode::Elevated,
-                )
-                .await;
-                #[cfg(not(target_os = "windows"))]
-                let _ = (preset, profile_selection);
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::BeginWindowsSandboxLegacySetup {
-                preset,
-                profile_selection,
-            } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                #[cfg(target_os = "windows")]
-                self.begin_windows_sandbox_setup(
-                    app_server,
-                    preset,
-                    profile_selection,
-                    WindowsSandboxEnableMode::Legacy,
-                )
-                .await;
-                #[cfg(not(target_os = "windows"))]
-                let _ = (preset, profile_selection);
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::EnableWindowsSandboxForAgentMode {
-                preset,
-                mode,
-                profile_selection,
-            } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                #[cfg(any(target_os = "windows", test))]
-                {
-                    self.windows_sandbox.pending_setup = None;
-                }
-                #[cfg(target_os = "windows")]
-                {
-                    self.thread_ledger.current_mut().chat_widget.clear_windows_sandbox_setup_status();
-                    if let Some(started_at) = self.windows_sandbox.setup_started_at.take()
-                        && mode == WindowsSandboxEnableMode::Elevated
-                    {
-                        self.session_telemetry.record_duration(
-                            "codex.windows_sandbox.elevated_setup_duration_ms",
-                            started_at.elapsed(),
-                            &[("result", "success")],
-                        );
-                    }
-                    let selected_mode = match mode {
-                        WindowsSandboxEnableMode::Elevated => WindowsSandboxSetupMode::Elevated,
-                        WindowsSandboxEnableMode::Legacy => WindowsSandboxSetupMode::Unelevated,
-                    };
-                    let elevated_enabled = selected_mode == WindowsSandboxSetupMode::Elevated;
-                    if self
-                        .verify_windows_sandbox_mode_after_setup(app_server, selected_mode)
-                        .await
-                    {
-                            self.thread_ledger.current_mut().chat_widget.windows_sandbox_elevated_setup_complete =
-                                elevated_enabled;
-                            if let Some(selection) = profile_selection {
-                                let inline = self.thread_ledger.current_mut().chat_widget.complete_inline_permission_profile_selection();
-                                self.select_permission_profile(app_server, selection).await;
-                                if inline {
-                                    self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::SettingsSelectionClosed);
-                                }
-                            } else {
-                                self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::CodexOp(
-                                    AppCommand::override_turn_context(
-                                        /*cwd*/ None,
-                                        Some(AskForApproval::from(preset.approval)),
-                                        Some(self.config.approvals_reviewer),
-                                        Some(preset.permission_profile.clone()),
-                                        Some(preset.active_permission_profile.clone()),
-                                        /*model*/ None,
-                                        /*effort*/ None,
-                                        /*summary*/ None,
-                                        /*service_tier*/ None,
-                                        /*collaboration_mode*/ None,
-                                    ),
-                                ));
-                                self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::UpdateAskForApprovalPolicy(
-                                    AskForApproval::from(preset.approval),
-                                ));
-                                self.thread_ledger.current_mut().chat_widget.event_sender()
-                                    .send(AppEvent::UpdateActivePermissionProfile(
-                                        preset.active_permission_profile.clone(),
-                                    ));
-                            }
-                                self.thread_ledger.current_mut().chat_widget.add_plain_history_lines(vec![
-                                    Line::from(vec!["• ".dim(), "Sandbox ready".into()]),
-                                    Line::from(vec![
-                                        "  ".into(),
-                                        "Codex can now safely edit files and execute commands in your computer"
-                                            .dark_gray(),
-                                    ]),
-                                ]);
-                    } else if self
-                        .thread_ledger.current_mut().chat_widget
-                        .recover_inline_permission_profile_selection()
-                    {
-                        self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::SettingsSelectionClosed);
-                    } else {
-                        self.thread_ledger.current_mut().chat_widget
-                            .retain_input_after_failed_permission_selection();
-                    }
-                }
-                #[cfg(not(target_os = "windows"))]
-                {
-                    let _ = (preset, mode, profile_selection);
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::PersistModelSelection { model, effort } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.persist_default_model_selection(app_server.request_handle(), model, effort)
-                    .await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::PersistDaybreakSelection { thread_id, enabled } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                Box::pin(self.persist_daybreak_selection(app_server, thread_id, enabled)).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::SwitchToDaybreakModel { thread_id, model } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                Box::pin(self.switch_to_daybreak_model(app_server, thread_id, model)).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::SelectSessionModel { model, effort, service_tier } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.request_follow_transcript();
-                self.select_session_model(
-                    app_server,
-                    model,
-                    effort,
-                    service_tier,
-                    ModelSelectionScope::Session,
-                )
-                .await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::SaveQuickDial { slot, dial } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.request_follow_transcript();
-                self.save_quick_dial(slot, dial).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
             AppEvent::OpenRealtimeSettings => {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
@@ -4379,1160 +5682,9 @@ match app_server.logout_account().await {
                 Ok(AppRunControl::Continue)
                 })));
             }
-            AppEvent::PersistServiceTierSelection { service_tier } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.refresh_status_line();
-                self.config.service_tier = service_tier.clone();
-                self.sync_active_thread_service_tier_to_cached_session()
-                    .await;
-                let edits = crate::config_update::build_service_tier_selection_edits(
-                    service_tier.as_deref(),
-                );
-                match self.persist_model_defaults(app_server.request_handle(), edits, "default service tier")
-                    .await
-                {
-                    Ok(_) => {
-                        let message = if let Some(service_tier) = service_tier {
-                            format!("Service tier set to {service_tier}")
-                        } else {
-                            "Service tier cleared".to_string()
-                        };
-                        self.thread_ledger.current_mut().chat_widget.add_info_message(message, /*hint*/ None);
-                    }
-                    Err(err) => {
-                        tracing::error!(error = %err, "failed to persist service tier selection");
-                        let error = format_config_error(&err);
-                        self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
-                            "Failed to save default service tier: {error}\n\
-                             You can continue this task. To save the default, resolve the error above, then switch to a different tier and back to the desired tier."
-                        ));
-                    }
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::UpdateAskForApprovalPolicy(policy) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if self.reject_pending_permission_change() {
-                    return Ok(AppRunControl::Continue);
-                }
-                let mut config = self.config.clone();
-                if !self.try_set_approval_policy_on_config(
-                    &mut config,
-                    policy,
-                    "Failed to set approval policy",
-                    "failed to set approval policy on app config",
-                ) {
-                    return Ok(AppRunControl::Continue);
-                }
-                self.config = config;
-                let approval_policy =
-                    AskForApproval::from(self.config.permissions.approval_policy.value());
-                self.runtime_approval_policy_override =
-                    Some(RuntimeApprovalPolicyOverride::Explicit(approval_policy));
-                self.thread_ledger.current_mut().chat_widget.set_approval_policy(approval_policy);
-                self.sync_active_thread_permission_settings_to_cached_session()
-                    .await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::UpdateActivePermissionProfile(active_permission_profile) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if self.reject_pending_permission_change() {
-                    return Ok(AppRunControl::Continue);
-                }
-                let mut config = self.config.clone();
-                let Some(permission_profile) = self
-                    .try_set_builtin_active_permission_profile_on_config(
-                        &mut config,
-                        active_permission_profile.clone(),
-                        "Failed to set permission profile",
-                        "failed to set active permission profile on app config",
-                    )
-                else {
-                    return Ok(AppRunControl::Continue);
-                };
-                let permission_profile_for_chat = permission_profile.clone();
-
-                self.config = config;
-                if let Err(err) = self
-                    .thread_ledger.current_mut().chat_widget
-                    .set_permission_profile_from_session_snapshot(
-                        PermissionProfileSnapshot::active(
-                            permission_profile_for_chat,
-                            active_permission_profile.clone(),
-                        ),
-                    )
-                {
-                    tracing::warn!(%err, "failed to set permission profile on chat config");
-                    self.thread_ledger.current_mut().chat_widget
-                        .add_error_message(format!("Failed to set permission profile: {err}"));
-                    return Ok(AppRunControl::Continue);
-                }
-                self.remember_selected_profile(&active_permission_profile);
-                self.sync_active_thread_permission_settings_to_cached_session()
-                    .await;
-                self.thread_ledger.current_mut().chat_widget.submit_initial_user_message_if_pending();
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::SelectPermissionProfile(selection) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                let inline_selection = self
-                    .thread_ledger.current_mut().chat_widget
-                    .complete_inline_permission_profile_selection();
-                self.select_permission_profile(app_server, selection).await;
-                if inline_selection {
-                    self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::SettingsSelectionClosed);
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::UpdateApprovalsReviewer(policy) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if self.reject_pending_permission_change() {
-                    return Ok(AppRunControl::Continue);
-                }
-                self.runtime_approvals_reviewer_override = Some(policy);
-                self.config.approvals_reviewer = policy;
-                self.thread_ledger.current_mut().chat_widget.set_approvals_reviewer(policy);
-                self.sync_active_thread_permission_settings_to_cached_session()
-                    .await;
-                if let Err(err) = crate::config_update::write_config_batch(
-                    app_server.request_handle(),
-                    vec![crate::config_update::replace_config_value(
-                        "approvals_reviewer",
-                        serde_json::json!(policy.to_string()),
-                    )],
-                )
-                .await
-                {
-                    tracing::error!(
-                        error = %err,
-                        "failed to persist approvals reviewer update"
-                    );
-                    self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
-                        "Failed to save approvals reviewer: {}",
-                        format_config_error(&err)
-                    ));
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::EnableFeatureForNewThreads(feature) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.enable_feature_for_new_threads(tui, app_server, feature)
-                    .await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::UpdateFeatureFlags { updates } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.update_feature_flags(app_server, updates).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::UpdateMemorySettings {
-                use_memories,
-                generate_memories,
-            } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.update_memory_settings_with_app_server(
-                    app_server,
-                    use_memories,
-                    generate_memories,
-                )
-                .await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::ResetMemories => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.reset_memories_with_app_server(app_server).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::UpdatePlanModeReasoningEffort(effort) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.on_update_plan_mode_reasoning_effort(effort);
-                self.sync_active_thread_plan_mode_reasoning_setting(app_server)
-                    .await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::PersistRateLimitSwitchPromptHidden => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.local_settings.notices.hide_rate_limit_model_nudge = Some(true);
-                if let Err(err) = ConfigEditsBuilder::for_config_path(self.local_settings.user_config_path.as_path())
-                    .set_hide_rate_limit_model_nudge(/*acknowledged*/ true)
-                    .apply()
-                    .await
-                {
-                    tracing::error!(
-                        error = %err,
-                        "failed to persist rate limit switch prompt preference"
-                    );
-                    self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
-                        "Failed to save rate limit reminder preference: {err}"
-                    ));
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::PersistPlanModeReasoningEffort(effort) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.request_follow_transcript();
-                let key_path = "plan_mode_reasoning_effort";
-                let edit = if let Some(effort) = &effort {
-                    crate::config_update::replace_config_value(
-                        key_path,
-                        serde_json::json!(effort.to_string()),
-                    )
-                } else {
-                    crate::config_update::clear_config_value(key_path)
-                };
-                match self.persist_model_defaults(
-                    app_server.request_handle(),
-                    vec![edit],
-                    "Plan mode reasoning effort",
-                ).await {
-                    Ok(DefaultSave::Saved) => self.config.plan_mode_reasoning_effort = effort,
-                    Ok(DefaultSave::SessionOnly) => self.thread_ledger.current_mut().chat_widget.add_info_message(
-                        "Plan mode reasoning changed for this session only".to_string(),
-                        /*hint*/ None,
-                    ),
-                    Err(err) => {
-                        tracing::error!(error = %err, "failed to persist plan mode reasoning effort");
-                        self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
-                            "Failed to save Plan mode reasoning effort: {err}"
-                        ));
-                    }
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::PersistModelMigrationPromptAcknowledged {
-                from_model,
-                to_model,
-            } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if let Err(err) = ConfigEditsBuilder::for_config_path(self.local_settings.user_config_path.as_path())
-                    .record_model_migration_seen(from_model.as_str(), to_model.as_str())
-                    .apply()
-                    .await
-                {
-                    tracing::error!(
-                        error = %err,
-                        "failed to persist model migration prompt acknowledgement"
-                    );
-                    self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
-                        "Failed to save model migration prompt preference: {err}"
-                    ));
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::NewAgentsOverviewSession { cwd, .. } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                return Box::pin(self.new_agents_overview_session(tui, app_server, cwd)).await;
-            
-                })));
-            }
-            AppEvent::OpenThreadLink { thread_id } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                return Box::pin(thread_links::open_thread_link(self, tui, app_server, thread_id)).await;
-            
-                })));
-            }
-            AppEvent::SelectAgentsOverviewThread { thread_id } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                let selection = self.docked_selection(thread_id);
-                let result = crate::boxed_future!(self.select_agents_overview_thread(tui, app_server, thread_id)).await;
-                match result? {
-                    AppRunControl::Continue
-                        if self.thread_ledger.current_mut().task_root.is_none()
-                            && self.overview_selected_index().is_none() => {
-                        self.open_agents_overview(app_server);
-                    }
-                    AppRunControl::Continue => {
-                        self.finish_docked_selection(tui, app_server, selection).await;
-                    }
-                    AppRunControl::Exit(reason) => return Ok(AppRunControl::Exit(reason)),
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::BackfillResumedSubagents { thread_id, backend_id } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if self.thread_ledger.current_mut().task_root == Some(backend_id.thread(thread_id)) && app_server.backend_id() == backend_id {
-                    // Earlier replay events have populated the destination's transcript.
-                    self.refresh_owned_transcript(tui)?;
-                    if !crate::boxed_future!(self.backfill_loaded_subagent_threads(app_server)).await.completed {
-                        crate::boxed_future!(self.backfill_loaded_subagent_threads(app_server)).await;
-                    }
-                    // The scan may outlast the press-only guard window.
-                    if self.startup_protected_input_boundary && self.thread_ledger.current_mut().chat_widget.has_active_modal() {
-                        self.discard_startup_modal_input(tui)?;
-                    }
-                    if !self.thread_ledger.current_mut().chat_widget.is_read_only_view() {
-                        // Backfill makes parked child requests eligible for replay.
-                        // The event loop paints and protects any newly opened modal.
-                        crate::boxed_future!(self.replay_agents_overview_requests(app_server, thread_id)).await;
-                    }
-                    tui.frame_requester().schedule_frame();
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::ForkAgentsOverviewThread { thread_id } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if self.reconnect.offline {
-                    return Ok(AppRunControl::Continue);
-                }
-                if !self.thread_ledger.side_threads.is_empty()
-                    && self.current_displayed_thread_id() != Some(thread_id)
-                {
-                    self.add_agents_overview_error(
-                        "Close the side conversation before forking another task.".into(),
-                    );
-                    return Ok(AppRunControl::Continue);
-                }
-                // Attachment replay must not submit queued input on the source task.
-                self.thread_ledger.current_mut().chat_widget.fork_in_progress = true;
-                let control = crate::boxed_future!(self.select_agents_overview_thread(tui, app_server, thread_id)).await;
-                if matches!(&control, Ok(AppRunControl::Continue))
-                    && self.current_displayed_thread_id() == Some(thread_id)
-                {
-                    if let Some(input) = self.thread_ledger.current_mut().chat_widget.capture_thread_input_state() {
-                        self.thread_ledger.input_states.insert(self.thread_view_key(thread_id), input);
-                    }
-                    self.app_event_tx.send(AppEvent::ForkAgentsOverviewThreadReady { thread_id });
-                } else {
-                    self.thread_ledger.current_mut().chat_widget.fork_in_progress = false;
-                }
-                control
-                })));
-            }
-            AppEvent::NewAgentsOverviewWorktree { cwd, .. } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                Box::pin(self.new_agents_overview_worktree(tui, app_server, cwd)).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::AgentsOverviewWorktreeCreated(result) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.dispatcher.managed_worktree_creation = false;
-                self.agents_overview.view_state.lock().unwrap_or_else(std::sync::PoisonError::into_inner).creating_worktree = false;
-                match result {
-                    Ok(mut pending) => {
-                        let Some(checkout) = pending.checkout.take() else {
-                            return Ok(AppRunControl::Continue);
-                        };
-                        let manager = pending.manager.clone();
-                        let cwd = AbsolutePathBuf::try_from(checkout.cwd.clone())?;
-                        return Box::pin(self.start_agents_overview_session(tui, app_server, Some(cwd.into()), Some((manager, checkout)), /*startup_draft*/ None)).await;
-                    }
-                    Err(error) => self.add_agents_overview_error(error),
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::ThreadNameSaved { key, saved } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.finish_thread_rename(app_server, key, saved).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::SuggestThreadName {
-                thread_id,
-                request_id,
-            } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.suggest_thread_name(app_server, thread_id, request_id)
-                    .await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::RunAgentsOverviewAction { thread_id, action } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.run_agents_overview_action_with_login(tui, app_server, thread_id, action, async |_| false).await?;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::StopAgentsOverviewThread { thread_id } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.stop_agents_overview_thread(app_server, thread_id)
-                    .await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::OpenAgentPicker => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.open_agent_picker(app_server).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::ReplayAgentApprovals(root) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if app_server.backend_id() == root.backend_id && self.thread_ledger.current_mut().task_root == Some(root) {
-                    self.replay_agents_overview_requests(app_server, root.thread_id).await;
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::AgentPickerThreadsLoaded {
-                root,
-                request_id,
-                result,
-            } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if self.thread_ledger.current_mut().task_root == Some(root)
-                    && app_server.backend_id() == root.backend_id
-                    && let Some(link) = self.apply_agent_picker_thread_refresh(
-                        app_server,
-                        root.thread_id,
-                        request_id,
-                        result,
-                    )
-                    && self.sidebar_agent_link_root(tui, link.source) == Some(root.thread_id)
-                {
-                    Box::pin(self.follow_sidebar_link(tui, app_server, sidebar_visibility::Link::Agent(link.agent))).await?;
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::SelectAgentThread(thread_id) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.select_agent_thread(tui, app_server, thread_id)
-                    .await?;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::StartSide {
-                parent_thread_id,
-                user_message,
-                mode,
-            } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                return crate::boxed_future!(self.handle_start_side(tui, app_server, parent_thread_id, user_message, mode)).await;
-            
-                })));
-            }
-            AppEvent::SideCreated {
-                backend_id: _,
-                parent,
-                request,
-                result,
-            } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                Box::pin(self.finish_side_creation(tui, app_server, parent, request, result)).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::SideChatRemovalFinished { backend_id, target, request, action, result } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if backend_id == app_server.backend_id()
-                    && let Some(side) = self.thread_ledger.side_threads.get_mut(&target)
-                    && side.close_request == Some(request)
-                {
-                    side.close_request = None;
-                    match (action, result) {
-                        (sidebar_close::Action::Archive, Ok(())) => {
-                            self.invalidate_saved_chat_discovery(
-                                app_server, target, /*removed*/ true, /*displayed*/ true,
-                            );
-                            sidebar_close::forget_archived(self, tui, app_server, target).await?;
-                        }
-                        (sidebar_close::Action::CloseTab, Ok(())) => {
-                            self.threads.abandoned_side_threads.insert(target);
-                            self.discard_thread_local_state(target).await;
-                        }
-                        (_, Err(message)) => {
-                            if action == sidebar_close::Action::Archive {
-                                // The server may have stopped the writer before the file move failed.
-                                if let Some(channel) = self.thread_ledger.channels.get_mut(&target) {
-                                    channel.mark_replay_only();
-                                }
-                                self.mark_agent_picker_thread_closed(target);
-                            }
-                            self.add_agents_overview_error(message);
-                        }
-                    }
-                    tui.frame_requester().schedule_frame();
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::SideChatArchived { backend_id, target } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if backend_id == app_server.backend_id() {
-                    sidebar_close::forget_archived(self, tui, app_server, target).await?;
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::SavedChatPrepared { target, request, result } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                Box::pin(self.finish_saved_chat(tui, app_server, target, request, *result)).await?;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::StartQueuedSavedChat => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if let Some(target) = self.waiting_saved_chat()
-                    && target.backend_id == app_server.backend_id()
-                {
-                    let wanted = self.wants_saved_chat(target);
-                    self.sidebar_mut().opening = None;
-                    if wanted {
-                        Box::pin(self.open_saved_chat(tui, app_server, target)).await?;
-                    }
-                    tui.frame_requester().schedule_frame();
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::OpenSidebarAgent { backend, source, agent } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if backend == app_server.backend_id()
-                    && let Some(root) = self.sidebar_agent_link_root(tui, source)
-                {
-                    if self.is_confirmed_sidebar_agent(root, agent) {
-                        Box::pin(self.follow_sidebar_link(tui, app_server, sidebar_visibility::Link::Agent(agent))).await?;
-                    } else if self.agents().picker_refresh.as_ref().is_some_and(|refresh| refresh.root == root) {
-                        // Resume can paint a link before its owning thread list returns.
-                        self.sidebar_mut().agents.pending_link = Some(sidebar_subagents::PendingLink { backend, source, agent });
-                    }
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::SidebarDocumentResolved { backend_id, parent, source, focused_thread, request, original_path, path, target, } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                let requested = self.threads.sidebars.get_mut(&Some(parent))
-                    .and_then(|pane| pane.focus_document_request.take_if(|id| *id == request))
-                    .is_some();
-                if requested {
-                    tui.frame_requester().schedule_frame();
-                }
-                if backend_id == app_server.backend_id()
-                    && self.sidebar_parent() == Some(parent)
-                    && self.threads.sidebars.contains_key(&Some(parent))
-                {
-                    // Late opens can add their tabs without taking back the user's focus.
-                    let focus = requested
-                        && self.document_request_is_current(tui, app_server, focused_thread, source);
-                    match path {
-                        Ok(path) => Box::pin(self.open_resolved_document(tui, app_server, source, original_path, path, target, focus)).await?,
-                        Err(error) if focus => {
-                            if let Some(view) = self.view_for_thread_mut(source) {
-                                view.chat_widget.add_error_message(format!("Could not open {original_path}: {error}"));
-                            }
-                        }
-                        Err(_) => {}
-                    }
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::SavedSideChatsLoaded { backend_id, parent, request, result } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                use crate::app_event::SavedSideChatData;
-                use crate::sidebar_chooser::Discovery;
-                let displayed = self.selected_backend_id() == backend_id
-                    && self.current_displayed_thread_id() == Some(parent);
-                let can_cycle = displayed && self.can_cycle_scrollback_chats();
-                if let Some(pane) = self.threads.sidebars.get_mut(&Some(parent))
-                    && let Discovery::Loading { request: pending, backend_id: owner, cycle, .. } = &mut pane.discovery
-                    && *pending == request && *owner == backend_id
-                {
-                    let cycle = std::mem::take(cycle) && can_cycle;
-                    match result {
-                        _ if backend_id != app_server.backend_id() => pane.set_discovery(Discovery::Idle),
-                        Err(error) => {
-                            if cycle {
-                                self.thread_ledger.current_mut().chat_widget.add_error_message(format!("Failed to load saved side chats: {error}"));
-                            }
-                            pane.set_discovery(Discovery::Failed(error));
-                        }
-                        Ok(SavedSideChatData::LatestPrompts(prompts)) => {
-                            pane.latest_prompts = prompts;
-                            pane.set_discovery(Discovery::Idle);
-                        }
-                        Ok(SavedSideChatData::Choices(mut chats)) => {
-                            chats.retain(|chat| self.backend_registry.observe(backend_id, chat.id));
-                            pane.update_saved_chats(chats);
-                            self.refresh_visible_side_chat_prompts(tui, app_server, parent, request);
-                            if self.sidebar_parent() == Some(parent) && self.scrollback_side_chats_enabled() {
-                                self.sync_side_thread_ui();
-                            }
-                            if cycle {
-                                Box::pin(self.advance_conversation(tui, app_server)).await;
-                            }
-                        }
-                    }
-                    tui.frame_requester().schedule_frame();
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::SetSkillEnabled { path, enabled } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                match crate::config_update::write_skill_enabled(
-                    app_server.request_handle(),
-                    path.clone(),
-                    enabled,
-                )
-                .await
-                {
-                    Ok(()) => {
-                        self.thread_ledger.current_mut().chat_widget.update_skill_enabled(path, enabled);
-                    }
-                    Err(err) => {
-                        let path_display = path.inferred_native_path_string();
-                        self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
-                            "Failed to update skill config for {path_display}: {err}"
-                        ));
-                    }
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::SetAppEnabled { id, enabled } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                let edits = if enabled {
-                    vec![
-                        crate::config_update::clear_config_value(
-                            crate::config_update::app_scoped_key_path(&id, "enabled"),
-                        ),
-                        crate::config_update::clear_config_value(
-                            crate::config_update::app_scoped_key_path(&id, "disabled_reason"),
-                        ),
-                    ]
-                } else {
-                    vec![
-                        crate::config_update::replace_config_value(
-                            crate::config_update::app_scoped_key_path(&id, "enabled"),
-                            serde_json::json!(false),
-                        ),
-                        crate::config_update::replace_config_value(
-                            crate::config_update::app_scoped_key_path(&id, "disabled_reason"),
-                            serde_json::json!("user"),
-                        ),
-                    ]
-                };
-                match crate::config_update::write_config_batch(app_server.request_handle(), edits)
-                    .await
-                {
-                    Ok(_) => {
-                        self.thread_ledger.current_mut().chat_widget.update_connector_enabled(&id, enabled);
-                    }
-                    Err(err) => {
-                        self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
-                            "Failed to update app config for {id}: {err}"
-                        ));
-                    }
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::ResolvePermissionProfile { profile_id } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if self.reject_pending_permission_change() {
-                    self.thread_ledger.current_mut().chat_widget
-                        .retain_input_after_failed_permission_selection();
-                    self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::SettingsSelectionClosed);
-                    return Ok(AppRunControl::Continue);
-                }
-                #[cfg(any(target_os = "windows", test))]
-                if self.thread_ledger.current_mut().chat_widget.windows_sandbox_local_server
-                    && self.windows_sandbox_host() != WindowsSandboxHost::Remote
-                    && self.thread_ledger.current_mut().chat_widget.windows_sandbox_config.requirements.is_none()
-                    && !self.refresh_windows_sandbox_config(app_server).await
-                {
-                    self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::SettingsSelectionClosed);
-                    return Ok(AppRunControl::Continue);
-                }
-                self.thread_ledger.current_mut().chat_widget
-                    .select_permission_profile(&profile_id);
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::OpenPermissionsPopup | AppEvent::OpenApprovalsPopup => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.thread_ledger.current_mut().chat_widget.permission_popup_pending = false;
-                if self.reject_pending_permission_change() {
-                    self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::SettingsSelectionClosed);
-                    return Ok(AppRunControl::Continue);
-                }
-                #[cfg(any(target_os = "windows", test))]
-                if self.thread_ledger.current_mut().chat_widget.windows_sandbox_local_server
-                    && self.windows_sandbox_host() != WindowsSandboxHost::Remote
-                    && self.thread_ledger.current_mut().chat_widget.windows_sandbox_config.requirements.is_none()
-                    && !self.refresh_windows_sandbox_config(app_server).await
-                {
-                    self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::SettingsSelectionClosed);
-                    return Ok(AppRunControl::Continue);
-                }
-                if app_server.uses_remote_workspace() {
-                    self.thread_ledger.current_mut().chat_widget.request_permission_profiles();
-                } else {
-                    self.thread_ledger.current_mut().chat_widget.open_approvals_popup();
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::OpenReviewBranchPicker(cwd) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.thread_ledger.current_mut().chat_widget.show_review_branch_picker(&cwd).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::OpenReviewCommitPicker(cwd) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.thread_ledger.current_mut().chat_widget.show_review_commit_picker(&cwd).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::FullscreenTranscriptSelected { enabled } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.save_fullscreen_transcript(enabled).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::StatusLineSetup {
-                items,
-                use_theme_colors,
-            } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                let ids = items.iter().map(ToString::to_string).collect::<Vec<_>>();
-                let items_edit = crate::legacy_core::config::edit::status_line_items_edit(&ids);
-                let colors_edit =
-                    crate::legacy_core::config::edit::status_line_use_colors_edit(use_theme_colors);
-                let apply_result = ConfigEditsBuilder::for_config_path(self.local_settings.user_config_path.as_path())
-                    .with_edits([items_edit, colors_edit])
-                    .apply()
-                    .await;
-                match apply_result {
-                    Ok(()) => {
-                        self.local_settings.tui.status_line = Some(ids.clone());
-                        self.local_settings.tui.status_line_use_colors = use_theme_colors;
-                        self.thread_ledger.current_mut().chat_widget.setup_status_line(items, use_theme_colors);
-                        self.thread_ledger.current_mut().chat_widget.refresh_config_panel(/*notice*/ None);
-                    }
-                    Err(err) => {
-                        let error = format_config_error(&err);
-                        tracing::error!(error = %error, "failed to persist status line settings; keeping previous selection");
-                        self.request_follow_transcript();
-                        let message = format!("Failed to save status line settings: {error}");
-                        self.thread_ledger.current_mut().chat_widget.report_config_save_error(message);
-                    }
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::TerminalTitleSetup { items } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                let ids = items.iter().map(ToString::to_string).collect::<Vec<_>>();
-                let edit = crate::legacy_core::config::edit::terminal_title_items_edit(&ids);
-                let apply_result = ConfigEditsBuilder::for_config_path(self.local_settings.user_config_path.as_path())
-                    .with_edits([edit])
-                    .apply()
-                    .await;
-                match apply_result {
-                    Ok(()) => {
-                        self.local_settings.tui.terminal_title = Some(ids.clone());
-                        self.thread_ledger.current_mut().chat_widget.setup_terminal_title(items);
-                        self.thread_ledger.current_mut().chat_widget.refresh_config_panel(/*notice*/ None);
-                    }
-                    Err(err) => {
-                        tracing::error!(error = %err, "failed to persist terminal title items; keeping previous selection");
-                        self.request_follow_transcript();
-                        self.thread_ledger.current_mut().chat_widget.revert_terminal_title_setup_preview();
-                        let message = format!("Failed to save terminal title items: {err}");
-                        self.thread_ledger.current_mut().chat_widget.report_config_save_error(message);
-                    }
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::SaveConfigPreference(preference) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.save_config_preference(tui, preference).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::SaveReasoningSummary { backend, summary } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if backend == app_server.backend_id() {
-                    self.update_reasoning_summary(app_server, Some(summary)).await;
-                }
-                tui.frame_requester().schedule_frame();
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::RefreshConfigReasoningSummary => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.update_reasoning_summary(app_server, /*requested*/ None).await;
-                tui.frame_requester().schedule_frame();
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::PersistAgentsOverviewGrouping(grouping) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.persist_agents_overview_grouping(grouping).await;
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::SyntaxThemeSelected { name } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                let edit = crate::legacy_core::config::edit::syntax_theme_edit(&name);
-                let apply_result = ConfigEditsBuilder::for_config_path(self.local_settings.user_config_path.as_path())
-                    .with_edits([edit])
-                    .apply()
-                    .await;
-                match apply_result {
-                    Ok(()) => {
-                        // Ensure the selected theme is active in the current
-                        // session.  The preview callback covers arrow-key
-                        // navigation, but if the user presses Enter without
-                        // navigating, the runtime theme must still be applied.
-                        if let Some(theme) = crate::render::highlight::resolve_theme_by_name(
-                            &name,
-                            Some(&self.local_settings.codex_home),
-                        ) {
-                            crate::render::highlight::set_syntax_theme(theme);
-                        }
-                        self.sync_tui_theme_selection(name);
-                        self.thread_ledger.current_mut().chat_widget.refresh_config_panel(/*notice*/ None);
-                        self.refresh_status_line();
-                        tui.frame_requester().schedule_frame();
-                    }
-                    Err(err) => {
-                        self.restore_runtime_theme_from_config();
-                        self.refresh_status_line();
-                        tracing::error!(error = %err, "failed to persist theme selection");
-                        self.request_follow_transcript();
-                        let message = format!("Failed to save theme: {err}");
-                        self.thread_ledger.current_mut().chat_widget.report_config_save_error(message);
-                    }
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::KeymapCaptured {
-                context,
-                action,
-                key,
-                intent,
-            } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.apply_keymap_capture(app_server, context, action, key, intent)
-                    .await;
-                self.merge_startup_warnings(tui, &history_cell::StartupWarningsCell::default());
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::KeymapCleared { context, action } => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                self.apply_keymap_clear(context, action).await;
-                self.merge_startup_warnings(tui, &history_cell::StartupWarningsCell::default());
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
-            AppEvent::YearRecap(action) => {
-                return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
-
-                if !crate::uses_remote_workspace_or_environment(
-                    &self.app_server_target,
-                    &self.environment_manager,
-                ) && self.overlay.is_none()
-                    && !self.has_queued_startup_protected_request()
-                    && !self.thread_ledger.current_mut().chat_widget.has_pending_protected_request()
-                {
-                    // The player owns keyboard input, including voice mute and stop shortcuts.
-                    let voice_active = self.voice_owner_thread_id().is_some();
-                    if matches!(action, crate::chatwidget::year_recap::Action::Watch | crate::chatwidget::year_recap::Action::Replay)
-                        && (voice_active || self.running_side_thread_id().await.is_some())
-                    {
-                        self.thread_ledger.current_mut().chat_widget.retire_year_recap();
-                        let message = if voice_active {
-                            "Stop voice mode before watching your recap from /usage."
-                        } else {
-                            "A side chat is running. Try again from /usage when it finishes."
-                        };
-                        self.thread_ledger.current_mut().chat_widget.add_info_message(
-                            message.into(),
-                            /*hint*/ None,
-                        );
-                    } else {
-                        Box::pin(self.thread_ledger.current_mut().chat_widget.year_recap_action(tui, action, app_server.request_handle())).await;
-                    }
-                } else {
-                    self.thread_ledger.current_mut().chat_widget.retire_year_recap();
-                }
-            
-                if let Some(model) = sparkle_model {
-                    self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
-                }
-                Ok(AppRunControl::Continue)
-                })));
-            }
+            other => unreachable!("EventDispatcher::classify routed unexpected variant to VoiceAndRealtime: {other:?}"),
         }
-        if let Some(model) = sparkle_model {
-            self.thread_ledger.current_mut().chat_widget
-                .on_sparkle_model_selected_from_picker(&model);
-        }
-        Ok(DispatchOutcome::Done(AppRunControl::Continue))
+        Ok(self.finish_dispatch(sparkle_model))
     }
 
     async fn apply_keymap_capture(

@@ -181,7 +181,7 @@ impl Admission {
 
         session
             .turn_coordinator
-            .with_turn_and(&session.state, |active, state| -> Result<String, Skip> {
+            .with_active_turn_and(&session.state, |active, state| -> Result<String, Skip> {
                 let running = active
                     .as_mut()
                     .and_then(ActiveTurn::running_mut)

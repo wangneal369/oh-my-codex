@@ -326,11 +326,11 @@ impl Session {
         };
         if hosted {
             self.turn_coordinator
-                .with_turn_and(&self.state, |active, state| deliver(active, Some(state)))
+                .with_active_turn_and(&self.state, |active, state| deliver(active, Some(state)))
                 .await
         } else {
             self.turn_coordinator
-                .mutate(|active| deliver(active, None))
+                .update_active_turn(|active| deliver(active, None))
                 .await
         }
     }

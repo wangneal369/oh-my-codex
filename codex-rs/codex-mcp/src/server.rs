@@ -15,7 +15,6 @@ use codex_config::McpServerAuth;
 use codex_config::McpServerConfig;
 use codex_config::McpServerOAuthConfig;
 use codex_config::McpServerTransportConfig;
-use crate::CodexAppsToolsCacheKey;
 use codex_config::types::AuthKeyringBackendKind;
 use codex_config::types::OAuthCredentialsStoreMode;
 use codex_exec_server::Environment;
@@ -220,7 +219,6 @@ pub(crate) struct McpServerConnectionIdentity {
     request_auth_provider: Option<McpRequestAuthSession>,
     request_hook: Option<crate::McpRequestHookProvider>,
     runtime_auth_mode: Option<codex_features::RuntimeAuthMode>,
-    codex_apps_cache_identity: Option<(PathBuf, CodexAppsToolsCacheKey)>,
     client_elicitation_capability: ElicitationCapability,
     client_mcp_extensions: ClientMcpExtensions,
     agent_plugin: bool,
@@ -241,7 +239,6 @@ impl McpServerConnectionIdentity {
         runtime_auth_provider: Option<&McpAuthProvider>,
         runtime_auth_mode: Option<codex_features::RuntimeAuthMode>,
         auth: Option<&CodexAuth>,
-        codex_apps_cache_identity: Option<(PathBuf, CodexAppsToolsCacheKey)>,
         client_elicitation_capability: ElicitationCapability,
         client_mcp_extensions: ClientMcpExtensions,
         previous_identity: Option<&Self>,
@@ -359,7 +356,6 @@ impl McpServerConnectionIdentity {
             request_auth_provider: server.request_auth_provider().cloned(),
             request_hook: server.request_hook().cloned(),
             runtime_auth_mode,
-            codex_apps_cache_identity,
             client_elicitation_capability,
             client_mcp_extensions,
             agent_plugin: server.is_agent_plugin(),
@@ -409,7 +405,6 @@ impl McpServerConnectionIdentity {
             && self.request_auth_provider == other.request_auth_provider
  && self.request_hook == other.request_hook
             && self.runtime_auth_mode == other.runtime_auth_mode
-            && self.codex_apps_cache_identity == other.codex_apps_cache_identity
             && self.client_elicitation_capability == other.client_elicitation_capability
             && self.client_mcp_extensions == other.client_mcp_extensions
             && self.agent_plugin == other.agent_plugin

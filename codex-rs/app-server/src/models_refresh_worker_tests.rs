@@ -47,7 +47,6 @@ fn test_thread_manager(
     Arc::new(codex_core::ThreadManager::new(
         config,
         startup,
-        codex_core::CodexAppsToolsCache::default(),
         Arc::new(CompositePluginProvider::local_and_remote()),
         codex_protocol::protocol::SessionSource::Exec,
         Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),

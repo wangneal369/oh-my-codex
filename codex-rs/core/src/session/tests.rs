@@ -526,7 +526,7 @@ async fn request_mcp_server_elicitation_waits_for_user_response(
     );
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
     let paused = session.subscribe_elicitation_pause_state();
     let request = ElicitationRequest::Url {
@@ -5829,7 +5829,7 @@ async fn standalone_settings_invalidate_continuation_before_delivering_acceptanc
     session.state.lock().await.last_started_turn_id = Some("superseded-turn".into());
     session
         .turn_coordinator
-        .mutate(|active| {
+        .update_active_turn(|active| {
             *active = match phase {
                 SettingsTurn::Idle => None,
                 SettingsTurn::Reserved => Some(ActiveTurn::default()),
@@ -7459,7 +7459,7 @@ async fn request_permissions_emits_event_when_granular_policy_allows_requests() 
     let (session, mut turn_context, rx) = make_session_and_context_with_rx().await;
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
     let turn_context_mut = Arc::get_mut(&mut turn_context).expect("single thread settings ref");
     Arc::make_mut(&mut turn_context_mut.config)
@@ -7551,7 +7551,7 @@ async fn request_permissions_tool_resolves_legacy_paths_against_selected_environ
     let (session, mut turn_context, rx) = make_session_and_context_with_rx().await;
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
     let environment_cwd = {
         #[allow(deprecated)]
@@ -7741,7 +7741,7 @@ async fn request_permissions_response_materializes_session_cwd_grants_before_rec
     let (session, mut turn_context, rx) = make_session_and_context_with_rx().await;
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
     let turn_context_mut = Arc::get_mut(&mut turn_context).expect("single thread settings ref");
     Arc::make_mut(&mut turn_context_mut.config)
@@ -7860,7 +7860,7 @@ async fn request_permissions_is_auto_denied_when_granular_policy_blocks_tool_req
     let (session, mut turn_context, rx) = make_session_and_context_with_rx().await;
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
     let turn_context_mut = Arc::get_mut(&mut turn_context).expect("single thread settings ref");
     Arc::make_mut(&mut turn_context_mut.config)
@@ -11484,7 +11484,7 @@ async fn finished_turn_retains_last_known_step_context(terminal: TerminalEventKi
         .expect("capture executing step");
     let state = session
         .turn_coordinator
-        .inspect(|active| Arc::clone(&active.expect("active turn").turn_state))
+        .read_active_turn(|active| Arc::clone(&active.expect("active turn").turn_state))
         .await;
 
     match terminal {
@@ -11565,7 +11565,7 @@ async fn remote_compaction_v2_retains_only_the_selected_step(first_attempt: Firs
         .expect("capture speculative fallback");
     let state = session
         .turn_coordinator
-        .inspect(|active| Arc::clone(&active.expect("active turn").turn_state))
+        .read_active_turn(|active| Arc::clone(&active.expect("active turn").turn_state))
         .await;
     assert_eq!(
         state
@@ -11726,7 +11726,7 @@ async fn interrupting_compaction_fallback_retains_last_known_step_context() {
     session.spawn_agent_turn(turn, Vec::new()).await;
     let state = session
         .turn_coordinator
-        .inspect(|active| Arc::clone(&active.expect("active turn").turn_state))
+        .read_active_turn(|active| Arc::clone(&active.expect("active turn").turn_state))
         .await;
 
     // The real turn loop has prepared both contexts before sending its first compact request.

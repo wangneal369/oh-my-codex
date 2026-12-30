@@ -275,7 +275,6 @@ impl Fixture {
         config.mcp_server_catalog = catalog.build();
         let config = Arc::new(config);
         let startup_cancellation_token = CancellationToken::new();
-        let cache = codex_mcp::CodexAppsToolsCache::default();
         let runtime_input = || McpRuntimeInput {
             network_policy_metadata: None,
             runtime_auth: None,
@@ -295,9 +294,7 @@ impl Fixture {
                 home.path().into(),
             )
             .with_connection_pool(Default::default()),
-            codex_apps_tools_cache: cache.clone(),
             tool_catalog_cache: Default::default(),
-            codex_apps_tools_cache_key: codex_mcp::codex_apps_tools_cache_key(Some(&auth_value)),
             client_mcp_extensions: Default::default(),
             auth: Some(auth_value.clone()),
             auth_manager: Some(Arc::clone(&auth)),
@@ -639,8 +636,6 @@ async fn apps_resource_discovery_discards_page_after_account_switch() -> Result<
         .auth
         .set_external_auth(Arc::new(StaticAuth(next_auth.clone())))
         .await?;
-    fixture.runtime_input.codex_apps_tools_cache_key =
-        codex_mcp::codex_apps_tools_cache_key(Some(&next_auth));
     fixture.runtime_input.auth = Some(next_auth);
     timeout(WAIT, fixture.runtime.replace(fixture.runtime_input)).await?;
     assert!(previous_auth != reader.auth_cache_key_for_server(CODEX_APPS_MCP_SERVER_NAME));

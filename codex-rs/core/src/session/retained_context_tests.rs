@@ -34,7 +34,7 @@ async fn guardian_retains_an_accepted_answer_when_the_tool_is_cancelled() -> any
     let path = attach_thread_persistence(&mut session).await;
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(Default::default()))
+        .update_active_turn(|active| *active = Some(Default::default()))
         .await;
     let (tx, events) = async_channel::unbounded();
     session.tx_event = tx;

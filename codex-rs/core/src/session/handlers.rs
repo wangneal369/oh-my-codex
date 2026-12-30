@@ -404,7 +404,7 @@ pub async fn compact(sess: &Arc<Session>, sub_id: String) {
         // Keep the active turn's status and order the notice with turn registration.
         let msg = sess
             .turn_coordinator
-            .inspect(|active| {
+            .read_active_turn(|active| {
                 let status = sess.agent_status.borrow();
                 let turn_in_progress = active.is_some_and(|turn| {
                     turn.running().is_some() || matches!(*status, AgentStatus::Running)

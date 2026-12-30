@@ -56,7 +56,6 @@ pub async fn build_prompt_input(
     let thread_manager = ThreadManager::new(
         &config,
         startup,
-        crate::CodexAppsToolsCache::default(),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
         Arc::new(

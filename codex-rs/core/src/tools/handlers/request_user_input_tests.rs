@@ -102,7 +102,7 @@ async fn request_user_input_sets_non_blocking_outside_plan_mode(
     let original_history = session.conversation_history_snapshot().await;
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
 
     let request = tokio::spawn({
@@ -228,7 +228,7 @@ async fn request_user_input_sets_blocking_from_turn_mode() {
     );
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
 
     let request = tokio::spawn({

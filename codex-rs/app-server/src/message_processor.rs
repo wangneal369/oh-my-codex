@@ -384,7 +384,6 @@ impl MessageProcessor {
             let manager = ThreadManager::new(
                 config.as_ref(),
                 startup,
-                codex_core::CodexAppsToolsCache::default(),
                 Arc::new(CompositePluginProvider::local_and_remote()),
                 session_source,
                 environment_manager,

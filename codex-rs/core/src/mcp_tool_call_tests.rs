@@ -1914,7 +1914,7 @@ async fn codex_apps_auth_elicitation_enabled_by_default_requests_elicitation(
         .session_source = source;
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
     let result = codex_apps_auth_failure_result();
     let metadata = codex_apps_auth_failure_metadata();
@@ -2460,7 +2460,7 @@ async fn dispatched_mcp_approval_with_closed_response_is_classified_as_approval(
         .analytics_events_client = client.clone();
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
 
     let call_id = "modern-missing-response";
@@ -2551,7 +2551,7 @@ async fn dispatched_mcp_approval_with_closed_response_is_classified_as_approval(
     assert!(matches!(event.msg, EventMsg::ElicitationRequest(_)));
     session
         .turn_coordinator
-        .mutate(|active| *active = None)
+        .update_active_turn(|active| *active = None)
         .await;
     assert_eq!(
         approval.await.expect("approval task should complete"),
@@ -3489,7 +3489,7 @@ async fn assert_mcp_user_approval_persistence(
     let (session, turn_context, rx_event) = make_session_and_context_with_rx().await;
     session
         .turn_coordinator
-        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
         .await;
     let invocation = McpInvocation {
         server: "memory".to_string(),
@@ -3585,7 +3585,7 @@ async fn prompt_mode_waits_for_approval_when_annotations_do_not_require_approval
     let (session, turn_context, _rx_event) = make_session_and_context_with_rx().await;
     session
         .turn_coordinator
-        .mutate(|active_turn| {
+        .update_active_turn(|active_turn| {
             *active_turn = Some(ActiveTurn::default());
         })
         .await;

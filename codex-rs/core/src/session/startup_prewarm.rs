@@ -276,7 +276,7 @@ impl Session {
         // Publish the warmup before another turn can be admitted. No network work
         // or awaits occur while these guards are held.
         self.turn_coordinator
-            .try_inspect(|active_turn| {
+            .try_read_active_turn(|active_turn| {
                 if active_turn.is_some() || self.turn_coordinator.is_admission_closed() {
                     return PrewarmEligibility::Ineligible;
                 }

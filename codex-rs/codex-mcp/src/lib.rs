@@ -53,10 +53,6 @@ pub use tool_request_meta::McpToolRequestMetaProvider;
 pub use tools::ToolInfo;
 pub use trusted_access::TrustedAccessContext;
 
-pub use apps_cache::CodexAppsToolsCache;
-pub use apps_cache::CodexAppsToolsCacheKey;
-pub use apps_cache::codex_apps_tools_cache_key;
-
 pub use catalog::McpCatalogBuilder;
 pub use catalog::McpEnvironmentAuthority;
 pub use catalog::McpPluginAttribution;
@@ -122,7 +118,6 @@ pub use mcp::McpPermissionPromptAutoApproveContext;
 pub use mcp::mcp_permission_prompt_is_auto_approved;
 pub use mcp::qualified_mcp_tool_name_prefix;
 
-mod apps_cache;
 mod auth;
 mod auth_changes;
 pub(crate) mod auth_elicitation;

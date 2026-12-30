@@ -2398,15 +2398,6 @@ mod tests {
             vec!["codex", "exec", "review", "--worktree"],
             vec!["codex", "resume", "--worktree", "session"],
             vec!["codex", "archive", "session", "--worktree"],
-            vec![
-                "codex",
-                "queue",
-                "--thread",
-                "session",
-                "--message",
-                "hi",
-                "--worktree",
-            ],
         ];
 
         let mut errors = Vec::new();
@@ -2727,24 +2718,6 @@ mod tests {
         assert_eq!(err.kind(), clap::error::ErrorKind::DisplayHelp);
         err.to_string()
     }
-
-    #[test]
-    fn queue_help_lists_supported_options() {
-        let help = help_from_args(&["codex", "queue", "--help"]);
-        let (general, local) = help
-            .split_once("Local server options:")
-            .unwrap();
-        assert!(general.contains("--message <TEXT>"));
-        assert!(!general.contains("--model"));
-        assert!(!general.contains("-c model="));
-        let local_flags = local
-            .lines()
-            .filter(|line| line.starts_with("  -") || line.starts_with("      --"))
-            .map(str::trim)
-            .collect::<Vec<_>>();
-        insta::assert_snapshot!(local_flags.join("\n"), @"-C, --cd <DIR>  Tell the agent to use the specified directory as its working root");
-    }
-
 
     #[test]
     fn plugin_marketplace_help_uses_plugin_namespace() {

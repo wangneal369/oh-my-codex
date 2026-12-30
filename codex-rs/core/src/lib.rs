@@ -136,7 +136,6 @@ pub use mcp::McpServersDisabled;
 mod original_image_detail;
 pub use codex_core_plugins::CompositePluginProvider;
 pub use codex_core_plugins::PluginProvider;
-pub use codex_mcp::CodexAppsToolsCache;
 pub use codex_mcp::SandboxState;
 mod mcp_openai_file;
 mod mcp_tool_call;

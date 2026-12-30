@@ -42,7 +42,7 @@ pub(super) async fn suspend_turn_and_shutdown(
     };
     let hosted_context = match session
         .turn_coordinator
-        .inspect(|active| match active.and_then(ActiveTurn::running) {
+        .read_active_turn(|active| match active.and_then(ActiveTurn::running) {
             None => None,
             Some(running) if !ready(running) => Some(Err(())),
             Some(running) => Some(Ok(hosted_root(running).then(|| Arc::clone(&running.turn_context)))),
