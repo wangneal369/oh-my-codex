@@ -288,14 +288,13 @@ async fn turn_completion_rejects_uploaded_audio_without_losing_other_pending_inp
     while receiver.try_recv().is_ok() {}
 
     session
-        .active_turn
-        .lock()
-        .await
-        .as_mut()
-        .and_then(crate::state::ActiveTurn::running_mut)
-        .expect("active pending task")
-        .pending_input
-        .extend([TurnInput::UserInput {
+        .turn_coordinator
+        .mutate(|active| {
+            let running = active
+                .as_mut()
+                .and_then(crate::state::ActiveTurn::running_mut)
+                .expect("active pending task");
+            running.pending_input.extend([TurnInput::UserInput {
             content: vec![
                 UserInput::Text {
                     text: "preserve pending text".to_string(),
@@ -313,6 +312,8 @@ async fn turn_completion_rejects_uploaded_audio_without_losing_other_pending_inp
             client_id: None,
             metadata: Default::default(),
         }]);
+        })
+        .await;
 
     let _ = session
         .try_finish_turn(
@@ -856,12 +857,13 @@ async fn abort_drops_timing_guards_before_profile_completion(finished_before_wai
         )
         .await;
     entered.notified().await;
-    let turn = session
-        .claim_abort(
-            session.active_turn.lock().await,
-            &TurnAbortReason::Interrupted,
-        )
-        .expect("active turn");
+    let (_, turn) = session
+        .turn_coordinator
+        .claim_abort(&TurnAbortReason::Interrupted, false, || {
+            session.mark_interrupted();
+        })
+        .await;
+    let turn = turn.expect("active turn");
     if finished_before_wait {
         // The task exits after the abort claims the turn but before it waits.
         let running = &turn.running;

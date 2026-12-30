@@ -65,8 +65,11 @@ impl CodexThread {
         request: &RequestPermissionsEvent,
     ) -> Option<ReplyTo<RequestPermissionsResponse>> {
         let id = request.reply_id?;
-        let active = self.session.active_turn.lock().await;
-        let closed = active.as_ref()?.prompts.permissions.bind(id)?;
+        let closed = self
+            .session
+            .turn_coordinator
+            .bind_prompt(|prompts| prompts.permissions.bind(id))
+            .await?;
         Some(ReplyTo::new(self, id, closed, Answer::Permissions))
     }
 
@@ -76,8 +79,11 @@ impl CodexThread {
         request: &RequestUserInputEvent,
     ) -> Option<ReplyTo<RequestUserInputResponse>> {
         let id = request.reply_id?;
-        let active = self.session.active_turn.lock().await;
-        let closed = active.as_ref()?.prompts.questions.bind(id)?;
+        let closed = self
+            .session
+            .turn_coordinator
+            .bind_prompt(|prompts| prompts.questions.bind(id))
+            .await?;
         Some(ReplyTo::new(self, id, closed, Answer::Question))
     }
 }
@@ -180,32 +186,42 @@ impl QueuedAnswer {
 
 impl Session {
     pub(super) async fn reject_permission_paths(self: &Arc<Self>, id: Uuid, message: String) {
-        let (interrupt, request) = {
-            let active = self.active_turn.lock().await;
-            let Some(serving) = active.as_ref() else {
-                return;
-            };
-            let Some(request) = serving.prompts.take_permissions(id) else {
-                return;
-            };
-            // Clients treat errors as terminal. A finishing turn can still succeed.
-            let interrupt = serving.running().is_some();
-            let msg = if interrupt {
-                EventMsg::PermissionReplyError { message }
-            } else {
-                EventMsg::Warning(WarningEvent { message })
-            };
-            // Order the requesting turn's diagnostic before any interrupt.
-            let _ = self.tx_event.try_send(Event {
-                id: request.turn_context.sub_id.clone(),
-                msg,
-            });
-            if !interrupt {
-                return;
-            }
-            (self.interrupt_turn(active), request)
+        let Some((had_active_turn, closing, request)) = self
+            .turn_coordinator
+            .with_locked_async(async |active| {
+                let serving = active.as_ref()?;
+                let request = serving.prompts.take_permissions(id)?;
+                // Clients treat errors as terminal. A finishing turn can still succeed.
+                let interrupt = serving.running().is_some();
+                let msg = if interrupt {
+                    EventMsg::PermissionReplyError { message }
+                } else {
+                    EventMsg::Warning(WarningEvent { message })
+                };
+                // Order the requesting turn's diagnostic before any interrupt.
+                let _ = self.tx_event.try_send(Event {
+                    id: request.turn_context.sub_id.clone(),
+                    msg,
+                });
+                if !interrupt {
+                    return None;
+                }
+                let had_active_turn = active.is_some();
+                if self.enabled(codex_features::Feature::WakeOnAgentMessages)
+                    || active
+                        .as_ref()
+                        .is_some_and(|turn| turn.running().is_some())
+                {
+                    self.mark_interrupted();
+                }
+                let closing = active.take().and_then(crate::state::ActiveTurn::detach);
+                Some((had_active_turn, closing, request))
+            })
+            .await
+        else {
+            return;
         };
-        interrupt.await;
+        self.finish_interrupt_abort(had_active_turn, closing).await;
         // Let the task observe cancellation before dropping its reply sender.
         drop(request);
     }

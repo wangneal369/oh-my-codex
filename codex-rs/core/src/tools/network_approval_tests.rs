@@ -277,7 +277,7 @@ async fn execution_cancellation_respects_network_approval_boundary(
             /*submissions*/ None,
         )
         .await;
-    assert!(session.active_turn.lock().await.is_some());
+    assert!(session.turn_coordinator.has_turn().await);
     session
         .abort_turn(codex_protocol::protocol::TurnAbortReason::Interrupted)
         .await;

@@ -171,13 +171,13 @@ pub(super) async fn update(
         || updates.step_settings.collaboration_mode.is_some();
     updates.host_acceptance_in_reply = reply_requested;
     let commit = session.update_settings(updates).await?;
-    let active_turn = session.active_turn.lock().await;
+    let has_running_turn = session
+        .turn_coordinator
+        .inspect(|active| active.is_some_and(|turn| turn.running().is_some()))
+        .await;
     // A registered running task retains its lineage so it can be recovered after a daemon
     // restart. Reservations and finishing turns have no interrupted work to continue.
-    if active_turn
-        .as_ref()
-        .is_none_or(|active_turn| active_turn.running().is_none())
-    {
+    if !has_running_turn {
         session.state.lock().await.last_started_turn_id = None;
     }
     Ok(commit)

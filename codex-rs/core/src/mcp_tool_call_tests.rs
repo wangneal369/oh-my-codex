@@ -2151,7 +2151,10 @@ async fn codex_apps_auth_elicitation_enabled_by_default_requests_elicitation(
     Arc::get_mut(&mut turn_context)
         .expect("single turn context ref")
         .session_source = source;
-    *session.active_turn.lock().await = Some(ActiveTurn::default());
+    session
+        .turn_coordinator
+        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .await;
     let result = codex_apps_auth_failure_result();
     let metadata = codex_apps_auth_failure_metadata();
 
@@ -2700,7 +2703,10 @@ async fn dispatched_mcp_approval_with_closed_response_is_classified_as_approval(
         .expect("session should be uniquely owned")
         .services
         .analytics_events_client = client.clone();
-    *session.active_turn.lock().await = Some(ActiveTurn::default());
+    session
+        .turn_coordinator
+        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .await;
 
     let call_id = "modern-missing-response";
     let thread_id = session.thread_id.to_string();
@@ -2788,7 +2794,10 @@ async fn dispatched_mcp_approval_with_closed_response_is_classified_as_approval(
         .expect("approval request should be dispatched")
         .expect("approval request should be received");
     assert!(matches!(event.msg, EventMsg::ElicitationRequest(_)));
-    *session.active_turn.lock().await = None;
+    session
+        .turn_coordinator
+        .mutate(|active| *active = None)
+        .await;
     assert_eq!(
         approval.await.expect("approval task should complete"),
         ApprovalResolution {
@@ -3723,7 +3732,10 @@ async fn assert_mcp_user_approval_persistence(
     expected_decision: ReviewDecision,
 ) {
     let (session, turn_context, rx_event) = make_session_and_context_with_rx().await;
-    *session.active_turn.lock().await = Some(ActiveTurn::default());
+    session
+        .turn_coordinator
+        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .await;
     let invocation = McpInvocation {
         server: "memory".to_string(),
         environment_id: None,
@@ -3816,10 +3828,12 @@ async fn assert_mcp_user_approval_persistence(
 #[tokio::test]
 async fn prompt_mode_waits_for_approval_when_annotations_do_not_require_approval() {
     let (session, turn_context, _rx_event) = make_session_and_context_with_rx().await;
-    {
-        let mut active_turn = session.active_turn.lock().await;
-        *active_turn = Some(ActiveTurn::default());
-    }
+    session
+        .turn_coordinator
+        .mutate(|active_turn| {
+            *active_turn = Some(ActiveTurn::default());
+        })
+        .await;
     let invocation = McpInvocation {
         server: "custom_server".to_string(),
         environment_id: None,

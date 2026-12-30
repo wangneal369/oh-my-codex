@@ -3,7 +3,6 @@
 
 use super::session::Session;
 use crate::codex_thread::CodexThread;
-use crate::state::ActiveTurn;
 use codex_extension_api::ThreadIdleCause;
 use codex_protocol::error::CodexErr;
 use codex_protocol::error::Result as CodexResult;
@@ -27,15 +26,17 @@ impl CodexThread {
     /// Returns the decision before joining cancellation, so tool callbacks can await it.
     /// Like [`Op::Interrupt`], this does not notify idle contributors; the caller owns wakeup.
     pub async fn interrupt_if_no_pending_input(&self, turn_id: &str) -> CodexResult<bool> {
-        let cancellation_token = {
-            let active = self.session.active_turn.lock().await;
-            let Some(running) = active.as_ref().and_then(ActiveTurn::running) else {
-                return Ok(false);
-            };
-            if running.turn_context.sub_id != turn_id {
-                return Ok(false);
-            }
-            running.cancellation_token.clone()
+        let Some(cancellation_token) = self
+            .session
+            .turn_coordinator
+            .inspect_running(|running| {
+                (running.turn_context.sub_id == turn_id)
+                    .then(|| running.cancellation_token.clone())
+            })
+            .await
+            .flatten()
+        else {
+            return Ok(false);
         };
         let (reply, mut result) = oneshot::channel();
         tokio::select! {
@@ -63,23 +64,15 @@ impl Session {
         turn_id: &str,
         reply: oneshot::Sender<bool>,
     ) {
-        let closing = {
-            let mut active = self.active_turn.lock().await;
-            let Some(turn) = active.as_mut() else {
-                let _ = reply.send(false);
-                return;
-            };
-            let eligible = turn.running().is_some_and(|running| {
-                running.turn_context.sub_id == turn_id && running.pending_input.is_empty()
-            });
-            if !eligible || self.input_queue.has_pending_mailbox_items() || reply.is_closed() {
-                let _ = reply.send(false);
-                return;
-            }
-            self.mark_interrupted();
-            // Keep the slot occupied so injected mail can wake only after TurnAborted.
-            turn.take_for_conditional_stop()
-        };
+        let closing = self
+            .turn_coordinator
+            .try_conditional_stop(
+                turn_id,
+                || self.input_queue.has_pending_mailbox_items(),
+                reply.is_closed(),
+                || self.mark_interrupted(),
+            )
+            .await;
         // The caller may be inside the task that cancellation must join.
         let _ = reply.send(closing.is_some());
         if let Some(closing) = closing {
@@ -101,11 +94,9 @@ impl Session {
         error: Option<ErrorEvent>,
     ) {
         if self
-            .active_turn
-            .lock()
+            .turn_coordinator
+            .inspect_running_for(&turn, |_| ())
             .await
-            .as_ref()
-            .and_then(|active| active.running_for(&turn))
             .is_none()
         {
             return;

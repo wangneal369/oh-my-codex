@@ -97,17 +97,18 @@ async fn new_context_request_belongs_to_one_turn_and_window() {
 #[tokio::test]
 async fn aborting_a_reservation_keeps_its_input_out_of_the_replacement() {
     let (session, first, _events) = make_session_and_context_with_rx().await;
-    let reservation = {
-        let mut active = session.active_turn.lock().await;
-        let turn = active.insert(ActiveTurn::default());
-        Arc::clone(&turn.turn_state)
-    };
+    let reservation = session
+        .turn_coordinator
+        .try_reserve_if(/*from_recorded_mail*/ false, async |_| Ok(Ok(())))
+        .await
+        .expect("check reservation")
+        .expect("reserve turn");
     session
         .inject_if_running(vec![user_message("only for the reservation")])
         .await
         .unwrap();
     session.abort_turn(TurnAbortReason::Replaced).await;
-    assert!(session.active_turn.lock().await.is_none());
+    assert!(!session.turn_coordinator.has_turn().await);
 
     let next = session
         .new_turn_with_default_settings(first.sub_id.clone(), Default::default())
@@ -117,7 +118,7 @@ async fn aborting_a_reservation_keeps_its_input_out_of_the_replacement() {
     let late = TurnInput::ResponseItem(user_message("late").into());
     assert_eq!(
         session
-            .start_reserved_turn(first, &reservation, Vec::new(), Some(Box::new(late.into())))
+            .start_reserved_turn(first, reservation, Vec::new(), Some(Box::new(late.into())))
             .await,
         TurnInputSubmission::NotSubmitted {
             reason: NotSubmittedReason::Superseded
@@ -324,7 +325,11 @@ async fn steering_does_not_wait_for_realtime_history() {
     let history = session.realtime_history.as_ref().expect("realtime history");
     // Pause a handoff while it waits for the realtime recorder. The queued
     // handoff has the next lock, but ordinary text must still be accepted.
-    let handoff = session.lock_active_with(history);
+    let handoff = session
+        .turn_coordinator
+        .with_turn_and(history, |active, history| {
+            let _ = (active, history);
+        });
     tokio::pin!(handoff);
     {
         let _recorder = history.lock().await;
@@ -422,7 +427,7 @@ async fn start_only_rejects_active_turn_without_injecting() {
         Vec::<InputQueueEntry>::new(),
         session
             .input_queue
-            .get_pending_input(&session.active_turn)
+            .get_pending_input(&session.turn_coordinator)
             .await
     );
 
@@ -432,7 +437,10 @@ async fn start_only_rejects_active_turn_without_injecting() {
 #[tokio::test]
 async fn saved_message_wake_checks_the_last_started_turn_during_admission() {
     let (session, _, _rx) = make_session_and_context_with_rx().await;
-    *session.active_turn.lock().await = Some(ActiveTurn::default());
+    session
+        .turn_coordinator
+        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .await;
     for (last_started, reason) in [
         ("original", NotSubmittedReason::NotIdle),
         ("successor", NotSubmittedReason::Superseded),
@@ -495,7 +503,7 @@ async fn recovery_rejects_active_turn_without_injecting_or_applying_settings() {
     assert_eq!(
         session
             .input_queue
-            .get_pending_input(&session.active_turn)
+            .get_pending_input(&session.turn_coordinator)
             .await,
         Vec::<InputQueueEntry>::new()
     );
@@ -540,7 +548,7 @@ async fn start_only_rejects_current_plan_before_validating_settings() {
         }
     );
     assert_eq!(session.thread_settings_snapshot().await, desired_settings);
-    assert!(session.active_turn.lock().await.is_none());
+    assert!(!session.turn_coordinator.has_turn().await);
 
     session
         .update_settings(SessionSettingsUpdate {
@@ -569,12 +577,12 @@ async fn start_only_rejects_current_plan_before_validating_settings() {
         CodexErrorDetails::InvalidRequest(_)
     ));
     assert_eq!(session.thread_settings_snapshot().await, desired_settings);
-    assert!(session.active_turn.lock().await.is_none());
+    assert!(!session.turn_coordinator.has_turn().await);
     assert_eq!(
         Vec::<InputQueueEntry>::new(),
         session
             .input_queue
-            .get_pending_input(&session.active_turn)
+            .get_pending_input(&session.turn_coordinator)
             .await
     );
 }
@@ -826,7 +834,7 @@ async fn automatic_admission_rechecks_plan_mode_without_committing_sparse_settin
             .expect("automatic admission should return a typed rejection");
         assert!(outcome.is_none());
         assert_eq!(session.thread_settings_snapshot().await, desired_settings);
-        assert!(session.active_turn.lock().await.is_none());
+        assert!(!session.turn_coordinator.has_turn().await);
         assert_eq!(
             session.services.turn_environments.selections(),
             original_environments
@@ -841,7 +849,7 @@ async fn automatic_admission_rechecks_plan_mode_without_committing_sparse_settin
     assert_eq!(
         session
             .input_queue
-            .get_pending_input(&session.active_turn)
+            .get_pending_input(&session.turn_coordinator)
             .await,
         Vec::<InputQueueEntry>::new()
     );
@@ -929,11 +937,11 @@ async fn admission_revalidates_constraints_before_committing(kind: TurnStartKind
         }]
     );
     assert_eq!(session.thread_settings_snapshot().await, desired_settings);
-    assert!(session.active_turn.lock().await.is_none());
+    assert!(!session.turn_coordinator.has_turn().await);
     assert_eq!(
         session
             .input_queue
-            .get_pending_input(&session.active_turn)
+            .get_pending_input(&session.turn_coordinator)
             .await,
         Vec::<InputQueueEntry>::new()
     );
@@ -998,7 +1006,7 @@ async fn start_only_rejects_empty_user_input_in_plan_mode() {
         },
         submission
     );
-    assert!(session.active_turn.lock().await.is_none());
+    assert!(!session.turn_coordinator.has_turn().await);
 }
 
 #[tokio::test]
@@ -1034,7 +1042,7 @@ async fn start_only_rejects_pending_trigger_turn_without_injecting() {
         },
         submission
     );
-    assert!(session.active_turn.lock().await.is_none());
+    assert!(!session.turn_coordinator.has_turn().await);
     assert!(session.input_queue.has_trigger_turn_mailbox_items());
     assert_eq!(session.collaboration_mode().await.mode, ModeKind::Plan);
 }
@@ -1078,15 +1086,10 @@ async fn suspension_prevents_a_wake_while_joining_the_worker() {
     crate::session::tests::attach_thread_persistence(setup).await;
     session.spawn_cancellable_turn(turn).await;
     let cancel = session
-        .active_turn
-        .lock()
+        .turn_coordinator
+        .inspect_running(|running| running.cancellation_token.clone())
         .await
-        .as_ref()
-        .expect("active turn")
-        .running()
-        .expect("running task")
-        .cancellation_token
-        .clone();
+        .expect("running task");
 
     // Poll only until suspension has taken the task. Hold the join open while mail arrives.
     let suspension =
@@ -1126,7 +1129,7 @@ async fn assert_leaves_worker_mail_queued(session: &Arc<Session>) {
         .enqueue_mailbox_communication(communication.clone().into(), Default::default());
 
     assert!(session.reserve_pending_work_turn().await.is_none());
-    assert!(session.active_turn.lock().await.is_none());
+    assert!(!session.turn_coordinator.has_turn().await);
     assert_eq!(
         session.input_queue.drain_mailbox_input_items(),
         vec![TurnInput::InterAgentCommunication(communication.into())]
@@ -1329,7 +1332,7 @@ async fn steer_preserves_request_origin(
     };
     let pending = session
         .input_queue
-        .get_pending_input(&session.active_turn)
+        .get_pending_input(&session.turn_coordinator)
         .await
         .into_iter()
         .map(|entry| entry.input)
@@ -1480,7 +1483,7 @@ async fn scored_prompt_keeps_its_submission_item_id() {
     assert_ne!(receipts[0], receipts[1]);
     let pending = session
         .input_queue
-        .get_pending_input(&session.active_turn)
+        .get_pending_input(&session.turn_coordinator)
         .await;
     for input in pending {
         let TurnInput::UserInput {

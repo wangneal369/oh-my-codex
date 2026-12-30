@@ -2,6 +2,7 @@
 //! Callers must flush the rollout after capturing a live turn before persisting its snapshot.
 
 use super::Session;
+use std::sync::Arc;
 use crate::state::RunningTurn;
 use crate::state::TurnKind;
 use codex_protocol::protocol::EnvironmentConfigState;
@@ -38,13 +39,20 @@ impl Session {
     pub(crate) async fn interrupted_turn(
         &self,
     ) -> Option<(String, crate::TurnStartOptions, TurnEnvironmentSelection)> {
-        let active = self.active_turn.lock().await;
-        let running = active.as_ref()?.running()?;
-        if !running.is_recovery_candidate() {
+        let Some((context, settings)) = self
+            .turn_coordinator
+            .inspect_running(|running| {
+                running.is_recovery_candidate().then(|| {
+                    let context = Arc::clone(&running.turn_context);
+                    let settings = context.next_step_settings();
+                    (context, settings)
+                })
+            })
+            .await
+            .flatten()
+        else {
             return None;
-        }
-        let context = &running.turn_context;
-        let settings = context.next_step_settings();
+        };
         let environments = self.services.turn_environments.snapshot_now();
         // Remote identities/configuration are not persisted across daemon restarts.
         // TODO(anp): Persist and restore the full selection when recovering interrupted turns.

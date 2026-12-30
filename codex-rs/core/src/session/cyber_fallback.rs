@@ -179,119 +179,128 @@ impl Admission {
             .map_err(|_| Skip::AccessUnknown)?;
         let input_tokens = session.get_estimated_token_count(turn).await;
 
-        let (mut active, state) = session.lock_active_with(&session.state).await;
-        let running = active
-            .as_mut()
-            .and_then(ActiveTurn::running_mut)
-            .ok_or(Skip::AttemptUnsafe)?;
-        let config = &state.session_configuration;
-        if self.claimed.get().is_none()
-            || !Arc::ptr_eq(turn, &running.turn_context)
-            || running.cancellation_token.is_cancelled()
-            || step.turn_cancellation.is_cancelled()
-            || turn
-                .extension_data
-                .get::<Self>()
-                .is_none_or(|live| !std::ptr::eq(self, live.as_ref()))
-            || is_retrying(turn)
-            || !matches!(config.thread_source, None | Some(ThreadSource::User))
-        {
-            return Err(Skip::AttemptUnsafe);
-        }
-        let current = &step.settings;
-        if !Arc::ptr_eq(current, &turn.next_step_settings())
-            || !Arc::ptr_eq(current, &turn.initial_settings)
-            || current.selected_collaboration_mode().model() != current.model_info.slug
-            || config.step_settings.collaboration_mode.model() != current.model_info.slug
-        {
-            return Err(Skip::ModelLocked);
-        }
-        let client = &session.services.model_client;
-        if !self.owner.is_current() || client.auth_owner().as_ref() != Some(&self.owner) {
-            return Err(Skip::AccessUnknown);
-        }
-        client
-            .validate_required_cyber_access_program(Some(TARGET_PROGRAM.into()))
-            .map_err(|_| Skip::IncompatibleSettings)?;
         session
-            .services
-            .budget_policy
-            .check_start()
-            .map_err(|_| Skip::BudgetExhausted)?;
-        let query = Selection {
-            source: &current.model_info,
-            program: turn.cyber_access_program,
-            saved_choice: saved.into(),
-            effort: current.reasoning_effort(),
-            input_tokens,
-        };
-        let overrides = config
-            .model_info_overrides
-            .models_manager_config(current.personality());
-        let catalog = session
-            .services
-            .models_manager
-            .fresh_provider_models()
-            .map(|models| {
-                models
-                    .into_iter()
-                    .map(|model| with_config_overrides(model, &overrides))
-                    .collect()
-            });
-        let settings = query.select(catalog, |model| {
-            let mut selected = current.selected().clone();
-            selected.collaboration_mode.settings.model = model.slug.clone();
-            let mut next = ResolvedStepSettings::new(
-                Arc::new(selected),
-                Arc::new(CatalogModel {
-                    origin: ModelOrigin::Provider,
-                    model: Arc::new(model),
-                }),
-                &session.features,
-            );
-            next.mcp_approvals_reviewer_override = current.mcp_approvals_reviewer_override;
-            if next.service_tier != current.service_tier
-                || next.effective_reasoning_effort() != current.effective_reasoning_effort()
-            {
-                return Err(Skip::IncompatibleSettings);
-            }
-            session
-                .validate_active_step_settings(
-                    turn,
-                    &next,
-                    config,
-                    &session.services.turn_environments.selections(),
-                )
-                .map_err(|_| Skip::IncompatibleSettings)?;
-            check_legacy_turn_safety(turn, current, &next, &config.original_config_do_not_use)
-                .map_err(|_| Skip::IncompatibleSettings)?;
-            Ok(next)
-        })?;
-        // Realtime may have started while the client was acknowledging the
-        // retry or we were reading preferences. Keep the guard through publication.
-        let _inactive = session
-            .conversation
-            .try_hold_inactive()
-            .ok_or(Skip::UnsupportedTurn)?;
-        let model = settings.model_info.slug.clone();
-        if let Decision::Activate { announced } = decision {
-            if self.request.mode != CyberFallbackMode::Auto || announced != model {
-                return Err(Skip::AttemptUnsafe);
-            }
-            if let Some(source) = session
-                .services
-                .thread_extension_data
-                .get::<PredictionSource>()
-            {
-                source.invalidate_for_model_switch(&turn.sub_id);
-            }
-            turn.extension_data.insert(RetryRoute {
-                owner: self.owner.clone(),
-                model: model.clone(),
-            });
-            publish_next_step_settings(running, settings);
-        }
-        Ok(model)
+            .turn_coordinator
+            .with_turn_and(&session.state, |active, state| -> Result<String, Skip> {
+                let running = active
+                    .as_mut()
+                    .and_then(ActiveTurn::running_mut)
+                    .ok_or(Skip::AttemptUnsafe)?;
+                let config = &state.session_configuration;
+                if self.claimed.get().is_none()
+                    || !Arc::ptr_eq(turn, &running.turn_context)
+                    || running.cancellation_token.is_cancelled()
+                    || step.turn_cancellation.is_cancelled()
+                    || turn
+                        .extension_data
+                        .get::<Self>()
+                        .is_none_or(|live| !std::ptr::eq(self, live.as_ref()))
+                    || is_retrying(turn)
+                    || !matches!(config.thread_source, None | Some(ThreadSource::User))
+                {
+                    return Err(Skip::AttemptUnsafe);
+                }
+                let current = &step.settings;
+                if !Arc::ptr_eq(current, &turn.next_step_settings())
+                    || !Arc::ptr_eq(current, &turn.initial_settings)
+                    || current.selected_collaboration_mode().model() != current.model_info.slug
+                    || config.step_settings.collaboration_mode.model() != current.model_info.slug
+                {
+                    return Err(Skip::ModelLocked);
+                }
+                let client = &session.services.model_client;
+                if !self.owner.is_current() || client.auth_owner().as_ref() != Some(&self.owner) {
+                    return Err(Skip::AccessUnknown);
+                }
+                client
+                    .validate_required_cyber_access_program(Some(TARGET_PROGRAM.into()))
+                    .map_err(|_| Skip::IncompatibleSettings)?;
+                session
+                    .services
+                    .budget_policy
+                    .check_start()
+                    .map_err(|_| Skip::BudgetExhausted)?;
+                let query = Selection {
+                    source: &current.model_info,
+                    program: turn.cyber_access_program,
+                    saved_choice: saved.into(),
+                    effort: current.reasoning_effort(),
+                    input_tokens,
+                };
+                let overrides = config
+                    .model_info_overrides
+                    .models_manager_config(current.personality());
+                let catalog = session
+                    .services
+                    .models_manager
+                    .fresh_provider_models()
+                    .map(|models| {
+                        models
+                            .into_iter()
+                            .map(|model| with_config_overrides(model, &overrides))
+                            .collect()
+                    });
+                let settings = query.select(catalog, |model| {
+                    let mut selected = current.selected().clone();
+                    selected.collaboration_mode.settings.model = model.slug.clone();
+                    let mut next = ResolvedStepSettings::new(
+                        Arc::new(selected),
+                        Arc::new(CatalogModel {
+                            origin: ModelOrigin::Provider,
+                            model: Arc::new(model),
+                        }),
+                        &session.features,
+                    );
+                    next.mcp_approvals_reviewer_override = current.mcp_approvals_reviewer_override;
+                    if next.service_tier != current.service_tier
+                        || next.effective_reasoning_effort() != current.effective_reasoning_effort()
+                    {
+                        return Err(Skip::IncompatibleSettings);
+                    }
+                    session
+                        .validate_active_step_settings(
+                            turn,
+                            &next,
+                            config,
+                            &session.services.turn_environments.selections(),
+                        )
+                        .map_err(|_| Skip::IncompatibleSettings)?;
+                    check_legacy_turn_safety(
+                        turn,
+                        current,
+                        &next,
+                        &config.original_config_do_not_use,
+                    )
+                    .map_err(|_| Skip::IncompatibleSettings)?;
+                    Ok(next)
+                })?;
+                // Realtime may have started while the client was acknowledging the
+                // retry or we were reading preferences. Keep the guard through publication.
+                let _inactive = session
+                    .conversation
+                    .try_hold_inactive()
+                    .ok_or(Skip::UnsupportedTurn)?;
+                let model = settings.model_info.slug.clone();
+                if let Decision::Activate { announced } = decision {
+                    if self.request.mode != CyberFallbackMode::Auto || announced != model {
+                        return Err(Skip::AttemptUnsafe);
+                    }
+                    if let Some(source) = session
+                        .services
+                        .thread_extension_data
+                        .get::<PredictionSource>()
+                    {
+                        source.invalidate_for_model_switch(&turn.sub_id);
+                    }
+                    turn.extension_data.insert(RetryRoute {
+                        owner: self.owner.clone(),
+                        model: model.clone(),
+                    });
+                    publish_next_step_settings(running, settings);
+                }
+                Ok(model)
+            })
+            .await
     }
 }
 

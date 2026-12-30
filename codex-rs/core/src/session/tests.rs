@@ -743,7 +743,10 @@ async fn request_mcp_server_elicitation_waits_for_user_response(
             .snapshot_path(Instant::now())
             .is_some()
     );
-    *session.active_turn.lock().await = Some(ActiveTurn::default());
+    session
+        .turn_coordinator
+        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .await;
     let paused = session.subscribe_elicitation_pause_state();
     let request = ElicitationRequest::Url {
         meta: None,
@@ -6099,15 +6102,20 @@ async fn standalone_settings_invalidate_continuation_before_delivering_acceptanc
     let (tx, rx) = async_channel::bounded(1);
     session.tx_event = tx;
     session.state.lock().await.last_started_turn_id = Some("superseded-turn".into());
-    *session.active_turn.lock().await = match phase {
-        SettingsTurn::Idle => None,
-        SettingsTurn::Reserved => Some(ActiveTurn::default()),
-        SettingsTurn::Finishing => {
-            let mut turn = ActiveTurn::default();
-            crate::state::leave_finishing(&mut turn, &turn_context);
-            Some(turn)
-        }
-    };
+    session
+        .turn_coordinator
+        .mutate(|active| {
+            *active = match phase {
+                SettingsTurn::Idle => None,
+                SettingsTurn::Reserved => Some(ActiveTurn::default()),
+                SettingsTurn::Finishing => {
+                    let mut turn = ActiveTurn::default();
+                    crate::state::leave_finishing(&mut turn, &turn_context);
+                    Some(turn)
+                }
+            };
+        })
+        .await;
     session
         .tx_event
         .send(Event {
@@ -7053,7 +7061,7 @@ pub(crate) async fn make_session_and_context() -> (Session, TurnContext) {
         is_resumed: false,
         context_ids,
         agent_runtime: crate::agent::host::AgentRuntimeServices::Controller,
-        shutting_down: CancellationToken::new(),
+        turn_coordinator: super::turn_coordinator::TurnCoordinator::new(),
         outcome_reporting: None,
         approval_publications: tokio_util::task::TaskTracker::new(),
         preserve_review_writes: false,
@@ -7084,7 +7092,6 @@ pub(crate) async fn make_session_and_context() -> (Session, TurnContext) {
         mcp_prewarm_task: std::sync::Mutex::new(None),
         conversation: Arc::new(RealtimeConversationManager::new()),
         realtime_history: None,
-        active_turn: Mutex::new(None),
         async_hook_results,
         input_queue: super::input_queue::InputQueue::new(),
         services,
@@ -7733,7 +7740,10 @@ fn strict_auto_review_session_scope_grants_no_permissions() {
 #[tokio::test]
 async fn request_permissions_emits_event_when_granular_policy_allows_requests() {
     let (session, mut turn_context, rx) = make_session_and_context_with_rx().await;
-    *session.active_turn.lock().await = Some(ActiveTurn::default());
+    session
+        .turn_coordinator
+        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .await;
     let turn_context_mut = Arc::get_mut(&mut turn_context).expect("single thread settings ref");
     Arc::make_mut(&mut turn_context_mut.config)
         .permissions
@@ -7822,7 +7832,10 @@ async fn request_permissions_emits_event_when_granular_policy_allows_requests() 
 #[tokio::test]
 async fn request_permissions_tool_resolves_legacy_paths_against_selected_environment() {
     let (session, mut turn_context, rx) = make_session_and_context_with_rx().await;
-    *session.active_turn.lock().await = Some(ActiveTurn::default());
+    session
+        .turn_coordinator
+        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .await;
     let environment_cwd = {
         #[allow(deprecated)]
         let legacy_cwd = turn_context.cwd.clone();
@@ -8009,7 +8022,10 @@ async fn request_permissions_tool_rejects_invalid_requests(
 #[tokio::test]
 async fn request_permissions_response_materializes_session_cwd_grants_before_recording() {
     let (session, mut turn_context, rx) = make_session_and_context_with_rx().await;
-    *session.active_turn.lock().await = Some(ActiveTurn::default());
+    session
+        .turn_coordinator
+        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .await;
     let turn_context_mut = Arc::get_mut(&mut turn_context).expect("single thread settings ref");
     Arc::make_mut(&mut turn_context_mut.config)
         .permissions
@@ -8125,7 +8141,10 @@ async fn request_permissions_response_materializes_session_cwd_grants_before_rec
 #[tokio::test]
 async fn request_permissions_is_auto_denied_when_granular_policy_blocks_tool_requests() {
     let (session, mut turn_context, rx) = make_session_and_context_with_rx().await;
-    *session.active_turn.lock().await = Some(ActiveTurn::default());
+    session
+        .turn_coordinator
+        .mutate(|active| *active = Some(ActiveTurn::default()))
+        .await;
     let turn_context_mut = Arc::get_mut(&mut turn_context).expect("single thread settings ref");
     Arc::make_mut(&mut turn_context_mut.config)
         .permissions
@@ -9322,7 +9341,7 @@ where
         is_resumed: false,
         context_ids,
         agent_runtime: crate::agent::host::AgentRuntimeServices::Controller,
-        shutting_down: CancellationToken::new(),
+        turn_coordinator: super::turn_coordinator::TurnCoordinator::new(),
         outcome_reporting: None,
         approval_publications: tokio_util::task::TaskTracker::new(),
         preserve_review_writes: false,
@@ -9353,7 +9372,6 @@ where
         mcp_prewarm_task: std::sync::Mutex::new(None),
         conversation: Arc::new(RealtimeConversationManager::new()),
         realtime_history: None,
-        active_turn: Mutex::new(None),
         async_hook_results,
         input_queue: super::input_queue::InputQueue::new(),
         services,
@@ -11889,7 +11907,7 @@ async fn recv_terminal_event(
 pub(super) async fn finish_active_task(session: &Session, finish: &Notify) {
     finish.notify_one();
     timeout(Duration::from_secs(/*secs*/ 10), async {
-        while session.active_turn.lock().await.is_some() {
+        while session.turn_coordinator.has_turn().await {
             tokio::task::yield_now().await;
         }
     })
@@ -11910,10 +11928,10 @@ async fn finished_turn_retains_last_known_step_context(terminal: TerminalEventKi
         .capture_step_context(turn, &CancellationToken::new())
         .await
         .expect("capture executing step");
-    let state = {
-        let active = session.active_turn.lock().await;
-        Arc::clone(&active.as_ref().expect("active turn").turn_state)
-    };
+    let state = session
+        .turn_coordinator
+        .inspect(|active| Arc::clone(&active.expect("active turn").turn_state))
+        .await;
 
     match terminal {
         TerminalEventKind::TurnComplete => finish.notify_one(),
@@ -11923,7 +11941,7 @@ async fn finished_turn_retains_last_known_step_context(terminal: TerminalEventKi
     }
     recv_terminal_event(&events, terminal).await;
 
-    assert!(session.active_turn.lock().await.is_none());
+    assert!(!session.turn_coordinator.has_turn().await);
     assert_eq!(
         state
             .lock()
@@ -11991,10 +12009,10 @@ async fn remote_compaction_v2_retains_only_the_selected_step(first_attempt: Firs
         .capture_speculative_step_context(turn, &CancellationToken::new())
         .await
         .expect("capture speculative fallback");
-    let state = {
-        let active = session.active_turn.lock().await;
-        Arc::clone(&active.as_ref().expect("active turn").turn_state)
-    };
+    let state = session
+        .turn_coordinator
+        .inspect(|active| Arc::clone(&active.expect("active turn").turn_state))
+        .await;
     assert_eq!(
         state
             .lock()
@@ -12152,10 +12170,10 @@ async fn interrupting_compaction_fallback_retains_last_known_step_context() {
         )
         .await;
     session.spawn_agent_turn(turn, Vec::new()).await;
-    let state = {
-        let active = session.active_turn.lock().await;
-        Arc::clone(&active.as_ref().expect("active turn").turn_state)
-    };
+    let state = session
+        .turn_coordinator
+        .inspect(|active| Arc::clone(&active.expect("active turn").turn_state))
+        .await;
 
     // The real turn loop has prepared both contexts before sending its first compact request.
     timeout(
@@ -12672,7 +12690,7 @@ async fn turn_completion_emits_thread_idle_lifecycle_after_active_turn_clears() 
         .expect("thread idle lifecycle")
         .expect("idle receiver open");
     assert_eq!(1, calls.load(std::sync::atomic::Ordering::SeqCst));
-    assert!(session.active_turn.lock().await.is_none());
+    assert!(!session.turn_coordinator.has_turn().await);
 }
 
 #[tokio::test]
@@ -12749,14 +12767,14 @@ async fn queue_only_mailbox_mail_waits_for_next_turn_after_answer_boundary() {
         "queue-only mailbox mail should stay buffered once the current turn emitted its answer"
     );
     assert_eq!(
-        sess.input_queue.get_pending_input(&sess.active_turn).await,
+        sess.input_queue.get_pending_input(&sess.turn_coordinator).await,
         Vec::new()
     );
 
     sess.abort_turn(TurnAbortReason::Replaced).await;
 
     assert_eq!(
-        sess.input_queue.get_pending_input(&sess.active_turn).await,
+        sess.input_queue.get_pending_input(&sess.turn_coordinator).await,
         vec![TurnInput::InterAgentCommunication(communication.into()).into()],
     );
 }
@@ -12834,7 +12852,7 @@ async fn active_turn_keeps_first_root_when_mail_coalesces(inherited_root: Option
     }
 
     assert_eq!(
-        sess.input_queue.get_pending_input(&sess.active_turn).await,
+        sess.input_queue.get_pending_input(&sess.turn_coordinator).await,
         vec![
             TurnInput::InterAgentCommunication(first.into()).into(),
             TurnInput::InterAgentCommunication(second.into()).into(),
@@ -12879,7 +12897,7 @@ async fn steered_input_reopens_mailbox_delivery_for_current_turn() {
     };
 
     assert_eq!(
-        sess.input_queue.get_pending_input(&sess.active_turn).await,
+        sess.input_queue.get_pending_input(&sess.turn_coordinator).await,
         vec![
             TurnInput::UserInput {
                 metadata: crate::session::UserInputMetadata {
@@ -12929,7 +12947,7 @@ async fn stale_defer_mailbox_delivery_does_not_override_steered_input() {
     sess.defer_mailbox_delivery_to_next_turn(&tc).await;
 
     assert_eq!(
-        sess.input_queue.get_pending_input(&sess.active_turn).await,
+        sess.input_queue.get_pending_input(&sess.turn_coordinator).await,
         vec![
             TurnInput::UserInput {
                 metadata: crate::session::UserInputMetadata {
@@ -12990,7 +13008,7 @@ async fn tool_calls_reopen_mailbox_delivery_for_current_turn() {
     assert!(output.needs_follow_up);
     assert!(output.tool_future.is_some());
     assert_eq!(
-        sess.input_queue.get_pending_input(&sess.active_turn).await,
+        sess.input_queue.get_pending_input(&sess.turn_coordinator).await,
         vec![TurnInput::InterAgentCommunication(communication.into()).into()],
     );
 }

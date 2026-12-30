@@ -515,20 +515,25 @@ impl Session {
             // Order the receipt and live append together on either side of it.
             // Never wait for this permit while holding the realtime history lock.
             let _checkpoint = super::thread_settings::acquire_persistence_lock(self).await;
-            let active = self.active_turn.lock().await;
-            let mut state = self.state.lock().await;
-            self.live_thread_for_persistence("retain realtime context")
-                .map_err(std::io::Error::other)?
-                .seal_realtime_items(records.clone())
-                .await
-                .map_err(std::io::Error::other)?;
-            state.history.record_annotated_items(
-                std::slice::from_mut(&mut input),
-                context.model_info().truncation_policy.into(),
-            );
-            if let Some(running) = active.as_ref().and_then(ActiveTurn::running) {
-                InputOrigin::transcript(media_call_id).record(&running.turn_context);
-            }
+            let state_lock = &self.state;
+            self.turn_coordinator
+                .with_locked_read_async(async |active| -> std::io::Result<()> {
+                    let mut state = state_lock.lock().await;
+                    self.live_thread_for_persistence("retain realtime context")
+                        .map_err(std::io::Error::other)?
+                        .seal_realtime_items(records.clone())
+                        .await
+                        .map_err(std::io::Error::other)?;
+                    state.history.record_annotated_items(
+                        std::slice::from_mut(&mut input),
+                        context.model_info().truncation_policy.into(),
+                    );
+                    if let Some(running) = active.and_then(ActiveTurn::running) {
+                        InputOrigin::transcript(media_call_id).record(&running.turn_context);
+                    }
+                    Ok(())
+                })
+                .await?;
         }
         history
             .lock()

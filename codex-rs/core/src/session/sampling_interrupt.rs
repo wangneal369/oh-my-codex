@@ -2,11 +2,8 @@
 
 use super::session::Session;
 use super::turn_context::TurnContext;
-use crate::state::ActiveTurn;
-use codex_features::Feature;
-use codex_protocol::error::CodexErr;
+use super::turn_coordinator::InterruptOutcome;
 use codex_protocol::error::Result as CodexResult;
-use std::ops::ControlFlow;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
@@ -23,6 +20,17 @@ impl Drop for SamplingInterrupt {
 }
 
 impl SamplingInterrupt {
+    pub(super) fn new(tools: CancellationToken) -> Self {
+        Self {
+            tools,
+            finished: CancellationToken::new(),
+        }
+    }
+
+    pub(super) fn cancel_tools(&self) {
+        self.tools.cancel();
+    }
+
     pub(crate) fn enabled(turn: &TurnContext) -> bool {
         turn.multi_agent_version == codex_protocol::protocol::MultiAgentVersion::V3
             || turn.config.multi_agent_v2.interrupt_at_item_boundary
@@ -35,33 +43,18 @@ impl SamplingInterrupt {
         turn: &TurnContext,
         tools: &CancellationToken,
     ) -> CodexResult<()> {
-        let mut active = session.active_turn.lock().await;
-        let active = matching_turn(&mut active, turn).ok_or(CodexErr::TurnAborted)?;
-        if tools.is_cancelled() {
-            return Err(CodexErr::TurnAborted);
-        }
-        active.sampling_interrupt = Some(Self {
-            tools: tools.clone(),
-            finished: CancellationToken::new(),
-        });
-        Ok(())
+        session
+            .turn_coordinator
+            .register_sampling_interrupt(turn, tools)
+            .await
     }
 
     /// Releases an uninterrupted attempt; returns whether a stop is pending instead.
     pub(crate) async fn unregister(session: &Session, turn: &TurnContext) -> bool {
-        let mut active = session.active_turn.lock().await;
-        let Some(active) = matching_turn(&mut active, turn) else {
-            return false;
-        };
-        if active
-            .sampling_interrupt
-            .as_ref()
-            .is_some_and(Self::is_requested)
-        {
-            return true;
-        }
-        active.sampling_interrupt = None;
-        false
+        session
+            .turn_coordinator
+            .unregister_sampling_interrupt(turn)
+            .await
     }
 
     pub(crate) fn is_requested(&self) -> bool {
@@ -69,63 +62,46 @@ impl SamplingInterrupt {
     }
 
     pub(crate) async fn is_requested_for(session: &Session, turn: &TurnContext) -> bool {
-        let mut active = session.active_turn.lock().await;
-        matching_turn(&mut active, turn)
-            .and_then(|active| active.sampling_interrupt.as_ref())
-            .is_some_and(Self::is_requested)
+        session
+            .turn_coordinator
+            .is_sampling_interrupt_requested(turn)
+            .await
     }
 
     pub(super) async fn request(
         session: &Arc<Session>,
         slot_reply: Option<tokio::sync::oneshot::Sender<Arc<super::worker_stop::WorkerSlots>>>,
     ) {
-        let action = {
-            let active = session.active_turn.lock().await;
-            if let Some(reply) = slot_reply {
-                let _ = reply.send(session.worker_slots());
+        let outcome = session
+            .turn_coordinator
+            .request_interrupt(
+                slot_reply,
+                session.enabled(codex_features::Feature::WakeOnAgentMessages),
+                || session.mark_interrupted(),
+            )
+            .await;
+        match outcome {
+            InterruptOutcome::AlreadyRequested => {}
+            InterruptOutcome::HardAbort {
+                had_active_turn,
+                closing,
+            } => {
+                session
+                    .finish_interrupt_abort(had_active_turn, closing)
+                    .await;
             }
-            if let Some(turn) = active.as_ref()
-                && let Some(interrupt) = turn.sampling_interrupt.as_ref()
-            {
-                if interrupt.is_requested() {
-                    return;
-                }
-                interrupt.tools.cancel();
-                let Some(running) = turn.running() else {
-                    return;
-                };
-                running.mcp_elicitation_cancellation.cancel();
-                ControlFlow::Continue(
-                    running
-                        .turn_context
-                        .config
-                        .features
-                        .enabled(Feature::CodeModeInterrupt),
-                )
-            } else {
-                // Claim the hard abort under the same lock that admits a sampling attempt.
-                ControlFlow::Break(session.interrupt_turn(active))
-            }
-        };
-        match action {
-            ControlFlow::Break(abort) => abort.await,
-            ControlFlow::Continue(true) => {
+            InterruptOutcome::SamplingCancelled {
+                interrupt_code_mode: true,
+            } => {
                 session
                     .services
                     .code_mode_service
                     .interrupt_active_cells()
                     .await;
             }
-            ControlFlow::Continue(false) => {}
+            InterruptOutcome::SamplingCancelled {
+                interrupt_code_mode: false,
+            } => {}
         }
     }
-}
-
-fn matching_turn<'a>(
-    active: &'a mut Option<ActiveTurn>,
-    turn: &TurnContext,
-) -> Option<&'a mut ActiveTurn> {
-    active
-        .as_mut()
-        .filter(|active| active.running_for(turn).is_some())
 }

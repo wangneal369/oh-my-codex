@@ -224,9 +224,13 @@ impl ReviewHost for ReviewRuntime {
     async fn servicing_turn(
         &self,
     ) -> Option<(String, Arc<codex_protocol::openai_models::ModelInfo>)> {
-        let active = self.session.active_turn.lock().await;
-        let turn = &active.as_ref()?.running()?.turn_context;
-        Some((turn.sub_id.clone(), Arc::clone(&turn.model_info().model)))
+        self.session
+            .turn_coordinator
+            .inspect_running(|running| {
+                let turn = &running.turn_context;
+                (turn.sub_id.clone(), Arc::clone(&turn.model_info().model))
+            })
+            .await
     }
 
     fn start_shadow(

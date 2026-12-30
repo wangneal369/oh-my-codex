@@ -184,93 +184,118 @@ impl Session {
         // Validate and publish local changes under both locks. The host
         // checks the confirmed limit after both guards leave this scope.
         let (host, previous, next) = {
-            let (mut active, mut state) = self.lock_active_with(&self.state).await;
-            let running = active
-                .as_mut()
-                .filter(|_| !cancellation.is_cancelled())
-                .and_then(|active| target.running_mut(active))
-                .ok_or("This proposal is no longer active.")?;
-            if !Arc::ptr_eq(&target.current, &turn.next_step_settings()) {
-                return Err("Turn settings changed concurrently. Retry the update.".into());
+            enum Outcome {
+                Done(Option<(crate::config::Config, crate::config::Config)>),
+                Increase(usize, std::num::NonZeroUsize),
             }
-            if let Some(next) = change.max_concurrent_subagents
-                && let Some(admission) = self.host_turn_admission()
-            {
-                let host = admission
-                    .concurrency_limit()
-                    .filter(|limit| limit.can_increase())
-                    .ok_or("Host limit changes are unavailable.")?;
-                let previous = target.subagent_limit.ok_or("Missing host limit.")?;
-                if change.reasoning_effort.is_some() || next.get() < previous {
-                    return Err("Expected a standalone subagent limit update.".into());
-                }
-                (host, previous, next)
-            } else {
-                let config = &mut state.session_configuration;
-                let prepared = if let Some(effort) = &change.reasoning_effort {
-                    let chat = &config.step_settings.collaboration_mode;
-                    if !target.matches_chat_effort(chat) {
-                        return Err("The chat settings changed. Request a new confirmation.".into());
+            let outcome = self
+                .turn_coordinator
+                .with_turn_and(&self.state, |active, state| -> Result<Outcome, String> {
+                    let running = active
+                        .as_mut()
+                        .filter(|_| !cancellation.is_cancelled())
+                        .and_then(|active| target.running_mut(active))
+                        .ok_or("This proposal is no longer active.")?;
+                    if !Arc::ptr_eq(&target.current, &turn.next_step_settings()) {
+                        return Err("Turn settings changed concurrently. Retry the update.".into());
                     }
-                    if let Some(catalog) = self.services.models_manager.refreshed_model_catalog()
-                        && let Some(model) = catalog.iter().find(|model| model.slug == chat.model())
+                    if let Some(next) = change.max_concurrent_subagents
+                        && let Some(admission) = self.host_turn_admission()
                     {
-                        ensure_reasoning_effort_supported(
-                            &model.slug,
-                            model
-                                .supported_reasoning_levels
-                                .iter()
-                                .map(|level| &level.effort),
-                            effort,
+                        admission
+                            .concurrency_limit()
+                            .filter(|limit| limit.can_increase())
+                            .ok_or("Host limit changes are unavailable.")?;
+                        let previous = target.subagent_limit.ok_or("Missing host limit.")?;
+                        if change.reasoning_effort.is_some() || next.get() < previous {
+                            return Err("Expected a standalone subagent limit update.".into());
+                        }
+                        return Ok(Outcome::Increase(previous, next));
+                    }
+                    let config = &mut state.session_configuration;
+                    let prepared = if let Some(effort) = &change.reasoning_effort {
+                        let chat = &config.step_settings.collaboration_mode;
+                        if !target.matches_chat_effort(chat) {
+                            return Err(
+                                "The chat settings changed. Request a new confirmation.".into(),
+                            );
+                        }
+                        if let Some(catalog) = self.services.models_manager.refreshed_model_catalog()
+                            && let Some(model) =
+                                catalog.iter().find(|model| model.slug == chat.model())
+                        {
+                            ensure_reasoning_effort_supported(
+                                &model.slug,
+                                model
+                                    .supported_reasoning_levels
+                                    .iter()
+                                    .map(|level| &level.effort),
+                                effort,
+                            )?;
+                        }
+                        let settings = target.current.with_effort(effort);
+                        self.validate_active_step_settings(
+                            turn,
+                            &settings,
+                            config,
+                            &self.services.turn_environments.selections(),
+                        )
+                        .map_err(|e| e.to_string())?;
+                        check_legacy_turn_safety(
+                            turn,
+                            &target.current,
+                            &settings,
+                            &config.original_config_do_not_use,
                         )?;
-                    }
-                    let settings = target.current.with_effort(effort);
-                    self.validate_active_step_settings(
-                        turn,
-                        &settings,
-                        config,
-                        &self.services.turn_environments.selections(),
-                    )
-                    .map_err(|e| e.to_string())?;
-                    check_legacy_turn_safety(
-                        turn,
-                        &target.current,
-                        &settings,
-                        &config.original_config_do_not_use,
-                    )?;
-                    Some((effort, settings))
-                } else {
-                    None
-                };
+                        Some((effort, settings))
+                    } else {
+                        None
+                    };
 
-                // The residency lock checks pending reservations before changing the
-                // limit. Nothing after that check can reject the live update.
-                if let Some(limit) = change.max_concurrent_subagents {
-                    let runtime = &self.services.local_agent_runtime;
-                    if runtime.subagent_limit(&turn.config, turn.multi_agent_version)
-                        != target.subagent_limit
-                    {
-                        return Err(
-                            "The subagent limit changed. Request a new confirmation.".into()
-                        );
+                    // The residency lock checks pending reservations before changing the
+                    // limit. Nothing after that check can reject the live update.
+                    if let Some(limit) = change.max_concurrent_subagents {
+                        let runtime = &self.services.local_agent_runtime;
+                        if runtime.subagent_limit(&turn.config, turn.multi_agent_version)
+                            != target.subagent_limit
+                        {
+                            return Err(
+                                "The subagent limit changed. Request a new confirmation.".into(),
+                            );
+                        }
+                        runtime.set_subagent_limit(limit.get())?;
                     }
-                    runtime.set_subagent_limit(limit.get())?;
+                    if let Some((effort, settings)) = prepared {
+                        let notify = !self.services.extensions.config_contributors().is_empty();
+                        let before = notify.then(|| Self::build_effective_session_config(config));
+                        let selected = Arc::make_mut(&mut config.step_settings);
+                        selected
+                            .effort_before_override
+                            .get_or_insert_with(|| selected.collaboration_mode.reasoning_effort());
+                        selected.collaboration_mode.settings.reasoning_effort =
+                            Some(effort.clone());
+                        publish_next_step_settings(running, settings);
+                        let after = notify.then(|| Self::build_effective_session_config(config));
+                        return Ok(Outcome::Done(before.zip(after)));
+                    }
+                    Ok(Outcome::Done(None))
+                })
+                .await?;
+            match outcome {
+                Outcome::Done(configs) => {
+                    if let Some((before, after)) = configs {
+                        self.emit_config_changed_contributors(Some(&before), Some(&after));
+                    }
+                    return Ok(());
                 }
-                if let Some((effort, settings)) = prepared {
-                    let notify = !self.services.extensions.config_contributors().is_empty();
-                    let before = notify.then(|| Self::build_effective_session_config(config));
-                    let selected = Arc::make_mut(&mut config.step_settings);
-                    selected
-                        .effort_before_override
-                        .get_or_insert_with(|| selected.collaboration_mode.reasoning_effort());
-                    selected.collaboration_mode.settings.reasoning_effort = Some(effort.clone());
-                    publish_next_step_settings(running, settings);
-                    let after = notify.then(|| Self::build_effective_session_config(config));
-                    drop(state);
-                    drop(active);
-                    self.emit_config_changed_contributors(before.as_ref(), after.as_ref());
+                Outcome::Increase(previous, next) => {
+                    let host = self
+                        .host_turn_admission()
+                        .and_then(|admission| admission.concurrency_limit())
+                        .filter(|limit| limit.can_increase())
+                        .ok_or("Host limit changes are unavailable.")?;
+                    (host, previous, next)
                 }
-                return Ok(());
             }
         };
 
