@@ -14,28 +14,28 @@ async fn tui_mode_picker_requires_confirmation_and_explains_restart() {
     let mut screens = Vec::new();
     for current in [false, true] {
         let (mut app, mut events, _ops) = make_test_app_with_channels().await;
-        app.chat_widget.local_settings.tui.fullscreen_transcript = current;
-        let before = app.chat_widget.local_settings.clone();
+        app.thread_ledger.current_mut().chat_widget.local_settings.tui.fullscreen_transcript = current;
+        let before = app.thread_ledger.current_mut().chat_widget.local_settings.clone();
         let other = if current { KeyCode::Up } else { KeyCode::Down };
-        app.chat_widget.show_tui_mode_picker();
+        app.thread_ledger.current_mut().chat_widget.show_tui_mode_picker();
         for width in [80, 40] {
             screens.push(format!(
                 "fullscreen={current}, width={width}\n{}",
-                render_bottom_popup(&app.chat_widget, width)
+                render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, width)
             ));
         }
-        app.chat_widget.handle_key_event(other.into());
-        app.chat_widget.handle_key_event(KeyCode::Esc.into());
-        assert_eq!(app.chat_widget.local_settings, before);
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(other.into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.local_settings, before);
         while let Ok(event) = events.try_recv() {
             assert!(!matches!(
                 event,
                 AppEvent::FullscreenTranscriptSelected { .. }
             ));
         }
-        app.chat_widget.show_tui_mode_picker();
-        app.chat_widget.handle_key_event(other.into());
-        app.chat_widget.handle_key_event(KeyCode::Enter.into());
+        app.thread_ledger.current_mut().chat_widget.show_tui_mode_picker();
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(other.into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
         let mut choices = Vec::new();
         while let Ok(event) = events.try_recv() {
             if let AppEvent::FullscreenTranscriptSelected { enabled } = event {
@@ -43,7 +43,7 @@ async fn tui_mode_picker_requires_confirmation_and_explains_restart() {
             }
         }
         assert_eq!(choices, vec![!current]);
-        assert_eq!(app.chat_widget.local_settings, before);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.local_settings, before);
     }
     insta::assert_snapshot!(screens.join("\n\n"));
 }
@@ -59,13 +59,13 @@ async fn tui_mode_picker_saves_selected_config_without_changing_the_live_mode() 
     let (mut app, _events, _ops) = make_test_app_with_channels().await;
     app.local_settings.user_config_path = selected.clone();
     let mut expected_app = app.local_settings.clone();
-    let mut expected_widget = app.chat_widget.local_settings.clone();
+    let mut expected_widget = app.thread_ledger.current_mut().chat_widget.local_settings.clone();
     for enabled in [true, false] {
         app.save_fullscreen_transcript(enabled).await;
         expected_app.tui.fullscreen_transcript = enabled;
         expected_widget.tui.fullscreen_transcript = enabled;
         assert_eq!(
-            (&app.local_settings, &app.chat_widget.local_settings),
+            (&app.local_settings, &app.thread_ledger.current_mut().chat_widget.local_settings),
             (&expected_app, &expected_widget)
         );
         let saved: toml::Value = toml::from_str(&std::fs::read_to_string(&selected)?)?;
@@ -97,12 +97,12 @@ async fn tui_mode_picker_failed_save_preserves_the_preference() -> anyhow::Resul
     app.local_settings.user_config_path = AbsolutePathBuf::from_absolute_path(&path)?;
     let before = (
         app.local_settings.clone(),
-        app.chat_widget.local_settings.clone(),
+        app.thread_ledger.current_mut().chat_widget.local_settings.clone(),
     );
     app.save_fullscreen_transcript(!before.0.tui.fullscreen_transcript)
         .await;
     assert_eq!(
-        (&app.local_settings, &app.chat_widget.local_settings),
+        (&app.local_settings, &app.thread_ledger.current_mut().chat_widget.local_settings),
         (&before.0, &before.1)
     );
     assert_eq!(std::fs::read_to_string(path)?, "[invalid\n");

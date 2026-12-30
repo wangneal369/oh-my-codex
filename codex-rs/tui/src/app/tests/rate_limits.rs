@@ -79,15 +79,15 @@ fn render_status_output(
     app_event_rx: &mut tokio::sync::mpsc::UnboundedReceiver<AppEvent>,
 ) -> String {
     while app_event_rx.try_recv().is_ok() {}
-    app.chat_widget.show_status(/*quota_request*/ None);
-    let popup = render_bottom_popup(&app.chat_widget, /*width*/ 120);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.show_status(/*quota_request*/ None);
+    let popup = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 120);
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::from(KeyCode::Esc));
     popup
 }
 
 fn deliver_usage_limit_error(app: &mut App) {
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::Error(ErrorNotification {
             error: AppServerTurnError {
                 misalignment: None,
@@ -123,7 +123,7 @@ async fn remote_account_retries_without_params_on_legacy_server() -> Result<()> 
     use session_lifecycle_requests::HistoryCapabilities;
 
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
-    set_chatgpt_auth(&mut app.chat_widget);
+    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
     let mut tui = crate::tui::test_support::make_test_tui()?;
     for (capabilities, balance) in [
         (
@@ -208,41 +208,41 @@ async fn monthly_provider_notice_waits_for_fresh_spend_after_a_thread_switch() -
             app.config.clone(),
             /*initial_user_message*/ None,
         );
-        app.install_thread_widget(id, init, Some(&session), app.task_root, id == second);
-        app.chat_widget.handle_thread_session_quiet(session);
-        assert!(app.chat_widget.usage_notice(/*width*/ 88).is_none());
+        app.install_thread_widget(id, init, Some(&session), app.thread_ledger.current().task_root, id == second);
+        app.thread_ledger.current_mut().chat_widget.handle_thread_session_quiet(session);
+        assert!(app.thread_ledger.current_mut().chat_widget.usage_notice(/*width*/ 88).is_none());
         if id == second {
             let limit = usage.individual_limit.as_mut().unwrap();
             limit.used = "9.10".into();
             limit.remaining_percent = 9;
         }
-        app.chat_widget.on_provider_usage_read(&usage);
+        app.thread_ledger.current_mut().chat_widget.on_provider_usage_read(&usage);
         assert_eq!(warnings(), expected_warnings);
-        assert!(app.chat_widget.usage_notice(/*width*/ 88).is_some());
+        assert!(app.thread_ledger.current_mut().chat_widget.usage_notice(/*width*/ 88).is_some());
     }
     // Returning to a retained view restores its own balance, even for the same provider ID.
     app.select_loaded_view(app.thread_view_key(first));
-    let notice = app.chat_widget.usage_notice(/*width*/ 88).unwrap();
+    let notice = app.thread_ledger.current_mut().chat_widget.usage_notice(/*width*/ 88).unwrap();
     assert!(notice.to_string().contains("11% left"));
 
     let mut session = test_thread_session(ThreadId::new(), app.config.cwd.to_path_buf());
     session.model_provider_id = "gateway".into();
-    app.chat_widget.handle_thread_session_quiet(session);
-    assert!(app.chat_widget.usage_notice(/*width*/ 88).is_none());
-    app.chat_widget.on_provider_usage_read(&usage);
+    app.thread_ledger.current_mut().chat_widget.handle_thread_session_quiet(session);
+    assert!(app.thread_ledger.current_mut().chat_widget.usage_notice(/*width*/ 88).is_none());
+    app.thread_ledger.current_mut().chat_widget.on_provider_usage_read(&usage);
     assert_eq!(warnings(), 0);
 
-    app.chat_widget.update_account_state(
+    app.thread_ledger.current_mut().chat_widget.update_account_state(
         /*status_account_display*/ None, /*plan_type*/ None,
         /*has_chatgpt_account*/ false, /*has_codex_backend_auth*/ false,
     );
-    assert!(app.chat_widget.usage_notice(/*width*/ 88).is_none());
-    app.chat_widget.on_provider_usage_read(&usage);
+    assert!(app.thread_ledger.current_mut().chat_widget.usage_notice(/*width*/ 88).is_none());
+    app.thread_ledger.current_mut().chat_widget.on_provider_usage_read(&usage);
     assert_eq!(warnings(), 1);
 
     usage.individual_limit.as_mut().unwrap().resets_at = chrono::Local::now().timestamp() - 1;
-    app.chat_widget.on_provider_usage_read(&usage);
-    assert!(app.chat_widget.usage_notice(/*width*/ 88).is_none());
+    app.thread_ledger.current_mut().chat_widget.on_provider_usage_read(&usage);
+    assert!(app.thread_ledger.current_mut().chat_widget.usage_notice(/*width*/ 88).is_none());
     assert_eq!(warnings(), 0);
     Ok(())
 }
@@ -307,14 +307,14 @@ experimental_bearer_token = "fake-provider-token"
         /*initial_user_message*/ None,
     );
     app.replace_chat_widget(ChatWidget::new_with_app_event(init));
-    app.chat_widget.forget_inherited_quota_provider();
+    app.thread_ledger.current_mut().chat_widget.forget_inherited_quota_provider();
     let (mut server, requests, proxy) =
         Box::pin(session_lifecycle_requests::start_recording_remote_app_server(&app.config))
             .await?;
-    app.chat_widget.thread_params_mode = server.thread_params_mode();
+    app.thread_ledger.current_mut().chat_widget.thread_params_mode = server.thread_params_mode();
 
     // Only the server sees the first thread's effective URL. Both widgets see the same definition.
-    let provider = app.chat_widget.config_ref().model_providers["codex"].clone();
+    let provider = app.thread_ledger.current().chat_widget.config_ref().model_providers["codex"].clone();
     let handle = server.request_handle();
     let set_usage_url = |path: &str| {
         let edit = crate::config_update::replace_config_value(
@@ -344,7 +344,7 @@ experimental_bearer_token = "fake-provider-token"
     rolling.credits = None;
     deliver_rolling_rate_limit_snapshot(&mut app, &server, rolling.clone()).await;
     let request_id = uuid::Uuid::new_v4();
-    app.chat_widget.show_status(Some(request_id));
+    app.thread_ledger.current_mut().chat_widget.show_status(Some(request_id));
     app.refresh_rate_limits(
         &server,
         RateLimitRefreshOrigin::StatusCommand { request_id },
@@ -352,11 +352,11 @@ experimental_bearer_token = "fake-provider-token"
     let loaded = next_rate_limits_loaded(&mut events).await?;
     assert_matches!(&loaded, AppEvent::RateLimitsLoaded { result: Ok(_), .. });
     Box::pin(app.handle_event(&mut tui, &mut server, loaded)).await?;
-    let card = render_bottom_popup(&app.chat_widget, /*width*/ 120);
+    let card = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 120);
     assert!(card.contains("$12.34 of $20.00 used"), "{card}");
     assert!(card.contains("75% left"), "{card}");
     assert!(!card.contains("chatgpt.com/settings/usage"));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::from(KeyCode::Esc));
 
     // A later rolling window must retain the monthly spend and gateway name.
@@ -376,7 +376,7 @@ experimental_bearer_token = "fake-provider-token"
     session.model_provider_id = "codex".into();
     let mut widget = super::view_routing_tests::widget(&app, &mut tui);
     widget.handle_thread_session_quiet(session);
-    app.insert_attached_widget(peer, widget, app.task_root);
+    app.insert_attached_widget(peer, widget, app.thread_ledger.current().task_root);
     app.select_loaded_view(peer);
     assert!(!render_status_output(&mut app, &mut events).contains("Monthly spend"));
     app.select_loaded_view(first_key);
@@ -406,14 +406,14 @@ experimental_bearer_token = "fake-provider-token"
     app.drain_active_thread_events(&mut tui).await?;
     assert_eq!(app.active_thread_id(), Some(second));
     assert_eq!(
-        app.chat_widget.config_ref().model_providers["codex"],
+        app.thread_ledger.current().chat_widget.config_ref().model_providers["codex"],
         provider
     );
     assert!(!render_status_output(&mut app, &mut events).contains("Monthly spend"));
     Box::pin(app.handle_event(&mut tui, &mut server, late)).await?;
     assert!(app.rate_limit_poll_deadline().unwrap() <= std::time::Instant::now());
     let request_id = uuid::Uuid::new_v4();
-    app.chat_widget.show_status(Some(request_id));
+    app.thread_ledger.current_mut().chat_widget.show_status(Some(request_id));
     app.refresh_rate_limits(
         &server,
         RateLimitRefreshOrigin::StatusCommand { request_id },
@@ -421,7 +421,7 @@ experimental_bearer_token = "fake-provider-token"
     let loaded = next_rate_limits_loaded(&mut events).await?;
     assert_matches!(&loaded, AppEvent::RateLimitsLoaded { result: Err(_), .. });
     Box::pin(app.handle_event(&mut tui, &mut server, loaded)).await?;
-    let card = render_bottom_popup(&app.chat_widget, /*width*/ 120);
+    let card = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 120);
     assert!(card.contains("data not available yet"), "{card}");
     assert!(!card.contains("Monthly spend"), "{card}");
     assert!(
@@ -504,8 +504,8 @@ experimental_bearer_token = "fake-provider-token"
             "{}",
             next_history_message(&mut events)
         );
-        assert_eq!(app.chat_widget.quota_provider_id(), provider_id);
-        let config = app.chat_widget.config_ref();
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.quota_provider_id(), provider_id);
+        let config = app.thread_ledger.current().chat_widget.config_ref();
         let default = config.model_providers.get(provider_id);
         assert_eq!(default.is_some(), provider_id == "configured");
         assert!(default.is_none_or(|provider| provider.usage_url.is_none()));
@@ -515,14 +515,14 @@ experimental_bearer_token = "fake-provider-token"
             "expected an immediate usage read for {provider_id}"
         );
         let request_id = uuid::Uuid::new_v4();
-        app.chat_widget.show_status(Some(request_id));
+        app.thread_ledger.current_mut().chat_widget.show_status(Some(request_id));
         app.refresh_rate_limits(
             &server,
             RateLimitRefreshOrigin::StatusCommand { request_id },
         );
         let loaded = next_rate_limits_loaded(&mut events).await?;
         Box::pin(app.handle_event(&mut tui, &mut server, loaded)).await?;
-        let card = render_bottom_popup(&app.chat_widget, /*width*/ 120);
+        let card = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 120);
         let reads =
             session_lifecycle_requests::recorded_params(&requests, "account/rateLimits/read");
         assert_eq!(reads.last().unwrap()["threadId"], id.to_string());
@@ -536,7 +536,7 @@ experimental_bearer_token = "fake-provider-token"
             usage_url.is_some()
         );
         assert_eq!(
-            app.chat_widget.rate_limit_source().is_some(),
+            app.thread_ledger.current_mut().chat_widget.rate_limit_source().is_some(),
             usage_url.is_some()
         );
     }
@@ -550,7 +550,7 @@ experimental_bearer_token = "fake-provider-token"
 async fn backend_banner_state_survives_widget_replacement() -> Result<()> {
     for dismiss in [false, true] {
         let (mut app, _rx, _op_rx) = make_test_app_with_channels().await;
-        set_chatgpt_auth(&mut app.chat_widget);
+        set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
         let mut response = account_rate_limits_response(rate_limit_snapshot(
             /*used_percent*/ 100, /*rate_limit_reached_type*/ None,
             /*spend_control_reached*/ None,
@@ -561,10 +561,10 @@ async fn backend_banner_state_survives_widget_replacement() -> Result<()> {
             "description": "Choose how to continue.",
             "ctas": [{"action": "view_usage", "label": "View usage"}]
         }));
-        app.chat_widget.update_backend_banner(&response);
-        assert!(render_bottom_popup(&app.chat_widget, /*width*/ 90).contains("View usage"));
+        app.thread_ledger.current_mut().chat_widget.update_backend_banner(&response);
+        assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90).contains("View usage"));
         if dismiss {
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
         }
         let mut tui = crate::tui::test_support::make_test_tui()?;
@@ -575,22 +575,22 @@ async fn backend_banner_state_survives_widget_replacement() -> Result<()> {
         );
         app.replace_chat_widget(ChatWidget::new_with_app_event(init));
         set_active_cell(
-            &mut app.chat_widget,
+            &mut app.thread_ledger.current_mut().chat_widget,
             Box::new(PlainHistoryCell::new(Vec::new())),
         );
-        app.chat_widget.pre_draw_tick();
+        app.thread_ledger.current_mut().chat_widget.pre_draw_tick();
         assert_eq!(
-            render_bottom_popup(&app.chat_widget, /*width*/ 90).contains("View usage"),
+            render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90).contains("View usage"),
             !dismiss
         );
-        app.chat_widget.update_backend_banner(&response);
+        app.thread_ledger.current_mut().chat_widget.update_backend_banner(&response);
         assert_eq!(
-            render_bottom_popup(&app.chat_widget, /*width*/ 90).contains("View usage"),
+            render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90).contains("View usage"),
             !dismiss
         );
         response.rate_limit_upsell = None;
-        app.chat_widget.update_backend_banner(&response);
-        assert!(!render_bottom_popup(&app.chat_widget, /*width*/ 90).contains("View usage"));
+        app.thread_ledger.current_mut().chat_widget.update_backend_banner(&response);
+        assert!(!render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90).contains("View usage"));
     }
     Ok(())
 }
@@ -602,9 +602,9 @@ async fn accepted_rate_limit_read_updates_billing_after_its_status_card_is_gone(
     let (mut app, mut events, _) = make_test_app_with_channels().await;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let mut server =
-        crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref()).await?;
+        crate::start_embedded_app_server_for_picker(app.thread_ledger.current().chat_widget.config_ref()).await?;
     let card_id = uuid::Uuid::new_v4();
-    app.chat_widget.show_status(Some(card_id));
+    app.thread_ledger.current_mut().chat_widget.show_status(Some(card_id));
     let origin = RateLimitRefreshOrigin::StatusCommand {
         request_id: card_id,
     };
@@ -644,7 +644,7 @@ async fn accepted_rate_limit_read_updates_billing_after_its_status_card_is_gone(
     ))
     .await?;
     assert_eq!(
-        app.chat_widget.current_plan_type(),
+        app.thread_ledger.current_mut().chat_widget.current_plan_type(),
         Some(PlanType::Business)
     );
     assert!(std::iter::from_fn(|| events.try_recv().ok()).any(|event|
@@ -656,7 +656,7 @@ async fn accepted_rate_limit_read_updates_billing_after_its_status_card_is_gone(
 #[tokio::test]
 async fn rolling_workspace_hard_stops_invalidate_older_rate_limit_reads() -> Result<()> {
     let (mut app, _app_event_rx, _op_rx) = make_test_app_with_channels().await;
-    let app_server = crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref())
+    let app_server = crate::start_embedded_app_server_for_picker(app.thread_ledger.current().chat_widget.config_ref())
         .await
         .expect("embedded app server");
 
@@ -722,14 +722,14 @@ async fn stale_rate_limit_reads_preserve_newer_workspace_hard_stop_for_every_ori
         "reset-consume",
     ] {
         let (mut app, mut app_event_rx, _op_rx) = make_test_app_with_channels().await;
-        set_chatgpt_auth(&mut app.chat_widget);
+        set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
         let mut tui = crate::tui::test_support::make_test_tui()?;
         let mut app_server = Box::pin(crate::start_embedded_app_server_for_picker(
-            app.chat_widget.config_ref(),
+            app.thread_ledger.current().chat_widget.config_ref(),
         ))
         .await?;
 
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .on_rate_limit_snapshot(Some(rate_limit_snapshot(
                 /*used_percent*/ 20,
                 /*rate_limit_reached_type*/ None,
@@ -737,18 +737,18 @@ async fn stale_rate_limit_reads_preserve_newer_workspace_hard_stop_for_every_ori
             )));
         let origin = match origin_name {
             "startup" => RateLimitRefreshOrigin::StartupPrefetch {
-                reset_hint_request_id: app.chat_widget.start_rate_limit_reset_startup_check(),
+                reset_hint_request_id: app.thread_ledger.current_mut().chat_widget.start_rate_limit_reset_startup_check(),
             },
             "status" => {
                 let request_id = uuid::Uuid::new_v4();
-                app.chat_widget.show_status(Some(request_id));
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget.show_status(Some(request_id));
+                app.thread_ledger.current_mut().chat_widget
                     .handle_key_event(KeyEvent::from(KeyCode::Esc));
                 RateLimitRefreshOrigin::StatusCommand { request_id }
             }
             "usage" => {
-                let startup_request_id = app.chat_widget.start_rate_limit_reset_startup_check();
-                app.chat_widget.finish_rate_limit_reset_hint_refresh(
+                let startup_request_id = app.thread_ledger.current_mut().chat_widget.start_rate_limit_reset_startup_check();
+                app.thread_ledger.current_mut().chat_widget.finish_rate_limit_reset_hint_refresh(
                     startup_request_id,
                     Vec::new(),
                     Ok(RateLimitResetCreditsSummary {
@@ -756,10 +756,10 @@ async fn stale_rate_limit_reads_preserve_newer_workspace_hard_stop_for_every_ori
                         credits: None,
                     }),
                 );
-                app.chat_widget.insert_str("/usage");
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget.insert_str("/usage");
+                app.thread_ledger.current_mut().chat_widget
                     .handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget
                     .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
                 loop {
                     match app_event_rx.try_recv() {
@@ -770,10 +770,10 @@ async fn stale_rate_limit_reads_preserve_newer_workspace_hard_stop_for_every_ori
                 }
             }
             "reset-picker" => RateLimitRefreshOrigin::ResetPicker {
-                request_id: app.chat_widget.show_rate_limit_reset_loading_popup(),
+                request_id: app.thread_ledger.current_mut().chat_widget.show_rate_limit_reset_loading_popup(),
             },
             "reset-consume" => RateLimitRefreshOrigin::ResetConsume {
-                request_id: app.chat_widget.show_rate_limit_reset_consuming_popup(),
+                request_id: app.thread_ledger.current_mut().chat_widget.show_rate_limit_reset_consuming_popup(),
             },
             _ => unreachable!("unknown refresh origin"),
         };
@@ -807,7 +807,7 @@ async fn stale_rate_limit_reads_preserve_newer_workspace_hard_stop_for_every_ori
         .await?;
         assert!(matches!(control, AppRunControl::Continue));
 
-        let popup = render_bottom_popup(&app.chat_widget, /*width*/ 100);
+        let popup = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 100);
         match origin_name {
             "usage" => assert!(
                 popup.contains("Redeem reset    None available"),
@@ -829,7 +829,7 @@ async fn stale_rate_limit_reads_preserve_newer_workspace_hard_stop_for_every_ori
             "expected {origin_name} to preserve the last account usage snapshot, got: {status}"
         );
         deliver_usage_limit_error(&mut app);
-        let popup = render_bottom_popup(&app.chat_widget, /*width*/ 100);
+        let popup = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 100);
         assert!(
             popup.contains("Request a limit increase from your owner"),
             "expected {origin_name} to preserve workspace error routing, got: {popup}"
@@ -844,15 +844,15 @@ async fn stale_rate_limit_reads_preserve_newer_workspace_hard_stop_for_every_ori
 #[tokio::test]
 async fn stale_rate_limit_read_does_not_dismiss_visible_workspace_advisory() -> Result<()> {
     let (mut app, _app_event_rx, _op_rx) = make_test_app_with_channels().await;
-    set_chatgpt_auth(&mut app.chat_widget);
+    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let mut app_server = Box::pin(crate::start_embedded_app_server_for_picker(
-        app.chat_widget.config_ref(),
+        app.thread_ledger.current().chat_widget.config_ref(),
     ))
     .await?;
     let request_id = uuid::Uuid::new_v4();
-    app.chat_widget.show_status(Some(request_id));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.show_status(Some(request_id));
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::from(KeyCode::Esc));
     let read_generation = app.rate_limit_hard_stop_generation;
 
@@ -866,12 +866,12 @@ async fn stale_rate_limit_read_does_not_dismiss_visible_workspace_advisory() -> 
         ),
     )
     .await;
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         turn_completed_notification(ThreadId::new(), "turn-1", TurnStatus::Completed),
         /*replay_kind*/ None,
     );
     assert!(
-        render_bottom_popup(&app.chat_widget, /*width*/ 100).contains("Approaching rate limits")
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 100).contains("Approaching rate limits")
     );
 
     Box::pin(app.handle_event(
@@ -892,7 +892,7 @@ async fn stale_rate_limit_read_does_not_dismiss_visible_workspace_advisory() -> 
     .await?;
 
     assert!(
-        render_bottom_popup(&app.chat_widget, /*width*/ 100).contains("Approaching rate limits")
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 100).contains("Approaching rate limits")
     );
     app_server.shutdown().await?;
     Ok(())
@@ -901,10 +901,10 @@ async fn stale_rate_limit_read_does_not_dismiss_visible_workspace_advisory() -> 
 #[tokio::test]
 async fn post_hard_stop_rate_limit_read_clears_recovered_workspace_limit() -> Result<()> {
     let (mut app, mut app_event_rx, _op_rx) = make_test_app_with_channels().await;
-    set_chatgpt_auth(&mut app.chat_widget);
+    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let mut app_server = Box::pin(crate::start_embedded_app_server_for_picker(
-        app.chat_widget.config_ref(),
+        app.thread_ledger.current().chat_widget.config_ref(),
     ))
     .await?;
     deliver_rolling_rate_limit_snapshot(
@@ -919,8 +919,8 @@ async fn post_hard_stop_rate_limit_read_clears_recovered_workspace_limit() -> Re
     .await;
     let read_generation = app.rate_limit_hard_stop_generation;
     let request_id = uuid::Uuid::new_v4();
-    app.chat_widget.show_status(Some(request_id));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.show_status(Some(request_id));
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::from(KeyCode::Esc));
 
     let control = Box::pin(app.handle_event(
@@ -947,7 +947,7 @@ async fn post_hard_stop_rate_limit_read_clears_recovered_workspace_limit() -> Re
         "expected recovered limits, got: {status}"
     );
     deliver_usage_limit_error(&mut app);
-    let popup = render_bottom_popup(&app.chat_widget, /*width*/ 100);
+    let popup = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 100);
     assert!(
         !popup.contains("Request a limit increase from your owner"),
         "expected recovered state to clear workspace error routing, got: {popup}"
@@ -962,7 +962,7 @@ async fn failed_rate_limit_read_preserves_visible_backend_banner() -> Result<()>
     let (mut app, _events, _ops) = make_test_app_with_channels().await;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let mut app_server = Box::pin(crate::start_embedded_app_server_for_picker(
-        app.chat_widget.config_ref(),
+        app.thread_ledger.current().chat_widget.config_ref(),
     ))
     .await?;
     let mut response = account_rate_limits_response(rate_limit_snapshot(
@@ -976,12 +976,12 @@ async fn failed_rate_limit_read_preserves_visible_backend_banner() -> Result<()>
         "title": "Workspace needs credits", "description": "Ask your owner for credits.",
         "ctas": []
     }));
-    app.chat_widget.update_backend_banner(&response);
-    let before = render_bottom_popup(&app.chat_widget, /*width*/ 90);
+    app.thread_ledger.current_mut().chat_widget.update_backend_banner(&response);
+    let before = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90);
     assert!(before.contains("Workspace needs credits"));
     let request_id = uuid::Uuid::new_v4();
-    app.chat_widget.show_status(Some(request_id));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.show_status(Some(request_id));
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::from(KeyCode::Esc));
     let generation = app.rate_limit_hard_stop_generation;
     app.handle_event(
@@ -996,7 +996,7 @@ async fn failed_rate_limit_read_preserves_visible_backend_banner() -> Result<()>
         },
     )
     .await?;
-    assert_eq!(render_bottom_popup(&app.chat_widget, /*width*/ 90), before);
+    assert_eq!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90), before);
     app_server.shutdown().await?;
     Ok(())
 }
@@ -1004,10 +1004,10 @@ async fn failed_rate_limit_read_preserves_visible_backend_banner() -> Result<()>
 #[tokio::test]
 async fn backend_banner_reads_ignore_older_completions() -> Result<()> {
     let (mut app, _events, _ops) = make_test_app_with_channels().await;
-    set_chatgpt_auth(&mut app.chat_widget);
+    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
     let mut session = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
-    app.chat_widget.set_model("test-model-a");
+    app.thread_ledger.current_mut().chat_widget.set_model("test-model-a");
     let mut current = account_rate_limits_response(rate_limit_snapshot(
         /*used_percent*/ 100, /*rate_limit_reached_type*/ None,
         /*spend_control_reached*/ None,
@@ -1071,7 +1071,7 @@ async fn backend_banner_reads_ignore_older_completions() -> Result<()> {
         )
         .await?;
         assert_eq!(
-            render_bottom_popup(&app.chat_widget, /*width*/ 90)
+            render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90)
                 .contains("Selected model usage exhausted"),
             expect_visible
         );

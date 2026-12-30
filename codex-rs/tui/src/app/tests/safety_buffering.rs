@@ -98,8 +98,8 @@ pub(super) fn next_user_turn_event(
 }
 
 fn submit_prompt(app: &mut App, prompt: &str) {
-    app.chat_widget.apply_external_edit(prompt.to_string());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit(prompt.to_string());
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
 }
 
@@ -249,7 +249,7 @@ async fn cold_command_center_opens_release_older_idle_roots() -> Result<()> {
     // Leave each task during its turn. Only the first two settle in the background.
     let mut roots = Vec::new();
     for completed in [true, true, false, false] {
-        let id = app.chat_widget.thread_id().expect("new task");
+        let id = app.thread_ledger.current_mut().chat_widget.thread_id().expect("new task");
         roots.push(server.backend_id().thread(id));
         let started = turn_started_notification(id, "turn");
         app.handle_app_server_event(
@@ -267,7 +267,7 @@ async fn cold_command_center_opens_release_older_idle_roots() -> Result<()> {
         )
         .await?;
         drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
-        assert_ne!(app.chat_widget.thread_id(), Some(id));
+        assert_ne!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(id));
         if completed {
             let done = turn_completed_notification(id, "turn", TurnStatus::Completed);
             app.handle_app_server_event(
@@ -282,12 +282,12 @@ async fn cold_command_center_opens_release_older_idle_roots() -> Result<()> {
         recorded_params(&requests, "thread/unsubscribe"),
         [serde_json::json!({"threadId": oldest.thread_id.to_string()})]
     );
-    assert!(!app.threads.parked_stores.contains_key(&oldest));
-    assert!(app.thread_views.get(oldest).is_none());
+    assert!(!app.thread_ledger.parked_stores.contains_key(&oldest));
+    assert!(app.thread_ledger.get(oldest).is_none());
     for &key in &roots[1..] {
-        assert!(app.threads.parked_stores.contains_key(&key));
+        assert!(app.thread_ledger.parked_stores.contains_key(&key));
         assert!(
-            app.thread_views
+            app.thread_ledger
                 .get(key)
                 .is_some_and(|view| view.parked.is_some())
         );
@@ -321,10 +321,10 @@ async fn embedded_session_switch_routes_background_approval_and_restores_draft()
     let mut server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let mut tui = open_local_task(&mut app, &mut server, &cwd).await?;
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
-    let first = app.chat_widget.thread_id().expect("first session");
-    let first_view = app.chat_widget.view_id().clone();
+    let first = app.thread_ledger.current_mut().chat_widget.thread_id().expect("first session");
+    let first_view = app.thread_ledger.current_mut().chat_widget.view_id().clone();
     // An idle composer presents the replayed approval immediately.
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .submit_user_message_as_plain_user_turn("Run the command".into())
         .expect("submit command");
     app.submit_thread_op(&mut server, first, next_user_turn_event(&mut events))
@@ -342,10 +342,10 @@ async fn embedded_session_switch_routes_background_approval_and_restores_draft()
         /*startup_draft*/ None,
     )
     .await?;
-    let second = app.chat_widget.thread_id().expect("second session");
+    let second = app.thread_ledger.current_mut().chat_widget.thread_id().expect("second session");
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
     assert_ne!(first, second);
-    app.chat_widget.insert_str("Draft for the second session");
+    app.thread_ledger.current_mut().chat_widget.insert_str("Draft for the second session");
     release_command.send(()).unwrap();
     loop {
         let event = server.next_event().await.expect("connected");
@@ -370,19 +370,19 @@ async fn embedded_session_switch_routes_background_approval_and_restores_draft()
         boxed_future!(app.handle_event(&mut tui, &mut server, quit)).await?,
         AppRunControl::Continue
     ));
-    assert!(render_bottom_popup(&app.chat_widget, /*width*/ 90).contains("Stop sessions and quit"));
-    app.chat_widget.handle_key_event(KeyCode::Esc.into());
+    assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90).contains("Stop sessions and quit"));
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
     app.startup_protected_input_boundary = false;
     let key = server.backend_id().thread(first);
     app.threads.overview.hidden_threads.insert(first);
     app.select_loaded_root(&mut tui, &mut server, key, /*from_picker*/ true)
         .await?;
-    assert_eq!(app.chat_widget.view_id(), &first_view);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.view_id(), &first_view);
     assert!(!app.threads.overview.hidden_threads.contains(&first));
     assert!(app.agents().picker_refresh.is_some());
-    assert!(app.chat_widget.has_active_modal());
+    assert!(app.thread_ledger.current_mut().chat_widget.has_active_modal());
     assert!(app.startup_protected_input_boundary);
-    app.chat_widget.handle_key_event(KeyCode::Esc.into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
     while let Ok(event) = events.try_recv() {
         boxed_future!(app.handle_event(&mut tui, &mut server, event)).await?;
     }
@@ -391,7 +391,7 @@ async fn embedded_session_switch_routes_background_approval_and_restores_draft()
         .await?;
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "Draft for the second session"
     );
     let child = ThreadId::new();
@@ -405,12 +405,12 @@ async fn embedded_session_switch_routes_background_approval_and_restores_draft()
     app.handle_app_server_event(&server, AppServerEvent::ServerRequest(Box::new(approval)))
         .await;
     app.capture_root_for_navigation().await;
-    assert!(app.thread_views.current().parked.is_some());
+    assert!(app.thread_ledger.current().parked.is_some());
     let destination = server.backend_id().thread(first);
     app.detach_idle_threads_for_navigation(&mut server, destination)
         .await;
     app.drain_outgoing_thread_events(/*reattached*/ None).await;
-    assert!(app.chat_widget.has_active_modal() || app.chat_widget.has_pending_protected_request());
+    assert!(app.thread_ledger.current_mut().chat_widget.has_active_modal() || app.thread_ledger.current_mut().chat_widget.has_pending_protected_request());
     assert!(!app.reset_thread_event_state_for(Some(destination)).await);
     app.observe_parked_child_lifecycle(
         server.backend_id().thread(child),
@@ -490,7 +490,7 @@ stream_max_retries = 0
     // queued until after the identical steer.
     let turn_id = next_turn_started(&mut app, &mut app_server, thread_id).await;
 
-    let acknowledged_input = app.chat_widget.capture_thread_input_state();
+    let acknowledged_input = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state();
     submit_prompt(&mut app, COMMITTED_STEER);
     let steer = next_user_turn_event(&mut app_event_rx);
     let AppCommand::UserTurn {
@@ -509,7 +509,7 @@ stream_max_retries = 0
         .set_active_turn_id("stale".into());
     app.submit_thread_op(&mut app_server, thread_id, steer)
         .await?;
-    let pending_input = app.chat_widget.capture_thread_input_state();
+    let pending_input = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state();
     let other_id = ThreadId::from_string(
         &app_test_support::create_fake_rollout(
             app.config.codex_home.as_path(),
@@ -540,7 +540,7 @@ stream_max_retries = 0
         )
         .map_err(std::io::Error::other)?;
     }
-    app.threads.thread_event_channels.insert(
+    app.thread_ledger.channels.insert(
         other_id,
         ThreadEventChannel::new_with_session(
             THREAD_EVENT_CHANNEL_CAPACITY,
@@ -553,7 +553,7 @@ stream_max_retries = 0
         Box::pin(app.select_agents_overview_thread(&mut tui, &mut app_server, other_id)).await?;
     } else {
         Box::pin(app.select_agent_thread(&mut tui, &mut app_server, other_id)).await?;
-        app.threads.thread_event_channels[&thread_id]
+        app.thread_ledger.channels[&thread_id]
             .store
             .lock()
             .await
@@ -582,13 +582,13 @@ stream_max_retries = 0
         app.handle_backend_event(&app_server, event).await;
         if let Some(client_id) = committed_id {
             let saved_input = if via_overview {
-                assert!(!app.threads.thread_event_channels.contains_key(&thread_id));
-                app.threads
+                assert!(!app.thread_ledger.channels.contains_key(&thread_id));
+                app.thread_ledger
                     .input_states
                     .get(&app.thread_view_key(thread_id))
                     .cloned()
             } else {
-                let store = app.threads.thread_event_channels[&thread_id]
+                let store = app.thread_ledger.channels[&thread_id]
                     .store
                     .lock()
                     .await;
@@ -630,7 +630,7 @@ stream_max_retries = 0
         AppServerRequestId::Integer(next_request_id + 1)
     );
     {
-        let store = app.threads.thread_event_channels[&thread_id]
+        let store = app.thread_ledger.channels[&thread_id]
             .store
             .lock()
             .await;
@@ -655,7 +655,7 @@ stream_max_retries = 0
 
     wait_for_turn_completed(&mut app, &mut app_server, thread_id).await;
     assert_eq!(
-        app.threads.thread_event_channels[&thread_id]
+        app.thread_ledger.channels[&thread_id]
             .store
             .lock()
             .await
@@ -663,7 +663,7 @@ stream_max_retries = 0
         None
     );
 
-    insta::assert_snapshot!(app.chat_widget.composer_text_with_pending(), @"");
+    insta::assert_snapshot!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), @"");
     assert!(
         std::iter::from_fn(|| app_event_rx.try_recv().ok())
             .all(|event| !matches!(event, AppEvent::CodexOp(AppCommand::UserTurn { .. })))
@@ -1001,11 +1001,11 @@ goals = true
     .await;
     drain_active_thread_events(&mut app);
     assert!(
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .can_retry_safety_buffered_turn(&active_turn_id)
     );
     if let Some(draft) = failing_draft {
-        app.chat_widget.apply_external_edit(draft.to_string());
+        app.thread_ledger.current_mut().chat_widget.apply_external_edit(draft.to_string());
         let source = app_server
             .thread_read(source_thread_id, /*include_turns*/ true)
             .await?;
@@ -1036,9 +1036,9 @@ goals = true
     ))
     .await;
 
-    assert_eq!(app.root_thread_id(), Some(primary_thread_id));
+    assert_eq!(app.thread_ledger.current_mut().root_thread_id(), Some(primary_thread_id));
     assert_eq!(app.active_thread_id(), Some(source_thread_id));
-    assert_eq!(app.chat_widget.thread_id(), Some(source_thread_id));
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(source_thread_id));
     app.bind_task_root(source_thread_id);
     while app_event_rx.try_recv().is_ok() {}
 
@@ -1052,16 +1052,16 @@ goals = true
             .await?;
         let mut settings = next_thread_settings_updated(&mut app_server, source_thread_id).await;
         settings.thread_settings.model_provider = "openai".to_string();
-        app.chat_widget.on_thread_settings_updated(settings);
-        app.chat_widget.update_account_state(
+        app.thread_ledger.current_mut().chat_widget.on_thread_settings_updated(settings);
+        app.thread_ledger.current_mut().chat_widget.update_account_state(
             /*status_account_display*/ None, /*plan_type*/ None,
             /*has_chatgpt_account*/ true, /*has_codex_backend_auth*/ false,
         );
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .set_feature_enabled(Feature::CliDaybreak, /*enabled*/ true);
         // Recheck at dispatch: the faster model may now require Daybreak even
         // though it was a Standard option when the retry was offered.
-        let mut models = app.chat_widget.model_catalog().models().to_vec();
+        let mut models = app.thread_ledger.current_mut().chat_widget.model_catalog().models().to_vec();
         let mut required = models
             .iter()
             .find(|model| model.model == FASTER_MODEL)
@@ -1071,9 +1071,9 @@ goals = true
         required.available_access_programs.as_mut().unwrap().cyber =
             vec![CyberAccessProgram::DaybreakRed];
         models.push(required);
-        crate::chatwidget::tests::helpers::set_test_model_catalog(&mut app.chat_widget, models);
+        crate::chatwidget::tests::helpers::set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, models);
         for (model, enabled) in [("red-only", false), (FASTER_MODEL, true)] {
-            app.chat_widget.set_daybreak_enabled(enabled);
+            app.thread_ledger.current_mut().chat_widget.set_daybreak_enabled(enabled);
             Box::pin(app.retry_safety_buffered_turn(
                 &mut tui,
                 &mut app_server,
@@ -1086,7 +1086,7 @@ goals = true
                 },
             ))
             .await;
-            assert_eq!(app.chat_widget.thread_id(), Some(source_thread_id));
+            assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(source_thread_id));
             let source = app_server
                 .thread_read(source_thread_id, /*include_turns*/ true)
                 .await?;
@@ -1105,7 +1105,7 @@ goals = true
             lines_to_single_string(&error_cell.display_lines(/*width*/ 200)),
             @"■ Daybreak support for model gpt-5.6-luna could not be confirmed by the connected server. Use /daybreak to turn it off, or choose a compatible model and server."
         );
-        app.chat_widget.set_daybreak_enabled(/*enabled*/ false);
+        app.thread_ledger.current_mut().chat_widget.set_daybreak_enabled(/*enabled*/ false);
 
         let extra_root =
             AbsolutePathBuf::resolve_path_against_base("extra", app.config.cwd.as_path());
@@ -1134,7 +1134,7 @@ goals = true
         app.config
             .permissions
             .set_permission_profile(permission_profile.clone())?;
-        app.chat_widget.set_permission_profile_with_active_profile(
+        app.thread_ledger.current_mut().chat_widget.set_permission_profile_with_active_profile(
             permission_profile,
             /*active_permission_profile*/ None,
         )?;
@@ -1151,7 +1151,7 @@ goals = true
 
     if scenario == SafetyRetryScenario::PendingPermissions {
         app.runtime_permission_profile_override = Some(
-            RuntimePermissionProfileOverride::from_config(app.chat_widget.config_ref()),
+            RuntimePermissionProfileOverride::from_config(app.thread_ledger.current_mut().chat_widget.config_ref()),
         );
         app.select_permission_profile(
             &mut app_server,
@@ -1181,10 +1181,10 @@ goals = true
 
     if scenario == SafetyRetryScenario::UnsupportedPermissions {
         assert_eq!(app.active_thread_id(), Some(source_thread_id));
-        assert_eq!(app.root_thread_id(), Some(source_thread_id));
-        assert_eq!(app.chat_widget.thread_id(), Some(source_thread_id));
+        assert_eq!(app.thread_ledger.current_mut().root_thread_id(), Some(source_thread_id));
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(source_thread_id));
         assert!(
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .can_retry_safety_buffered_turn(&active_turn_id)
         );
         let source = app_server
@@ -1215,7 +1215,7 @@ goals = true
         return Ok(());
     }
 
-    let first_retry_thread_id = app.chat_widget.thread_id().expect("first retry thread id");
+    let first_retry_thread_id = app.thread_ledger.current_mut().chat_widget.thread_id().expect("first retry thread id");
     if scenario == SafetyRetryScenario::RetryTwice {
         let first_retry_turn_id =
             next_turn_started(&mut app, &mut app_server, first_retry_thread_id).await;
@@ -1245,18 +1245,18 @@ goals = true
         .await;
         drain_active_thread_events(&mut app);
         assert!(
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .can_retry_safety_buffered_turn(&first_retry_turn_id)
         );
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
         let second_retry = loop {
             match app_event_rx.try_recv() {
                 Ok(event @ AppEvent::ConfirmSafetyBufferedRetry { .. }) => {
                     Box::pin(app.handle_event(&mut tui, &mut app_server, event)).await?;
-                    app.chat_widget
+                    app.thread_ledger.current_mut().chat_widget
                         .handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
-                    app.chat_widget
+                    app.thread_ledger.current_mut().chat_widget
                         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
                 }
                 Ok(AppEvent::RetrySafetyBufferedTurn {
@@ -1289,10 +1289,10 @@ goals = true
 
     if let Some(draft) = failing_draft {
         assert_eq!(
-            app.chat_widget.composer_text_with_pending(),
+            app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
             format!("{RETRY_PROMPT}\n{draft}")
         );
-        assert_eq!(app.chat_widget.thread_id(), Some(source_thread_id));
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(source_thread_id));
         if let Some(release_active_response) = release_active_response.take() {
             let _ = release_active_response.send(());
         }
@@ -1302,12 +1302,12 @@ goals = true
         return Ok(());
     }
 
-    let retry_thread_id = app.chat_widget.thread_id().expect("retry thread id");
+    let retry_thread_id = app.thread_ledger.current_mut().chat_widget.thread_id().expect("retry thread id");
     // Capture the completed retry before processing its automatic goal continuation.
     wait_for_turn_completed(&mut app, &mut app_server, retry_thread_id).await;
     if scenario == SafetyRetryScenario::PendingPermissions {
         assert_eq!(
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .config_ref()
                 .permissions
                 .permission_profile(),

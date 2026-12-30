@@ -299,14 +299,14 @@ impl App {
         &mut self,
         mut replayed_voice_texts: ReplayedVoiceTextCounts,
     ) -> HashMap<String, usize> {
-        let Some(thread_id) = self.chat_widget.thread_id() else {
+        let Some(thread_id) = self.thread_ledger.current_mut().chat_widget.thread_id() else {
             return HashMap::new();
         };
         if let Some(owner) = self.background_voice.as_ref()
             && owner.thread_id() == Some(thread_id)
         {
             for text in self
-                .thread_views
+                .thread_ledger
                 .current_mut()
                 .chat_widget
                 .prepare_background_voice_replay(owner)
@@ -349,7 +349,7 @@ impl App {
                         .or_default() += 1;
                 }
             }
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .queue_realtime_transcripts_for_replay(cells);
         }
         retained_assistant_captions
@@ -360,10 +360,10 @@ impl App {
         replayed_final_items: &HashMap<(String, String), String>,
         mut retained_assistant_captions: HashMap<String, usize>,
     ) {
-        let Some(thread_id) = self.chat_widget.thread_id() else {
+        let Some(thread_id) = self.thread_ledger.current_mut().chat_widget.thread_id() else {
             return;
         };
-        self.chat_widget.finish_realtime_transcript_replay();
+        self.thread_ledger.current_mut().chat_widget.finish_realtime_transcript_replay();
         let Some(pending) = self
             .threads
             .pending_realtime_speech_replay
@@ -392,7 +392,7 @@ impl App {
                     *count -= 1;
                     continue;
                 }
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .render_undelivered_realtime_speech(thread_id, turn_id, item);
             }
         }

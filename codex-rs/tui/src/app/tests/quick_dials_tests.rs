@@ -26,7 +26,7 @@ async fn quick_dials_persist_save_replace_and_delete() -> Result<()> {
     assert_eq!(
         (
             app.local_settings.tui.quick_dials.get("3"),
-            app.chat_widget.local_settings.tui.quick_dials.get("3"),
+            app.thread_ledger.current_mut().chat_widget.local_settings.tui.quick_dials.get("3"),
         ),
         (Some(&saved), Some(&saved))
     );
@@ -53,7 +53,7 @@ async fn quick_dials_persist_save_replace_and_delete() -> Result<()> {
         .await?;
     assert!(reloaded.tui_quick_dials.is_empty());
     assert!(app.local_settings.tui.quick_dials.is_empty());
-    assert!(app.chat_widget.local_settings.tui.quick_dials.is_empty());
+    assert!(app.thread_ledger.current_mut().chat_widget.local_settings.tui.quick_dials.is_empty());
     assert!(!reloaded.show_tooltips);
     Ok(())
 }
@@ -85,7 +85,7 @@ async fn quick_dials_respect_profile_and_external_ownership() -> Result<()> {
         .await?;
     app.config.config_layer_stack = config.config_layer_stack.clone();
     app.local_settings = crate::test_support::client_settings(&config);
-    app.chat_widget.local_settings = app.local_settings.clone();
+    app.thread_ledger.current_mut().chat_widget.local_settings = app.local_settings.clone();
 
     let replacement = QuickDial {
         input: "replacement prompt".into(),
@@ -120,7 +120,7 @@ async fn quick_dials_respect_profile_and_external_ownership() -> Result<()> {
         (
             std::fs::read(profile_path.as_path())?,
             &app.local_settings.tui.quick_dials,
-            &app.chat_widget.local_settings.tui.quick_dials,
+            &app.thread_ledger.current_mut().chat_widget.local_settings.tui.quick_dials,
         ),
         (
             profile_before_rejections,
@@ -155,7 +155,7 @@ async fn quick_dial_write_failure_leaves_file_and_memory_unchanged() -> Result<(
         .tui
         .quick_dials
         .insert("4".into(), existing);
-    app.chat_widget.local_settings = app.local_settings.clone();
+    app.thread_ledger.current_mut().chat_widget.local_settings = app.local_settings.clone();
     std::fs::write(config_path.as_path(), "[broken")?;
     let file_before = std::fs::read(config_path.as_path())?;
     let dials_before = app.local_settings.tui.quick_dials.clone();
@@ -174,7 +174,7 @@ async fn quick_dial_write_failure_leaves_file_and_memory_unchanged() -> Result<(
         (
             std::fs::read(config_path.as_path())?,
             &app.local_settings.tui.quick_dials,
-            &app.chat_widget.local_settings.tui.quick_dials,
+            &app.thread_ledger.current_mut().chat_widget.local_settings.tui.quick_dials,
         ),
         (file_before, &dials_before, &dials_before)
     );

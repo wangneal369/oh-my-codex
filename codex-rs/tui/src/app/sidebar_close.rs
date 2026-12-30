@@ -73,14 +73,14 @@ async fn removal_losses(
     let displayed = app.current_displayed_thread_id() == Some(target);
     let mut losses = Vec::new();
     if app.active_turn_id_for_thread(target).await.is_some()
-        || (displayed && app.chat_widget.is_agent_turn_running())
+        || (displayed && app.thread_ledger.current().chat_widget.is_agent_turn_running())
     {
         losses.push("stop the running turn");
     }
     let has_unsent_input = side.opening_message.is_some()
         || if displayed {
-            app.chat_widget.has_unsent_input()
-        } else if let Some(channel) = app.threads.thread_event_channels.get(&target) {
+            app.thread_ledger.current().chat_widget.has_unsent_input()
+        } else if let Some(channel) = app.thread_ledger.channels.get(&target) {
             channel
                 .store
                 .lock()
@@ -108,7 +108,7 @@ pub(super) async fn confirm_archive(app: &mut App, target: ThreadId) {
         return;
     }
     let Some(side) = app
-        .threads
+        .thread_ledger
         .side_threads
         .get(&target)
         .filter(|s| s.close_request.is_none())
@@ -116,7 +116,7 @@ pub(super) async fn confirm_archive(app: &mut App, target: ThreadId) {
         return;
     };
     let losses = removal_losses(app, target, side, Action::Archive).await;
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .show_archive_confirmation(Some(target), format!("This will {}.", losses.join(" and ")));
 }
 
@@ -126,7 +126,7 @@ pub(super) async fn request(
     server: &mut AppServerSession,
     target: ThreadId,
 ) -> Result<()> {
-    let Some(side) = app.threads.side_threads.get(&target) else {
+    let Some(side) = app.thread_ledger.side_threads.get(&target) else {
         return Ok(());
     };
     if side.close_request.is_some() {
@@ -219,10 +219,10 @@ pub(super) async fn handle(
     pane.close = None;
     tui.frame_requester().schedule_frame();
     if accept && let Err(err) = execute(app, tui, server, target, Action::CloseTab).await {
-        app.chat_widget.add_error_message(err.to_string());
+        app.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
     }
     if let TuiEvent::Key(key) = event {
-        app.chat_widget.suppress_current_view_key_until_release(
+        app.thread_ledger.current_mut().chat_widget.suppress_current_view_key_until_release(
             KeyBinding::from_event(*key),
             Instant::now(),
             crate::activation_key_guard::ActivationKeySuppression::ViewTransition,
@@ -238,7 +238,7 @@ pub(super) async fn execute(
     target: ThreadId,
     action: Action,
 ) -> Result<()> {
-    let Some(side) = app.threads.side_threads.get(&target) else {
+    let Some(side) = app.thread_ledger.side_threads.get(&target) else {
         return Ok(());
     };
     let parent = side.parent_thread_id;
@@ -266,7 +266,7 @@ pub(super) async fn execute(
             app.focus_returned_parent_composer(parent).await?;
         }
     }
-    let Some(side) = app.threads.side_threads.get_mut(&target) else {
+    let Some(side) = app.thread_ledger.side_threads.get_mut(&target) else {
         return Ok(());
     };
     if side.close_request.is_some() {
@@ -283,8 +283,8 @@ pub(super) async fn execute(
     side.close_request = Some(request);
     let turn = app.active_turn_id_for_thread(target).await;
     let attachment = app
-        .threads
-        .thread_event_channels
+        .thread_ledger
+        .channels
         .get(&target)
         .map(ThreadEventChannel::attachment);
     let mut view = server.request_view();
@@ -323,7 +323,7 @@ pub(super) async fn execute(
 
 impl App {
     fn side_chat_parent(&self, target: ThreadId) -> Option<ThreadId> {
-        self.threads
+        self.thread_ledger
             .side_threads
             .get(&target)
             .map(|side| side.parent_thread_id)
@@ -348,7 +348,7 @@ impl App {
             ServerNotification::ThreadArchived(_) | ServerNotification::ThreadDeleted(_) => true,
             ServerNotification::ThreadUnarchived(_) => false,
             ServerNotification::ThreadNameUpdated(_) => {
-                if self.threads.side_threads.contains_key(&target)
+                if self.thread_ledger.side_threads.contains_key(&target)
                     && (displayed || self.backend_registry.owner(target) == Some(backend_id))
                 {
                     self.cancel_thread_title_generation(target);
@@ -362,8 +362,8 @@ impl App {
             return false;
         };
         let owner = self
-            .threads
-            .thread_event_channels
+            .thread_ledger
+            .channels
             .get(&target)
             .and_then(|channel| channel.backend_id)
             .or_else(|| self.backend_registry.owner(parent));
@@ -402,10 +402,10 @@ pub(super) async fn forget_archived(
     app.threads.abandoned_side_threads.insert(target);
     if app.current_displayed_thread_id() == Some(target) {
         // Keep the visible snapshot until a blocking prompt allows the user to leave.
-        if let Some(channel) = app.threads.thread_event_channels.get_mut(&target) {
+        if let Some(channel) = app.thread_ledger.channels.get_mut(&target) {
             channel.mark_replay_only();
         }
-        app.chat_widget.pause_unavailable_thread();
+        app.thread_ledger.current_mut().chat_widget.pause_unavailable_thread();
     } else {
         app.discard_thread_local_state(target).await;
     }

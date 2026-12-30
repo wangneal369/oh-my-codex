@@ -91,17 +91,17 @@ impl App {
             return;
         };
         let cancellation = entry.insert(CancellationToken::new()).clone();
-        let model = if self.chat_widget.config_ref().model_provider_id == "openai"
-            && self.chat_widget.has_chatgpt_account()
+        let model = if self.thread_ledger.current_mut().chat_widget.config_ref().model_provider_id == "openai"
+            && self.thread_ledger.current_mut().chat_widget.has_chatgpt_account()
             && self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .model_catalog()
                 .try_list_models()
                 .is_ok_and(|models| models.iter().any(|model| model.model == THREAD_TITLE_MODEL))
         {
             THREAD_TITLE_MODEL.to_string()
         } else {
-            self.chat_widget.current_model().to_string()
+            self.thread_ledger.current_mut().chat_widget.current_model().to_string()
         };
         let effort = (model == THREAD_TITLE_MODEL).then_some(ReasoningEffort::Low);
         let backend_id = app_server.backend_id();
@@ -110,33 +110,35 @@ impl App {
         let (prompt, fallback_title) = match destination {
             ThreadTitleDestination::Automatic => {
                 let fallback = fallback_thread_title(source_text);
-                if !self.threads.side_threads.contains_key(&thread_id)
+                if !self.thread_ledger.side_threads.contains_key(&thread_id)
                     && let Some(title) = &fallback
                 {
-                    self.chat_widget
+                    self.thread_ledger.current_mut().chat_widget
                         .display_thread_name(thread_id, title.clone());
                 }
                 (thread_title_prompt(source_text), fallback)
             }
             ThreadTitleDestination::RenameSuggestion { .. } => (source_text.to_owned(), None),
         };
-        let config = self.chat_widget.config_ref();
-        // Only a model replacement invalidates the saved effort. A provider
-        // edit (for example, a rename) can leave both preferences valid.
-        let (effort, provider_model) = if effort.is_none()
-            && let Some(crate::app_server_session::ProviderModelFallback {
-                provider,
-                model: selected,
-            }) = &self.provider_fallback
-            && provider == &config.model_provider_id
-            && selected == &model
-        {
-            let effort = self.chat_widget.current_reasoning_effort();
-            let provider_model = effort.is_none().then(|| model.clone());
-            (effort, provider_model)
-        } else {
-            (effort, None)
+        let (effort, provider_model) = {
+            let view = self.thread_ledger.current();
+            let config = view.chat_widget.config_ref();
+            if effort.is_none()
+                && let Some(crate::app_server_session::ProviderModelFallback {
+                    provider,
+                    model: selected,
+                }) = &view.provider_fallback
+                && provider == &config.model_provider_id
+                && selected == &model
+            {
+                let effort = view.chat_widget.current_reasoning_effort();
+                let provider_model = effort.is_none().then(|| model.clone());
+                (effort, provider_model)
+            } else {
+                (effort, None)
+            }
         };
+        let config = self.thread_ledger.current().chat_widget.config_ref();
         let options = TemporaryStructuredThreadOptions {
             kind: TemporaryThreadKind::Title,
             model,
@@ -207,7 +209,7 @@ impl App {
                     tokio::spawn(async move { writer.save(title, &cancellation).await });
                 }
                 if let ThreadTitleDestination::RenameSuggestion { request_id } = destination {
-                    self.chat_widget.apply_thread_name_suggestion(
+                    self.thread_ledger.current_mut().chat_widget.apply_thread_name_suggestion(
                         thread_id, request_id, /*suggestion*/ None,
                     );
                 }
@@ -286,12 +288,12 @@ impl App {
         thread_id: ThreadId,
         request_id: uuid::Uuid,
     ) {
-        if self.chat_widget.thread_id() != Some(thread_id) {
+        if self.thread_ledger.current_mut().chat_widget.thread_id() != Some(thread_id) {
             return;
         }
 
-        let Some(channel) = self.threads.thread_event_channels.get(&thread_id) else {
-            self.chat_widget
+        let Some(channel) = self.thread_ledger.channels.get(&thread_id) else {
+            self.thread_ledger.current_mut().chat_widget
                 .apply_thread_name_suggestion(thread_id, request_id, /*suggestion*/ None);
             return;
         };
@@ -311,11 +313,11 @@ impl App {
                 };
                 Some((item.turn_id.as_str(), &item.item.payload))
             });
-            rename_suggestion_prompt(saved.chain(live), self.chat_widget.thread_name().as_deref())
+            rename_suggestion_prompt(saved.chain(live), self.thread_ledger.current().chat_widget.thread_name().as_deref())
         };
 
         let Some(prompt) = prompt else {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .apply_thread_name_suggestion(thread_id, request_id, /*suggestion*/ None);
             return;
         };

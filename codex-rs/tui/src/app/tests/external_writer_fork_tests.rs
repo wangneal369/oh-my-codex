@@ -26,13 +26,13 @@ async fn external_writer_fork_shortcut_respects_input_ownership() -> Result<()> 
         TuiEvent::Key(KeyEvent::new(KeyCode::Left, KeyModifiers::NONE)),
     )
     .await?;
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "f");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "f");
     assert!(
         !std::iter::from_fn(|| events.try_recv().ok())
             .any(|event| matches!(event, AppEvent::ForkCurrentSession { .. }))
     );
 
-    app.chat_widget.show_external_writer_thread();
+    app.thread_ledger.current_mut().chat_widget.show_external_writer_thread();
     for (key, expected) in [
         (fork_key, true),
         (KeyEvent::new(KeyCode::Char('F'), KeyModifiers::SHIFT), true),
@@ -66,7 +66,7 @@ async fn external_writer_fork_shortcut_respects_input_ownership() -> Result<()> 
             .filter(|event| matches!(event, AppEvent::ForkCurrentSession { name: None }))
             .count();
         assert_eq!(forks, usize::from(expected), "{key:?}");
-        assert_eq!(app.chat_widget.composer_text_with_pending(), "f");
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "f");
         if expected {
             for code in [KeyCode::Char('f'), KeyCode::Char('r')] {
                 app.handle_tui_event(
@@ -78,7 +78,7 @@ async fn external_writer_fork_shortcut_respects_input_ownership() -> Result<()> 
             }
             assert!(events.try_recv().is_err());
             // The event handler clears the guard when it consumes the fork request.
-            app.chat_widget.fork_in_progress = false;
+            app.thread_ledger.current_mut().chat_widget.fork_in_progress = false;
         }
     }
 
@@ -98,7 +98,7 @@ async fn external_writer_fork_shortcut_respects_input_ownership() -> Result<()> 
     );
 
     app.overlay = None;
-    app.chat_widget.show_selection_view(SelectionViewParams {
+    app.thread_ledger.current_mut().chat_widget.show_selection_view(SelectionViewParams {
         items: vec![SelectionItem {
             name: "Keep this popup open".into(),
             ..Default::default()
@@ -174,18 +174,18 @@ async fn external_writer_fork_opens_editable_thread_without_taking_source_lease(
         server.viewed_revision(thread_id, /*frozen*/ true),
         Some(revision)
     );
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .set_queue_autosend_suppressed(/*suppressed*/ true);
-    app.chat_widget.insert_str("Retained queued prompt");
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.insert_str("Retained queued prompt");
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     assert_eq!(
-        app.chat_widget.queued_user_message_texts(),
+        app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(),
         vec!["Retained queued prompt".to_string()]
     );
-    app.chat_widget.insert_str("Retained draft");
-    app.chat_widget.show_external_writer_thread();
-    let retained_input = app.chat_widget.capture_thread_input_state();
+    app.thread_ledger.current_mut().chat_widget.insert_str("Retained draft");
+    app.thread_ledger.current_mut().chat_widget.show_external_writer_thread();
+    let retained_input = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state();
     while events.try_recv().is_ok() {}
     requests.lock().expect("request recorder lock").clear();
     let mut tui = crate::tui::test_support::make_test_tui()?;
@@ -200,10 +200,10 @@ async fn external_writer_fork_opens_editable_thread_without_taking_source_lease(
     assert!(matches!(event, AppEvent::ForkCurrentSession { name: None }));
     Box::pin(app.handle_event(&mut tui, &mut server, event)).await?;
 
-    assert_eq!(app.chat_widget.capture_thread_input_state(), retained_input);
-    assert_ne!(app.chat_widget.thread_id(), Some(thread_id));
-    assert!(!app.chat_widget.is_external_writer_view());
-    assert!(!app.chat_widget.fork_in_progress);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.capture_thread_input_state(), retained_input);
+    assert_ne!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(thread_id));
+    assert!(!app.thread_ledger.current_mut().chat_widget.is_external_writer_view());
+    assert!(!app.thread_ledger.current_mut().chat_widget.fork_in_progress);
     let messages = std::iter::from_fn(|| events.try_recv().ok())
         .filter_map(|event| match event {
             AppEvent::InsertHistoryCell(cell) => {
@@ -231,7 +231,7 @@ async fn external_writer_fork_opens_editable_thread_without_taking_source_lease(
     )
     .await?;
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "Retained draftEditable fork"
     );
     let error = server
@@ -255,8 +255,8 @@ async fn external_writer_fork_failure_keeps_the_locked_view_and_draft() -> Resul
     let (mut app, mut events, _operations) = make_test_app_with_channels().await;
     let thread_id = ThreadId::new();
     app.configure_test_thread(thread_id);
-    app.chat_widget.insert_str("Retained draft");
-    app.chat_widget.show_external_writer_thread();
+    app.thread_ledger.current_mut().chat_widget.insert_str("Retained draft");
+    app.thread_ledger.current_mut().chat_widget.show_external_writer_thread();
     let mut server = crate::start_embedded_app_server_for_picker(&app.config).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     while events.try_recv().is_ok() {}
@@ -269,9 +269,9 @@ async fn external_writer_fork_failure_keeps_the_locked_view_and_draft() -> Resul
     let event = events.try_recv()?;
     assert!(matches!(event, AppEvent::ForkCurrentSession { name: None }));
     Box::pin(app.handle_event(&mut tui, &mut server, event)).await?;
-    assert_eq!(app.chat_widget.thread_id(), Some(thread_id));
-    assert!(app.chat_widget.is_external_writer_view());
-    assert!(!app.chat_widget.fork_in_progress);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(thread_id));
+    assert!(app.thread_ledger.current_mut().chat_widget.is_external_writer_view());
+    assert!(!app.thread_ledger.current_mut().chat_widget.fork_in_progress);
     // The input drain can consume a resize; the next draw must sample the backend again.
     tui.terminal.last_known_screen_size = Size::new(/*width*/ 120, /*height*/ 40);
     assert_eq!(
@@ -279,7 +279,7 @@ async fn external_writer_fork_failure_keeps_the_locked_view_and_draft() -> Resul
         tui.terminal.size()?,
     );
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "Retained draft"
     );
     let messages = std::iter::from_fn(|| events.try_recv().ok())

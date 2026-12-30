@@ -145,7 +145,7 @@ async fn dot_reader_searches_and_jumps_to_a_reply_outside_room_history() -> Resu
     let (mut server, client) = connect_fixture_dot(&mut app).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     install_fixture_dot(&mut app, &mut tui, client);
-    app.chat_widget.apply_external_edit("unfinished".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("unfinished".into());
     let task = ThreadId::new();
     let mut older = json!({
         "id":"older", "role":"user", "account_user_id":"dot-member",
@@ -161,12 +161,12 @@ async fn dot_reader_searches_and_jumps_to_a_reply_outside_room_history() -> Resu
     let generation = room.generation;
     room.append_new_messages([serde_json::from_value(recent.clone())?]);
     app.paint_dot_messages(&mut tui, /*history_page*/ false);
-    app.overlay = Some(app.new_transcript_reader(&tui, app.transcript_cells.clone()));
+    app.overlay = Some(app.new_transcript_reader(&tui, app.thread_ledger.current().transcript_cells.clone()));
     let Some(Overlay::Transcript(reader)) = &mut app.overlay else {
         panic!("expected room reader");
     };
     reader.dot_view().focus_dot_entry(
-        &app.thread_views.current().transcript_cells,
+        &app.thread_ledger.current().transcript_cells,
         /*index*/ 0,
     );
     app.handle_backtrack_overlay_event(
@@ -230,10 +230,10 @@ async fn dot_reader_searches_and_jumps_to_a_reply_outside_room_history() -> Resu
     assert_eq!(tasks.collect::<Vec<_>>(), [task]);
     app.handle_backtrack_overlay_event(&mut tui, &mut server, key('r'))?;
     assert_eq!(
-        app.chat_widget.dot_reply.as_ref().unwrap().message_id,
+        app.thread_ledger.current_mut().chat_widget.dot_reply.as_ref().unwrap().message_id,
         "older"
     );
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "unfinished");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "unfinished");
     assert!(app.dot_composer_focused());
     app.close_transcript_overlay(&mut tui);
 
@@ -274,10 +274,10 @@ async fn dot_reader_searches_and_jumps_to_a_reply_outside_room_history() -> Resu
     app.handle_dot(&mut tui, &mut server, page(&older, /*before*/ None))
         .await?;
     assert_eq!(
-        app.chat_widget.dot_reply.as_ref().unwrap().preview_text(),
+        app.thread_ledger.current_mut().chat_widget.dot_reply.as_ref().unwrap().preview_text(),
         "Updated task"
     );
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "unfinished");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "unfinished");
 
     // A live room edit takes precedence over a link from a cached page.
     let room = app.threads.dots.room.as_mut().unwrap();
@@ -319,12 +319,12 @@ async fn dot_reply_read_login_change_forgets_visible_and_parked_rooms() -> Resul
         );
         app.threads.dots.memberships.insert(task, "room".into());
         app.paint_dot_messages(&mut tui, /*history_page*/ false);
-        app.overlay = Some(app.new_transcript_reader(&tui, app.transcript_cells.clone()));
+        app.overlay = Some(app.new_transcript_reader(&tui, app.thread_ledger.current().transcript_cells.clone()));
         let Some(Overlay::Transcript(reader)) = &mut app.overlay else {
             unreachable!()
         };
         reader.dot_view().focus_dot_entry(
-            &app.thread_views.current().transcript_cells,
+            &app.thread_ledger.current().transcript_cells,
             /*index*/ 0,
         );
         seed_dot_login_with_account(&app, "new-account");
@@ -360,10 +360,10 @@ async fn dot_reply_read_login_change_forgets_visible_and_parked_rooms() -> Resul
         assert!(app.threads.dots.parked.is_empty());
         assert!(app.threads.dots.memberships.is_empty());
         assert!(app.threads.dots.exchange_opener.is_none());
-        assert!(app.chat_widget.dot_room.is_none());
+        assert!(app.thread_ledger.current_mut().chat_widget.dot_room.is_none());
         assert!(app.overlay.is_none());
         assert!(
-            app.transcript_cells
+            app.thread_ledger.current_mut().transcript_cells
                 .iter()
                 .all(|cell| DotMessageCell::from_cell(cell.as_ref()).is_none())
         );
@@ -413,7 +413,7 @@ async fn dot_reply_history_404_rechecks_room_access_before_revoking() -> Result<
         app.app_event_tx = AppEventSender::new(tx);
         install_fixture_dot(&mut app, &mut tui, client.clone());
         let key = Uuid::new_v4().to_string();
-        app.chat_widget.dot_room = Some(key.clone());
+        app.thread_ledger.current_mut().chat_widget.dot_room = Some(key.clone());
         let message = json!({
             "id":"reply", "role":"user", "account_user_id":"dot-member",
             "reply_root_message_id":"root", "created_at":"2026-10-24T00:01:00Z",
@@ -447,12 +447,12 @@ async fn dot_reply_history_404_rechecks_room_access_before_revoking() -> Result<
             .mount(&http)
             .await;
         app.paint_dot_messages(&mut tui, /*history_page*/ false);
-        app.overlay = Some(app.new_transcript_reader(&tui, app.transcript_cells.clone()));
+        app.overlay = Some(app.new_transcript_reader(&tui, app.thread_ledger.current().transcript_cells.clone()));
         let Some(Overlay::Transcript(reader)) = &mut app.overlay else {
             unreachable!()
         };
         reader.dot_view().focus_dot_entry(
-            &app.thread_views.current().transcript_cells,
+            &app.thread_ledger.current().transcript_cells,
             /*index*/ 0,
         );
         app.handle_backtrack_overlay_event(
@@ -506,9 +506,9 @@ async fn dot_reply_history_404_rechecks_room_access_before_revoking() -> Result<
         } else if parked {
             assert!(app.threads.dots.parked["dot"].messages.is_empty());
             assert!(app.threads.dots.parked["dot"].reply_histories.is_empty());
-            assert_eq!(app.chat_widget.dot_room.as_deref(), Some("room"));
+            assert_eq!(app.thread_ledger.current_mut().chat_widget.dot_room.as_deref(), Some("room"));
         } else {
-            assert!(app.chat_widget.dot_room.is_none());
+            assert!(app.thread_ledger.current_mut().chat_widget.dot_room.is_none());
             assert!(app.overlay.is_none());
         }
         http.verify().await;
@@ -538,7 +538,7 @@ async fn dot_reply_panel_keeps_room_and_draft_through_repeated_visits() -> Resul
     ))?;
     tui.set_owned_screen(/*owned*/ true)?;
     install_fixture_dot(&mut app, &mut tui, client);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("Please include the setup steps".into());
     let room = app.threads.dots.room.as_mut().unwrap();
     for (minute, author, text, parent) in [
@@ -600,7 +600,7 @@ async fn dot_reply_panel_keeps_room_and_draft_through_repeated_visits() -> Resul
     Box::pin(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Paste("X".into()))).await?;
     assert!(app.dot_composer_focused());
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "Please include the Xsetup steps"
     );
     for event in [
@@ -626,7 +626,7 @@ async fn dot_reply_panel_keeps_room_and_draft_through_repeated_visits() -> Resul
     assert_eq!(frame(&tui), before);
     assert!(!tui.terminal.previous_buffer()[body].modifier.contains(dim));
 
-    let thread_view = app.thread_views.current_mut();
+    let thread_view = app.thread_ledger.current_mut();
     thread_view
         .transcript_view
         .focus_dot_entry(&thread_view.transcript_cells, /*index*/ 0);
@@ -653,7 +653,7 @@ async fn dot_reply_panel_keeps_room_and_draft_through_repeated_visits() -> Resul
     app.threads.dots.room.as_mut().unwrap().before = None;
     Box::pin(app.handle_tui_event(&mut tui, &mut server, esc())).await?;
     assert!(app.overlay.is_none());
-    assert!(app.transcript_view.has_dot_focus());
+    assert!(app.thread_ledger.current_mut().transcript_view.has_dot_focus());
     Box::pin(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Enter.into())))
         .await?;
     app.handle_dot(&mut tui, &mut server, page(&app)).await?;
@@ -674,11 +674,11 @@ async fn dot_reply_panel_keeps_room_and_draft_through_repeated_visits() -> Resul
     ] {
         Box::pin(app.handle_tui_event(&mut tui, &mut server, event)).await?;
     }
-    assert!(app.chat_widget.dot_reply.is_none());
+    assert!(app.thread_ledger.current_mut().chat_widget.dot_reply.is_none());
     assert!(!tui.terminal.hidden_cursor);
     screens.push(format!("editing the draft\n{}", frame(&tui)));
     let draft = "Please include the setup steps for macOS.";
-    assert_eq!(app.chat_widget.composer_text_with_pending(), draft);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), draft);
     let (x, y) = locate(&frame(&tui), "Linux passed.");
     let [press, release] = click(x, y);
     for event in [
@@ -691,8 +691,8 @@ async fn dot_reply_panel_keeps_room_and_draft_through_repeated_visits() -> Resul
         Box::pin(app.handle_tui_event(&mut tui, &mut server, event)).await?;
     }
     assert!(app.dot_composer_focused());
-    assert_eq!(app.chat_widget.dot_reply.as_ref().unwrap().message_id, "1");
-    assert_eq!(app.chat_widget.composer_text_with_pending(), draft);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.dot_reply.as_ref().unwrap().message_id, "1");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), draft);
     screens.push(format!("replying to Linux\n{}", frame(&tui)));
     let extra = "\nPlease include the commands.\nI can try them here.";
     Box::pin(app.handle_tui_event(&mut short, &mut server, TuiEvent::Paste(extra.into()))).await?;
@@ -703,12 +703,12 @@ async fn dot_reply_panel_keeps_room_and_draft_through_repeated_visits() -> Resul
     Box::pin(app.handle_tui_event(&mut tui, &mut server, esc())).await?;
     Box::pin(app.handle_tui_event(&mut tui, &mut server, esc())).await?;
     assert!(app.overlay.is_none());
-    assert!(app.transcript_view.has_dot_focus());
-    assert_eq!(app.chat_widget.dot_reply.as_ref().unwrap().message_id, "1");
-    assert_eq!(app.chat_widget.composer_text_with_pending(), draft);
+    assert!(app.thread_ledger.current_mut().transcript_view.has_dot_focus());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.dot_reply.as_ref().unwrap().message_id, "1");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), draft);
     Box::pin(app.handle_tui_event(&mut tui, &mut server, esc())).await?;
-    assert!(!app.transcript_view.has_dot_focus());
-    let thread_view = app.thread_views.current_mut();
+    assert!(!app.thread_ledger.current_mut().transcript_view.has_dot_focus());
+    let thread_view = app.thread_ledger.current_mut();
     thread_view
         .transcript_view
         .focus_dot_entry(&thread_view.transcript_cells, /*index*/ 0);
@@ -716,7 +716,7 @@ async fn dot_reply_panel_keeps_room_and_draft_through_repeated_visits() -> Resul
         Box::pin(app.handle_tui_event(&mut tui, &mut server, event)).await?;
     }
     assert!(app.overlay.is_none());
-    assert!(!app.transcript_view.has_dot_focus());
+    assert!(!app.thread_ledger.current_mut().transcript_view.has_dot_focus());
     loop {
         if let AppEvent::Dot(Event::Send {
             draft: sent,
@@ -757,13 +757,13 @@ async fn dot_replies_reader_renders_history_and_original_message_states() -> Res
     let area = Rect::new(0, 0, 64, 10);
     let mut screens = Vec::new();
     let Overlay::Transcript(mut room_reader) =
-        app.new_transcript_reader(&tui, app.transcript_cells.clone())
+        app.new_transcript_reader(&tui, app.thread_ledger.current().transcript_cells.clone())
     else {
         unreachable!()
     };
     room_reader
         .dot_view()
-        .focus_dot_entry(&app.transcript_cells, /*index*/ 0);
+        .focus_dot_entry(&app.thread_ledger.current_mut().transcript_cells, /*index*/ 0);
     let mut buffer = Buffer::empty(area);
     room_reader.render(area, &mut buffer);
     screens.push(format!(
@@ -848,21 +848,21 @@ async fn dot_replies_reader_renders_history_and_original_message_states() -> Res
 async fn pending_dot_open_respects_escape_and_account_changes() -> Result<()> {
     let mut app = make_test_app().await;
     app.bind_thread_view(Some(ThreadId::new()));
-    app.chat_widget.local_settings.tui.animations = false;
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.local_settings.tui.animations = false;
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("unfinished draft".into());
     let mut server = crate::start_embedded_app_server_for_picker(&app.config).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
 
     app.request_dot(&server, /*target*/ None, OpenOrigin::Conversation);
-    assert!(app.chat_widget.opening_dot.is_none());
+    assert!(app.thread_ledger.current_mut().chat_widget.opening_dot.is_none());
     app.config.features.enable(Feature::TuiDots)?;
     app.request_dot(&server, /*target*/ None, OpenOrigin::Conversation);
-    let generation = |app: &App| app.chat_widget.opening_dot.as_ref().unwrap().generation;
+    let generation = |app: &App| app.thread_ledger.current().chat_widget.opening_dot.as_ref().unwrap().generation;
     let first = generation(&app);
     app.request_dot(&server, /*target*/ None, OpenOrigin::Conversation);
     assert_eq!(generation(&app), first);
-    let screen = render_bottom_popup(&app.chat_widget, /*width*/ 64);
+    let screen = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 64);
     let composer = screen
         .lines()
         .filter(|line| line.contains("Summoning your Dot") || line.contains("unfinished draft"))
@@ -875,9 +875,9 @@ async fn pending_dot_open_respects_escape_and_account_changes() -> Result<()> {
     ");
     Box::pin(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into())))
         .await?;
-    assert!(app.chat_widget.opening_dot.is_none());
+    assert!(app.thread_ledger.current_mut().chat_widget.opening_dot.is_none());
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "unfinished draft"
     );
     app.request_dot(&server, /*target*/ None, OpenOrigin::Conversation);
@@ -899,7 +899,7 @@ async fn pending_dot_open_respects_escape_and_account_changes() -> Result<()> {
             ))),
         )
         .await;
-        assert_eq!(app.chat_widget.opening_dot.is_some(), stays_open);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.opening_dot.is_some(), stays_open);
     }
     server.shutdown().await?;
     Ok(())
@@ -922,7 +922,7 @@ fn dot_header_sanitizes_display_and_copy_text() {
 async fn dot_reconnect_targets_parked_coding_thread() -> Result<()> {
     let (mut app, mut events, _) = crate::app::tests::make_test_app_with_channels().await;
     let coding_thread = ThreadId::new();
-    app.chat_widget.dot_room = Some("room".into());
+    app.thread_ledger.current_mut().chat_widget.dot_room = Some("room".into());
     assert_eq!(app.reconnect_thread_id(), None);
     app.app_server_target = AppServerTarget::Cloud;
     let mut tui = crate::tui::test_support::make_test_tui()?;
@@ -984,12 +984,12 @@ async fn ctrl_slash_cycles_through_docked_agents_and_recovers_from_dot_open_fail
                 .await
         );
         assert_eq!(app.current_displayed_thread_id(), Some(child));
-        assert!(app.chat_widget.opening_dot.is_none());
+        assert!(app.thread_ledger.current_mut().chat_widget.opening_dot.is_none());
         assert!(
             app.handle_shared_app_keymap_action(&mut tui, &mut server, key)
                 .await
         );
-        let id = app.chat_widget.opening_dot.as_ref().unwrap().generation;
+        let id = app.thread_ledger.current_mut().chat_widget.opening_dot.as_ref().unwrap().generation;
         Box::pin(app.handle_dot(&mut tui, &mut server, Event::Loaded(id, result))).await?;
         assert_eq!(app.current_displayed_thread_id(), Some(parent));
         assert_eq!(
@@ -1222,7 +1222,7 @@ async fn deleted_dot_message_on_an_older_page_does_not_survive_reopening() -> Re
             }) as Arc<dyn HistoryCell>
         })
         .collect::<Vec<_>>();
-    app.transcript_view.jump_to_entry(&cells, /*index*/ 1);
+    app.thread_ledger.current_mut().transcript_view.jump_to_entry(&cells, /*index*/ 1);
     app.threads.dots.primary_id = Some(profile.id.clone());
     app.threads.dots.room = Some(Room {
         history: HistoryState::Presented,
@@ -1235,7 +1235,7 @@ async fn deleted_dot_message_on_an_older_page_does_not_survive_reopening() -> Re
         reply_histories: Vec::new(),
         reply_target: None,
         reply_draft_source: None,
-        bookmark: Some(app.transcript_view.bookmark(&cells)),
+        bookmark: Some(app.thread_ledger.current_mut().transcript_view.bookmark(&cells)),
         generation: Uuid::new_v4(),
         links: Default::default(),
         messages: cached,
@@ -1311,7 +1311,7 @@ async fn deleted_dot_message_on_an_older_page_does_not_survive_reopening() -> Re
     assert_eq!(cached_ids, ["keep", "newest"]);
     let area = Rect::new(0, 0, 64, 8);
     let mut buffer = Buffer::empty(area);
-    app.render_transcript(area, &mut buffer);
+    app.thread_ledger.current_mut().render_transcript(area, &mut buffer);
     let text = crate::app::owned_transcript::tests::buffer_text(&buffer);
     assert!(text.contains("Still visible"), "{text}");
     assert!(!text.contains("Deleted message"), "{text}");
@@ -1326,11 +1326,11 @@ async fn deleted_dot_message_on_an_older_page_does_not_survive_reopening() -> Re
     // A live edit to the older page must refresh that message in place.
     use crate::dot::live::Batch;
     use crate::dot::live::Update;
-    app.chat_widget.apply_external_edit("Dot draft".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("Dot draft".into());
     // Selecting a reply jumps to the tail. Return to the older page under test.
-    let bookmark = app.transcript_bookmark();
+    let bookmark = app.thread_ledger.current_mut().transcript_bookmark();
     app.dot_message_action(&mut tui, crate::dot::MessageAction::Reply("keep".into()));
-    app.transcript_view.restore_bookmark(bookmark);
+    app.thread_ledger.current_mut().transcript_view.restore_bookmark(bookmark);
     let mut frames = Vec::new();
     for items in [vec![message("keep", 1, "Edited message")], vec![]] {
         let parked = items.is_empty();
@@ -1354,8 +1354,8 @@ async fn deleted_dot_message_on_an_older_page_does_not_survive_reopening() -> Re
             );
             app.replace_chat_widget(ChatWidget::new_with_app_event(init));
             app.bind_thread_view(Some(ThreadId::new()));
-            app.chat_widget.apply_external_edit("Coding draft".into());
-            app.transcript_cells.clear();
+            app.thread_ledger.current_mut().chat_widget.apply_external_edit("Coding draft".into());
+            app.thread_ledger.current_mut().transcript_cells.clear();
         }
         let batch = Batch {
             updates: vec![Update::Changed("keep".into())],
@@ -1365,8 +1365,8 @@ async fn deleted_dot_message_on_an_older_page_does_not_survive_reopening() -> Re
         let page = next_directory_event(&mut events, |e| matches!(e, Event::PageUpdated(..))).await;
         Box::pin(app.handle_dot(&mut tui, &mut server, page)).await?;
         if parked {
-            assert_eq!(app.chat_widget.composer_text_with_pending(), "Coding draft");
-            assert!(app.transcript_cells.is_empty());
+            assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "Coding draft");
+            assert!(app.thread_ledger.current().transcript_cells.is_empty());
             assert!(
                 app.threads
                     .dots
@@ -1385,9 +1385,9 @@ async fn deleted_dot_message_on_an_older_page_does_not_survive_reopening() -> Re
                 generation
             );
         }
-        assert_eq!(app.chat_widget.composer_text_with_pending(), "Dot draft");
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "Dot draft");
         assert_eq!(
-            app.chat_widget.dot_reply.as_ref().unwrap().preview_text(),
+            app.thread_ledger.current_mut().chat_widget.dot_reply.as_ref().unwrap().preview_text(),
             if parked {
                 "Original message unavailable"
             } else {
@@ -1395,7 +1395,7 @@ async fn deleted_dot_message_on_an_older_page_does_not_survive_reopening() -> Re
             }
         );
         let mut buffer = Buffer::empty(area);
-        app.render_transcript(area, &mut buffer);
+        app.thread_ledger.current_mut().render_transcript(area, &mut buffer);
         frames.push(
             crate::app::owned_transcript::tests::buffer_text(&buffer)
                 .trim_end()
@@ -1553,7 +1553,7 @@ async fn deleted_dot_message_on_an_older_page_does_not_survive_reopening() -> Re
         (None, "Juniper", "Dot draft"),
     ] {
         if target.is_none() {
-            app.chat_widget.apply_external_edit("Shared draft".into());
+            app.thread_ledger.current_mut().chat_widget.apply_external_edit("Shared draft".into());
             app.merge_dot_messages(
                 &mut tui,
                 primary_generation,
@@ -1563,7 +1563,7 @@ async fn deleted_dot_message_on_an_older_page_does_not_survive_reopening() -> Re
                     "Message received while in Shared Dot",
                 ))?],
             );
-            assert_eq!(app.chat_widget.composer_text_with_pending(), "Shared draft");
+            assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "Shared draft");
         }
         app.request_dot(&server, target, OpenOrigin::Conversation);
         finish_dot_open(&mut app, &mut tui, &mut server, &mut events).await?;
@@ -1575,11 +1575,11 @@ async fn deleted_dot_message_on_an_older_page_does_not_survive_reopening() -> Re
                 Some("parked-1")
             );
             // The restored bookmark may predate the new reply.
-            app.transcript_view.jump_to_latest();
+            app.thread_ledger.current_mut().transcript_view.jump_to_latest();
         }
         let mut buffer = Buffer::empty(Rect::new(0, 0, 64, 8));
         let area = *buffer.area();
-        app.render_transcript(area, &mut buffer);
+        app.thread_ledger.current_mut().render_transcript(area, &mut buffer);
         let screen = crate::app::owned_transcript::tests::buffer_text(&buffer);
         assert_eq!(
             screen.contains("Shared room message"),
@@ -1589,7 +1589,7 @@ async fn deleted_dot_message_on_an_older_page_does_not_survive_reopening() -> Re
             screen.contains("Message received while in Shared Dot"),
             header == "Juniper"
         );
-        assert_eq!(app.chat_widget.composer_text_with_pending(), draft);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), draft);
     }
     assert_eq!(
         app.threads.dots.room.as_ref().unwrap().generation,
@@ -1612,7 +1612,7 @@ async fn deleted_dot_message_on_an_older_page_does_not_survive_reopening() -> Re
     assert!(app.threads.dots.room_for_generation(generation).is_none());
     let shared = &app.threads.dots.parked["shared"];
     assert!(shared.sync.poll.is_none() && shared.messages.is_empty());
-    assert_eq!(app.chat_widget.dot_room.as_ref(), Some(&room));
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.dot_room.as_ref(), Some(&room));
     let newest = app
         .threads
         .dots
@@ -1623,7 +1623,7 @@ async fn deleted_dot_message_on_an_older_page_does_not_survive_reopening() -> Re
         .last()
         .unwrap();
     assert_eq!(newest.id, "parked-1");
-    insta::assert_snapshot!(render_bottom_popup(&app.chat_widget, /*width*/ 64), @"
+    insta::assert_snapshot!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 64), @"
     ↪ Replying to Juniper  Esc cancel
     Original message unavailable
 
@@ -1654,7 +1654,7 @@ async fn dot_open_drains_coding_output_and_pages_into_pager_selection() -> Resul
     app.bind_thread_view(Some(ThreadId::new()));
     app.config.features.enable(Feature::TuiDots)?;
     let id = Uuid::new_v4();
-    app.chat_widget.opening_dot = Some(crate::dot::Opening {
+    app.thread_ledger.current_mut().chat_widget.opening_dot = Some(crate::dot::Opening {
         generation: id,
         target: None,
         source: app.active_thread_id(),
@@ -1710,7 +1710,7 @@ async fn dot_open_drains_coding_output_and_pages_into_pager_selection() -> Resul
         app.handle_event(&mut tui, &mut server, event).await?;
     }
     let text: Vec<_> = app
-        .transcript_cells
+        .thread_ledger.current_mut().transcript_cells
         .iter()
         .flat_map(|cell| cell.raw_lines())
         .map(|line| line.to_string())
@@ -1720,7 +1720,7 @@ async fn dot_open_drains_coding_output_and_pages_into_pager_selection() -> Resul
     let area = Rect::new(0, 0, 64, 16);
     let mut buffer = Buffer::empty(area);
     let mut overlay =
-        TranscriptOverlay::new(app.transcript_cells.clone(), app.keymap.pager.clone());
+        TranscriptOverlay::new(app.thread_ledger.current().transcript_cells.clone(), app.keymap.pager.clone());
     overlay.begin_select_mode();
     overlay.render(area, &mut buffer);
     assert!(overlay.is_select_mode());
@@ -1753,11 +1753,11 @@ async fn dot_open_drains_coding_output_and_pages_into_pager_selection() -> Resul
     let text = crate::app::owned_transcript::tests::buffer_text(&buffer);
     assert!(text.contains("› Earlier Dot message"), "{text}");
 
-    app.chat_widget.apply_external_edit("unfinished".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("unfinished".into());
     app.dot_message_action(&mut tui, crate::dot::MessageAction::Reply("older".into()));
     assert!(app.overlay.is_none());
     assert_eq!(
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .dot_reply
             .as_ref()
             .map(|r| r.message_id.as_str()),
@@ -1765,8 +1765,8 @@ async fn dot_open_drains_coding_output_and_pages_into_pager_selection() -> Resul
     );
     Box::pin(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into())))
         .await?;
-    assert!(app.chat_widget.dot_reply.is_none());
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "unfinished");
+    assert!(app.thread_ledger.current_mut().chat_widget.dot_reply.is_none());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "unfinished");
     server.shutdown().await?;
     Ok(())
 }
@@ -1795,14 +1795,14 @@ async fn dot_reply_quotes_follow_parent_visibility_and_confirmed_removal() -> Re
     }))?;
     app.merge_dot_messages(&mut tui, generation, vec![parent.clone(), child]);
     app.dot_message_action(&mut tui, MessageAction::Reply("parent".into()));
-    app.chat_widget.apply_external_edit("My draft".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("My draft".into());
     let mut frames = Vec::new();
     for (author, deleted) in [("other", false), ("dot-member", true)] {
         parent.account_user_id = Some(author.into());
         parent.deleted_at = deleted.then_some(parent.created_at);
         app.merge_dot_messages(&mut tui, generation, vec![parent.clone()]);
         let quote = app
-            .transcript_cells
+            .thread_ledger.current_mut().transcript_cells
             .iter()
             .filter_map(|cell| DotMessageCell::from_cell(cell.as_ref()))
             .find(|cell| cell.message.id == "child")
@@ -1812,7 +1812,7 @@ async fn dot_reply_quotes_follow_parent_visibility_and_confirmed_removal() -> Re
             .map(|line| line.to_string())
             .find(|line| line.contains("↪"))
             .unwrap();
-        let composer = render_bottom_popup(&app.chat_widget, /*width*/ 76);
+        let composer = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 76);
         frames.push(format!(
             "{}\n{}",
             quote.split_once("↪").unwrap().1.trim(),
@@ -1822,7 +1822,7 @@ async fn dot_reply_quotes_follow_parent_visibility_and_confirmed_removal() -> Re
                 .unwrap()
                 .trim()
         ));
-        assert_eq!(app.chat_widget.composer_text_with_pending(), "My draft");
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "My draft");
     }
     insta::assert_snapshot!(frames.join("\n---\n"), @r"
     In reply to · Original message unavailable
@@ -1851,8 +1851,8 @@ async fn dot_reply_quotes_follow_parent_visibility_and_confirmed_removal() -> Re
         .unwrap()
         .start_read(&app.app_event_tx);
     app.dot_message_action(&mut tui, MessageAction::Reply("parent".into()));
-    let queued = app.chat_widget.dot_reply.take();
-    app.chat_widget.apply_external_edit(String::new());
+    let queued = app.thread_ledger.current_mut().chat_widget.dot_reply.take();
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
     app.dot_page_updated(
         &mut tui,
         generation,
@@ -1879,9 +1879,9 @@ async fn dot_reply_quotes_follow_parent_visibility_and_confirmed_removal() -> Re
             .pending_sends
             .is_empty()
     );
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "My draft");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "My draft");
     assert_eq!(
-        app.chat_widget.dot_reply.as_ref().unwrap().preview_text(),
+        app.thread_ledger.current_mut().chat_widget.dot_reply.as_ref().unwrap().preview_text(),
         "Original message unavailable"
     );
     server.shutdown().await?;
@@ -1945,8 +1945,8 @@ async fn identical_failed_dot_sends_restore_one_draft_and_request_id_at_a_time()
     ■ Send failed. Your draft is queued behind the current draft.
     ");
     for (index, request) in failed.into_iter().enumerate() {
-        assert_eq!(app.chat_widget.composer_text_with_pending(), "OK");
-        app.chat_widget.apply_external_edit(String::new());
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "OK");
+        app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
         app.send_dot_message(
             &mut tui,
             &server,
@@ -1961,7 +1961,7 @@ async fn identical_failed_dot_sends_restore_one_draft_and_request_id_at_a_time()
             Some(request.to_string().as_str())
         );
     }
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "");
     server.shutdown().await?;
     Ok(())
 }
@@ -1992,8 +1992,8 @@ async fn delayed_dot_confirmation_only_clears_the_original_draft() -> Result<()>
         (11, Some("Edited older draft"), false, true),
     ] {
         let text = format!("Original draft {index}");
-        app.chat_widget.apply_external_edit(text.clone());
-        app.chat_widget.handle_key_event(KeyCode::Enter.into());
+        app.thread_ledger.current_mut().chat_widget.apply_external_edit(text.clone());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
         let request = loop {
             if let AppEvent::Dot(event) = events.recv().await.expect("send event") {
                 let failed = match &event {
@@ -2010,38 +2010,38 @@ async fn delayed_dot_confirmation_only_clears_the_original_draft() -> Result<()>
                 }
             }
         };
-        assert_eq!(app.chat_widget.composer_text_with_pending(), text);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), text);
         let expected = match edit {
             Some("retype" | "park-retyped") => {
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget
                     .handle_key_event(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
-                assert_eq!(app.chat_widget.composer_text_with_pending(), "");
+                assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "");
                 for ch in text.chars() {
-                    app.chat_widget.handle_key_event(KeyCode::Char(ch).into());
+                    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Char(ch).into());
                 }
                 text.as_str()
             }
             Some("edit-and-undo") => {
-                app.chat_widget.handle_key_event(KeyCode::Backspace.into());
-                app.chat_widget.handle_paste("5".into());
+                app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Backspace.into());
+                app.thread_ledger.current_mut().chat_widget.handle_paste("5".into());
                 text.as_str()
             }
             Some("external-same-text") => {
-                app.chat_widget.apply_external_edit(text.clone());
+                app.thread_ledger.current_mut().chat_widget.apply_external_edit(text.clone());
                 text.as_str()
             }
             Some("park-untouched") => "",
             Some("cursor-only") => {
-                app.chat_widget.handle_key_event(KeyCode::Left.into());
+                app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Left.into());
                 ""
             }
             Some(edit) => {
-                app.chat_widget.apply_external_edit(edit.into());
+                app.thread_ledger.current_mut().chat_widget.apply_external_edit(edit.into());
                 edit
             }
             None => {
                 if submit_before_confirmation {
-                    app.chat_widget.handle_key_event(KeyCode::Enter.into());
+                    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
                 }
                 ""
             }
@@ -2075,7 +2075,7 @@ async fn delayed_dot_confirmation_only_clears_the_original_draft() -> Result<()>
                 /*initial_user_message*/ None,
             );
             app.replace_chat_widget(ChatWidget::new_with_app_event(init));
-            app.chat_widget.apply_external_edit("Coding draft".into());
+            app.thread_ledger.current_mut().chat_widget.apply_external_edit("Coding draft".into());
         }
         let confirmation = if older_page {
             Event::Older(generation, Ok(snapshot.page))
@@ -2090,7 +2090,7 @@ async fn delayed_dot_confirmation_only_clears_the_original_draft() -> Result<()>
             }
         }
         if parked {
-            assert_eq!(app.chat_widget.composer_text_with_pending(), "Coding draft");
+            assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "Coding draft");
             let key = app
                 .threads
                 .dots
@@ -2114,9 +2114,9 @@ async fn delayed_dot_confirmation_only_clears_the_original_draft() -> Result<()>
             ))
             .await?;
         }
-        assert_eq!(app.chat_widget.composer_text_with_pending(), expected);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), expected);
         if edit == Some("retype") {
-            let screen = render_bottom_popup(&app.chat_widget, /*width*/ 64);
+            let screen = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 64);
             let draft = screen
                 .lines()
                 .find(|line| line.contains("Original draft"))
@@ -2141,10 +2141,10 @@ async fn submitted_dot_text_survives_switching_before_dispatch_and_failed_retry(
     assert_ne!(origin, server.backend_id());
     app.app_event_tx = crate::app_event_sender::AppEventSender::for_app(tx).for_backend(origin);
     install_fixture_dot(&mut app, &mut tui, client);
-    assert_eq!(app.chat_widget.view_id().backend_id, Some(origin));
-    app.chat_widget.apply_external_edit("question".into());
-    app.chat_widget.handle_key_event(KeyCode::Enter.into());
-    assert!(app.chat_widget.composer_is_empty());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.view_id().backend_id, Some(origin));
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("question".into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
+    assert!(app.thread_ledger.current_mut().chat_widget.composer_is_empty());
 
     // Switch widgets before the queued Send event is handled, as Enter then Ctrl+/ can do.
     app.park_dot();
@@ -2154,11 +2154,11 @@ async fn submitted_dot_text_survives_switching_before_dispatch_and_failed_retry(
         /*initial_user_message*/ None,
     );
     app.replace_chat_widget(ChatWidget::new_with_app_event(init));
-    app.chat_widget.apply_external_edit("coding draft".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("coding draft".into());
     let coding = Arc::new(crate::history_cell::PlainHistoryCell::new(vec![
         "Coding output".into(),
     ])) as Arc<dyn HistoryCell>;
-    app.transcript_cells = vec![coding.clone()];
+    app.thread_ledger.current_mut().transcript_cells = vec![coding.clone()];
 
     let request = loop {
         let event = tokio::time::timeout(Duration::from_secs(10), events.recv())
@@ -2178,9 +2178,9 @@ async fn submitted_dot_text_survives_switching_before_dispatch_and_failed_retry(
             break request;
         }
     };
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "coding draft");
-    assert_eq!(app.transcript_cells.len(), 1);
-    assert!(Arc::ptr_eq(&app.transcript_cells[0], &coding));
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "coding draft");
+    assert_eq!(app.thread_ledger.current().transcript_cells.len(), 1);
+    assert!(Arc::ptr_eq(&app.thread_ledger.current().transcript_cells[0], &coding));
     assert_eq!(app.threads.dots.room.as_ref().unwrap().retries.len(), 1);
 
     let init = app.chatwidget_init_for_forked_or_resumed_thread(
@@ -2190,8 +2190,8 @@ async fn submitted_dot_text_survives_switching_before_dispatch_and_failed_retry(
     );
     app.replace_chat_widget(ChatWidget::new_for_dot(init, "room".into(), "Juniper"));
     assert!(app.restore_next_dot_send());
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "question");
-    app.chat_widget.apply_external_edit(String::new());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "question");
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
     let (mut release_send, waiting) = tokio::sync::oneshot::channel::<()>();
     let room = app.threads.dots.room.as_mut().unwrap();
     let previous_generation = room.sends.generation;
@@ -2223,7 +2223,7 @@ async fn submitted_dot_text_survives_switching_before_dispatch_and_failed_retry(
     );
     app.replace_chat_widget(ChatWidget::new_with_app_event(init));
     let reopened = Uuid::new_v4();
-    app.chat_widget.opening_dot = Some(crate::dot::Opening {
+    app.thread_ledger.current_mut().chat_widget.opening_dot = Some(crate::dot::Opening {
         generation: reopened,
         source: app.current_displayed_thread_id(),
         target: None,
@@ -2288,9 +2288,9 @@ async fn submitted_dot_text_survives_switching_before_dispatch_and_failed_retry(
     );
     app.replace_chat_widget(ChatWidget::new_for_dot(init, "room".into(), "Juniper"));
     assert!(app.restore_next_dot_send());
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "question");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "question");
     assert_eq!(
-        app.chat_widget.dot_retry_draft.as_ref().unwrap().request,
+        app.thread_ledger.current_mut().chat_widget.dot_retry_draft.as_ref().unwrap().request,
         request
     );
 
@@ -2301,7 +2301,7 @@ async fn submitted_dot_text_survives_switching_before_dispatch_and_failed_retry(
     room.sends.push(async move {
         let _ = waiting.await;
     });
-    let retry = app.chat_widget.dot_retry_draft.take();
+    let retry = app.thread_ledger.current_mut().chat_widget.dot_retry_draft.take();
     app.send_dot_message(
         &mut tui,
         &server,
@@ -2330,7 +2330,7 @@ async fn submitted_dot_text_survives_switching_before_dispatch_and_failed_retry(
     let send_generation = room.sends.generation;
 
     // History can confirm the retry while coding is visible and its POST is still pending.
-    app.chat_widget.apply_external_edit(String::new());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
     app.park_dot();
     let init = app.chatwidget_init_for_forked_or_resumed_thread(
         &mut tui,
@@ -2338,7 +2338,7 @@ async fn submitted_dot_text_survives_switching_before_dispatch_and_failed_retry(
         /*initial_user_message*/ None,
     );
     app.replace_chat_widget(ChatWidget::new_with_app_event(init));
-    app.chat_widget.apply_external_edit("coding draft".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("coding draft".into());
     let message = serde_json::from_value(serde_json::json!({
         "id": "delivered",
         "request_id": request,
@@ -2358,7 +2358,7 @@ async fn submitted_dot_text_survives_switching_before_dispatch_and_failed_retry(
         },
     ))
     .await?;
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "coding draft");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "coding draft");
 
     let init = app.chatwidget_init_for_forked_or_resumed_thread(
         &mut tui,
@@ -2373,7 +2373,7 @@ async fn submitted_dot_text_survives_switching_before_dispatch_and_failed_retry(
         Event::PresentHistory(generation, None),
     ))
     .await?;
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "");
     let room = app.threads.dots.room.as_ref().unwrap();
     assert_eq!(room.messages.last().unwrap().id, "delivered");
     assert!(room.pending_sends.is_empty());
@@ -2437,9 +2437,9 @@ async fn identical_dot_sends_keep_distinct_ids_when_close_races_dispatch() -> Re
     );
     app.replace_chat_widget(ChatWidget::new_for_dot(init, "room".into(), "Juniper"));
     assert!(app.restore_next_dot_send());
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "OK");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "OK");
     assert_ne!(
-        app.chat_widget.dot_retry_draft.as_ref().unwrap().request,
+        app.thread_ledger.current_mut().chat_widget.dot_retry_draft.as_ref().unwrap().request,
         first
     );
     assert_eq!(app.threads.dots.room.as_ref().unwrap().retries.len(), 1);
@@ -2500,7 +2500,7 @@ async fn queued_dot_send_rechecks_account_after_waiting() -> Result<()> {
     }
     assert!(http.received_requests().await.unwrap().is_empty());
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "original account only"
     );
     assert_eq!(app.threads.dots.room.as_ref().unwrap().retries.len(), 1);
@@ -2535,7 +2535,7 @@ async fn live_dot_messages_render_before_history_and_reconcile_both_send_orders(
         })
     };
     let rows = |app: &App| {
-        app.transcript_cells
+        app.thread_ledger.current().transcript_cells
             .iter()
             .flat_map(|cell| cell.raw_lines())
             .map(|line| line.to_string())
@@ -2546,7 +2546,7 @@ async fn live_dot_messages_render_before_history_and_reconcile_both_send_orders(
     assert_eq!(rows(&app), ["From Desktop"]);
     tui.set_owned_screen(/*owned*/ true)?;
     let area = ratatui::layout::Rect::new(0, 0, 80, 10);
-    app.render_transcript(area, &mut ratatui::buffer::Buffer::empty(area));
+    app.thread_ledger.current_mut().render_transcript(area, &mut ratatui::buffer::Buffer::empty(area));
     app.observe_dot_input(&tui, &TuiEvent::Paste("draft".into()));
     app.acknowledge_visible_dot(&tui);
     let room = app.threads.dots.room.as_ref().unwrap();
@@ -2598,14 +2598,14 @@ async fn live_dot_messages_render_before_history_and_reconcile_both_send_orders(
             offsets: Default::default(),
         },
     );
-    assert!(!render_bottom_popup(&app.chat_widget, /*width*/ 76).contains("💭"));
+    assert!(!render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 76).contains("💭"));
     let recovered = incoming("recovered", 3, "From history", /*request*/ None);
     app.merge_dot_messages(
         &mut tui,
         generation,
         vec![serde_json::from_value(recovered)?],
     );
-    assert!(render_bottom_popup(&app.chat_widget, /*width*/ 76).contains("💭"));
+    assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 76).contains("💭"));
     server.shutdown().await?;
     Ok(())
 }
@@ -2637,10 +2637,10 @@ async fn dot_receipt_update_keeps_indexed_cells_correct_after_history_insertion(
     let header = Arc::new(crate::dot::cell::Header::new(
         "Juniper", /*activity*/ None,
     )) as Arc<dyn HistoryCell>;
-    app.transcript_cells.push(header.clone());
+    app.thread_ledger.current_mut().transcript_cells.push(header.clone());
     app.threads.dots.room.as_mut().unwrap().messages = (1..=100).map(message).collect();
     app.paint_dot_messages(&mut tui, /*history_page*/ false);
-    let unchanged = app.transcript_cells[50].clone();
+    let unchanged = app.thread_ledger.current_mut().transcript_cells[50].clone();
     let room = app.threads.dots.room.as_mut().unwrap();
     room.messages.insert(0, message(0));
     let mut pending = Arc::into_inner(message(101)).unwrap();
@@ -2648,10 +2648,10 @@ async fn dot_receipt_update_keeps_indexed_cells_correct_after_history_insertion(
     pending.request_id = Some("101".into());
     room.pending_sends.push(Arc::new(pending).into());
     app.paint_dot_messages(&mut tui, /*history_page*/ true);
-    assert!(Arc::ptr_eq(&app.transcript_cells[0], &header));
-    assert!(Arc::ptr_eq(&app.transcript_cells[51], &unchanged));
+    assert!(Arc::ptr_eq(&app.thread_ledger.current().transcript_cells[0], &header));
+    assert!(Arc::ptr_eq(&app.thread_ledger.current().transcript_cells[51], &unchanged));
     let rows: Vec<_> = app
-        .transcript_cells
+        .thread_ledger.current_mut().transcript_cells
         .iter()
         .filter_map(|cell| {
             DotMessageCell::from_cell(cell.as_ref())
@@ -2666,16 +2666,16 @@ async fn dot_receipt_update_keeps_indexed_cells_correct_after_history_insertion(
     delivered.request_id = Some("101".into());
     let generation = app.threads.dots.room.as_ref().unwrap().generation;
     app.merge_dot_messages(&mut tui, generation, vec![delivered]);
-    let last = DotMessageCell::from_cell(app.transcript_cells.last().unwrap().as_ref()).unwrap();
+    let last = DotMessageCell::from_cell(app.thread_ledger.current_mut().transcript_cells.last().unwrap().as_ref()).unwrap();
     assert_eq!(
         (last.message.id.as_str(), last.receipt.as_deref()),
         ("101", Some("Delivered"))
     );
-    let painted = app.transcript_cells.clone();
+    let painted = app.thread_ledger.current().transcript_cells.clone();
     app.paint_dot_messages(&mut tui, /*history_page*/ false);
-    assert_eq!(app.transcript_cells.len(), painted.len());
+    assert_eq!(app.thread_ledger.current().transcript_cells.len(), painted.len());
     assert!(
-        app.transcript_cells
+        app.thread_ledger.current_mut().transcript_cells
             .iter()
             .zip(&painted)
             .all(|(a, b)| Arc::ptr_eq(a, b))
@@ -2701,15 +2701,15 @@ async fn dot_status_stays_by_the_draft_and_background_updates_stay_out_of_histor
     let archive = crate::app_event::AgentsOverviewAction::Archive;
     Box::pin(app.run_agents_overview_action(&mut tui, &mut server, id, archive)).await?;
     install_fixture_dot(&mut app, &mut tui, client);
-    app.chat_widget.local_settings.tui.animations = false;
-    app.chat_widget.apply_external_edit("Dot draft".into());
+    app.thread_ledger.current_mut().chat_widget.local_settings.tui.animations = false;
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("Dot draft".into());
     app.threads.dots.origin = Some(id);
-    let view = app.chat_widget.view_id().clone();
-    let input = app.chat_widget.capture_thread_input_state();
+    let view = app.thread_ledger.current_mut().chat_widget.view_id().clone();
+    let input = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state();
     app.drain_archives(&mut tui, &mut server).await?;
-    assert_eq!(app.chat_widget.view_id(), &view);
-    assert_eq!(app.chat_widget.capture_thread_input_state(), input);
-    assert_eq!(app.root_thread_id(), None);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.view_id(), &view);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.capture_thread_input_state(), input);
+    assert_eq!(app.thread_ledger.current_mut().root_thread_id(), None);
     assert_eq!(app.threads.dots.origin, None);
     assert_eq!(app.reconnect_thread_id(), None);
     let generation = app.threads.dots.room.as_ref().unwrap().generation;
@@ -2723,11 +2723,11 @@ async fn dot_status_stays_by_the_draft_and_background_updates_stay_out_of_histor
         offsets: Default::default(),
     };
     Box::pin(app.handle_dot(&mut tui, &mut server, Event::Live(generation, batch))).await?;
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::SkillsChanged(codex_app_server_protocol::SkillsChangedNotification {}),
         /*replay_kind*/ None,
     );
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .add_info_message("Return to your coding thread".into(), /*hint*/ None);
     let mut history = Vec::new();
     while let Ok(event) = events.try_recv() {
@@ -2739,7 +2739,7 @@ async fn dot_status_stays_by_the_draft_and_background_updates_stay_out_of_histor
     }
     assert_eq!(history, ["• Return to your coding thread"]);
 
-    let screen = render_bottom_popup(&app.chat_widget, /*width*/ 76);
+    let screen = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 76);
     let visible = screen
         .lines()
         .filter_map(|line| {
@@ -2770,7 +2770,7 @@ async fn dot_status_stays_by_the_draft_and_background_updates_stay_out_of_histor
             offsets: Default::default(),
         };
         app.dot_live_batch(&mut tui, generation, batch);
-        render_bottom_popup(&app.chat_widget, /*width*/ 76)
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 76)
             .lines()
             .find(|line| line.contains("● ● ●"))
             .unwrap_or_default()
@@ -2857,7 +2857,7 @@ async fn dot_status_stays_by_the_draft_and_background_updates_stay_out_of_histor
     ● ● ●
     📬  ● ● ● Checking mail
     ");
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "Dot draft");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "Dot draft");
 
     server.shutdown().await?;
     Ok(())
@@ -2960,7 +2960,7 @@ async fn dot_reaction_survives_an_older_read_until_a_fresh_read_reconciles_it() 
         Box::pin(app.handle_tui_event(&mut tui, &mut server, event)).await?;
     }
     assert!(
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .active_view_is(crate::dot::reactions::PICKER_ID)
     );
     for event in [
@@ -2991,8 +2991,8 @@ async fn dot_reaction_survives_an_older_read_until_a_fresh_read_reconciles_it() 
         (KeyCode::Char('+'), "++"),
     ] {
         Box::pin(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(code.into()))).await?;
-        app.chat_widget.flush_pending_composer_input();
-        assert_eq!(app.chat_widget.composer_text_with_pending(), draft);
+        app.thread_ledger.current_mut().chat_widget.flush_pending_composer_input();
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), draft);
     }
     server.shutdown().await?;
     Ok(())
@@ -3108,16 +3108,16 @@ async fn only_visible_room_files_request_a_preview_and_stale_results_are_ignored
     let area = Rect::new(0, 0, 60, 2);
     let paint = |app: &mut App| {
         let mut buffer = Buffer::empty(area);
-        let thread = app.thread_views.current_mut();
+        let thread = app.thread_ledger.current_mut();
         thread
             .transcript_view
             .render(area, &mut buffer, &thread.transcript_cells);
         crate::app::owned_transcript::tests::buffer_text(&buffer)
     };
-    app.transcript_view.image_protocol = None;
-    app.transcript_view.set_dot_test_size(Some((8, 16)));
+    app.thread_ledger.current_mut().transcript_view.image_protocol = None;
+    app.thread_ledger.current_mut().transcript_view.set_dot_test_size(Some((8, 16)));
     paint(&mut app);
-    assert!(app.transcript_view.visible_dot_files().is_empty());
+    assert!(app.thread_ledger.current_mut().transcript_view.visible_dot_files().is_empty());
     // The TUI downloads these bytes locally even when the coding executor is remote.
     app.environment_manager = Arc::new(
         EnvironmentManager::create_for_tests(
@@ -3132,8 +3132,8 @@ async fn only_visible_room_files_request_a_preview_and_stale_results_are_ignored
         ratatui::layout::Size::new(/*width*/ 60, /*height*/ 12),
     )?;
     paint(&mut app);
-    assert!(app.transcript_view.visible_dot_files().is_empty());
-    let thread = app.thread_views.current_mut();
+    assert!(app.thread_ledger.current_mut().transcript_view.visible_dot_files().is_empty());
+    let thread = app.thread_ledger.current_mut();
     // Ctrl+T in raw output can show a file label on a graphics-capable terminal.
     thread
         .transcript_view
@@ -3144,12 +3144,12 @@ async fn only_visible_room_files_request_a_preview_and_stale_results_are_ignored
     let before = paint(&mut app);
     assert!(before.contains("Attachment"), "{before}");
     app.request_dot_previews(&tui);
-    assert!(app.transcript_view.visible_dot_files().is_empty());
+    assert!(app.thread_ledger.current_mut().transcript_view.visible_dot_files().is_empty());
     assert!(http.received_requests().await.unwrap().is_empty());
-    app.transcript_view
+    app.thread_ledger.current_mut().transcript_view
         .set_presentation(/*detailed*/ true, HistoryRenderMode::Rich);
     assert_eq!(paint(&mut app), before);
-    assert_eq!(app.transcript_view.visible_dot_files(), ["visible"]);
+    assert_eq!(app.thread_ledger.current_mut().transcript_view.visible_dot_files(), ["visible"]);
     app.request_dot_previews(&tui);
     app.request_dot_previews(&tui);
     loop {
@@ -3163,15 +3163,15 @@ async fn only_visible_room_files_request_a_preview_and_stale_results_are_ignored
             );
             app.finish_dot_preview(&mut tui, Uuid::new_v4(), id.clone(), preview.clone());
             paint(&mut app);
-            assert!(app.transcript_view.image_placements().is_empty());
+            assert!(app.thread_ledger.current_mut().transcript_view.image_placements().is_empty());
             Box::pin(app.handle_dot(&mut tui, &mut server, Event::FilePreview(job, id, preview)))
                 .await?;
             break;
         }
     }
     let after = paint(&mut app);
-    assert_eq!(app.transcript_view.visible_dot_files(), ["visible"]);
-    let placements = app.transcript_view.image_placements();
+    assert_eq!(app.thread_ledger.current_mut().transcript_view.visible_dot_files(), ["visible"]);
+    let placements = app.thread_ledger.current_mut().transcript_view.image_placements();
     assert_eq!(placements.len(), 1);
     assert_eq!((placements[0].area.y, placements[0].first_row), (1, 0));
     insta::assert_snapshot!(
@@ -3193,7 +3193,7 @@ async fn only_visible_room_files_request_a_preview_and_stale_results_are_ignored
     app.paint_dot_messages(&mut tui, /*history_page*/ false);
     assert_eq!(paint(&mut app), after);
     // Move into the thumbnail, then replace a preceding file before the next draw.
-    let thread = app.thread_views.current_mut();
+    let thread = app.thread_ledger.current_mut();
     thread
         .transcript_view
         .scroll(&thread.transcript_cells, /*rows*/ 1);
@@ -3204,7 +3204,7 @@ async fn only_visible_room_files_request_a_preview_and_stale_results_are_ignored
         .remove(0);
     app.paint_dot_messages(&mut tui, /*history_page*/ false);
     paint(&mut app);
-    assert_eq!(app.transcript_view.image_placements()[0].area.y, 0);
+    assert_eq!(app.thread_ledger.current_mut().transcript_view.image_placements()[0].area.y, 0);
     app.request_dot_previews(&tui);
     // The resolved name outlives the bounded pixel cache. The explicit name wins
     // on the other occurrence, even though its media type was malformed.
@@ -3221,7 +3221,7 @@ async fn only_visible_room_files_request_a_preview_and_stale_results_are_ignored
     app.merge_dot_messages(&mut tui, generation, vec![fresh]);
     app.paint_dot_messages(&mut tui, /*history_page*/ false);
     let labels = app
-        .transcript_cells
+        .thread_ledger.current_mut().transcript_cells
         .iter()
         .flat_map(|cell| cell.display_lines(/*width*/ 60))
         .map(|line| line.to_string())
@@ -3309,9 +3309,9 @@ async fn reconnect_retains_the_publication_identity_of_a_replaced_image() -> Res
     tui.probed_kitty_graphics = Some(true);
     let source = app.config.codex_home.join("retry.heic");
     std::fs::write(&source, b"\0\0\0\x18ftypheicoriginal")?;
-    app.chat_widget.handle_paste(source.display().to_string());
-    app.chat_widget.handle_paste("Hello".into());
-    app.chat_widget.handle_key_event(KeyCode::Enter.into());
+    app.thread_ledger.current_mut().chat_widget.handle_paste(source.display().to_string());
+    app.thread_ledger.current_mut().chat_widget.handle_paste("Hello".into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
     let draft = std::iter::from_fn(|| events.try_recv().ok())
         .find_map(|event| match event {
             AppEvent::Dot(Event::Send { draft, .. }) => Some(*draft),
@@ -3406,7 +3406,7 @@ async fn reconnect_retains_the_publication_identity_of_a_replaced_image() -> Res
     let generation = app.threads.dots.room.as_ref().unwrap().generation;
     app.merge_dot_messages(&mut tui, generation, vec![ack]);
     assert!(app.threads.dots.room.as_ref().unwrap().retries.is_empty());
-    app.chat_widget.handle_key_event(KeyCode::Enter.into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
     // Deliver the preview only after Sent removed its pending message, regardless
     // of which worker wins the race. Stale jobs from earlier attempts cannot help.
     let current = app.threads.dots.room.as_ref().unwrap().sends.generation;
@@ -3446,9 +3446,9 @@ async fn reconnect_retains_the_publication_identity_of_a_replaced_image() -> Res
             .pending_sends
             .is_empty()
     );
-    app.transcript_reflow.clear_pending_reflow();
+    app.thread_ledger.current_mut().transcript_reflow.clear_pending_reflow();
     Box::pin(app.handle_dot(&mut tui, &mut server, pixels.unwrap())).await?;
-    assert!(!app.transcript_reflow.has_pending_reflow());
+    assert!(!app.thread_ledger.current_mut().transcript_reflow.has_pending_reflow());
     let message = sent.unwrap();
     assert_eq!(message.id, "new");
     let room = app.threads.dots.room.as_ref().unwrap();

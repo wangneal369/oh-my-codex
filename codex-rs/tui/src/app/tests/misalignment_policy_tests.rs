@@ -55,9 +55,9 @@ async fn misalignment_continuation_requires_current_review_and_submits_once() ->
         (false, false, false, true, true, true),
     ] {
         let (mut app, mut rx, _) = make_test_app_with_channels().await;
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .set_feature_enabled(Feature::CliDaybreak, rollout_enabled);
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .set_feature_enabled(Feature::ApiKeyCyberAccessPrograms, !has_chatgpt_account);
         let (mut server, requests, proxy) = if server_owned {
             start_recording_app_server_with_history(
@@ -88,15 +88,15 @@ async fn misalignment_continuation_requires_current_review_and_submits_once() ->
         session.permission_profile = PermissionProfile::read_only();
         session.active_permission_profile = None;
         app.bind_thread_view(Some(thread_id));
-        app.chat_widget.handle_thread_session(session);
+        app.thread_ledger.current_mut().chat_widget.handle_thread_session(session);
         if !reject {
-            app.chat_widget.update_account_state(
+            app.thread_ledger.current_mut().chat_widget.update_account_state(
                 (!has_chatgpt_account).then_some(crate::status::StatusAccountDisplay::ApiKey),
                 /*plan_type*/ None,
                 has_chatgpt_account,
                 /*has_codex_backend_auth*/ has_chatgpt_account,
             );
-            app.chat_widget.open_model_popup();
+            app.thread_ledger.current_mut().chat_widget.open_model_popup();
             let request_id = std::iter::from_fn(|| rx.try_recv().ok())
                 .filter_map(|event| match event {
                     AppEvent::FetchModels { request_id } => Some(request_id),
@@ -105,7 +105,7 @@ async fn misalignment_continuation_requires_current_review_and_submits_once() ->
                 .last()
                 .expect("model catalog request");
             let mut model = crate::test_support::TEST_MODEL_PRESETS[0].clone();
-            model.model = app.chat_widget.current_model().to_string();
+            model.model = app.thread_ledger.current_mut().chat_widget.current_model().to_string();
             model.available_access_programs = Some(ModelAccessPrograms {
                 daybreak_availability: Default::default(),
                 has_unknown_cyber_programs: false,
@@ -114,22 +114,22 @@ async fn misalignment_continuation_requires_current_review_and_submits_once() ->
                     CyberAccessProgram::DaybreakBlue,
                 ],
             });
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .on_models_loaded(request_id, Ok(vec![model]));
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .handle_key_event(KeyEvent::from(KeyCode::Esc));
-            app.chat_widget.set_daybreak_enabled(daybreak);
+            app.thread_ledger.current_mut().chat_widget.set_daybreak_enabled(daybreak);
         }
         app.runtime_permission_profile_override = Some(if preserve {
-            RuntimePermissionProfileOverride::from_restored_config(app.chat_widget.config_ref())
+            RuntimePermissionProfileOverride::from_restored_config(app.thread_ledger.current_mut().chat_widget.config_ref())
         } else {
-            RuntimePermissionProfileOverride::from_config(app.chat_widget.config_ref())
+            RuntimePermissionProfileOverride::from_config(app.thread_ledger.current_mut().chat_widget.config_ref())
         });
-        app.chat_widget.handle_server_notification(
+        app.thread_ledger.current_mut().chat_widget.handle_server_notification(
             error_notification(thread_id, "failed-turn", policy_error()),
             /*replay_kind*/ None,
         );
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(KeyEvent::from(KeyCode::Enter));
         let review = std::iter::from_fn(|| rx.try_recv().ok())
             .find_map(|event| match event {
@@ -192,13 +192,13 @@ async fn misalignment_continuation_requires_current_review_and_submits_once() ->
             app.continue_misalignment(&mut server, Arc::clone(&review))
                 .await;
             assert!(recorded_params(&requests, "turn/start").is_empty());
-            app.threads.thread_event_channels.remove(&thread_id);
+            app.thread_ledger.channels.remove(&thread_id);
         }
 
         if reject {
             app.continue_misalignment(&mut server, Arc::clone(&review))
                 .await;
-            assert!(app.chat_widget.has_misalignment_policy_violation());
+            assert!(app.thread_ledger.current_mut().chat_widget.has_misalignment_policy_violation());
             let errors = std::iter::from_fn(|| rx.try_recv().ok())
                 .filter_map(|event| match event {
                     AppEvent::InsertHistoryCell(cell) => {
@@ -212,7 +212,7 @@ async fn misalignment_continuation_requires_current_review_and_submits_once() ->
                 "misalignment_continue_failed",
                 format!(
                     "{errors}\n{}",
-                    render_bottom_popup(&app.chat_widget, /*width*/ 80)
+                    render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80)
                 )
             );
             server.shutdown().await?;
@@ -236,7 +236,7 @@ async fn misalignment_continuation_requires_current_review_and_submits_once() ->
             .await;
         app.continue_misalignment(&mut server, Arc::clone(&review))
             .await;
-        assert!(!app.chat_widget.has_misalignment_policy_violation());
+        assert!(!app.thread_ledger.current_mut().chat_widget.has_misalignment_policy_violation());
         let params = recorded_params(&requests, "turn/start");
         let [params] = params.as_slice() else {
             panic!("expected one turn/start: {params:?}")
@@ -249,7 +249,7 @@ async fn misalignment_continuation_requires_current_review_and_submits_once() ->
         let timestamp = override_value["timestamp"].as_u64().unwrap();
         assert_eq!(metadata.len(), 1);
         assert_eq!(override_value, serde_json::json!({"timestamp": timestamp}));
-        let config = app.chat_widget.config_ref();
+        let config = app.thread_ledger.current_mut().chat_widget.config_ref();
         assert_eq!(
             params,
             codex_app_server_protocol::TurnStartParams {

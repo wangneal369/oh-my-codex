@@ -136,7 +136,7 @@ async fn blocked_copy_allows_overlay_exit_rejects_backlog_and_wakes_completion()
         ),
         /*replay_kind*/ None,
     );
-    app.chat_widget = chat;
+    app.thread_ledger.current_mut().chat_widget = chat;
     app.app_event_tx = tx;
     let mut app_server = crate::start_embedded_app_server_for_picker(&app.config)
         .await
@@ -426,7 +426,7 @@ async fn right_click_paste_uses_normal_input_and_discards_stale_reads() {
         } else {
             RightClickPaste::On
         };
-        app.chat_widget.apply_external_edit("draft ".into());
+        app.thread_ledger.current_mut().chat_widget.apply_external_edit("draft ".into());
         // Cover a read still running, and a completed read awaiting its Draw.
         let read_completed = shortcut == Some(ctrl_v) && matches!(change, "none" | "queue");
         if shortcut.is_some() {
@@ -520,13 +520,13 @@ async fn right_click_paste_uses_normal_input_and_discards_stale_reads() {
                 .await
                 .unwrap();
             }
-            assert_eq!(app.chat_widget.composer_text_with_pending(), "draft ");
+            assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "draft ");
             if change == "submit" {
                 insta::assert_snapshot!(
                     "pending_clipboard_submit",
                     crate::chatwidget::tests::helpers::normalize_snapshot_paths(
                         crate::chatwidget::tests::helpers::render_bottom_popup(
-                            &app.chat_widget,
+                            &app.thread_ledger.current_mut().chat_widget,
                             /*width*/ 80
                         )
                     )
@@ -537,7 +537,7 @@ async fn right_click_paste_uses_normal_input_and_discards_stale_reads() {
                 .await
                 .unwrap();
         } else if change == "edit" {
-            app.chat_widget.apply_external_edit("replacement".into());
+            app.thread_ledger.current_mut().chat_widget.apply_external_edit("replacement".into());
         } else if change == "disable" {
             app.local_settings.tui.right_click_paste = RightClickPaste::Off;
         } else if change == "click" {
@@ -545,7 +545,7 @@ async fn right_click_paste_uses_normal_input_and_discards_stale_reads() {
                 .await
                 .unwrap();
         } else if change == "readonly" {
-            app.chat_widget.set_parent_owned_thread();
+            app.thread_ledger.current_mut().chat_widget.set_parent_owned_thread();
         }
         if !read_completed {
             release.send(()).unwrap();
@@ -564,7 +564,7 @@ async fn right_click_paste_uses_normal_input_and_discards_stale_reads() {
             .await
             .unwrap();
         assert_eq!(
-            app.chat_widget.composer_text_with_pending(),
+            app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
             expected,
             "{shortcut:?} {change}"
         );
@@ -573,7 +573,7 @@ async fn right_click_paste_uses_normal_input_and_discards_stale_reads() {
                 "shortcut_clipboard_paste",
                 crate::chatwidget::tests::helpers::normalize_snapshot_paths(
                     crate::chatwidget::tests::helpers::render_bottom_popup(
-                        &app.chat_widget,
+                        &app.thread_ledger.current_mut().chat_widget,
                         /*width*/ 80
                     )
                 )
@@ -653,9 +653,9 @@ async fn cloud_handoff_keeps_an_owned_clipboard_read_until_completion_or_input()
         let mut tui = crate::tui::test_support::make_test_tui().unwrap();
         let config = toml::from_str("composer.submit = ['enter', 'ctrl-x enter']").unwrap();
         let keymap = crate::keymap::RuntimeKeymap::from_config(&config).unwrap();
-        app.chat_widget.apply_keymap_update(config, &keymap);
+        app.thread_ledger.current_mut().chat_widget.apply_keymap_update(config, &keymap);
         app.keymap = keymap;
-        app.chat_widget.apply_external_edit("draft ".into());
+        app.thread_ledger.current_mut().chat_widget.apply_external_edit("draft ".into());
         app.local_settings.tui.right_click_paste = RightClickPaste::On;
         app.local_settings.transcript_mode = crate::transcript_mode::TranscriptMode::Owned;
         tui.set_owned_screen(shortcut.is_none()).unwrap();
@@ -727,8 +727,8 @@ async fn cloud_handoff_keeps_an_owned_clipboard_read_until_completion_or_input()
             events_tx.send(TuiEvent::Draw).unwrap();
             wait.await.unwrap();
         }
-        assert!(!app.chat_widget.cloud_submission_pending());
-        assert_eq!(app.chat_widget.composer_text_with_pending(), expected);
+        assert!(!app.thread_ledger.current_mut().chat_widget.cloud_submission_pending());
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), expected);
     }
 }
 

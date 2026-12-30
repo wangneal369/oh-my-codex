@@ -59,13 +59,13 @@ impl App {
         if self.app_server_target.uses_remote_workspace() {
             WindowsSandboxHost::Remote
         } else {
-            self.chat_widget.windows_sandbox_host
+            self.thread_ledger.current().chat_widget.windows_sandbox_host
         }
     }
 
     /// A local app server owns setup for both embedded and daemon connections.
     pub(super) fn windows_sandbox_setup_is_local(&self) -> bool {
-        self.chat_widget.windows_sandbox_local_server
+        self.thread_ledger.current().chat_widget.windows_sandbox_local_server
             && self.windows_sandbox_host() == WindowsSandboxHost::Local
     }
 
@@ -75,9 +75,9 @@ impl App {
             self.windows_sandbox_setup_is_local()
                 && (self.windows_sandbox.pending_setup.is_some()
                     || self.windows_sandbox.setup_started_at.is_some()
-                    || self.chat_widget.initial_user_message.is_some()
-                        && self.chat_widget.windows_sandbox_config.requires_elevated()
-                        && !self.chat_widget.windows_sandbox_elevated_setup_complete)
+                    || self.thread_ledger.current().chat_widget.initial_user_message.is_some()
+                        && self.thread_ledger.current().chat_widget.windows_sandbox_config.requires_elevated()
+                        && !self.thread_ledger.current().chat_widget.windows_sandbox_elevated_setup_complete)
         }
         #[cfg(not(any(target_os = "windows", test)))]
         {
@@ -91,23 +91,23 @@ impl App {
         app_server: &mut AppServerSession,
         thread_id: ThreadId,
     ) {
-        if self.chat_widget.thread_id() == Some(thread_id)
+        if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id)
             && !self.app_server_target.uses_remote_workspace()
             && self.refresh_windows_sandbox_config(app_server).await
         {
             #[cfg(target_os = "windows")]
             if self.windows_sandbox_setup_is_local()
-                && self.chat_widget.windows_sandbox_config.requires_elevated()
-                && !self.chat_widget.windows_sandbox_elevated_setup_complete
+                && self.thread_ledger.current_mut().chat_widget.windows_sandbox_config.requires_elevated()
+                && !self.thread_ledger.current_mut().chat_widget.windows_sandbox_elevated_setup_complete
             {
-                self.chat_widget.windows_sandbox_elevated_setup_complete =
+                self.thread_ledger.current_mut().chat_widget.windows_sandbox_elevated_setup_complete =
                     windows_sandbox_ready(app_server).await;
             }
             let show_nux = std::mem::take(&mut self.windows_sandbox.prompt_after_trust)
-                && !self.chat_widget.windows_sandbox_config.is_enabled()
-                || self.chat_widget.windows_sandbox_config.requires_elevated();
+                && !self.thread_ledger.current_mut().chat_widget.windows_sandbox_config.is_enabled()
+                || self.thread_ledger.current_mut().chat_widget.windows_sandbox_config.requires_elevated();
             if self.windows_sandbox_setup_is_local() {
-                let thread_view = self.thread_views.current_mut();
+                let thread_view = self.thread_ledger.current_mut();
                 thread_view.chat_widget.maybe_prompt_windows_sandbox_enable(
                     show_nux
                         && !thread_view
@@ -115,14 +115,14 @@ impl App {
                             .windows_sandbox_elevated_setup_complete,
                 );
             } else if self.windows_sandbox_host() == WindowsSandboxHost::Mixed && show_nux {
-                self.chat_widget.event_sender().send(AppEvent::InsertHistoryCell(Box::new(
+                self.thread_ledger.current_mut().chat_widget.event_sender().send(AppEvent::InsertHistoryCell(Box::new(
                     history_cell::StartupWarningsCell::new(vec![
                         "Windows sandbox setup is unavailable when local and remote executors are configured together."
                             .to_string(),
                     ]),
                 )));
             }
-            self.chat_widget.submit_initial_user_message_if_pending();
+            self.thread_ledger.current_mut().chat_widget.submit_initial_user_message_if_pending();
         }
     }
 
@@ -133,24 +133,24 @@ impl App {
     ) -> bool {
         match crate::windows_sandbox::WindowsSandboxConfig::read(
             app_server.request_handle(),
-            self.chat_widget.config_ref().cwd.display().to_string(),
+            self.thread_ledger.current_mut().chat_widget.config_ref().cwd.display().to_string(),
         )
         .await
         {
             Ok(state) => {
-                self.chat_widget.windows_sandbox_config = state;
-                let thread_view = self.thread_views.current_mut();
+                self.thread_ledger.current_mut().chat_widget.windows_sandbox_config = state;
+                let thread_view = self.thread_ledger.current_mut();
                 thread_view
                     .chat_widget
                     .set_windows_sandbox_mode(thread_view.chat_widget.windows_sandbox_config.mode);
                 true
             }
             Err(_) => {
-                self.chat_widget.windows_sandbox_config = Default::default();
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget.windows_sandbox_config = Default::default();
+                self.thread_ledger.current_mut().chat_widget
                     .retain_input_after_failed_permission_selection();
-                self.chat_widget.set_windows_sandbox_mode(/*mode*/ None);
-                self.chat_widget.add_error_message("Could not read Windows sandbox configuration and requirements from the app server.".to_string());
+                self.thread_ledger.current_mut().chat_widget.set_windows_sandbox_mode(/*mode*/ None);
+                self.thread_ledger.current_mut().chat_widget.add_error_message("Could not read Windows sandbox configuration and requirements from the app server.".to_string());
                 false
             }
         }
@@ -170,7 +170,7 @@ impl App {
         };
         if self.windows_sandbox.pending_setup.is_some() {
             if self.windows_sandbox.setup_started_at.is_none() {
-                self.chat_widget.add_info_message(
+                self.thread_ledger.current_mut().chat_widget.add_info_message(
                     "Windows sandbox setup is still running. Restart Codex to retry.".to_string(),
                     /*hint*/ None,
                 );
@@ -180,10 +180,10 @@ impl App {
         if !self.refresh_windows_sandbox_config(app_server).await {
             return;
         }
-        if !self.chat_widget.windows_sandbox_config.allows(setup_mode) {
-            self.chat_widget
+        if !self.thread_ledger.current_mut().chat_widget.windows_sandbox_config.allows(setup_mode) {
+            self.thread_ledger.current_mut().chat_widget
                 .retain_input_after_failed_permission_selection();
-            self.chat_widget.add_info_message(
+            self.thread_ledger.current_mut().chat_widget.add_info_message(
                 "That Windows sandbox option is disallowed by requirements.".to_string(),
                 /*hint*/ None,
             );
@@ -191,7 +191,7 @@ impl App {
         }
 
         self.windows_sandbox.pending_setup = Some((mode, preset, profile_selection));
-        self.chat_widget.show_windows_sandbox_setup_status();
+        self.thread_ledger.current_mut().chat_widget.show_windows_sandbox_setup_status();
         self.windows_sandbox.setup_started_at = Some(Instant::now());
         let request_id = app_server.next_request_id();
         let response = tokio::time::timeout(
@@ -202,7 +202,7 @@ impl App {
                     request_id,
                     params: codex_app_server_protocol::WindowsSandboxSetupStartParams {
                         mode: setup_mode,
-                        cwd: Some(self.chat_widget.config_ref().cwd.clone()),
+                        cwd: Some(self.thread_ledger.current_mut().chat_widget.config_ref().cwd.clone()),
                     },
                 }),
         )
@@ -226,7 +226,7 @@ impl App {
                 started: true,
             })) => {}
             Err(_) => {
-                self.chat_widget.add_error_message(
+                self.thread_ledger.current_mut().chat_widget.add_error_message(
                     "Windows sandbox setup request timed out. Waiting for completion; restart Codex if it does not finish."
                         .to_string(),
                 );
@@ -234,16 +234,16 @@ impl App {
             Ok(Err(
                 TypedRequestError::Transport { .. } | TypedRequestError::Deserialize { .. },
             )) => {
-                self.chat_widget.add_error_message(
+                self.thread_ledger.current_mut().chat_widget.add_error_message(
                     "Windows sandbox setup response was lost. Waiting for completion or reconnection."
                         .to_string(),
                 );
             }
             Ok(result) => {
                 self.windows_sandbox.pending_setup = None;
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .retain_input_after_failed_permission_selection();
-                self.chat_widget.clear_windows_sandbox_setup_status();
+                self.thread_ledger.current_mut().chat_widget.clear_windows_sandbox_setup_status();
                 self.windows_sandbox.setup_started_at = None;
                 let message = match result {
                     Err(TypedRequestError::Server { source, .. }) if source.code == -32601 => {
@@ -252,7 +252,7 @@ impl App {
                     Err(_) => "Windows sandbox setup failed.".to_string(),
                     Ok(_) => "Windows sandbox setup did not start.".to_string(),
                 };
-                self.chat_widget.add_error_message(message);
+                self.thread_ledger.current_mut().chat_widget.add_error_message(message);
             }
         }
     }

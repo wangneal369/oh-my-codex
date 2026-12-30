@@ -700,13 +700,13 @@ requires_openai_auth = false
             app.set_approvals_reviewer_in_app_and_widget(ApprovalsReviewer::AutoReview);
             let server_profile = started.session.active_permission_profile.clone();
             if choice == "embedded_saved" {
-                app.chat_widget.set_permission_profile_with_active_profile(
+                app.thread_ledger.current_mut().chat_widget.set_permission_profile_with_active_profile(
                     PermissionProfile::Disabled,
                     /*active_permission_profile*/ None,
                 )?;
                 assert!(server_profile.is_some());
             }
-            app.pending_startup_thread_start = true;
+            app.dispatcher.startup_thread_start = true;
             let thread_id = started.session.thread_id;
             app.handle_startup_thread_started(&mut server, Ok(started))
                 .await?;
@@ -716,15 +716,15 @@ requires_openai_auth = false
             );
             if choice == "embedded_saved" {
                 assert_eq!(
-                    app.chat_widget
+                    app.thread_ledger.current_mut().chat_widget
                         .config_ref()
                         .permissions
                         .active_permission_profile(),
                     server_profile
                 );
             }
-            app.chat_widget.insert_str("first turn");
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget.insert_str("first turn");
+            app.thread_ledger.current_mut().chat_widget
                 .handle_key_event(KeyEvent::from(KeyCode::Enter));
             let op = next_user_turn_op(&mut ops);
             if editing {
@@ -777,7 +777,7 @@ async fn first_prompt_uses_the_workspace_selected_after_startup() -> Result<()> 
     let mut server = crate::start_embedded_app_server_for_picker(&app.config).await?;
     let started = server.start_thread(&app.config).await?;
     let thread_id = started.session.thread_id;
-    app.pending_startup_thread_start = true;
+    app.dispatcher.startup_thread_start = true;
     app.handle_startup_thread_started(&mut server, Ok(started))
         .await?;
 
@@ -797,8 +797,8 @@ async fn first_prompt_uses_the_workspace_selected_after_startup() -> Result<()> 
             })
             .await?
     );
-    app.chat_widget.insert_str("first prompt");
-    app.chat_widget.handle_key_event(KeyCode::Enter.into());
+    app.thread_ledger.current_mut().chat_widget.insert_str("first prompt");
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
     app.submit_thread_op(&mut server, thread_id, next_user_turn_op(&mut ops))
         .await?;
     super::super::safety_buffering::wait_for_turn_completed(&mut app, &mut server, thread_id).await;
@@ -1027,7 +1027,7 @@ async fn fresh_startup_reads_destination_and_cleared_model_uses_catalog() -> Res
         let (mut app, _, _) = make_test_app_with_channels().await;
         app.configure_test_session_quiet(started.session);
         if !remote {
-            let rendered = render_bottom_popup(&app.chat_widget, /*width*/ 120)
+            let rendered = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 120)
                 .replace(&destination.path().display().to_string(), "<PROJECT>");
             insta::assert_snapshot!(rendered, @"
             › Ask Codex to do anything

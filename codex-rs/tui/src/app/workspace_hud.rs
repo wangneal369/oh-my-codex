@@ -10,8 +10,8 @@ impl App {
     pub(super) fn workspace_hud(&self, tui: &crate::tui::Tui, area: Rect) -> Option<ShortcutHud> {
         let workspace =
             self.conversation_focus_available(tui) && !self.conversation_frame.has_caller_inset();
-        if workspace && self.chat_widget.quick_dial_menu_open() {
-            return Some(self.chat_widget.quick_dial_hud());
+        if workspace && self.thread_ledger.current().chat_widget.quick_dial_menu_open() {
+            return Some(self.thread_ledger.current().chat_widget.quick_dial_hud());
         }
         let pending = self
             .key_chord_matcher

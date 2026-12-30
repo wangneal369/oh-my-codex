@@ -158,8 +158,8 @@ impl Reporter {
         let parent = candidate.and_then(|(parent, mut running)| {
             grants.push(WriteAccess::for_session(&parent)?);
             // A side chat can have wider write access than its parent.
-            for id in app.threads.side_threads.keys() {
-                let channel = app.threads.thread_event_channels.get(id)?;
+            for id in app.thread_ledger.side_threads.keys() {
+                let channel = app.thread_ledger.channels.get(id)?;
                 if channel.attachment() != ThreadEventAttachment::Live {
                     return None;
                 }
@@ -181,7 +181,7 @@ impl Reporter {
         }
         self.update(
             parent.as_deref(),
-            app.chat_widget.has_persistable_activity(),
+            app.thread_ledger.current().chat_widget.has_persistable_activity(),
             writer,
         );
     }

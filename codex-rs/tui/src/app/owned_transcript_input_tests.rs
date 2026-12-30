@@ -27,14 +27,14 @@ async fn select_transcript(
     app_server: &mut AppServerSession,
     detailed: bool,
 ) -> Result<()> {
-    app.transcript_view = Default::default();
-    app.transcript_view
+    app.thread_ledger.current_mut().transcript_view = Default::default();
+    app.thread_ledger.current_mut().transcript_view
         .set_presentation(detailed, HistoryRenderMode::Rich);
-    app.transcript_cells = vec![Arc::new(PlainHistoryCell::new(vec![
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(PlainHistoryCell::new(vec![
         "replaced cell".into(),
     ]))];
     app.render_owned_transcript(tui, Size::new(/*width*/ 80, /*height*/ 12))?;
-    app.transcript_cells = vec![Arc::new(PlainHistoryCell::new(vec![
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(PlainHistoryCell::new(vec![
         "select this transcript".into(),
     ]))];
     app.handle_tui_event(
@@ -59,7 +59,7 @@ async fn select_transcript(
         )
         .await?;
     }
-    assert_eq!(app.selected_transcript_text().as_deref(), Some("select"));
+    assert_eq!(app.thread_ledger.current_mut().selected_transcript_text().as_deref(), Some("select"));
     Ok(())
 }
 
@@ -94,7 +94,7 @@ async fn command_c_uses_the_base_key_for_selection_unless_the_layout_key_is_boun
         assert_eq!(
             (
                 tui.clipboard.copied_text(PasteSource::Clipboard),
-                app.chat_widget.raw_output_mode()
+                app.thread_ledger.current_mut().chat_widget.raw_output_mode()
             ),
             expected,
             "{binding}"
@@ -122,7 +122,7 @@ async fn kitty_command_c_repeat_does_not_copy_after_composer_chord() -> Result<(
             tui.frame_requester(),
         )
         .expect("seed test clipboard");
-    app.chat_widget.apply_external_edit("hello".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("hello".into());
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Draw)
         .await?;
     let (y, x) = screen(&tui)
@@ -145,7 +145,7 @@ async fn kitty_command_c_repeat_does_not_copy_after_composer_chord() -> Result<(
         base_layout: Some(('c', KeyModifiers::SUPER)),
         ..KeyEvent::new(KeyCode::Char('ㅊ'), KeyModifiers::SUPER)
     };
-    assert!(!app.chat_widget.raw_output_mode());
+    assert!(!app.thread_ledger.current_mut().chat_widget.raw_output_mode());
     for kind in [
         KeyEventKind::Press,
         KeyEventKind::Repeat,
@@ -159,7 +159,7 @@ async fn kitty_command_c_repeat_does_not_copy_after_composer_chord() -> Result<(
         .await?;
         assert_eq!(
             (
-                app.chat_widget.raw_output_mode(),
+                app.thread_ledger.current_mut().chat_widget.raw_output_mode(),
                 tui.clipboard.copied_text(PasteSource::Clipboard)
             ),
             (true, "sentinel"),
@@ -178,7 +178,7 @@ async fn configured_ctrl_space_submit_wins_over_transcript_selection() -> Result
         let thread_id = ThreadId::new();
         attach_thread(&mut app, thread_id);
         if running {
-            app.chat_widget.handle_server_notification(
+            app.thread_ledger.current_mut().chat_widget.handle_server_notification(
                 ServerNotification::TurnStarted(TurnStartedNotification {
                     thread_id: thread_id.to_string(),
                     turn: Turn {
@@ -207,10 +207,10 @@ async fn configured_ctrl_space_submit_wins_over_transcript_selection() -> Result
             Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
         let mut tui = crate::tui::test_support::make_test_tui()?;
         tui.set_owned_screen(/*owned*/ true)?;
-        app.transcript_cells = vec![Arc::new(PlainHistoryCell::new(vec!["transcript".into()]))];
+        app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(PlainHistoryCell::new(vec!["transcript".into()]))];
         app.render_owned_transcript(&mut tui, Size::new(/*width*/ 80, /*height*/ 12))?;
         let text = if running { "steer once" } else { "send once" };
-        app.chat_widget.apply_external_edit(text.to_string());
+        app.thread_ledger.current_mut().chat_widget.apply_external_edit(text.to_string());
         while events.try_recv().is_ok() {}
 
         app.handle_tui_event(
@@ -220,8 +220,8 @@ async fn configured_ctrl_space_submit_wins_over_transcript_selection() -> Result
         )
         .await?;
 
-        assert!(!app.transcript_view.has_active_interaction());
-        assert_eq!(app.chat_widget.composer_text_with_pending(), "");
+        assert!(!app.thread_ledger.current_mut().transcript_view.has_active_interaction());
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "");
         let items = std::iter::from_fn(|| operations.try_recv().ok())
             .find_map(|op| match op {
                 Op::UserTurn { items, .. } => Some(items),
@@ -266,20 +266,20 @@ async fn markdown_shortcut_respects_remapped_find_and_explicit_chords() -> Resul
         app.keymap = RuntimeKeymap::from_config(&config).expect("valid Markdown shortcuts");
         app.local_settings.tui.keymap = config.clone();
         app.update_chat_keymap(config);
-        app.transcript_view = Default::default();
-        app.transcript_cells = vec![Arc::new(crate::history_cell::AgentMarkdownCell::new(
+        app.thread_ledger.current_mut().transcript_view = Default::default();
+        app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(crate::history_cell::AgentMarkdownCell::new(
             "| Left | Right |\n|---|---|\n| alpha | Beta |".into(),
             std::path::Path::new("/"),
         ))];
         app.render_owned_transcript(&mut tui, size)?;
-        assert!(app.begin_transcript_selection());
+        assert!(app.thread_ledger.current_mut().begin_transcript_selection());
         app.handle_tui_event(
             &mut tui,
             &mut server,
             TuiEvent::Key(KeyCode::Char(find).into()),
         )
         .await?;
-        assert!(app.transcript_view.is_search_editing());
+        assert!(app.thread_ledger.current_mut().transcript_view.is_search_editing());
         for event in [
             TuiEvent::Paste("Beta".into()),
             TuiEvent::Draw,
@@ -289,14 +289,14 @@ async fn markdown_shortcut_respects_remapped_find_and_explicit_chords() -> Resul
         ] {
             app.handle_tui_event(&mut tui, &mut server, event).await?;
         }
-        assert_eq!(app.selected_transcript_text().as_deref(), Some("Beta"));
+        assert_eq!(app.thread_ledger.current_mut().selected_transcript_text().as_deref(), Some("Beta"));
         app.handle_tui_event(
             &mut tui,
             &mut server,
             TuiEvent::Key(KeyCode::Char('v').into()),
         )
         .await?;
-        assert_eq!(app.selected_transcript_text().as_deref(), Some("B"));
+        assert_eq!(app.thread_ledger.current_mut().selected_transcript_text().as_deref(), Some("B"));
     }
     server.shutdown().await?;
     tui.set_owned_screen(/*owned*/ false)?;
@@ -309,7 +309,7 @@ async fn default_page_up_still_scrolls_the_transcript() -> Result<()> {
     let mut app_server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
-    app.transcript_cells = vec![Arc::new(PlainHistoryCell::new(
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(PlainHistoryCell::new(
         (0..30).map(|row| format!("row {row}").into()).collect(),
     ))];
     app.render_owned_transcript(&mut tui, Size::new(/*width*/ 80, /*height*/ 12))?;
@@ -321,7 +321,7 @@ async fn default_page_up_still_scrolls_the_transcript() -> Result<()> {
     )
     .await?;
 
-    assert!(!app.transcript_view.is_following());
+    assert!(!app.thread_ledger.current_mut().transcript_view.is_following());
     app_server.shutdown().await?;
     tui.set_owned_screen(/*owned*/ false)?;
     Ok(())
@@ -345,10 +345,10 @@ fn screen(tui: &tui::Tui) -> String {
 }
 
 fn complete_plan_turn(app: &mut App) {
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .set_feature_enabled(Feature::CollaborationModes, /*enabled*/ true);
     let mask = crate::collaboration_modes::plan_mask(app.model_catalog.as_ref()).unwrap();
-    app.chat_widget.set_collaboration_mask(mask);
+    app.thread_ledger.current_mut().chat_widget.set_collaboration_mask(mask);
     let thread_id = ThreadId::new().to_string();
     let turn = Turn {
         id: "plan-turn".into(),
@@ -387,10 +387,10 @@ fn complete_plan_turn(app: &mut App) {
             },
         }),
     ] {
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_server_notification(notification, /*replay_kind*/ None);
     }
-    assert!(app.chat_widget.has_active_modal());
+    assert!(app.thread_ledger.current_mut().chat_widget.has_active_modal());
 }
 
 fn pointer_event(kind: MouseEventKind, column: u16, row: u16) -> TuiEvent {
@@ -418,7 +418,7 @@ async fn plan_menu_allows_transcript_wheel_scrolling_and_keeps_keyboard_ownershi
         }
         let bottom = app.render_owned_transcript(&mut tui, size)?;
         let latest = screen(&tui);
-        let menu = render_bottom_popup(&app.chat_widget, /*width*/ 80);
+        let menu = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80);
         let mut screens = Vec::new();
         for (kind, ticks) in [
             (MouseEventKind::ScrollUp, 2),
@@ -437,13 +437,13 @@ async fn plan_menu_allows_transcript_wheel_scrolling_and_keeps_keyboard_ownershi
             }
             app.render_owned_transcript(&mut tui, size)?;
             screens.push(screen(&tui));
-            assert_eq!(render_bottom_popup(&app.chat_widget, /*width*/ 80), menu);
+            assert_eq!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80), menu);
             if kind == MouseEventKind::ScrollDown {
                 assert_eq!(screen(&tui), latest);
-                assert!(app.transcript_view.is_following());
+                assert!(app.thread_ledger.current_mut().transcript_view.is_following());
             } else {
                 assert_ne!(screen(&tui), latest);
-                assert!(!app.transcript_view.is_following());
+                assert!(!app.thread_ledger.current_mut().transcript_view.is_following());
             }
         }
         let scrolled = screen(&tui);
@@ -455,7 +455,7 @@ async fn plan_menu_allows_transcript_wheel_scrolling_and_keeps_keyboard_ownershi
             app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(key.into()))
                 .await?;
             app.render_owned_transcript(&mut tui, size)?;
-            assert!(render_bottom_popup(&app.chat_widget, /*width*/ 80).contains(selected));
+            assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains(selected));
             assert_eq!(
                 screen(&tui)
                     .lines()
@@ -470,8 +470,8 @@ async fn plan_menu_allows_transcript_wheel_scrolling_and_keeps_keyboard_ownershi
         while events.try_recv().is_ok() {}
         app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(close.into()))
             .await?;
-        assert!(!app.chat_widget.has_active_modal());
-        assert!(!app.transcript_view.is_following());
+        assert!(!app.thread_ledger.current_mut().chat_widget.has_active_modal());
+        assert!(!app.thread_ledger.current_mut().transcript_view.is_following());
         let mut follows = 0;
         let mut submissions = Vec::new();
         while let Ok(event) = events.try_recv() {
@@ -526,7 +526,7 @@ async fn plan_menu_allows_transcript_selection_and_copy_but_respects_popup_bound
             .await?;
         app.render_owned_transcript(&mut tui, size)?;
         assert_eq!(screen(&tui), before);
-        assert!(!app.transcript_view.has_active_interaction());
+        assert!(!app.thread_ledger.current_mut().transcript_view.has_active_interaction());
     }
     let (plan_row, plan_column) = before
         .lines()
@@ -557,7 +557,7 @@ async fn plan_menu_allows_transcript_selection_and_copy_but_respects_popup_bound
     ] {
         app.handle_tui_event(&mut tui, &mut server, event).await?;
     }
-    let selected = app.selected_transcript_text().expect("selected plan text");
+    let selected = app.thread_ledger.current_mut().selected_transcript_text().expect("selected plan text");
     assert!("Plan step".contains(&selected), "selected {selected:?}");
     app.handle_tui_event(
         &mut tui,
@@ -566,7 +566,7 @@ async fn plan_menu_allows_transcript_selection_and_copy_but_respects_popup_bound
     )
     .await?;
     assert_eq!(tui.clipboard.copied_text(PasteSource::Clipboard), selected);
-    assert!(app.chat_widget.has_active_modal());
+    assert!(app.thread_ledger.current_mut().chat_widget.has_active_modal());
     app.render_owned_transcript(&mut tui, size)?;
     let buffer = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal);
     let selection = (0..size.width)
@@ -585,22 +585,22 @@ async fn plan_menu_allows_transcript_selection_and_copy_but_respects_popup_bound
         "plan_prompt_selection",
         format!(
             "{selection}\n\n{}",
-            render_bottom_popup(&app.chat_widget, /*width*/ 80),
+            render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80),
         )
     );
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into()))
         .await?;
-    app.end_transcript_selection();
-    app.transcript_view.jump_to_latest();
-    app.chat_widget.apply_external_edit("/m".to_string());
+    app.thread_ledger.current_mut().end_transcript_selection();
+    app.thread_ledger.current_mut().transcript_view.jump_to_latest();
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("/m".to_string());
     app.render_owned_transcript(&mut tui, size)?;
     let popup = screen(&tui);
     let popup_row = popup
         .lines()
         .position(|line| line.contains("› /model"))
         .unwrap() as u16;
-    assert!(!app.chat_widget.has_active_modal());
-    assert!(!app.chat_widget.no_modal_or_popup_active());
+    assert!(!app.thread_ledger.current_mut().chat_widget.has_active_modal());
+    assert!(!app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
     for kind in [MouseEventKind::ScrollUp, MouseEventKind::ScrollDown] {
         app.handle_tui_event(
             &mut tui,
@@ -610,7 +610,7 @@ async fn plan_menu_allows_transcript_selection_and_copy_but_respects_popup_bound
         .await?;
         app.render_owned_transcript(&mut tui, size)?;
         assert_eq!(screen(&tui), popup);
-        assert!(app.transcript_view.is_following());
+        assert!(app.thread_ledger.current_mut().transcript_view.is_following());
     }
     tui.set_owned_screen(/*owned*/ false)?;
     server.shutdown().await?;
@@ -630,14 +630,14 @@ async fn empty_enter_returns_to_latest_with_contextual_hints() -> Result<()> {
         app.update_chat_keymap(config);
         let size = Size::new(width, /*height*/ 12);
         tui.terminal.resize(size)?;
-        app.transcript_view = Default::default();
-        app.transcript_view
+        app.thread_ledger.current_mut().transcript_view = Default::default();
+        app.thread_ledger.current_mut().transcript_view
             .set_presentation(detailed, HistoryRenderMode::Rich);
-        app.transcript_cells = vec![Arc::new(PlainHistoryCell::new(
+        app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(PlainHistoryCell::new(
             (0..30).map(|row| format!("row {row}").into()).collect(),
         ))];
         app.render_owned_transcript(&mut tui, size)?;
-        app.scroll_transcript(/*rows*/ -10);
+        app.thread_ledger.current_mut().scroll_transcript(/*rows*/ -10);
         app.render_owned_transcript(&mut tui, size)?;
         let cursor = tui.terminal.last_known_cursor_pos;
         assert!(screen(&tui).contains("enter/esc latest"));
@@ -653,15 +653,15 @@ async fn empty_enter_returns_to_latest_with_contextual_hints() -> Result<()> {
                 &mut server,
                 &TuiEvent::Key(key)
             )?);
-            assert!(!app.transcript_view.is_following());
+            assert!(!app.thread_ledger.current_mut().transcript_view.is_following());
         }
 
-        app.chat_widget.apply_external_edit("draft".to_string());
+        app.thread_ledger.current_mut().chat_widget.apply_external_edit("draft".to_string());
         app.render_owned_transcript(&mut tui, size)?;
         assert!(screen(&tui).contains("esc latest"));
         assert!(!screen(&tui).contains("enter/esc latest"));
-        app.chat_widget.apply_external_edit(String::new());
-        app.transcript_cells
+        app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
+        app.thread_ledger.current_mut().transcript_cells
             .push(Arc::new(PlainHistoryCell::new(vec!["new output".into()])));
         app.render_owned_transcript(&mut tui, size)?;
         while events.try_recv().is_ok() {}
@@ -672,8 +672,8 @@ async fn empty_enter_returns_to_latest_with_contextual_hints() -> Result<()> {
         )
         .await?;
         app.render_owned_transcript(&mut tui, size)?;
-        assert!(app.transcript_view.is_following());
-        assert_eq!(app.chat_widget.composer_text_with_pending(), "");
+        assert!(app.thread_ledger.current_mut().transcript_view.is_following());
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "");
         assert_eq!(tui.terminal.last_known_cursor_pos, cursor);
         assert!(screen(&tui).contains("new output"));
         assert!(!screen(&tui).contains("latest"));
@@ -688,7 +688,7 @@ async fn empty_enter_returns_to_latest_with_contextual_hints() -> Result<()> {
             app.keymap = RuntimeKeymap::from_config(&config).expect("valid submit bindings");
             app.local_settings.tui.keymap = config.clone();
             app.update_chat_keymap(config);
-            app.scroll_transcript(/*rows*/ -10);
+            app.thread_ledger.current_mut().scroll_transcript(/*rows*/ -10);
             app.render_owned_transcript(&mut tui, size)?;
             assert!(screen(&tui).contains("enter/esc latest"));
             while events.try_recv().is_ok() {}
@@ -699,8 +699,8 @@ async fn empty_enter_returns_to_latest_with_contextual_hints() -> Result<()> {
             )
             .await?;
             app.render_owned_transcript(&mut tui, size)?;
-            assert!(app.transcript_view.is_following());
-            assert_eq!(app.chat_widget.composer_text_with_pending(), "");
+            assert!(app.thread_ledger.current_mut().transcript_view.is_following());
+            assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "");
             assert!(!screen(&tui).contains("latest"));
             assert!(events.try_recv().is_err());
             assert!(operations.try_recv().is_err());
@@ -724,12 +724,12 @@ async fn submitting_a_draft_from_history_queues_once_and_follows_immediately() -
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     let size = Size::new(/*width*/ 80, /*height*/ 12);
-    app.transcript_cells = vec![Arc::new(PlainHistoryCell::new(
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(PlainHistoryCell::new(
         (0..30).map(|row| format!("row {row}").into()).collect(),
     ))];
     app.render_owned_transcript(&mut tui, size)?;
-    app.scroll_transcript(/*rows*/ -10);
-    app.chat_widget
+    app.thread_ledger.current_mut().scroll_transcript(/*rows*/ -10);
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("send this once".to_string());
     while events.try_recv().is_ok() {}
 
@@ -747,12 +747,12 @@ async fn submitting_a_draft_from_history_queues_once_and_follows_immediately() -
         }
     }
     assert_eq!(follows, 1);
-    assert!(app.transcript_view.is_following());
+    assert!(app.thread_ledger.current_mut().transcript_view.is_following());
     assert_eq!(
-        app.chat_widget.queued_user_message_texts(),
+        app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(),
         vec!["send this once"]
     );
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "");
     server.shutdown().await?;
     tui.set_owned_screen(/*owned*/ false)?;
     Ok(())
@@ -765,17 +765,17 @@ async fn enter_preserves_search_backtrack_and_modal_ownership_while_scrolled() -
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     let size = Size::new(/*width*/ 80, /*height*/ 12);
-    app.transcript_cells = vec![Arc::new(PlainHistoryCell::new(
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(PlainHistoryCell::new(
         (0..30).map(|row| format!("row {row}").into()).collect(),
     ))];
     app.render_owned_transcript(&mut tui, size)?;
-    app.scroll_transcript(/*rows*/ -10);
+    app.thread_ledger.current_mut().scroll_transcript(/*rows*/ -10);
     app.render_owned_transcript(&mut tui, size)?;
     let enter = TuiEvent::Key(KeyEvent::from(KeyCode::Enter));
-    app.transcript_view.begin_search();
+    app.thread_ledger.current_mut().transcript_view.begin_search();
     assert!(app.handle_owned_transcript_event(&mut tui, &mut server, &enter)?);
-    assert!(app.transcript_view.is_search_editing());
-    assert!(!app.transcript_view.is_following());
+    assert!(app.thread_ledger.current_mut().transcript_view.is_search_editing());
+    assert!(!app.thread_ledger.current_mut().transcript_view.is_following());
     app.handle_owned_transcript_event(
         &mut tui,
         &mut server,
@@ -789,27 +789,27 @@ async fn enter_preserves_search_backtrack_and_modal_ownership_while_scrolled() -
         &TuiEvent::Key(KeyEvent::new(KeyCode::Char(' '), KeyModifiers::CONTROL)),
     )?;
     assert!(app.handle_owned_transcript_event(&mut tui, &mut server, &enter)?);
-    assert!(!app.transcript_view.is_following());
+    assert!(!app.thread_ledger.current_mut().transcript_view.is_following());
     app.handle_owned_transcript_event(
         &mut tui,
         &mut server,
         &TuiEvent::Key(KeyEvent::from(KeyCode::Esc)),
     )?;
 
-    app.backtrack.primed = true;
+    app.thread_ledger.current_mut().backtrack.primed = true;
     assert!(!app.handle_owned_transcript_event(&mut tui, &mut server, &enter)?);
-    app.backtrack.primed = false;
-    app.backtrack.overlay_preview_active = true;
+    app.thread_ledger.current_mut().backtrack.primed = false;
+    app.thread_ledger.current_mut().backtrack.overlay_preview_active = true;
     assert!(!app.handle_owned_transcript_event(&mut tui, &mut server, &enter)?);
-    app.backtrack.overlay_preview_active = false;
+    app.thread_ledger.current_mut().backtrack.overlay_preview_active = false;
 
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .set_remote_image_urls(vec!["https://example.com/image.png".into()]);
     assert!(!app.handle_owned_transcript_event(&mut tui, &mut server, &enter)?);
-    app.chat_widget.set_remote_image_urls(Vec::new());
-    app.chat_widget.open_feature_enable_prompt(Feature::Collab);
+    app.thread_ledger.current_mut().chat_widget.set_remote_image_urls(Vec::new());
+    app.thread_ledger.current_mut().chat_widget.open_feature_enable_prompt(Feature::Collab);
     assert!(!app.handle_owned_transcript_event(&mut tui, &mut server, &enter)?);
-    assert!(!app.transcript_view.is_following());
+    assert!(!app.thread_ledger.current_mut().transcript_view.is_following());
 
     let outer = tui.terminal.size()?;
     let area = Rect::new(
@@ -835,8 +835,8 @@ async fn enter_preserves_search_backtrack_and_modal_ownership_while_scrolled() -
     assert!(title.find("Enable subagents?").unwrap() < usize::from(area.x));
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Esc.into()))
         .await?;
-    assert!(!app.chat_widget.has_active_modal());
-    assert!(!app.transcript_view.is_following());
+    assert!(!app.thread_ledger.current_mut().chat_widget.has_active_modal());
+    assert!(!app.thread_ledger.current_mut().transcript_view.is_following());
 
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Draw)
         .await?;
@@ -857,14 +857,14 @@ async fn escape_returns_to_latest_without_changing_the_composer_draft() -> Resul
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     let size = Size::new(/*width*/ 80, /*height*/ 12);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("draft preserved".to_string());
-    app.transcript_cells = vec![Arc::new(PlainHistoryCell::new(
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(PlainHistoryCell::new(
         (0..30).map(|row| format!("row {row}").into()).collect(),
     ))];
     app.render_owned_transcript(&mut tui, size)?;
-    app.scroll_transcript(/*rows*/ -10);
-    app.transcript_cells
+    app.thread_ledger.current_mut().scroll_transcript(/*rows*/ -10);
+    app.thread_ledger.current_mut().transcript_cells
         .push(Arc::new(PlainHistoryCell::new(vec!["new output".into()])));
     app.render_owned_transcript(&mut tui, size)?;
     let before = screen(&tui);
@@ -876,9 +876,9 @@ async fn escape_returns_to_latest_without_changing_the_composer_draft() -> Resul
     )
     .await?;
     app.render_owned_transcript(&mut tui, size)?;
-    assert!(app.transcript_view.is_following());
+    assert!(app.thread_ledger.current_mut().transcript_view.is_following());
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "draft preserved"
     );
     insta::assert_snapshot!(
@@ -886,28 +886,28 @@ async fn escape_returns_to_latest_without_changing_the_composer_draft() -> Resul
         format!("before\n{before}\n\nafter\n{}", screen(&tui))
     );
 
-    app.scroll_transcript(/*rows*/ -10);
+    app.thread_ledger.current_mut().scroll_transcript(/*rows*/ -10);
     app.render_owned_transcript(&mut tui, size)?;
-    app.chat_widget.toggle_vim_mode_and_notify();
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.toggle_vim_mode_and_notify();
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE));
     let escape = KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE);
-    assert!(app.chat_widget.should_handle_vim_insert_escape(escape));
+    assert!(app.thread_ledger.current_mut().chat_widget.should_handle_vim_insert_escape(escape));
     app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Key(escape))
         .await?;
-    assert!(!app.chat_widget.should_handle_vim_insert_escape(escape));
-    assert!(!app.transcript_view.is_following());
+    assert!(!app.thread_ledger.current_mut().chat_widget.should_handle_vim_insert_escape(escape));
+    assert!(!app.thread_ledger.current_mut().transcript_view.is_following());
     app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Key(escape))
         .await?;
-    assert!(app.transcript_view.is_following());
+    assert!(app.thread_ledger.current_mut().transcript_view.is_following());
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "draft preserved"
     );
 
     app.render_owned_transcript(&mut tui, size)?;
-    app.scroll_transcript(/*rows*/ -10);
-    app.transcript_cells
+    app.thread_ledger.current_mut().scroll_transcript(/*rows*/ -10);
+    app.thread_ledger.current_mut().transcript_cells
         .push(Arc::new(PlainHistoryCell::new(vec![
             "visible after resize".into(),
         ])));
@@ -929,7 +929,7 @@ async fn raw_multiline_paste_defers_rendering_and_submits_once() -> Result<()> {
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     app.local_settings.tui.animations = false;
-    app.transcript_cells = vec![Arc::new(PlainHistoryCell::new(vec!["Before paste".into()]))];
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(PlainHistoryCell::new(vec!["Before paste".into()]))];
     tokio::time::pause();
     // Draw before any time has passed. The next key can still turn this into a paste.
     app.handle_tui_event(
@@ -951,7 +951,7 @@ async fn raw_multiline_paste_defers_rendering_and_submits_once() -> Result<()> {
         assert_eq!(cursor.x, 3);
     }
     let before = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal).clone();
-    app.transcript_cells = vec![Arc::new(PlainHistoryCell::new(vec!["After paste".into()]))];
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(PlainHistoryCell::new(vec!["After paste".into()]))];
     let rest = "ebug\t한국어\tASCII\t0123456789\n".repeat(80) + "end";
     for ch in rest.chars() {
         let code = match ch {
@@ -979,7 +979,7 @@ async fn raw_multiline_paste_defers_rendering_and_submits_once() -> Result<()> {
         crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal),
         &before
     );
-    assert!(app.chat_widget.queued_user_message_texts().is_empty());
+    assert!(app.thread_ledger.current_mut().chat_widget.queued_user_message_texts().is_empty());
     // Wait out Windows' active-paste timeout and accidental-Enter suppression window.
     tokio::time::advance(Duration::from_secs(/*secs*/ 1)).await;
     // The draw that flushes the paste should also display it.
@@ -996,7 +996,7 @@ async fn raw_multiline_paste_defers_rendering_and_submits_once() -> Result<()> {
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Enter.into()))
         .await?;
     assert_eq!(
-        app.chat_widget.queued_user_message_texts(),
+        app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(),
         vec![format!("D{rest}")]
     );
     tokio::time::resume();
@@ -1059,17 +1059,17 @@ async fn external_editor_waits_for_pending_character_before_handoff() -> Result<
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Draw)
         .await?;
     assert_eq!(
-        app.chat_widget.external_editor_state(),
+        app.thread_ledger.current_mut().chat_widget.external_editor_state(),
         ExternalEditorState::Requested
     );
     tokio::time::advance(Duration::from_millis(10)).await;
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Draw)
         .await?;
     assert_eq!(
-        app.chat_widget.external_editor_state(),
+        app.thread_ledger.current_mut().chat_widget.external_editor_state(),
         ExternalEditorState::Active
     );
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "x");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "x");
     tokio::time::resume();
     server.shutdown().await?;
     Ok(())
@@ -1082,7 +1082,7 @@ async fn accepted_find_defers_paste_rendering_but_keeps_enter() -> Result<()> {
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     app.local_settings.tui.animations = false;
-    app.transcript_cells = vec![Arc::new(PlainHistoryCell::new(vec![
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(PlainHistoryCell::new(vec![
         "Before paste needle".into(),
     ]))];
     for event in [
@@ -1093,8 +1093,8 @@ async fn accepted_find_defers_paste_rendering_but_keeps_enter() -> Result<()> {
     ] {
         app.handle_tui_event(&mut tui, &mut server, event).await?;
     }
-    assert!(!app.transcript_view.is_search_editing());
-    assert!(app.transcript_view.has_active_interaction());
+    assert!(!app.thread_ledger.current_mut().transcript_view.is_search_editing());
+    assert!(app.thread_ledger.current_mut().transcript_view.has_active_interaction());
     tokio::time::pause();
     app.handle_tui_event(
         &mut tui,
@@ -1103,7 +1103,7 @@ async fn accepted_find_defers_paste_rendering_but_keeps_enter() -> Result<()> {
     )
     .await?;
     let before = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal).clone();
-    app.transcript_cells = vec![Arc::new(PlainHistoryCell::new(vec![
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(PlainHistoryCell::new(vec![
         "After paste needle".into(),
     ]))];
     for ch in "ebug log ".repeat(80).chars() {
@@ -1125,12 +1125,12 @@ async fn accepted_find_defers_paste_rendering_but_keeps_enter() -> Result<()> {
         crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal),
         &before
     );
-    assert!(app.chat_widget.queued_user_message_texts().is_empty());
+    assert!(app.thread_ledger.current_mut().chat_widget.queued_user_message_texts().is_empty());
     tokio::time::advance(Duration::from_secs(/*secs*/ 1)).await;
     app.handle_tui_event(&mut tui, &mut server, TuiEvent::Draw)
         .await?;
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         format!("D{}", "ebug log ".repeat(80))
     );
     tokio::time::resume();
@@ -1147,7 +1147,7 @@ async fn composer_paste_releases_selection_and_retains_normal_cursor_movement() 
     tui.set_owned_screen(/*owned*/ true)?;
     let size = Size::new(/*width*/ 80, /*height*/ 12);
     for detailed in [false, true] {
-        app.chat_widget.apply_external_edit("draft ".to_string());
+        app.thread_ledger.current_mut().chat_widget.apply_external_edit("draft ".to_string());
         select_transcript(&mut app, &mut tui, &mut app_server, detailed).await?;
         app.render_owned_transcript(&mut tui, size)?;
         app.handle_tui_event(
@@ -1157,11 +1157,11 @@ async fn composer_paste_releases_selection_and_retains_normal_cursor_movement() 
         )
         .await?;
         assert_eq!(
-            app.chat_widget.composer_text_with_pending(),
+            app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
             "draft café\nbeta\ngamma"
         );
-        assert!(!app.transcript_view.has_active_interaction());
-        assert!(!app.tick_transcript_selection());
+        assert!(!app.thread_ledger.current_mut().transcript_view.has_active_interaction());
+        assert!(!app.thread_ledger.current_mut().tick_transcript_selection());
         assert!(!app.handle_owned_transcript_event(
             &mut tui,
             &mut app_server,
@@ -1177,7 +1177,7 @@ async fn composer_paste_releases_selection_and_retains_normal_cursor_movement() 
         app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Paste("X".to_string()))
             .await?;
         assert_eq!(
-            app.chat_widget.composer_text_with_pending(),
+            app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
             "draft café\nbeta\ngammXa"
         );
         app.render_owned_transcript(&mut tui, size)?;
@@ -1244,18 +1244,18 @@ async fn modified_arrows_and_editor_chords_resume_composer_movement() -> Result<
                 "aXlpha beta gamma",
             ),
         ] {
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .apply_external_edit("alpha beta gamma".to_string());
             select_transcript(&mut app, &mut tui, &mut app_server, detailed).await?;
             for key in keys {
                 app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Key(key))
                     .await?;
             }
-            assert!(!app.transcript_view.has_active_interaction());
+            assert!(!app.thread_ledger.current_mut().transcript_view.has_active_interaction());
             app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Paste("X".to_string()))
                 .await?;
             assert_eq!(
-                app.chat_widget.composer_text_with_pending(),
+                app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
                 expected,
                 "detailed={detailed}"
             );

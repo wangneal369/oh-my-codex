@@ -1003,7 +1003,7 @@ impl App {
         self.sidebar_mut().desktop_click = None;
         // Sixel can learn cell dimensions on a later resize. The sidebar owns
         // that repaint, so route by protocol even before the first measurement.
-        let images = !cfg!(windows) && self.transcript_view.image_protocol.is_some();
+        let images = !cfg!(windows) && self.thread_ledger.current_mut().transcript_view.image_protocol.is_some();
         let original = AppServerPath::from_app_server(link.path.clone());
         if let Some(action) = crate::sidebar_file::transcript_action(&link, images)
             && let Some(cwd) = self.terminal_file_link_workspace(source)
@@ -1244,7 +1244,7 @@ impl App {
                 .count()
                 >= MAX_MODEL_DOCUMENTS
         {
-            self.chat_widget.add_warning_message(
+            self.thread_ledger.current_mut().chat_widget.add_warning_message(
                 "Close a model-opened sidebar tab to open another model preview.".to_owned(),
             );
             return None;
@@ -1548,7 +1548,7 @@ impl App {
                     None
                 } else if let State::Ready { view, cells, .. } = &mut doc.state {
                     doc.link = None;
-                    let thread_view = self.thread_views.current();
+                    let thread_view = self.thread_ledger.current();
                     view.mouse_scroll_speed = thread_view.transcript_view.mouse_scroll_speed;
                     view.copy_on_select = thread_view.transcript_view.copy_on_select;
                     view.copy_on_select_clear_selection =
@@ -1604,7 +1604,7 @@ impl App {
                         Err(error) => Err(error),
                     };
                     if let Err(error) = result {
-                        self.chat_widget.add_error_message(error.to_string());
+                        self.thread_ledger.current_mut().chat_widget.add_error_message(error.to_string());
                     }
                 }
             }

@@ -31,8 +31,8 @@ impl App {
             || self.is_offline()
             || self.should_attach_live_thread_for_selection(id)
             || self.agents().is_parent_owned(id)
-            || self.chat_widget.thread_id() != self.current_displayed_thread_id()
-            || (self.chat_widget.thread_id() == Some(id) && self.chat_widget.is_read_only_view())
+            || self.thread_ledger.current().chat_widget.thread_id() != self.current_displayed_thread_id()
+            || (self.thread_ledger.current().chat_widget.thread_id() == Some(id) && self.thread_ledger.current().chat_widget.is_read_only_view())
             || self.threads.overview.removed_threads.contains(&id)
             || self.threads.overview.is_archiving(&id)
         {
@@ -91,8 +91,8 @@ impl App {
     }
 
     pub(super) async fn exit_info(&self, exit_reason: ExitReason) -> AppExitInfo {
-        let displayed_thread_id = self.chat_widget.thread_id();
-        let displayed = displayed_thread_id.or(self.root_thread_id());
+        let displayed_thread_id = self.thread_ledger.current().chat_widget.thread_id();
+        let displayed = displayed_thread_id.or(self.thread_ledger.current().root_thread_id());
         let (thread_id, thread_name, rollout_path) =
             if matches!(self.app_server_target, AppServerTarget::Embedded)
                 && displayed.is_some_and(|id| self.agents().is_parent_owned(id))
@@ -104,12 +104,12 @@ impl App {
                 let (name, path) = root
                     .map(|session| (session.thread_name, session.rollout_path))
                     .unwrap_or_default();
-                (self.root_thread_id().or(displayed), name, path)
+                (self.thread_ledger.current().root_thread_id().or(displayed), name, path)
             } else {
                 (
                     displayed,
-                    self.chat_widget.thread_name(),
-                    self.chat_widget.rollout_path(),
+                    self.thread_ledger.current().chat_widget.thread_name(),
+                    self.thread_ledger.current().chat_widget.rollout_path(),
                 )
             };
         let thread_id = thread_id.filter(|id| !self.threads.overview.removed_threads.contains(id));

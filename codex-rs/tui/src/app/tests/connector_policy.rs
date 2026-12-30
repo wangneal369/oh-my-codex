@@ -7,19 +7,19 @@ use pretty_assertions::assert_eq;
 #[tokio::test]
 async fn installed_connector_mentions_ignore_stale_thread_workspace_and_account() -> Result<()> {
     let (mut app, _app_event_rx, _op_rx) = make_test_app_with_channels().await;
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .set_feature_enabled(Feature::Apps, /*enabled*/ true);
     let thread_id = ThreadId::new();
-    let cwd = app.chat_widget.config_ref().cwd.to_path_buf();
+    let cwd = app.thread_ledger.current_mut().chat_widget.config_ref().cwd.to_path_buf();
     app.configure_test_session(test_thread_session(thread_id, cwd.clone()));
-    let previous_generation = app.chat_widget.connector_scope_generation();
-    app.chat_widget.update_account_state(
+    let previous_generation = app.thread_ledger.current_mut().chat_widget.connector_scope_generation();
+    app.thread_ledger.current_mut().chat_widget.update_account_state(
         /*status_account_display*/ None, /*plan_type*/ None,
         /*has_chatgpt_account*/ true, /*has_codex_backend_auth*/ true,
     );
-    app.chat_widget.insert_str("$");
+    app.thread_ledger.current_mut().chat_widget.insert_str("$");
 
-    let generation = app.chat_widget.connector_scope_generation();
+    let generation = app.thread_ledger.current_mut().chat_widget.connector_scope_generation();
     let snapshot = ConnectorsSnapshot {
         connectors: vec![serde_json::from_str(
             r#"{"id":"scoped-app","name":"Scoped App","isAccessible":true}"#,
@@ -27,7 +27,7 @@ async fn installed_connector_mentions_ignore_stale_thread_workspace_and_account(
     };
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let mut app_server =
-        crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref()).await?;
+        crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref()).await?;
 
     for (candidate_thread, candidate_cwd, candidate_generation, is_current) in [
         (Some(ThreadId::new()), cwd.clone(), generation, false),
@@ -52,7 +52,7 @@ async fn installed_connector_mentions_ignore_stale_thread_workspace_and_account(
         )
         .await?;
         assert_eq!(
-            render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Scoped App"),
+            render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Scoped App"),
             is_current
         );
     }
@@ -64,16 +64,16 @@ async fn installed_connector_mentions_ignore_stale_thread_workspace_and_account(
 #[tokio::test]
 async fn queued_connector_fetches_are_bound_to_their_original_account() -> Result<()> {
     let (mut app, mut app_event_rx, _op_rx) = make_test_app_with_channels().await;
-    let cwd = app.chat_widget.config_ref().cwd.to_path_buf();
+    let cwd = app.thread_ledger.current_mut().chat_widget.config_ref().cwd.to_path_buf();
     app.configure_test_session(test_thread_session(ThreadId::new(), cwd));
     while app_event_rx.try_recv().is_ok() {}
 
-    app.chat_widget.update_account_state(
+    app.thread_ledger.current_mut().chat_widget.update_account_state(
         /*status_account_display*/ None, /*plan_type*/ None,
         /*has_chatgpt_account*/ true, /*has_codex_backend_auth*/ true,
     );
     let stale_fetch = app_event_rx.try_recv()?;
-    app.chat_widget.update_account_state(
+    app.thread_ledger.current_mut().chat_widget.update_account_state(
         /*status_account_display*/ None, /*plan_type*/ None,
         /*has_chatgpt_account*/ true, /*has_codex_backend_auth*/ true,
     );
@@ -81,7 +81,7 @@ async fn queued_connector_fetches_are_bound_to_their_original_account() -> Resul
 
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let mut app_server =
-        crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref()).await?;
+        crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref()).await?;
     let metrics = tokio::runtime::Handle::current().metrics();
     let initial_tasks = metrics.num_alive_tasks();
 
@@ -101,9 +101,9 @@ async fn app_list_notifications_revalidate_installed_mentions_and_the_current_di
 -> Result<()> {
     let (mut app, mut app_event_rx, _op_rx) = make_test_app_with_channels().await;
     let thread_id = ThreadId::new();
-    let cwd = app.chat_widget.config_ref().cwd.to_path_buf();
+    let cwd = app.thread_ledger.current_mut().chat_widget.config_ref().cwd.to_path_buf();
     app.configure_test_session(test_thread_session(thread_id, cwd.clone()));
-    app.chat_widget.update_account_state(
+    app.thread_ledger.current_mut().chat_widget.update_account_state(
         /*status_account_display*/ None, /*plan_type*/ None,
         /*has_chatgpt_account*/ true, /*has_codex_backend_auth*/ true,
     );
@@ -112,18 +112,18 @@ async fn app_list_notifications_revalidate_installed_mentions_and_the_current_di
             r#"{"id":"scoped-app","name":"Scoped App","isAccessible":true}"#,
         )?],
     };
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .on_connectors_loaded(Ok(scoped_snapshot.clone()), /*is_final*/ true);
-    let thread_view = app.thread_views.current_mut();
+    let thread_view = app.thread_ledger.current_mut();
     thread_view.chat_widget.on_connector_mentions_loaded(
         thread_view.chat_widget.connector_scope_generation(),
         Ok(scoped_snapshot.clone()),
     );
-    app.chat_widget.insert_str("$");
+    app.thread_ledger.current_mut().chat_widget.insert_str("$");
     while app_event_rx.try_recv().is_ok() {}
 
     let mut app_server =
-        crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref()).await?;
+        crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref()).await?;
     app.bind_test_backend(app_server.backend_id());
     app.bind_thread_view(Some(thread_id));
     for (id, name, should_refresh) in [
@@ -161,13 +161,13 @@ async fn app_list_notifications_revalidate_installed_mentions_and_the_current_di
             ),
             should_refresh
         );
-        let popup = render_bottom_popup(&app.chat_widget, /*width*/ 80);
+        let popup = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80);
         assert!(popup.contains("Scoped App"));
         assert!(!popup.contains("Old Workspace"));
     }
 
-    let generation = app.chat_widget.connector_scope_generation();
-    app.chat_widget.on_connector_mentions_loaded(
+    let generation = app.thread_ledger.current_mut().chat_widget.connector_scope_generation();
+    app.thread_ledger.current_mut().chat_widget.on_connector_mentions_loaded(
         generation,
         Ok(ConnectorsSnapshot {
             connectors: vec![serde_json::from_str(
@@ -175,7 +175,7 @@ async fn app_list_notifications_revalidate_installed_mentions_and_the_current_di
             )?],
         }),
     );
-    assert!(render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Old Workspace"));
+    assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Old Workspace"));
     assert!(app_event_rx.try_recv().is_err());
 
     // Revocations refresh mentions even if discovery already has this notification.
@@ -197,10 +197,10 @@ async fn app_list_notifications_revalidate_installed_mentions_and_the_current_di
         }) if requested_generation == generation
     ));
     assert!(app_event_rx.try_recv().is_err());
-    assert!(render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Old Workspace"));
-    app.chat_widget
+    assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Old Workspace"));
+    app.thread_ledger.current_mut().chat_widget
         .on_connector_mentions_loaded(generation, Ok(scoped_snapshot.clone()));
-    assert!(!render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Old Workspace"));
+    assert!(!render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Old Workspace"));
 
     let ready_app = r#"{"id":"newly-ready","name":"Newly Ready","isAccessible":true}"#;
     let ready_notification = ServerNotification::AppListUpdated(AppListUpdatedNotification {
@@ -219,7 +219,7 @@ async fn app_list_notifications_revalidate_installed_mentions_and_the_current_di
         })
     ));
     assert!(app_event_rx.try_recv().is_err());
-    assert!(!render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Newly Ready"));
+    assert!(!render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Newly Ready"));
 
     let mut tui = crate::tui::test_support::make_test_tui()?;
     for should_retry in [true, false, true, false] {
@@ -245,7 +245,7 @@ async fn app_list_notifications_revalidate_installed_mentions_and_the_current_di
             ),
             should_retry
         );
-        assert!(!render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Newly Ready"));
+        assert!(!render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Newly Ready"));
         app.handle_app_server_event(
             &app_server,
             AppServerEvent::ServerNotification(Box::new(ready_notification.clone())),
@@ -302,8 +302,8 @@ async fn app_list_notifications_revalidate_installed_mentions_and_the_current_di
             assert!(app_event_rx.try_recv().is_err());
         }
     }
-    app.chat_widget.add_connectors_output();
-    assert!(render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Newly Ready"));
+    app.thread_ledger.current_mut().chat_widget.add_connectors_output();
+    assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Newly Ready"));
 
     app_server.shutdown().await?;
     Ok(())

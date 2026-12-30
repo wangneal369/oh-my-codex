@@ -44,7 +44,7 @@ async fn fresh_logo_returns_only_to_the_ordinary_composer() -> Result<()> {
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     app.queue_clear_ui_header(&mut tui);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .empty_state_animation
         .borrow_mut()
         .start_fresh();
@@ -60,10 +60,10 @@ async fn fresh_logo_returns_only_to_the_ordinary_composer() -> Result<()> {
     draw(&mut app, &mut tui, size)?;
     assert!(has_blossom(&tui));
 
-    app.transcript_view.begin_search();
+    app.thread_ledger.current_mut().transcript_view.begin_search();
     draw(&mut app, &mut tui, size)?;
     assert!(!has_blossom(&tui));
-    let thread_view = app.thread_views.current_mut();
+    let thread_view = app.thread_ledger.current_mut();
     thread_view.transcript_view.handle_key(
         KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE),
         &thread_view.transcript_cells,
@@ -76,9 +76,9 @@ async fn fresh_logo_returns_only_to_the_ordinary_composer() -> Result<()> {
         draw(&mut app, &mut tui, size)?;
         assert_eq!(has_blossom(&tui), !enabled);
     }
-    app.chat_widget.apply_external_edit(String::new());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
     for (key, visible) in [(KeyCode::Char('?'), false), (KeyCode::Right, true)] {
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(KeyEvent::new(key, KeyModifiers::NONE));
         draw(&mut app, &mut tui, size)?;
         assert_eq!(has_blossom(&tui), visible);
@@ -95,7 +95,7 @@ async fn non_startup_history_dismisses_logo_until_a_new_thread() -> Result<()> {
     let size = Size::new(/*width*/ 120, /*height*/ 64);
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .empty_state_animation
         .borrow_mut()
         .start_fresh();
@@ -138,9 +138,9 @@ async fn non_startup_history_dismisses_logo_until_a_new_thread() -> Result<()> {
     draw(&mut app, &mut tui, size)?;
     assert!(has_blossom(&tui));
 
-    crate::chatwidget::tests::set_chatgpt_auth(&mut app.chat_widget);
-    let request = app.chat_widget.start_rate_limit_reset_startup_check();
-    assert!(app.chat_widget.finish_rate_limit_reset_hint_refresh(
+    crate::chatwidget::tests::set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
+    let request = app.thread_ledger.current_mut().chat_widget.start_rate_limit_reset_startup_check();
+    assert!(app.thread_ledger.current_mut().chat_widget.finish_rate_limit_reset_hint_refresh(
         request,
         Vec::new(),
         Ok(codex_app_server_protocol::RateLimitResetCreditsSummary {
@@ -149,7 +149,7 @@ async fn non_startup_history_dismisses_logo_until_a_new_thread() -> Result<()> {
         }),
     ));
     // The same startup notice stays eligible both pending and committed to history.
-    assert!(app.chat_widget.empty_state_composer().is_some());
+    assert!(app.thread_ledger.current_mut().chat_widget.empty_state_composer().is_some());
     draw(&mut app, &mut tui, size)?;
     assert!(has_blossom(&tui));
     app.insert_pending_usage_output_if_ready(&mut tui);
@@ -165,7 +165,7 @@ async fn non_startup_history_dismisses_logo_until_a_new_thread() -> Result<()> {
     app.queue_clear_ui_header(&mut tui);
     draw(&mut app, &mut tui, size)?;
     assert!(!has_blossom(&tui));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .empty_state_animation
         .borrow_mut()
         .start_fresh();
@@ -183,18 +183,18 @@ async fn empty_state_animation_preserves_header_cursor_and_footer() -> Result<()
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     app.queue_clear_ui_header(&mut tui);
-    app.transcript_cells
+    app.thread_ledger.current_mut().transcript_cells
         .push(Arc::new(history_cell::StartupWarningsCell::mcp(
             vec!["Example MCP is unavailable".to_string()],
             ["example".to_string()],
             /*failure_reason*/ None,
         )));
     let before_bottom = draw(&mut app, &mut tui, size)?;
-    let history_len = app.transcript_cells.len();
+    let history_len = app.thread_ledger.current_mut().transcript_cells.len();
     let before = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal).clone();
     let cursor = tui.terminal.last_known_cursor_pos;
     assert!(!has_blossom(&tui));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .empty_state_animation
         .borrow_mut()
         .start_fresh();
@@ -220,13 +220,13 @@ async fn empty_state_animation_preserves_header_cursor_and_footer() -> Result<()
     draw(&mut app, &mut tui, size)?;
     assert!(has_blossom(&tui));
 
-    app.chat_widget.apply_external_edit("/m".to_string());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("/m".to_string());
     draw(&mut app, &mut tui, size)?;
     assert!(!has_blossom(&tui));
-    app.chat_widget.apply_external_edit(String::new());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
     draw(&mut app, &mut tui, size)?;
     assert!(has_blossom(&tui));
-    assert_eq!(app.transcript_cells.len(), history_len);
+    assert_eq!(app.thread_ledger.current_mut().transcript_cells.len(), history_len);
     app.local_settings.tui.animations = false;
     draw(&mut app, &mut tui, size)?;
     let disabled = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal);
@@ -254,25 +254,25 @@ async fn submitting_a_draft_dismisses_logo_even_after_clear() -> Result<()> {
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     app.queue_clear_ui_header(&mut tui);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .empty_state_animation
         .borrow_mut()
         .start_fresh();
     draw(&mut app, &mut tui, size)?;
     assert!(has_blossom(&tui));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("first prompt".to_string());
     draw(&mut app, &mut tui, size)?;
     let drafting = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal);
     assert!(has_blossom(&tui));
     assert!(text(drafting).contains("first prompt"));
-    app.chat_widget.apply_external_edit(String::new());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
     draw(&mut app, &mut tui, size)?;
     assert!(has_blossom(&tui));
-    app.chat_widget.handle_paste("first prompt".to_string());
+    app.thread_ledger.current_mut().chat_widget.handle_paste("first prompt".to_string());
     draw(&mut app, &mut tui, size)?;
     assert!(has_blossom(&tui));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     draw(&mut app, &mut tui, size)?;
     assert!(!has_blossom(&tui));
@@ -299,7 +299,7 @@ async fn empty_state_animation_survives_plain_transcript_clicks() -> Result<()> 
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     app.queue_clear_ui_header(&mut tui);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .empty_state_animation
         .borrow_mut()
         .start_fresh();
@@ -312,7 +312,7 @@ async fn empty_state_animation_survives_plain_transcript_clicks() -> Result<()> 
         (MouseEventKind::Drag(MouseButton::Left), 18, false),
         (MouseEventKind::Up(MouseButton::Left), 18, false),
     ] {
-        let thread_view = app.thread_views.current_mut();
+        let thread_view = app.thread_ledger.current_mut();
         thread_view.transcript_view.handle_mouse(
             MouseEvent {
                 kind,
@@ -328,11 +328,11 @@ async fn empty_state_animation_survives_plain_transcript_clicks() -> Result<()> 
             assert_eq!(tui.terminal.last_known_cursor_pos, cursor);
         }
     }
-    assert!(app.selected_transcript_text().is_some());
-    app.end_transcript_selection();
+    assert!(app.thread_ledger.current_mut().selected_transcript_text().is_some());
+    app.thread_ledger.current_mut().end_transcript_selection();
     draw(&mut app, &mut tui, size)?;
     assert!(!has_blossom(&tui));
-    app.transcript_view.jump_to_latest();
+    app.thread_ledger.current_mut().transcript_view.jump_to_latest();
     draw(&mut app, &mut tui, size)?;
     assert!(has_blossom(&tui));
     tui.set_owned_screen(/*owned*/ false)?;

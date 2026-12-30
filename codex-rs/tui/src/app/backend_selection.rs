@@ -30,7 +30,7 @@ pub(crate) use super::backend_preferences::BackendPreferenceContext;
 
 impl App {
     pub(super) async fn release_abandoned_startup(&mut self, backends: &mut BackendSessions) {
-        let Some(current) = self.task_root else {
+        let Some(current) = self.thread_ledger.current_mut().task_root else {
             return;
         };
         let overview = &mut self.threads.overview;
@@ -76,7 +76,7 @@ impl App {
         let overview = &self.agents_overview;
         if self.side_thread_for_parent(thread_id).is_some()
             || self
-                .threads
+                .thread_ledger
                 .input_states
                 .get(&owner.thread(thread_id))
                 .is_some_and(ThreadInputState::has_unsent_input)
@@ -113,7 +113,7 @@ impl App {
 
     async fn discard_blank_session(&mut self, key: ThreadKey) {
         let id = key.thread_id;
-        self.threads.input_states.remove(&key);
+        self.thread_ledger.input_states.remove(&key);
         if let Some(ids) = self.agents_overview.retry_reads.get_mut(&key.backend_id) {
             ids.remove(&id);
         }
@@ -141,7 +141,7 @@ impl App {
             )
         {
             self.backend_preference_context.local_cwd =
-                Some(self.chat_widget.config_ref().cwd.to_path_buf());
+                Some(self.thread_ledger.current_mut().chat_widget.config_ref().cwd.to_path_buf());
         }
     }
 
@@ -179,13 +179,13 @@ impl App {
     }
 
     pub(super) fn current_blank_editor(&self) -> Option<ThreadId> {
-        if !self.chat_widget.can_choose_new_backend() {
+        if !self.thread_ledger.current().chat_widget.can_choose_new_backend() {
             return None;
         }
         let thread_id = self.current_displayed_thread_id()?;
         let store = self
-            .threads
-            .thread_event_channels
+            .thread_ledger
+            .channels
             .get(&thread_id)?
             .store
             .try_lock()
@@ -211,14 +211,14 @@ impl App {
         ))
         .await;
         // A config reload can fail between waits. Keep late Enter off the source too.
-        if self.chat_widget.take_cloud_handoff_confirmation().is_some() && result.is_err() {
+        if self.thread_ledger.current_mut().chat_widget.take_cloud_handoff_confirmation().is_some() && result.is_err() {
             let events = tui.event_stream();
             let _ = finish_failed_cloud_switch(self, tui, events).await;
         }
         if let Some(draft) = fresh_draft {
             let opened_new_session = self.current_displayed_thread_id() != previous_thread;
             draft
-                .handoff_after_navigation(tui, &mut self.chat_widget, opened_new_session)
+                .handoff_after_navigation(tui, &mut self.thread_ledger.current_mut().chat_widget, opened_new_session)
                 .await;
         }
         result
@@ -256,7 +256,7 @@ impl App {
                 .cloned()
                 .ok_or("Connection settings are unavailable.")?
         };
-        if settings.target == AppServerTarget::Cloud && self.chat_widget.thread_id().is_some() {
+        if settings.target == AppServerTarget::Cloud && self.thread_ledger.current_mut().chat_widget.thread_id().is_some() {
             self.remember_attached_host_project(backends.session_at(outgoing_slot));
         }
         let preference = if matches!(session, NewBackendSession::CarryDraft)
@@ -292,8 +292,8 @@ impl App {
                 (name, None, None)
             }
             NewBackendSession::CarryDraft => (
-                self.chat_widget.thread_name(),
-                (!responsive_cloud_switch).then(|| self.chat_widget.composer_draft_snapshot()),
+                self.thread_ledger.current_mut().chat_widget.thread_name(),
+                (!responsive_cloud_switch).then(|| self.thread_ledger.current_mut().chat_widget.composer_draft_snapshot()),
                 displayed_thread
                     .and_then(|id| self.threads.overview.draft_cloud_environments.get(&id))
                     .filter(|(backend, _)| {
@@ -302,7 +302,7 @@ impl App {
                     .cloned(),
             ),
             NewBackendSession::ChangeCloudEnvironment { environment, .. } => (
-                self.chat_widget.thread_name(),
+                self.thread_ledger.current_mut().chat_widget.thread_name(),
                 None,
                 environment.map(|env| (owner, env)),
             ),
@@ -317,7 +317,7 @@ impl App {
         } else {
             ClipboardHandoff::ContinueEditing
         };
-        let enabled_at_startup = self.chat_widget.statusline_feature_enabled;
+        let enabled_at_startup = self.thread_ledger.current_mut().chat_widget.statusline_feature_enabled;
         let context = self.backend_preference_context.clone();
         let local_settings = self.local_settings.clone();
         let handle = destination.request_handle();
@@ -454,9 +454,9 @@ impl App {
             return Ok(());
         };
         if responsive_cloud_switch {
-            draft = Some(self.chat_widget.composer_draft_snapshot());
+            draft = Some(self.thread_ledger.current_mut().chat_widget.composer_draft_snapshot());
         }
-        let confirmation = self.chat_widget.take_cloud_handoff_confirmation();
+        let confirmation = self.thread_ledger.current_mut().chat_widget.take_cloud_handoff_confirmation();
         let destination_thread = started.session.thread_id;
         let target = owner.thread(destination_thread);
         let prepare = async {
@@ -465,7 +465,7 @@ impl App {
             if !switching_backend {
                 return Ok(None);
             }
-            let handoff = self.chat_widget.pause_input_for_resume_handoff();
+            let handoff = self.thread_ledger.current_mut().chat_widget.pause_input_for_resume_handoff();
             self.prepare_resume_handoff(tui, handoff).await.map(Some)
         };
         let _handoff = match prepare.await {
@@ -483,7 +483,7 @@ impl App {
                 return Err(format!("Failed to open the new conversation: {error}"));
             }
         };
-        let outgoing_has_queue = self.chat_widget.has_queued_follow_up_messages();
+        let outgoing_has_queue = self.thread_ledger.current_mut().chat_widget.has_queued_follow_up_messages();
         if switching_backend {
             self.switch_backend_context(
                 tui,
@@ -522,8 +522,8 @@ impl App {
             && self.current_displayed_thread_id() == Some(destination_thread)
         {
             destination.move_staged_cloud_settings(source.thread_id, destination_thread);
-            self.chat_widget.sync_model_commands();
-            self.chat_widget.refresh_status_surfaces();
+            self.thread_ledger.current_mut().chat_widget.sync_model_commands();
+            self.thread_ledger.current_mut().chat_widget.refresh_status_surfaces();
         }
         if !backends.session_at_mut(slot).uses_remote_workspace()
             && self.current_displayed_thread_id() == Some(destination_thread)
@@ -538,17 +538,17 @@ impl App {
         );
         if let Some(draft) = draft {
             if responsive_cloud_switch {
-                self.chat_widget.restore_cloud_switch_draft(draft);
-                if !adopted || self.thread_views.current_key() != Some(target) {
+                self.thread_ledger.current_mut().chat_widget.restore_cloud_switch_draft(draft);
+                if !adopted || self.thread_ledger.current_key() != Some(target) {
                     let events = tui.event_stream();
                     let _ = finish_failed_cloud_switch(self, tui, events).await;
                     return Ok(());
                 }
                 if let Some(confirmed) = confirmation {
-                    self.chat_widget.confirm_cloud_draft(confirmed);
+                    self.thread_ledger.current_mut().chat_widget.confirm_cloud_draft(confirmed);
                 }
             } else {
-                self.chat_widget.restore_startup_draft(draft);
+                self.thread_ledger.current_mut().chat_widget.restore_startup_draft(draft);
             }
             // Another Cloud client may have started a turn on the source while we
             // opened this environment. Keep that thread and its local input accessible.
@@ -621,7 +621,7 @@ impl App {
                             .insert(user.clone(), key.clone());
                     }
                 }
-                Err(error) => self.chat_widget.add_error_message(format!(
+                Err(error) => self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                     "Switched, but could not save the default for this project: {error}"
                 )),
             }
@@ -671,7 +671,7 @@ impl App {
                         }
                     }
                 }
-                Err(error) => self.chat_widget.add_error_message(format!(
+                Err(error) => self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                     "Switched, but could not save the default for this project: {error}"
                 )),
             }
@@ -726,7 +726,7 @@ impl App {
         self.saved_openings.abandon();
         self.capture_root_for_navigation().await;
         self.capture_session_inputs().await;
-        for channel in self.threads.thread_event_channels.values_mut() {
+        for channel in self.thread_ledger.channels.values_mut() {
             channel.backend_id.get_or_insert(outgoing);
         }
         backends.settings.insert(outgoing, self.backend_settings());
@@ -741,7 +741,7 @@ impl App {
         let destination = backends.session_at_mut(destination_slot);
         self.save_active_thread_state().await;
         if bootstrap.is_some() {
-            if (self.thread_views.current().parked.is_some() || self.retains_current_side())
+            if (self.thread_ledger.current().parked.is_some() || self.retains_current_side())
                 && self.reset_thread_event_state_for(Some(key)).await
             {
                 // The destination bootstrap updates widget-local account and connection settings.
@@ -751,7 +751,7 @@ impl App {
                     settings.config.clone(),
                     /*initial_user_message*/ None,
                 );
-                self.thread_views.insert(
+                self.thread_ledger.insert(
                     key,
                     super::thread_views::ThreadView::new(ChatWidget::new_with_app_event(init)),
                 );
@@ -759,7 +759,7 @@ impl App {
             }
             self.clear_active_thread().await;
             if self.selected_backend_id() != key.backend_id {
-                self.thread_views.bind_pending(key.backend_id);
+                self.thread_ledger.bind_pending(key.backend_id);
             }
         }
         self.threads.overview.search_matches.clear();
@@ -788,7 +788,7 @@ impl App {
     }
 
     pub(super) fn bind_account(&mut self, host: &AppServerSession, bootstrap: AppServerBootstrap) {
-        self.chat_widget.statusline_blocked_by_policy =
+        self.thread_ledger.current_mut().chat_widget.statusline_blocked_by_policy =
             bootstrap.required_statusline_enabled == Some(false);
         self.model_catalog = Arc::new(
             ModelCatalog::from_catalogs(host.catalogs.clone())
@@ -796,10 +796,10 @@ impl App {
                 .with_collaboration_modes(bootstrap.collaboration_modes),
         );
         self.feedback_audience = bootstrap.feedback_audience;
-        self.chat_widget.requires_openai_auth = bootstrap.requires_openai_auth;
-        self.chat_widget.invalidate_security_setup();
-        self.chat_widget.forget_inherited_quota_provider();
-        self.chat_widget.update_account_state(
+        self.thread_ledger.current_mut().chat_widget.requires_openai_auth = bootstrap.requires_openai_auth;
+        self.thread_ledger.current_mut().chat_widget.invalidate_security_setup();
+        self.thread_ledger.current_mut().chat_widget.forget_inherited_quota_provider();
+        self.thread_ledger.current_mut().chat_widget.update_account_state(
             bootstrap.status_account_display,
             bootstrap.plan_type,
             bootstrap.has_chatgpt_account,
@@ -952,7 +952,7 @@ impl App {
                 Ok(prepared) => prepared,
                 Err(control) => return Ok(control),
             };
-            let handoff = self.chat_widget.pause_input_for_resume_handoff();
+            let handoff = self.thread_ledger.current_mut().chat_widget.pause_input_for_resume_handoff();
             let _handoff = self.prepare_resume_handoff(tui, handoff).await?;
             self.switch_backend_context(
                 tui,

@@ -152,7 +152,7 @@ impl App {
         if let Err(error) = self.threads.dots.check_queued_login(&mut client).await {
             self.threads.dots.directory = Default::default();
             // A newer room open can belong to the current login. It verifies its own result.
-            if let Some(opening) = &mut self.chat_widget.opening_dot {
+            if let Some(opening) = &mut self.thread_ledger.current_mut().chat_widget.opening_dot {
                 opening.display_name = None;
             }
             if error.is::<LoginChanged>() {

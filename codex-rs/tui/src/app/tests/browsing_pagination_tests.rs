@@ -28,14 +28,14 @@ async fn browsing_loads_before_the_oldest_prompt_after_a_partial_answer() -> Res
             )
             .await?;
         // A transport page may begin inside the preceding answer, well before its first prompt.
-        app.transcript_cells = (0..30)
+        app.thread_ledger.current_mut().transcript_cells = (0..30)
             .map(|index| {
                 Arc::new(PlainHistoryCell::new(vec![
                     format!("Earlier answer fragment {index}").into(),
                 ])) as Arc<dyn HistoryCell>
             })
             .collect();
-        app.thread_views.current_mut().transcript_cells.extend(
+        app.thread_ledger.current_mut().transcript_cells.extend(
             crate::thread_transcript::thread_items_to_transcript_cells(
                 Some(thread_id),
                 &app.config.cwd,
@@ -47,10 +47,10 @@ async fn browsing_loads_before_the_oldest_prompt_after_a_partial_answer() -> Res
         app.bind_test_backend(app_server.backend_id());
         app.enqueue_primary_thread_session(started.session, started.turns)
             .await?;
-        app.scrollback_has_older_history = app_server.has_older_history(thread_id);
+        app.thread_ledger.current_mut().scrollback_has_older_history = app_server.has_older_history(thread_id);
         let (event_tx, mut event_rx) = tokio::sync::mpsc::unbounded_channel();
         app.app_event_tx = crate::app_event_sender::AppEventSender::new(event_tx);
-        app.transcript_view.history = TranscriptHistoryState::Partial;
+        app.thread_ledger.current_mut().transcript_view.history = TranscriptHistoryState::Partial;
         let mut tui = crate::tui::test_support::make_test_tui()?;
         tui.set_owned_screen(/*owned*/ true)?;
         let size = tui.terminal.size()?;
@@ -65,16 +65,16 @@ async fn browsing_loads_before_the_oldest_prompt_after_a_partial_answer() -> Res
         }
         assert_eq!(
             (
-                app.backtrack.overlay_preview_active,
-                app.backtrack.nth_user_message
+                app.thread_ledger.current_mut().backtrack.overlay_preview_active,
+                app.thread_ledger.current_mut().backtrack.nth_user_message
             ),
             (true, 0)
         );
-        assert!(!app.transcript_needs_history());
+        assert!(!app.thread_ledger.current_mut().transcript_needs_history());
         app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Draw)
             .await?;
         assert_eq!(
-            app.transcript_view.history,
+            app.thread_ledger.current_mut().transcript_view.history,
             TranscriptHistoryState::LoadingOlder
         );
         let first_event = tokio::time::timeout(Duration::from_secs(/*secs*/ 5), event_rx.recv())
@@ -119,8 +119,8 @@ async fn browsing_loads_before_the_oldest_prompt_after_a_partial_answer() -> Res
         if cancel_before_completion {
             assert_eq!(
                 (
-                    app.backtrack.overlay_preview_active,
-                    app.transcript_view.is_following()
+                    app.thread_ledger.current_mut().backtrack.overlay_preview_active,
+                    app.thread_ledger.current_mut().transcript_view.is_following()
                 ),
                 (false, true)
             );
@@ -131,7 +131,7 @@ async fn browsing_loads_before_the_oldest_prompt_after_a_partial_answer() -> Res
                     .expect("older prompt completion");
             Box::pin(app.handle_event(&mut tui, &mut app_server, final_event)).await?;
             assert_eq!(
-                (app.backtrack.nth_user_message, app.transcript_view.history),
+                (app.thread_ledger.current_mut().backtrack.nth_user_message, app.thread_ledger.current_mut().transcript_view.history),
                 (2, TranscriptHistoryState::Complete)
             );
             app.render_owned_transcript(&mut tui, size)?;
@@ -141,7 +141,7 @@ async fn browsing_loads_before_the_oldest_prompt_after_a_partial_answer() -> Res
             for (code, selected) in [(KeyCode::Left, 1), (KeyCode::Char('h'), 0)] {
                 app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Key(code.into()))
                     .await?;
-                assert_eq!(app.backtrack.nth_user_message, selected);
+                assert_eq!(app.thread_ledger.current_mut().backtrack.nth_user_message, selected);
             }
             app.render_owned_transcript(&mut tui, size)?;
             let buffer = crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal);

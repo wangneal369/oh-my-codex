@@ -25,7 +25,7 @@ fn render_chat_widget(app: &App) -> String {
         /*x*/ 0, /*y*/ 0, /*width*/ 80, /*height*/ 24,
     );
     let mut buffer = Buffer::empty(area);
-    app.chat_widget.render(area, &mut buffer);
+    app.thread_ledger.current().chat_widget.render(area, &mut buffer);
     (area.y..area.bottom())
         .map(|y| {
             (area.x..area.right())
@@ -38,7 +38,7 @@ fn render_chat_widget(app: &App) -> String {
 
 async fn prepare_eligible_recap(app: &mut App, thread_id: ThreadId) {
     app.bind_thread_view(Some(thread_id));
-    app.transcript_cells
+    app.thread_ledger.current_mut().transcript_cells
         .push(Arc::new(crate::history_cell::UserHistoryCell {
             message: "Finish the recap implementation".to_string(),
             presentation: Default::default(),
@@ -47,9 +47,9 @@ async fn prepare_eligible_recap(app: &mut App, thread_id: ThreadId) {
             remote_image_urls: Vec::new(),
         }));
     let ready_at = Instant::now();
-    app.recap.note_focus_lost(ready_at);
+    app.thread_ledger.current_mut().recap.note_focus_lost(ready_at);
     for _ in 0..3 {
-        app.recap
+        app.thread_ledger.current_mut().recap
             .note_turn_finished(&TurnStatus::Completed, ready_at);
     }
     // Advance the scheduler's clock instead of subtracting from the host's uptime.
@@ -120,7 +120,7 @@ stream_max_retries = 0
     while app_event_rx.try_recv().is_ok() {}
 
     prepare_eligible_recap(&mut app, thread_id).await;
-    app.transcript_cells
+    app.thread_ledger.current_mut().transcript_cells
         .push(Arc::new(crate::history_cell::AgentMarkdownCell::new(
             format!(
                 "Parser fix implemented. {} What should empty input do?",
@@ -128,7 +128,7 @@ stream_max_retries = 0
             ),
             std::path::Path::new("."),
         )));
-    app.transcript_cells
+    app.thread_ledger.current_mut().transcript_cells
         .push(Arc::new(crate::history_cell::UserHistoryCell {
             message: "Keep follow-up work queued.".to_string(),
             presentation: Default::default(),
@@ -172,7 +172,7 @@ stream_max_retries = 0
         .await?;
 
     let recap = app
-        .transcript_cells
+        .thread_ledger.current_mut().transcript_cells
         .last()
         .and_then(|cell| {
             cell.as_any()
@@ -254,7 +254,7 @@ async fn auto_recap_opt_out_blocks_requests_and_cleans_up_pending_start() -> Res
         Vec::<Value>::new()
     );
     let rendered = app
-        .transcript_cells
+        .thread_ledger.current_mut().transcript_cells
         .iter()
         .flat_map(|cell| cell.display_lines(/*width*/ 80))
         .collect::<Vec<_>>();
@@ -307,7 +307,7 @@ async fn recap_generation_uses_remote_workspace_cwd() -> Result<()> {
     let (app_server, requests, proxy) = start_recording_remote_app_server(&app.config).await?;
     let mut app_server = app_server.with_remote_cwd_override(Some(remote_cwd.clone()));
     let mut tui = crate::tui::test_support::make_test_tui()?;
-    app.transcript_cells
+    app.thread_ledger.current_mut().transcript_cells
         .push(Arc::new(crate::history_cell::UserHistoryCell {
             message: "Finish the recap implementation".to_string(),
             presentation: Default::default(),
@@ -346,10 +346,10 @@ async fn temporary_recap_threads_disable_memories_and_remote_mcp_servers() -> Re
     app.config.sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.path().abs());
     let (app_server, requests, proxy) = start_recording_remote_app_server(&app.config).await?;
 
-    let config = app.chat_widget.config_ref();
+    let config = app.thread_ledger.current().chat_widget.config_ref();
     let options = crate::temporary_structured_request::TemporaryStructuredThreadOptions {
         kind: TemporaryThreadKind::Recap,
-        model: app.chat_widget.current_model().to_string(),
+        model: app.thread_ledger.current().chat_widget.current_model().to_string(),
         model_provider: config.model_provider_id.clone(),
         cwd: config.cwd.display().to_string(),
         active_permission_profile: config
@@ -481,7 +481,7 @@ async fn recap_check_rejects_a_running_turn() -> Result<()> {
     let thread_id = ThreadId::new();
     prepare_eligible_recap(&mut app, thread_id).await;
     app.configure_test_thread(thread_id);
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         turn_started_notification(thread_id, "active-turn"),
         /*replay_kind*/ None,
     );

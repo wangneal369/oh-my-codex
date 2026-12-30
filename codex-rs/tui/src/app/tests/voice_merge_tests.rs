@@ -267,7 +267,7 @@ type = "conversational"
         .await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let attempt_id = 1;
-    crate::chatwidget::start_voice_attempt_for_test(&mut app.chat_widget, id, attempt_id);
+    crate::chatwidget::start_voice_attempt_for_test(&mut app.thread_ledger.current_mut().chat_widget, id, attempt_id);
     while ops.try_recv().is_ok() {}
     let thread = server.thread_read(id, /*include_turns*/ false).await?;
     assert!(LiveCall::for_thread(&app.config, &server, &thread, || false).is_none());
@@ -368,7 +368,7 @@ type = "conversational"
                     app.drain_active_thread_events(&mut tui).await?;
                     if caption {
                         assert!(sent);
-                        app.chat_widget.stop_realtime_conversation();
+                        app.thread_ledger.current_mut().chat_widget.stop_realtime_conversation();
                     }
                     if closed {
                         break;

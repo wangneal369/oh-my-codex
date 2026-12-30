@@ -19,7 +19,7 @@ async fn invoke(
     server: &mut AppServerSession,
     events: &mut UnboundedReceiver<AppEvent>,
 ) -> Result<Uuid> {
-    app.chat_widget.dispatch_command(SlashCommand::Diff);
+    app.thread_ledger.current_mut().chat_widget.dispatch_command(SlashCommand::Diff);
     loop {
         let event = events.recv().await.unwrap();
         match event {

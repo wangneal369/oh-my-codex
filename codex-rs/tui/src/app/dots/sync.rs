@@ -309,7 +309,7 @@ impl App {
         if !self.dot_is_active() || !tui.is_terminal_focused() {
             return;
         }
-        let draft = self.chat_widget.composer_text_with_pending();
+        let draft = self.thread_ledger.current_mut().chat_widget.composer_text_with_pending();
         if draft.trim().is_empty() || previous == draft {
             return;
         }
@@ -339,14 +339,14 @@ impl App {
     pub(in crate::app) fn acknowledge_visible_dot(&mut self, tui: &tui::Tui) {
         if !self.dot_is_active()
             || !tui.is_terminal_focused()
-            || !self.chat_widget.no_modal_or_popup_active()
+            || !self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
         {
             return;
         }
         let Some(room) = self.threads.dots.room.as_mut() else {
             return;
         };
-        let thread_view = self.thread_views.current_mut();
+        let thread_view = self.thread_ledger.current_mut();
         let Some(tail) = room.last_visible_message() else {
             return;
         };
@@ -407,7 +407,7 @@ impl App {
             return;
         };
         room.sync.offsets = batch.offsets;
-        let thread_view = self.thread_views.current_mut();
+        let thread_view = self.thread_ledger.current_mut();
         let visible =
             thread_view.chat_widget.dot_room.as_ref() == Some(&room.profile.messaging_room_id);
         let old_activity = room.sync.activity;
@@ -512,7 +512,7 @@ impl App {
         if visible
             && activity_changed
             && let Some(header) = self
-                .thread_views
+                .thread_ledger
                 .current_mut()
                 .transcript_cells
                 .iter_mut()
@@ -523,7 +523,7 @@ impl App {
                 room.sync.activity,
             ));
             if let Some(Overlay::Transcript(overlay)) = self.overlay.as_mut() {
-                overlay.replace_cells(self.thread_views.current().transcript_cells.clone());
+                overlay.replace_cells(self.thread_ledger.current().transcript_cells.clone());
             }
             if !tui.is_owned_screen() {
                 self.schedule_immediate_resize_reflow(tui);

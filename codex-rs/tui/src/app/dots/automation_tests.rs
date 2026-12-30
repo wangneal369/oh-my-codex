@@ -137,7 +137,7 @@ async fn automation_labels_follow_the_room_and_refresh_both_views() -> Result<()
     app.resolve_dot_links(&server);
     let event = next_directory_event(&mut events, automation).await;
     Box::pin(app.handle_dot(&mut tui, &mut server, event)).await?;
-    assert_eq!(app.transcript_cells.len(), 2);
+    assert_eq!(app.thread_ledger.current_mut().transcript_cells.len(), 2);
     let list = || Mock::given(method("GET")).and(path("/tbo/dot/automations"));
     list().and(query_param_is_missing("cursor")).respond_with(ResponseTemplate::new(200).set_body_json(json!({
         "items":[
@@ -169,17 +169,17 @@ async fn automation_labels_follow_the_room_and_refresh_both_views() -> Result<()
         Event::Automations(generation, Uuid::new_v4(), labels.clone()),
     ] {
         Box::pin(app.handle_dot(&mut tui, &mut server, stale)).await?;
-        assert_eq!(app.transcript_cells.len(), 2);
+        assert_eq!(app.thread_ledger.current_mut().transcript_cells.len(), 2);
     }
     Box::pin(app.handle_dot(&mut tui, &mut server, event)).await?;
     let area = ratatui::layout::Rect::new(0, 0, 80, 20);
-    app.render_transcript(area, &mut ratatui::buffer::Buffer::empty(area));
+    app.thread_ledger.current_mut().render_transcript(area, &mut ratatui::buffer::Buffer::empty(area));
     app.acknowledge_visible_dot(&tui);
     let room = app.threads.dots.room.as_ref().unwrap();
     assert!(room.sync.read_task.is_some());
     assert_eq!(room.last_visible_message().unwrap().id, "2");
     // Pin the rendered transcript before the automation list denies access.
-    let view = app.thread_views.current_mut();
+    let view = app.thread_ledger.current_mut();
     let cells = &view.transcript_cells;
     view.transcript_view.focus_dot_entry(cells, /*index*/ 1);
     view.transcript_view
@@ -188,7 +188,7 @@ async fn automation_labels_follow_the_room_and_refresh_both_views() -> Result<()
     let Some(Overlay::Transcript(reader)) = &app.overlay else {
         panic!("expected Replies")
     };
-    assert_eq!(app.transcript_cells.len(), 3);
+    assert_eq!(app.thread_ledger.current_mut().transcript_cells.len(), 3);
     let render = |width| {
         reader
             .dot_cells()
@@ -211,13 +211,13 @@ async fn automation_labels_follow_the_room_and_refresh_both_views() -> Result<()
     let event = next_directory_event(&mut events, automation).await;
     Box::pin(app.handle_dot(&mut tui, &mut server, event)).await?;
     let mut screen = ratatui::buffer::Buffer::empty(area);
-    app.render_transcript(area, &mut screen);
+    app.thread_ledger.current_mut().render_transcript(area, &mut screen);
     let text = buffer_text(&screen);
     assert!(
         text.contains("Two tasks") && !text.contains("Verify the build"),
         "{text}"
     );
-    assert_eq!(app.transcript_cells.len(), 2);
+    assert_eq!(app.thread_ledger.current_mut().transcript_cells.len(), 2);
     let room = app.threads.dots.room.as_ref().unwrap();
     assert!(room.links.automations.job.is_none());
 
@@ -276,7 +276,7 @@ async fn an_embedded_task_can_supply_a_quote_without_fetching_the_parent() -> Re
     let event = next_directory_event(&mut events, |e| matches!(e, Event::Automations(..))).await;
     Box::pin(app.handle_dot(&mut tui, &mut server, event)).await?;
     let quotes = app
-        .transcript_cells
+        .thread_ledger.current_mut().transcript_cells
         .iter()
         .flat_map(|c| c.display_lines(/*width*/ 90))
         .map(|l| l.to_string())
@@ -315,18 +315,18 @@ async fn a_late_card_keeps_room_order_and_the_visible_read_target() -> Result<()
         room.append_new_messages(ordered);
         room.observe_tail();
         app.paint_dot_messages(&mut tui, /*history_page*/ false);
-        assert_eq!(app.transcript_cells.len(), 1);
+        assert_eq!(app.thread_ledger.current_mut().transcript_cells.len(), 1);
         show_card(app.threads.dots.room.as_mut().unwrap());
         app.paint_dot_messages(&mut tui, /*history_page*/ false);
         let ids = app
-            .transcript_cells
+            .thread_ledger.current_mut().transcript_cells
             .iter()
             .filter_map(|c| DotMessageCell::from_cell(c.as_ref()))
             .map(|c| c.message.id.clone())
             .collect::<Vec<_>>();
         assert_eq!(ids, expected);
         let area = ratatui::layout::Rect::new(0, 0, 80, 20);
-        app.render_transcript(area, &mut ratatui::buffer::Buffer::empty(area));
+        app.thread_ledger.current_mut().render_transcript(area, &mut ratatui::buffer::Buffer::empty(area));
         app.acknowledge_visible_dot(&tui);
         let room = app.threads.dots.room.as_ref().unwrap();
         assert_eq!(room.last_visible_message().unwrap().id, expected[1]);
@@ -350,7 +350,7 @@ async fn saved_task_replies_survive_reopening_without_replaying_a_send() -> Resu
             show_card(room);
             app.paint_dot_messages(&mut tui, /*history_page*/ false);
             app.dot_message_action(&mut tui, MessageAction::Reply("task".into()));
-            app.chat_widget.apply_external_edit("Please check".into());
+            app.thread_ledger.current_mut().chat_widget.apply_external_edit("Please check".into());
             app.park_dot();
 
             mock_lookup(&http, status).await;
@@ -381,7 +381,7 @@ async fn saved_task_replies_survive_reopening_without_replaying_a_send() -> Resu
                 Event::PresentHistory(generation, Some(snapshot)),
             ))
             .await?;
-            assert_eq!(app.chat_widget.composer_text_with_pending(), "Please check");
+            assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "Please check");
             // Hold a successful result in the queue until after Enter. Exercise errors first.
             let mut lookup = Some(
                 next_directory_event(&mut events, |e| matches!(e, Event::Automations(..))).await,
@@ -389,8 +389,8 @@ async fn saved_task_replies_survive_reopening_without_replaying_a_send() -> Resu
             if status != 200 {
                 Box::pin(app.handle_dot(&mut tui, &mut server, lookup.take().unwrap())).await?;
             }
-            let reply = app.chat_widget.dot_reply.take().unwrap();
-            app.chat_widget.apply_external_edit(String::new());
+            let reply = app.thread_ledger.current_mut().chat_widget.dot_reply.take().unwrap();
+            app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
             app.send_dot_message(
                 &mut tui,
                 &server,
@@ -402,7 +402,7 @@ async fn saved_task_replies_survive_reopening_without_replaying_a_send() -> Resu
             let room = app.threads.dots.room.as_ref().unwrap();
             if status == 403 {
                 assert!(room.pending_sends.is_empty());
-                assert_eq!(app.chat_widget.composer_text_with_pending(), "Please check");
+                assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "Please check");
             } else {
                 assert_eq!(
                     room.pending_sends.len(),
@@ -431,7 +431,7 @@ async fn an_embedded_deletion_revokes_an_off_page_task_reply() -> Result<()> {
     show_card(room);
     app.paint_dot_messages(&mut tui, /*history_page*/ false);
     app.dot_message_action(&mut tui, MessageAction::Reply("task".into()));
-    let reply = app.chat_widget.dot_reply.take().unwrap();
+    let reply = app.thread_ledger.current_mut().chat_widget.dot_reply.take().unwrap();
     let room = app.threads.dots.room.as_mut().unwrap();
     room.links.cancel_refresh();
     room.messages.clear();
@@ -448,9 +448,9 @@ async fn an_embedded_deletion_revokes_an_off_page_task_reply() -> Result<()> {
         Some(reply),
         /*retry*/ None,
     );
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "Draft");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "Draft");
     assert_eq!(
-        app.chat_widget.dot_reply.as_ref().unwrap().preview_text(),
+        app.thread_ledger.current_mut().chat_widget.dot_reply.as_ref().unwrap().preview_text(),
         "Original message deleted"
     );
     server.shutdown().await?;

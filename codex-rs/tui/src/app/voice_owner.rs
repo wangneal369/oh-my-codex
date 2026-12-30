@@ -34,47 +34,6 @@ impl From<ChatWidget> for BackgroundVoice {
     }
 }
 
-impl ThreadViews {
-    pub(super) fn iter_including_voice_mut<'a>(
-        &'a mut self,
-        voice: &'a mut Option<BackgroundVoice>,
-    ) -> impl Iterator<Item = (Option<ThreadKey>, &'a mut ThreadView)> {
-        let voice = voice.as_mut().and_then(|voice| {
-            let key = voice.view_id().parked_key()?;
-            self.get(key)
-                .is_none()
-                .then_some((Some(key), voice.0.as_mut()))
-        });
-        self.iter_mut().chain(voice)
-    }
-
-    pub(super) fn get_including_voice<'a>(
-        &'a self,
-        key: ThreadKey,
-        voice: &'a Option<BackgroundVoice>,
-    ) -> Option<&'a ThreadView> {
-        self.get(key).or_else(|| {
-            voice
-                .as_ref()
-                .filter(|v| v.view_id().parked_key() == Some(key))
-                .map(|v| v.0.as_ref())
-        })
-    }
-
-    pub(super) fn get_including_voice_mut<'a>(
-        &'a mut self,
-        key: ThreadKey,
-        voice: &'a mut Option<BackgroundVoice>,
-    ) -> Option<&'a mut ThreadView> {
-        self.get_mut(key).or_else(|| {
-            voice
-                .as_mut()
-                .filter(|v| v.view_id().parked_key() == Some(key))
-                .map(|v| v.0.as_mut())
-        })
-    }
-}
-
 impl App {
     pub(super) async fn dispatch_cloud_voice_request(
         &self,
@@ -137,9 +96,9 @@ impl App {
             .as_deref()
             .filter(|owner| owner.realtime_conversation_is_running())
             .or_else(|| {
-                self.chat_widget
+                self.thread_ledger.current().chat_widget
                     .realtime_conversation_is_running()
-                    .then_some(&self.chat_widget)
+                    .then_some(&self.thread_ledger.current().chat_widget)
             })
             .and_then(ChatWidget::thread_id)
     }
@@ -182,7 +141,7 @@ impl App {
         {
             return owner;
         }
-        &mut self.thread_views.current_mut().chat_widget
+        &mut self.thread_ledger.current_mut().chat_widget
     }
 
     pub(super) async fn control_voice(&mut self, control: VoiceControl) {
@@ -201,9 +160,9 @@ impl App {
         {
             // Preserve the ended owner's transcript before allowing another call.
             self.retire_background_voice();
-            self.chat_widget.toggle_realtime_conversation();
+            self.thread_ledger.current_mut().chat_widget.toggle_realtime_conversation();
         } else if matches!(control, VoiceControl::Mute) {
-            self.chat_widget.toggle_realtime_microphone();
+            self.thread_ledger.current_mut().chat_widget.toggle_realtime_microphone();
         }
         self.repaint_agents_overview();
     }
@@ -211,18 +170,18 @@ impl App {
     pub(super) fn retire_background_voice(&mut self) {
         if let Some(mut owner) = self.background_voice.take() {
             let peer = owner.view_id().parked_key().filter(|key| {
-                self.side_pair_key(key.thread_id).is_some() && self.thread_views.get(*key).is_none()
+                self.side_pair_key(key.thread_id).is_some() && self.thread_ledger.get(*key).is_none()
             });
             self.threads
                 .retain_realtime_replay_state(&mut owner, peer.is_some());
             if let Some(key) = peer {
-                self.thread_views.insert(key, *owner.0);
+                self.thread_ledger.insert(key, *owner.0);
             }
         }
     }
 
     pub(super) fn restore_voice_owner_after_replay(&mut self) {
-        let thread_view = self.thread_views.current_mut();
+        let thread_view = self.thread_ledger.current_mut();
         if let Some(mut owner) = self
             .background_voice
             .take_if(|owner| owner.thread_id() == thread_view.chat_widget.thread_id())
@@ -292,8 +251,8 @@ impl App {
             self.reconnect.cloud_resume = None;
         }
         let thread_ids: Vec<_> = self
-            .threads
-            .thread_event_channels
+            .thread_ledger
+            .channels
             .iter()
             .filter(|(_, channel)| {
                 channel
@@ -305,7 +264,7 @@ impl App {
         for thread_id in thread_ids {
             if self.voice_owner_thread_id() == Some(thread_id)
                 || destination == Some(owner.thread(thread_id))
-                || self.threads.side_threads.contains_key(&thread_id)
+                || self.thread_ledger.side_threads.contains_key(&thread_id)
                 || self
                     .threads
                     .overview

@@ -32,7 +32,7 @@ fn incoming_cell(message: Message) -> DotMessageCell {
 #[tokio::test(start_paused = true)]
 async fn typing_pulse_keeps_its_phase_across_heartbeats() {
     let mut app = crate::app::test_support::make_test_app().await;
-    let widget = &mut app.chat_widget;
+    let widget = &mut app.thread_ledger.current_mut().chat_widget;
     widget.local_settings.tui.animations = true;
     widget.local_settings.tui.effects.progress = true;
     let generation = uuid::Uuid::new_v4();
@@ -406,7 +406,7 @@ async fn restored_dot_reply_shows_draft_thumbnails_above_editable_text() -> colo
     let mut app = crate::app::test_support::make_test_app().await;
     let path = app.config.codex_home.join("draft.png").to_path_buf();
     image::RgbImage::new(32, 16).save(&path)?;
-    let widget = &mut app.chat_widget;
+    let widget = &mut app.thread_ledger.current_mut().chat_widget;
     widget.dot_room = Some("room".into());
     widget.dot_reply = Some(serde_json::from_value(json!({"message_id": "parent"}))?);
     let mut draft: crate::chatwidget::UserMessage = "[Image #1]".to_owned().into();

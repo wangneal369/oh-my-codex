@@ -23,7 +23,7 @@ impl App {
         // Keep a message and its navigation hint above a growing draft in short terminals.
         let reserve = if editing { 3.min(area.height / 3) } else { 0 };
         let limit = side_pane::composer_height_limit(area.height).min(area.height - reserve);
-        let thread_view = self.thread_views.current_mut();
+        let thread_view = self.thread_ledger.current_mut();
         let bottom = thread_view
             .chat_widget
             .bottom_pane_renderable(ComposerRenderOptions {
@@ -128,7 +128,7 @@ impl App {
         let Some(Overlay::Transcript(reader)) = &mut self.overlay else {
             return false;
         };
-        if !reader.is_dot_exchange() || self.thread_views.current().chat_widget.has_active_modal() {
+        if !reader.is_dot_exchange() || self.thread_ledger.current().chat_widget.has_active_modal() {
             return false;
         }
         let panel = reader.dot_panel;
@@ -144,11 +144,11 @@ impl App {
             && (panel.composer.contains(position)
                 || matches!(mouse.kind, MouseEventKind::Drag(_) | MouseEventKind::Up(_)))
         {
-            let composer_ready = self.chat_widget.prepare_composer_mouse(*mouse);
+            let composer_ready = self.thread_ledger.current_mut().chat_widget.prepare_composer_mouse(*mouse);
             if composer_ready && self.copy_composer_selection(tui, event) {
                 return true;
             }
-            if composer_ready && self.chat_widget.handle_composer_mouse(*mouse) {
+            if composer_ready && self.thread_ledger.current_mut().chat_widget.handle_composer_mouse(*mouse) {
                 self.handle_composer_selection_release(tui, *mouse);
                 tui.frame_requester().schedule_frame();
             } else {
@@ -158,14 +158,14 @@ impl App {
         }
         if press
             && self
-                .thread_views
+                .thread_ledger
                 .current()
                 .chat_widget
                 .no_modal_or_popup_active()
             && (panel.room.contains(position) || (editing && panel.replies.contains(position)))
         {
             if editing {
-                self.thread_views
+                self.thread_ledger
                     .current_mut()
                     .chat_widget
                     .flush_pending_composer_input();

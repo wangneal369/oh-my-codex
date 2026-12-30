@@ -52,7 +52,7 @@ async fn inactive_thread_user_verification_replays_queued_request_once() -> Resu
 
     app.bind_task_root(primary_thread_id);
     app.bind_thread_view(Some(side_thread_id));
-    app.threads
+    app.thread_ledger
         .side_threads
         .insert(side_thread_id, SideThreadState::new(primary_thread_id));
     app.agents_mut().upsert(
@@ -64,13 +64,13 @@ async fn inactive_thread_user_verification_replays_queued_request_once() -> Resu
     app.enqueue_thread_request(thread_id, request.clone())
         .await?;
 
-    assert!(!app.chat_widget.has_active_view());
+    assert!(!app.thread_ledger.current_mut().chat_widget.has_active_view());
     assert_eq!(
         app.pending_inactive_thread_requests().await,
         vec![(thread_id, request)]
     );
 
-    app.threads.side_threads.remove(&side_thread_id);
+    app.thread_ledger.side_threads.remove(&side_thread_id);
     app.bind_thread_view(Some(primary_thread_id));
     app.surface_pending_inactive_thread_interactive_requests()
         .await?;
@@ -78,9 +78,9 @@ async fn inactive_thread_user_verification_replays_queued_request_once() -> Resu
         .await?;
     insta::assert_snapshot!(
         "inactive_thread_user_verification_prompt",
-        render_bottom_popup(&app.chat_widget, /*width*/ 80)
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80)
     );
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
 
     assert_eq!(
@@ -94,7 +94,7 @@ async fn inactive_thread_user_verification_replays_queued_request_once() -> Resu
             }
         )
     );
-    assert!(!app.chat_widget.has_active_view());
+    assert!(!app.thread_ledger.current_mut().chat_widget.has_active_view());
     assert!(
         !std::iter::from_fn(|| app_event_rx.try_recv().ok())
             .any(|event| matches!(event, AppEvent::SubmitThreadOp { .. }))
@@ -116,7 +116,7 @@ async fn side_toggle_surfaces_pending_verification_from_an_inactive_thread() -> 
     let check_return = async |action: Return| -> Result<()> {
         let (mut app, _events, _ops) = make_test_app_with_channels().await;
         let mut app_server =
-            crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref()).await?;
+            crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref()).await?;
         app.bind_test_backend(app_server.backend_id());
         let primary = app_server.start_thread(&app.config).await?;
         let primary_thread_id = primary.session.thread_id;
@@ -124,10 +124,10 @@ async fn side_toggle_surfaces_pending_verification_from_an_inactive_thread() -> 
             .await?;
 
         let side_thread_id = ThreadId::new();
-        app.threads
+        app.thread_ledger
             .side_threads
             .insert(side_thread_id, SideThreadState::new(primary_thread_id));
-        app.threads.thread_event_channels.insert(
+        app.thread_ledger.channels.insert(
             side_thread_id,
             ThreadEventChannel::new_with_session(
                 /*capacity*/ 4,
@@ -155,7 +155,7 @@ async fn side_toggle_surfaces_pending_verification_from_an_inactive_thread() -> 
             user_verification_server_request(agent_thread_id, /*request_id*/ 17),
         )
         .await?;
-        assert!(!app.chat_widget.has_active_view());
+        assert!(!app.thread_ledger.current_mut().chat_widget.has_active_view());
 
         app.record_main_view();
         let mut backends = BackendSessions::new(app_server);
@@ -171,11 +171,11 @@ async fn side_toggle_surfaces_pending_verification_from_an_inactive_thread() -> 
         }
         assert_eq!(app.active_thread_id(), Some(primary_thread_id));
         assert!(
-            app.chat_widget.has_active_view(),
+            app.thread_ledger.current_mut().chat_widget.has_active_view(),
             "missing verification prompt after return ({action:?})"
         );
         assert!(
-            render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Approve deployment?")
+            render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Approve deployment?")
         );
         backends.shutdown().await?;
         Ok(())
@@ -190,16 +190,16 @@ async fn side_toggle_surfaces_pending_verification_from_an_inactive_thread() -> 
 async fn discarding_side_cancels_verification_and_ignores_late_proof() -> Result<()> {
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
     let mut app_server =
-        crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref()).await?;
+        crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref()).await?;
     let primary_thread_id = ThreadId::new();
     let side_thread_id = ThreadId::new();
     let request = user_verification_server_request(side_thread_id, /*request_id*/ 19);
     app.bind_thread_view(Some(primary_thread_id));
-    app.threads
+    app.thread_ledger
         .side_threads
         .insert(side_thread_id, SideThreadState::new(primary_thread_id));
-    app.threads
-        .thread_event_channels
+    app.thread_ledger
+        .channels
         .insert(side_thread_id, ThreadEventChannel::new(/*capacity*/ 4));
     app.threads
         .pending_app_server_requests
@@ -247,12 +247,12 @@ async fn inactive_thread_user_verification_preserves_foreground_stream() -> Resu
     let thread_id = ThreadId::new();
     app.bind_task_root(foreground_thread_id);
     app.bind_thread_view(Some(foreground_thread_id));
-    app.chat_widget.handle_thread_session(test_thread_session(
+    app.thread_ledger.current_mut().chat_widget.handle_thread_session(test_thread_session(
         foreground_thread_id,
         test_path_buf("/tmp/project"),
     ));
     while app_event_rx.try_recv().is_ok() {}
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         agent_message_delta_notification(
             foreground_thread_id,
             "turn-foreground",
@@ -261,19 +261,19 @@ async fn inactive_thread_user_verification_preserves_foreground_stream() -> Resu
         ),
         /*replay_kind*/ None,
     );
-    assert!(app.chat_widget.has_active_agent_stream());
+    assert!(app.thread_ledger.current_mut().chat_widget.has_active_agent_stream());
 
     app.enqueue_thread_request(
         thread_id,
         user_verification_server_request(thread_id, /*request_id*/ 13),
     )
     .await?;
-    assert!(app.chat_widget.has_active_view());
-    assert!(app.chat_widget.has_active_agent_stream());
-    app.chat_widget
+    assert!(app.thread_ledger.current_mut().chat_widget.has_active_view());
+    assert!(app.thread_ledger.current_mut().chat_widget.has_active_agent_stream());
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
 
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         agent_message_delta_notification(
             foreground_thread_id,
             "turn-foreground",
@@ -282,7 +282,7 @@ async fn inactive_thread_user_verification_preserves_foreground_stream() -> Resu
         ),
         /*replay_kind*/ None,
     );
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::ItemCompleted(
             codex_app_server_protocol::ItemCompletedNotification::new(
                 foreground_thread_id.to_string(),
@@ -340,7 +340,7 @@ async fn inactive_thread_user_verification_preserves_foreground_stream() -> Resu
                     scrollback_reflow,
                     deferred_history_cell,
                 )?;
-                app.chat_widget.note_stream_consolidation_completed();
+                app.thread_ledger.current_mut().chat_widget.note_stream_consolidation_completed();
             }
             _ => {}
         }
@@ -354,7 +354,7 @@ async fn inactive_thread_user_verification_preserves_foreground_stream() -> Resu
         )]
     );
     assert_eq!(completed_messages, vec!["The foreground answer continues."]);
-    assert!(!app.chat_widget.has_active_agent_stream());
+    assert!(!app.thread_ledger.current_mut().chat_widget.has_active_agent_stream());
     insta::assert_snapshot!(
         "inactive_thread_user_verification_foreground_history",
         app.render_transcript_lines_for_reflow(/*width*/ 80)
@@ -376,9 +376,9 @@ async fn active_thread_user_verification_cancels_through_original_request() {
     let ServerRequest::McpServerElicitationRequest { request_id, params } = request else {
         panic!("elicitation request")
     };
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_elicitation_request_now(request_id, params);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
 
     let (submitted_thread_id, op) = next_submitted_thread_op(&mut app_event_rx).await;

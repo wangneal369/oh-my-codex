@@ -84,6 +84,7 @@ pub(super) enum ChannelMode<'a> {
 pub(super) struct Incoming {
     pub(super) received: SubscriptionUpdates,
     pub(super) created_channel: bool,
+    store_id: super::thread_events::StoreId,
     store: Arc<Mutex<ThreadEventStore>>,
     background: ResumeLock<bool>,
     foreground: ResumeLock,
@@ -97,11 +98,12 @@ impl Incoming {
         target: Target,
     ) -> Self {
         let created_channel = !app
-            .threads
-            .thread_event_channels
+            .thread_ledger
+            .channels
             .contains_key(&target.child);
         let channel = app.ensure_thread_channel(target.child);
         channel.backend_id = Some(target.backend_id);
+        let store_id = channel.store_id;
         let store = channel.store.clone();
         {
             let mut events = store.lock().await;
@@ -110,6 +112,7 @@ impl Incoming {
         Self {
             received: SubscriptionUpdates::default(),
             created_channel,
+            store_id,
             store,
             background: server.background_resumes.for_thread(target.child),
             foreground: server.resume_locks.for_thread(target.child),
@@ -118,7 +121,7 @@ impl Incoming {
     }
 
     pub(super) fn uses_channel(&self, channel: &ThreadEventChannel) -> bool {
-        Arc::ptr_eq(&channel.store, &self.store)
+        channel.store_id == self.store_id
     }
 
     pub(super) fn owns_channel(
@@ -139,13 +142,13 @@ impl Incoming {
     ) -> Option<BoxFuture<'static, Result<()>>> {
         let child = target.child;
         let same_channel = self.owns_channel(
-            app.threads.thread_event_channels.get(&child),
+            app.thread_ledger.channels.get(&child),
             target.backend_id,
         );
         self.store.lock().await.attachment_prefix = None;
         let claimed = app
-            .threads
-            .thread_event_channels
+            .thread_ledger
+            .channels
             .get(&child)
             .is_some_and(|channel| {
                 channel
@@ -155,7 +158,7 @@ impl Incoming {
                         || app.active_thread_id() == Some(child)
                         || (channel.attachment() == ThreadEventAttachment::Live
                             && (!self.created_channel
-                                || app.threads.side_threads.contains_key(&child))))
+                                || app.thread_ledger.side_threads.contains_key(&child))))
             });
         let release = subscribed
             && !claimed
@@ -167,7 +170,7 @@ impl Incoming {
         if same_channel
             && self.created_channel
             && !claimed
-            && !app.threads.side_threads.contains_key(&child)
+            && !app.thread_ledger.side_threads.contains_key(&child)
         {
             // A later resume can replay the same still-pending approval after we give up this buffer.
             for request in self.store.lock().await.pending_replay_requests() {
@@ -175,7 +178,7 @@ impl Incoming {
                     .pending_app_server_requests
                     .resolve_notification(&child.to_string(), request.id());
             }
-            app.threads.thread_event_channels.remove(&child);
+            app.thread_ledger.channels.remove(&child);
         }
         if !release {
             return None;
@@ -325,7 +328,7 @@ impl App {
         if updates.name.is_some() {
             server.side_chat_fork_names.remove(&child);
         }
-        self.threads
+        self.thread_ledger
             .side_threads
             .entry(child)
             .or_insert_with(|| side::SideThreadState {

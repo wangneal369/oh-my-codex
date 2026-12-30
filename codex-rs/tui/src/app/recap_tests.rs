@@ -487,9 +487,9 @@ async fn scheduled_check_fires_after_thirty_minutes() {
     let (event_tx, mut event_rx) = tokio::sync::mpsc::unbounded_channel();
     app.app_event_tx = AppEventSender::new(event_tx);
 
-    app.recap.note_focus_lost(now);
+    app.thread_ledger.current_mut().recap.note_focus_lost(now);
     for _ in 0..3 {
-        app.recap.note_turn_finished(&TurnStatus::Completed, now);
+        app.thread_ledger.current_mut().recap.note_turn_finished(&TurnStatus::Completed, now);
     }
     app.schedule_recap_check(thread_id, now);
     tokio::task::yield_now().await;
@@ -516,9 +516,9 @@ async fn rescheduling_check_cancels_the_earlier_timer() {
     let (event_tx, mut event_rx) = tokio::sync::mpsc::unbounded_channel();
     app.app_event_tx = AppEventSender::new(event_tx);
 
-    app.recap.note_focus_lost(first_turn);
+    app.thread_ledger.current_mut().recap.note_focus_lost(first_turn);
     for _ in 0..3 {
-        app.recap
+        app.thread_ledger.current_mut().recap
             .note_turn_finished(&TurnStatus::Completed, first_turn);
     }
     app.schedule_recap_check(thread_id, first_turn);
@@ -527,7 +527,7 @@ async fn rescheduling_check_cancels_the_earlier_timer() {
     let elapsed = Duration::from_secs(/*secs*/ 1);
     tokio::time::advance(elapsed).await;
     let later_turn = first_turn + elapsed;
-    app.recap
+    app.thread_ledger.current_mut().recap
         .note_turn_finished(&TurnStatus::Completed, later_turn);
     app.schedule_recap_check(thread_id, later_turn);
     tokio::task::yield_now().await;
@@ -553,12 +553,12 @@ async fn auto_recap_opt_out_cancels_scheduling_after_restored_progress() {
     let mut app = make_test_app().await;
     let (event_tx, mut event_rx) = tokio::sync::mpsc::unbounded_channel();
     app.app_event_tx = AppEventSender::new(event_tx);
-    app.recap.note_focus_lost(now);
+    app.thread_ledger.current_mut().recap.note_focus_lost(now);
     let progress = RecapProgress {
         completed_turns: 3,
         last_recapped_turn_count: None,
     };
-    app.recap.seed_from_progress(progress, now);
+    app.thread_ledger.current_mut().recap.seed_from_progress(progress, now);
     app.schedule_recap_check(thread_id, now);
     tokio::task::yield_now().await;
 
@@ -567,9 +567,9 @@ async fn auto_recap_opt_out_cancels_scheduling_after_restored_progress() {
     tokio::time::advance(RECAP_DELAY).await;
     tokio::task::yield_now().await;
 
-    assert!(app.recap.scheduled_check.is_none());
+    assert!(app.thread_ledger.current_mut().recap.scheduled_check.is_none());
     assert!(matches!(event_rx.try_recv(), Err(TryRecvError::Empty)));
-    assert_eq!(app.recap.progress(), progress);
+    assert_eq!(app.thread_ledger.current_mut().recap.progress(), progress);
 }
 
 #[tokio::test(flavor = "current_thread", start_paused = true)]
@@ -729,7 +729,7 @@ fn recap_history_cell_wraps_in_narrow_terminals() {
 #[tokio::test]
 async fn recap_history_uses_one_separator_before_following_message() {
     let mut app = make_test_app().await;
-    app.transcript_cells = vec![
+    app.thread_ledger.current_mut().transcript_cells = vec![
         Arc::new(
             ThreadRecapHistoryCell::new("The draft is ready.".into())
                 .with_next_action(Some("Review the changes.".into())),
@@ -970,12 +970,12 @@ fn track_in_flight_recap(app: &mut App, thread_id: ThreadId) -> (RecapRequest, T
         turn_revision: 3,
     };
     let temporary_thread_id = ThreadId::new();
-    app.recap.completed_turns = request.completed_turn_count;
-    app.recap.turn_revision = request.turn_revision;
-    app.recap.in_flight_request_id = Some(request.request_id);
-    app.recap.in_flight_trigger = Some(request.trigger);
-    app.recap.in_flight_thread_id = Some(temporary_thread_id);
-    app.recap.in_flight_request = Some(tokio::spawn(async {}));
+    app.thread_ledger.current_mut().recap.completed_turns = request.completed_turn_count;
+    app.thread_ledger.current_mut().recap.turn_revision = request.turn_revision;
+    app.thread_ledger.current_mut().recap.in_flight_request_id = Some(request.request_id);
+    app.thread_ledger.current_mut().recap.in_flight_trigger = Some(request.trigger);
+    app.thread_ledger.current_mut().recap.in_flight_thread_id = Some(temporary_thread_id);
+    app.thread_ledger.current_mut().recap.in_flight_request = Some(tokio::spawn(async {}));
     (request, temporary_thread_id)
 }
 
@@ -999,7 +999,7 @@ async fn generated_recap_is_returned_for_synchronous_insertion() {
         )
         .expect("fresh recap");
 
-    assert_eq!(app.recap.last_recapped_turn_count, Some(3));
+    assert_eq!(app.thread_ledger.current_mut().recap.last_recapped_turn_count, Some(3));
     assert_eq!(
         cell.raw_lines()
             .iter()
@@ -1024,9 +1024,9 @@ async fn auto_recap_opt_out_discards_results_without_retrying() {
             app.handle_generated_recap(request, temporary_thread_id, result)
                 .is_none()
         );
-        assert!(app.recap.in_flight_request.is_none());
-        assert!(app.recap.scheduled_check.is_none());
-        assert_eq!(app.recap.last_recapped_turn_count, None);
+        assert!(app.thread_ledger.current_mut().recap.in_flight_request.is_none());
+        assert!(app.thread_ledger.current_mut().recap.scheduled_check.is_none());
+        assert_eq!(app.thread_ledger.current_mut().recap.last_recapped_turn_count, None);
     }
 }
 
@@ -1046,8 +1046,8 @@ async fn obsolete_recap_result_does_not_clear_the_current_request() {
     );
 
     assert!(cell.is_none());
-    assert_eq!(app.recap.in_flight_request_id, Some(request.request_id));
-    assert_eq!(app.recap.in_flight_thread_id, Some(temporary_thread_id));
+    assert_eq!(app.thread_ledger.current_mut().recap.in_flight_request_id, Some(request.request_id));
+    assert_eq!(app.thread_ledger.current_mut().recap.in_flight_thread_id, Some(temporary_thread_id));
 }
 
 #[tokio::test]
@@ -1056,8 +1056,8 @@ async fn manual_recap_snapshot_can_arrive_after_the_turn_finishes() {
     let mut app = app_with_visible_thread(thread_id).await;
     let (mut request, temporary_thread_id) = track_in_flight_recap(&mut app, thread_id);
     request.trigger = RecapTrigger::Manual;
-    app.recap.in_flight_trigger = Some(request.trigger);
-    app.recap
+    app.thread_ledger.current_mut().recap.in_flight_trigger = Some(request.trigger);
+    app.thread_ledger.current_mut().recap
         .note_turn_finished(&TurnStatus::Completed, Instant::now());
     let summary = serde_json::json!({"summary": "Previous work", "next_action": null});
     assert!(
@@ -1065,7 +1065,7 @@ async fn manual_recap_snapshot_can_arrive_after_the_turn_finishes() {
             .is_some()
     );
     assert_eq!(
-        app.recap.last_recapped_turn_count,
+        app.thread_ledger.current_mut().recap.last_recapped_turn_count,
         Some(request.completed_turn_count)
     );
 }
@@ -1075,7 +1075,7 @@ async fn newer_terminal_turn_invalidates_generated_recap() {
     let thread_id = ThreadId::new();
     let mut app = app_with_visible_thread(thread_id).await;
     let (request, temporary_thread_id) = track_in_flight_recap(&mut app, thread_id);
-    app.recap
+    app.thread_ledger.current_mut().recap
         .note_turn_finished(&TurnStatus::Failed, Instant::now());
 
     let cell = app.handle_generated_recap(
@@ -1088,8 +1088,8 @@ async fn newer_terminal_turn_invalidates_generated_recap() {
     );
 
     assert!(cell.is_none());
-    assert_eq!(app.recap.last_recapped_turn_count, None);
-    assert!(app.recap.in_flight_request.is_none());
+    assert_eq!(app.thread_ledger.current_mut().recap.last_recapped_turn_count, None);
+    assert!(app.thread_ledger.current_mut().recap.in_flight_request.is_none());
 }
 
 #[tokio::test(flavor = "current_thread", start_paused = true)]
@@ -1098,8 +1098,8 @@ async fn manual_recap_failure_does_not_schedule_retry() {
     let mut app = app_with_visible_thread(thread_id).await;
     let (mut request, temporary_thread_id) = track_in_flight_recap(&mut app, thread_id);
     request.trigger = RecapTrigger::Manual;
-    app.recap.in_flight_trigger = Some(RecapTrigger::Manual);
-    app.transcript_cells
+    app.thread_ledger.current_mut().recap.in_flight_trigger = Some(RecapTrigger::Manual);
+    app.thread_ledger.current_mut().transcript_cells
         .push(Arc::new(ThreadRecapLoadingCell::new(
             /*animations_enabled*/ false,
         )));
@@ -1116,10 +1116,10 @@ async fn manual_recap_failure_does_not_schedule_retry() {
     tokio::time::advance(RECAP_RETRY_DELAY).await;
     tokio::task::yield_now().await;
 
-    assert_eq!(app.recap.retry_revision, None);
-    assert!(app.recap.scheduled_check.is_none());
+    assert_eq!(app.thread_ledger.current_mut().recap.retry_revision, None);
+    assert!(app.thread_ledger.current_mut().recap.scheduled_check.is_none());
     assert!(
-        !app.transcript_cells
+        !app.thread_ledger.current_mut().transcript_cells
             .iter()
             .any(|cell| cell.as_any().is::<ThreadRecapLoadingCell>())
     );

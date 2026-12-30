@@ -92,8 +92,8 @@ impl App {
     /// Call only after restoring the chosen thread's settings and draft.
     pub(super) async fn resume_welcome(&mut self, server: &mut AppServerSession, thread: ThreadId) {
         if self.active_thread_id() == Some(thread)
-            && !self.chat_widget.is_user_turn_pending_or_running()
-            && let Some(welcome) = &mut self.chat_widget.model_welcome
+            && !self.thread_ledger.current_mut().chat_widget.is_user_turn_pending_or_running()
+            && let Some(welcome) = &mut self.thread_ledger.current_mut().chat_widget.model_welcome
             && !welcome.dismissed
             && !welcome.resumed
         {
@@ -108,7 +108,7 @@ impl App {
     }
 
     fn model_candidate(&self, fresh: Option<ComposerState>, context: Candidate) -> Option<Offer> {
-        let widget = &self.chat_widget;
+        let widget = &self.thread_ledger.current().chat_widget;
         let welcome = widget.model_welcome.as_ref().filter(|w| !w.dismissed)?;
         let owned = matches!(context, Candidate::Screen { owned: true });
         let automatic = matches!(context, Candidate::Restore);
@@ -120,7 +120,7 @@ impl App {
         };
         let models = widget.welcome_models()?;
         let target = target::announced_model(models)?;
-        let thread = self.thread_views.current_key()?;
+        let thread = self.thread_ledger.current_key()?;
         let id = thread.thread_id;
         let store = &self.active_thread_channel()?.store;
         let selection = &widget.rendered_selection;
@@ -143,7 +143,7 @@ impl App {
             || widget.initial_user_message.is_some()
             || self.reconnect.offline
             || self.workspace_center_owns_input()
-            || self.transcript_view.has_active_interaction()
+            || self.thread_ledger.current().transcript_view.has_active_interaction()
             || selection.borrow().view.has_active_interaction()
             || !widget.no_modal_or_popup_active()
         {
@@ -244,7 +244,7 @@ impl App {
     }
 
     pub(super) fn present_model_welcome(&mut self, shown: Option<(Offer, Rect)>) {
-        let Some(welcome) = &mut self.chat_widget.model_welcome else {
+        let Some(welcome) = &mut self.thread_ledger.current_mut().chat_widget.model_welcome else {
             return;
         };
         // A passive hint beside a draft must leave the offer available.
@@ -259,7 +259,7 @@ impl App {
     }
 
     pub(super) fn presented_trial(&self) -> Option<&(Offer, Rect)> {
-        let shown = self.chat_widget.model_welcome.as_ref()?.visible.as_ref()?;
+        let shown = self.thread_ledger.current().chat_widget.model_welcome.as_ref()?.visible.as_ref()?;
         (shown.0.effort.is_some() && shown.0.usable()).then_some(shown)
     }
 
@@ -313,16 +313,16 @@ impl App {
 
     async fn apply_model_change(&mut self, server: &mut AppServerSession, pick: Offer) -> bool {
         // Writes before the last switch may confirm an identical earlier pick.
-        let welcome = &self.chat_widget.model_welcome;
+        let welcome = &self.thread_ledger.current_mut().chat_widget.model_welcome;
         let prior = welcome.as_ref().map_or(0, |w| w.before_switch);
-        let mode = self.chat_widget.active_mode_kind();
+        let mode = self.thread_ledger.current_mut().chat_widget.active_mode_kind();
         let (model, effort) = (pick.target.clone(), pick.effort.clone());
         let tier = None;
         let applied = self
             .apply_local_session_model(server, model, effort, tier, pick.save_default)
             .await;
         if applied.is_some() {
-            let widget = &mut self.chat_widget;
+            let widget = &mut self.thread_ledger.current_mut().chat_widget;
             if mode == ModeKind::Plan {
                 widget.set_reasoning_effort(pick.other_effort.clone());
             } else {
@@ -341,7 +341,7 @@ impl App {
 
     /// The server skips notifications for repeat selections, even across controls.
     pub(super) fn track_welcome_write(&mut self, mut req: Box<ThreadSettingsUpdateParams>) {
-        let ui = &mut self.chat_widget;
+        let ui = &mut self.thread_ledger.current_mut().chat_widget;
         let switch = req.model.is_some();
         let live = || ui.effective_collaboration_mode();
         let mode = req.collaboration_mode.get_or_insert_with(live);
@@ -364,7 +364,7 @@ impl App {
 
     /// A confirmation retires coalesced writes up to the trial. Later choices stay pending.
     pub(super) fn reconcile_model_trial(&mut self, settings: &mut ThreadSettings) {
-        let (key, widget) = (self.thread_views.current_key(), &mut self.chat_widget);
+        let (key, widget) = (self.thread_ledger.current_key(), &mut self.thread_ledger.current_mut().chat_widget);
         let Some(mut welcome) = widget.model_welcome.take() else {
             return;
         };

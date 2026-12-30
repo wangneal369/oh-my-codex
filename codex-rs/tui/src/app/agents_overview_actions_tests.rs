@@ -63,9 +63,9 @@ async fn pin_action_updates_shared_section_state() -> Result<()> {
             .agents_overview
             .pending_pin_change
             .expect("pin request started");
-        app.chat_widget.handle_key_event(KeyCode::Esc.into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
         assert!(
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .selected_index_for_present_view(AGENTS_OVERVIEW_VIEW_ID)
                 .is_none()
         );
@@ -165,9 +165,9 @@ async fn archive_confirmation_number_keys_act_immediately() {
         );
         app.confirm_agents_overview_action(id, AgentsOverviewAction::Archive);
 
-        app.chat_widget.handle_key_event(KeyCode::Char(key).into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Char(key).into());
 
-        assert!(!app.chat_widget.has_active_view());
+        assert!(!app.thread_ledger.current_mut().chat_widget.has_active_view());
         let actions = std::iter::from_fn(|| rx.try_recv().ok())
             .filter_map(|event| match event {
                 AppEvent::RunAgentsOverviewAction { thread_id, action } => {
@@ -354,17 +354,17 @@ async fn archiving_selects_the_next_displayed_task() -> Result<()> {
                     Some(ids[expected[2] - 1])
                 );
                 app.agents_overview.visible_thread_ids = view.thread_ids();
-                app.chat_widget.show_bottom_pane_view(Box::new(view));
+                app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
                 for index in expected {
                     let selected = app
-                        .chat_widget
+                        .thread_ledger.current_mut().chat_widget
                         .selected_index_for_present_view(AGENTS_OVERVIEW_VIEW_ID)
                         .unwrap();
                     assert_eq!(
                         app.agents_overview.visible_thread_ids.get(selected),
                         Some(&ids[index - 1])
                     );
-                    let rendered = render_bottom_popup(&app.chat_widget, /*width*/ 100);
+                    let rendered = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 100);
                     let selected_row = rendered
                         .lines()
                         .find(|line| line.trim_start().starts_with('›'))
@@ -374,16 +374,16 @@ async fn archiving_selects_the_next_displayed_task() -> Result<()> {
                         selections.push(selected_row.to_owned());
                     }
                     if !filtered {
-                        app.chat_widget.handle_key_event(KeyCode::Char('r').into());
+                        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Char('r').into());
                     }
-                    app.chat_widget.handle_key_event(KeyCode::F(5).into());
+                    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::F(5).into());
                     let confirmation = std::iter::from_fn(|| rx.try_recv().ok())
                         .find(|event| matches!(event, AppEvent::ConfirmAgentsOverviewAction { .. }))
                         .expect("archive shortcut while editing");
                     Box::pin(app.handle_event(&mut tui, &mut app_server, confirmation)).await?;
-                    app.chat_widget.handle_key_event(KeyCode::Char('2').into());
+                    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Char('2').into());
                     if action == AgentsOverviewAction::Delete {
-                        app.chat_widget.handle_key_event(KeyCode::Enter.into());
+                        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
                     }
                     let confirmed = std::iter::from_fn(|| rx.try_recv().ok())
                         .find(|event| matches!(event, AppEvent::RunAgentsOverviewAction { .. }))
@@ -393,7 +393,7 @@ async fn archiving_selects_the_next_displayed_task() -> Result<()> {
                     app.repaint_agents_overview();
                 }
                 let selected = app
-                    .chat_widget
+                    .thread_ledger.current_mut().chat_widget
                     .selected_index_for_present_view(AGENTS_OVERVIEW_VIEW_ID)
                     .unwrap();
                 assert_eq!(app.agents_overview.visible_thread_ids.get(selected), None);
@@ -439,15 +439,15 @@ async fn archive_completion_respects_backend_and_restored_children() -> Result<(
     let foreign_thread = ThreadId::new();
     app.backend_registry.observe(foreign, foreign_thread);
     let mut tui = crate::tui::test_support::make_test_tui()?;
-    app.chat_widget.insert_str("Keep selected draft");
-    let draft = app.chat_widget.capture_thread_input_state().unwrap();
+    app.thread_ledger.current_mut().chat_widget.insert_str("Keep selected draft");
+    let draft = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state().unwrap();
     let selected_key = app_server.backend_id().thread(foreign_thread);
     let key = foreign.thread(foreign_thread);
     let child = ThreadId::new();
     app.backend_registry.observe(foreign, child);
     let retained = HashMap::from([selected_key, foreign.thread(child)].map(|k| (k, draft.clone())));
-    app.threads.input_states = retained.clone();
-    app.threads.input_states.insert(key, draft.clone());
+    app.thread_ledger.input_states = retained.clone();
+    app.thread_ledger.input_states.insert(key, draft.clone());
     let targets = [foreign_thread].into();
     let _outcome = app.threads.overview.start_archive(key, targets);
     app.archive_agents_overview_thread(child);
@@ -471,8 +471,8 @@ async fn archive_completion_respects_backend_and_restored_children() -> Result<(
     }
     assert!(!app.threads.overview.removed_threads.contains(&child));
     assert!(app.threads.overview.refresh_thread_ids.contains(&child));
-    assert_eq!(app.threads.input_states, retained);
-    assert_eq!(app.chat_widget.capture_thread_input_state(), Some(draft));
+    assert_eq!(app.thread_ledger.input_states, retained);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.capture_thread_input_state(), Some(draft));
     app_server.shutdown().await?;
     Ok(())
 }
@@ -519,7 +519,7 @@ async fn external_removals_preserve_adjacent_selection() {
                 view.handle_key_event(KeyCode::Down.into());
             }
             app.agents_overview.visible_thread_ids = view.thread_ids();
-            app.chat_widget.show_bottom_pane_view(Box::new(view));
+            app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
             // Removing another task must retain selection even when its index changes.
             let other = ServerNotification::ThreadDeleted(ThreadDeletedNotification {
                 thread_id: ids[1].to_string(),
@@ -527,7 +527,7 @@ async fn external_removals_preserve_adjacent_selection() {
             app.track_agents_overview_notification(&other);
             app.repaint_agents_overview();
             let selected = app
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .selected_index_for_present_view(AGENTS_OVERVIEW_VIEW_ID)
                 .unwrap();
             assert_eq!(
@@ -558,7 +558,7 @@ async fn external_removals_preserve_adjacent_selection() {
             app.repaint_agents_overview();
             app.repaint_agents_overview();
             let selected = app
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .selected_index_for_present_view(AGENTS_OVERVIEW_VIEW_ID)
                 .unwrap();
             assert_eq!(
@@ -572,7 +572,7 @@ async fn external_removals_preserve_adjacent_selection() {
             ));
             app.repaint_agents_overview();
             let selected = app
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .selected_index_for_present_view(AGENTS_OVERVIEW_VIEW_ID)
                 .unwrap();
             assert_eq!(app.agents_overview.visible_thread_ids.get(selected), None);
@@ -642,7 +642,7 @@ async fn hiding_tasks_keeps_selection_adjacent_in_display_order() -> Result<()> 
                 view.handle_key_event(KeyCode::Down.into());
             }
             app.agents_overview.visible_thread_ids = view.thread_ids();
-            app.chat_widget.show_bottom_pane_view(Box::new(view));
+            app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
             let expected = match (grouping, filtered) {
                 // Status displays tasks newest first: 4, 3, 2, 1.
                 (AgentsOverviewGrouping::Status, false) => vec![3, 2, 1, 4],
@@ -666,7 +666,7 @@ async fn hiding_tasks_keeps_selection_adjacent_in_display_order() -> Result<()> 
             };
             for index in expected {
                 let selected = app
-                    .chat_widget
+                    .thread_ledger.current_mut().chat_widget
                     .selected_index_for_present_view(AGENTS_OVERVIEW_VIEW_ID)
                     .unwrap();
                 assert_eq!(
@@ -674,7 +674,7 @@ async fn hiding_tasks_keeps_selection_adjacent_in_display_order() -> Result<()> 
                     ThreadId::from_u128(index),
                     "{grouping:?}, filtered={filtered}"
                 );
-                let rendered = render_bottom_popup(&app.chat_widget, /*width*/ 100);
+                let rendered = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 100);
                 let selected_row = rendered
                     .lines()
                     .find(|line| line.trim_start().starts_with('›'))
@@ -684,7 +684,7 @@ async fn hiding_tasks_keeps_selection_adjacent_in_display_order() -> Result<()> 
                     "{grouping:?}, filtered={filtered}: {}",
                     age.replace(selected_row, "[age]")
                 ));
-                app.chat_widget.handle_key_event(hide_key.into());
+                app.thread_ledger.current_mut().chat_widget.handle_key_event(hide_key.into());
                 let hide = std::iter::from_fn(|| rx.try_recv().ok())
                     .find(|event| matches!(event, AppEvent::HideAgentsOverviewThread { .. }))
                     .expect("hide action emits an event");
@@ -696,11 +696,11 @@ async fn hiding_tasks_keeps_selection_adjacent_in_display_order() -> Result<()> 
                 Box::pin(app.handle_event(&mut tui, &mut app_server, hide)).await?;
             }
             let selected = app
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .selected_index_for_present_view(AGENTS_OVERVIEW_VIEW_ID)
                 .unwrap();
             assert_eq!(app.agents_overview.visible_thread_ids.get(selected), None);
-            app.chat_widget.handle_key_event(hide_key.into());
+            app.thread_ledger.current_mut().chat_widget.handle_key_event(hide_key.into());
             assert!(
                 !std::iter::from_fn(|| rx.try_recv().ok())
                     .any(|event| matches!(event, AppEvent::HideAgentsOverviewThread { .. }))
@@ -745,8 +745,8 @@ async fn hiding_rename_target_does_not_transfer_draft_to_neighbor() -> Result<()
     view.handle_key_event(KeyCode::Char('r').into());
     view.handle_paste("Unsubmitted title".into());
     app.agents_overview.visible_thread_ids = view.thread_ids();
-    app.chat_widget.show_bottom_pane_view(Box::new(view));
-    app.chat_widget.handle_key_event(KeyCode::F(7).into());
+    app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::F(7).into());
     let hide = std::iter::from_fn(|| rx.try_recv().ok())
         .find(|event| matches!(event, AppEvent::HideAgentsOverviewThread { .. }))
         .expect("hide shortcut emits an event");
@@ -758,7 +758,7 @@ async fn hiding_rename_target_does_not_transfer_draft_to_neighbor() -> Result<()
             (false, "")
         );
     }
-    app.chat_widget.handle_key_event(KeyCode::Enter.into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
     assert!(
         !std::iter::from_fn(|| rx.try_recv().ok())
             .any(|event| matches!(event, AppEvent::RenameAgentsOverviewThread { .. }))
@@ -788,8 +788,8 @@ async fn hidden_task_stays_hidden_through_activity_and_seed_until_explicit_resum
         .insert(id, Some(thread.clone()));
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let view = app.agents_overview_view(vec![thread.clone()], Some(id));
-    app.chat_widget.show_bottom_pane_view(Box::new(view));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Char('h'), KeyModifiers::NONE));
     let hide = std::iter::from_fn(|| rx.try_recv().ok())
         .find(|event| matches!(event, AppEvent::HideAgentsOverviewThread { .. }))
@@ -833,7 +833,7 @@ async fn hidden_task_stays_hidden_through_activity_and_seed_until_explicit_resum
             .thread_ids(),
         Vec::<ThreadId>::new()
     );
-    assert_eq!(app.root_thread_id(), Some(id));
+    assert_eq!(app.thread_ledger.current_mut().root_thread_id(), Some(id));
     app.resume_target_session(
         &mut tui,
         &mut app_server,
@@ -865,9 +865,9 @@ async fn rejected_delete_preserves_a_live_attachment_and_draft() -> Result<()> {
     let id = started.session.thread_id;
     app.enqueue_primary_thread_session(started.session, started.turns)
         .await?;
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("Keep this draft".into());
-    let draft = app.chat_widget.capture_thread_input_state();
+    let draft = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state();
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.pause_events();
     // Ephemeral tasks provide a deterministic rejection before server teardown.
@@ -879,11 +879,11 @@ async fn rejected_delete_preserves_a_live_attachment_and_draft() -> Result<()> {
     ))
     .await?;
     assert_eq!(
-        (app.root_thread_id(), app.chat_widget.thread_id()),
+        (app.thread_ledger.current_mut().root_thread_id(), app.thread_ledger.current_mut().chat_widget.thread_id()),
         (Some(id), Some(id))
     );
-    assert_eq!(app.chat_widget.capture_thread_input_state(), draft);
-    assert!(render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Could not delete task"));
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.capture_thread_input_state(), draft);
+    assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Could not delete task"));
     app_server.shutdown().await?;
     Ok(())
 }
@@ -1040,7 +1040,7 @@ async fn lifecycle_removes_background_and_current_tasks_without_losing_the_dashb
             assert!(app.threads.overview.blocks_open(&primary));
             app.drain_archives(&mut tui, &mut app_server).await?;
             assert_eq!(
-                (app.root_thread_id(), app.chat_widget.thread_id()),
+                (app.thread_ledger.current_mut().root_thread_id(), app.thread_ledger.current_mut().chat_widget.thread_id()),
                 (None, None)
             );
             assert_eq!(app.agents_overview.visible_thread_ids, vec![id]);
@@ -1051,12 +1051,12 @@ async fn lifecycle_removes_background_and_current_tasks_without_losing_the_dashb
                     .status,
                 ThreadStatus::NotLoaded
             );
-            let error = render_bottom_popup(&app.chat_widget, /*width*/ 40);
+            let error = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 40);
             assert!(error.contains("Could not archive task"));
             assert!(error.contains("Work may have stopped."));
-            app.chat_widget.handle_key_event(KeyCode::Enter.into());
+            app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
             assert!(
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget
                     .selected_index_for_present_view(AGENTS_OVERVIEW_VIEW_ID)
                     .is_some()
             );
@@ -1136,7 +1136,7 @@ async fn lifecycle_removes_background_and_current_tasks_without_losing_the_dashb
             }),
         );
         assert_eq!(
-            (app.root_thread_id(), app.chat_widget.thread_id()),
+            (app.thread_ledger.current_mut().root_thread_id(), app.thread_ledger.current_mut().chat_widget.thread_id()),
             (Some(primary), Some(primary))
         );
         assert_eq!(app.agents_overview.visible_thread_ids, vec![id]);
@@ -1158,14 +1158,14 @@ async fn lifecycle_removes_background_and_current_tasks_without_losing_the_dashb
         .await?;
         app.drain_archives(&mut tui, &mut app_server).await?;
         assert_eq!(
-            (app.root_thread_id(), app.chat_widget.thread_id()),
+            (app.thread_ledger.current_mut().root_thread_id(), app.thread_ledger.current_mut().chat_widget.thread_id()),
             (Some(primary), Some(primary))
         );
         insta::assert_snapshot!(
             format!("{snapshot}_failure"),
-            render_bottom_popup(&app.chat_widget, /*width*/ 80)
+            render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80)
         );
-        app.chat_widget.handle_key_event(KeyCode::Enter.into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
         app_server
             .request_handle()
             .request_typed::<TurnStartResponse>(ClientRequest::TurnStart {
@@ -1192,7 +1192,7 @@ async fn lifecycle_removes_background_and_current_tasks_without_losing_the_dashb
                 .status,
             ThreadStatus::Active { .. }
         ));
-        app.chat_widget.handle_key_event(key);
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(key);
         let confirmation = std::iter::from_fn(|| rx.try_recv().ok())
             .find(|event| matches!(event, AppEvent::ConfirmAgentsOverviewAction { .. }))
             .expect("shortcut requests confirmation");
@@ -1200,22 +1200,22 @@ async fn lifecycle_removes_background_and_current_tasks_without_losing_the_dashb
         insta::assert_snapshot!(
             format!("{snapshot}_confirmation"),
             normalize_agent_center_snapshot(render_bottom_popup(
-                &app.chat_widget,
+                &app.thread_ledger.current_mut().chat_widget,
                 /*width*/ 80
             ))
         );
-        app.chat_widget.handle_key_event(KeyCode::Enter.into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
         assert!(
             !std::iter::from_fn(|| rx.try_recv().ok())
                 .any(|event| matches!(event, AppEvent::RunAgentsOverviewAction { .. }))
         );
-        app.chat_widget.handle_key_event(key);
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(key);
         let confirmation = std::iter::from_fn(|| rx.try_recv().ok())
             .find(|event| matches!(event, AppEvent::ConfirmAgentsOverviewAction { .. }))
             .expect("shortcut requests confirmation again");
         Box::pin(app.handle_event(&mut tui, &mut app_server, confirmation)).await?;
-        app.chat_widget.handle_key_event(KeyCode::Down.into());
-        app.chat_widget.handle_key_event(KeyCode::Enter.into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Down.into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
         let confirmed = std::iter::from_fn(|| rx.try_recv().ok())
             .find(|event| matches!(event, AppEvent::RunAgentsOverviewAction { .. }))
             .expect("confirmation requests lifecycle action");
@@ -1223,7 +1223,7 @@ async fn lifecycle_removes_background_and_current_tasks_without_losing_the_dashb
             // Removal must not depend on the overview having the primary or its ancestors cached.
             app.threads.overview.threads.remove(&primary);
         }
-        crate::chatwidget::activate_voice_for_thread(&mut app.chat_widget, primary);
+        crate::chatwidget::activate_voice_for_thread(&mut app.thread_ledger.current_mut().chat_widget, primary);
         // Canceling pagination must allow automatic refill to finish after removing the last task.
         app.agents_overview
             .initialized
@@ -1268,10 +1268,10 @@ async fn lifecycle_removes_background_and_current_tasks_without_losing_the_dashb
             finish_overview_refresh(&mut app, &app_server, &mut rx).await;
         }
         if action == AgentsOverviewAction::Archive {
-            let error = render_bottom_popup(&app.chat_widget, /*width*/ 80);
+            let error = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80);
             assert!(error.contains("Another archive failed"));
-            app.chat_widget.handle_key_event(KeyCode::Enter.into());
-            app.chat_widget.handle_key_event(KeyCode::Char('2').into());
+            app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
+            app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Char('2').into());
             let mut actions = std::iter::from_fn(|| rx.try_recv().ok())
                 .filter_map(|event| app.route_thread_view_event(&tui, &app_server, event));
             assert!(actions.any(|event| matches!(event,
@@ -1284,9 +1284,9 @@ async fn lifecycle_removes_background_and_current_tasks_without_losing_the_dashb
         assert_eq!(app.voice_owner_thread_id(), None);
         assert_eq!(
             (
-                app.root_thread_id(),
+                app.thread_ledger.current_mut().root_thread_id(),
                 app.current_displayed_thread_id(),
-                app.chat_widget.thread_id()
+                app.thread_ledger.current_mut().chat_widget.thread_id()
             ),
             (None, None, None)
         );
@@ -1302,7 +1302,7 @@ async fn lifecycle_removes_background_and_current_tasks_without_losing_the_dashb
             Vec::<String>::new()
         );
         assert!(
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .selected_index_for_present_view(AGENTS_OVERVIEW_VIEW_ID)
                 .is_some()
         );

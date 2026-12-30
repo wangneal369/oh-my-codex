@@ -9,7 +9,7 @@ async fn hovering_a_saved_chat_highlights_both_lines_without_moving_selection() 
     let parent = ThreadId::new();
     let child = ThreadId::new();
     app.configure_test_thread(parent);
-    app.chat_widget.replay_thread_turns(
+    app.thread_ledger.current_mut().chat_widget.replay_thread_turns(
         vec![test_turn("parent-turn", TurnStatus::Completed, Vec::new())],
         crate::chatwidget::ReplayKind::ResumeInitialMessages,
     );

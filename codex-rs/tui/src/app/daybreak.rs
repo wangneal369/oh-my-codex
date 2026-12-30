@@ -10,11 +10,11 @@ impl App {
         thread_id: ThreadId,
         model: &str,
     ) -> Result<Option<CyberAccessProgram>, String> {
-        let side_chat = self.chat_widget.side_conversation_active()
-            || self.threads.side_threads.contains_key(&thread_id);
-        let catalog = self.chat_widget.model_catalog();
+        let side_chat = self.thread_ledger.current().chat_widget.side_conversation_active()
+            || self.thread_ledger.side_threads.contains_key(&thread_id);
+        let catalog = self.thread_ledger.current().chat_widget.model_catalog();
         let models = catalog.models();
-        let eligible = self.chat_widget.daybreak_account_eligible();
+        let eligible = self.thread_ledger.current().chat_widget.daybreak_account_eligible();
         if side_chat {
             return crate::daybreak::side_chat_program_for_turn(models, model, eligible);
         }
@@ -22,7 +22,7 @@ impl App {
             models,
             model,
             eligible,
-            Some(self.chat_widget.daybreak_enabled_for_model(model)),
+            Some(self.thread_ledger.current().chat_widget.daybreak_enabled_for_model(model)),
         )
     }
 
@@ -34,20 +34,20 @@ impl App {
     ) {
         // The picker may outlive the thread or the catalog that supplied the offer.
         if self.active_thread_id() != Some(thread_id)
-            || self.chat_widget.thread_id() != Some(thread_id)
-            || self.chat_widget.cyber_policy_notice()
+            || self.thread_ledger.current_mut().chat_widget.thread_id() != Some(thread_id)
+            || self.thread_ledger.current_mut().chat_widget.cyber_policy_notice()
                 != crate::daybreak::Notice::SwitchModel(model.clone())
         {
             return;
         }
         // Save first so a failed metadata update never changes the user's model.
-        let was_enabled = self.chat_widget.daybreak_enabled;
+        let was_enabled = self.thread_ledger.current_mut().chat_widget.daybreak_enabled;
         if !was_enabled {
             // Either write can lose its reply. Remember which model needs Daybreak off
             // until the switch or its rollback is confirmed.
             self.reconnect.interrupted_daybreak_switch = Some((
                 app_server.backend_id().thread(thread_id),
-                self.chat_widget.selected_model(),
+                self.thread_ledger.current_mut().chat_widget.selected_model(),
             ));
             if !self
                 .set_thread_daybreak(app_server, thread_id, /*enabled*/ true)
@@ -58,7 +58,7 @@ impl App {
         }
         let effort = self.default_reasoning_effort_for_conversation_model(
             &model,
-            self.chat_widget.current_reasoning_effort().as_ref(),
+            self.thread_ledger.current().chat_widget.current_reasoning_effort().as_ref(),
         );
         self.select_session_model(
             app_server,
@@ -68,9 +68,9 @@ impl App {
             ModelSelectionScope::Session,
         )
         .await;
-        if self.chat_widget.selected_model() == model {
+        if self.thread_ledger.current_mut().chat_widget.selected_model() == model {
             self.reconnect.interrupted_daybreak_switch = None;
-            self.chat_widget.add_info_message(
+            self.thread_ledger.current_mut().chat_widget.add_info_message(
                 "Daybreak is on for this chat. Try your request again.".into(),
                 /*hint*/ None,
             );
@@ -87,7 +87,7 @@ impl App {
         enabled: bool,
     ) -> bool {
         if !self
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .config_ref()
             .features
             .enabled(Feature::CliDaybreak)
@@ -96,10 +96,10 @@ impl App {
             return false;
         }
         if enabled
-            && (!self.chat_widget.daybreak_account_eligible()
-                || !crate::daybreak::available(self.chat_widget.model_catalog().models()))
+            && (!self.thread_ledger.current_mut().chat_widget.daybreak_account_eligible()
+                || !crate::daybreak::available(self.thread_ledger.current_mut().chat_widget.model_catalog().models()))
         {
-            self.chat_widget.add_error_message(
+            self.thread_ledger.current_mut().chat_widget.add_error_message(
                 "Daybreak availability could not be confirmed for this account.".into(),
             );
             return false;
@@ -116,7 +116,7 @@ impl App {
                     if enabled && !matches!(error, TypedRequestError::Transport { .. }) {
                         self.reconnect.interrupted_daybreak_switch = None;
                     }
-                    self.chat_widget.add_error_message(format!(
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                         "Failed to save Daybreak for this thread: {error}"
                     ));
                     return false;
@@ -127,7 +127,7 @@ impl App {
                 if enabled {
                     self.reconnect.interrupted_daybreak_switch = None;
                 }
-                self.chat_widget.add_error_message(format!(
+                self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                     "Failed to read the thread to save Daybreak: {error}"
                 ));
                 return false;
@@ -136,8 +136,8 @@ impl App {
         if !enabled {
             self.reconnect.interrupted_daybreak_switch = None;
         }
-        self.chat_widget.set_daybreak_enabled(enabled);
-        if let Some(channel) = self.threads.thread_event_channels.get(&thread_id) {
+        self.thread_ledger.current_mut().chat_widget.set_daybreak_enabled(enabled);
+        if let Some(channel) = self.thread_ledger.channels.get(&thread_id) {
             let mut store = channel.store.lock().await;
             if let Some(session) = store.session.as_mut() {
                 session.daybreak_enabled = enabled;
@@ -153,8 +153,8 @@ impl App {
         thread_id: ThreadId,
         enabled: bool,
     ) -> bool {
-        if enabled && let Some(message) = self.chat_widget.daybreak_enable_error() {
-            self.chat_widget.add_error_message(message);
+        if enabled && let Some(message) = self.thread_ledger.current_mut().chat_widget.daybreak_enable_error() {
+            self.thread_ledger.current_mut().chat_widget.add_error_message(message);
             return false;
         }
         if !self
@@ -177,7 +177,7 @@ impl App {
         {
             Ok(_) => match crate::config_update::read_effective_config(
                 app_server.request_handle(),
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .config_ref()
                     .cwd
                     .to_string_lossy()
@@ -193,15 +193,15 @@ impl App {
                         .and_then(serde_json::Value::as_bool)
                         .unwrap_or(false)
                 }
-                Err(error) => self.chat_widget.add_error_message(format!(
+                Err(error) => self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                     "Failed to read the default Daybreak preference: {error}"
                 )),
             },
-            Err(error) => self.chat_widget.add_error_message(format!(
+            Err(error) => self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                 "Failed to save the default Daybreak preference: {error}"
             )),
         }
-        self.chat_widget.add_info_message(
+        self.thread_ledger.current_mut().chat_widget.add_info_message(
             format!(
                 "Daybreak {}. Applies to new turns.",
                 if enabled { "on" } else { "off" }

@@ -26,19 +26,19 @@ const SCROLLBACK_REFILL_MAX_WAIT: Duration = Duration::from_secs(5);
 impl App {
     /// Measure the selected transcript after completed turns fold.
     pub(super) fn refill_after_draw(&mut self, tui: &mut tui::Tui, server: &mut AppServerSession) {
-        let id = self.chat_widget.thread_id();
-        if !self.transcript_view.preloaded_cloud
+        let id = self.thread_ledger.current_mut().chat_widget.thread_id();
+        if !self.thread_ledger.current_mut().transcript_view.preloaded_cloud
             || self.browsing_needs_history()
-            || self.transcript_view.has_active_interaction()
+            || self.thread_ledger.current_mut().transcript_view.has_active_interaction()
         {
             self.request_owned_history(tui, server);
-        } else if self.scrollback_has_older_history
-            && self.transcript_view.has_room_for_history()
+        } else if self.thread_ledger.current_mut().scrollback_has_older_history
+            && self.thread_ledger.current_mut().transcript_view.has_room_for_history()
             && let Some(id) = id
             && let Some((cursor, check)) = server.begin_viewport_fill(id)
         {
             self.load_older_history_page(server, id, cursor, /*automatic*/ true, check);
-            self.transcript_view.history = TranscriptHistoryState::LoadingOlder;
+            self.thread_ledger.current_mut().transcript_view.history = TranscriptHistoryState::LoadingOlder;
             tui.frame_requester().schedule_frame();
         }
     }
@@ -149,13 +149,13 @@ impl App {
         let key = app_server.backend_id().thread(thread_id);
         let foreign = key.backend_id != self.selected_backend_id();
         // The connection mailbox can overtake local resets and their replayed rows.
-        let parked = self.thread_views.current_key() != Some(key);
+        let parked = self.thread_ledger.current_key() != Some(key);
         let replaying = !parked
             && (self.pending_thread_switch_resets != 0
-                || self.initial_history_replay_buffer.is_some());
-        let waiting_side = foreign && self.threads.live_side_channel(key).is_some();
+                || self.thread_ledger.current_mut().initial_history_replay_buffer.is_some());
+        let waiting_side = foreign && self.thread_ledger.live_side_channel(key).is_some();
         let retained = self
-            .thread_views
+            .thread_ledger
             .get(key)
             .is_some_and(|view| view.parked.is_some());
         if replaying || waiting_side || retained {
@@ -164,15 +164,15 @@ impl App {
         }
         if foreign
             || self.view_for_thread(thread_id).is_none()
-            || (!parked && tui.is_owned_screen() && !self.scrollback_has_older_history)
+            || (!parked && tui.is_owned_screen() && !self.thread_ledger.current_mut().scrollback_has_older_history)
         {
             app_server.cancel_older_history_page(thread_id, cursor);
             return Ok(());
         }
         let page = result.map_err(|err| color_eyre::eyre::eyre!(err))?;
         let Some(store) = self
-            .threads
-            .thread_event_channels
+            .thread_ledger
+            .channels
             .get(&thread_id)
             .map(|channel| Arc::clone(&channel.store))
         else {
@@ -390,7 +390,7 @@ impl App {
             if turn.status == TurnStatus::Interrupted
                 && (!preloaded
                     || turn.items_view != codex_app_server_protocol::TurnItemsView::NotLoaded)
-                && !self.threads.side_threads.contains_key(&thread_id)
+                && !self.thread_ledger.side_threads.contains_key(&thread_id)
             {
                 cells.push(Arc::new(history_cell::InterruptionNotice(Some(
                     turn.id.clone(),
@@ -550,7 +550,7 @@ impl App {
             && (continue_to_start
                 || browsing
                 || passive_wait
-                || (focused && self.transcript_needs_history()))
+                || (focused && self.thread_ledger.current_mut().transcript_needs_history()))
             && self.request_older_history_page(app_server, thread_id)
             && let Some(target) = self.view_for_thread_mut(thread_id)
         {
@@ -578,18 +578,18 @@ impl App {
                 tui,
                 inserted,
                 MotionMode::from_animations_enabled(self.local_settings.tui.animations),
-                if self.thread_views.current().scrollback_has_older_history {
+                if self.thread_ledger.current().scrollback_has_older_history {
                     TranscriptHistoryState::Partial
                 } else {
                     TranscriptHistoryState::Complete
                 },
             );
             // Finish a deferred refill if the overlay opened between pages.
-            if self.transcript_reflow.refill_deadline.take().is_some() {
+            if self.thread_ledger.current_mut().transcript_reflow.refill_deadline.take().is_some() {
                 self.schedule_immediate_resize_reflow(tui);
             }
         } else {
-            let wrap_width = self.chat_widget.history_wrap_width(width);
+            let wrap_width = self.thread_ledger.current_mut().chat_widget.history_wrap_width(width);
             let rendered_rows = self
                 .render_transcript_lines_for_reflow(wrap_width)
                 .lines
@@ -599,15 +599,15 @@ impl App {
                 && self.request_older_history_page(app_server, thread_id)
             {
                 // Bound the wait from the first buffered page, even if later requests stall.
-                if self.transcript_reflow.refill_deadline.is_none() {
-                    self.transcript_reflow.refill_deadline =
+                if self.thread_ledger.current_mut().transcript_reflow.refill_deadline.is_none() {
+                    self.thread_ledger.current_mut().transcript_reflow.refill_deadline =
                         Some(Instant::now() + SCROLLBACK_REFILL_MAX_WAIT);
                     tui.frame_requester()
                         .schedule_frame_in(SCROLLBACK_REFILL_MAX_WAIT);
                 }
                 return;
             }
-            self.transcript_reflow.refill_deadline = None;
+            self.thread_ledger.current_mut().transcript_reflow.refill_deadline = None;
             self.schedule_immediate_resize_reflow(tui);
         }
         if let Some(request) = next_request

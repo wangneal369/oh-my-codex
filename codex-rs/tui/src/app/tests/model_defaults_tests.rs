@@ -21,11 +21,11 @@ async fn session_model_selection_preserves_defaults_and_updates_active_thread() 
         let thread_id = started.session.thread_id;
         app.enqueue_primary_thread_session(started.session, started.turns)
             .await?;
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .set_feature_enabled(Feature::CollaborationModes, /*enabled*/ true);
         if mode == ModeKind::Plan {
             let mask = collaboration_modes::plan_mask(app.model_catalog.as_ref()).unwrap();
-            app.chat_widget.set_collaboration_mask(mask);
+            app.thread_ledger.current_mut().chat_widget.set_collaboration_mask(mask);
         }
         let mut tui = crate::tui::test_support::make_test_tui()?;
         for effort in [
@@ -42,9 +42,9 @@ async fn session_model_selection_preserves_defaults_and_updates_active_thread() 
                 ReasoningEffortConfig::Max => "/model --reasoning max".into(),
                 _ => unreachable!(),
             };
-            app.chat_widget.apply_external_edit(command);
-            app.chat_widget.handle_key_event(KeyCode::Esc.into());
-            app.chat_widget.handle_key_event(KeyCode::Enter.into());
+            app.thread_ledger.current_mut().chat_widget.apply_external_edit(command);
+            app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
+            app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
             let mut messages = Vec::new();
             while let Ok(event) = events.try_recv() {
                 if let AppEvent::InsertHistoryCell(cell) = &event {
@@ -71,9 +71,9 @@ async fn session_model_selection_preserves_defaults_and_updates_active_thread() 
                     "/model --reasoning --speed=standard",
                     "/model --speed=fast --speed standard",
                 ] {
-                    app.chat_widget.apply_external_edit(command.into());
-                    app.chat_widget.handle_key_event(KeyCode::Esc.into());
-                    app.chat_widget.handle_key_event(KeyCode::Enter.into());
+                    app.thread_ledger.current_mut().chat_widget.apply_external_edit(command.into());
+                    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
+                    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
                 }
                 while let Ok(event) = events.try_recv() {
                     assert!(!matches!(
@@ -95,8 +95,8 @@ async fn session_model_selection_preserves_defaults_and_updates_active_thread() 
             .await?;
             assert_eq!(
                 (
-                    app.chat_widget.current_model(),
-                    app.chat_widget.current_reasoning_effort()
+                    app.thread_ledger.current().chat_widget.current_model(),
+                    app.thread_ledger.current().chat_widget.current_reasoning_effort()
                 ),
                 ("gpt-5.6-terra", Some(effort))
             );
@@ -124,7 +124,7 @@ async fn standard_speed_selection_falls_back_for_older_app_servers() -> Result<(
     let started = server.start_thread(&app.config).await?;
     app.enqueue_primary_thread_session(started.session, started.turns)
         .await?;
-    app.chat_widget.set_service_tier(Some("flex".into()));
+    app.thread_ledger.current_mut().chat_widget.set_service_tier(Some("flex".into()));
     server.thread_settings_update_supported = false;
     while events.try_recv().is_ok() {}
     while ops.try_recv().is_ok() {}
@@ -139,13 +139,13 @@ async fn standard_speed_selection_falls_back_for_older_app_servers() -> Result<(
     .await;
 
     assert_eq!(
-        app.chat_widget.current_service_tier(),
+        app.thread_ledger.current_mut().chat_widget.current_service_tier(),
         Some(SERVICE_TIER_DEFAULT_REQUEST_VALUE)
     );
     assert_eq!(app.config.service_tier.as_deref(), Some("flex"));
-    app.chat_widget.apply_external_edit("continue".into());
-    app.chat_widget.handle_key_event(KeyCode::Esc.into());
-    app.chat_widget.handle_key_event(KeyCode::Enter.into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("continue".into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
     assert_matches!(
         next_user_turn_op(&mut ops),
         Op::UserTurn { service_tier, .. }
@@ -162,10 +162,10 @@ fn status_model_row(
     events: &mut tokio::sync::mpsc::UnboundedReceiver<AppEvent>,
 ) -> String {
     while events.try_recv().is_ok() {}
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .dispatch_command(crate::slash_command::SlashCommand::Status);
-    let status = render_bottom_popup(&app.chat_widget, /*width*/ 120);
-    app.chat_widget.handle_key_event(KeyCode::Esc.into());
+    let status = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 120);
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
     status
         .lines()
         .find_map(|line| line.split_once("Model:"))
@@ -179,14 +179,14 @@ fn status_model_row(
 
 
 fn assert_model_suggestion(app: &mut App, expected: &str) {
-    app.chat_widget.apply_external_edit("/m".into());
-    let popup = render_bottom_popup(&app.chat_widget, /*width*/ 100);
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("/m".into());
+    let popup = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 100);
     assert!(
         popup.contains(&format!("{expected} · choose model")),
         "{popup}"
     );
-    app.chat_widget.handle_key_event(KeyCode::Esc.into());
-    app.chat_widget.apply_external_edit(String::new());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Esc.into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
 }
 
 
@@ -268,7 +268,7 @@ async fn model_default_saves_report_server_outcomes_and_target_server_profile() 
         )
         .await?;
         crate::app::new_session::overlay_model_providers(&mut app.config, &defaults.config);
-        app.chat_widget = super::view_routing_tests::widget(&app, &mut tui);
+        app.thread_ledger.current_mut().chat_widget = super::view_routing_tests::widget(&app, &mut tui);
         if outcome == "rejected" {
             std::fs::write(&profile_path, "[broken")?;
         }
@@ -354,7 +354,7 @@ async fn model_default_saves_report_server_outcomes_and_target_server_profile() 
                     Some(ReasoningEffortConfig::High),
                 )
                 .await;
-                assert_eq!(app.chat_widget.current_model(), "gpt-5.6-terra");
+                assert_eq!(app.thread_ledger.current().chat_widget.current_model(), "gpt-5.6-terra");
                 assert_eq!(
                     app.config.model_reasoning_effort,
                     Some(ReasoningEffortConfig::Medium)
@@ -374,7 +374,7 @@ async fn model_default_saves_report_server_outcomes_and_target_server_profile() 
                 }
                 assert_eq!(std::fs::read_to_string(&profile_path)?, changed);
                 assert_eq!(
-                    app.chat_widget.config_ref().plan_mode_reasoning_effort,
+                    app.thread_ledger.current().chat_widget.config_ref().plan_mode_reasoning_effort,
                     plan
                 );
                 assert_eq!(

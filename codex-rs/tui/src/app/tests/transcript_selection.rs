@@ -9,11 +9,11 @@ async fn text_selection_temporarily_replaces_the_rendered_backtrack_highlight() 
     let (mut app, mut events, mut operations) = make_test_app_with_channels().await;
     let mut app_server = start_config_write_test_app_server(&app).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
-    app.chat_widget.apply_external_edit("retained draft".into());
-    app.chat_widget.handle_key_event(KeyCode::Left.into());
-    let draft = app.chat_widget.capture_thread_input_state();
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("retained draft".into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Left.into());
+    let draft = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state();
     let prompt = "Selected prompt";
-    app.transcript_cells = vec![Arc::new(UserHistoryCell {
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(UserHistoryCell {
         message: prompt.into(),
         text_elements: Vec::new(),
         local_image_paths: Vec::new(),
@@ -29,8 +29,8 @@ async fn text_selection_temporarily_replaces_the_rendered_backtrack_highlight() 
         TuiEvent::Key(KeyCode::Esc.into()),
     )
     .await?;
-    assert!(app.backtrack.overlay_preview_active);
-    let preview = (app.backtrack.base_id, app.backtrack.nth_user_message);
+    assert!(app.thread_ledger.current_mut().backtrack.overlay_preview_active);
+    let preview = (app.thread_ledger.current_mut().backtrack.base_id, app.thread_ledger.current_mut().backtrack.nth_user_message);
     let render = |app: &mut App| {
         let area = Rect::new(
             /*x*/ 0, /*y*/ 0, /*width*/ 32, /*height*/ 12,
@@ -84,12 +84,12 @@ async fn text_selection_temporarily_replaces_the_rendered_backtrack_highlight() 
     let (restored, highlighted) = render(&mut app);
     assert_eq!(highlighted, prompt);
     assert_eq!(restored, backtrack);
-    assert!(app.backtrack.overlay_preview_active);
+    assert!(app.thread_ledger.current_mut().backtrack.overlay_preview_active);
     assert_eq!(
-        (app.backtrack.base_id, app.backtrack.nth_user_message),
+        (app.thread_ledger.current_mut().backtrack.base_id, app.thread_ledger.current_mut().backtrack.nth_user_message),
         preview
     );
-    assert_eq!(app.chat_widget.capture_thread_input_state(), draft);
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.capture_thread_input_state(), draft);
     assert!(operations.try_recv().is_err());
     assert!(events.try_recv().is_err());
     app_server.shutdown().await?;
@@ -105,7 +105,7 @@ async fn offline_selection_reserves_keys_and_preserves_draft_and_backtrack_state
         "[pager]\nclose = 'ctrl-c x'\npage_up = 'ctrl-x p'\n",
     )?)
     .unwrap();
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .restore_user_message_to_composer(UserMessage {
             text: "draft prompt".to_owned(),
             local_images: Vec::new(),
@@ -113,9 +113,9 @@ async fn offline_selection_reserves_keys_and_preserves_draft_and_backtrack_state
             text_elements: Vec::new(),
             mention_bindings: Vec::new(),
         });
-    app.chat_widget.handle_key_event(KeyCode::Left.into());
-    let draft = app.chat_widget.capture_thread_input_state();
-    app.transcript_cells = vec![plain_line_cell("selected text")];
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Left.into());
+    let draft = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state();
+    app.thread_ledger.current_mut().transcript_cells = vec![plain_line_cell("selected text")];
     app.open_transcript_overlay(&mut tui);
     let Some(Overlay::Transcript(overlay)) = app.overlay.as_mut() else {
         panic!("transcript overlay");
@@ -124,8 +124,8 @@ async fn offline_selection_reserves_keys_and_preserves_draft_and_backtrack_state
         /*x*/ 0, /*y*/ 0, /*width*/ 80, /*height*/ 12,
     );
     overlay.render(area, &mut Buffer::empty(area));
-    app.backtrack.overlay_preview_active = true;
-    app.backtrack.nth_user_message = 3;
+    app.thread_ledger.current_mut().backtrack.overlay_preview_active = true;
+    app.thread_ledger.current_mut().backtrack.nth_user_message = 3;
     while events.try_recv().is_ok() {}
     while operations.try_recv().is_ok() {}
 
@@ -153,9 +153,9 @@ async fn offline_selection_reserves_keys_and_preserves_draft_and_backtrack_state
         ));
         assert!(app.overlay.is_some());
         assert!(!app.key_chord_matcher.is_pending());
-        assert_eq!(app.chat_widget.capture_thread_input_state(), draft);
-        assert_eq!(app.backtrack.nth_user_message, 3);
-        assert!(app.backtrack.overlay_preview_active);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.capture_thread_input_state(), draft);
+        assert_eq!(app.thread_ledger.current_mut().backtrack.nth_user_message, 3);
+        assert!(app.thread_ledger.current_mut().backtrack.overlay_preview_active);
         assert!(operations.try_recv().is_err());
         assert!(events.try_recv().is_err());
     }
@@ -163,9 +163,9 @@ async fn offline_selection_reserves_keys_and_preserves_draft_and_backtrack_state
         panic!("transcript overlay");
     };
     assert!(!overlay.has_active_interaction());
-    app.chat_widget.insert_str("!");
+    app.thread_ledger.current_mut().chat_widget.insert_str("!");
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "draft promp!t"
     );
     assert!(matches!(
@@ -188,7 +188,7 @@ async fn markdown_key_marks_whole_cells_in_the_transcript_overlay() -> Result<()
     let mut tui = crate::tui::test_support::make_test_tui()?;
     app.keymap = RuntimeKeymap::from_config(&toml::from_str("[pager]\nfind = 'c'\n")?)
         .expect("valid pager bindings");
-    app.transcript_cells = vec![Arc::new(crate::history_cell::AgentMarkdownCell::new(
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(crate::history_cell::AgentMarkdownCell::new(
         "| Left | Right |\n|---|---|\n| alpha | Beta |".into(),
         std::path::Path::new("/"),
     ))];

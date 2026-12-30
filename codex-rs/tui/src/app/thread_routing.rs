@@ -22,8 +22,8 @@ const REALTIME_STOP_TIMEOUT: Duration = Duration::from_secs(/*secs*/ 1);
 
 impl App {
     fn channel_backend_id(&self, thread_id: ThreadId) -> Option<BackendId> {
-        self.threads
-            .thread_event_channels
+        self.thread_ledger
+            .channels
             .get(&thread_id)
             .and_then(|channel| channel.backend_id)
     }
@@ -39,7 +39,7 @@ impl App {
         let registered = self.backend_registry.owner(key.thread_id);
         let channel = self.channel_backend_id(key.thread_id);
         let selected = self
-            .thread_views
+            .thread_ledger
             .current_key()
             .filter(|view| view.thread_id == key.thread_id);
         color_eyre::eyre::ensure!(
@@ -62,7 +62,7 @@ impl App {
             .background_voice
             .as_mut()
             .and_then(|owner| owner.reset_realtime_conversation())
-            .or_else(|| self.chat_widget.reset_realtime_conversation());
+            .or_else(|| self.thread_ledger.current_mut().chat_widget.reset_realtime_conversation());
         self.retire_background_voice();
         thread_id.filter(|id| self.threads.overview.voice_stop.replace(*id) != Some(*id))
     }
@@ -110,12 +110,12 @@ impl App {
         app_server: &mut AppServerSession,
         root: Option<ThreadId>,
     ) -> bool {
-        if self.threads.side_threads.is_empty() {
+        if self.thread_ledger.side_threads.is_empty() {
             return true;
         }
         let subtree = root.map(|id| self.known_thread_subtree(id));
         let ids: Vec<_> = self
-            .threads
+            .thread_ledger
             .side_threads
             .iter()
             .filter(|(_, side)| {
@@ -133,15 +133,15 @@ impl App {
     }
 
     pub(super) fn abort_thread_event_listener(&mut self, thread_id: ThreadId) {
-        if let Some(handle) = self.threads.thread_event_listener_tasks.remove(&thread_id) {
+        if let Some(handle) = self.thread_ledger.listener_tasks.remove(&thread_id) {
             handle.abort();
         }
     }
 
     pub(super) fn abort_all_thread_event_listeners(&mut self) {
         for handle in self
-            .threads
-            .thread_event_listener_tasks
+            .thread_ledger
+            .listener_tasks
             .drain()
             .map(|(_, handle)| handle)
         {
@@ -150,15 +150,15 @@ impl App {
     }
 
     pub(super) fn ensure_thread_channel(&mut self, thread_id: ThreadId) -> &mut ThreadEventChannel {
-        self.threads
-            .thread_event_channels
+        self.thread_ledger
+            .channels
             .entry(thread_id)
             .or_insert_with(|| ThreadEventChannel::new(THREAD_EVENT_CHANNEL_CAPACITY))
     }
 
     pub(super) fn active_thread_channel(&self) -> Option<&ThreadEventChannel> {
-        self.threads
-            .thread_event_channels
+        self.thread_ledger
+            .channels
             .get(&self.active_thread_id()?)
     }
 
@@ -173,7 +173,7 @@ impl App {
         if let ThreadBufferedEvent::Notification(notification) = next
             && let Some((_, root)) = self.closed_agent_return_target(notification)
             && (self.threads.overview.blocks_open(&root)
-                || self.chat_widget.active_view_is(ACTION_VIEW_ID))
+                || self.thread_ledger.current().chat_widget.active_view_is(ACTION_VIEW_ID))
         {
             return None;
         }
@@ -183,8 +183,8 @@ impl App {
     pub(super) fn pop_active_thread_event(&mut self) -> Option<ThreadBufferedEvent> {
         self.ready_thread_event()?;
         let id = self.active_thread_id()?;
-        self.threads
-            .thread_event_channels
+        self.thread_ledger
+            .channels
             .get_mut(&id)?
             .pending_events
             .pop_front()
@@ -219,8 +219,8 @@ impl App {
             pane.opening = None;
             pane.cancel_hidden_document_primary(/*visible*/ false);
         }
-        let input_state = self.chat_widget.capture_thread_input_state();
-        let has_draft = self.chat_widget.has_pending_submission()
+        let input_state = self.thread_ledger.current_mut().chat_widget.capture_thread_input_state();
+        let has_draft = self.thread_ledger.current_mut().chat_widget.has_pending_submission()
             || input_state
                 .as_ref()
                 .is_some_and(ThreadInputState::has_unsent_input);
@@ -229,7 +229,7 @@ impl App {
         overview.update_draft(active_id, has_draft);
         if overview.blank_sessions.contains_key(&active_id)
             && !(has_draft
-                || self.chat_widget.thread_name().is_some()
+                || self.thread_ledger.current_mut().chat_widget.thread_name().is_some()
                 || self.voice_owner_thread_id() == Some(active_id)
                 || self.current_blank_editor() != Some(active_id))
         {
@@ -242,8 +242,8 @@ impl App {
             self.threads.overview.clear_unused_startup(active_id);
             self.threads.overview.pending_blank_releases.remove(&key);
         }
-        let recap_progress = self.recap.progress();
-        if let Some(channel) = self.threads.thread_event_channels.get_mut(&active_id) {
+        let recap_progress = self.thread_ledger.current_mut().recap.progress();
+        if let Some(channel) = self.thread_ledger.channels.get_mut(&active_id) {
             let mut store = channel.store.lock().await;
             store.replay_may_have_output = false;
             store.input_state = input_state;
@@ -254,17 +254,17 @@ impl App {
     pub(super) fn retain_thread_subscriptions(&mut self) {
         // Keep approvals routable while leaving the current task.
         for id in self
-            .threads
-            .thread_event_channels
+            .thread_ledger
+            .channels
             .keys()
             .copied()
             .chain(self.agents().tracked_thread_ids())
             .chain(self.current_displayed_thread_id())
             .filter(|id| {
-                !self.threads.side_threads.contains_key(id)
+                !self.thread_ledger.side_threads.contains_key(id)
                     && !self
                         .saved_openings
-                        .preparing(*id, self.threads.thread_event_channels.get(id))
+                        .preparing(*id, self.thread_ledger.channels.get(id))
             })
         {
             self.threads
@@ -279,17 +279,17 @@ impl App {
         &self,
         thread_id: ThreadId,
     ) -> Option<ThreadEventSnapshot> {
-        let channel = self.threads.thread_event_channels.get(&thread_id)?;
+        let channel = self.thread_ledger.channels.get(&thread_id)?;
         Some(channel.store.lock().await.snapshot())
     }
 
     pub(super) async fn clear_active_thread(&mut self) {
-        self.thread_views.detach();
+        self.thread_ledger.detach();
         self.refresh_pending_thread_approvals().await;
     }
 
     pub(super) async fn note_thread_outbound_op(&mut self, thread_id: ThreadId, op: &AppCommand) {
-        let Some(channel) = self.threads.thread_event_channels.get(&thread_id) else {
+        let Some(channel) = self.thread_ledger.channels.get(&thread_id) else {
             return;
         };
         let mut store = channel.store.lock().await;
@@ -307,13 +307,13 @@ impl App {
     }
 
     pub(super) async fn active_turn_id_for_thread(&self, thread_id: ThreadId) -> Option<String> {
-        let channel = self.threads.thread_event_channels.get(&thread_id)?;
+        let channel = self.thread_ledger.channels.get(&thread_id)?;
         let store = channel.store.lock().await;
         store.active_turn_id().map(ToOwned::to_owned)
     }
 
     pub(super) fn thread_label(&self, thread_id: ThreadId) -> String {
-        let is_primary = self.root_thread_id() == Some(thread_id);
+        let is_primary = self.thread_ledger.current().root_thread_id() == Some(thread_id);
         let anonymous = |label: &str| {
             // Agents spawned together share the timestamp prefix of their UUIDv7 IDs.
             let id = thread_id.to_string();
@@ -353,13 +353,13 @@ impl App {
         &mut self,
         target_session: &crate::resume_picker::SessionTarget,
     ) -> bool {
-        if self.chat_widget.has_provider_error()
-            || self.chat_widget.thread_stream_disconnected
+        if self.thread_ledger.current_mut().chat_widget.has_provider_error()
+            || self.thread_ledger.current_mut().chat_widget.thread_stream_disconnected
             || self.active_thread_id() != Some(target_session.thread_id)
             || self.threads.overview.blocks_open(&target_session.thread_id)
             || self
-                .threads
-                .thread_event_channels
+                .thread_ledger
+                .channels
                 .get(&target_session.thread_id)
                 .is_some_and(|channel| {
                     channel.attachment() != ThreadEventAttachment::Live
@@ -372,7 +372,7 @@ impl App {
             return false;
         };
 
-        self.chat_widget.add_info_message(
+        self.thread_ledger.current_mut().chat_widget.add_info_message(
             format!("Already viewing {}.", target_session.display_label()),
             /*hint*/ None,
         );
@@ -388,13 +388,13 @@ impl App {
     pub(super) fn sync_active_agent_label(&mut self) {
         let label = self
             .agents()
-            .active_agent_label(self.current_displayed_thread_id(), self.root_thread_id());
-        self.chat_widget.set_active_agent_label(label);
+            .active_agent_label(self.current_displayed_thread_id(), self.thread_ledger.current().root_thread_id());
+        self.thread_ledger.current_mut().chat_widget.set_active_agent_label(label);
         self.sync_side_thread_ui();
     }
 
     pub(super) async fn thread_cwd(&self, thread_id: ThreadId) -> Option<PathUri> {
-        let channel = self.threads.thread_event_channels.get(&thread_id)?;
+        let channel = self.thread_ledger.channels.get(&thread_id)?;
         let store = channel.store.lock().await;
         store.session.as_ref().map(|session| session.cwd.clone())
     }
@@ -406,7 +406,7 @@ impl App {
     ) -> std::io::Result<Option<ThreadInteractiveRequest>> {
         if self.saved_openings.preparing(
             thread_id,
-            self.threads.thread_event_channels.get(&thread_id),
+            self.thread_ledger.channels.get(&thread_id),
         ) {
             return Ok(None);
         }
@@ -551,27 +551,27 @@ impl App {
     }
 
     pub(super) fn push_thread_interactive_request(&mut self, request: ThreadInteractiveRequest) {
-        if self.chat_widget.has_misalignment_policy_violation() {
+        if self.thread_ledger.current_mut().chat_widget.has_misalignment_policy_violation() {
             return;
         }
 
         match request {
             ThreadInteractiveRequest::AppLink(params) => {
-                self.chat_widget.open_app_link_view(params);
+                self.thread_ledger.current_mut().chat_widget.open_app_link_view(params);
             }
             ThreadInteractiveRequest::Approval(request) => {
                 self.render_inactive_patch_preview(&request);
-                self.chat_widget.push_approval_request(request);
-                if self.startup_protected_input_boundary && !self.chat_widget.has_active_modal() {
+                self.thread_ledger.current_mut().chat_widget.push_approval_request(request);
+                if self.startup_protected_input_boundary && !self.thread_ledger.current_mut().chat_widget.has_active_modal() {
                     self.startup_pending_protected_request = true;
                 }
             }
             ThreadInteractiveRequest::UserVerification { thread_id, request } => {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .push_user_verification_request(thread_id, request);
             }
             ThreadInteractiveRequest::McpServerElicitation(request) => {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .push_mcp_server_elicitation_request(request);
             }
         }
@@ -584,7 +584,7 @@ impl App {
         if request.thread_label.is_none() || request.changes.is_empty() {
             return;
         }
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .add_to_history(history_cell::new_patch_event(
                 request.changes.clone(),
                 request.cwd.as_deref().unwrap_or_else(|| Path::new("")),
@@ -593,8 +593,8 @@ impl App {
 
     pub(super) async fn pending_inactive_thread_requests(&self) -> Vec<(ThreadId, ServerRequest)> {
         let channels: Vec<(ThreadId, Arc<Mutex<ThreadEventStore>>)> = self
-            .threads
-            .thread_event_channels
+            .thread_ledger
+            .channels
             .iter()
             .map(|(thread_id, channel)| (*thread_id, Arc::clone(&channel.store)))
             .collect();
@@ -650,18 +650,18 @@ impl App {
         });
         let Some(thread_id) = parked_voice.or_else(|| self.active_thread_id()) else {
             if let AppCommand::RealtimeConversationSpeech { delivery_id, .. } = &op {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .restore_undelivered_realtime_speech(*delivery_id);
             }
             if let AppCommand::RealtimeConversationStart { thread_id, .. }
             | AppCommand::RealtimeConversationStop { thread_id } = &op
-                && self.chat_widget.thread_id() == Some(*thread_id)
+                && self.thread_ledger.current_mut().chat_widget.thread_id() == Some(*thread_id)
             {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .record_realtime_failure(crate::chatwidget::RealtimeFailureCause::LocalRequest);
-                self.chat_widget.reset_realtime_conversation();
+                self.thread_ledger.current_mut().chat_widget.reset_realtime_conversation();
             }
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .add_error_message("No active thread is available.".to_string());
             return Ok(());
         };
@@ -742,7 +742,7 @@ impl App {
             return Ok(());
         }
 
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .add_error_message(format!("Not available in TUI yet for thread {thread_id}."));
         Ok(())
     }
@@ -863,7 +863,7 @@ impl App {
                 let key = app_server.backend_id().thread(thread_id);
                 let thread_event_store = Arc::clone(&self.ensure_thread_channel(thread_id).store);
                 let app_event_tx = self.backend_completion_sender(key.backend_id);
-                self.reset_backtrack_state();
+                self.thread_ledger.current_mut().reset_backtrack_state();
                 if !turn_id.is_empty() {
                     let mut store = thread_event_store.lock().await;
                     if store.pending_interrupt_turn_id.as_deref() == Some(turn_id.as_str()) {
@@ -898,9 +898,10 @@ impl App {
                                     continue;
                                 }
                                 tracing::warn!(error = %error, "turn/interrupt failed in TUI");
+                                let store_id = thread_event_store.lock().await.id;
                                 let failure = Arc::new(ThreadInterruptFailure {
                                     key,
-                                    source: Arc::downgrade(&thread_event_store),
+                                    store_id,
                                     warning: codex_app_server_protocol::WarningNotification {
                                         thread_id: Some(thread_id.to_string()),
                                         message: format!("Failed to interrupt turn: {error}"),
@@ -923,7 +924,7 @@ impl App {
             }
             AppCommand::ListSkills { cwd, force_reload } => {
                 // A queued refresh can outlive the workspace it was requested for.
-                if self.chat_widget.session_cwd() != cwd {
+                if self.thread_ledger.current_mut().chat_widget.session_cwd() != cwd {
                     return Ok(true);
                 }
                 self.handle_skills_list_result(
@@ -957,7 +958,7 @@ impl App {
                 let store = Arc::clone(&self.ensure_thread_channel(review_thread_id).store);
                 let mut store = store.lock().await;
                 store.set_active_turn_id(response.turn.id);
-                self.chat_widget.on_review_started();
+                self.thread_ledger.current_mut().chat_widget.on_review_started();
                 Ok(true)
             }
             AppCommand::CleanBackgroundTerminals => {
@@ -1084,7 +1085,7 @@ impl App {
                 if app_server.thread_params_mode()
                     == crate::app_server_session::ThreadParamsMode::Cloud
                 {
-                    self.chat_widget.reject_user_shell_command(
+                    self.thread_ledger.current_mut().chat_widget.reject_user_shell_command(
                         "Shell commands starting with ! are unavailable in Cloud conversations."
                             .into(),
                     );
@@ -1149,7 +1150,7 @@ impl App {
             Ok(response) => self.handle_skills_list_response(response),
             Err(err) => {
                 tracing::warn!("{failure_message}: {err:#}");
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_error_message(format!("{failure_message}: {err:#}"));
             }
         }
@@ -1183,7 +1184,7 @@ impl App {
         if let Err(err) = reply.resolve(resolution.result).await {
             tracing::warn!(%thread_id, %err, "failed to resolve app-server request");
             if self.current_displayed_thread_id() == Some(thread_id) {
-                self.chat_widget.add_error_message(format!(
+                self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                     "Failed to resolve app-server request for thread {thread_id}: {err}"
                 ));
             }
@@ -1191,7 +1192,7 @@ impl App {
             && let Some(cell) = resolution.history
         {
             // Leave the tool active and keep the result with the editor that answered.
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .event_sender()
                 .send(AppEvent::InsertHistoryCell(cell));
         }
@@ -1206,8 +1207,8 @@ impl App {
     pub(super) async fn refresh_pending_thread_approvals(&mut self) {
         let side_parent_thread_id = self.active_side_parent_thread_id();
         let channels: Vec<(ThreadId, Arc<Mutex<ThreadEventStore>>)> = self
-            .threads
-            .thread_event_channels
+            .thread_ledger
+            .channels
             .iter()
             .filter(|(thread_id, _)| {
                 self.thread_view_key(**thread_id).backend_id == self.selected_backend_id()
@@ -1246,7 +1247,7 @@ impl App {
     }
 
     pub(super) async fn refresh_side_parent_status_from_store(&mut self, thread_id: ThreadId) {
-        let Some(channel) = self.threads.thread_event_channels.get(&thread_id) else {
+        let Some(channel) = self.thread_ledger.channels.get(&thread_id) else {
             return;
         };
         let status = {
@@ -1261,13 +1262,11 @@ impl App {
     }
 
     pub(super) fn report_interrupt_failure(&mut self, failure: Arc<ThreadInterruptFailure>) {
-        if let Some(store) = failure.source.upgrade() {
-            self.deliver_view_event(
-                failure.key.thread_id,
-                &store,
-                ThreadBufferedEvent::InterruptFailure(failure),
-            );
-        }
+        self.deliver_view_event(
+            failure.key.thread_id,
+            failure.store_id,
+            ThreadBufferedEvent::InterruptFailure(failure),
+        );
     }
 
     pub(super) async fn enqueue_thread_notification(
@@ -1294,7 +1293,7 @@ impl App {
                     | ServerNotification::ItemCompleted(_)
             )
             && (focused || retained)
-            && let Some(channel) = self.threads.thread_event_channels.get(&thread_id)
+            && let Some(channel) = self.thread_ledger.channels.get(&thread_id)
         {
             let store = channel.store.lock().await;
             if (channel.recovered_cloud_history || store.preloaded)
@@ -1310,7 +1309,7 @@ impl App {
         {
             let now = Instant::now();
 
-            self.recap
+            self.thread_ledger.current_mut().recap
                 .note_turn_finished(&notification.turn.status, now);
             self.schedule_recap_check(thread_id, now);
         }
@@ -1327,26 +1326,26 @@ impl App {
                 _ => None,
             } == Some(&AppServerCodexErrorInfo::MisalignmentPolicyViolation);
         if misalignment_policy_violation && self.active_side_parent_thread_id() == Some(thread_id) {
-            if self.chat_widget.is_user_turn_pending_or_running() {
-                self.chat_widget.submit_op(AppCommand::Interrupt);
+            if self.thread_ledger.current_mut().chat_widget.is_user_turn_pending_or_running() {
+                self.thread_ledger.current_mut().chat_widget.submit_op(AppCommand::Interrupt);
             }
-            self.chat_widget.on_misalignment_policy_violation();
+            self.thread_ledger.current_mut().chat_widget.on_misalignment_policy_violation();
         }
         if matches!(
             notification,
             ServerNotification::ThreadSettingsUpdated(_)
                 | ServerNotification::ThreadArchived(_)
                 | ServerNotification::ThreadAttachmentUpdated(_)
-        ) && self.task_root.is_some()
-            && self.root_thread_id() != Some(thread_id)
-            && !self.threads.thread_event_channels.contains_key(&thread_id)
+        ) && self.thread_ledger.current_mut().task_root.is_some()
+            && self.thread_ledger.current_mut().root_thread_id() != Some(thread_id)
+            && !self.thread_ledger.channels.contains_key(&thread_id)
         {
             return Ok(());
         }
         archived_thread::update_archived_thread(self, thread_id, &notification);
         let mut confirmed_profile = None;
         if let ServerNotification::ThreadSettingsUpdated(notification) = &mut notification {
-            if focused && self.chat_widget.thread_id() == Some(thread_id) {
+            if focused && self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id) {
                 self.reconcile_model_trial(&mut notification.thread_settings);
             }
             self.apply_thread_settings_to_cached_session(thread_id, &notification.thread_settings)
@@ -1388,7 +1387,7 @@ impl App {
             }
         }
         let inferred_session = if let ServerNotification::ThreadStarted(started) = &notification
-            && self.task_root.is_some()
+            && self.thread_ledger.current_mut().task_root.is_some()
         {
             self.upsert_agent_picker_thread(
                 thread_id,
@@ -1407,7 +1406,7 @@ impl App {
 
             // Lifecycle responses already contain authoritative session state. Their rollout may
             // not exist until the first turn, so inferring it again can wait through reader retries.
-            let already_has_session = match self.threads.thread_event_channels.get(&thread_id) {
+            let already_has_session = match self.thread_ledger.channels.get(&thread_id) {
                 Some(channel) => {
                     let store = channel.store.lock().await;
                     store.session.is_some() || store.attachment_prefix.is_some()
@@ -1427,7 +1426,9 @@ impl App {
         let is_turn_started = matches!(notification, ServerNotification::TurnStarted(_));
         let is_thread_closed = matches!(notification, ServerNotification::ThreadClosed(_));
         let notification_status_change = SideParentStatusChange::for_notification(&notification);
-        let store = Arc::clone(&self.ensure_thread_channel(thread_id).store);
+        let channel = self.ensure_thread_channel(thread_id);
+        let store_id = channel.store_id;
+        let store = Arc::clone(&channel.store);
         let (mut notification, previous_pending_status, pending_status, turn_stopped) = {
             let mut guard = store.lock().await;
             if guard.replays_discarded_fragment(&notification) {
@@ -1502,17 +1503,17 @@ impl App {
         // Apply metadata in receive order so a queued title cannot overwrite a later edit.
         if let Some(ServerNotification::ThreadNameUpdated(update)) = &notification
             && focused
-            && self.chat_widget.thread_id() == Some(thread_id)
+            && self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id)
         {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .on_thread_name_updated(thread_id, update.thread_name.clone());
             notification = None;
         }
         if let Some(ServerNotification::ThreadSettingsUpdated(settings)) = notification.as_ref()
             && self.active_thread_id() == Some(thread_id)
-            && self.chat_widget.thread_id() == Some(thread_id)
+            && self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id)
         {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .on_thread_settings_updated(settings.clone());
             if confirmed_profile.is_some()
                 || settings
@@ -1530,15 +1531,15 @@ impl App {
                 // Also adopt changed custom definitions and settings from another client
                 // after a no-op re-selection that needed no pending request.
                 self.adopt_server_permissions();
-            } else if self.root_thread_id() == Some(thread_id)
-                && !self.chat_widget.is_read_only_view()
+            } else if self.thread_ledger.current_mut().root_thread_id() == Some(thread_id)
+                && !self.thread_ledger.current_mut().chat_widget.is_read_only_view()
             {
                 self.reconcile_local_permissions().await;
             }
             notification = None;
         }
         if confirmed_profile.is_some()
-            && let Some(view) = self.thread_views.get(self.thread_view_key(thread_id))
+            && let Some(view) = self.thread_ledger.get(self.thread_view_key(thread_id))
         {
             view.chat_widget
                 .event_sender()
@@ -1548,7 +1549,7 @@ impl App {
         if let Some(notification) = notification {
             self.deliver_view_event(
                 thread_id,
-                &store,
+                store_id,
                 ThreadBufferedEvent::Notification(Box::new(notification)),
             );
         }
@@ -1670,7 +1671,9 @@ impl App {
         } else {
             None
         };
-        let store = Arc::clone(&self.ensure_thread_channel(thread_id).store);
+        let channel = self.ensure_thread_channel(thread_id);
+        let store_id = channel.store_id;
+        let store = Arc::clone(&channel.store);
         let pending_status = {
             let mut guard = store.lock().await;
             guard.push_request(request.clone());
@@ -1681,7 +1684,7 @@ impl App {
         if self.active_thread_id() == Some(thread_id) {
             self.deliver_view_event(
                 thread_id,
-                &store,
+                store_id,
                 ThreadBufferedEvent::Request(Box::new(request)),
             );
         } else if self.active_side_parent_thread_id().is_none()
@@ -1701,13 +1704,13 @@ impl App {
         thread_id: ThreadId,
         event: HistoryLookupResponse,
     ) -> Result<()> {
-        let store = self.local_thread_event_store(thread_id);
+        let (store_id, store) = self.local_thread_event_store(thread_id);
         {
             let mut guard = store.lock().await;
             // A live view already owns its received history entries.
             if (self.active_thread_id() != Some(thread_id)
                 && self
-                    .inactive_view_key_from_store(thread_id, Some(&store))
+                    .inactive_view_key_from_store(thread_id, Some(store_id))
                     .is_none())
                 || !matches!(&event, HistoryLookupResponse::Batch { .. })
             {
@@ -1716,7 +1719,7 @@ impl App {
         }
         self.deliver_view_event(
             thread_id,
-            &store,
+            store_id,
             ThreadBufferedEvent::HistoryEntryResponse(event),
         );
         Ok(())
@@ -1766,7 +1769,7 @@ impl App {
         if self.app_server_target.uses_remote_workspace() {
             return;
         }
-        let thread_view = self.thread_views.current_mut();
+        let thread_view = self.thread_ledger.current_mut();
         let config = thread_view.chat_widget.config_ref();
         self.runtime_approval_policy_override =
             self.runtime_approval_policy_override.filter(|policy| {
@@ -1852,7 +1855,7 @@ impl App {
         );
         self.sync_agent_picker_thread(thread_id);
         let parked = self
-            .threads
+            .thread_ledger
             .parked_stores
             .remove(&key)
             .map(|parked| parked.store);
@@ -1880,7 +1883,7 @@ impl App {
         self.activate_thread_channel(thread_id).await;
         if let Some(snapshot) = snapshot {
             let now = Instant::now();
-            self.recap.seed_from_turns(&turns, now);
+            self.thread_ledger.current_mut().recap.seed_from_turns(&turns, now);
             self.schedule_recap_check(thread_id, now);
             self.replay_thread_snapshot(snapshot, /*resume_restored_queue*/ false);
             if let Some(turn) = probe
@@ -1892,10 +1895,10 @@ impl App {
                 .send(AppEvent::RestoreBackgroundTerminals(thread_id));
             return self.finish_primary_session(thread_id).await;
         }
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .set_initial_user_message_submit_suppressed(/*suppressed*/ true);
         if !turns.is_empty() {
-            self.chat_widget.set_token_info(/*info*/ None);
+            self.thread_ledger.current_mut().chat_widget.set_token_info(/*info*/ None);
         }
         match presentation {
             ThreadAttachPresentation::Fresh
@@ -1903,7 +1906,7 @@ impl App {
             | ThreadAttachPresentation::FreshWithDraft
             | ThreadAttachPresentation::SessionLineage
             | ThreadAttachPresentation::SessionLineageAfterClear => {
-                self.chat_widget.handle_thread_session(session);
+                self.thread_ledger.current_mut().chat_widget.handle_thread_session(session);
             }
         }
         let should_buffer_initial_replay = !turns.is_empty();
@@ -1917,10 +1920,10 @@ impl App {
         }
         let now = Instant::now();
 
-        self.recap.seed_from_turns(&turns, now);
+        self.thread_ledger.current_mut().recap.seed_from_turns(&turns, now);
         self.schedule_recap_check(thread_id, now);
 
-        self.thread_views
+        self.thread_ledger
             .current_mut()
             .chat_widget
             .replay_backend_thread_turns(
@@ -1944,7 +1947,7 @@ impl App {
     }
 
     async fn finish_primary_session(&mut self, thread_id: ThreadId) -> Result<()> {
-        let pending = std::mem::take(&mut self.startup_events);
+        let pending = std::mem::take(&mut self.thread_ledger.current_mut().startup_events);
         for pending_event in pending {
             match pending_event {
                 ThreadBufferedEvent::Notification(notification) => {
@@ -1966,9 +1969,9 @@ impl App {
                 }
             }
         }
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .set_initial_user_message_submit_suppressed(/*suppressed*/ false);
-        self.chat_widget.submit_initial_user_message_if_pending();
+        self.thread_ledger.current_mut().chat_widget.submit_initial_user_message_if_pending();
         Ok(())
     }
 
@@ -2018,11 +2021,11 @@ impl App {
         snapshot: &ThreadEventSnapshot,
     ) -> bool {
         !is_replay_only
-            && !self.threads.side_threads.contains_key(&thread_id)
+            && !self.thread_ledger.side_threads.contains_key(&thread_id)
             && snapshot.session.as_ref().is_none_or(|session| {
                 session.model.trim().is_empty()
                     || session.rollout_path.is_none()
-                    || (self.root_thread_id() != Some(thread_id)
+                    || (self.thread_ledger.current().root_thread_id() != Some(thread_id)
                         && session
                             .active_permission_profile
                             .as_ref()
@@ -2042,7 +2045,7 @@ impl App {
         let AppServerStartedThread { session, turns, .. } = started;
         let keep = ThreadEventStore::event_survives_session_refresh;
         snapshot.events.retain_mut(keep);
-        if let Some(channel) = self.threads.thread_event_channels.get(&thread_id) {
+        if let Some(channel) = self.thread_ledger.channels.get(&thread_id) {
             let mut store = channel.store.lock().await;
             store.replay_may_have_output |= snapshot.turns != turns;
             store.set_session(session.clone(), turns.clone());
@@ -2073,7 +2076,7 @@ impl App {
             }
         }
 
-        if self.backtrack_render_pending {
+        if self.thread_ledger.current_mut().backtrack_render_pending {
             tui.frame_requester().schedule_frame();
         }
         Ok(())
@@ -2089,7 +2092,7 @@ impl App {
             return None;
         }
         let active_thread_id = self.active_thread_id()?;
-        let root_thread_id = self.root_thread_id()?;
+        let root_thread_id = self.thread_ledger.current().root_thread_id()?;
         if self.pending_shutdown_exit_thread_id == Some(active_thread_id) {
             return None;
         }
@@ -2101,7 +2104,7 @@ impl App {
         mut snapshot: ThreadEventSnapshot,
         resume_restored_queue: bool,
     ) {
-        if let Some(root) = self.root_thread_id()
+        if let Some(root) = self.thread_ledger.current_mut().root_thread_id()
             && snapshot
                 .session
                 .as_ref()
@@ -2143,18 +2146,18 @@ impl App {
         }
         let suppress_replay_notices =
             replay_filter::snapshot_has_pending_interactive_request(&snapshot);
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .set_queue_autosend_suppressed(/*suppressed*/ true);
         let has_resumed_collaboration_mode = snapshot
             .session
             .as_ref()
             .is_some_and(|session| session.collaboration_mode.is_some());
-        let keep_composer = self.chat_widget.cloud_connection_pending();
+        let keep_composer = self.thread_ledger.current_mut().chat_widget.cloud_connection_pending();
         let live = snapshot.events.iter().filter_map(ThreadBufferedEvent::turn);
         let turns = snapshot.turns.iter().chain(live);
         let mut saved_questions = None;
         if keep_composer {
-            let editor = &mut self.chat_widget;
+            let editor = &mut self.thread_ledger.current_mut().chat_widget;
             let id = editor.cloud_input_turn();
             let owner = id.and_then(|id| turns.clone().rfind(|t| t.id == id));
             // The owner can be interrupted elsewhere, or fall outside the preload.
@@ -2170,23 +2173,23 @@ impl App {
         }
         if let Some(session) = snapshot.session {
             if session.reasoning_effort != Some(ReasoningEffortConfig::Ultra) {
-                self.thread_views
+                self.thread_ledger
                     .current_mut()
                     .chat_widget
                     .set_plan_mode_reasoning_effort(self.config.plan_mode_reasoning_effort.clone());
             }
-            if self.threads.side_threads.contains_key(&session.thread_id) {
-                self.chat_widget.handle_side_thread_session(session);
+            if self.thread_ledger.side_threads.contains_key(&session.thread_id) {
+                self.thread_ledger.current_mut().chat_widget.handle_side_thread_session(session);
             } else if suppress_replay_notices {
-                self.chat_widget.handle_thread_session_quiet(session);
+                self.thread_ledger.current_mut().chat_widget.handle_thread_session_quiet(session);
             } else {
-                self.chat_widget.handle_thread_session(session);
+                self.thread_ledger.current_mut().chat_widget.handle_thread_session(session);
             }
         }
         let retained_assistant_captions =
             self.prepare_realtime_transcript_replay(replayed_voice_texts);
         for turn_id in &snapshot.delegated_turns {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .remember_realtime_delegated_reasoning_turn(turn_id);
         }
         let confirmed_message_ids = super::thread_events::confirmed_user_message_ids(
@@ -2202,7 +2205,7 @@ impl App {
             .then(|| snapshot.input_state.take())
             .flatten();
         if keep_composer {
-            let editor = &mut self.chat_widget;
+            let editor = &mut self.thread_ledger.current_mut().chat_widget;
             editor.reconcile_cloud_input(&confirmed_message_ids);
             editor.restore_interrupted_cloud_queue(turns);
         } else {
@@ -2213,16 +2216,16 @@ impl App {
             let mode = ThreadInputStateRestoreMode {
                 preserve_in_flight_turn: true,
             };
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .restore_thread_input_state(snapshot.input_state, mode);
         }
-        self.chat_widget.seed_question_owner(
+        self.thread_ledger.current_mut().chat_widget.seed_question_owner(
             saved_questions
                 .as_ref()
                 .or_else(|| recovered_input.as_ref()?.questions.as_ref()),
         );
         if keep_composer || !snapshot.turns.is_empty() {
-            self.thread_views
+            self.thread_ledger
                 .current_mut()
                 .chat_widget
                 .replay_backend_thread_turns(
@@ -2232,7 +2235,7 @@ impl App {
                 );
         }
         for (event, changes) in snapshot.events.into_iter().zip(request_changes) {
-            reasoning_replay.before_event(&event, &mut self.chat_widget);
+            reasoning_replay.before_event(&event, &mut self.thread_ledger.current_mut().chat_widget);
             match (event, changes) {
                 (ThreadBufferedEvent::Request(request), Some(changes)) => {
                     self.handle_file_change_request(*request, changes)
@@ -2240,8 +2243,8 @@ impl App {
                 (event, _) => self.handle_thread_event_replay(event),
             }
         }
-        reasoning_replay.restore(&mut self.chat_widget);
-        self.chat_widget.restore_replayed_questions(saved_questions);
+        reasoning_replay.restore(&mut self.thread_ledger.current_mut().chat_widget);
+        self.thread_ledger.current_mut().chat_widget.restore_replayed_questions(saved_questions);
         if should_buffer_replay {
             self.app_event_tx
                 .send(AppEvent::EndInitialHistoryReplayBuffer);
@@ -2249,11 +2252,11 @@ impl App {
         let recovered = !keep_composer && recovered_input.is_some();
         if recovered {
             let mode = has_resumed_collaboration_mode
-                .then(|| self.chat_widget.effective_collaboration_mode());
-            self.chat_widget
+                .then(|| self.thread_ledger.current_mut().chat_widget.effective_collaboration_mode());
+            self.thread_ledger.current_mut().chat_widget
                 .restore_reconnected_input(recovered_input, &confirmed_message_ids);
             if let Some(mode) = mode {
-                self.chat_widget.set_effective_collaboration_mode(mode);
+                self.thread_ledger.current_mut().chat_widget.set_effective_collaboration_mode(mode);
             }
         }
         self.restore_realtime_replay_state_after_replay(
@@ -2262,13 +2265,13 @@ impl App {
         );
         self.restore_voice_owner_after_replay();
         self.restore_thread_rename();
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .set_queue_autosend_suppressed(/*suppressed*/ false);
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .set_initial_user_message_submit_suppressed(/*suppressed*/ false);
-        self.chat_widget.submit_initial_user_message_if_pending();
+        self.thread_ledger.current_mut().chat_widget.submit_initial_user_message_if_pending();
         if resume_restored_queue {
-            self.chat_widget.maybe_send_next_queued_input();
+            self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
         }
         self.refresh_status_line();
     }
@@ -2306,16 +2309,16 @@ impl App {
 
     #[allow(clippy::too_many_arguments)]
     pub(super) fn handle_skills_list_response(&mut self, response: SkillsListResponse) {
-        let errors = self.chat_widget.set_skills_from_response(response);
-        let errors = self.skill_load_warnings.newly_active_errors(&errors);
+        let errors = self.thread_ledger.current_mut().chat_widget.set_skills_from_response(response);
+        let errors = self.thread_ledger.current_mut().skill_load_warnings.newly_active_errors(&errors);
         let warnings = skill_load_warning_messages(&errors);
-        if self.skill_load_warnings.startup_complete {
+        if self.thread_ledger.current_mut().skill_load_warnings.startup_complete {
             for warning in warnings {
-                self.chat_widget.add_warning_message(warning);
+                self.thread_ledger.current_mut().chat_widget.add_warning_message(warning);
             }
         } else {
-            self.skill_load_warnings.startup_complete = true;
-            let widget_event_tx = self.chat_widget.event_sender();
+            self.thread_ledger.current_mut().skill_load_warnings.startup_complete = true;
+            let widget_event_tx = self.thread_ledger.current_mut().chat_widget.event_sender();
             widget_event_tx.send(AppEvent::InsertHistoryCell(Box::new(
                 // The per-file diagnostics already identify every affected skill.
                 history_cell::StartupWarningsCell::new(
@@ -2323,7 +2326,7 @@ impl App {
                 ),
             )));
         }
-        self.chat_widget.refresh_plugin_mentions();
+        self.thread_ledger.current_mut().chat_widget.refresh_plugin_mentions();
     }
 
     fn startup_request_may_open_protected_view(&self, request: &ServerRequest) -> bool {
@@ -2340,7 +2343,7 @@ impl App {
             } => false,
             request @ codex_app_server_protocol::McpServerElicitationRequest::Url { .. } => {
                 let thread_id = ThreadId::from_string(&params.thread_id)
-                    .unwrap_or_else(|_| self.chat_widget.thread_id().unwrap_or_default());
+                    .unwrap_or_else(|_| self.thread_ledger.current().chat_widget.thread_id().unwrap_or_default());
                 AppLinkViewParams::from_url_app_server_request(
                     thread_id,
                     &params.server_name,
@@ -2361,7 +2364,7 @@ impl App {
             && self
                 .active_thread_id()
                 .is_some_and(|id| id.to_string() == started.thread_id)
-            && self.chat_widget.last_turn_id() != Some(started.turn.id.as_str())
+            && self.thread_ledger.current_mut().chat_widget.last_turn_id() != Some(started.turn.id.as_str())
         {
             crate::terminal_size_telemetry::record(
                 &self.terminal_size_tags,
@@ -2385,7 +2388,7 @@ impl App {
                     .threads
                     .turn_tips
                     .observe(&notification, Instant::now());
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .handle_server_notification(*notification, /*replay_kind*/ None);
                 // History cells queued by completion must be applied before anchoring its tip.
                 if let Some(event) = tip_ready {
@@ -2400,24 +2403,24 @@ impl App {
                 {
                     let may_open_protected_view =
                         self.startup_request_may_open_protected_view(request.as_ref());
-                    self.chat_widget
+                    self.thread_ledger.current_mut().chat_widget
                         .handle_server_request(*request, /*replay_kind*/ None);
                     if may_open_protected_view
                         && self.startup_protected_input_boundary
-                        && !self.chat_widget.has_active_modal()
+                        && !self.thread_ledger.current_mut().chat_widget.has_active_modal()
                     {
                         self.startup_pending_protected_request = true;
                     }
                 }
             }
             ThreadBufferedEvent::HistoryEntryResponse(event) => {
-                self.chat_widget.handle_history_entry_response(event);
+                self.thread_ledger.current_mut().chat_widget.handle_history_entry_response(event);
             }
             ThreadBufferedEvent::InterruptFailure(failure) => {
-                failure.display(&mut self.chat_widget, /*replay*/ None)
+                failure.display(&mut self.thread_ledger.current_mut().chat_widget, /*replay*/ None)
             }
             ThreadBufferedEvent::FeedbackSubmission(event) => {
-                self.handle_feedback_thread_event(event);
+                self.thread_ledger.current_mut().handle_feedback_thread_event(event);
             }
         }
         if needs_refresh {
@@ -2429,28 +2432,28 @@ impl App {
         self.threads.turn_tips.dismiss();
         match event {
             ThreadBufferedEvent::Notification(notification) => self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .handle_server_notification(*notification, Some(ReplayKind::ThreadSnapshot)),
             ThreadBufferedEvent::Request(request) => {
                 let may_open_protected_view =
                     self.startup_request_may_open_protected_view(request.as_ref());
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .handle_server_request(*request, Some(ReplayKind::ThreadSnapshot));
                 if may_open_protected_view
                     && self.startup_protected_input_boundary
-                    && !self.chat_widget.has_active_modal()
+                    && !self.thread_ledger.current_mut().chat_widget.has_active_modal()
                 {
                     self.startup_pending_protected_request = true;
                 }
             }
             ThreadBufferedEvent::HistoryEntryResponse(event) => {
-                self.chat_widget.handle_history_entry_response(event)
+                self.thread_ledger.current_mut().chat_widget.handle_history_entry_response(event)
             }
             ThreadBufferedEvent::InterruptFailure(failure) => {
-                failure.display(&mut self.chat_widget, Some(ReplayKind::ThreadSnapshot))
+                failure.display(&mut self.thread_ledger.current_mut().chat_widget, Some(ReplayKind::ThreadSnapshot))
             }
             ThreadBufferedEvent::FeedbackSubmission(event) => {
-                self.handle_feedback_thread_event(event);
+                self.thread_ledger.current_mut().handle_feedback_thread_event(event);
             }
         }
     }
@@ -2475,13 +2478,13 @@ impl App {
                 self.closed_agent_return_target(notification.as_ref())
         {
             self.mark_agent_picker_thread_closed(closed_thread_id);
-            if self.threads.side_threads.contains_key(&closed_thread_id) {
+            if self.thread_ledger.side_threads.contains_key(&closed_thread_id) {
                 self.discard_closed_side_thread(closed_thread_id).await;
             }
             self.select_agent_thread(tui, app_server, root_thread_id)
                 .await?;
             if self.active_thread_id() == Some(root_thread_id) {
-                self.chat_widget.add_info_message(
+                self.thread_ledger.current_mut().chat_widget.add_info_message(
                     format!(
                         "Agent thread {closed_thread_id} closed. Switched back to main thread."
                     ),
@@ -2489,7 +2492,7 @@ impl App {
                 );
             } else {
                 self.clear_active_thread().await;
-                self.chat_widget.add_error_message(format!(
+                self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                     "Agent thread {closed_thread_id} closed. Failed to switch back to main thread {root_thread_id}.",
                 ));
             }
@@ -2504,11 +2507,11 @@ impl App {
         // Attached side chats generate a title from their first direct submission.
         let attached_side_chat = self
             .active_thread_id()
-            .and_then(|id| self.threads.side_threads.get(&id))
+            .and_then(|id| self.thread_ledger.side_threads.get(&id))
             .is_some_and(|side| {
                 side.storage == crate::app_server_session::SideChatStorage::Attached
             });
-        let automatic_title_user_message = if self.chat_widget.thread_name().is_none()
+        let automatic_title_user_message = if self.thread_ledger.current_mut().chat_widget.thread_name().is_none()
             && !attached_side_chat
             && !(self.side_retention_enabled(tui) && self.active_side_parent_thread_id().is_some())
             && let ThreadBufferedEvent::Notification(notification) = &event
@@ -2519,7 +2522,7 @@ impl App {
         } else {
             None
         };
-        let had_active_modal = self.chat_widget.has_active_modal();
+        let had_active_modal = self.thread_ledger.current_mut().chat_widget.has_active_modal();
         self.handle_thread_event_now_recovering_file_changes(event)
             .await;
         if let Some(user_message) = automatic_title_user_message
@@ -2534,16 +2537,16 @@ impl App {
             );
         }
         if !had_active_modal
-            && self.chat_widget.has_active_modal()
+            && self.thread_ledger.current_mut().chat_widget.has_active_modal()
             && self.startup_protected_input_boundary
         {
-            self.chat_widget.pre_draw_tick();
+            self.thread_ledger.current_mut().chat_widget.pre_draw_tick();
             let screen_size = tui.prepare_draw_size()?;
             self.handle_draw_pre_render(tui, screen_size)?;
             self.render_chat_widget_frame(tui, screen_size)?;
             self.discard_startup_modal_input(tui)?;
         }
-        if self.backtrack_render_pending {
+        if self.thread_ledger.current_mut().backtrack_render_pending {
             tui.frame_requester().schedule_frame();
         }
         Ok(())

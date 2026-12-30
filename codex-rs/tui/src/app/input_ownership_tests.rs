@@ -12,11 +12,11 @@ async fn selection_copy_cancels_a_pending_find_editor_chord() -> Result<()> {
         "editor": {"move_line_start": ["ctrl-p h", "ctrl-x h"], "move_up": []}
     }))?)
     .expect("valid editor keymap");
-    app.transcript_cells = vec![Arc::new(history_cell::PlainHistoryCell::new(vec![
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(history_cell::PlainHistoryCell::new(vec![
         "needle text".into(),
     ]))];
-    app.transcript_view.begin_search();
-    app.transcript_view.paste_search("needle");
+    app.thread_ledger.current_mut().transcript_view.begin_search();
+    app.thread_ledger.current_mut().transcript_view.paste_search("needle");
     for key in [
         KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL),
         KeyCode::Enter.into(),
@@ -34,7 +34,7 @@ async fn selection_copy_cancels_a_pending_find_editor_chord() -> Result<()> {
         None
     );
     assert!(app.key_chord_matcher.is_pending());
-    let thread_view = app.thread_views.current_mut();
+    let thread_view = app.thread_ledger.current_mut();
     thread_view.transcript_view.handle_key(
         KeyEvent::new(KeyCode::Char(' '), KeyModifiers::CONTROL),
         &thread_view.transcript_cells,
@@ -48,7 +48,7 @@ async fn selection_copy_cancels_a_pending_find_editor_chord() -> Result<()> {
     assert_eq!(app.route_key_chord_event(&mut tui, copy), Some(copy));
     assert!(!app.key_chord_matcher.is_pending());
     assert_eq!(
-        app.selected_transcript_text().as_deref(),
+        app.thread_ledger.current_mut().selected_transcript_text().as_deref(),
         Some("needle text")
     );
     tui.set_owned_screen(/*owned*/ false)?;
@@ -63,7 +63,7 @@ async fn keypress_inspector_distinguishes_ctrl_alt_c_from_ctrl_c() -> Result<()>
         (KeyModifiers::ALT, "ctrl-alt-c", 'c'),
         (KeyModifiers::SHIFT, "ctrl-shift-c", 'C'),
     ] {
-        app.thread_views
+        app.thread_ledger
             .current_mut()
             .chat_widget
             .open_keymap_debug(&app.keymap);
@@ -71,16 +71,16 @@ async fn keypress_inspector_distinguishes_ctrl_alt_c_from_ctrl_c() -> Result<()>
         let inspect = app
             .route_key_chord_event(&mut tui, inspect)
             .expect("physical inspector key");
-        app.chat_widget.handle_key_event(inspect);
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(inspect);
         let screen =
-            crate::chatwidget::tests::render_bottom_popup(&app.chat_widget, /*width*/ 80);
+            crate::chatwidget::tests::render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80);
         assert!(
             screen.contains(&format!("Config key: {expected}")),
             "{screen}"
         );
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(KeyEvent::new(KeyCode::Char(cancel), KeyModifiers::CONTROL));
-        assert!(!app.chat_widget.has_active_view());
+        assert!(!app.thread_ledger.current_mut().chat_widget.has_active_view());
     }
     Ok(())
 }

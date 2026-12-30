@@ -54,7 +54,7 @@ pub(super) async fn configure_reserve_catalog(app: &mut App) {
     app.replace_chat_widget(ChatWidget::new_with_app_event(init));
     let session = app.root_session().await.unwrap();
     app.configure_test_session(session);
-    app.chat_widget.set_model("gpt-5.5");
+    app.thread_ledger.current_mut().chat_widget.set_model("gpt-5.5");
 }
 
 #[tokio::test]
@@ -63,13 +63,13 @@ async fn luna_reserve_recovery_survives_task_reconstruction() -> Result<()> {
     let (mut server, requests, proxy) =
         backend_banner_fallback_tests::start_fallback_thread(&mut app).await?;
     configure_reserve_catalog(&mut app).await;
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .set_reasoning_effort(Some(ReasoningEffortConfig::High));
-    app.chat_widget.update_backend_banner(&reserve_response());
+    app.thread_ledger.current_mut().chat_widget.update_backend_banner(&reserve_response());
     app.apply_backend_banner_fallback(&mut server).await;
     let mut resumed = app.root_session().await.unwrap();
     resumed.model = "gpt-reserve".into();
-    resumed.collaboration_mode = Some(Box::new(app.chat_widget.effective_collaboration_mode()));
+    resumed.collaboration_mode = Some(Box::new(app.thread_ledger.current_mut().chat_widget.effective_collaboration_mode()));
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let mut init = app.chatwidget_init_for_forked_or_resumed_thread(
         &mut tui,
@@ -81,15 +81,15 @@ async fn luna_reserve_recovery_survives_task_reconstruction() -> Result<()> {
     // No in-memory transition state is inherited: resume must recover the persisted target.
     app.replace_chat_widget(ChatWidget::new_with_app_event(init));
     app.configure_test_session(resumed);
-    assert_eq!(app.chat_widget.current_model(), "gpt-reserve");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), "gpt-reserve");
     let mut recovered = reserve_response();
     recovered.ordinary_usage_allowed = Some(true);
     recovered.rate_limit_upsell = None;
-    app.chat_widget.update_backend_banner(&recovered);
+    app.thread_ledger.current_mut().chat_widget.update_backend_banner(&recovered);
     app.apply_backend_banner_fallback(&mut server).await;
-    assert_eq!(app.chat_widget.current_model(), "gpt-5.5");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), "gpt-5.5");
     assert_eq!(
-        app.chat_widget.current_reasoning_effort(),
+        app.thread_ledger.current_mut().chat_widget.current_reasoning_effort(),
         Some(ReasoningEffortConfig::High)
     );
     assert_eq!(
@@ -121,16 +121,16 @@ async fn luna_reserve_entry_dispatches_an_already_queued_turn_with_accepted_sett
         let (mut server, requests, proxy) =
             backend_banner_fallback_tests::start_fallback_thread(&mut app).await?;
         configure_reserve_catalog(&mut app).await;
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .set_feature_enabled(Feature::FastMode, /*enabled*/ true);
-        app.chat_widget.set_service_tier(Some("fast".into()));
+        app.thread_ledger.current_mut().chat_widget.set_service_tier(Some("fast".into()));
         if mode == ModeKind::Plan {
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .handle_key_event(KeyEvent::from(KeyCode::BackTab));
         }
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .restore_user_message_to_composer(UserMessage::from("continue"));
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(KeyEvent::from(KeyCode::Enter));
         let pending = std::iter::from_fn(|| events.try_recv().ok())
             .find(|event| matches!(event, AppEvent::CodexOp(AppCommand::UserTurn { .. })))
@@ -172,7 +172,7 @@ async fn luna_reserve_entry_dispatches_an_already_queued_turn_with_accepted_sett
                 settings.collaboration_mode
             )
         );
-        assert_eq!(app.chat_widget.effective_collaboration_mode().mode, mode);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.effective_collaboration_mode().mode, mode);
         server.shutdown().await?;
         proxy.await??;
     }
@@ -187,13 +187,13 @@ async fn luna_reserve_recovery_restores_task_and_pending_turn_after_fresh_backen
         let (mut server, requests, proxy) =
             backend_banner_fallback_tests::start_fallback_thread(&mut app).await?;
         configure_reserve_catalog(&mut app).await;
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .set_feature_enabled(Feature::FastMode, /*enabled*/ false);
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .set_feature_enabled(Feature::UltrafastMode, /*enabled*/ false);
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .set_reasoning_effort(Some(ReasoningEffortConfig::High));
-        let original_mode = app.chat_widget.effective_collaboration_mode();
+        let original_mode = app.thread_ledger.current_mut().chat_widget.effective_collaboration_mode();
         let config_path = app.config.codex_home.join("config.toml");
         let saved_config = std::fs::read(&config_path).ok();
         let mut tui = crate::tui::test_support::make_test_tui()?;
@@ -211,14 +211,14 @@ async fn luna_reserve_recovery_restores_task_and_pending_turn_after_fresh_backen
             },
         )
         .await?;
-        assert_eq!(app.chat_widget.current_model(), "gpt-reserve");
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), "gpt-reserve");
 
         // A prompt composed before the next accepted read must use the recovered model, once.
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(KeyEvent::from(KeyCode::Esc));
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .restore_user_message_to_composer(UserMessage::from("continue"));
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(KeyEvent::from(KeyCode::Enter));
         let mut pending = std::iter::from_fn(|| events.try_recv().ok())
             .find_map(|event| match event {
@@ -255,14 +255,14 @@ async fn luna_reserve_recovery_restores_task_and_pending_turn_after_fresh_backen
                 },
             )
             .await?;
-            assert_eq!(app.chat_widget.current_model(), expected);
+            assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), expected);
         }
         assert_eq!(
-            app.chat_widget.effective_collaboration_mode(),
+            app.thread_ledger.current_mut().chat_widget.effective_collaboration_mode(),
             original_mode
         );
-        assert!(!render_bottom_popup(&app.chat_widget, /*width*/ 100).contains("Luna Reserve"));
-        app.chat_widget
+        assert!(!render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 100).contains("Luna Reserve"));
+        app.thread_ledger.current_mut().chat_widget
             .apply_reserve_fallback_to_pending_turn(&mut pending);
         assert_matches!(pending, AppCommand::UserTurn { model, effort, collaboration_mode, .. }
         if model == "gpt-5.5" && effort == original_mode.reasoning_effort()
@@ -313,7 +313,7 @@ async fn luna_reserve_recovery_requires_permission_and_no_remaining_blocker() ->
     let (mut server, requests, proxy) =
         backend_banner_fallback_tests::start_fallback_thread(&mut app).await?;
     configure_reserve_catalog(&mut app).await;
-    app.chat_widget.update_backend_banner(&reserve_response());
+    app.thread_ledger.current_mut().chat_widget.update_backend_banner(&reserve_response());
     app.apply_backend_banner_fallback(&mut server).await;
     requests.lock().unwrap().clear();
     let mut recovered = reserve_response();
@@ -322,9 +322,9 @@ async fn luna_reserve_recovery_requires_permission_and_no_remaining_blocker() ->
     recovered.rate_limits.primary.as_mut().unwrap().resets_at = Some(0);
     for allowed in [None, Some(false)] {
         recovered.ordinary_usage_allowed = allowed;
-        app.chat_widget.update_backend_banner(&recovered);
+        app.thread_ledger.current_mut().chat_widget.update_backend_banner(&recovered);
         app.apply_backend_banner_fallback(&mut server).await;
-        assert_eq!(app.chat_widget.current_model(), "gpt-reserve");
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), "gpt-reserve");
     }
     recovered.ordinary_usage_allowed = Some(true);
     for blocker in [
@@ -337,16 +337,16 @@ async fn luna_reserve_recovery_requires_permission_and_no_remaining_blocker() ->
         for (key, value) in blocker.as_object().unwrap() {
             raw[key] = value.clone();
         }
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .update_backend_banner(&serde_json::from_value(raw)?);
         app.apply_backend_banner_fallback(&mut server).await;
-        assert_eq!(app.chat_widget.current_model(), "gpt-reserve");
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), "gpt-reserve");
     }
     // Reset redemption clears presentation before the authoritative follow-up read.
-    app.chat_widget.clear_backend_banner();
-    app.chat_widget.update_backend_banner(&recovered);
+    app.thread_ledger.current_mut().chat_widget.clear_backend_banner();
+    app.thread_ledger.current_mut().chat_widget.update_backend_banner(&recovered);
     app.apply_backend_banner_fallback(&mut server).await;
-    assert_eq!(app.chat_widget.current_model(), "gpt-5.5");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), "gpt-5.5");
     assert_eq!(requests.lock().unwrap().len(), 1);
     server.shutdown().await?;
     proxy.await??;
@@ -360,7 +360,7 @@ async fn luna_reserve_recovery_does_not_override_manual_choice_or_account_change
         let (mut server, requests, proxy) =
             backend_banner_fallback_tests::start_fallback_thread(&mut app).await?;
         configure_reserve_catalog(&mut app).await;
-        app.chat_widget.update_backend_banner(&reserve_response());
+        app.thread_ledger.current_mut().chat_widget.update_backend_banner(&reserve_response());
         app.apply_backend_banner_fallback(&mut server).await;
         requests.lock().unwrap().clear();
         let mut recovered = reserve_response();
@@ -370,15 +370,15 @@ async fn luna_reserve_recovery_does_not_override_manual_choice_or_account_change
             recovered.account_id = Some("workspace-b".into());
             "gpt-reserve"
         } else {
-            app.chat_widget.set_model("gpt-5.6-terra");
+            app.thread_ledger.current_mut().chat_widget.set_model("gpt-5.6-terra");
             "gpt-5.6-terra"
         };
-        app.chat_widget.update_backend_banner(&recovered);
+        app.thread_ledger.current_mut().chat_widget.update_backend_banner(&recovered);
         app.apply_backend_banner_fallback(&mut server).await;
         recovered.account_id = Some("workspace-a".into());
-        app.chat_widget.update_backend_banner(&recovered);
+        app.thread_ledger.current_mut().chat_widget.update_backend_banner(&recovered);
         app.apply_backend_banner_fallback(&mut server).await;
-        assert_eq!(app.chat_widget.current_model(), expected);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), expected);
         assert!(requests.lock().unwrap().is_empty());
         server.shutdown().await?;
         proxy.await??;

@@ -30,18 +30,18 @@ async fn archived_thread_notice_blocks_input_and_unarchives_with_draft() -> Resu
         .await?;
         app.enqueue_primary_thread_session(started.session, started.turns)
             .await?;
-        app.chat_widget.insert_str("Background draft");
-        let background_input = app.chat_widget.capture_thread_input_state().unwrap();
+        app.thread_ledger.current_mut().chat_widget.insert_str("Background draft");
+        let background_input = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state().unwrap();
         let channel = ThreadEventChannel::new_with_session(
             THREAD_EVENT_CHANNEL_CAPACITY,
             test_thread_session(background_id, app.config.cwd.to_path_buf()),
             Vec::new(),
         );
         channel.store.lock().await.input_state = Some(background_input.clone());
-        app.threads
-            .thread_event_channels
+        app.thread_ledger
+            .channels
             .insert(background_id, channel);
-        app.chat_widget.apply_external_edit("Retained draft".into());
+        app.thread_ledger.current_mut().chat_widget.apply_external_edit("Retained draft".into());
         while events.try_recv().is_ok() {}
         app_server.thread_archive(thread_id).await?;
         loop {
@@ -56,7 +56,7 @@ async fn archived_thread_notice_blocks_input_and_unarchives_with_draft() -> Resu
                 break;
             }
         }
-        assert!(app.chat_widget.is_archived_view());
+        assert!(app.thread_ledger.current_mut().chat_widget.is_archived_view());
         let mut tui = crate::tui::test_support::make_test_tui()?;
         for key in [
             KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE),
@@ -64,15 +64,15 @@ async fn archived_thread_notice_blocks_input_and_unarchives_with_draft() -> Resu
         ] {
             app.handle_key_event(&mut tui, &mut app_server, key).await;
         }
-        app.chat_widget.handle_paste("unexpected paste".into());
+        app.thread_ledger.current_mut().chat_widget.handle_paste("unexpected paste".into());
         assert_eq!(
-            app.chat_widget.composer_text_with_pending(),
+            app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
             "Retained draft"
         );
         for width in [40, 100] {
             assert_snapshot!(
                 format!("archived_thread_notice_{width}"),
-                render_bottom_popup(&app.chat_widget, width)
+                render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, width)
             );
         }
         crate::legacy_core::config::set_project_trust_level(
@@ -95,8 +95,8 @@ async fn archived_thread_notice_blocks_input_and_unarchives_with_draft() -> Resu
                 KeyEvent::new(KeyCode::Char('u'), KeyModifiers::NONE),
             ))
             .await;
-            assert!(app.threads.thread_event_channels[&thread_id].archived);
-            assert!(app.chat_widget.is_archived_view());
+            assert!(app.thread_ledger.channels[&thread_id].archived);
+            assert!(app.thread_ledger.current_mut().chat_widget.is_archived_view());
             drop(lock);
         }
         if recovery != "unarchive" {
@@ -137,9 +137,9 @@ async fn archived_thread_notice_blocks_input_and_unarchives_with_draft() -> Resu
             ))
             .await;
         }
-        assert!(!app.chat_widget.is_read_only_view());
+        assert!(!app.thread_ledger.current_mut().chat_widget.is_read_only_view());
         assert_eq!(
-            app.chat_widget.composer_text_with_pending(),
+            app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
             "Retained draft"
         );
         Box::pin(app.handle_event(
@@ -149,7 +149,7 @@ async fn archived_thread_notice_blocks_input_and_unarchives_with_draft() -> Resu
         ))
         .await?;
         assert_eq!(
-            app.chat_widget.capture_thread_input_state(),
+            app.thread_ledger.current_mut().chat_widget.capture_thread_input_state(),
             Some(background_input)
         );
     }
@@ -165,7 +165,7 @@ async fn archived_thread_notice_retains_draft_when_recovery_fails() -> Result<()
         Vec::new(),
     )
     .await?;
-    app.chat_widget.insert_str("Retained draft");
+    app.thread_ledger.current_mut().chat_widget.insert_str("Retained draft");
     app.enqueue_thread_notification(
         thread_id,
         ServerNotification::ThreadArchived(ThreadArchivedNotification {
@@ -181,9 +181,9 @@ async fn archived_thread_notice_retains_draft_when_recovery_fails() -> Result<()
         KeyEvent::new(KeyCode::Char('u'), KeyModifiers::NONE),
     )
     .await;
-    assert!(app.chat_widget.is_archived_view());
+    assert!(app.thread_ledger.current_mut().chat_widget.is_archived_view());
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "Retained draft"
     );
     app.enqueue_thread_notification(
@@ -201,10 +201,10 @@ async fn archived_thread_notice_retains_draft_when_recovery_fails() -> Result<()
         AppEvent::ResumeUnarchivedThread(thread_id),
     )
     .await?;
-    assert!(app.chat_widget.is_read_only_view());
-    assert!(!app.chat_widget.is_archived_view());
+    assert!(app.thread_ledger.current_mut().chat_widget.is_read_only_view());
+    assert!(!app.thread_ledger.current_mut().chat_widget.is_archived_view());
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "Retained draft"
     );
     Ok(())
@@ -234,7 +234,7 @@ async fn unarchived_child_writer_conflict_preserves_retry_notice_and_draft() -> 
     app.upsert_agent_picker_thread(
         child, /*agent_nickname*/ None, /*agent_role*/ None, /*is_closed*/ false,
     );
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("Retained child draft".into());
     app_server.thread_archive(child).await?;
     app.enqueue_thread_notification(
@@ -244,7 +244,7 @@ async fn unarchived_child_writer_conflict_preserves_retry_notice_and_draft() -> 
         }),
     )
     .await?;
-    assert!(app.chat_widget.is_archived_view());
+    assert!(app.thread_ledger.current_mut().chat_widget.is_archived_view());
     app_server.thread_unarchive(child).await?;
     app.enqueue_thread_notification(
         child,
@@ -270,10 +270,10 @@ async fn unarchived_child_writer_conflict_preserves_retry_notice_and_draft() -> 
     assert_eq!(
         (
             app.current_displayed_thread_id(),
-            app.threads.thread_event_channels[&child].archived,
-            app.threads.thread_event_channels[&child].attachment(),
-            app.chat_widget.is_external_writer_view(),
-            app.chat_widget.composer_text_with_pending(),
+            app.thread_ledger.channels[&child].archived,
+            app.thread_ledger.channels[&child].attachment(),
+            app.thread_ledger.current_mut().chat_widget.is_external_writer_view(),
+            app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         ),
         (
             Some(child),
@@ -283,7 +283,7 @@ async fn unarchived_child_writer_conflict_preserves_retry_notice_and_draft() -> 
             "Retained child draft".to_string(),
         ),
     );
-    insta::assert_snapshot!(render_bottom_popup(&app.chat_widget, /*width*/ 100), @"
+    insta::assert_snapshot!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 100), @"
       🔒   This conversation is open in another app                                          r to retry
           Close it there and press R to continue here.
 

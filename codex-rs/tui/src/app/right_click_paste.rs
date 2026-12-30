@@ -86,9 +86,9 @@ impl App {
         let allowed = shortcut.is_some()
             || match source {
                 PasteSource::Clipboard => {
-                    !self.transcript_view.has_selection_range()
+                    !self.thread_ledger.current().transcript_view.has_selection_range()
                         && !self
-                            .chat_widget
+                            .thread_ledger.current().chat_widget
                             .rendered_selection
                             .borrow()
                             .view
@@ -102,14 +102,14 @@ impl App {
             };
         if (shortcut.is_none() && !tui.is_owned_screen())
             || self.overlay_owns_input()
-            || self.transcript_view.is_search_editing()
+            || self.thread_ledger.current().transcript_view.is_search_editing()
             || !allowed
         {
             return None;
         }
         Some((
             self.current_displayed_thread_id(),
-            self.chat_widget.clipboard_paste_target(shortcut)?,
+            self.thread_ledger.current().chat_widget.clipboard_paste_target(shortcut)?,
         ))
     }
 
@@ -133,7 +133,7 @@ impl App {
             && (self
                 .right_click_paste_target(tui, source, /*shortcut*/ None)
                 .is_none()
-                || !self.chat_widget.prepare_composer_mouse(mouse))
+                || !self.thread_ledger.current_mut().chat_widget.prepare_composer_mouse(mouse))
         {
             return;
         }
@@ -165,11 +165,11 @@ impl App {
             }
             Ok(None) => {
                 if let Some(error) = image_error {
-                    self.chat_widget.add_error_message(error);
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(error);
                 }
             }
             Err(error) => self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .add_error_message(image_error.unwrap_or(error)),
         }
     }
@@ -194,7 +194,7 @@ impl App {
             return false;
         }
         if key.kind == KeyEventKind::Press {
-            self.chat_widget.show_paste_pending();
+            self.thread_ledger.current_mut().chat_widget.show_paste_pending();
         }
         true
     }
@@ -269,7 +269,7 @@ impl App {
             }
             result => {
                 if let Some(error) = image_error.or_else(|| result.err()) {
-                    self.chat_widget.add_error_message(error);
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(error);
                 }
                 event
             }

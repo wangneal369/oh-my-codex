@@ -41,7 +41,7 @@ pub(crate) fn view(
     for (_, input) in &form.inputs {
         let mut editor = input.editor();
         editor.set_keymap_bindings(&app.keymap);
-        if app.chat_widget.composer_is_vim_enabled() {
+        if app.thread_ledger.current().chat_widget.composer_is_vim_enabled() {
             editor.set_vim_enabled(/*enabled*/ true);
             editor.enter_vim_insert_mode();
         }

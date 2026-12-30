@@ -46,7 +46,7 @@ impl App {
         tui: &mut tui::Tui,
         update: impl FnOnce(&mut ThreadView, &mut HistoryOutput<'_>) -> T,
     ) -> T {
-        let view = self.thread_views.current_mut();
+        let view = self.thread_ledger.current_mut();
         let mut output = HistoryOutput {
             overlay: self.overlay.as_mut(),
             ..HistoryOutput::for_view(tui, view)
@@ -67,7 +67,8 @@ impl App {
             None => {}
         }
         if refresh_backtrack {
-            self.apply_backtrack_selection_internal(self.backtrack.nth_user_message);
+            let nth = self.thread_ledger.current().backtrack.nth_user_message;
+            self.apply_backtrack_selection_internal(nth);
         }
         if redraw {
             tui.frame_requester().schedule_frame();
@@ -83,7 +84,7 @@ impl App {
         self.finish_stream_reflow(tui, outcome.reflow)?;
         if outcome.finalizes {
             tui.mark_pending_history_finalized();
-            self.chat_widget.note_stream_consolidation_completed();
+            self.thread_ledger.current_mut().chat_widget.note_stream_consolidation_completed();
             self.insert_pending_usage_output_after_stream_shutdown(tui);
         }
         Ok(())
@@ -96,7 +97,7 @@ impl App {
     ) -> Result<()> {
         match reflow {
             Some(ConsolidationScrollbackReflow::Preserve) => {
-                self.transcript_reflow.clear_stream_flags();
+                self.thread_ledger.current_mut().transcript_reflow.clear_stream_flags();
                 tui.frame_requester().schedule_frame();
                 Ok(())
             }

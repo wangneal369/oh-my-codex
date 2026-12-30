@@ -60,8 +60,8 @@ async fn new_chat_without_a_chatgpt_account_rejects_stale_recovery() -> Result<(
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
     let mut server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
-    set_chatgpt_auth(&mut app.chat_widget);
-    let provider = app.chat_widget.quota_provider_id().to_owned();
+    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
+    let provider = app.thread_ledger.current_mut().chat_widget.quota_provider_id().to_owned();
     let (request_id, hard_stop_generation) = app
         .rate_limit_refresh_state
         .start(
@@ -81,8 +81,8 @@ async fn new_chat_without_a_chatgpt_account_rejects_stale_recovery() -> Result<(
     ))
     .await;
     app.drain_active_thread_events(&mut tui).await?;
-    assert_eq!(app.chat_widget.quota_provider_id(), provider);
-    assert!(!app.chat_widget.has_chatgpt_account());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.quota_provider_id(), provider);
+    assert!(!app.thread_ledger.current_mut().chat_widget.has_chatgpt_account());
 
     // The outgoing chat's limit error can also have queued a refresh just before /new.
     Box::pin(app.handle_event(
@@ -93,8 +93,8 @@ async fn new_chat_without_a_chatgpt_account_rejects_stale_recovery() -> Result<(
         },
     ))
     .await?;
-    app.chat_widget.apply_external_edit("continue".into());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("continue".into());
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(crossterm::event::KeyCode::Enter.into());
     assert!(
         std::iter::from_fn(|| events.try_recv().ok()).any(|event| matches!(event,
@@ -114,7 +114,7 @@ async fn new_chat_without_a_chatgpt_account_rejects_stale_recovery() -> Result<(
         },
     ))
     .await?;
-    let state = serde_json::to_value(app.chat_widget.statusline_state())?;
+    let state = serde_json::to_value(app.thread_ledger.current_mut().chat_widget.statusline_state())?;
     assert_eq!(state["account"]["rate_limits"], json!([]));
     server.shutdown().await?;
     Ok(())
@@ -144,7 +144,7 @@ async fn luna_reserve_periodic_refresh_adapts_without_an_experiment_banner() -> 
     app.config.codex_home = home.path().to_path_buf().abs();
     app.config.chatgpt_base_url = backend.uri();
     app.config.sqlite = codex_state::SqliteConfig::new_for_testing(home.path().abs());
-    set_chatgpt_auth(&mut app.chat_widget);
+    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
     let mut session = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     for (used, seconds) in [(10, 60), (75, 30), (90, 15), (99, 5), (20, 60)] {
@@ -172,9 +172,12 @@ async fn luna_reserve_periodic_refresh_adapts_without_an_experiment_banner() -> 
         let before = std::time::Instant::now();
         app.handle_event(&mut tui, &mut session, loaded).await?;
         let after = std::time::Instant::now();
+        let source = app.rate_limit_source().unwrap();
         let interval = app
+            .thread_ledger
+            .current()
             .chat_widget
-            .rate_limit_refresh_interval(&app.rate_limit_source().unwrap());
+            .rate_limit_refresh_interval(&source);
         assert_eq!(interval, Duration::from_secs(seconds));
         let deadline = app
             .rate_limit_refresh_state
@@ -218,13 +221,13 @@ async fn backend_banner_limit_error_refreshes_again_after_intervening_rolling_ha
     app.config.codex_home = home.path().to_path_buf().abs();
     app.config.chatgpt_base_url = server.uri();
     app.config.sqlite = codex_state::SqliteConfig::new_for_testing(home.path().abs());
-    set_chatgpt_auth(&mut app.chat_widget);
-    app.chat_widget.set_model("test-model-a");
+    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
+    app.thread_ledger.current_mut().chat_widget.set_model("test-model-a");
     let mut healthy = response_with_banner();
     healthy.rate_limit_upsell = None;
-    app.chat_widget.update_backend_banner(&healthy);
+    app.thread_ledger.current_mut().chat_widget.update_backend_banner(&healthy);
     assert!(
-        !render_bottom_popup(&app.chat_widget, /*width*/ 90)
+        !render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90)
             .contains("Selected model usage exhausted")
     );
     Mock::given(method("GET"))
@@ -261,7 +264,7 @@ async fn backend_banner_limit_error_refreshes_again_after_intervening_rolling_ha
     let mut session = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     while events.try_recv().is_ok() {}
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::Error(ErrorNotification {
             error: AppServerTurnError {
                 misalignment: None,
@@ -324,13 +327,13 @@ async fn backend_banner_limit_error_refreshes_again_after_intervening_rolling_ha
     );
     app.handle_event(&mut tui, &mut session, loaded).await?;
     assert!(
-        !render_bottom_popup(&app.chat_widget, /*width*/ 90)
+        !render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90)
             .contains("Selected model usage exhausted")
     );
     // No second inference Error or explicit refresh: the obsolete read starts its own replacement.
     let loaded = next_rate_limits_loaded(&mut events).await?;
     app.handle_event(&mut tui, &mut session, loaded).await?;
-    let rendered = render_bottom_popup(&app.chat_widget, /*width*/ 90);
+    let rendered = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90);
     assert!(rendered.contains("Selected model usage exhausted"));
     assert!(rendered.contains("Notify owner"));
     // A background operation can report the same hard stop after the full response omitted
@@ -347,18 +350,18 @@ async fn backend_banner_limit_error_refreshes_again_after_intervening_rolling_ha
     )
     .await;
     assert!(
-        render_bottom_popup(&app.chat_widget, /*width*/ 90)
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90)
             .contains("Selected model usage exhausted")
     );
     let loaded = next_rate_limits_loaded(&mut events).await?;
     app.handle_event(&mut tui, &mut session, loaded).await?;
     assert!(
-        render_bottom_popup(&app.chat_widget, /*width*/ 90)
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90)
             .contains("Selected model usage exhausted")
     );
-    app.chat_widget.set_model("test-model-b");
+    app.thread_ledger.current_mut().chat_widget.set_model("test-model-b");
     assert!(
-        !render_bottom_popup(&app.chat_widget, /*width*/ 90)
+        !render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90)
             .contains("Selected model usage exhausted")
     );
     session.shutdown().await?;
@@ -386,8 +389,8 @@ async fn backend_banner_rolling_only_recovery_holds_new_input() -> Result<()> {
     let mut session = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     app.configure_test_thread(ThreadId::new());
-    set_chatgpt_auth(&mut app.chat_widget);
-    app.chat_widget.set_model("test-model-a");
+    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
+    app.thread_ledger.current_mut().chat_widget.set_model("test-model-a");
     let mut rolling = response_with_banner().rate_limits;
     rolling.spend_control_reached = Some(true);
     app.handle_app_server_event(
@@ -401,11 +404,11 @@ async fn backend_banner_rolling_only_recovery_holds_new_input() -> Result<()> {
         )),
     )
     .await;
-    app.chat_widget.apply_external_edit("follow-up".into());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("follow-up".into());
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     assert_eq!(
-        app.chat_widget.queued_user_message_texts(),
+        app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(),
         vec!["follow-up"]
     );
     assert!(
@@ -436,11 +439,11 @@ async fn backend_banner_account_changes_invalidate_pending_recovery() -> Result<
     let (mut app, _events, _ops) = make_test_app_with_channels().await;
     let mut session = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
-    app.chat_widget.set_model("test-model-a");
+    app.thread_ledger.current_mut().chat_widget.set_model("test-model-a");
     let current = response_with_banner();
-    app.chat_widget.update_backend_banner(&current);
+    app.thread_ledger.current_mut().chat_widget.update_backend_banner(&current);
     assert!(
-        render_bottom_popup(&app.chat_widget, /*width*/ 90)
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90)
             .contains("Selected model usage exhausted")
     );
     let pending = app
@@ -476,7 +479,7 @@ async fn backend_banner_account_changes_invalidate_pending_recovery() -> Result<
     )
     .await?;
     assert!(
-        !render_bottom_popup(&app.chat_widget, /*width*/ 90)
+        !render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90)
             .contains("Selected model usage exhausted")
     );
     assert!(
@@ -494,15 +497,15 @@ async fn backend_banner_account_changes_invalidate_pending_recovery() -> Result<
 #[tokio::test]
 async fn backend_banner_reset_redemption_rejects_pre_reset_content() -> Result<()> {
     let (mut app, _events, mut ops) = make_test_app_with_channels().await;
-    set_chatgpt_auth(&mut app.chat_widget);
+    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
     let mut session = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     app.configure_test_thread(ThreadId::new());
-    app.chat_widget.set_model("test-model-a");
+    app.thread_ledger.current_mut().chat_widget.set_model("test-model-a");
     let banner = response_with_banner();
-    app.chat_widget.update_backend_banner(&banner);
+    app.thread_ledger.current_mut().chat_widget.update_backend_banner(&banner);
     assert!(
-        render_bottom_popup(&app.chat_widget, /*width*/ 90)
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90)
             .contains("Selected model usage exhausted")
     );
     let pending = app
@@ -512,15 +515,15 @@ async fn backend_banner_reset_redemption_rejects_pre_reset_content() -> Result<(
             &mut app.rate_limit_hard_stop_generation,
         )
         .unwrap();
-    app.chat_widget.hold_rate_limit_recovery();
-    app.chat_widget.apply_external_edit("after reset".into());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.hold_rate_limit_recovery();
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("after reset".into());
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     assert_eq!(
-        app.chat_widget.queued_user_message_texts(),
+        app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(),
         vec!["after reset"]
     );
-    let request_id = app.chat_widget.show_rate_limit_reset_consuming_popup();
+    let request_id = app.thread_ledger.current_mut().chat_widget.show_rate_limit_reset_consuming_popup();
     app.handle_event(
         &mut tui,
         &mut session,
@@ -560,7 +563,7 @@ async fn backend_banner_reset_redemption_rejects_pre_reset_content() -> Result<(
         matches!(next_user_turn_op(&mut ops), Op::UserTurn { items, .. }
         if items == vec![UserInput::Text { text: "after reset".into(), text_elements: Vec::new() }])
     );
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
     app.handle_event(
         &mut tui,
@@ -575,7 +578,7 @@ async fn backend_banner_reset_redemption_rejects_pre_reset_content() -> Result<(
     )
     .await?;
     assert!(
-        !render_bottom_popup(&app.chat_widget, /*width*/ 90)
+        !render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90)
             .contains("Selected model usage exhausted")
     );
     assert!(

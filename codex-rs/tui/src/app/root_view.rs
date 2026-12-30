@@ -63,28 +63,39 @@ impl RootContext {
 
 impl App {
     pub(super) fn forget_parked_root(&mut self, key: ThreadKey) {
-        self.threads.retire_parked_subscription(key);
+        self.thread_ledger
+            .retire_parked_subscription(key, &mut self.threads.agents);
         self.invalidate_parked_view(key);
     }
 
     pub(super) fn invalidate_parked_view(&mut self, key: ThreadKey) {
-        if let Some(view) = self.thread_views.get_mut(key)
-            && view.parked.take().is_some()
-        {
-            if let Some(parked) = self.threads.parked_stores.get_mut(&key)
-                && view.receives_from(&parked.store)
+        let should_invalidate = {
+            let ledger = &mut self.thread_ledger;
+            if let Some(view) = ledger
+                .views
+                .get_mut(&super::thread_views::ViewAddress::Thread(key))
+                && view.parked.take().is_some()
             {
-                parked.invalidated = view.task_root;
+                if let Some(parked) = ledger.parked_stores.get_mut(&key)
+                    && view.receives_from(parked.store_id)
+                {
+                    parked.invalidated = view.task_root;
+                }
+                true
+            } else {
+                false
             }
-            self.thread_views.retire_passive_subscription(key);
+        };
+        if should_invalidate {
+            self.thread_ledger.retire_passive_subscription(key);
             self.invalidate_thread_view(key);
         }
     }
 
     pub(super) fn invalidate_parked_views(&mut self, owner: crate::backend_id::BackendId) {
-        let selected = self.thread_views.current_key();
+        let selected = self.thread_ledger.current_key();
         let keys: Vec<_> = self
-            .thread_views
+            .thread_ledger
             .iter_mut()
             .filter(|(key, view)| *key != selected && view.parked.is_some())
             .filter_map(|(key, _)| key.filter(|key| key.backend_id == owner))
@@ -96,9 +107,9 @@ impl App {
 
     pub(super) async fn capture_root_for_navigation(&mut self) {
         // An untouched thread can reopen from its saved session even if its editor is replaced.
-        if let Some(key) = self.thread_views.current_key()
+        if let Some(key) = self.thread_ledger.current_key()
             && let Some(blank) = self.threads.overview.blank_sessions.get_mut(&key.thread_id)
-            && let Some(channel) = self.threads.thread_event_channels.get(&key.thread_id)
+            && let Some(channel) = self.thread_ledger.channels.get(&key.thread_id)
             && channel
                 .backend_id
                 .is_none_or(|owner| owner == key.backend_id)
@@ -107,7 +118,7 @@ impl App {
             blank.session = session.clone();
         }
 
-        let Some(key) = self.task_root else {
+        let Some(key) = self.thread_ledger.current_mut().task_root else {
             return;
         };
         let id = key.thread_id;
@@ -116,7 +127,7 @@ impl App {
         }
         for (child, entry) in self.threads.agents.get(Some(key)).ordered_threads() {
             if entry.is_running
-                && !self.threads.thread_event_channels.contains_key(&child)
+                && !self.thread_ledger.channels.contains_key(&child)
                 && self.backend_registry.observe(key.backend_id, child)
             {
                 let requests = &mut self.threads.overview.dispatched_requests;
@@ -128,11 +139,12 @@ impl App {
         // such as approvals. Screens have their own place in navigation history.
         self.finish_main_screen();
         self.capture_agents_for_navigation(key);
-        let view = self.thread_views.get(key);
+        let fork_in_progress = self.thread_ledger.current().chat_widget.fork_in_progress;
+        let view = self.thread_ledger.get(key);
         let retainable = self.pending_thread_switch_resets == 0
             && !self.reconnect.offline
             && self.voice_owner_thread_id().is_none()
-            && !self.chat_widget.fork_in_progress
+            && !fork_in_progress
             && view
                 .is_some_and(|view| view.chat_widget.has_retainable_thread(id) && view.can_park());
         let root = retainable.then(|| RootContext {
@@ -140,7 +152,7 @@ impl App {
             parked_at: std::time::Instant::now(),
             feedback_audience: self.feedback_audience,
         });
-        if let Some(view) = self.thread_views.get_mut(key) {
+        if let Some(view) = self.thread_ledger.get_mut(key) {
             view.parked = root.map(|root| ParkedView::Root(Box::new(root)));
         }
     }
@@ -153,12 +165,12 @@ impl App {
         backend: &BackendSettings,
         picker: bool,
     ) -> std::result::Result<Option<LoadedRoot>, AppRunControl> {
-        let store = self
-            .threads
+        let parked = self
+            .thread_ledger
             .parked_stores
             .get(&key)
-            .map(|parked| Arc::clone(&parked.store));
-        let Some((view, store)) = self.thread_views.get(key).zip(store) else {
+            .map(|parked| (parked.store_id, Arc::clone(&parked.store)));
+        let Some((view, (store_id, store))) = self.thread_ledger.get(key).zip(parked) else {
             return Ok(None);
         };
         let Some(ParkedView::Root(root)) = &view.parked else {
@@ -166,7 +178,7 @@ impl App {
         };
         let overview = &self.threads.overview;
         let same_backend = self.selected_backend_id() == key.backend_id;
-        if self.thread_views.current_key() == Some(key)
+        if self.thread_ledger.current_key() == Some(key)
             || (same_backend && self.reconnect.offline)
             || self.voice_owner_thread_id().is_some()
             || self.windows_sandbox_blocks_thread_switch()
@@ -202,10 +214,10 @@ impl App {
         {
             return Ok(None);
         }
-        if !view.receives_from(&store)
+        if !view.receives_from(store_id)
             || !widget.has_retainable_thread(key.thread_id)
             || !view.matches_backend_config(&backend.config)
-            || (same_backend && !view.matches_account(&self.chat_widget))
+            || (same_backend && !view.matches_account(&self.thread_ledger.current().chat_widget))
             || backend.target != root.settings.target
             || backend.runtime.working_directory != root.settings.runtime.working_directory
         {
@@ -263,7 +275,7 @@ impl App {
                     resumed_thread: resumed.as_ref(),
                     defer_resume: (picker
                         && same_backend
-                        && self.chat_widget.is_agent_turn_running())
+                        && self.thread_ledger.current().chat_widget.is_agent_turn_running())
                     .then_some(id),
                     ..Default::default()
                 },
@@ -286,7 +298,7 @@ impl App {
         server: &AppServerSession,
         id: ThreadId,
     ) -> Option<Arc<()>> {
-        let guard = self.chat_widget.pause_input_for_resume_handoff();
+        let guard = self.thread_ledger.current_mut().chat_widget.pause_input_for_resume_handoff();
         self.drain_outgoing_thread_events(/*reattached*/ None).await;
         if server.thread_params_mode() == crate::app_server_session::ThreadParamsMode::Cloud {
             self.cancel_cloud_inventory_refresh(server).await;
@@ -297,7 +309,7 @@ impl App {
                 }
                 self.invalidate_parked_view(server.backend_id().thread(id));
                 drop(guard);
-                self.chat_widget.maybe_send_next_queued_input();
+                self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
                 tui.frame_requester().schedule_frame();
                 return None;
             }
@@ -319,7 +331,7 @@ impl App {
     ) -> Result<Option<AppRunControl>> {
         // The same-backend picker interrupts recovery before issuing its cold resume.
         if (from_picker && self.reconnect.cloud_resume.is_some())
-            || !self.threads.parked_stores.contains_key(&key)
+            || !self.thread_ledger.parked_stores.contains_key(&key)
         {
             return Ok(None);
         }
@@ -353,14 +365,14 @@ impl App {
         prepared: LoadedRoot,
     ) {
         let id = key.thread_id;
-        let same_backend = self.thread_views.selected_backend_id() == key.backend_id;
-        let enabled_at_startup = self.chat_widget.statusline_feature_enabled;
+        let same_backend = self.thread_ledger.selected_backend_id() == key.backend_id;
+        let enabled_at_startup = self.thread_ledger.current_mut().chat_widget.statusline_feature_enabled;
         let retain_previous = self.reset_thread_event_state_for(Some(key)).await;
-        self.threads.parked_stores.remove(&key);
+        self.thread_ledger.parked_stores.remove(&key);
         let channel = self.ensure_thread_channel(id);
         channel.backend_id = Some(key.backend_id);
         channel.store = prepared.store;
-        let Some(view) = self.thread_views.get_mut(key) else {
+        let Some(view) = self.thread_ledger.get_mut(key) else {
             unreachable!("the prepared root owns its retained widget");
         };
         let Some(ParkedView::Root(root)) = view.parked.take() else {
@@ -420,7 +432,7 @@ impl App {
             self.focus_workspace_composer(tui);
             self.repaint_agents_overview();
         }
-        if !self.chat_widget.cloud_connection_pending() {
+        if !self.thread_ledger.current_mut().chat_widget.cloud_connection_pending() {
             self.replay_agents_overview_requests(server, id).await;
             self.maybe_prompt_resume_paused_goal_after_resume(server, id)
                 .await;
@@ -440,7 +452,7 @@ impl App {
         let id = key.thread_id;
         // An older completion must not stop a newer turn.
         if matches!(notification, ServerNotification::TurnCompleted(_))
-            && let Some(parked) = self.threads.parked_stores.get(&key)
+            && let Some(parked) = self.thread_ledger.parked_stores.get(&key)
             && parked.store.lock().await.active_turn_id().is_some()
         {
             return;
@@ -449,7 +461,7 @@ impl App {
             for (key, navigation) in self
                 .threads
                 .agents
-                .parked_trees(key, &self.threads.parked_stores)
+                .parked_trees(key, &self.thread_ledger.parked_stores)
             {
                 let root = key.thread_id;
                 if let Some(pane) = self.threads.sidebars.get_mut(&Some(root)) {
@@ -510,14 +522,15 @@ impl App {
 
     /// An agent can be resumed as a root while its ancestor is parked.
     pub(super) fn shares_parked_child(&mut self, parent: ThreadKey, child: ThreadId) -> bool {
+        let root_id = self.thread_ledger.current().root_thread_id();
         let navigation = self.agents();
-        let owns = |id| self.root_thread_id() == Some(id) || navigation.get(&id).is_some();
+        let owns = |id| root_id == Some(id) || navigation.get(&id).is_some();
         parent.backend_id == self.selected_backend_id()
             && (owns(parent.thread_id) || owns(child))
             && self
                 .threads
                 .agents
-                .parked_trees(parent, &self.threads.parked_stores)
+                .parked_trees(parent, &self.thread_ledger.parked_stores)
                 .next()
                 .is_some()
     }
@@ -532,7 +545,7 @@ impl App {
         let mut trees = self
             .threads
             .agents
-            .parked_trees(parent, &self.threads.parked_stores)
+            .parked_trees(parent, &self.thread_ledger.parked_stores)
             .peekable();
         if trees.peek().is_none() || !self.backend_registry.observe(parent.backend_id, child) {
             return None;
@@ -540,8 +553,9 @@ impl App {
         for (key, navigation) in trees {
             let root = key.thread_id;
             let widget = self
-                .thread_views
-                .get_mut(key)
+                .thread_ledger
+                .views
+                .get_mut(&super::thread_views::ViewAddress::Thread(key))
                 .filter(|view| matches!(view.parked, Some(ParkedView::Root(_))))
                 .map(|view| &mut view.chat_widget);
             if widget
