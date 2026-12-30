@@ -34,12 +34,7 @@ async fn reasoning_summary_saves_explicit_auto_for_new_chats() -> Result<()> {
     std::fs::write(&path, "")?;
     app.loader_overrides.user_config_path = Some(path.clone().abs());
     app.loader_overrides.user_config_profile = Some("work".parse()?);
-    app.app_server_target = AppServerTarget::LocalDaemon {
-        allow_embedded_fallback: true,
-        endpoint: crate::RemoteAppServerEndpoint::UnixSocket {
-            socket_path: profile.path().join("daemon.sock").abs(),
-        },
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     app.config = app
         .rebuild_config_for_cwd(app.config.cwd.to_path_buf())
         .await?;
@@ -146,12 +141,7 @@ async fn config_toggle_save_uses_host_config_and_applies_live_while_offline() ->
     app.launch_cwd = local_cwd.to_path_buf();
     app.config.cwd = session_cwd.clone();
     app.loader_overrides = loader_overrides;
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url: "ws://127.0.0.1:8765".to_string(),
-            auth_token: None,
-        },
-    };
+    app.app_server_target = AppServerTarget::Cloud;
     app.reconnect.offline = true;
 
     let mut tui = crate::tui::test_support::make_test_tui()?;

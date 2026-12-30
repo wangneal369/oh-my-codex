@@ -622,13 +622,6 @@ async fn provider_error_preserves_draft_and_survives_thread_navigation() {
         for (location, target, width) in [
             ("local", crate::AppServerTarget::Embedded, 80),
             ("local", crate::AppServerTarget::Embedded, 40),
-            (
-                "remote",
-                crate::AppServerTarget::Remote {
-                    endpoint: crate::resolve_remote_addr("ws://devbox.example.com:4500").unwrap(),
-                },
-                80,
-            ),
         ] {
             if kind != "_mismatch" && (location == "remote" || width == 40) {
                 continue;

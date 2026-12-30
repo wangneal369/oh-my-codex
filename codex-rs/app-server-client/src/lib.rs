@@ -241,6 +241,31 @@ enum ClientCommand {
     },
 }
 
+#[cfg(feature = "test-support")]
+pub enum InProcessCommand {
+    Request {
+        request: Box<ClientRequest>,
+        response_tx: oneshot::Sender<IoResult<RequestResult>>,
+    },
+    Notify {
+        notification: ClientNotification,
+        response_tx: oneshot::Sender<IoResult<()>>,
+    },
+    ResolveServerRequest {
+        request_id: RequestId,
+        result: JsonRpcResult,
+        response_tx: oneshot::Sender<IoResult<()>>,
+    },
+    RejectServerRequest {
+        request_id: RequestId,
+        error: JSONRPCErrorError,
+        response_tx: oneshot::Sender<IoResult<()>>,
+    },
+    Shutdown {
+        response_tx: oneshot::Sender<IoResult<()>>,
+    },
+}
+
 /// Async facade over the in-process app-server runtime.
 ///
 /// This type owns a worker task that bridges between:
@@ -437,6 +462,92 @@ impl InProcessAppServerClient {
         InProcessAppServerRequestHandle {
             command_tx: self.command_tx.clone(),
         }
+    }
+
+    #[cfg(feature = "test-support")]
+    pub fn thread_permissions_reader(&self) -> ThreadPermissionsReader {
+        self.thread_permissions_reader.clone()
+    }
+
+    #[cfg(feature = "test-support")]
+    pub fn channel(
+        capacity: usize,
+    ) -> (
+        Self,
+        mpsc::Receiver<InProcessCommand>,
+        mpsc::UnboundedSender<InProcessServerEvent>,
+    ) {
+        Self::channel_with_permissions(capacity, ThreadPermissionsReader::default())
+    }
+
+    #[cfg(feature = "test-support")]
+    pub fn channel_with_permissions(
+        capacity: usize,
+        thread_permissions_reader: ThreadPermissionsReader,
+    ) -> (
+        Self,
+        mpsc::Receiver<InProcessCommand>,
+        mpsc::UnboundedSender<InProcessServerEvent>,
+    ) {
+        let (command_tx, mut command_rx) = mpsc::channel::<ClientCommand>(capacity);
+        let (out_command_tx, out_command_rx) = mpsc::channel::<InProcessCommand>(capacity);
+        let (in_event_tx, mut in_event_rx) = mpsc::unbounded_channel::<InProcessServerEvent>();
+        let (event_tx, event_rx) = event_queue::channel(capacity);
+        let worker_handle = tokio::spawn(async move {
+            let mut commands_open = true;
+            let mut events_open = true;
+            while commands_open || events_open {
+                tokio::select! {
+                    command = command_rx.recv(), if commands_open => {
+                        let forwarded = match command {
+                            Some(ClientCommand::Request { request, response_tx }) => {
+                                InProcessCommand::Request { request, response_tx }
+                            }
+                            Some(ClientCommand::Notify { notification, response_tx }) => {
+                                InProcessCommand::Notify { notification, response_tx }
+                            }
+                            Some(ClientCommand::ResolveServerRequest { request_id, result, response_tx }) => {
+                                InProcessCommand::ResolveServerRequest { request_id, result, response_tx }
+                            }
+                            Some(ClientCommand::RejectServerRequest { request_id, error, response_tx }) => {
+                                InProcessCommand::RejectServerRequest { request_id, error, response_tx }
+                            }
+                            Some(ClientCommand::Shutdown { response_tx }) => {
+                                let _ = out_command_tx.send(InProcessCommand::Shutdown { response_tx }).await;
+                                break;
+                            }
+                            None => {
+                                commands_open = false;
+                                continue;
+                            }
+                        };
+                        if out_command_tx.send(forwarded).await.is_err() {
+                            commands_open = false;
+                        }
+                    }
+                    event = in_event_rx.recv(), if events_open => {
+                        match event {
+                            Some(event) => {
+                                if event_tx.send(event).is_err() {
+                                    events_open = false;
+                                }
+                            }
+                            None => events_open = false,
+                        }
+                    }
+                }
+            }
+        });
+        (
+            Self {
+                command_tx,
+                thread_permissions_reader,
+                event_rx,
+                worker_handle,
+            },
+            out_command_rx,
+            in_event_tx,
+        )
     }
 
     /// Reads effective permissions for a thread loaded in this embedded server.

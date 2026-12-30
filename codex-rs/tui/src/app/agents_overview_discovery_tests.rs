@@ -19,22 +19,17 @@ use codex_app_server_client::CloudCommand;
 use codex_app_server_client::CloudOperation;
 use codex_app_server_protocol::ClientRequest;
 use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::JSONRPCMessage;
 use codex_app_server_protocol::ThreadHistoryMode;
 use codex_app_server_protocol::ThreadItemsListCursor;
 use codex_app_server_protocol::ThreadSortKey;
 use codex_app_server_protocol::ThreadStatus::Idle;
 use codex_app_server_protocol::ThreadUnarchivedNotification;
-use futures::SinkExt;
-use futures::StreamExt;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
-use tokio::net::TcpListener;
 use tokio::sync::mpsc;
-use tokio_tungstenite::tungstenite::Message;
 
 #[tokio::test]
 async fn rapid_search_edits_share_a_blocked_first_page() -> Result<()> {
@@ -2023,25 +2018,39 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
         .iter()
         .map(|row| ThreadId::from_string(&row.id).unwrap())
         .collect();
-    let listener = TcpListener::bind("127.0.0.1:0").await?;
-    let endpoint = crate::resolve_remote_addr(&format!("ws://{}", listener.local_addr()?))?;
+    let (client, mut commands, _events) =
+        codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
     let server_show_reopened_pin = Arc::clone(&show_reopened_pin);
     let server = tokio::spawn(async move {
-        let (stream, _) = listener.accept().await?;
-        let mut socket = tokio_tungstenite::accept_async(stream).await?;
         let mut cursors = Vec::new();
         let mut created_first_pages = 0;
         let mut fail_loaded_list = mixed_sources;
         let mut fail_refresh = true;
-        while let Some(Ok(Message::Text(text))) = socket.next().await {
-            let JSONRPCMessage::Request(request) = serde_json::from_str(&text)? else {
+        while let Some(command) = commands.recv().await {
+            let codex_app_server_client::InProcessCommand::Request {
+                request,
+                response_tx,
+            } = command
+            else {
+                if let codex_app_server_client::InProcessCommand::Shutdown { response_tx } = command
+                {
+                    let _ = response_tx.send(Ok(()));
+                    break;
+                }
                 continue;
             };
-            let params = request.params.unwrap_or_default();
-            let result = match request.method.as_str() {
-                "initialize" => json!({"userAgent": "overview-test/1.0"}),
+            let req_json = serde_json::to_value(&*request)?;
+            let method = req_json["method"].as_str().unwrap_or_default();
+            let params = req_json.get("params").cloned().unwrap_or_default();
+            let result = match method {
                 "thread/loaded/list" if std::mem::take(&mut fail_loaded_list) => {
-                    socket.send(Message::Text(json!({"id": request.id, "error": {"code": -32603, "message": "transient"}}).to_string().into())).await?;
+                    let _ = response_tx.send(Ok(Err(
+                        codex_app_server_protocol::JSONRPCErrorError {
+                            code: -32603,
+                            message: "transient".into(),
+                            data: None,
+                        },
+                    )));
                     continue;
                 }
                 "thread/loaded/list" => json!({"data": [], "nextCursor": null}),
@@ -2072,7 +2081,13 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
                     let mut data = if found { vec![&shelf] } else { vec![] };
                     if found && pinned && server_moved.load(Ordering::SeqCst) {
                         if std::mem::take(&mut fail_refresh) {
-                            socket.send(Message::Text(json!({"id": request.id, "error":{"code":-32603,"message":"transient"}}).to_string().into())).await?;
+                            let _ = response_tx.send(Ok(Err(
+                                codex_app_server_protocol::JSONRPCErrorError {
+                                    code: -32603,
+                                    message: "transient".into(),
+                                    data: None,
+                                },
+                            )));
                             continue;
                         }
                         data.push(&moving_pin);
@@ -2093,20 +2108,11 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
                         } else {
                             Vec::new()
                         };
-                        socket
-                            .send(Message::Text(
-                                json!({
-                                    "id": request.id,
-                                    "result": {
-                                        "data": data,
-                                        "nextCursor": (!reopened && interactive && cursor.is_none())
-                                            .then_some("pinned-page-2"),
-                                    }
-                                })
-                                .to_string()
-                                .into(),
-                            ))
-                            .await?;
+                        let _ = response_tx.send(Ok(Ok(json!({
+                            "data": data,
+                            "nextCursor": (!reopened && interactive && cursor.is_none())
+                                .then_some("pinned-page-2"),
+                        }))));
                         continue;
                     }
                     let limit = params["limit"].as_u64().unwrap() as usize;
@@ -2142,7 +2148,13 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
                             cursors.push(cursor);
                         }
                         if limit == 10 && !mixed_sources && interactive && cursors == [0, 10] {
-                            socket.send(Message::Text(json!({"id": request.id, "error": {"code": -32603, "message": "transient"}}).to_string().into())).await?;
+                            let _ = response_tx.send(Ok(Err(
+                                codex_app_server_protocol::JSONRPCErrorError {
+                                    code: -32603,
+                                    message: "transient".into(),
+                                    data: None,
+                                },
+                            )));
                             continue;
                         }
                         let end = (cursor + limit).min(source_rows.len());
@@ -2150,7 +2162,13 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
                     }
                 }
                 "thread/read" if params["threadId"] == shelf.id => {
-                    socket.send(Message::Text(json!({"id": request.id, "error":{"code":-32603,"message":"cannot open"}}).to_string().into())).await?;
+                    let _ = response_tx.send(Ok(Err(
+                        codex_app_server_protocol::JSONRPCErrorError {
+                            code: -32603,
+                            message: "cannot open".into(),
+                            data: None,
+                        },
+                    )));
                     continue;
                 }
                 "thread/read" => {
@@ -2170,18 +2188,18 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
                 }], "nextCursor":null}),
                 "thread/turns/list" => panic!("overview requested legacy transcript: {params}"),
                 "thread/archive" | "thread/delete" => {
-                    socket.send(Message::Text(json!({"id": request.id, "error":{"code":-32603,"message":"try again"}}).to_string().into())).await?;
+                    let _ = response_tx.send(Ok(Err(
+                        codex_app_server_protocol::JSONRPCErrorError {
+                            code: -32603,
+                            message: "try again".into(),
+                            data: None,
+                        },
+                    )));
                     continue;
                 }
-                method => panic!("unexpected request: {method}"),
+                other => panic!("unexpected request: {other}"),
             };
-            socket
-                .send(Message::Text(
-                    json!({"id": request.id, "result": result})
-                        .to_string()
-                        .into(),
-                ))
-                .await?;
+            let _ = response_tx.send(Ok(Ok(result)));
         }
         // One switch to Created, one search typed in several edits, then the archive query.
         assert_eq!(created_first_pages, 3);
@@ -2189,8 +2207,8 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
     });
     let mut session = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        crate::connect_remote_app_server(endpoint).await?,
-        ThreadParamsMode::Remote,
+        codex_app_server_client::AppServerClient::InProcess(client),
+        ThreadParamsMode::Embedded,
     );
     let owner = session.backend_id();
     app.bind_test_backend(owner);

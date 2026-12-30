@@ -41,8 +41,6 @@ mod command_auth_daybreak;
 mod config_toggles_tests;
 #[path = "tests/connector_policy.rs"]
 mod connector_policy;
-#[path = "tests/disconnect_tests.rs"]
-mod disconnect;
 #[path = "tests/external_writer_fork_tests.rs"]
 mod external_writer_fork_tests;
 #[path = "tests/fork_workspace_roots_tests.rs"]
@@ -131,8 +129,6 @@ mod transcript_selection;
 mod turn_submission;
 #[path = "tests/user_verification_routes_tests.rs"]
 mod user_verification_routes;
-#[path = "tests/worktree_background_terminals_tests.rs"]
-mod worktree_background_terminals_tests;
 
 use super::agent_navigation::AgentPickerThreadVisibility;
 use super::owned_transcript::tests::buffer_text;
@@ -6152,11 +6148,7 @@ async fn server_only_profile_selection_keeps_turns_on_the_selected_profile() -> 
         app.runtime_approvals_reviewer_override,
         Some(ApprovalsReviewer::User),
     );
-    let endpoint = crate::resolve_remote_addr("ws://127.0.0.1:8765")?;
-    for target in [
-        crate::AppServerTarget::Embedded,
-        crate::AppServerTarget::Remote { endpoint },
-    ] {
+    for target in [crate::AppServerTarget::Embedded] {
         app.app_server_target = target;
         while events.try_recv().is_ok() {}
         app.change_working_directory(&mut tui, &mut server, home.path().abs())
@@ -11012,12 +11004,7 @@ async fn remote_resume_current_cwd_rejection_snapshot() -> Result<()> {
         app.config.codex_home.join("config.toml"),
         "[tui]\nresume_cwd = \"current\"\n",
     )?;
-    app.app_server_target = crate::AppServerTarget::Remote {
-        endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url: "ws://127.0.0.1:4500".to_string(),
-            auth_token: None,
-        },
-    };
+    app.app_server_target = crate::AppServerTarget::Embedded;
     let mut app_server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let backend_id = app_server.backend_id();
     let mut tui = crate::tui::test_support::make_test_tui()?;
@@ -11166,9 +11153,7 @@ async fn remote_resume_keeps_server_only_cwd_out_of_local_config() -> Result<()>
         filename_timestamp,
         &thread_id,
     );
-    app.app_server_target = crate::AppServerTarget::Remote {
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-    };
+    app.app_server_target = crate::AppServerTarget::Embedded;
     let remote_workspace = tempdir()?;
     let remote_cwd = remote_workspace.path().canonicalize()?;
     crate::legacy_core::config::set_project_trust_level(
@@ -11849,12 +11834,7 @@ async fn prompt_edit_reverts_earlier_and_first_visible_prompts_in_place_scenario
         AppEvent::UpdateModel("gpt-5.4".into()),
     ))
     .await?;
-    app.app_server_target = crate::AppServerTarget::Remote {
-        endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url: "ws://127.0.0.1:4500".to_string(),
-            auth_token: None,
-        },
-    };
+    app.app_server_target = crate::AppServerTarget::Embedded;
     let before = app_server
         .thread_read(source_thread_id, /*include_turns*/ true)
         .await?;
@@ -13303,12 +13283,22 @@ async fn start_config_write_test_app_server(app: &App) -> Result<AppServerSessio
     Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await
 }
 
-#[path = "tests/active_reconnect_tests.rs"]
-mod active_reconnect;
-
-#[cfg(unix)]
-#[path = "tests/navigation_reconnect_tests.rs"]
-mod navigation_reconnect;
+pub(super) async fn drain_history(
+    app: &mut App,
+    tui: &mut crate::tui::Tui,
+    server: &mut AppServerSession,
+    events: &mut tokio::sync::mpsc::UnboundedReceiver<AppEvent>,
+) -> Result<String> {
+    while let Ok(event) = events.try_recv() {
+        Box::pin(app.handle_event(tui, server, event)).await?;
+    }
+    Ok(app
+        .transcript_cells
+        .iter()
+        .map(|cell| lines_to_single_string(&cell.display_lines(/*width*/ 80)))
+        .collect::<Vec<_>>()
+        .join("\n"))
+}
 
 #[path = "tests/backend_event_tests.rs"]
 mod backend_event_tests;

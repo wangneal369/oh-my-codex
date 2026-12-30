@@ -299,9 +299,7 @@ experimental_bearer_token = "fake-provider-token"
         .codex_home(home.path().into())
         .build()
         .await?;
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let init = app.chatwidget_init_for_forked_or_resumed_thread(
         &mut tui,

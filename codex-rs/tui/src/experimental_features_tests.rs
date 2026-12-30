@@ -1,90 +1,72 @@
 use super::*;
-use codex_app_server_client::RemoteAppServerClient;
-use codex_app_server_client::RemoteAppServerConnectArgs;
-use codex_app_server_client::RemoteAppServerEndpoint;
-use codex_app_server_protocol::JSONRPCMessage;
-use futures::SinkExt;
-use futures::StreamExt;
+use codex_app_server_client::InProcessAppServerClient;
+use codex_app_server_client::InProcessCommand;
 use pretty_assertions::assert_eq;
 use serde_json::json;
-use tokio_tungstenite::tungstenite::Message;
 
 #[tokio::test]
 async fn experimental_features_rpc_paginates_thread_config_and_bounds_bad_servers() {
     for scenario in ["pages", "cycle", "limit", "error", "timeout"] {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("ws://{}", listener.local_addr().unwrap());
         let thread_id = ThreadId::new();
+        let (client, mut commands, _events) = InProcessAppServerClient::channel(/*capacity*/ 8);
         let server = tokio::spawn(async move {
-            let (stream, _) = listener.accept().await.unwrap();
-            let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
             let mut page = 0;
-            while let Some(Ok(Message::Text(text))) = socket.next().await {
-                let JSONRPCMessage::Request(request) = serde_json::from_str(&text).unwrap() else {
+            while let Some(command) = commands.recv().await {
+                let InProcessCommand::Request {
+                    request,
+                    response_tx,
+                } = command
+                else {
+                    if let InProcessCommand::Shutdown { response_tx } = command {
+                        let _ = response_tx.send(Ok(()));
+                        break;
+                    }
                     continue;
                 };
-                let result = if request.method == "initialize" {
-                    json!({"userAgent": "experimental-test"})
-                } else {
-                    assert_eq!(request.method, "experimentalFeature/list");
-                    assert_eq!(
-                        request.params,
-                        Some(json!({
-                            "cursor": if page == 0 { None } else { Some(page.to_string()) },
-                            "limit": 100,
-                            "threadId": thread_id.to_string(),
-                            "names": null,
-                            "compact": null
-                        }))
-                    );
-                    page += 1;
-                    if scenario == "timeout" {
-                        // Leave the connection open without answering discovery.
-                        continue;
-                    }
-                    if scenario == "error" {
-                        socket.send(Message::Text(json!({"id": request.id, "error": {"code": -32601, "message": "method not found", "data": "private wire content"}}).to_string().into())).await.unwrap();
-                        continue;
-                    }
-                    json!({"data": [{
-                        "name": format!("feature-{page}"), "stage": "beta", "displayName": "Server experiment",
-                        "description": "Server description", "announcement": null,
-                        "enabled": true, "defaultEnabled": false
-                    }], "nextCursor": match scenario {
-                        "pages" if page == 2 => None,
-                        "cycle" => Some("1".to_string()),
-                        _ => Some(page.to_string()),
-                    }})
-                };
-                socket
-                    .send(Message::Text(
-                        json!({"id": request.id, "result": result})
-                            .to_string()
-                            .into(),
-                    ))
-                    .await
-                    .unwrap();
+                let req_json = serde_json::to_value(&*request).unwrap();
+                assert_eq!(req_json["method"].as_str(), Some("experimentalFeature/list"));
+                assert_eq!(
+                    req_json.get("params"),
+                    Some(&json!({
+                        "cursor": if page == 0 { None } else { Some(page.to_string()) },
+                        "limit": 100,
+                        "threadId": thread_id.to_string(),
+                        "names": null,
+                        "compact": null
+                    }))
+                );
+                page += 1;
+                if scenario == "timeout" {
+                    // Leave the connection open without answering discovery.
+                    std::mem::forget(response_tx);
+                    continue;
+                }
+                if scenario == "error" {
+                    let _ = response_tx.send(Ok(Err(
+                        codex_app_server_protocol::JSONRPCErrorError {
+                            code: -32601,
+                            message: "method not found".into(),
+                            data: Some(json!("private wire content")),
+                        },
+                    )));
+                    continue;
+                }
+                let result = json!({"data": [{
+                    "name": format!("feature-{page}"), "stage": "beta", "displayName": "Server experiment",
+                    "description": "Server description", "announcement": null,
+                    "enabled": true, "defaultEnabled": false
+                }], "nextCursor": match scenario {
+                    "pages" if page == 2 => None,
+                    "cycle" => Some("1".to_string()),
+                    _ => Some(page.to_string()),
+                }});
+                let _ = response_tx.send(Ok(Ok(result)));
             }
             page
         });
-        let client = RemoteAppServerClient::connect(RemoteAppServerConnectArgs {
-            required_human_approval: true,
-            endpoint: RemoteAppServerEndpoint::WebSocket {
-                websocket_url: url,
-                auth_token: None,
-            },
-            client_name: "experimental-test".to_string(),
-            client_version: "0.0.0".to_string(),
-            experimental_api: true,
-            mcp_server_openai_form_elicitation: false,
-            opt_out_notification_methods: Vec::new(),
-            channel_capacity: 8,
-        })
-        .await
-        .unwrap();
         let (tx, rx) = oneshot::channel();
         fetch(
-            AppServerRequestHandle::Remote(client.request_handle()),
+            AppServerRequestHandle::InProcess(client.request_handle()),
             Some(thread_id),
             "tui-experimental-features",
             tx,
@@ -129,7 +111,7 @@ async fn experimental_features_rpc_paginates_thread_config_and_bounds_bad_server
             for _ in 0..3 {
                 let (tx, rx) = oneshot::channel();
                 fetch(
-                    AppServerRequestHandle::Remote(client.request_handle()),
+                    AppServerRequestHandle::InProcess(client.request_handle()),
                     Some(thread_id),
                     "tui-experimental-features",
                     tx,
@@ -160,28 +142,40 @@ async fn experimental_feature_writes_use_server_defaults_and_refresh_configured_
         "write_timeout",
         "readback_error",
     ] {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("ws://{}", listener.local_addr().unwrap());
         let thread_id = ThreadId::new();
         let selected_file = std::env::temp_dir().join("selected.config.toml");
+        let (client, mut commands, _events) = InProcessAppServerClient::channel(/*capacity*/ 8);
         let server = tokio::spawn(async move {
-            let (stream, _) = listener.accept().await.unwrap();
-            let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
             let mut wrote = false;
-            while let Some(Ok(Message::Text(text))) = socket.next().await {
-                let JSONRPCMessage::Request(request) = serde_json::from_str(&text).unwrap() else {
+            while let Some(command) = commands.recv().await {
+                let InProcessCommand::Request {
+                    request,
+                    response_tx,
+                } = command
+                else {
+                    if let InProcessCommand::Shutdown { response_tx } = command {
+                        let _ = response_tx.send(Ok(()));
+                        break;
+                    }
                     continue;
                 };
-                let fail = (request.method == "config/batchWrite" && scenario == "write_error")
-                    || (request.method == "experimentalFeature/list"
+                let req_json = serde_json::to_value(&*request).unwrap();
+                let method = req_json["method"].as_str().unwrap_or_default();
+                let fail = (method == "config/batchWrite" && scenario == "write_error")
+                    || (method == "experimentalFeature/list"
                         && wrote
                         && scenario == "readback_error");
                 if fail {
-                    socket.send(Message::Text(json!({"id": request.id, "error": {"code": -32600, "message": "rejected", "data": "private diagnostic"}}).to_string().into())).await.unwrap();
+                    let _ = response_tx.send(Ok(Err(
+                        codex_app_server_protocol::JSONRPCErrorError {
+                            code: -32600,
+                            message: "rejected".into(),
+                            data: Some(json!("private diagnostic")),
+                        },
+                    )));
                     continue;
                 }
-                let result = match request.method.as_str() {
-                    "initialize" => json!({"userAgent": "experimental-test"}),
+                let result = match method {
                     "experimentalFeature/list" => {
                         json!({"data": [
                             {"name": "daemon_auto_start", "stage": "beta", "displayName": null, "description": null, "announcement": null, "enabled": !wrote || scenario == "overridden", "defaultEnabled": false},
@@ -192,8 +186,8 @@ async fn experimental_feature_writes_use_server_defaults_and_refresh_configured_
                     }
                     "config/batchWrite" => {
                         assert_eq!(
-                            request.params,
-                            Some(json!({
+                            req_json.get("params"),
+                            Some(&json!({
                                 "edits": [
                                     {"keyPath": "features.\"daemon_auto_start\"", "value": false, "mergeStrategy": "replace"},
                                     {"keyPath": "features.\"default_off\"", "value": null, "mergeStrategy": "replace"},
@@ -205,29 +199,17 @@ async fn experimental_feature_writes_use_server_defaults_and_refresh_configured_
                         wrote = true;
                         if scenario == "write_timeout" {
                             tokio::time::pause();
+                            std::mem::forget(response_tx);
                             continue;
                         }
                         json!({"status": "ok", "version": "v2", "filePath": selected_file, "overriddenMetadata": null})
                     }
                     other => panic!("unexpected RPC: {other}"),
                 };
-                socket
-                    .send(Message::Text(
-                        json!({"id": request.id, "result": result})
-                            .to_string()
-                            .into(),
-                    ))
-                    .await
-                    .unwrap();
+                let _ = response_tx.send(Ok(Ok(result)));
             }
         });
-        let client = crate::connect_remote_app_server(RemoteAppServerEndpoint::WebSocket {
-            websocket_url: url,
-            auth_token: None,
-        })
-        .await
-        .unwrap();
-        let handle = client.request_handle();
+        let handle = AppServerRequestHandle::InProcess(client.request_handle());
         let result = write(
             handle,
             thread_id,

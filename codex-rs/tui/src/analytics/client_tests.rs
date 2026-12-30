@@ -16,12 +16,12 @@ use wiremock::matchers::path;
 
 pub(in crate::analytics) struct TestServer {
     pub(in crate::analytics) status: watch::Sender<serde_json::Value>,
-    client: codex_app_server_client::RemoteAppServerClient,
+    client: codex_app_server_client::InProcessAppServerClient,
 }
 
 pub(in crate::analytics) async fn live(server: &MockServer, plan: &str) -> (TestServer, Live) {
     let (status, client) = test_server(server.uri(), plan).await;
-    let handle = AppServerRequestHandle::Remote(client.request_handle());
+    let handle = AppServerRequestHandle::InProcess(client.request_handle());
     let http = HttpClientFactory::new(codex_http_client::OutboundProxyPolicy::ReqwestDefault);
     (
         TestServer { status, client },
@@ -632,7 +632,7 @@ pub(in crate::analytics) async fn connected_view(
     plan: &str,
 ) -> (
     watch::Sender<serde_json::Value>,
-    codex_app_server_client::RemoteAppServerClient,
+    codex_app_server_client::InProcessAppServerClient,
     crate::analytics::AnalyticsView,
 ) {
     let (server, live) = live(server, plan).await;

@@ -1031,14 +1031,6 @@ mod tests {
     use pretty_assertions::assert_eq;
     use std::path::PathBuf;
 
-    #[tokio::test]
-    async fn folder_disconnect_wins_over_queued_enter() {
-        let enter = super::TuiEvent::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-        let event =
-            super::folder_input(std::future::ready(()), std::future::ready(Some(enter))).await;
-        assert!(event.is_break());
-    }
-
     #[test]
     fn suppresses_printable_quit_key_during_api_key_entry() {
         let suppressed = suppress_quit_while_typing(

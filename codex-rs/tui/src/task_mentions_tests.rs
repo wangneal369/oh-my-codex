@@ -9,32 +9,33 @@ use codex_app_server_client::CloudClient;
 use codex_app_server_client::CloudOperation;
 use codex_app_server_protocol::ByteRange;
 use codex_protocol::user_input::TextElement;
-use futures::SinkExt;
-use futures::StreamExt;
 use pretty_assertions::assert_eq;
-use tokio_tungstenite::tungstenite::Message;
 
 #[tokio::test]
 async fn remote_task_search_uses_indexed_title_listing() {
-    use codex_app_server_client::RemoteAppServerClient;
-    use codex_app_server_client::RemoteAppServerConnectArgs;
-    use codex_app_server_client::RemoteAppServerEndpoint;
+    use codex_app_server_client::InProcessAppServerClient;
+    use codex_app_server_client::InProcessCommand;
 
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let websocket_url = format!("ws://{}", listener.local_addr().unwrap());
     let (stalled_tx, stalled_rx) = tokio::sync::oneshot::channel();
     let (workspace, local_workspace) = tokio::sync::watch::channel(Some("team"));
+    let (remote, mut rx_commands, _events) = InProcessAppServerClient::channel(/*capacity*/ 8);
     let rpc = tokio::spawn(async move {
-        let (stream, _) = listener.accept().await.unwrap();
-        let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
         let mut filtered_count = 0;
         let mut stalled_tx = Some(stalled_tx);
-        while let Some(Ok(Message::Text(text))) = socket.next().await {
-            let request: serde_json::Value = serde_json::from_str(&text).unwrap();
-            let result = match request["method"].as_str() {
-                Some("initialize") => {
-                    json!({"userAgent":"task-search-test", "codexHome":"/unused"})
+        while let Some(command) = rx_commands.recv().await {
+            let InProcessCommand::Request {
+                request,
+                response_tx,
+            } = command
+            else {
+                if let InProcessCommand::Shutdown { response_tx } = command {
+                    let _ = response_tx.send(Ok(()));
+                    break;
                 }
+                continue;
+            };
+            let request = serde_json::to_value(&*request).unwrap();
+            let result = match request["method"].as_str() {
                 Some("accountSession/list") => {
                     assert_ne!(request["params"]["refreshWorkspaceMetadata"], true);
                     let session = |id, active, workspace| {
@@ -70,6 +71,7 @@ async fn remote_task_search_uses_indexed_title_listing() {
                         filtered_count += 1;
                         if filtered_count == 2 {
                             stalled_tx.take().unwrap().send(()).unwrap();
+                            std::mem::forget(response_tx);
                             continue;
                         }
                         let data = (0..MAX_SEARCH_RESULTS)
@@ -88,31 +90,9 @@ async fn remote_task_search_uses_indexed_title_listing() {
                 }
                 _ => continue,
             };
-            socket
-                .send(Message::Text(
-                    json!({"jsonrpc":"2.0", "id":request["id"], "result":result})
-                        .to_string()
-                        .into(),
-                ))
-                .await
-                .unwrap();
+            let _ = response_tx.send(Ok(Ok(result)));
         }
     });
-    let remote = RemoteAppServerClient::connect(RemoteAppServerConnectArgs {
-        required_human_approval: false,
-        endpoint: RemoteAppServerEndpoint::WebSocket {
-            websocket_url,
-            auth_token: None,
-        },
-        client_name: "task-search-test".into(),
-        client_version: "test".into(),
-        experimental_api: true,
-        mcp_server_openai_form_elicitation: false,
-        opt_out_notification_methods: Vec::new(),
-        channel_capacity: 8,
-    })
-    .await
-    .unwrap();
     let (tx, mut events) = tokio::sync::mpsc::unbounded_channel();
     let current = ThreadId::from_u128(/*value*/ 1);
     let mut search = TaskSearch {
@@ -121,7 +101,7 @@ async fn remote_task_search_uses_indexed_title_listing() {
         }),
         ..Default::default()
     };
-    let handle = AppServerRequestHandle::Remote(remote.request_handle());
+    let handle = AppServerRequestHandle::InProcess(remote.request_handle());
     let (client, mut commands, _events) = CloudClient::channel(/*capacity*/ 1);
     let owner = std::sync::Arc::new(());
     let epoch = std::sync::Arc::downgrade(&owner);

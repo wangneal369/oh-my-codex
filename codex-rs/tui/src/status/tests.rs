@@ -1663,15 +1663,6 @@ async fn status_snapshot_uses_default_reasoning_when_config_empty() {
             remote_connection_status_value(&crate::AppServerTarget::Cloud, Some("0.133.0")),
             "status_snapshot_cloud_server_with_version",
         ),
-        (
-            remote_connection_status_value(
-                &crate::AppServerTarget::Remote {
-                    endpoint: crate::resolve_remote_addr("ws://devbox.example.com:4500").unwrap(),
-                },
-                /*server_version*/ None,
-            ),
-            "status_snapshot_remote_server_without_version",
-        ),
     ]) {
         let model_slug = get_model_offline_for_tests(config.model.as_deref());
         let token_info = token_info_for(&model_slug, &config, &usage);

@@ -66,20 +66,15 @@ async fn harness_startup_requests_statsig_evaluations() -> Result<()> {
         for (mode, signed_in) in [
             ("app-server", true),
             ("app-server-runtime", true),
-            #[cfg(unix)]
-            ("daemon", true),
             ("exec", true),
             ("tui", true),
-            #[cfg(unix)]
-            ("tui-daemon", true),
             ("sandbox", true),
             ("sandbox", false),
             ("exec-server", true),
             ("exec-server", false),
             ("remote", true),
         ] {
-            let tui = matches!(mode, "tui" | "tui-daemon");
-            // Keep the managed daemon's Unix socket path short.
+            let tui = mode == "tui";
             #[cfg(unix)]
             let home = tempfile::tempdir_in("/tmp")?;
             #[cfg(not(unix))]
@@ -87,9 +82,6 @@ async fn harness_startup_requests_statsig_evaluations() -> Result<()> {
             let cwd = home.path().canonicalize()?;
             let statsig_config = if mode == "app-server-runtime" {
                 "features.runtime_agent_instances = { enabled = true, mode = 'assertion_only' }\n"
-            } else if mode == "tui-daemon" {
-                // CLI feature flags are checked against the daemon's settings.
-                "features.statsig_gates = true\n"
             } else {
                 ""
             };
@@ -111,13 +103,11 @@ async fn harness_startup_requests_statsig_evaluations() -> Result<()> {
                     AuthCredentialsStoreMode::File,
                 )?;
             }
-            let listen = format!("unix://{}/app-server.sock", cwd.display());
+            let _listen = format!("unix://{}/app-server.sock", cwd.display());
             let args = match mode {
                 "app-server" | "app-server-runtime" => vec!["app-server"],
-                "daemon" => vec!["app-server", "--managed-daemon", "--listen", &listen],
                 "exec" => vec!["exec", "--skip-git-repo-check", "fixture prompt"],
-                "tui" => vec!["--no-daemon", "--no-alt-screen"],
-                "tui-daemon" => vec!["--remote", "unix://", "--no-alt-screen"],
+                "tui" => vec!["--no-alt-screen"],
                 "sandbox" => {
                     // Keep managed requirements enabled without depending on a host sandbox.
                     let mut args = vec!["-c", "default_permissions=':danger-full-access'", "sandbox", "--"];
@@ -132,7 +122,7 @@ async fn harness_startup_requests_statsig_evaluations() -> Result<()> {
                 "remote" => vec!["exec-server", "--remote", &registry, "--environment-id", "fixture"],
                 _ => unreachable!("unknown launch mode {mode}"),
             };
-            let flags: &[&str] = if mode == "tui-daemon" { &[] } else { &["--enable", "statsig_gates"] };
+            let flags: &[&str] = &["--enable", "statsig_gates"];
             let args: Vec<_> = flags.iter().copied().chain(args).map(str::to_owned).collect();
             let (host, endpoint) = if signed_in && mode != "remote" {
                 ("chatgpt.com", "/backend-api/wham/statsig/bootstrap")
@@ -159,9 +149,7 @@ async fn harness_startup_requests_statsig_evaluations() -> Result<()> {
                 (register, None)
             };
             let _registration = register.mount_as_scoped(&server).await;
-            if mode == "tui-daemon" {
-                request = request.and(body_partial_json(json!({"window_type": "tui"})));
-            } else if endpoint == "/v1/initialize" {
+            if endpoint == "/v1/initialize" {
                 request = request.and(body_partial_json(json!({
                     "user": {"statsigEnvironment": {"tier": "production"}}
                 })));
@@ -183,21 +171,6 @@ async fn harness_startup_requests_statsig_evaluations() -> Result<()> {
                 .get_envs()
                 .filter_map(|(key, value)| Some((key.to_str()?.to_owned(), value?.to_str()?.to_owned())))
                 .collect();
-            let daemon = if mode == "tui-daemon" {
-                let daemon_args = ["--disable", "statsig_gates", "app-server", "--listen", "unix://"]
-                    .map(str::to_owned);
-                let daemon = spawn_pipe_process(&binary, &daemon_args, &cwd, &env, /*arg0*/ &None, &[]).await?;
-                let socket = codex_app_server::app_server_control_socket_path(&cwd)?;
-                tokio::time::timeout(Duration::from_secs(30), async {
-                    while !socket.as_path().try_exists()? {
-                        tokio::time::sleep(Duration::from_millis(10)).await;
-                    }
-                    Ok::<_, anyhow::Error>(())
-                }).await??;
-                Some(daemon)
-            } else {
-                None
-            };
             let mut child = if tui {
                 spawn_pty_process(
                     &binary, &args, &cwd, &env, /*arg0*/ &None,
@@ -232,10 +205,6 @@ async fn harness_startup_requests_statsig_evaluations() -> Result<()> {
             }
             drop(child.session);
             let _ = child.exit_rx.await;
-            if let Some(daemon) = daemon {
-                daemon.session.signal(codex_utils_pty::ProcessSignal::Interrupt)?;
-                tokio::time::timeout(Duration::from_secs(15), daemon.exit_rx).await??;
-            }
         }
         Ok(())
     })

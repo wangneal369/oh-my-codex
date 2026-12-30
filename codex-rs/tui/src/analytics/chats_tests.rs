@@ -44,103 +44,74 @@ async fn incomplete_chat_batches_retain_available_estimates_without_inventing_ze
 
 #[tokio::test]
 async fn indexed_chat_listing_restarts_on_database_error_and_keeps_estimate_budget() {
-    use codex_app_server_client::RemoteAppServerClient;
-    use codex_app_server_client::RemoteAppServerConnectArgs;
-    use codex_app_server_client::RemoteAppServerEndpoint;
-    use futures::SinkExt;
-    use futures::StreamExt;
-    use tokio_tungstenite::tungstenite::Message;
+    use codex_app_server_client::InProcessAppServerClient;
+    use codex_app_server_client::InProcessCommand;
 
     let server = MockServer::start().await;
     let (_home, live) = live(&server, "enterprise_cbp_usage_based").await;
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let websocket_url = format!("ws://{}", listener.local_addr().unwrap());
+    let (remote, mut commands, _events) = InProcessAppServerClient::channel(/*capacity*/ 16);
     let rpc = tokio::spawn(async move {
-        let (stream, _) = listener.accept().await.unwrap();
-        let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
         let mut pages = Vec::new();
-        while let Some(Ok(Message::Text(text))) = socket.next().await {
-            let request: serde_json::Value = serde_json::from_str(&text).unwrap();
-            let result = match request["method"].as_str() {
-                Some("initialize") => {
-                    json!({"userAgent": "analytics-test", "codexHome": "/unused"})
-                }
-                Some("thread/list") => {
-                    let params = &request["params"];
-                    pages.push(json!([
-                        params["cursor"],
-                        params["limit"],
-                        params["useStateDbOnly"].as_bool().unwrap_or_default(),
-                        params["modelProviders"]
-                    ]));
-                    if pages.len() == 1 {
-                        // Listing has its own budget, separate from the usage estimate requests.
-                        tokio::time::pause();
-                        tokio::time::advance(std::time::Duration::from_secs(/*secs*/ 26)).await;
-                        tokio::time::resume();
-                    }
-                    if pages.len() == 2 {
-                        socket
-                            .send(Message::Text(
-                                json!({
-                                    "jsonrpc":"2.0", "id":request["id"],
-                                    "error":{"code":-32603,"message":"state DB unavailable"}
-                                })
-                                .to_string()
-                                .into(),
-                            ))
-                            .await
-                            .unwrap();
-                        continue;
-                    }
-                    let first_page = params["cursor"].is_null();
-                    let range = if pages.len() == 1 {
-                        2..102
-                    } else if first_page {
-                        0..100
-                    } else {
-                        100..101
-                    };
-                    let data = range.map(|index| json!({
+        while let Some(command) = commands.recv().await {
+            let InProcessCommand::Request {
+                request,
+                response_tx,
+            } = command
+            else {
+                continue;
+            };
+            let request_json = serde_json::to_value(&*request).unwrap();
+            assert_eq!(request_json["method"].as_str(), Some("thread/list"));
+            let params = &request_json["params"];
+            pages.push(json!([
+                params["cursor"],
+                params["limit"],
+                params["useStateDbOnly"].as_bool().unwrap_or_default(),
+                params["modelProviders"]
+            ]));
+            if pages.len() == 1 {
+                // Listing has its own budget, separate from the usage estimate requests.
+                tokio::time::pause();
+                tokio::time::advance(std::time::Duration::from_secs(/*secs*/ 26)).await;
+                tokio::time::resume();
+            }
+            if pages.len() == 2 {
+                let _ = response_tx.send(Ok(Err(
+                    codex_app_server_protocol::JSONRPCErrorError {
+                        code: -32603,
+                        message: "state DB unavailable".into(),
+                        data: None,
+                    },
+                )));
+                continue;
+            }
+            let first_page = params["cursor"].is_null();
+            let range = if pages.len() == 1 {
+                2..102
+            } else if first_page {
+                0..100
+            } else {
+                100..101
+            };
+            let data = range
+                .map(|index| {
+                    json!({
                         "id": format!("chat-{index}"), "sessionId": format!("chat-{index}"),
                         "preview": "", "name": format!("Chat {index}"), "ephemeral": false,
                         "modelProvider": "openai", "createdAt": 0,
                         "updatedAt": chrono::Utc::now().timestamp(), "status": {"type": "idle"},
                         "cwd": std::env::temp_dir(), "cliVersion": "test", "source": "cli", "turns": [],
-                    })).collect::<Vec<_>>();
-                    json!({"data": data, "nextCursor": if first_page { Some("next") } else { None }})
-                }
-                _ => continue,
-            };
-            socket
-                .send(Message::Text(
-                    json!({"jsonrpc": "2.0", "id": request["id"], "result": result})
-                        .to_string()
-                        .into(),
-                ))
-                .await
-                .unwrap();
+                    })
+                })
+                .collect::<Vec<_>>();
+            let result = json!({"data": data, "nextCursor": if first_page { Some("next") } else { None }});
+            let _ = response_tx.send(Ok(Ok(result)));
             if pages.len() == 4 {
                 break;
             }
         }
         pages
     });
-    let remote = RemoteAppServerClient::connect(RemoteAppServerConnectArgs {
-        required_human_approval: true,
-        endpoint: RemoteAppServerEndpoint::WebSocket {
-            websocket_url,
-            auth_token: None,
-        },
-        client_name: "analytics-test".into(),
-        client_version: "test".into(),
-        experimental_api: false,
-        mcp_server_openai_form_elicitation: false,
-        opt_out_notification_methods: Vec::new(),
-        channel_capacity: 16,
-    })
-    .await
-    .unwrap();
     Mock::given(method("POST")).and(path("/backend-api/wham/usage/thread_usage/query"))
         .respond_with(|request: &wiremock::Request| {
             let body: serde_json::Value = request.body_json().unwrap();
@@ -157,7 +128,7 @@ async fn indexed_chat_listing_restarts_on_database_error_and_keeps_estimate_budg
             ResponseTemplate::new(/*s*/ 200).set_body_json(json!({"threads": threads}))
         }).expect(/*r*/ 2..=16).mount(&server).await;
     let chats = read(
-        AppServerRequestHandle::Remote(remote.request_handle()),
+        AppServerRequestHandle::InProcess(remote.request_handle()),
         Arc::new(live),
     )
     .await

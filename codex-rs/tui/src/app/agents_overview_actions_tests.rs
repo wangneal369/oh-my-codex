@@ -497,12 +497,7 @@ async fn archiving_selects_the_next_displayed_task() -> Result<()> {
                 app.bind_test_backend(app_server.backend_id());
                 let mut tui = crate::tui::test_support::make_test_tui()?;
                 tui.pause_events();
-                app.app_server_target = AppServerTarget::LocalDaemon {
-                    allow_embedded_fallback: true,
-                    endpoint: crate::RemoteAppServerEndpoint::UnixSocket {
-                        socket_path: test_path_buf("/tmp/unused.sock").abs(),
-                    },
-                };
+                app.app_server_target = AppServerTarget::Embedded;
                 let mut keymap = TuiKeymap::default();
                 match action {
                     AgentsOverviewAction::Archive => {
@@ -1681,12 +1676,7 @@ async fn lifecycle_removes_background_and_current_tasks_without_losing_the_dashb
                 ThreadStatus::Idle,
             )),
         );
-        app.app_server_target = AppServerTarget::LocalDaemon {
-            allow_embedded_fallback: true,
-            endpoint: crate::RemoteAppServerEndpoint::UnixSocket {
-                socket_path: test_path_buf("/tmp/unused.sock").abs(),
-            },
-        };
+        app.app_server_target = AppServerTarget::Embedded;
         tui.pause_events();
         app.backend_registry.connect(&app_server);
         app.open_agents_overview(&app_server);

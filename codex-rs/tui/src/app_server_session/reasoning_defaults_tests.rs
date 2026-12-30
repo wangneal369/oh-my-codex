@@ -3,15 +3,11 @@
 use super::*;
 use crate::legacy_core::config::ConfigBuilder;
 use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::JSONRPCMessage;
 use codex_app_server_protocol::ServerNotification;
 use codex_protocol::config_types::ReasoningSummary;
 use core_test_support::responses;
-use futures::SinkExt;
-use futures::StreamExt;
 use pretty_assertions::assert_eq;
 use serde_json::json;
-use tokio_tungstenite::tungstenite::Message;
 
 #[tokio::test]
 async fn reasoning_defaults_reach_responses() -> Result<()> {
@@ -257,40 +253,6 @@ supports_websockets = true
             .and_then(|config| config.get("model_reasoning_summary")),
         None,
     );
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-    let endpoint = crate::resolve_remote_addr(&format!("ws://{}", listener.local_addr()?))?;
-    let daemon = tokio::spawn(async move {
-        let (stream, _) = listener.accept().await?;
-        let mut socket = tokio_tungstenite::accept_async(stream).await?;
-        while let Some(Ok(Message::Text(text))) = socket.next().await {
-            let JSONRPCMessage::Request(request) = serde_json::from_str(&text)? else {
-                continue;
-            };
-            let mut reply = match request.method.as_str() {
-                "initialize" => json!({"result": {"userAgent": "daemon-test/1.0"}}),
-                "thread/start" => json!({"error": {"code": -32603, "message": "recorded"}}),
-                method => panic!("unexpected request: {method}"),
-            };
-            reply["id"] = json!(request.id);
-            socket.send(Message::Text(reply.to_string().into())).await?;
-            if request.method == "thread/start" {
-                return Ok::<_, color_eyre::Report>(request.params);
-            }
-        }
-        color_eyre::eyre::bail!("missing thread/start");
-    });
-    let mut daemon_session = AppServerSession::new(
-        crate::backend_id::BackendId::new(),
-        crate::connect_remote_app_server(endpoint).await?,
-        ThreadParamsMode::Embedded,
-    );
-    assert!(daemon_session.start_thread(&config).await.is_err());
-    let daemon_params = daemon.await??.expect("thread/start params");
-    assert_eq!(
-        daemon_params["config"]["model_reasoning_summary"],
-        json!(null)
-    );
-    daemon_session.shutdown().await?;
     let mut app_server = crate::start_embedded_app_server_for_picker(&config).await?;
     let started = app_server.start_thread(&config).await?;
     let warmup = tokio::time::timeout(

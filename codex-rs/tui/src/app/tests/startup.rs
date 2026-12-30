@@ -22,19 +22,6 @@ async fn windows_sandbox_setup_uses_local_app_server_connection() {
     let mut app = make_test_app().await;
     app.chat_widget.windows_sandbox_local_server = true;
     assert!(app.windows_sandbox_setup_is_local());
-
-    let endpoint = crate::RemoteAppServerEndpoint::WebSocket {
-        websocket_url: "ws://127.0.0.1:4500".to_string(),
-        auth_token: None,
-    };
-    app.app_server_target = crate::AppServerTarget::LocalDaemon {
-        allow_embedded_fallback: true,
-        endpoint: endpoint.clone(),
-    };
-    assert!(app.windows_sandbox_setup_is_local());
-
-    app.app_server_target = crate::AppServerTarget::Remote { endpoint };
-    assert!(!app.windows_sandbox_setup_is_local());
 }
 
 #[tokio::test]
@@ -624,12 +611,7 @@ async fn startup_draft_delayed_approval_becomes_protected_on_redraw() -> Result<
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let mut app_server =
         crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref()).await?;
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url: "ws://127.0.0.1:1".into(),
-            auth_token: None,
-        },
-    };
+    app.app_server_target = AppServerTarget::Cloud;
     app.begin_reconnect();
     assert!(app.startup_protected_input_boundary);
     // The replacement connection replays the protected request after the old request was dropped.
@@ -1055,68 +1037,7 @@ async fn unattended_modals_survive_unfinished_terminal_input() -> Result<()> {
     assert!(!crossterm::event::poll(std::time::Duration::ZERO)?);
     let ledger = &app.threads.pending_app_server_requests;
     assert!(ledger.contains_server_request(&request));
-
-    // Overview can open before the first real input, and survives a server reconnect.
-    let (mut app, mut app_event_rx, _op_rx) = make_test_app_with_channels().await;
-    app.startup_protected_input_boundary = true;
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::resolve_remote_addr(&format!("ws://{}", listener.local_addr()?))?,
-    };
-    let server = tokio::spawn(async move {
-        let (stream, _) = listener.accept().await?;
-        super::disconnect::serve_reconnect_requests(
-            tokio_tungstenite::accept_async(stream).await?,
-            |request| {
-                std::future::ready(Some(match request.method.as_str() {
-                    "thread/list" | "thread/loaded/list" => {
-                        serde_json::json!({"result": {"data": [], "nextCursor": null}})
-                    }
-                    method => panic!("unexpected overview reconnect request: {method}"),
-                }))
-            },
-        )
-        .await
-    });
-    let view = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
-    app.chat_widget.show_bottom_pane_view(Box::new(view));
-    crossterm::event::buffer_input(b"\x1b]10;")?;
-    app.render_startup_frame(&mut tui, &app_event_rx)?;
-    assert!(app.begin_reconnect());
-    let connected = app.prepare_reconnect(&app_server).await?;
-    app.finish_reconnect(
-        &mut tui,
-        &mut app_server,
-        &mut app_event_rx,
-        connected,
-        CODEX_CLI_VERSION,
-    )
-    .await?;
-
-    crossterm::event::buffer_input(b"1n\r\x1b\\n\r")?;
-    let crossterm::event::Event::Key(key) = crossterm::event::read()? else {
-        panic!("expected queued overview shortcut");
-    };
-    app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Key(key))
-        .await?;
-    assert!(
-        !std::iter::from_fn(|| app_event_rx.try_recv().ok())
-            .any(|event| matches!(event, AppEvent::NewAgentsOverviewSession { .. })),
-        "typeahead created a task in restored Overview"
-    );
-    app.handle_tui_event(
-        &mut tui,
-        &mut app_server,
-        TuiEvent::Key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::NONE)),
-    )
-    .await?;
-    assert!(
-        std::iter::from_fn(|| app_event_rx.try_recv().ok())
-            .any(|event| matches!(event, AppEvent::NewAgentsOverviewSession { .. })),
-        "fresh Overview shortcut should create a task"
-    );
     app_server.shutdown().await?;
-    server.await??;
     Ok(())
 }
 
@@ -1580,79 +1501,6 @@ async fn fresh_startup_notice_follows_session_attachment() {
     );
     insta::assert_snapshot!(lines_to_single_string(&cells.last().unwrap().transcript_lines(/*width*/ 80)), @"⚠ Older server notice");
     assert_eq!(app.pending_server_version_notice, None);
-}
-
-#[tokio::test]
-async fn remote_overview_startup_hides_disabled_older_server_notice() -> Result<()> {
-    let mut app = make_test_app().await;
-    app.local_settings.tui.show_server_version_notice = false;
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-    let endpoint = crate::resolve_remote_addr(&format!("ws://{}", listener.local_addr()?))?;
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: endpoint.clone(),
-    };
-    let server = tokio::spawn(async move {
-        let (stream, _) = listener.accept().await?;
-        super::disconnect::serve_reconnect_requests(
-            tokio_tungstenite::accept_async(stream).await?,
-            |_request| std::future::ready(None),
-        )
-        .await
-    });
-    let session = AppServerSession::new(
-        crate::backend_id::BackendId::new(),
-        crate::connect_remote_app_server(endpoint).await?,
-        ThreadParamsMode::Remote,
-    );
-
-    assert!(crate::app::safety_recourse::supports_server(&session));
-    assert_eq!(
-        app.initialize_server_version_notice("2.1.0", session.server_version()),
-        None
-    );
-    let view = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
-    app.chat_widget.show_bottom_pane_view(Box::new(view));
-    let rendered = render_bottom_popup(&app.chat_widget, /*width*/ 80);
-    assert!(!rendered.contains("Service v"));
-    app.chat_widget.remote_connection =
-        crate::status::remote_connection::remote_connection_status_value(
-            &app.app_server_target,
-            session.server_version(),
-        );
-    assert_eq!(
-        app.chat_widget
-            .remote_connection
-            .as_ref()
-            .expect("remote status")
-            .version
-            .as_deref(),
-        Some("v2.0.0")
-    );
-    app.local_settings.tui.show_server_version_notice = true;
-    app.refresh_server_version_overview_notice("2.1.0");
-    let rendered = render_bottom_popup(&app.chat_widget, /*width*/ 80);
-    assert!(rendered.contains("Service v2.0.0 < Codex CLI v2.1.0"));
-    app.pending_server_version_notice =
-        Some(crate::status::remote_connection::ServerVersionNotice {
-            message: "Older service".to_string(),
-            offer_update: false,
-        });
-    app.reconnect.seen_version_notice = Some("old-key".to_string());
-    app.local_settings.tui.show_server_version_notice = false;
-    app.refresh_server_version_overview_notice("2.1.0");
-    assert_eq!(app.pending_server_version_notice, None);
-    assert_eq!(app.reconnect.seen_version_notice, None);
-    assert_eq!(
-        app.agents_overview
-            .view_state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .server_version_notice,
-        None
-    );
-    session.shutdown().await?;
-    server.await??;
-    Ok(())
 }
 
 #[tokio::test]

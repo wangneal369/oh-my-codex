@@ -312,9 +312,6 @@ async fn backend_banner_fallback_keeps_existing_recovery_without_candidate() -> 
 #[tokio::test]
 async fn backend_banner_fallback_handles_settings_failure_and_queued_manual_selection() -> Result<()>
 {
-    use futures::SinkExt;
-    use futures::StreamExt;
-    use tokio_tungstenite::tungstenite::Message;
 
     for (use_reserve, error_code) in [false, true]
         .into_iter()
@@ -332,51 +329,49 @@ async fn backend_banner_fallback_handles_settings_failure_and_queued_manual_sele
         } else {
             configure_fallback_model(&mut app);
         }
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-        let websocket_url = format!("ws://{}", listener.local_addr()?);
-        let codex_home = app.config.codex_home.display().to_string();
+        let (client, mut commands, _events) =
+            codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
         let manual_selection_tx = app.app_event_tx.clone();
         let fake = tokio::spawn(async move {
-            let (stream, _) = listener.accept().await?;
-            let mut socket = tokio_tungstenite::accept_async(stream).await?;
             let mut settings_requests = 0;
-            while let Some(frame) = socket.next().await {
-                let Message::Text(text) = frame? else {
-                    continue;
-                };
-                let request: serde_json::Value = serde_json::from_str(&text)?;
-                if request["id"].is_null() {
-                    continue;
-                }
-                let response = if request["method"] == "initialize" {
-                    json!({"id": request["id"], "result": {"userAgent": "test", "codexHome": codex_home}})
-                } else {
-                    assert_eq!(request["method"], "thread/settings/update");
-                    settings_requests += 1;
-                    if let Some(error_code) = error_code {
-                        json!({"id": request["id"], "error": {"code": error_code, "message": "settings unavailable"}})
-                    } else {
-                        if settings_requests == 1 {
-                            // A manual selection arriving while the RPC is pending must win afterward.
-                            manual_selection_tx.send(AppEvent::UpdateModel("gpt-5.5".into()));
-                        }
-                        json!({"id": request["id"], "result": {}})
+            while let Some(command) = commands.recv().await {
+                match command {
+                    codex_app_server_client::InProcessCommand::Request {
+                        request,
+                        response_tx,
+                    } => {
+                        assert!(matches!(
+                            *request,
+                            codex_app_server_protocol::ClientRequest::ThreadSettingsUpdate { .. }
+                        ));
+                        settings_requests += 1;
+                        let reply = if let Some(error_code) = error_code {
+                            Err(codex_app_server_protocol::JSONRPCErrorError {
+                                code: error_code,
+                                message: "settings unavailable".to_string(),
+                                data: None,
+                            })
+                        } else {
+                            if settings_requests == 1 {
+                                // A manual selection arriving while the RPC is pending must win afterward.
+                                manual_selection_tx.send(AppEvent::UpdateModel("gpt-5.5".into()));
+                            }
+                            Ok(json!({}))
+                        };
+                        let _ = response_tx.send(Ok(reply));
                     }
-                };
-                socket
-                    .send(Message::Text(response.to_string().into()))
-                    .await?;
+                    codex_app_server_client::InProcessCommand::Shutdown { response_tx } => {
+                        let _ = response_tx.send(Ok(()));
+                        break;
+                    }
+                    _ => {}
+                }
             }
             Result::<()>::Ok(())
         });
-        let client = crate::connect_remote_app_server(crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url,
-            auth_token: None,
-        })
-        .await?;
         let mut server = AppServerSession::new(
             crate::backend_id::BackendId::new(),
-            client,
+            codex_app_server_client::AppServerClient::InProcess(client),
             crate::app_server_session::ThreadParamsMode::Embedded,
         );
         assert!(!crate::app::safety_recourse::supports_server(&server));

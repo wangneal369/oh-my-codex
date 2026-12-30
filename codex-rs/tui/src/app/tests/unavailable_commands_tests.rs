@@ -1,6 +1,6 @@
 //! Recovery commands remain usable when only the current conversation is unavailable.
 
-use super::active_reconnect::drain_history;
+use super::drain_history;
 use super::*;
 use pretty_assertions::assert_eq;
 
@@ -62,9 +62,7 @@ async fn unavailable_thread_routes_local_and_recovery_commands() -> Result<()> {
     let id = ThreadId::new();
     app.bind_thread_view(Some(id));
     app.bind_task_root(id);
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:1")?,
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     app.configure_test_thread(id);
     app.ensure_thread_channel(id).mark_replay_only();
     app.chat_widget
@@ -200,9 +198,7 @@ async fn unavailable_thread_new_and_clear_start_a_writable_session() -> Result<(
         let id = ThreadId::new();
         app.bind_thread_view(Some(id));
         app.bind_task_root(id);
-        app.app_server_target = AppServerTarget::Remote {
-            endpoint: crate::resolve_remote_addr("ws://127.0.0.1:1")?,
-        };
+        app.app_server_target = AppServerTarget::Embedded;
         app.configure_test_thread(id);
         app.ensure_thread_channel(id).mark_replay_only();
         match activity {
@@ -265,9 +261,7 @@ async fn argument_popup_tracks_thread_availability_before_the_next_key() -> Resu
     let id = ThreadId::new();
     app.bind_thread_view(Some(id));
     app.bind_task_root(id);
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:1")?,
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     app.configure_test_thread(id);
     app.ensure_thread_channel(id).mark_live();
     app.chat_widget

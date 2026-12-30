@@ -200,6 +200,7 @@ arboard = { workspace = true }
 
 [dev-dependencies]
 app_test_support = { workspace = true }
+codex-app-server-client = { workspace = true, features = ["test-support"] }
 codex-protocol-test-support = { workspace = true }
 core_test_support = { workspace = true }
 codex-utils-cargo-bin = { workspace = true }

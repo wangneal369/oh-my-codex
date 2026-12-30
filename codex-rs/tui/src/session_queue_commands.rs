@@ -38,19 +38,6 @@ const JSONRPC_METHOD_NOT_FOUND: i64 = -32601;
 #[cfg(test)]
 const THREAD_QUEUE_ADD_METHOD: &str = "thread/queue/add";
 
-#[cfg(test)]
-pub(super) async fn ensure_no_local_daemon(codex_home: &Path) -> Result<()> {
-    if super::maybe_probe_default_daemon_socket(codex_home)
-        .await
-        .is_some()
-    {
-        return Err(eyre!(
-            "cannot queue through an embedded app server while a local app-server daemon is running; remove configuration overrides or use --remote"
-        ));
-    }
-    Ok(())
-}
-
 pub async fn run_session_queue_command(
     target: String,
     message: String,

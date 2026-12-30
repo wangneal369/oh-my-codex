@@ -712,10 +712,7 @@ async fn paged_discovery_lists_shared_dots_without_opening_their_rooms() -> Resu
     app.config.chatgpt_base_url = http.uri();
     super::tests::seed_dot_login(&app);
     let mut server = crate::start_embedded_app_server_for_picker(&app.config).await?;
-    app.app_server_target = AppServerTarget::LocalDaemon {
-        allow_embedded_fallback: true,
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let (tx, mut events) = tokio::sync::mpsc::unbounded_channel();
     app.app_event_tx = AppEventSender::new(tx);

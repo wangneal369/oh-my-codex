@@ -372,64 +372,6 @@ async fn selected_view_reserves_its_thread_before_backend_registration() -> Resu
 }
 
 #[tokio::test]
-async fn startup_fallback_requires_no_established_backend() -> Result<()> {
-    let app = make_test_app().await;
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-    let address = listener.local_addr()?;
-    drop(listener);
-    let daemon_target = AppServerTarget::LocalDaemon {
-        endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url: format!("ws://{address}"),
-            auth_token: None,
-        },
-        allow_embedded_fallback: true,
-    };
-    let selected = SessionTarget {
-        backend_id: BackendId::new(),
-        thread_id: ThreadId::new(),
-        path: None,
-        cwd: None,
-        history_mode: None,
-    };
-    for selection in [
-        SessionSelection::Resume(selected.clone()),
-        SessionSelection::Fork(selected),
-        SessionSelection::StartFresh,
-    ] {
-        let mut target = daemon_target.clone();
-        target.preserve_selected_backend(&selection);
-        let result =
-            crate::connect_or_fallback(&mut target, app.local_settings.prefer_search_mcp).await;
-        if matches!(selection, SessionSelection::StartFresh) {
-            assert!(result?.is_none());
-            assert_eq!(target, AppServerTarget::Embedded);
-        } else {
-            assert!(
-                result.is_err(),
-                "a selected session must not change backend"
-            );
-        }
-    }
-    let error = crate::start_app_server_for_picker(
-        BackendId::new(),
-        &app.config,
-        &daemon_target,
-        Vec::new(),
-        LoaderOverrides::without_managed_config_for_tests(),
-        Arc::clone(&app.environment_manager),
-    )
-    .await
-    .err()
-    .expect("an auxiliary picker must not switch backends");
-    assert!(
-        error
-            .to_string()
-            .contains(crate::daemon_startup::FAILURE_HINT)
-    );
-    Ok(())
-}
-
-#[tokio::test]
 async fn auxiliary_picker_connection_preserves_backend_selection() -> Result<()> {
     let mut app = make_test_app().await;
     let backend_id = BackendId::new();

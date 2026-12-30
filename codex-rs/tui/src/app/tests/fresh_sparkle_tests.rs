@@ -154,9 +154,7 @@ async fn disconnected_sparkle_input_routed_by_app_consumes_the_opportunity_witho
             )
             .await?;
             assert_eq!(visible(&app.chat_widget), model == "gpt-6-astra");
-            app.app_server_target = AppServerTarget::Remote {
-                endpoint: crate::resolve_remote_addr("ws://127.0.0.1:9")?,
-            };
+            app.app_server_target = AppServerTarget::Cloud;
             assert!(app.begin_reconnect());
             if edited {
                 for code in [KeyCode::Char('?'), KeyCode::Backspace] {

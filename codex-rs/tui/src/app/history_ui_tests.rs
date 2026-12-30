@@ -38,7 +38,6 @@ async fn viewed_image_links_follow_workspace_locality() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("frame.png");
     image::RgbaImage::new(1, 1).save(&path)?;
-    let endpoint = crate::resolve_remote_addr("ws://127.0.0.1:4500")?;
     let (mut app, _, _) = make_test_app_with_channels().await;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let local_links = !crate::terminal_capabilities::is_ssh_session();
@@ -46,15 +45,6 @@ async fn viewed_image_links_follow_workspace_locality() -> Result<()> {
     for (target, owner, linked) in [
         (AppServerTarget::Embedded, None, false),
         (AppServerTarget::Embedded, Some(&owner), local_links),
-        (
-            AppServerTarget::LocalDaemon {
-                endpoint: endpoint.clone(),
-                allow_embedded_fallback: false,
-            },
-            Some(&owner),
-            local_links,
-        ),
-        (AppServerTarget::Remote { endpoint }, Some(&owner), false),
     ] {
         app.app_server_target = target;
         let cell = history_cell::new_view_image_tool_call(

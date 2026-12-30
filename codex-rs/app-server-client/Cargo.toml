@@ -9,6 +9,10 @@ name = "codex_app_server_client"
 path = "src/lib.rs"
 doctest = false
 
+[features]
+default = []
+test-support = []
+
 [lints]
 workspace = true
 

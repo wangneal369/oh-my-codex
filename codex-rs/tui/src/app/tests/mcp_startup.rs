@@ -28,9 +28,7 @@ async fn remote_mcp_startup_settles_when_attaching_mid_round() -> Result<()> {
     for missed_updates in [0, 2, 5, 6] {
         let (mut app, mut events, _ops) = make_test_app_with_channels().await;
         let mut app_server = crate::start_embedded_app_server_for_picker(&app.config).await?;
-        app.app_server_target = AppServerTarget::Remote {
-            endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-        };
+        app.app_server_target = AppServerTarget::Embedded;
         configure_mcp_servers(&mut app);
         let id = ThreadId::new();
         app.enqueue_primary_thread_session(
@@ -129,9 +127,7 @@ async fn remote_mcp_startup_reports_terminal_only_failures_and_cancellations() -
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
     let app_server = crate::start_embedded_app_server_for_picker(&app.config).await?;
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     configure_mcp_servers(&mut app);
     let id = ThreadId::new();
     app.enqueue_primary_thread_session(

@@ -1340,7 +1340,6 @@ mod tests {
     use codex_config::CloudConfigBundleLoader;
     use codex_config::LoaderOverrides;
     use codex_features::Feature;
-    use codex_utils_absolute_path::AbsolutePathBuf;
     use pretty_assertions::assert_eq;
     use std::sync::Arc;
     use tempfile::TempDir;
