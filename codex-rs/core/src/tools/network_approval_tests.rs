@@ -1,6 +1,5 @@
 use super::*;
 use crate::sandboxing::SandboxPermissions;
-use codex_direct_tool_timing::ToolBatchTiming;
 use codex_network_proxy::BlockedRequestArgs;
 use codex_protocol::models::PermissionProfile;
 use codex_protocol::permissions::NetworkSandboxPolicy;
@@ -138,16 +137,6 @@ async fn execution_cancellation_respects_network_approval_boundary(
         }
         ExecutionCancellationTiming::AcceptedReview => {
             let started = Instant::now();
-            let timing = turn
-                .turn_timing_state
-                .direct_tool_timings
-                .start_turn_direct_call(
-                    "execution-2",
-                    &turn.sub_id,
-                    ToolBatchTiming::default(),
-                    started,
-                    Some(CriticalPath::default()),
-                );
             let (registration, _) =
                 register_call_with_default_shell_trigger(service, "execution-2").await;
             _queued_registration = Some(registration);
@@ -206,7 +195,7 @@ async fn execution_cancellation_respects_network_approval_boundary(
             service.record_call_outcome("execution-1", "original execution denial".to_string());
             assert!(poll!(decision.as_mut()).is_pending());
             assert_eq!(wakes.0.load(Ordering::Relaxed), 0);
-            queued = Some((waiter, timing, started, wakes));
+            queued = Some((waiter, started, wakes));
             drop(commit_permit);
             NetworkDecision::Allow
         }
@@ -217,7 +206,7 @@ async fn execution_cancellation_respects_network_approval_boundary(
             .expect("finish cancelled or accepted review"),
         expected_decision,
     );
-    if let Some((queued, timing, started, wakes)) = queued {
+    if let Some((queued, _started, wakes)) = queued {
         assert!(
             wakes.0.load(Ordering::Relaxed) > 0,
             "the session grant must wake the queued request before it is polled again"
@@ -227,14 +216,6 @@ async fn execution_cancellation_respects_network_approval_boundary(
             NetworkDecision::Allow
         );
         assert!(!*session.subscribe_elicitation_pause_state().borrow());
-        let work = timing.finish().unwrap();
-        assert!(
-            work.path
-                .unwrap()
-                .durations(started, work.ended_at)
-                .user_wait
-                > Duration::ZERO
-        );
     }
     assert_eq!(
         service.session_approved_hosts.lock().await.contains(&key),

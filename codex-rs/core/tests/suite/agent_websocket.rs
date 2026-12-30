@@ -5,7 +5,6 @@ use assert_matches::assert_matches;
 use codex_core::AgentRuntimeOwnership;
 use codex_core::AgentServiceTier;
 use codex_core::AgentTurnAdmission;
-use codex_core::CodexThreadSettingsOverrides;
 use codex_core::InheritedSessionId;
 use codex_core::RequestCountry;
 use codex_core::SteerSubmission;
@@ -251,7 +250,7 @@ async fn accept_committed_tier<T>(
             } => handoff?,
         };
         // Use the direct settings API so the retry cannot queue behind the first caller.
-        let retry = root.restore_thread_settings(CodexThreadSettingsOverrides {
+        let retry = root.restore_thread_settings(ThreadSettingsOverrides {
             service_tier: Some(value.clone()),
             ..Default::default()
         });
@@ -459,7 +458,7 @@ async fn pending_host_tier_settings_reply_does_not_block_interrupt() -> Result<(
 
     tokio::time::timeout(
         Duration::from_secs(10),
-        root.restore_thread_settings(CodexThreadSettingsOverrides {
+        root.restore_thread_settings(ThreadSettingsOverrides {
             service_tier: Some(value.clone()),
             ..Default::default()
         }),

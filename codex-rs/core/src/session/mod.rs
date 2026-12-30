@@ -237,7 +237,6 @@ use tracing::warn;
 use uuid::Uuid;
 
 use crate::client::ModelClient;
-use crate::codex_thread::CodexThreadSettingsOverrides;
 use crate::codex_thread::ThreadConfigSnapshot;
 use crate::config::Config;
 use crate::config::ConstraintResult;
@@ -321,6 +320,7 @@ mod step_activation;
 pub(crate) mod step_context;
 pub(crate) mod step_settings;
 mod thread_settings;
+pub use thread_settings::ThreadSettingsUpdate;
 pub(crate) mod time_reminder;
 mod token_budget;
 pub(crate) mod turn;
@@ -2733,7 +2733,7 @@ impl Session {
         Some((state, update))
     }
 
-    pub(crate) async fn restorable_thread_settings(&self) -> CodexThreadSettingsOverrides {
+    pub(crate) async fn restorable_thread_settings(&self) -> ThreadSettingsUpdate {
         let state = self.state.lock().await;
         state
             .session_configuration
@@ -4316,6 +4316,65 @@ impl Session {
                 (turn_context, settings, environments, strict_auto_review)
             })
             .await
+    }
+
+    pub(crate) async fn approvals_reviewer_for_turn(&self, turn_id: &str) -> ApprovalsReviewer {
+        if let Some((turn, settings, _, _)) = self
+            .active_turn_context_and_strict_auto_review()
+            .await
+            && turn.sub_id == turn_id
+        {
+            settings.approvals_reviewer()
+        } else {
+            self.thread_config_snapshot().await.approvals_reviewer
+        }
+    }
+
+    pub(crate) fn list_hooks(&self) -> codex_hooks::HookListOutcome {
+        let environments = self.services.turn_environments.snapshot_now();
+        let sources = crate::hook_environment_executor::environment_hook_sources(
+            &environments,
+            /*target_environments*/ &[],
+        );
+        self.hooks().list_with_environment_hooks(sources)
+    }
+
+    pub(crate) async fn review_recorded_call(
+        self: &Arc<Self>,
+        session_source: &SessionSource,
+        tool_call: &ResponseItem,
+        mode: crate::guardian_review::RecordedReviewMode,
+        cancellation: &CancellationToken,
+    ) -> CodexResult<crate::guardian_review::GuardianReviewResult> {
+        if self.turn_coordinator.has_turn().await {
+            return Err(CodexErr::InvalidRequest("thread has an active turn".into()));
+        }
+        if matches!(
+            mode,
+            crate::guardian_review::RecordedReviewMode::Attached(_)
+        ) {
+            // On resume or fork, evidence intake starts at the existing history tail.
+            let (config, initialization, history_mode) = self.thread_ready_config().await;
+            if !matches!(initialization, HistoryInitialization::New)
+                || session_source.is_non_root_agent()
+                || config.ephemeral
+                || history_mode != ThreadHistoryMode::Paginated
+            {
+                return Err(CodexErr::InvalidRequest(
+                    "Guardian V3 recorded review requires a fresh, non-ephemeral root thread with paginated history".into(),
+                ));
+            }
+        }
+        if mode.root_evidence().is_some()
+            && (!self.get_config().await.ephemeral
+                || matches!(session_source, SessionSource::SubAgent(_)))
+        {
+            return Err(CodexErr::InvalidRequest(
+                "recorded worker review requires an ephemeral non-subagent thread".into(),
+            ));
+        }
+        let history = self.clone_history().await;
+        crate::guardian::review_tool_call(self, history, tool_call, mode, cancellation).await
     }
 
     #[expect(

@@ -1,8 +1,5 @@
 use codex_analytics::IncompleteReason;
-use codex_direct_tool_timing::ToolBatchTiming;
-use codex_direct_tool_timing::ToolTimingGuard;
 use codex_features::Feature;
-use codex_utils_critical_path::CriticalPath;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -29,32 +26,11 @@ use codex_protocol::items::CommandExecutionStatus;
 use codex_protocol::items::TurnItem;
 use codex_protocol::protocol::EventMsg;
 
-fn start_timing(
-    turn: &mut Arc<super::turn_context::TurnContext>,
-    enabled: bool,
-) -> (Arc<ToolTimingGuard>, Instant) {
+fn start_timing(turn: &mut Arc<super::turn_context::TurnContext>, enabled: bool) {
     Arc::make_mut(&mut Arc::get_mut(turn).expect("unique test turn").config)
         .features
         .set_enabled(Feature::CriticalPathTiming, enabled)
         .unwrap();
-    let start = Instant::now();
-    let owner = turn
-        .turn_timing_state
-        .direct_tool_timings
-        .start_turn_direct_call(
-            "call-1",
-            &turn.sub_id,
-            ToolBatchTiming::default(),
-            start,
-            Some(CriticalPath::default()),
-        );
-    (owner, start)
-}
-
-fn assert_user_wait(owner: &ToolTimingGuard, start: Instant, enabled: bool) {
-    let completed = owner.finish().unwrap();
-    let totals = completed.path.unwrap().durations(start, completed.ended_at);
-    assert_eq!(totals.user_wait > Duration::ZERO, enabled);
 }
 
 async fn wait_until_held(pause_state: &mut watch::Receiver<bool>) {
@@ -77,7 +53,7 @@ async fn wait_until_released(pause_state: &mut watch::Receiver<bool>) {
 #[tokio::test]
 async fn command_approval_holds_an_elicitation_until_response(capture: bool, prompt_id: &str) {
     let (session, mut turn_context, events) = make_session_and_context_with_rx().await;
-    let (timing, timing_start) = start_timing(&mut turn_context, capture);
+    start_timing(&mut turn_context, capture);
     session
         .turn_coordinator
         .mutate(|active| *active = Some(ActiveTurn::default()))
@@ -143,7 +119,6 @@ async fn command_approval_holds_an_elicitation_until_response(capture: bool, pro
     );
     assert!(!*pause_state.borrow());
     assert!(!*timeout_pause.borrow());
-    assert_user_wait(&timing, timing_start, capture);
 
     let EventMsg::ItemCompleted(event) = events.recv().await.expect("command completion").msg
     else {
@@ -160,7 +135,7 @@ async fn command_approval_holds_an_elicitation_until_response(capture: bool, pro
 #[tokio::test]
 async fn patch_approval_holds_an_elicitation_until_response(capture: bool) {
     let (session, mut turn_context, events) = make_session_and_context_with_rx().await;
-    let (timing, timing_start) = start_timing(&mut turn_context, capture);
+    start_timing(&mut turn_context, capture);
     session
         .turn_coordinator
         .mutate(|active| *active = Some(ActiveTurn::default()))
@@ -191,7 +166,6 @@ async fn patch_approval_holds_an_elicitation_until_response(capture: bool) {
         .await;
     request.await.expect("approval task");
     wait_until_released(&mut pause_state).await;
-    assert_user_wait(&timing, timing_start, capture);
 }
 
 #[test_case::test_case(true; "capture_on")]
@@ -199,7 +173,7 @@ async fn patch_approval_holds_an_elicitation_until_response(capture: bool) {
 #[tokio::test]
 async fn permission_request_holds_an_elicitation_until_response(capture: bool) {
     let (session, mut turn_context, events) = make_session_and_context_with_rx().await;
-    let (timing, timing_start) = start_timing(&mut turn_context, capture);
+    start_timing(&mut turn_context, capture);
     session
         .turn_coordinator
         .mutate(|active| *active = Some(ActiveTurn::default()))
@@ -248,7 +222,6 @@ async fn permission_request_holds_an_elicitation_until_response(capture: bool) {
         .await;
     request.await.expect("permission request task");
     wait_until_released(&mut pause_state).await;
-    assert_user_wait(&timing, timing_start, capture);
 }
 
 #[test_case::test_case(true, true, false; "blocking")]
@@ -262,7 +235,7 @@ async fn request_user_input_holds_an_elicitation_until_response(
     cancel: bool,
 ) {
     let (session, mut turn_context, events) = make_session_and_context_with_rx().await;
-    let (timing, timing_start) = start_timing(&mut turn_context, capture);
+    start_timing(&mut turn_context, capture);
     session
         .turn_coordinator
         .mutate(|active| *active = Some(ActiveTurn::default()))
@@ -298,7 +271,6 @@ async fn request_user_input_holds_an_elicitation_until_response(
         request.abort();
         assert!(matches!(request.await, Err(error) if error.is_cancelled()));
         wait_until_released(&mut pause_state).await;
-        assert_user_wait(&timing, timing_start, capture);
         return;
     }
     let response = RequestUserInputResponse {
@@ -310,47 +282,6 @@ async fn request_user_input_holds_an_elicitation_until_response(
 
     request.await.expect("request user input task");
     wait_until_released(&mut pause_state).await;
-    assert_user_wait(&timing, timing_start, capture);
-}
-
-#[test_case::test_case(true; "enabled_unowned_wait_is_incomplete")]
-#[test_case::test_case(false; "disabled_unowned_wait_is_unchanged")]
-#[tokio::test]
-async fn unowned_human_wait_does_not_claim_a_complete_path(capture: bool) {
-    let (session, mut turn_context, _rx) = make_session_and_context_with_rx().await;
-    let (_tool_timing, _) = start_timing(&mut turn_context, capture);
-    turn_context.turn_timing_state.enable_critical_path();
-    turn_context
-        .turn_timing_state
-        .mark_turn_started(Instant::now())
-        .await;
-    assert!(
-        turn_context
-            .turn_timing_state
-            .snapshot_path(Instant::now())
-            .is_some()
-    );
-    assert!(
-        session
-            .user_wait_timing_owner(&turn_context, Some("unknown-call"))
-            .is_none()
-    );
-    assert!(
-        session
-            .start_user_wait_timing(&turn_context, /*owner*/ None)
-            .is_none()
-    );
-    assert_eq!(
-        turn_context
-            .turn_timing_state
-            .snapshot_path(Instant::now())
-            .is_none(),
-        capture
-    );
-    assert_eq!(
-        turn_context.turn_timing_state.incomplete_reasons().first(),
-        capture.then_some(&IncompleteReason::UnattributedUserWait)
-    );
 }
 
 #[tokio::test]

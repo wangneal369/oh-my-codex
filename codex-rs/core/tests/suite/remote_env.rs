@@ -13,7 +13,6 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use codex_api::AuthProvider;
 use codex_config::types::ApprovalsReviewer;
-use codex_core::CodexThreadSettingsOverrides;
 use codex_core::EnvironmentConfig;
 use codex_core::StartThreadOptions;
 use codex_core::TurnInputRequest;
@@ -1031,7 +1030,7 @@ async fn settings_update_does_not_retarget_active_turn_environment() -> Result<(
 
     let preview = test
         .codex
-        .preview_thread_settings_overrides(CodexThreadSettingsOverrides {
+        .preview_thread_settings_overrides(ThreadSettingsOverrides {
             environments: Some(next_environments.clone().into_requests()),
             ..Default::default()
         })
@@ -1862,7 +1861,7 @@ async fn shared_executor_keeps_ready_capability_roots_scoped_to_each_attachment(
         };
         let preview = test
             .codex
-            .preview_thread_settings_overrides(CodexThreadSettingsOverrides {
+            .preview_thread_settings_overrides(ThreadSettingsOverrides {
                 environments: Some(TurnEnvironmentRequests::new(
                     test.config.cwd.clone(),
                     vec![selection_override.into_request()],
@@ -2075,7 +2074,7 @@ async fn owner_network_policy_rejects_unsupported_environment_authority() -> Res
     };
     let preview_error = test
         .codex
-        .preview_thread_settings_overrides(CodexThreadSettingsOverrides {
+        .preview_thread_settings_overrides(ThreadSettingsOverrides {
             environments: Some(TurnEnvironmentRequests::new(
                 test.config.cwd.clone(),
                 vec![TurnEnvironmentRequest {
@@ -2395,7 +2394,7 @@ async fn pending_attachment_installs_configuration_before_waiting_turn_resumes()
     );
     for thread in [&waiting.thread, &independent.thread, &failed.thread] {
         let error = thread
-            .preview_thread_settings_overrides(CodexThreadSettingsOverrides {
+            .preview_thread_settings_overrides(ThreadSettingsOverrides {
                 environments: Some(downgraded_environments.clone().into_requests()),
                 ..Default::default()
             })

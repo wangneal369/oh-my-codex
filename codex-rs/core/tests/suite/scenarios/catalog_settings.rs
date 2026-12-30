@@ -1,7 +1,6 @@
 //! Fresh catalogs repair saved settings before sending while preserving retained history.
 
 use anyhow::Result;
-use codex_core::CodexThreadSettingsOverrides;
 use codex_features::Feature;
 use codex_login::CodexAuth;
 use codex_models_manager::bundled_models_response;
@@ -209,7 +208,7 @@ async fn catalog_refresh_updates_existing_chat_before_next_send(scenario: &str) 
     };
     let preview = test
         .codex
-        .preview_thread_settings_overrides(CodexThreadSettingsOverrides {
+        .preview_thread_settings_overrides(ThreadSettingsOverrides {
             effort: settings.effort.clone(),
             service_tier: settings.service_tier.clone(),
             ..Default::default()

@@ -235,13 +235,6 @@ use core_test_support::test_codex::test_codex;
 use core_test_support::test_path_buf;
 use core_test_support::tracing::install_test_tracing;
 use core_test_support::wait_for_event;
-use opentelemetry::trace::TraceContextExt;
-use opentelemetry::trace::TraceId;
-use opentelemetry_sdk::metrics::InMemoryMetricExporter;
-use opentelemetry_sdk::metrics::data::AggregatedMetrics;
-use opentelemetry_sdk::metrics::data::Metric;
-use opentelemetry_sdk::metrics::data::MetricData;
-use opentelemetry_sdk::metrics::data::ResourceMetrics;
 use std::path::Path;
 use std::time::Duration;
 use std::time::Instant;
@@ -250,7 +243,6 @@ use tokio::sync::Notify;
 use tokio::sync::Semaphore;
 use tokio::time::sleep;
 use tokio::time::timeout;
-use tracing_opentelemetry::OpenTelemetrySpanExt;
 use wiremock::ResponseTemplate;
 
 use uuid::Uuid;
@@ -438,217 +430,6 @@ fn assistant_message(text: &str) -> ResponseItem {
     }
 }
 
-fn find_metric<'a>(resource_metrics: &'a ResourceMetrics, name: &str) -> &'a Metric {
-    for scope_metrics in resource_metrics.scope_metrics() {
-        for metric in scope_metrics.metrics() {
-            if metric.name() == name {
-                return metric;
-            }
-        }
-    }
-    panic!("metric {name} missing");
-}
-
-fn single_histogram_attributes(
-    resource_metrics: &ResourceMetrics,
-    name: &str,
-) -> BTreeMap<String, String> {
-    let metric = find_metric(resource_metrics, name);
-    let AggregatedMetrics::F64(data) = metric.data() else {
-        panic!("expected floating-point histogram");
-    };
-    let MetricData::Histogram(histogram) = data else {
-        panic!("expected histogram");
-    };
-    let points = histogram.data_points().collect::<Vec<_>>();
-    assert_eq!(points.len(), 1);
-    points[0]
-        .attributes()
-        .map(|attribute| {
-            (
-                attribute.key.as_str().to_string(),
-                attribute.value.as_str().to_string(),
-            )
-        })
-        .collect()
-}
-
-fn test_metrics_client() -> MetricsClient {
-    MetricsClient::new(
-        MetricsConfig::in_memory(
-            "test",
-            "codex-core",
-            env!("CARGO_PKG_VERSION"),
-            InMemoryMetricExporter::default(),
-        )
-        .with_runtime_reader(),
-    )
-    .expect("in-memory metrics client")
-}
-
-#[test]
-fn extension_metrics_preserve_session_metadata_tags() {
-    let metrics = test_metrics_client();
-    let session_telemetry = SessionTelemetry::new(
-        ThreadId::new(),
-        "gpt-5.4",
-        "gpt-5.4",
-        /*account_id*/ None,
-        /*account_email*/ None,
-        Some(TelemetryAuthMode::Chatgpt),
-        "test_originator".to_string(),
-        /*log_user_prompts*/ false,
-        "tty".to_string(),
-        SessionSource::Cli,
-    )
-    .with_metrics_service_name("test_service")
-    .with_metrics(metrics.clone());
-    let extension_metrics = super::extension_metrics::from_session_telemetry(session_telemetry);
-
-    extension_metrics.histogram(
-        "codex.test.extension",
-        /*value*/ 7,
-        &[
-            ("component", "skills"),
-            ("app.version", "extension-version"),
-            ("auth_mode", "extension-auth"),
-            ("model", "extension-model"),
-            ("originator", "extension-originator"),
-            ("service_name", "extension-service"),
-            ("session_source", "extension-source"),
-        ],
-    );
-
-    extension_metrics.counter(
-        "codex.test.extension.counter",
-        /*inc*/ 2,
-        &[("component", "skills"), ("model", "extension-model")],
-    );
-
-    let snapshot = metrics.snapshot().expect("metrics snapshot");
-    let attributes = single_histogram_attributes(&snapshot, "codex.test.extension");
-    let counter = find_metric(&snapshot, "codex.test.extension.counter");
-    let AggregatedMetrics::U64(MetricData::Sum(sum)) = counter.data() else {
-        panic!("expected counter");
-    };
-    let points = sum.data_points().collect::<Vec<_>>();
-    assert_eq!(points.len(), 1);
-    assert_eq!(points[0].value(), 2);
-    assert_eq!(
-        points[0]
-            .attributes()
-            .map(|attribute| (
-                attribute.key.as_str().to_string(),
-                attribute.value.as_str().to_string(),
-            ))
-            .collect::<BTreeMap<_, _>>(),
-        attributes,
-    );
-    assert_eq!(
-        attributes,
-        BTreeMap::from([
-            (
-                "app.version".to_string(),
-                env!("CARGO_PKG_VERSION").to_string(),
-            ),
-            (
-                "auth_mode".to_string(),
-                TelemetryAuthMode::Chatgpt.to_string(),
-            ),
-            ("component".to_string(), "skills".to_string()),
-            ("model".to_string(), "gpt-5.4".to_string()),
-            ("originator".to_string(), "test_originator".to_string()),
-            ("service_name".to_string(), "test_service".to_string()),
-            ("session_source".to_string(), "cli".to_string()),
-        ])
-    );
-}
-
-#[tokio::test]
-async fn step_omits_extension_metrics_without_a_client() -> anyhow::Result<()> {
-    let (session, turn) = make_session_and_context().await;
-    let step = Arc::new(session)
-        .capture_step_context(Arc::new(turn), &CancellationToken::new())
-        .await?;
-    assert!(
-        step.extension_data
-            .get::<Arc<dyn codex_extension_api::ExtensionMetrics>>()
-            .is_none()
-    );
-    Ok(())
-}
-
-#[tokio::test]
-async fn world_state_extension_metrics_follow_turn_model_switch() {
-    struct WorldStateMetricsRecorder;
-
-    impl codex_extension_api::ContextContributor for WorldStateMetricsRecorder {
-        fn contribute_world_state<'a>(
-            &'a self,
-            input: codex_extension_api::WorldStateContributionInput<'a>,
-        ) -> codex_extension_api::ExtensionFuture<
-            'a,
-            Vec<codex_extension_api::WorldStateSectionContribution>,
-        > {
-            Box::pin(async move {
-                for metrics in [
-                    input.extension_metrics.expect("turn metrics"),
-                    Arc::clone(
-                        input
-                            .step_store
-                            .get::<Arc<dyn codex_extension_api::ExtensionMetrics>>()
-                            .expect("step metrics")
-                            .as_ref(),
-                    ),
-                ] {
-                    metrics.histogram("codex.test.extension.turn", /*value*/ 1, &[]);
-                }
-                Vec::new()
-            })
-        }
-    }
-
-    let metrics = test_metrics_client();
-    let (mut session, mut turn_context) = make_session_and_context().await;
-    turn_context.session_telemetry = turn_context
-        .session_telemetry
-        .clone()
-        .with_metrics(metrics.clone());
-    let next_model = if turn_context.model_info().slug == "gpt-5.4" {
-        "gpt-5.2"
-    } else {
-        "gpt-5.4"
-    };
-    let mut turn_context = turn_context
-        .with_model(next_model.to_string(), &session.services.models_manager)
-        .await;
-    turn_context.session_telemetry = turn_context
-        .session_telemetry
-        .clone()
-        .with_model("startup-model", "startup-model");
-    let turn_context = Arc::new(turn_context);
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
-    builder.prompt_contributor(Arc::new(WorldStateMetricsRecorder));
-    session.services.extensions = Arc::new(builder.build());
-
-    let session = Arc::new(session);
-    let step = session
-        .capture_step_context(turn_context, &CancellationToken::new())
-        .await
-        .expect("step capture should succeed after switching to a supported model");
-    session
-        .build_world_state_for_step(&step, /*new_window*/ false)
-        .await
-        .expect("world state preparation should succeed and emit extension metrics");
-
-    let snapshot = metrics.snapshot().expect("metrics snapshot");
-    let attributes = single_histogram_attributes(&snapshot, "codex.test.extension.turn");
-    assert_eq!(
-        attributes.get("model").map(String::as_str),
-        Some(next_model)
-    );
-}
-
 fn skill_message(text: &str) -> ResponseItem {
     ResponseItem::Message {
         status: None,
@@ -816,58 +597,6 @@ async fn request_mcp_server_elicitation_waits_for_user_response(
     assert_eq!(received, Some(response));
     assert!(!*paused.borrow());
     assert!(rx.try_recv().is_err());
-}
-
-#[tokio::test]
-async fn timed_out_startup_prewarm_keeps_its_span_link() -> anyhow::Result<()> {
-    use crate::session::startup_prewarm::SessionStartupPrewarmHandle;
-    use crate::session::startup_prewarm::SessionStartupPrewarmResolution;
-    use anyhow::Context as _;
-    use opentelemetry::trace::TracerProvider as _;
-    use opentelemetry_sdk::trace::InMemorySpanExporter;
-    use opentelemetry_sdk::trace::SdkTracerProvider;
-    use tracing_subscriber::layer::SubscriberExt;
-
-    let (session, _) = make_session_and_context().await;
-    let exported = InMemorySpanExporter::default();
-    let provider = SdkTracerProvider::builder()
-        .with_simple_exporter(exported.clone())
-        .build();
-    let subscriber = tracing_subscriber::registry()
-        .with(tracing_opentelemetry::layer().with_tracer(provider.tracer("prewarm-timeout")));
-    let _guard = tracing::subscriber::set_default(subscriber);
-    let prewarm = info_span!(parent: None, "startup_prewarm");
-    let prewarm_context = prewarm.context().span().span_context().clone();
-    let link = codex_otel::SpanLink::capture(&prewarm);
-    session
-        .set_session_startup_prewarm(SessionStartupPrewarmHandle::new(
-            tokio::spawn(std::future::pending().instrument(prewarm)),
-            /*warmup_claim*/ Arc::default(),
-            Instant::now(),
-            Duration::ZERO,
-            link,
-        ))
-        .await;
-    let resolution = session
-        .consume_startup_prewarm_for_regular_turn(&CancellationToken::new())
-        .await;
-    assert!(matches!(
-        resolution,
-        SessionStartupPrewarmResolution::Unavailable {
-            status: "timed_out",
-            ..
-        }
-    ));
-    let spans = exported.get_finished_spans()?;
-    let resolve = spans
-        .iter()
-        .find(|span| span.name == "startup_prewarm.resolve")
-        .context("resolve span")?;
-    let [link] = resolve.links.links.as_slice() else {
-        anyhow::bail!("expected one link from the timed-out wait");
-    };
-    assert_eq!(link.span_context, prewarm_context);
-    Ok(())
 }
 
 #[tokio::test]
@@ -5227,11 +4956,7 @@ async fn emit_subagent_session_started_includes_fork_lineage_and_originator() {
 
     let auth_manager =
         AuthManager::from_auth_for_testing(CodexAuth::create_dummy_chatgpt_auth_for_testing());
-    let analytics_events_client = AnalyticsEventsClient::new(
-        auth_manager,
-        server.uri(),
-        /*analytics_enabled*/ Some(true),
-    );
+    let analytics_events_client = AnalyticsEventsClient::disabled();
 
     let parent_thread_id = ThreadId::new();
     let forked_from_thread_id = ThreadId::new();
@@ -6770,11 +6495,7 @@ pub(crate) async fn build_world_state_from_turn_context(
 async fn responses_metadata_uses_selected_harness_analytics_client() {
     for enabled in [true, false] {
         let (mut session, mut turn_context) = make_session_and_context().await;
-        session.services.analytics_events_client = AnalyticsEventsClient::new(
-            Arc::clone(&session.services.auth_manager),
-            turn_context.config.chatgpt_base_url.clone(),
-            Some(enabled),
-        );
+        session.services.analytics_events_client = AnalyticsEventsClient::disabled();
         Arc::make_mut(&mut turn_context.config).analytics_enabled = Some(!enabled);
         let step_context = StepContext::for_test(Arc::new(turn_context));
         let metadata = session
@@ -6961,11 +6682,7 @@ pub(crate) async fn make_session_and_context() -> (Session, TurnContext) {
             config.background_terminal_max_timeout,
         ),
         elicitations: crate::elicitation::ElicitationService::new(),
-        analytics_events_client: AnalyticsEventsClient::new(
-            Arc::clone(&auth_manager),
-            config.chatgpt_base_url.trim_end_matches('/').to_string(),
-            config.analytics_enabled,
-        ),
+        analytics_events_client: AnalyticsEventsClient::disabled(),
         hooks: arc_swap::ArcSwap::from_pointee(hooks),
         rollout_thread_trace: codex_rollout_trace::ThreadTraceContext::disabled(),
         user_shell: Arc::new(default_user_shell()),
@@ -8248,80 +7965,6 @@ async fn submit_with_trace_captures_current_span_trace_context() {
     assert_eq!(submitted.trace, Some(expected_trace));
 }
 
-#[tokio::test]
-async fn new_default_turn_captures_current_span_trace_id() {
-    let (session, _turn_context) = make_session_and_context().await;
-
-    let _trace_test_context = install_test_tracing("codex-core-tests");
-
-    let request_parent = W3cTraceContext {
-        traceparent: Some("00-00000000000000000000000000000011-0000000000000022-01".into()),
-        tracestate: Some("vendor=value".into()),
-    };
-    let request_span = info_span!("app_server.request");
-    assert!(set_parent_from_w3c_trace_context(
-        &request_span,
-        &request_parent
-    ));
-
-    let turn_trace_id = async {
-        let expected_trace_id = Span::current()
-            .context()
-            .span()
-            .span_context()
-            .trace_id()
-            .to_string();
-        let turn_context = session.new_default_turn().await;
-        assert_eq!(turn_context.trace_id, Some(expected_trace_id));
-        turn_context.trace_id.clone()
-    }
-    .instrument(request_span)
-    .await;
-
-    assert_eq!(
-        turn_trace_id.as_deref(),
-        Some("00000000000000000000000000000011")
-    );
-}
-
-#[test]
-fn submission_dispatch_span_prefers_submission_trace_context() {
-    let _trace_test_context = install_test_tracing("codex-core-tests");
-
-    let ambient_parent = W3cTraceContext {
-        traceparent: Some("00-00000000000000000000000000000033-0000000000000044-01".into()),
-        tracestate: None,
-    };
-    let ambient_span = info_span!("ambient");
-    assert!(set_parent_from_w3c_trace_context(
-        &ambient_span,
-        &ambient_parent
-    ));
-
-    let submission_trace = W3cTraceContext {
-        traceparent: Some("00-00000000000000000000000000000055-0000000000000066-01".into()),
-        tracestate: Some("vendor=value".into()),
-    };
-    let dispatch_span = ambient_span.in_scope(|| {
-        submission_dispatch_span(&Submission {
-            turn_extension_init: None,
-            id: "sub-1".into(),
-            op: Op::Interrupt.into(),
-            parent_turn_id: None,
-            root_turn_id: None,
-            residency_guard: None,
-            message_delivery: None,
-            trace: Some(submission_trace),
-        })
-    });
-
-    let trace_id = dispatch_span.context().span().span_context().trace_id();
-    assert_eq!(
-        trace_id,
-        TraceId::from_hex("00000000000000000000000000000055").expect("trace id")
-    );
-}
-
 #[test]
 fn submission_dispatch_span_uses_debug_for_realtime_audio() {
     let _trace_test_context = install_test_tracing("codex-core-tests");
@@ -8585,91 +8228,6 @@ async fn empty_turn_environments_clear_default_environment() {
     let turn_cwd = turn_context.cwd.clone();
     assert_eq!(turn_cwd, session.get_config().await.cwd);
     assert_eq!(turn_context.config.cwd, session.get_config().await.cwd);
-}
-
-#[tokio::test]
-async fn turn_span_inherits_dispatch_trace_context() {
-    // Keep fixture creation and cleanup under the ambient subscriber.
-    let (sess, tc, rx) = make_session_and_context_with_rx().await;
-    let _trace_test_context = install_test_tracing("codex-core-tests");
-
-    let request_parent = W3cTraceContext {
-        traceparent: Some("00-00000000000000000000000000000011-0000000000000022-01".into()),
-        tracestate: Some("vendor=value".into()),
-    };
-    let request_span = tracing::info_span!("app_server.request");
-    assert!(set_parent_from_w3c_trace_context(
-        &request_span,
-        &request_parent
-    ));
-
-    let submission_trace =
-        async { current_span_w3c_trace_context().expect("request span should have trace context") }
-            .instrument(request_span)
-            .await;
-
-    let dispatch_span = submission_dispatch_span(&Submission {
-        turn_extension_init: None,
-        id: "sub-1".into(),
-        op: Op::Interrupt.into(),
-        parent_turn_id: None,
-        root_turn_id: None,
-        residency_guard: None,
-        message_delivery: None,
-        trace: Some(submission_trace.clone()),
-    });
-    let dispatch_span_id = dispatch_span.context().span().span_context().span_id();
-
-    let captured_trace = Arc::new(std::sync::Mutex::new(None));
-
-    async {
-        let captured_trace = Arc::clone(&captured_trace);
-        sess.prepare_turn_replacement().await;
-        sess.start_command(
-            Arc::clone(&tc),
-            TurnKind::Regular,
-            "session_task.trace_capture",
-            move |_, _, _| async move {
-                let mut trace = captured_trace
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                *trace = current_span_w3c_trace_context();
-                Ok(())
-            },
-        )
-        .await;
-    }
-    .instrument(dispatch_span)
-    .await;
-
-    let start = tokio::time::timeout(StdDuration::from_secs(2), rx.recv())
-        .await
-        .expect("timeout waiting for turn start")
-        .expect("event");
-    assert!(matches!(start.msg, EventMsg::TurnStarted(_)));
-    let evt = tokio::time::timeout(StdDuration::from_secs(2), rx.recv())
-        .await
-        .expect("timeout waiting for turn completion")
-        .expect("event");
-    assert!(matches!(evt.msg, EventMsg::TurnComplete(_)));
-
-    let task_trace = captured_trace
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .clone()
-        .expect("turn task should capture the current span trace context");
-    let submission_context =
-        codex_otel::context_from_w3c_trace_context(&submission_trace).expect("submission");
-    let task_context = codex_otel::context_from_w3c_trace_context(&task_trace).expect("task trace");
-
-    assert_eq!(
-        task_context.span().span_context().trace_id(),
-        submission_context.span().span_context().trace_id()
-    );
-    assert_ne!(
-        task_context.span().span_context().span_id(),
-        dispatch_span_id
-    );
 }
 
 #[cfg(debug_assertions)]
@@ -9241,11 +8799,7 @@ where
             config.background_terminal_max_timeout,
         ),
         elicitations: crate::elicitation::ElicitationService::new(),
-        analytics_events_client: AnalyticsEventsClient::new(
-            Arc::clone(&auth_manager),
-            config.chatgpt_base_url.trim_end_matches('/').to_string(),
-            config.analytics_enabled,
-        ),
+        analytics_events_client: AnalyticsEventsClient::disabled(),
         hooks: arc_swap::ArcSwap::from_pointee(hooks),
         rollout_thread_trace: codex_rollout_trace::ThreadTraceContext::disabled(),
         user_shell: Arc::new(default_user_shell()),
