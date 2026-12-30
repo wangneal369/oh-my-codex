@@ -15,7 +15,6 @@ pub(crate) mod event_processor_with_jsonl_output;
 pub(crate) mod exec_events;
 mod launch_flags;
 mod mcp_log_filter;
-mod remote;
 mod worktree;
 
 pub use cli::Cli;
@@ -74,7 +73,6 @@ use codex_app_server_protocol::TurnStartParams;
 use codex_app_server_protocol::TurnStartResponse;
 use codex_app_server_protocol::TurnStartedNotification;
 use codex_arg0::Arg0DispatchPaths;
-use codex_cloud_config::managed_config_bundle_loader_for_storage;
 use codex_config::CloudConfigBundleLoader;
 use codex_config::ConfigLayerSource;
 use codex_config::ConfigLoadError;
@@ -87,7 +85,6 @@ use codex_core::config::Config;
 use codex_core::config::ConfigBuilder;
 use codex_core::config::ConfigOverrides;
 use codex_core::config::ConfigTomlLoadResult;
-use codex_core::config::bootstrap_auth_config;
 use codex_core::config::edit::ConfigEditsBuilder;
 use codex_core::config::find_codex_home;
 use codex_core::config::load_config_toml_with_layer_stack;
@@ -305,7 +302,6 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
     cli.apply_launch_flags()?;
     cli.apply_conversation_options()?;
     let use_memories = cli.memory_preference()?;
-    remote::validate_cloud(&cli)?;
     if cli.trust && cli.ignore_user_config {
         anyhow::bail!(
             "--trust cannot be combined with --ignore-user-config: saved project trust decisions must be checked"
@@ -465,7 +461,7 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
     let managed_worktree = if worktree {
         let embedded_network_policy =
             codex_app_server_client::EmbeddedNetworkPolicy::load(&loader_overrides).await;
-        let gate_bootstrap = load_bootstrap_config_or_exit(
+        let _gate_bootstrap = load_bootstrap_config_or_exit(
             &codex_home,
             /*cwd*/ None,
             cli_kv_overrides.clone(),
@@ -474,14 +470,7 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
             CloudConfigBundleLoader::default(),
         )
         .await;
-        let gate_cloud_config = managed_config_bundle_loader_for_storage(
-            embedded_network_policy
-                .bind_bootstrap_auth(bootstrap_auth_config(&codex_home, &gate_bootstrap)?),
-            gate_bootstrap.config_layer_stack.requirements_toml(),
-            /*enable_codex_api_key_env*/ false,
-            /*resolution*/ None,
-        )
-        .await?;
+        let gate_cloud_config = CloudConfigBundleLoader::default();
         let gate_config = ConfigBuilder::default()
             .codex_home(codex_home.to_path_buf())
             .cli_overrides(cli_kv_overrides.clone())
@@ -571,18 +560,8 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
     )
     .await;
     let bootstrap_config_toml = &bootstrap_config.config_toml;
-    let bootstrap_auth_config = embedded_network_policy
-        .bind_bootstrap_auth(bootstrap_auth_config(&codex_home, &bootstrap_config)?);
-    // API keys cannot fetch workspace-managed configuration. Preserve the
-    // existing ChatGPT bootstrap identity even when model requests allow
-    // CODEX_API_KEY.
-    let cloud_config_bundle = managed_config_bundle_loader_for_storage(
-        bootstrap_auth_config,
-        bootstrap_config.config_layer_stack.requirements_toml(),
-        /*enable_codex_api_key_env*/ false,
-        /*resolution*/ None,
-    )
-    .await?;
+    let _ = (&bootstrap_config, &embedded_network_policy);
+    let cloud_config_bundle = CloudConfigBundleLoader::default();
     if let Some(worktree) = managed_worktree.as_ref() {
         // Destination auth can fetch source policy that the host bootstrap could not.
         let source_config = ConfigBuilder::default()
@@ -751,40 +730,13 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
 
     set_default_client_residency_requirement(config.enforce_residency.value());
 
-    // Cloud checks the saved ChatGPT login at connection time. The local check
-    // prefers CODEX_API_KEY and can clear the saved login on a mismatch.
-    if !cloud.enabled
-        && let Err(err) = enforce_login_restrictions(&config.auth_config()).await
-    {
+    if let Err(err) = enforce_login_restrictions(&config.auth_config()).await {
         eprintln!("{err}");
         std::process::exit(1);
     }
 
     if cloud.enabled {
-        codex_app_server_client::cloud_backend::validate_cli_config(&config)
-            .map_err(|err| anyhow::anyhow!("{err}"))?;
-        anyhow::ensure!(
-            skip_git_repo_check || get_git_repo_root(config.cwd.as_path()).is_some(),
-            "Not inside a trusted directory and --skip-git-repo-check was not specified."
-        );
-        let turn = remote::prepare(command, prompt, images, color, last_message_file, json_mode)?;
-        let model = if overrides.model.is_some()
-            || cli_kv_overrides.iter().any(|(key, _)| key == "model")
-        {
-            config.model.clone()
-        } else {
-            None
-        };
-        return remote::run_cloud(
-            turn,
-            &config,
-            model,
-            conversation.effort,
-            cloud.environment,
-            loader_overrides,
-            strict_config,
-        )
-        .await;
+        anyhow::bail!("--cloud is unavailable in this local build");
     }
 
     let otel = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -1213,9 +1165,7 @@ async fn run_exec_session(args: ExecRunArgs) -> anyhow::Result<()> {
         ..thread_start_params_from_config(&config, &thread_source)
     };
     // Config can change while exec waits for stdin. Use the loaded thread's permissions.
-    let AppServerClient::InProcess(embedded_client) = &client else {
-        unreachable!("local exec uses an embedded app-server");
-    };
+    let AppServerClient::InProcess(embedded_client) = &client;
     let read_permissions = async |thread: &AppServerThread| -> anyhow::Result<_> {
         let id = ThreadId::from_string(&thread.id)?;
         Ok(embedded_client.thread_permissions(id).await?)
@@ -1641,7 +1591,6 @@ async fn finish_turn(
     // Track whether a fatal error was reported by the server so we can
     // exit with a non-zero status for automation-friendly signaling.
     let mut error_seen = false;
-    let mut cloud_turn_started = matches!(client, AppServerClient::Cloud(_)).then_some(false);
     let mut interrupt_channel_open = true;
     let primary_thread_id_for_requests = thread_id;
     loop {
@@ -1661,10 +1610,7 @@ async fn finish_turn(
                             thread_id: primary_thread_id_for_requests.clone(),
                             // Local exec owns the thread. An untargeted interrupt also
                             // works before the server announces the turn as active.
-                            turn_id: match &client {
-                                AppServerClient::InProcess(_) => String::new(),
-                                AppServerClient::Cloud(_) => task_id.clone(),
-                            },
+                            turn_id: String::new(),
                         },
                     },
                     "turn/interrupt",
@@ -1756,7 +1702,7 @@ async fn finish_turn(
                     &notification,
                     &primary_thread_id_for_requests,
                     &task_id,
-                    cloud_turn_started.as_mut(),
+                    None,
                 ) {
                     if let Err(err) = maybe_backfill_turn_completed_items(
                         thread_ephemeral,
@@ -1767,11 +1713,6 @@ async fn finish_turn(
                     )
                     .await
                     {
-                        if matches!(client, AppServerClient::Cloud(_))
-                            && matches!(&notification, ServerNotification::TurnCompleted(turn) if turn.turn.status == codex_app_server_protocol::TurnStatus::Completed)
-                        {
-                            anyhow::bail!("Could not recover the Cloud reply: {err}");
-                        }
                         warn!("{err}");
                     }
 
@@ -1820,21 +1761,6 @@ async fn finish_turn(
             AppServerEvent::Disconnected { message } => {
                 anyhow::bail!("app-server disconnected: {message}")
             }
-            AppServerEvent::ThreadStreamDisconnected(error) => {
-                anyhow::bail!("app-server stream disconnected: {}", error.error.message)
-            }
-            AppServerEvent::CloudInventoryChanged(Some(notification)) => {
-                if let ServerNotification::ThreadStatusChanged(status) = *notification
-                    && status.thread_id == primary_thread_id_for_requests
-                    && matches!(status.status, codex_app_server_protocol::ThreadStatus::Active { active_flags } if !active_flags.is_empty())
-                {
-                    anyhow::bail!(
-                        "Cloud thread {primary_thread_id_for_requests} is waiting for approval or user input. Open it in an interactive client to continue."
-                    );
-                }
-            }
-            AppServerEvent::CloudInventoryChanged(None)
-            | AppServerEvent::ThreadStreamReconnected(_) => {}
             AppServerEvent::Lagged { skipped } => {
                 let message = lagged_event_warning_message(skipped);
                 warn!("{message}");

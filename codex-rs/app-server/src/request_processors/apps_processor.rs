@@ -5,8 +5,6 @@ use codex_connectors::AppToolPolicyEvaluator;
 mod installed;
 mod read;
 
-pub(super) use read::APP_READ_MAX_IDS;
-
 pub(crate) struct AppsRequestProcessor {
     thread_manager: Arc<ThreadManager>,
     outgoing: Arc<OutgoingMessageSender>,
@@ -179,7 +177,7 @@ impl AppsRequestProcessor {
         outgoing: &Arc<OutgoingMessageSender>,
         params: AppsListParams,
         config: Config,
-        environment_manager: Arc<EnvironmentManager>,
+        _environment_manager: Arc<EnvironmentManager>,
         mcp_manager: Arc<McpManager>,
         plugins_manager: Arc<PluginsManager>,
     ) -> Result<(AppsListResponse, bool), JSONRPCErrorError> {
@@ -204,9 +202,9 @@ impl AppsRequestProcessor {
             codex_connectors::ConnectorSnapshot::from_plugin_capability_summaries(
                 loaded_plugins.capability_summaries(),
             );
-        let plugin_apps = connector_snapshot.connector_ids().to_vec();
+        let _plugin_apps = connector_snapshot.connector_ids().to_vec();
         let mut config = config;
-        let auth = match mcp_manager
+        let _auth = match mcp_manager
             .auth_manager()
             .auth_with_http_client_factory()
             .await
@@ -217,7 +215,7 @@ impl AppsRequestProcessor {
             }
             None => None,
         };
-        let runtime = mcp_manager
+        let _runtime = mcp_manager
             .runtime_auth_for_config(&config)
             .map(|(slot, mode)| {
                 slot.get()
@@ -228,41 +226,24 @@ impl AppsRequestProcessor {
                     })
             })
             .transpose()?;
-        let mut accessible_connectors =
-            connectors::list_cached_accessible_connectors_from_mcp_tools(&config, auth.as_ref());
-        let mut all_connectors =
-            connectors::list_cached_all_connectors(&config, auth.as_ref(), &plugin_apps);
+        let mut accessible_connectors: Option<Vec<AppInfo>> = None;
+        let mut all_connectors: Option<Vec<AppInfo>> = None;
         let cached_all_connectors = all_connectors.clone();
 
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
 
-        let accessible_config = config.clone();
         let accessible_tx = tx.clone();
         tokio::spawn(async move {
-            let result = connectors::list_accessible_connectors_from_mcp_tools_with_mcp_manager(
-                &accessible_config,
-                force_refetch,
-                Arc::clone(&environment_manager),
-                mcp_manager,
-            )
-            .await
-            .map_err(|err| format!("failed to load accessible apps: {err}"));
-            let _ = accessible_tx.send(AppListLoadResult::Accessible(result));
+            let _ = accessible_tx.send(AppListLoadResult::Accessible(Ok(
+                AccessibleConnectorsStatus {
+                    connectors: Vec::new(),
+                    codex_apps_ready: true,
+                },
+            )));
         });
 
-        let all_config = config.clone();
-        let all_plugin_apps = plugin_apps.clone();
         tokio::spawn(async move {
-            let result = connectors::list_all_connectors_with_options(
-                &all_config,
-                auth.as_ref(),
-                runtime.as_ref(),
-                force_refetch,
-                &all_plugin_apps,
-            )
-            .await
-            .map_err(|err| format!("failed to list apps: {err}"));
-            let _ = tx.send(AppListLoadResult::Directory(result));
+            let _ = tx.send(AppListLoadResult::Directory(Ok(Vec::new())));
         });
 
         let app_list_deadline = tokio::time::Instant::now() + APP_LIST_LOAD_TIMEOUT;
@@ -442,10 +423,9 @@ fn merge_loaded_apps(
     all_connectors: Option<&[AppInfo]>,
     accessible_connectors: Option<&[AppInfo]>,
 ) -> Vec<AppInfo> {
-    let all_connectors_loaded = all_connectors.is_some();
-    let all = all_connectors.map_or_else(Vec::new, <[AppInfo]>::to_vec);
-    let accessible = accessible_connectors.map_or_else(Vec::new, <[AppInfo]>::to_vec);
-    connectors::merge_connectors_with_accessible(all, accessible, all_connectors_loaded)
+    all_connectors
+        .or(accessible_connectors)
+        .map_or_else(Vec::new, <[AppInfo]>::to_vec)
 }
 
 fn should_send_app_list_updated_notification(

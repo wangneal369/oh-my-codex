@@ -12,8 +12,6 @@ use crate::backend_id::ThreadKey;
 use crate::reactive::OrderedStarts;
 use crate::reactive::Task;
 use codex_app_server_client::AppServerEvent;
-use codex_app_server_client::CloudRecoverySignInChanged;
-use codex_app_server_client::CloudRequestHandle;
 use codex_app_server_protocol::AccountUpdateReason;
 use codex_app_server_protocol::ThreadStatus::Idle;
 use std::task::Poll;
@@ -42,7 +40,7 @@ pub(super) struct CloudRows {
     // Selection and cancellation can both leave a stream parked until the worker releases it.
     reserved: HashSet<ThreadKey>,
     capacity_check: Option<ThreadKey>,
-    handle: Option<CloudRequestHandle>,
+    handle: Option<()>,
     rows: HashMap<ThreadKey, Row>,
     bootstrap: Arc<OnceCell<AppServerBootstrap>>,
     opens: OrderedStarts,
@@ -82,7 +80,7 @@ pub(super) struct Cached {
 }
 
 pub(super) enum Progress {
-    Prepared(Box<Cached>, CloudRequestHandle),
+    Prepared(Box<Cached>, ()),
     Loaded(Vec<String>),
     Committed,
     Selected,
@@ -111,16 +109,9 @@ impl CloudRows {
     }
 
     fn check_access(&mut self, owner: BackendId) -> Result<(), &'static str> {
-        if self.login_revoked.is_cancelled() {
-            return Err("Cloud sign-in changed. Sign in again and reopen Codex.");
-        }
-        let handle = self.handle.as_ref();
-        if handle.is_some_and(CloudRequestHandle::model_catalog_is_current) {
-            return Ok(());
-        }
         self.reset();
         self.owner = Some(owner);
-        Err("Cloud connection changed. Reopen Codex to continue.")
+        Err("Cloud backend is unavailable in this local build.")
     }
 
     pub(super) fn contains(&self, key: ThreadKey) -> bool {
@@ -139,9 +130,6 @@ impl CloudRows {
     }
 
     pub(super) fn preview(&mut self, key: ThreadKey) -> Option<&mut super::cloud_open::CloudOpen> {
-        if !self.handle.as_ref()?.model_catalog_is_current() {
-            self.clear_previews();
-        }
         self.rows.get_mut(&key)?.preview.as_deref_mut()
     }
 
@@ -152,9 +140,7 @@ impl CloudRows {
     }
 
     pub(super) fn reset(&mut self) {
-        if let Some(handle) = self.handle.take() {
-            handle.set_visible_threads(Default::default());
-        }
+        self.handle = None;
         *self = Self::default();
     }
 
@@ -210,7 +196,6 @@ impl App {
                 true
             }
             AppServerEvent::ServerNotification(n)
-            | AppServerEvent::CloudInventoryChanged(Some(n))
                 if matches!(n.as_ref(), ServerNotification::AccountUpdated(update)
                     if update.reason != Some(AccountUpdateReason::WorkspaceRoutingReady)) =>
             {
@@ -227,26 +212,7 @@ impl App {
             return rows.reset();
         }
         let notification = match event {
-            AppServerEvent::ThreadStreamDisconnected(error) => {
-                let Ok(id) = ThreadId::from_string(&error.thread_id) else {
-                    return;
-                };
-                let key = owner.thread(id);
-                rows.capacity_check = None;
-                if let Some(row) = rows.rows.get_mut(&key) {
-                    let focused = self.thread_views.current_key() == Some(key);
-                    let chat = &self.thread_views.current().chat_widget;
-                    if error.will_retry || !focused || !chat.cloud_connection_pending() {
-                        return row.retry();
-                    }
-                    rows.manual.insert(key);
-                    rows.rows.remove(&key);
-                    self.prompt_cloud_retry(key);
-                }
-                return;
-            }
-            AppServerEvent::ServerNotification(n)
-            | AppServerEvent::CloudInventoryChanged(Some(n)) => n,
+            AppServerEvent::ServerNotification(n) => n,
             _ => return,
         };
         let Thread(id) = server_notification_thread_target(notification) else {
@@ -327,11 +293,6 @@ impl App {
         let owner = server.backend_id();
         if rows.owner.is_none() {
             rows.owner = Some(owner);
-            if let AppServerRequestHandle::Cloud(handle) = server.request_handle()
-                && handle.set_visible_threads(Default::default())
-            {
-                rows.handle = Some(handle);
-            }
         }
         let Some(handle) = rows.handle.clone() else {
             return;
@@ -356,7 +317,7 @@ impl App {
             wanted.truncate(MAX_SUBSCRIBED_THREADS);
         }
         let rows = &mut self.agents_overview.cloud_rows;
-        if wanted != rows.wanted || (!wanted.is_empty() && !handle.model_catalog_is_current()) {
+        if wanted != rows.wanted {
             let denied = self.check_cloud_access(owner).is_err();
             let rows = &mut self.agents_overview.cloud_rows;
             if editing.is_some_and(|k| denied || (rows.contains(k) && !wanted.contains(&k))) {
@@ -366,8 +327,7 @@ impl App {
             if denied {
                 return;
             }
-            handle
-                .set_visible_threads(wanted.iter().map(|key| key.thread_id.to_string()).collect());
+            let _ = handle;
             rows.rows.retain(|key, _| wanted.contains(key));
             for key in rows.wanted.iter().filter(|key| !wanted.contains(key)) {
                 if self.thread_views.get(*key).is_some_and(|v| {
@@ -497,7 +457,7 @@ impl App {
                     metadata: prepared.metadata,
                     blocks_direct_input: started.blocks_direct_input,
                 };
-                Ok(Progress::Prepared(Box::new(cache), prepared.scoped))
+                Ok(Progress::Prepared(Box::new(cache), ()))
             });
             let row = self.agents_overview.cloud_rows.rows.entry(key).or_default();
             row.work = Some(load);
@@ -543,10 +503,7 @@ impl App {
         if let Err(err) = &result
             && let Some(TypedRequestError::Transport { source, .. }) = err.downcast_ref()
         {
-            if matches!(source.get_ref(), Some(e) if e.is::<CloudRecoverySignInChanged>()) {
-                // All rows share these pinned credentials.
-                rows.require_sign_in(owner);
-            } else if source.kind() == std::io::ErrorKind::Unsupported {
+            if source.kind() == std::io::ErrorKind::Unsupported {
                 rows.manual.insert(key);
                 rows.rows.remove(&key);
             }
@@ -576,13 +533,12 @@ impl App {
                 rows.reserved
                     .retain(|k| rows.wanted.contains(k) || ids.contains(&k.thread_id.to_string()));
             }
-            Ok(Progress::Prepared(cache, scoped)) => {
+            Ok(Progress::Prepared(cache, _scoped)) => {
                 // Live replies can arrive before the commit acknowledgment.
                 let overview = &mut self.threads.overview;
                 overview.dispatched_requests.entry(id).or_default();
                 row.cache = Some(cache);
                 row.work = Some(Task::spawn(async move {
-                    scoped.commit_prepared_resume().await?;
                     Ok(Progress::Committed)
                 }));
             }

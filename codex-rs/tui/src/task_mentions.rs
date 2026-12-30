@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_client::CloudRequestHandle;
 use codex_app_server_protocol::ClientRequest;
 use codex_app_server_protocol::RequestId;
 use codex_app_server_protocol::SortDirection;
@@ -61,39 +60,15 @@ pub(crate) fn merge_search_results(
     tasks.splice(at..at, matches);
 }
 
-// A local server can retain an earlier login or use process-local credentials.
-// Compare its live user and workspace, even when the saved Cloud login is current.
-async fn local_login_matches(
-    caller: &AppServerRequestHandle,
-    viewer: Option<(&str, &str)>,
-) -> bool {
-    let Some(viewer) = viewer else {
-        return false;
-    };
-    crate::app_server_session::account::local_chatgpt_identity(caller)
-        .await
-        .is_some_and(|(user, workspace)| (user.as_str(), workspace.as_str()) == viewer)
-}
-
-pub(crate) async fn cloud_login_is_current(
-    caller: &AppServerRequestHandle,
-    cloud: &CloudRequestHandle,
-) -> bool {
-    (matches!(caller, AppServerRequestHandle::Cloud(_))
-        || local_login_matches(caller, cloud.viewer()).await)
-        && cloud.preview_login_is_current().await
-}
-
-type VerifyLogin = for<'a> fn(
-    &'a AppServerRequestHandle,
-    &'a CloudRequestHandle,
-) -> futures::future::BoxFuture<'a, bool>;
+// Cloud task mentions are disabled in this local build.
+type VerifyLogin = ();
 
 /// Owns the pending task search for a session and cancels it when replaced or dropped.
 #[derive(Default)]
 pub(crate) struct TaskSearch {
     pending: Option<AbortOnDropHandle<()>>,
     #[cfg(test)]
+    #[allow(dead_code)]
     pub(crate) verify_login: Option<VerifyLogin>,
 }
 
@@ -105,7 +80,7 @@ impl TaskSearch {
     pub(crate) fn spawn(
         &mut self,
         sources: Vec<AppServerRequestHandle>,
-        cloud_epoch: std::sync::Weak<()>,
+        _cloud_epoch: std::sync::Weak<()>,
         query: String,
         current_thread_id: ThreadId,
         cwd: PathBuf,
@@ -115,39 +90,20 @@ impl TaskSearch {
         if query.trim().is_empty() {
             return;
         }
-        let Some(caller) = sources.first().cloned() else {
+        let Some(_caller) = sources.first().cloned() else {
             return;
         };
-        let verify_login: VerifyLogin =
-            |caller, cloud| Box::pin(cloud_login_is_current(caller, cloud));
-        #[cfg(test)]
-        let verify_login = self.verify_login.unwrap_or(verify_login);
         let current = current_thread_id.to_string();
-        // Publish each source independently. A slow Cloud login or request must
-        // never hold up the local picker, including when a query is replaced.
         let search = async move |handle: AppServerRequestHandle| {
-            let cloud = match &handle {
-                AppServerRequestHandle::Cloud(handle) => Some(handle),
-                _ => None,
-            };
-            let login_current = async || match cloud {
-                Some(cloud) => tokio::time::timeout(SEARCH_TIMEOUT, verify_login(&caller, cloud))
-                    .await
-                    .unwrap_or(false),
-                None => true,
-            };
             let publish = |matches| {
                 app_event_tx.send(AppEvent::TaskSearchResult {
                     thread_id: current_thread_id,
-                    cloud_epoch: cloud.map(|_| cloud_epoch.clone()),
+                    cloud_epoch: None,
                     query: query.clone(),
                     matches,
                 })
             };
-            if !login_current().await {
-                return publish(Vec::new());
-            }
-            let label_style = ThreadLabelStyle::from_is_cloud(cloud.is_some());
+            let label_style = ThreadLabelStyle::from_is_cloud(false);
             let params = ThreadListParams {
                 include_attached_threads: false,
                 current_account_only: true,
@@ -182,17 +138,13 @@ impl TaskSearch {
                 .ok()
                 .and_then(Result::ok)
             };
-            let (recent, filtered) = tokio::join!(list(params.clone()), async {
-                // Cloud supports a recent page, but no title filter. Keep the query local.
-                if cloud.is_some() {
-                    return None;
-                }
+            let (recent, filtered) = tokio::join!(
+                list(params.clone()),
                 list(ThreadListParams {
                     search_term: Some(query.trim().to_string()),
                     ..params
                 })
-                .await
-            });
+            );
             let mut threads = filtered.map(|page| page.data).unwrap_or_default();
             if let Some(recent) = recent {
                 for thread in recent.data {
@@ -201,11 +153,7 @@ impl TaskSearch {
                     }
                 }
             }
-            let mut matches = Self::task_matches(threads, &current, &cwd, label_style);
-            // The saved credential can change while the list is in flight.
-            if !login_current().await {
-                matches.clear();
-            }
+            let matches = Self::task_matches(threads, &current, &cwd, label_style);
             publish(matches);
         };
         self.pending = Some(AbortOnDropHandle::new(tokio::spawn(async move {

@@ -1053,24 +1053,7 @@ async fn join_initial_pages(
     items: impl Future<Output = Result<ThreadItemsListResponse>>,
     turns: impl Future<Output = Result<TurnsPage>>,
 ) -> Result<(ThreadItemsListResponse, TurnsPage)> {
-    use codex_app_server_client::PreparedResumeEnded;
-    use codex_app_server_client::TypedRequestError;
-
-    let turns = async {
-        let page = turns.await;
-        if let Err(error) = &page
-            && let Some(TypedRequestError::Transport { source, .. }) = error.downcast_ref()
-            && let Some(cause) = source.get_ref()
-            && cause.is::<PreparedResumeEnded>()
-        {
-            // The worker can send an item error and retire between polls.
-            // Receive its reply before reporting the resulting cancellation.
-            return Ok(page);
-        }
-        page.map(Ok)
-    };
-    let (items, turns) = tokio::try_join!(items, turns)?;
-    Ok((items, turns?))
+    tokio::try_join!(items, turns)
 }
 
 fn rendered_history_rows(

@@ -11,8 +11,6 @@ use crate::legacy_core::config::Config;
 use crate::reactive::Task;
 use codex_app_server_client::AppServerClient;
 use codex_app_server_client::AppServerEvent;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_client::CloudRequestHandle;
 use codex_app_server_protocol::ServerNotification;
 use color_eyre::Result;
 use std::collections::HashMap;
@@ -29,20 +27,14 @@ type CloudDiscovery = futures::future::BoxFuture<'static, Option<DiscoveredCloud
 pub(super) async fn next_discovered_cloud(
     loading: &mut Option<Task<Option<DiscoveredCloud>>>,
     candidate: &mut Option<DiscoveredCloud>,
-    login: &mut Option<Task<bool>>,
-    check: fn(CloudRequestHandle) -> Task<bool>,
+    _login: &mut Option<Task<bool>>,
+    _check: fn(()) -> Task<bool>,
 ) -> Option<(DiscoveredCloud, bool)> {
     if candidate.is_none() {
         *candidate = Task::take(loading).await?;
     }
-    let (client, _) = candidate.as_deref()?;
-    let valid = if let AppServerRequestHandle::Cloud(handle) = client.request_handle() {
-        confirm_cloud_login(login, || check(handle.clone())).await
-            && handle.model_catalog_is_current()
-    } else {
-        false
-    };
-    Some((candidate.take()?, valid))
+    let _ = candidate.as_deref()?;
+    Some((candidate.take()?, false))
 }
 
 /// Only trust a successful check delivered while this select arm is active.
@@ -69,7 +61,7 @@ pub(crate) struct InitialBackendSessions {
     pub(super) others: Vec<AppServerSession>,
     // Daemon recovery revokes the old Cloud permit, so discovery must be repeatable.
     pub(crate) discover_cloud: Option<Box<dyn FnMut() -> CloudDiscovery>>,
-    pub(super) check_cloud_login: fn(CloudRequestHandle) -> Task<bool>,
+    pub(super) check_cloud_login: fn(()) -> Task<bool>,
 }
 
 impl InitialBackendSessions {
@@ -78,9 +70,7 @@ impl InitialBackendSessions {
             initial,
             others: Vec::new(),
             discover_cloud: None,
-            check_cloud_login: |handle| {
-                Task::spawn(async move { handle.preview_login_is_current().await })
-            },
+            check_cloud_login: |_| Task::spawn(async { false }),
         }
     }
 }

@@ -38,7 +38,6 @@ use codex_app_server_client::InProcessAppServerClient;
 use codex_app_server_client::InProcessClientStartArgs;
 pub use codex_app_server_client::LocalStateDbStartupError;
 use codex_app_server_client::TypedRequestError;
-use codex_app_server_client::cloud_backend;
 use codex_app_server_protocol::Account as AppServerAccount;
 use codex_app_server_protocol::AskForApproval;
 use codex_app_server_protocol::ConfigWarningNotification;
@@ -48,7 +47,6 @@ use codex_app_server_protocol::ThreadListCwdFilter;
 use codex_app_server_protocol::ThreadListParams;
 use codex_app_server_protocol::ThreadSortKey as AppServerThreadSortKey;
 use codex_app_server_protocol::ThreadSourceKind;
-use codex_cloud_config::managed_config_bundle_loader_for_storage;
 use codex_config::CloudConfigBundleLoader;
 use codex_config::ConfigLoadError;
 use codex_config::LoaderOverrides;
@@ -398,13 +396,7 @@ async fn start_app_server(
     storage: &mut EmbeddedStorage,
 ) -> color_eyre::Result<AppServerClient> {
     if *target == AppServerTarget::Cloud {
-        return cloud_backend::connect_cli(
-            &server_config()?,
-            loader_overrides,
-            strict_config,
-            codex_cloud_config::managed_config_bundle_loader_for_auth,
-        )
-        .await;
+        color_eyre::eyre::bail!("Cloud backend is unavailable in this local build.");
     }
     if let Some(client) = connect_or_fallback(target, settings.prefer_search_mcp).await? {
         return Ok(client);
@@ -922,22 +914,13 @@ fn app_server_target_for_launch(
 }
 
 async fn cloud_config_bundle_for_app_server_target(
-    app_server_target: &AppServerTarget,
-    bootstrap_config: &ConfigTomlLoadResult,
-    codex_home: &Path,
-    embedded_network_policy: &codex_app_server_client::EmbeddedNetworkPolicy,
-    resolution: Option<&codex_config::ConfigServerResolution>,
+    _app_server_target: &AppServerTarget,
+    _bootstrap_config: &ConfigTomlLoadResult,
+    _codex_home: &Path,
+    _embedded_network_policy: &codex_app_server_client::EmbeddedNetworkPolicy,
+    _resolution: Option<&codex_config::ConfigServerResolution>,
 ) -> std::io::Result<CloudConfigBundleLoader> {
-    managed_config_bundle_loader_for_storage(
-        embedded_network_policy
-            .bind_bootstrap_auth(app_server_target.auth_config_for_cloud_loader(
-                bootstrap_auth_config(codex_home, bootstrap_config)?,
-            )),
-        bootstrap_config.config_layer_stack.requirements_toml(),
-        /*enable_codex_api_key_env*/ false,
-        resolution,
-    )
-    .await
+    Ok(CloudConfigBundleLoader::default())
 }
 
 fn loader_overrides_are_default(loader_overrides: &LoaderOverrides) -> bool {
@@ -1420,24 +1403,7 @@ async fn run_ratatui_app(
         }
         let reloaded_config = startup_draft
             .run_until(&mut tui, async {
-                // If this onboarding run included the login step, always refresh the cloud config
-                // bundle and rebuild config. This avoids missing newly available cloud-managed
-                // policy due to login status detection edge cases.
-                if show_login_screen && !uses_remote_workspace && !workload_identity_selected {
-                    cloud_config_bundle = managed_config_bundle_loader_for_storage(
-                        embedded_network_policy.bind_bootstrap_auth(AuthConfig {
-                            chatgpt_base_url: policy_base_url,
-                            ..initial_config.auth_config()
-                        }),
-                        initial_config.config_layer_stack.requirements_toml(),
-                        /*enable_codex_api_key_env*/ false,
-                        // The server may have started requiring OAuth during onboarding.
-                        cloud_config_bundle
-                            .config_server_resolution()
-                            .filter(|resolution| resolution.resolved.oauth.is_some()),
-                    )
-                    .await?;
-                }
+                let _ = (show_login_screen, uses_remote_workspace, workload_identity_selected, &policy_base_url, &mut cloud_config_bundle);
 
                 // Reload config when persisted trust or auth changes alter the current process.
                 Ok::<_, std::io::Error>(
@@ -2244,37 +2210,8 @@ async fn run_ratatui_app(
         Ok(StartupHooksReviewOutcome::OpenHooksBrowser(data)) => Some(data),
     };
 
-    let mut initial_backends = app::backend_sessions::InitialBackendSessions::singleton(app_server);
-    if cfg!(any(target_os = "macos", target_os = "linux", windows))
-        && config.features.enabled(Feature::TuiMultiBackend)
-        && cloud_preview_available
-        && !workload_identity_selected
-        && config
-            .config_layer_stack
-            .requirements_toml()
-            .config_server
-            .is_none()
-    {
-        let cloud_config = config.clone();
-        let loader_overrides = loader_overrides.clone();
-        // Local startup never waits for optional discovery. The event loop owns the lookup
-        // until the existing managed-policy deadline, or drops it when this session exits.
-        initial_backends.discover_cloud = Some(Box::new(move || {
-            let cloud_config = cloud_config.clone();
-            let loader_overrides = loader_overrides.clone();
-            boxed_future!(async move {
-                let client = cloud_backend::connect_cli(
-                    &cloud_config,
-                    loader_overrides,
-                    strict_config,
-                    codex_cloud_config::managed_config_bundle_loader_for_auth,
-                )
-                .await
-                .ok()?;
-                Some(Box::new((client, cloud_config)))
-            })
-        }));
-    }
+    let initial_backends = app::backend_sessions::InitialBackendSessions::singleton(app_server);
+    let _ = cloud_preview_available;
 
     // Keep the large event-loop future out of the enclosing startup futures so session
     // transitions have enough stack headroom to rebuild configuration and the chat widget.

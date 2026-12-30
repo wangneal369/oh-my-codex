@@ -216,7 +216,7 @@ pub(crate) mod app_server_requests;
 mod app_server_thread_ownership;
 mod backend_banner_fallback;
 mod backend_events;
-mod backend_preferences;
+pub(crate) mod backend_preferences;
 mod backend_registry;
 mod backend_threads;
 use backend_threads::BackendThreads;

@@ -26,7 +26,6 @@ use chrono::Utc;
 use codex_app_server_client::AppServerRequestHandle;
 use codex_app_server_protocol::AuthMode;
 use codex_app_server_protocol::GetAuthStatusResponse;
-use codex_backend_client::AccountsCheckResponse;
 use codex_http_client::ClientRouteClass;
 use codex_http_client::RequestBuilder;
 use codex_http_client::RouteAwareClientPool;
@@ -735,49 +734,7 @@ impl Client {
     /// Messaging uses the global user in personal accounts and the membership in
     /// workspaces, even when the selected Dot itself is personal.
     async fn viewer(&self) -> Result<&Viewer> {
-        self.viewer
-            .get_or_try_init(|| async {
-                let unknown = || RoomUnavailable("Could not verify the signed-in Dot viewer");
-                let login = self.auth.get_token_data()?;
-                let (account, user) = identity(&login).ok_or_else(unknown)?;
-                if !token_matches_identity(&login, &login.access_token) {
-                    return Err(unknown().into());
-                }
-                let inventory: AccountsCheckResponse = self
-                    .json(self.http.get(format!("{}/wham/accounts/check", self.base)))
-                    .await
-                    .map_err(|error| {
-                        if error.is::<RoomUnavailable>() {
-                            // An unavailable account inventory does not revoke a room.
-                            anyhow::anyhow!("Could not verify the selected Dot account")
-                        } else {
-                            error
-                        }
-                    })?;
-                let mut matches = inventory
-                    .accounts
-                    .iter()
-                    .filter(|entry| entry.id == account);
-                let selected = matches.next().ok_or_else(unknown)?;
-                if !inventory.inventory_complete
-                    || matches.next().is_some()
-                    || selected.is_deactivated
-                    || selected.is_government_workspace()
-                    || selected.can_access_with_session == Some(false)
-                {
-                    return Err(unknown().into());
-                }
-                match selected.structure.as_str() {
-                    "personal" => Ok(Viewer::Personal(user.to_owned())),
-                    "workspace" => self
-                        .auth
-                        .get_chatgpt_account_user_id()
-                        .map(Viewer::Workspace)
-                        .ok_or_else(|| unknown().into()),
-                    _ => Err(unknown().into()),
-                }
-            })
-            .await
+        Err(RoomUnavailable("Dot requires the ChatGPT backend API").into())
     }
 
     pub async fn snapshot(

@@ -773,7 +773,7 @@ pub(crate) enum AppEvent {
     /// Move the empty Cloud draft to the selected environment.
     StartCloudConversation {
         source: crate::backend_id::ThreadKey,
-        saved_environment: Option<codex_app_server_client::SavedEnvironment>,
+        saved_environment: Option<crate::app::backend_preferences::SavedEnvironment>,
     },
 
     /// Continue a provider-locked conversation in a fresh chat using its saved history.
@@ -825,7 +825,7 @@ pub(crate) enum AppEvent {
     StartupThreadStarted {
         backend_id: crate::backend_id::BackendId,
         result: color_eyre::Result<AppServerStartedThread>,
-        cloud_environment: Option<codex_app_server_client::SavedEnvironment>,
+        cloud_environment: Option<crate::app::backend_preferences::SavedEnvironment>,
     },
 
     /// Resolve a local read after the app has processed any pending submission.

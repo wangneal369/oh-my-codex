@@ -15,7 +15,6 @@ use crate::temporary_structured_request::TemporaryThreadKind;
 use crate::temporary_structured_request::run_temporary_structured_turn;
 use crate::temporary_structured_request::start_temporary_thread;
 use crate::temporary_structured_request::unsubscribe_temporary_thread;
-use codex_app_server_client::AppServerRequestHandle;
 use codex_app_server_protocol::ClientRequest;
 use codex_app_server_protocol::ServerNotification;
 use codex_app_server_protocol::SortDirection;
@@ -83,13 +82,7 @@ impl App {
         expected_name: Option<String>,
     ) {
         let request_handle = app_server.request_handle();
-        if let AppServerRequestHandle::Cloud(_) = &request_handle
-            && let ThreadTitleDestination::RenameSuggestion { request_id } = destination
-        {
-            self.chat_widget
-                .apply_thread_name_suggestion(thread_id, request_id, /*suggestion*/ None);
-            return;
-        }
+        let _ = request_handle;
         let std::collections::hash_map::Entry::Vacant(entry) = self
             .threads
             .pending_thread_titles
@@ -98,8 +91,7 @@ impl App {
             return;
         };
         let cancellation = entry.insert(CancellationToken::new()).clone();
-        let model = if (matches!(&request_handle, AppServerRequestHandle::Cloud(_))
-            || self.chat_widget.config_ref().model_provider_id == "openai")
+        let model = if self.chat_widget.config_ref().model_provider_id == "openai"
             && self.chat_widget.has_chatgpt_account()
             && self
                 .chat_widget
@@ -114,55 +106,7 @@ impl App {
         let effort = (model == THREAD_TITLE_MODEL).then_some(ReasoningEffort::Low);
         let backend_id = app_server.backend_id();
         let event_sender = self.backend_completion_sender(backend_id);
-        if let AppServerRequestHandle::Cloud(handle) = request_handle {
-            let side_prompt = (self.threads.side_threads.contains_key(&thread_id)
-                || expected_name.is_some())
-            .then(|| source_text.to_owned());
-            let history = app_server.request_view();
-            let writer = app_server.automatic_thread_name_writer(thread_id, expected_name);
-            let mut shutdown = self.cloud_title_shutdown.subscribe();
-            tokio::spawn(async move {
-                let mut fallback_title = None;
-                let generate = async {
-                    let text = match side_prompt {
-                        Some(text) => text,
-                        None => first_cloud_prompt(history, thread_id).await?,
-                    };
-                    fallback_title = fallback_thread_title(&text);
-                    handle
-                        .generate_thread_title(
-                            &model,
-                            effort,
-                            thread_title_prompt(&text),
-                            thread_title_output_schema(),
-                        )
-                        .await
-                };
-                let result = tokio::select! {
-                    biased;
-                    _ = cancellation.cancelled() => return,
-                    _ = shutdown.changed() => Err(color_eyre::eyre::eyre!("shutting down")),
-                    result = generate => result,
-                };
-                if let Some(title) = result
-                    .as_deref()
-                    .ok()
-                    .and_then(parse_thread_title)
-                    .or(fallback_title)
-                {
-                    writer.save(title, &cancellation).await;
-                }
-                event_sender.send(AppEvent::GeneratedThreadTitle {
-                    backend_id,
-                    cancellation,
-                    thread_id,
-                    temporary_thread_id: None,
-                    destination,
-                    result: result.map_err(|error| error.to_string()),
-                });
-            });
-            return;
-        }
+        let _ = backend_id;
         let (prompt, fallback_title) = match destination {
             ThreadTitleDestination::Automatic => {
                 let fallback = fallback_thread_title(source_text);

@@ -14,7 +14,6 @@ use super::started_thread_from_resume_response;
 use super::thread_resume_params_from_config;
 use super::thread_session_state_from_thread_response;
 use crate::legacy_core::config::Config;
-use codex_app_server_client::AppServerRequestHandle;
 use codex_app_server_client::TypedRequestError;
 use codex_app_server_protocol::AskForApproval;
 use codex_app_server_protocol::ClientRequest;
@@ -31,7 +30,6 @@ use codex_protocol::ThreadId;
 use codex_utils_absolute_path::AbsolutePathBuf;
 use codex_utils_path_uri::LegacyAppPathString;
 use color_eyre::eyre::Result;
-use tokio_util::task::AbortOnDropHandle;
 
 // Bound recovery to recent messages when item paging is unavailable.
 const READ_ONLY_HISTORY_TURN_LIMIT: u32 = 100;
@@ -41,10 +39,9 @@ pub(crate) enum PreparedNavigation {
     Cloud(Box<PreparedCloudNavigation>),
 }
 
-/// The scoped handle drops the candidate stream unless the caller commits it.
+/// Placeholder for removed Cloud navigation.
 pub(crate) struct PreparedCloudNavigation {
     pub(crate) started: AppServerStartedThread,
-    pub(crate) scoped: codex_app_server_client::CloudRequestHandle,
     pub(crate) metadata: super::AttachmentMetadata,
 }
 
@@ -62,18 +59,7 @@ impl AppServerSession {
         local_settings: &crate::local_settings::LocalSettings,
         thread_id: ThreadId,
     ) -> Result<(AppServerStartedThread, Option<&'static str>)> {
-        let mut thread = if let AppServerRequestHandle::Cloud(handle) = &self.request_handle
-            && let Some(result) = handle
-                .read_native_thread_for_viewing(&thread_id.to_string())
-                .await
-        {
-            let thread = result?;
-            Self::validate_thread_response(&thread, thread_id)?;
-            self.remember_read_state(thread_id, /*state*/ None);
-            thread
-        } else {
-            self.thread_read(thread_id, /*include_turns*/ false).await?
-        };
+        let mut thread = self.thread_read(thread_id, /*include_turns*/ false).await?;
         let mut history_notice = None;
         if let Err(error) = self
             .hydrate_initial_thread_history(
@@ -205,66 +191,24 @@ impl AppServerSession {
         fork_parent: Option<ThreadId>,
     ) -> Result<PreparedNavigation> {
         let visible = scope == HistoryHydrationScope::VisibleCloud;
-        let (ThreadParamsMode::Cloud, AppServerRequestHandle::Cloud(handle)) =
-            (self.thread_params_mode(), self.request_handle())
-        else {
-            color_eyre::eyre::ensure!(!visible, "expected a Cloud task");
-            let thread =
-                Box::pin(self.resume_thread(local_settings, config, thread_id, model_settings))
-                    .await?;
-            return Ok(PreparedNavigation::Attached(Box::new(NavigationResume {
-                thread,
-                replaced_stream: false,
-            })));
-        };
-        let params = ThreadResumeParams {
-            thread_id: thread_id.to_string(),
-            exclude_turns: true,
-            ..ThreadResumeParams::default()
-        };
-        let id = self.next_request_id();
-        let (response, scoped) = if visible {
-            handle.prepare_visible_thread(id, params).await
-        } else {
-            handle.prepare_thread_resume(id, params).await
-        }
-        .map_err(|err| bootstrap_request_error("thread/resume failed during TUI bootstrap", err))?;
-        Self::validate_thread_response(&response.thread, thread_id)?;
-        if let Some(parent) = fork_parent {
-            let thread = &response.thread;
-            let source = thread.forked_from_id.as_ref();
-            color_eyre::eyre::ensure!(
-                source.is_none_or(|id| id == &parent.to_string())
-                    && !thread.ephemeral
-                    && thread.attached_to_thread_id.is_none(),
-                "Cloud did not return an independent fork of {parent}."
-            );
-        }
-        let load = Self::load_cloud_history(
-            self.request_view(),
-            response,
-            scoped,
-            config,
-            local_settings.clone(),
-            scope,
-        );
-        if visible {
-            // Keep subscription order, then let paging progress independently of the input loop.
-            AbortOnDropHandle::new(tokio::spawn(load)).await?
-        } else {
-            load.await
-        }
+        let _ = fork_parent;
+        color_eyre::eyre::ensure!(!visible, "expected a Cloud task");
+        let thread =
+            Box::pin(self.resume_thread(local_settings, config, thread_id, model_settings)).await?;
+        Ok(PreparedNavigation::Attached(Box::new(NavigationResume {
+            thread,
+            replaced_stream: false,
+        })))
     }
 
+    #[allow(dead_code)]
     async fn load_cloud_history(
         mut history: Self,
         mut response: ThreadResumeResponse,
-        scoped: codex_app_server_client::CloudRequestHandle,
         config: Config,
         local_settings: crate::local_settings::LocalSettings,
         scope: HistoryHydrationScope<'static>,
     ) -> Result<PreparedNavigation> {
-        history.request_handle = AppServerRequestHandle::Cloud(scoped.clone());
         history
             .hydrate_initial_thread_history(
                 &mut response.thread,
@@ -286,7 +230,6 @@ impl AppServerSession {
             PreparedCloudNavigation {
                 metadata: history.take_attachment_metadata(started.session.thread_id),
                 started,
-                scoped,
             },
         )))
     }
@@ -297,13 +240,10 @@ impl AppServerSession {
     ) -> Result<NavigationResume> {
         let PreparedCloudNavigation {
             mut started,
-            scoped,
             metadata: super::AttachmentMetadata { pagination, .. },
         } = candidate;
         let thread_id = started.session.thread_id;
-        let continuous = scoped.commit_prepared_resume().await.map_err(|err| {
-            bootstrap_request_error("thread/resume failed during TUI bootstrap", err)
-        })?;
+        let continuous = false;
         self.unread_revisions.remove(&thread_id);
         if let Some(pagination) = pagination {
             self.history_pagination.insert(thread_id, pagination);

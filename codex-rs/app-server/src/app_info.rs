@@ -61,6 +61,7 @@ pub(crate) fn app_info_to_api(app: AppInfo) -> ApiAppInfo {
 ///
 /// Keeping this separate from app_info_to_api makes it impossible for app/read to accidentally
 /// expose full runtime tool state from the broader app/list path.
+#[allow(dead_code)]
 pub(crate) fn connector_metadata_to_api(metadata: ConnectorMetadata) -> ApiConnectorMetadata {
     let ConnectorMetadata {
         id,

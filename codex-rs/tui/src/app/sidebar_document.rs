@@ -9,9 +9,6 @@ mod open_error;
 mod path_actions;
 mod watch;
 
-#[cfg(test)]
-#[path = "sidebar_document/cloud_tests.rs"]
-mod cloud_tests;
 
 pub(super) use self::path_actions::FileAction;
 use self::path_actions::PathActions;

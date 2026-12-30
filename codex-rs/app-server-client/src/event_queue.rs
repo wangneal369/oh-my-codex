@@ -55,12 +55,7 @@ impl Event for AppServerEvent {
     fn notification_mut(&mut self) -> Option<&mut ServerNotification> {
         match self {
             Self::ServerNotification(notification) => Some(notification),
-            Self::ServerRequest(_)
-            | Self::Lagged { .. }
-            | Self::CloudInventoryChanged(_)
-            | Self::ThreadStreamDisconnected(_)
-            | Self::ThreadStreamReconnected(_)
-            | Self::Disconnected { .. } => None,
+            Self::ServerRequest(_) | Self::Lagged { .. } | Self::Disconnected { .. } => None,
         }
     }
 }

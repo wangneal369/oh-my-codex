@@ -1,5 +1,4 @@
 use super::*;
-use crate::app_info::connector_metadata_to_api;
 
 pub(in crate::request_processors) const APP_READ_MAX_IDS: usize = 100;
 const APPS_READ_DURATION_METRIC: &str = "codex.apps.read.duration_ms";
@@ -38,7 +37,7 @@ impl AppsRequestProcessor {
             }
             None => None,
         };
-        let runtime = self
+        let _runtime = self
             .thread_manager
             .runtime_auth_for_mcp_manager(&config, &mcp_manager)
             .map_err(|error| internal_error(error.to_string()))?;
@@ -53,43 +52,9 @@ impl AppsRequestProcessor {
             record_apps_read_duration(started_at, include_tools);
             return Ok(Some(response.into()));
         }
-        let auth = auth
-            .as_ref()
-            .ok_or_else(|| internal_error("app/read requires ChatGPT auth".to_string()))?;
-
-        let connectors::ConnectorMetadataReadResult {
-            apps,
-            missing_app_ids,
-        } = connectors::read_connector_metadata(
-            &config,
-            auth,
-            runtime.as_ref(),
-            &app_ids,
-            include_tools,
-        )
-        .await
-        .map_err(|err| internal_error(format!("failed to read app metadata: {err}")))?;
-        let loaded_plugins = mcp_manager
-            .plugins_manager()
-            .plugins_for_config(&config.plugins_config_input())
-            .await;
-        let connector_snapshot =
-            codex_connectors::ConnectorSnapshot::from_plugin_capability_summaries(
-                loaded_plugins.capability_summaries(),
-            );
-        let apps = apps
-            .into_iter()
-            .map(|metadata| {
-                let mut app = connector_metadata_to_api(metadata);
-                app.plugin_display_names = connector_snapshot
-                    .plugin_display_names_for_connector_id(app.id.as_str())
-                    .to_vec();
-                app
-            })
-            .collect();
         let response = AppsReadResponse {
-            apps,
-            missing_app_ids,
+            apps: Vec::new(),
+            missing_app_ids: app_ids,
         };
         record_apps_read_duration(started_at, include_tools);
         Ok(Some(response.into()))

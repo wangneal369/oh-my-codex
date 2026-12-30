@@ -476,19 +476,13 @@ impl AppServerFileSystem {
     ) -> Result<T> {
         let request_id = RequestId::String(format!("tui-fs-{}", Uuid::new_v4()));
         let _ = remote_params;
-        match &self.request_handle {
-            AppServerRequestHandle::Cloud(_) => Err(color_eyre::eyre::eyre!(
-                "{method} is unavailable for this backend"
-            )),
-            AppServerRequestHandle::InProcess(_) => {
-                let path = AbsolutePathBuf::from_absolute_path_checked(path.as_str())
-                    .wrap_err_with(|| format!("invalid local app-server fs path {path}"))?;
-                self.request_handle
-                    .request_typed(local_request(request_id, path))
-                    .await
-                    .wrap_err_with(|| format!("{method} failed in TUI"))
-            }
-        }
+        let AppServerRequestHandle::InProcess(_) = &self.request_handle;
+        let path = AbsolutePathBuf::from_absolute_path_checked(path.as_str())
+            .wrap_err_with(|| format!("invalid local app-server fs path {path}"))?;
+        self.request_handle
+            .request_typed(local_request(request_id, path))
+            .await
+            .wrap_err_with(|| format!("{method} failed in TUI"))
     }
 }
 

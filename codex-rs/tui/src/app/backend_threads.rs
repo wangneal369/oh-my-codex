@@ -63,40 +63,7 @@ impl App {
         session: &mut AppServerSession,
         thread_id: ThreadId,
     ) -> Result<bool> {
-        if let AppServerRequestHandle::Cloud(handle) = session.request_handle() {
-            if let Some(pending) = handle.unsubscribe_if_idle(thread_id.to_string()).await? {
-                if self
-                    .backend_registry
-                    .observe(session.backend_id(), thread_id)
-                {
-                    let key = session.backend_id().thread(thread_id);
-                    let store = self
-                        .threads
-                        .thread_event_channels
-                        .get(&thread_id)
-                        .map(|channel| &channel.store)
-                        .or_else(|| {
-                            self.threads
-                                .parked_stores
-                                .get(&key)
-                                .map(|parked| &parked.store)
-                        });
-                    if let Some(store) = store {
-                        let mut store = store.lock().await;
-                        store.pending_cloud_turn = Some(pending);
-                        store.poll_cloud_turn();
-                    }
-                    self.threads
-                        .overview
-                        .dispatched_requests
-                        .entry(thread_id)
-                        .or_default();
-                }
-                return Ok(false);
-            }
-        } else {
-            session.thread_unsubscribe(thread_id).await?;
-        }
+        session.thread_unsubscribe(thread_id).await?;
         self.forget_parked_root(session.backend_id().thread(thread_id));
         Ok(true)
     }
@@ -379,45 +346,21 @@ impl App {
         use super::app_server_event_targets::ServerNotificationThreadTarget;
         use super::app_server_event_targets::server_notification_thread_target;
         self.observe_cloud_row(owner, event);
-        if let AppServerEvent::CloudInventoryChanged(Some(event)) = event
-            && let ServerNotification::ThreadClosed(closed) = event.as_ref()
-            && let Ok(id) = ThreadId::from_string(&closed.thread_id)
-            && self.agents_overview.cloud_rows.contains(owner.thread(id))
-            && let Some(channel) = self.threads.thread_event_channels.get_mut(&id)
-            && channel.backend_id.is_none_or(|backend| backend == owner)
-        {
-            // A foreground stream may predate its settings snapshot. Once
-            // parked it needs a new snapshot before local-only promotion.
-            channel.mark_history_gap();
-        }
         if self.threads.parked_stores.is_empty() {
             return;
         }
         let notification = match event {
-            AppServerEvent::ServerNotification(n)
-            | AppServerEvent::CloudInventoryChanged(Some(n)) => n.as_ref(),
+            AppServerEvent::ServerNotification(n) => n.as_ref(),
             AppServerEvent::Lagged { .. } | AppServerEvent::Disconnected { .. } => {
                 self.threads.forget_parked_stores(owner);
                 self.invalidate_parked_views(owner);
                 return;
             }
-            AppServerEvent::ThreadStreamDisconnected(error) => {
-                if let Ok(id) = ThreadId::from_string(&error.thread_id) {
-                    self.forget_parked_root(owner.thread(id));
-                }
-                return;
-            }
-            AppServerEvent::ThreadStreamReconnected(id) => {
-                if let Ok(id) = ThreadId::from_string(id) {
-                    self.forget_parked_root(owner.thread(id));
-                }
-                return;
-            }
-            AppServerEvent::CloudInventoryChanged(None) | AppServerEvent::ServerRequest(_) => {
+            AppServerEvent::ServerRequest(_) => {
                 return;
             }
         };
-        let inventory = matches!(event, AppServerEvent::CloudInventoryChanged(_));
+        let inventory = false;
         let ServerNotificationThreadTarget::Thread(id) =
             server_notification_thread_target(notification)
         else {

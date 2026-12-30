@@ -31,7 +31,7 @@ fn spawn_startup_thread_start(
     app_server: &AppServerSession,
     local_settings: crate::local_settings::LocalSettings,
     config: Config,
-    mut launch_choices: crate::app_server_session::StartupLaunchChoices,
+    launch_choices: crate::app_server_session::StartupLaunchChoices,
     app_event_tx: AppEventSender,
     worktree: Option<crate::ManagedTuiWorktree>,
     preference_context: backend_selection::BackendPreferenceContext,
@@ -49,11 +49,7 @@ fn spawn_startup_thread_start(
         } else {
             None
         };
-        if let Some(env) = &cloud_environment {
-            launch_choices.cloud_environment = Some(
-                codex_app_server_client::EnvironmentSelection::Saved(env.id.clone()),
-            );
-        }
+        let _ = &cloud_environment;
         let result = crate::app_server_session::start_thread_with_request_handle(
             request_handle,
             &local_settings,
@@ -1704,7 +1700,13 @@ See the Codex keymap documentation for supported actions and examples."
             let mut cloud_discovery = None;
             let mut candidate = None;
             let mut cloud_login = None;
-            let mut cloud_environment_picker = None;
+            let mut cloud_environment_picker: Option<
+                Task<(
+                    (),
+                    Result<Vec<crate::app::backend_preferences::SavedEnvironment>, String>,
+                    crate::backend_id::ThreadKey,
+                )>,
+            > = None;
             let mut reconnect = None;
             // Leave the hint for stderr if startup fails or the user exits from Agents.
             let mut awaiting_first_chat = true;
@@ -1986,10 +1988,6 @@ See the Codex keymap documentation for supported actions and examples."
                     .recheck_statusline_input(backends.session_at(displayed_session))
                     .await;
                 let title_refresh = app.chat_widget.terminal_title_next_refresh;
-                let verify = codex_app_server_client::CloudRequestHandle::preview_login_is_current;
-                if let Some(key) = app.archived_cloud_selection() {
-                    crate::boxed_future!(app.open_archived(tui, &mut backends, key, verify)).await;
-                }
                 app.update_cloud_rows(tui, &backends);
                 let has_queued_thread_events = app.ready_thread_event().is_some();
                 let can_read_terminal =
@@ -2042,11 +2040,7 @@ See the Codex keymap documentation for supported actions and examples."
                         }
                         AppRunControl::Continue
                     }
-                    Some((handle, mut environments, source)) = task(&mut cloud_environment_picker) => {
-                        let current = codex_app_server_client::CloudRequestHandle::model_catalog_is_current(&handle);
-                        if !current && Result::is_ok(&environments) {
-                            environments = Err("Cloud environment catalog is unavailable".into());
-                        }
+                    Some((_handle, environments, source)) = task(&mut cloud_environment_picker) => {
                         let view = super::cloud_environments::cloud_environment_picker(environments, source);
                         app.chat_widget.replace_selection_view_if_present(
                             super::cloud_environments::LOADING_VIEW_ID, view,
@@ -2060,16 +2054,6 @@ See the Codex keymap documentation for supported actions and examples."
                         let Some(event) = app.route_thread_view_event(tui, backends.session_at(displayed_session), event) else { continue };
                         let switch_backend = match &event {
                             AppEvent::ChooseCloudEnvironment => {
-                                if let Some(source) = cloud_draft
-                                    && app.chat_widget.no_modal_or_popup_active()
-                                    && let AppServerRequestHandle::Cloud(handle) = backends.session_at(displayed_session).request_handle()
-                                {
-                                    app.chat_widget.show_selection_view(super::cloud_environments::loading_view());
-                                    cloud_environment_picker = Some(Task::spawn(async move {
-                                        let environments = handle.list_saved_environments().await.map_err(|error| error.to_string());
-                                        (handle, environments, displayed_owner.thread(source))
-                                    }));
-                                }
                                 continue;
                             }
                             AppEvent::StartCloudConversation { source, saved_environment }
@@ -2100,7 +2084,7 @@ See the Codex keymap documentation for supported actions and examples."
                             continue;
                         }
                         if let AppEvent::FocusCloudTask(target) = event {
-                            let result = crate::boxed_future!(app.focus_cloud(tui, &mut backends, &target, verify)).await;
+                            let result = crate::boxed_future!(app.focus_cloud(tui, &mut backends, &target, async |_| false)).await;
                             app.chat_widget.resume_task_input();
                             let Err(AppRunControl::Exit(reason)) = result else { continue };
                             break Ok(reason);
@@ -2402,11 +2386,6 @@ See the Codex keymap documentation for supported actions and examples."
                         AppRunControl::Continue
                     }
                     Some(_) = tick(Some(&mut cloud_inventory_poll)), if cloud_owner.is_some() => {
-                        if let Some(session) = cloud_owner.and_then(|owner| backends.session(owner))
-                            && let AppServerRequestHandle::Cloud(handle) = session.request_handle()
-                        {
-                            app.poll_cloud_inventory(session, handle.has_attachment());
-                        }
                         AppRunControl::Continue
                     }
                     Some(_) = deadline(title_refresh) => {

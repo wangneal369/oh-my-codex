@@ -21,11 +21,6 @@
 //! unread notifications cannot prevent request responses from being delivered.
 //! Optional MCP progress has a separate bound and coalesces per pending call.
 
-mod cloud;
-pub mod cloud_backend;
-pub use codex_cloud_client::EnvironmentSelection;
-pub use codex_cloud_client::ProjectEnvironment;
-pub use codex_cloud_client::SavedEnvironment;
 mod event_queue;
 mod events;
 mod path;
@@ -33,15 +28,6 @@ pub use events::AppServerEvent;
 pub use events::RequestResult;
 pub use events::TypedRequestError;
 use events::decode_typed_response;
-pub use cloud::CLOUD_RECOVERY_NETWORK_BLOCKED;
-pub use cloud::CloudClient;
-pub use cloud::CloudCommand;
-pub use cloud::CloudOperation;
-pub use cloud::CloudRecoveryRelease;
-pub use cloud::CloudRequestHandle;
-pub use cloud::CloudUserMessageReceipt;
-pub use cloud::PreparedResumeEnded;
-pub use cloud_backend::CloudRecoverySignInChanged;
 mod server_request;
 pub use server_request::AppServerReplyHandle;
 
@@ -111,7 +97,6 @@ pub mod legacy_core {
     }
 }
 
-const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
 // Covers the embedded drain, its analytics flush, and final task join.
 const IN_PROCESS_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(45);
 
@@ -287,7 +272,6 @@ pub struct InProcessAppServerRequestHandle {
 
 #[derive(Clone)]
 pub enum AppServerRequestHandle {
-    Cloud(CloudRequestHandle),
     InProcess(InProcessAppServerRequestHandle),
 }
 
@@ -296,13 +280,11 @@ impl AppServerRequestHandle {
     pub fn platform_os(&self) -> Option<&str> {
         match self {
             Self::InProcess(_) => Some(std::env::consts::OS),
-            Self::Cloud(_) => None,
         }
     }
 }
 
 pub enum AppServerClient {
-    Cloud(CloudClient),
     InProcess(InProcessAppServerClient),
 }
 
@@ -773,42 +755,6 @@ impl InProcessAppServerRequestHandle {
 }
 
 impl AppServerRequestHandle {
-    /// Lists linked skills and ChatGPT skill names for the selected Cloud account.
-    /// Missing sources failed discovery but the account was reverified.
-    pub async fn cloud_account_skills(
-        &self,
-    ) -> color_eyre::eyre::Result<codex_core_plugins::remote::AccountSkillCatalog> {
-        match self {
-            Self::Cloud(handle) => handle.uploaded_skills().await,
-            Self::InProcess(_) => {
-                color_eyre::eyre::bail!(
-                    "Account skill discovery requires the native Cloud transport."
-                );
-            }
-        }
-    }
-
-    /// Starts a native Cloud thread with a saved config or a default project checkout.
-    pub async fn start_cloud_thread_with_environment(
-        &self,
-        request_id: RequestId,
-        params: codex_app_server_protocol::ThreadStartParams,
-        environment: codex_cloud_client::EnvironmentSelection,
-    ) -> Result<codex_app_server_protocol::ThreadStartResponse, TypedRequestError> {
-        let response = match self {
-            Self::Cloud(handle) => {
-                handle
-                    .start_thread_with_environment(request_id, params, environment)
-                    .await
-            }
-            Self::InProcess(_) => Err(IoError::new(
-                std::io::ErrorKind::Unsupported,
-                "Selecting an environment requires the native Cloud transport.",
-            )),
-        };
-        decode_typed_response("thread/start", response)
-    }
-
     pub(crate) async fn resolve_server_request(
         &self,
         request_id: RequestId,
@@ -816,7 +762,6 @@ impl AppServerRequestHandle {
     ) -> IoResult<()> {
         match self {
             Self::InProcess(handle) => handle.resolve_server_request(request_id, result).await,
-            Self::Cloud(handle) => handle.resolve_server_request(request_id, result).await,
         }
     }
 
@@ -827,14 +772,12 @@ impl AppServerRequestHandle {
     ) -> IoResult<()> {
         match self {
             Self::InProcess(handle) => handle.reject_server_request(request_id, error).await,
-            Self::Cloud(handle) => handle.reject_server_request(request_id, error).await,
         }
     }
 
     pub async fn request(&self, request: ClientRequest) -> IoResult<RequestResult> {
         match self {
             Self::InProcess(handle) => handle.request(request).await,
-            Self::Cloud(handle) => handle.request(request).await,
         }
     }
 
@@ -876,7 +819,6 @@ impl AppServerClient {
     pub fn platform_family(&self) -> Option<&str> {
         match self {
             Self::InProcess(_) => Some(std::env::consts::FAMILY),
-            Self::Cloud(_) => None,
         }
     }
 
@@ -884,7 +826,6 @@ impl AppServerClient {
     pub fn platform_os(&self) -> Option<&str> {
         match self {
             Self::InProcess(_) => Some(std::env::consts::OS),
-            Self::Cloud(_) => None,
         }
     }
 
@@ -893,14 +834,12 @@ impl AppServerClient {
             Self::InProcess(_) => Some(AppServerPath::from_app_server(
                 local_codex_home.display().to_string(),
             )),
-            Self::Cloud(_) => None,
         }
     }
 
     pub async fn request(&self, request: ClientRequest) -> IoResult<RequestResult> {
         match self {
             Self::InProcess(client) => client.request(request).await,
-            Self::Cloud(client) => client.request(request).await,
         }
     }
 
@@ -916,7 +855,6 @@ impl AppServerClient {
     pub async fn notify(&self, notification: ClientNotification) -> IoResult<()> {
         match self {
             Self::InProcess(client) => client.notify(notification).await,
-            Self::Cloud(client) => client.notify(notification).await,
         }
     }
 
@@ -927,7 +865,6 @@ impl AppServerClient {
     ) -> IoResult<()> {
         match self {
             Self::InProcess(client) => client.resolve_server_request(request_id, result).await,
-            Self::Cloud(client) => client.resolve_server_request(request_id, result).await,
         }
     }
 
@@ -938,28 +875,24 @@ impl AppServerClient {
     ) -> IoResult<()> {
         match self {
             Self::InProcess(client) => client.reject_server_request(request_id, error).await,
-            Self::Cloud(client) => client.reject_server_request(request_id, error).await,
         }
     }
 
     pub async fn next_event(&mut self) -> Option<AppServerEvent> {
         match self {
             Self::InProcess(client) => client.next_event().await.map(Into::into),
-            Self::Cloud(client) => client.next_event().await,
         }
     }
 
     pub async fn shutdown(self) -> IoResult<()> {
         match self {
             Self::InProcess(client) => client.shutdown().await,
-            Self::Cloud(client) => client.shutdown().await,
         }
     }
 
     pub fn request_handle(&self) -> AppServerRequestHandle {
         match self {
             Self::InProcess(client) => AppServerRequestHandle::InProcess(client.request_handle()),
-            Self::Cloud(client) => AppServerRequestHandle::Cloud(client.request_handle()),
         }
     }
 }

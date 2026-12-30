@@ -6,8 +6,6 @@ members = [
     "agent-message-board-host",
     "agent-identity",
     "agent-roles",
-    "backend-client",
-    "cloud-client",
     "bwrap",
     "build-info",
     "ansi-escape",
@@ -22,14 +20,12 @@ members = [
     "arg0",
     "features",
     "install-context",
-    "codex-backend-openapi-models",
     "code-mode",
     "code-mode-host",
     "code-mode-protocol",
     "code-mode-runtime",
     "plugin-host",
     "codex-home",
-    "cloud-config",
     "cli",
     "collaboration-mode-templates",
     "connectors",
@@ -192,12 +188,9 @@ codex-app-server-protocol-noop-macros = { path = "app-server-protocol-noop-macro
 codex-apply-patch = { path = "apply-patch" }
 codex-arg0 = { path = "arg0" }
 codex-async-utils = { path = "async-utils" }
-codex-backend-client = { path = "backend-client" }
 codex-build-info = { path = "build-info" }
-codex-chatgpt = { path = "chatgpt" }
 codex-client = { path = "codex-client" }
 codex-collaboration-mode-templates = { path = "collaboration-mode-templates" }
-codex-cloud-config = { path = "cloud-config" }
 codex-code-mode = { path = "code-mode" }
 codex-code-mode-protocol = { path = "code-mode-protocol" }
 codex-code-mode-runtime = { path = "code-mode-runtime" }

@@ -1885,9 +1885,6 @@ dependencies = [
  "codex-app-server-protocol",
  "codex-app-server-transport",
  "codex-arg0",
- "codex-backend-client",
- "codex-chatgpt",
- "codex-cloud-config",
  "codex-code-mode",
  "codex-config",
  "codex-connectors",
@@ -1995,8 +1992,6 @@ dependencies = [
  "codex-app-server",
  "codex-app-server-protocol",
  "codex-arg0",
- "codex-backend-client",
- "codex-cloud-client",
  "codex-config",
  "codex-core",
  "codex-core-plugins",
@@ -2186,41 +2181,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "codex-backend-client"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "codex-api",
- "codex-backend-openapi-models",
- "codex-features",
- "codex-http-client",
- "codex-login",
- "codex-model-provider",
- "codex-protocol",
- "codex-response-debug-context",
- "codex-runtime-agent-instance",
- "http 1.4.0",
- "pretty_assertions",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "url",
- "uuid",
- "wiremock",
-]
-
-[[package]]
-name = "codex-backend-openapi-models"
-version = "0.0.0"
-dependencies = [
- "serde",
- "serde_json",
- "serde_with",
-]
-
-[[package]]
 name = "codex-build-info"
 version = "0.0.0"
 dependencies = [
@@ -2243,30 +2203,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "codex-chatgpt"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "codex-connectors",
- "codex-core",
- "codex-features",
- "codex-http-client",
- "codex-login",
- "codex-model-provider",
- "codex-plugin",
- "codex-protocol",
- "codex-runtime-agent-instance",
- "pretty_assertions",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "uuid",
- "wiremock",
-]
-
-[[package]]
 name = "codex-cli"
 version = "0.0.0"
 dependencies = [
@@ -2284,7 +2220,6 @@ dependencies = [
  "codex-app-server-protocol",
  "codex-arg0",
  "codex-build-info",
- "codex-cloud-config",
  "codex-config",
  "codex-core",
  "codex-core-plugins",
@@ -2381,68 +2316,6 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
-]
-
-[[package]]
-name = "codex-cloud-client"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "async-stream",
- "bytes",
- "codex-http-client",
- "codex-websocket-client",
- "futures",
- "http 1.4.0",
- "http-body-util",
- "httpdate",
- "hyper",
- "hyper-util",
- "pretty_assertions",
- "prost",
- "prost-types",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
- "tokio",
- "tokio-rustls",
- "tokio-tungstenite",
- "tonic",
- "tonic-prost",
- "tower",
- "tracing",
- "tracing-subscriber",
- "url",
-]
-
-[[package]]
-name = "codex-cloud-config"
-version = "0.0.0"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "codex-agent-identity",
- "codex-async-utils",
- "codex-backend-client",
- "codex-config",
- "codex-core",
- "codex-exec-server",
- "codex-http-client",
- "codex-keyring-store",
- "codex-login",
- "codex-otel",
- "codex-protocol",
- "codex-rmcp-client",
- "hmac 0.12.1",
- "pretty_assertions",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "thiserror 2.0.18",
- "tokio",
- "tracing",
- "wiremock",
 ]
 
 [[package]]
@@ -2924,7 +2797,6 @@ dependencies = [
  "codex-app-server-protocol",
  "codex-apply-patch",
  "codex-arg0",
- "codex-cloud-config",
  "codex-config",
  "codex-core",
  "codex-exec-server",
@@ -3055,7 +2927,6 @@ dependencies = [
  "codex-app-server",
  "codex-arg0",
  "codex-build-info",
- "codex-cloud-config",
  "codex-config",
  "codex-core",
  "codex-exec-server",
@@ -3258,7 +3129,6 @@ dependencies = [
 name = "codex-git-attribution"
 version = "0.0.0"
 dependencies = [
- "codex-backend-client",
  "codex-extension-api",
  "codex-features",
  "codex-http-client",
@@ -3880,7 +3750,6 @@ dependencies = [
  "anyhow",
  "base64 0.22.1",
  "chrono",
- "codex-backend-client",
  "codex-config",
  "codex-core",
  "codex-features",
@@ -4902,9 +4771,7 @@ dependencies = [
  "codex-app-server-client",
  "codex-app-server-protocol",
  "codex-arg0",
- "codex-backend-client",
  "codex-build-info",
- "codex-cloud-config",
  "codex-config",
  "codex-connectors",
  "codex-context-fragments",
@@ -5501,7 +5368,6 @@ name = "codex-windows-sandbox-service"
 version = "0.0.0"
 dependencies = [
  "anyhow",
- "codex-cloud-config",
  "codex-config",
  "codex-core",
  "codex-windows-sandbox",

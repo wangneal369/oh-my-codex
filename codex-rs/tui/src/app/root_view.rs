@@ -290,20 +290,7 @@ impl App {
         self.drain_outgoing_thread_events(/*reattached*/ None).await;
         if server.thread_params_mode() == crate::app_server_session::ThreadParamsMode::Cloud {
             self.cancel_cloud_inventory_refresh(server).await;
-            let writable = match server.request_handle() {
-                AppServerRequestHandle::Cloud(cloud) => {
-                    // Selecting the worker's stream is irreversible once posted.
-                    if let Some(opening) = &mut self.agents_overview.cloud_open {
-                        opening.set_phase(super::cloud_open::Phase::Committing);
-                    }
-                    self.wait_for_opening_task(tui, async {
-                        Ok(cloud.select_loaded_thread(id.to_string()).await?)
-                    })
-                    .await
-                    .unwrap_or(false)
-                }
-                _ => false,
-            };
+            let writable = false;
             if !writable {
                 if let Some(opening) = &mut self.agents_overview.cloud_open {
                     opening.set_phase(super::cloud_open::Phase::Preparing);
