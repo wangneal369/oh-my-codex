@@ -1518,6 +1518,64 @@ fn plugin_install_elicitation_telemetry_metadata(
     })
 }
 
+impl Session {
+    pub(crate) async fn start_mcp_event_stream(
+        self: &Arc<Self>,
+        name: &str,
+        arguments: serde_json::Value,
+        meta: Option<serde_json::Value>,
+    ) -> anyhow::Result<codex_mcp::McpEventStream> {
+        let meta = match meta.as_ref() {
+            Some(serde_json::Value::Object(meta)) => Some(meta),
+            Some(other) => {
+                anyhow::bail!("MCP event request _meta must be a JSON object, got {other}")
+            }
+            None => None,
+        };
+        let _ = self.services.auth_manager.auth().await;
+        self.refresh_mcp_if_dirty().await;
+        codex_mcp::McpResourceClient::new(Arc::clone(&self.services.mcp_runtime))
+            .open_event_stream(name, &arguments, meta)
+            .await
+    }
+
+    pub(crate) async fn call_mcp_tool(
+        self: &Arc<Self>,
+        server: &str,
+        environment_id: Option<&str>,
+        tool: &str,
+        arguments: Option<serde_json::Value>,
+        meta: Option<serde_json::Value>,
+    ) -> anyhow::Result<codex_protocol::mcp::CallToolResult> {
+        // Direct calls skip the model's per-action approval checks.
+        if server == codex_mcp::CODEX_APPS_MCP_SERVER_NAME
+            && self
+                .services
+                .thread_extension_data
+                .get::<crate::DenyUserReviewedAppActions>()
+                .is_some()
+        {
+            return Ok(codex_protocol::mcp::CallToolResult::from_error_text(
+                "Direct app tool calls are unavailable on this thread.".into(),
+            ));
+        }
+        self.refresh_mcp_if_dirty().await;
+        if crate::search_mcp::can_route_to_web_run(
+            server,
+            tool,
+            meta.as_ref()
+                .and_then(serde_json::Value::as_object)
+                .and_then(crate::search_mcp::request_resource_uri),
+        ) {
+            crate::search_mcp::check_raw_web_run(self).await?;
+        }
+        self.services
+            .mcp_runtime
+            .latest_call_tool_without_attribution(server, environment_id, tool, arguments, meta)
+            .await
+    }
+}
+
 #[cfg(test)]
 #[path = "mcp_tests.rs"]
 mod tests;

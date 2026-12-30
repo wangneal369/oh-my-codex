@@ -1,14 +1,21 @@
 use std::sync::Arc;
 
+use chrono::DateTime;
+use chrono::Utc;
 use codex_analytics::TurnAnalyticsMetadata;
 use codex_extension_api::ExtensionData;
+use codex_extension_api::ExtensionDataInit;
 use codex_extension_api::ThreadIdleCause;
 use codex_extension_api::TurnStartPhase;
 use codex_protocol::error::CodexErrorDetails;
 use codex_protocol::protocol::CodexErrorInfo;
+use codex_protocol::protocol::SessionSource;
+use codex_protocol::protocol::SubAgentSource;
 use codex_protocol::protocol::TokenUsage;
 use codex_protocol::protocol::TurnAbortReason;
 
+use crate::session::emit_subagent_session_started;
+use crate::session::session::AppServerClientMetadata;
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
 
@@ -80,6 +87,74 @@ impl Session {
                 })
                 .await;
         }
+    }
+
+    pub(crate) async fn emit_thread_reattach_lifecycle(&self, reattach_data: &ExtensionDataInit) {
+        for contributor in self.services.extensions.thread_lifecycle_contributors() {
+            contributor
+                .on_thread_reattach(codex_extension_api::ThreadReattachInput {
+                    session_store: &self.services.session_extension_data,
+                    thread_store: &self.services.thread_extension_data,
+                    reattach_data,
+                })
+                .await;
+        }
+    }
+
+    pub(crate) async fn emit_thread_ready_lifecycle(&self, session_source: &SessionSource) {
+        let contributors = self.services.extensions.thread_lifecycle_contributors();
+        // Hook-free reviewers must reach their owner without suspending after registration.
+        // Otherwise cancellation can strand the registered thread before cleanup is installed.
+        if contributors.is_empty() {
+            return;
+        }
+        let (config, history_initialization, history_mode) = self.thread_ready_config().await;
+        for contributor in contributors {
+            contributor
+                .on_thread_ready(codex_extension_api::ThreadReadyInput {
+                    config: config.as_ref(),
+                    session_source,
+                    history_initialization,
+                    history_mode,
+                    session_store: &self.services.session_extension_data,
+                    thread_store: &self.services.thread_extension_data,
+                })
+                .await;
+        }
+    }
+
+    pub(crate) async fn emit_thread_resume_lifecycle(&self) {
+        for contributor in self.services.extensions.thread_lifecycle_contributors() {
+            contributor
+                .on_thread_resume(codex_extension_api::ThreadResumeInput {
+                    session_store: &self.services.session_extension_data,
+                    thread_store: &self.services.thread_extension_data,
+                })
+                .await;
+        }
+    }
+
+    pub(crate) async fn emit_subagent_session_started(
+        &self,
+        session_source: &SessionSource,
+        client_metadata: AppServerClientMetadata,
+        resumed_created_at: Option<DateTime<Utc>>,
+    ) {
+        let SessionSource::SubAgent(source @ SubAgentSource::ThreadSpawn { .. }) = session_source
+        else {
+            return;
+        };
+        let config = self.thread_config_snapshot().await;
+        emit_subagent_session_started(
+            &self.services.analytics_events_client,
+            client_metadata,
+            self.session_id(),
+            self.thread_id(),
+            config.parent_thread_id,
+            config,
+            source.clone(),
+            resumed_created_at,
+        );
     }
 
     pub(super) async fn emit_turn_abort_lifecycle(

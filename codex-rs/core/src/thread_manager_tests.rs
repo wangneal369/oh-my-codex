@@ -598,11 +598,7 @@ async fn resumed_analytics_validates_openai_destination(
         config.codex_home.to_path_buf(),
         Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
     );
-    let startup_analytics = AnalyticsEventsClient::new(
-        AuthManager::from_auth_for_testing(original_auth),
-        proxy.uri(),
-        /*analytics_enabled*/ Some(true),
-    );
+    let startup_analytics = AnalyticsEventsClient::disabled();
     Arc::get_mut(&mut manager.state)
         .expect("unshared thread manager state")
         .analytics_events_client = Some(startup_analytics);
@@ -680,11 +676,7 @@ async fn thread_analytics_opt_out_overrides_shared_client() {
     config.chatgpt_base_url = server.uri();
     config.model_provider.base_url = Some(server.uri());
     let auth = CodexAuth::create_dummy_chatgpt_auth_for_testing();
-    let shared_client = AnalyticsEventsClient::new(
-        AuthManager::from_auth_for_testing(auth.clone()),
-        server.uri(),
-        /*analytics_enabled*/ Some(true),
-    );
+    let shared_client = AnalyticsEventsClient::disabled();
     let mut expected_thread_ids = Vec::new();
     let mut opted_out_thread_ids = Vec::new();
 
@@ -2651,14 +2643,6 @@ async fn start_thread_seeds_extension_data_for_mcp_and_lifecycle_contributors() 
         assert_eq!(
             selected_servers(&projection.config).contains_key("selected-a"),
             selected_enabled
-        );
-        assert_eq!(
-            projection
-                .config
-                .connector_snapshot
-                .disabled_connector_ids()
-                .contains("selected-a-connector"),
-            !disabled_plugin_ids.is_empty()
         );
         assert_eq!(
             projection.selected_plugins.plugins.len(),

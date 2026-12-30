@@ -173,7 +173,7 @@ struct PreparedResumeConfig {
 
 struct ThreadRevertRuntimeSnapshot {
     config: Config,
-    settings: CodexThreadSettingsOverrides,
+    settings: ThreadSettingsUpdate,
     client_mcp_extensions: ClientMcpExtensions,
 }
 
@@ -2683,15 +2683,15 @@ impl ThreadRequestProcessor {
         // Resolve the saved reviewer request against the replacement's Guardian policy at startup.
         config.requested_approvals_reviewer = settings
             .requested_approvals_reviewer
-            .or(settings.approvals_reviewer);
-        settings.approvals_reviewer = None;
-        if let Some(collaboration_mode) = settings.collaboration_mode.as_ref() {
+            .or(settings.overrides.approvals_reviewer);
+        settings.overrides.approvals_reviewer = None;
+        if let Some(collaboration_mode) = settings.overrides.collaboration_mode.as_ref() {
             config.model = Some(collaboration_mode.model().to_string());
         }
-        if let Some(service_tier) = settings.service_tier.as_ref() {
+        if let Some(service_tier) = settings.overrides.service_tier.as_ref() {
             config.service_tier.clone_from(service_tier);
         }
-        config.personality = settings.personality;
+        config.personality = settings.overrides.personality;
         let thread_id_string = thread_id.to_string();
         let stored_thread = self
             .read_stored_thread_for_resume(

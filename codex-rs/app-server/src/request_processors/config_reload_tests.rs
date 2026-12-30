@@ -225,7 +225,7 @@ async fn user_reload_refreshes_independent_requirements_without_server_changes()
         (Some("new user fallback"), None, User)
     );
     thread
-        .restore_thread_settings(codex_core::CodexThreadSettingsOverrides {
+        .restore_thread_settings(codex_protocol::protocol::ThreadSettingsOverrides {
             approvals_reviewer: Some(AutoReview),
             ..Default::default()
         })

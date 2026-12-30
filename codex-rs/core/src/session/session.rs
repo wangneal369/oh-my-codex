@@ -393,36 +393,38 @@ impl SessionConfiguration {
     pub(super) fn restorable_thread_settings(
         &self,
         environment_selections: Vec<TurnEnvironmentSelection>,
-    ) -> CodexThreadSettingsOverrides {
-        CodexThreadSettingsOverrides {
-            environments: Some(TurnEnvironmentRequests::new(
-                self.legacy_fallback_cwd.clone(),
-                environment_selections
-                    .into_iter()
-                    .map(TurnEnvironmentSelection::into_request)
-                    .collect(),
-            )),
-            runtime_workspace_roots: Some(self.runtime_workspace_roots.clone()),
-            profile_workspace_roots: Some(
-                self.permission_profile_state
-                    .profile_workspace_roots()
-                    .to_vec(),
-            ),
-            approval_policy: Some(self.step_settings.approval_policy.value()),
-            approvals_reviewer: Some(self.step_settings.approvals_reviewer),
+    ) -> ThreadSettingsUpdate {
+        ThreadSettingsUpdate {
+            overrides: ThreadSettingsOverrides {
+                environments: Some(TurnEnvironmentRequests::new(
+                    self.legacy_fallback_cwd.clone(),
+                    environment_selections
+                        .into_iter()
+                        .map(TurnEnvironmentSelection::into_request)
+                        .collect(),
+                )),
+                runtime_workspace_roots: Some(self.runtime_workspace_roots.clone()),
+                profile_workspace_roots: Some(
+                    self.permission_profile_state
+                        .profile_workspace_roots()
+                        .to_vec(),
+                ),
+                approval_policy: Some(self.step_settings.approval_policy.value()),
+                approvals_reviewer: Some(self.step_settings.approvals_reviewer),
+                permission_profile: Some(self.permission_profile()),
+                active_permission_profile: self.active_permission_profile(),
+                windows_sandbox_level: Some(self.windows_sandbox_level),
+                summary: self.step_settings.reasoning_summary,
+                service_tier: Some(self.step_settings.service_tier.clone()),
+                collaboration_mode: Some(self.step_settings.mode_on_resume()),
+                personality: self.step_settings.personality,
+                disabled_plugin_ids: Some(self.disabled_plugin_ids.clone()),
+                ..Default::default()
+            },
             requested_approvals_reviewer: self
                 .original_config_do_not_use
                 .requested_approvals_reviewer,
-            permission_profile: Some(self.permission_profile()),
-            active_permission_profile: self.active_permission_profile(),
-            windows_sandbox_level: Some(self.windows_sandbox_level),
-            summary: self.step_settings.reasoning_summary,
-            service_tier: Some(self.step_settings.service_tier.clone()),
-            collaboration_mode: Some(self.step_settings.mode_on_resume()),
-            personality: self.step_settings.personality,
-            disabled_plugin_ids: Some(self.disabled_plugin_ids.clone()),
             turn_extension_init: Some(self.turn_extension_init.clone()),
-            ..Default::default()
         }
     }
 

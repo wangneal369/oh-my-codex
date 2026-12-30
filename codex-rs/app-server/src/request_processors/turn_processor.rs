@@ -1154,36 +1154,7 @@ impl TurnRequestProcessor {
             };
         let effort = effort.map(Some);
 
-        if has_any_overrides {
-            thread
-                .preview_thread_settings_overrides(CodexThreadSettingsOverrides {
-                    request_country: None,
-                    turn_extension_init: None,
-                    disabled_plugin_ids: disabled_plugin_ids.clone(),
-                    environments: environment_requests.clone(),
-                    runtime_workspace_roots: runtime_workspace_roots.clone(),
-                    approval_policy,
-                    approvals_reviewer,
-                    requested_approvals_reviewer: None,
-                    sandbox_policy: sandbox_policy.clone(),
-                    permission_profile: permission_profile.clone(),
-                    active_permission_profile: active_permission_profile.clone(),
-                    profile_workspace_roots: profile_workspace_roots.clone(),
-                    windows_sandbox_level: None,
-                    model: model.clone(),
-                    effort: effort.clone(),
-                    summary,
-                    service_tier: service_tier.clone(),
-                    collaboration_mode: collaboration_mode.clone(),
-                    personality,
-                })
-                .await
-                .map_err(|err| {
-                    invalid_request(format!("invalid thread settings override: {err}"))
-                })?;
-        }
-
-        Ok(codex_protocol::protocol::ThreadSettingsOverrides {
+        let overrides = codex_protocol::protocol::ThreadSettingsOverrides {
             request_country: None,
             disabled_plugin_ids,
             environments: environment_requests,
@@ -1201,7 +1172,18 @@ impl TurnRequestProcessor {
             service_tier,
             collaboration_mode,
             personality,
-        })
+        };
+
+        if has_any_overrides {
+            thread
+                .preview_thread_settings_overrides(overrides.clone())
+                .await
+                .map_err(|err| {
+                    invalid_request(format!("invalid thread settings override: {err}"))
+                })?;
+        }
+
+        Ok(overrides)
     }
 
     async fn thread_settings_update_inner(
