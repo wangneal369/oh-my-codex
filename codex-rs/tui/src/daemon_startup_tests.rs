@@ -356,7 +356,6 @@ async fn daemon_startup_falls_back_only_for_implicit_endpoints() -> color_eyre::
             LoaderOverrides::default(),
             /*strict_config*/ false,
             CloudConfigBundleLoader::default(),
-            codex_feedback::CodexFeedback::new(),
             Arc::new(EnvironmentManager::default_for_tests()),
             Default::default(),
             &mut codex_app_server_client::EmbeddedStorage::default(),

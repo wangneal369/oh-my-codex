@@ -1174,10 +1174,7 @@ pub(super) async fn run_main_inner(
         (None, None)
     };
 
-    let feedback = codex_feedback::CodexFeedback::new();
-    let feedback_layer = feedback.logger_layer();
     let (session_logs, _log_guard) = crate::session_logs::start(local_settings.log_root());
-    let feedback_metadata_layer = feedback.metadata_layer();
 
     // Local launches that can fall back to embedded must wait for storage.
     if !app_server_target.uses_embedded_network_policy()
@@ -1194,9 +1191,7 @@ pub(super) async fn run_main_inner(
     let (embedded_storage, embedded_layer) = EmbeddedStorage::with_log_layer();
     let _ = tracing_subscriber::registry()
         .with(tui_file_layer)
-        .with(feedback_layer)
         .with(session_logs)
-        .with(feedback_metadata_layer)
         .with(embedded_layer)
         .with(otel_logger_layer)
         .with(otel_tracing_layer)
@@ -1227,7 +1222,6 @@ pub(super) async fn run_main_inner(
         cli_kv_overrides,
         cloud_config_bundle,
         policy_auth.chatgpt_base_url,
-        feedback,
         environment_manager,
         embedded_network_policy,
         embedded_storage,

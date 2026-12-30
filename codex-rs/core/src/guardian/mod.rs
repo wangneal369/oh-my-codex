@@ -125,7 +125,6 @@ pub(crate) struct GuardianReviewContext {
     turn: Arc<TurnContext>,
     /// Analytics lineage of the action, which can come from an earlier turn.
     reviewed_action_root_turn_id: Option<String>,
-    review_execution: Option<codex_direct_tool_timing::ReviewExecution>,
     environments: TurnEnvironmentSnapshot,
     project_instructions: Option<Arc<LoadedAgentsMd>>,
     // Model and reasoning inputs are carried for the follow-up Guardian and V2 migrations.
@@ -173,7 +172,6 @@ impl GuardianReviewContext {
             serving_assessment: None,
             guardian_probe: None,
             hook_rewrote_input: false,
-            review_execution: None,
             root_evidence: None,
             enclosing_invocation_id: None,
             encrypted_mcp_call: None,
@@ -207,7 +205,6 @@ impl From<&Arc<StepContext>> for GuardianReviewContext {
             serving_assessment: step.serving_assessment.clone(),
             guardian_probe: step.guardian_probe,
             hook_rewrote_input: step.hook_rewrote_input,
-            review_execution: None,
             root_evidence: None,
             enclosing_invocation_id: None,
             encrypted_mcp_call: None,
@@ -234,7 +231,6 @@ impl From<Arc<TurnContext>> for GuardianReviewContext {
             serving_assessment: None,
             guardian_probe: None,
             hook_rewrote_input: false,
-            review_execution: None,
             root_evidence: None,
             enclosing_invocation_id: None,
             encrypted_mcp_call: None,

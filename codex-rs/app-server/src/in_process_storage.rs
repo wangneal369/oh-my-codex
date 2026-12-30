@@ -6,7 +6,6 @@ use super::LocalStateDbStartupError;
 use super::LogDbLayer;
 use super::StateDbHandle;
 use codex_core::config::Config;
-use codex_feedback::CodexFeedback;
 use codex_state::log_db;
 use std::io;
 use std::path::PathBuf;
@@ -74,7 +73,7 @@ impl EmbeddedStorage {
                 "embedded server already has storage",
             ));
         }
-        let (store, recovery) = self.open(&args.config, &args.feedback).await?;
+        let (store, recovery) = self.open(&args.config).await?;
         args.state_db = Some(store.state);
         args.log_db = store.writer;
         if let Some(notice) = &recovery {
@@ -93,7 +92,6 @@ impl EmbeddedStorage {
     async fn open(
         &mut self,
         config: &Config,
-        feedback: &CodexFeedback,
     ) -> io::Result<(Store, Option<crate::SqliteRecoveryNotice>)> {
         let sqlite = config.sqlite_config();
         if let Some(active) = &self.current
@@ -134,7 +132,10 @@ impl EmbeddedStorage {
         }
         let writer = self.set_writer.as_ref().map(|set_writer| {
             self.log_destination = Some(paths);
-            let writer = log_db::start(state.clone(), Arc::new(feedback.clone()));
+            let writer = log_db::start(
+                state.clone(),
+                Arc::new(crate::log_write_warning::NoopLogWriteFailureReporter),
+            );
             set_writer(Some(writer.clone()));
             writer
         });

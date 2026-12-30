@@ -64,7 +64,7 @@ pub(crate) fn member_usage_hidden() -> bool {
     if crate::test_support::HIDE_MEMBER_USAGE.try_get().is_ok() {
         return true;
     }
-    codex_statsig::Gate::new("codex-hide-member-usage").is_enabled()
+    false
 }
 
 pub(crate) struct AnalyticsView {

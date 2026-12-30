@@ -10,6 +10,7 @@ use serde_json::Value;
 use serde_json::json;
 use std::collections::BTreeMap;
 
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn usage_tags(
     config: &Config,
     features: &Features,

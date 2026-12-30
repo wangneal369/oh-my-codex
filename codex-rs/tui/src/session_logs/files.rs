@@ -195,12 +195,13 @@ pub(super) fn run(root: &Path, receiver: mpsc::Receiver<Vec<u8>>) -> io::Result<
     }
 }
 
-// Leave room for base64 and the JSON envelope in a single 16 MiB fs/writeFile.
-const FEEDBACK_BYTES: usize = 8 * 1024 * 1024;
-
 // At most one collector per TUI, even if a shared mount outlives the deadline.
 pub(crate) type LogSource = Arc<Mutex<PathBuf>>;
 
+#[allow(dead_code)]
+const FEEDBACK_BYTES: usize = 8 * 1024 * 1024;
+
+#[allow(dead_code)]
 pub(crate) async fn recent_logs(root: LogSource) -> Vec<u8> {
     let Ok(root) = root.try_lock_owned() else {
         return Vec::new();
@@ -222,6 +223,7 @@ pub(crate) async fn recent_logs(root: LogSource) -> Vec<u8> {
     logs
 }
 
+#[allow(dead_code)]
 fn collect(root: &Path, tx: &tokio::sync::mpsc::Sender<String>) -> io::Result<()> {
     let dir = Dir::open_ambient_dir(root, ambient_authority())?.open_dir_nofollow("tui")?;
     let now = SystemTime::now();
@@ -275,12 +277,14 @@ fn collect(root: &Path, tx: &tokio::sync::mpsc::Sender<String>) -> io::Result<()
     Ok(())
 }
 
+#[allow(dead_code)]
 fn eligible(meta: &cap_std::fs::Metadata) -> bool {
     meta.is_file()
         && (1..=SEGMENT_BYTES as u64).contains(&meta.len())
         && cap_fs_ext::MetadataExt::nlink(meta) == 1
 }
 
+#[allow(dead_code)]
 fn read_segment(dir: &Dir, name: &str, limit: usize) -> io::Result<String> {
     if !dir.symlink_metadata(name)?.is_file() {
         return Err(io::ErrorKind::InvalidData.into());

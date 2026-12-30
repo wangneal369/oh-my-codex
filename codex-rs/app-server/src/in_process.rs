@@ -91,7 +91,6 @@ use codex_core::check_execpolicy_for_warnings;
 use codex_core::config::Config;
 use codex_core::resolve_installation_id;
 use codex_exec_server::EnvironmentManager;
-use codex_feedback::CodexFeedback;
 use codex_protocol::ThreadId;
 use codex_protocol::models::PermissionProfile;
 use codex_protocol::protocol::SessionSource;
@@ -206,8 +205,7 @@ pub struct InProcessStartArgs {
     /// Loader used to fetch typed thread config sources before a thread starts.
     pub thread_config_loader: Arc<dyn ThreadConfigLoader>,
     /// Feedback sink used by app-server/core telemetry and logs.
-    pub feedback: CodexFeedback,
-    /// SQLite tracing layer used to flush recently emitted logs before feedback upload.
+    /// SQLite tracing layer used to flush recently emitted logs.
     pub log_db: Option<LogDbLayer>,
     /// Process-wide SQLite state handle shared with embedded app-server consumers.
     pub state_db: Option<StateDbHandle>,
@@ -581,21 +579,6 @@ async fn start_uninitialized(mut args: InProcessStartArgs) -> IoResult<InProcess
         .features
         .enabled(codex_features::Feature::RuntimeAgentInstances)
         .then(codex_runtime_agent_instance::RuntimeAuthSlot::default);
-    let statsig = args
-        .config
-        .start_statsig(
-            match &args.session_source {
-                SessionSource::Cli => codex_core::statsig::StatsigSurface::Cli,
-                SessionSource::Exec => codex_core::statsig::StatsigSurface::Exec,
-                _ => codex_core::statsig::StatsigSurface::AppServer,
-            },
-            codex_core::statsig::HostIdentity::ServingAccount {
-                auth: Arc::clone(&auth_manager),
-                runtime_auth_slot: runtime_auth_slot.clone(),
-                default_analytics_enabled: true,
-            },
-        )
-        .await;
     let (client_tx, mut client_rx) = mpsc::channel::<InProcessClientMessage>(channel_capacity);
     let (event_tx, event_rx) = mpsc::channel::<InProcessServerEvent>(channel_capacity);
     let thread_permissions_reader = ThreadPermissionsReader::default();
@@ -616,11 +599,8 @@ async fn start_uninitialized(mut args: InProcessStartArgs) -> IoResult<InProcess
                 .with_process_reply_sender(process_reply_tx),
         );
 
-        let log_write_warning = crate::log_write_warning::LogWriteWarningReporter::new(
-            args.feedback.clone(),
-            &outgoing_message_sender,
-            &args.config,
-        );
+        let log_write_warning =
+            crate::log_write_warning::LogWriteWarningReporter::new(&outgoing_message_sender);
         if let Some(log_db) = &args.log_db {
             log_db.set_failure_reporter(log_write_warning.clone());
             if log_db.has_write_failure() {
@@ -659,7 +639,6 @@ async fn start_uninitialized(mut args: InProcessStartArgs) -> IoResult<InProcess
                 startup_cwd,
                 config_manager,
                 environment_manager: args.environment_manager,
-                feedback: args.feedback,
                 log_db: args.log_db,
                 state_db: args.state_db,
                 config_warnings: args.config_warnings,
@@ -969,7 +948,6 @@ async fn start_uninitialized(mut args: InProcessStartArgs) -> IoResult<InProcess
         }
 
         analytics_events_flush_client.flush().await;
-        codex_core::statsig::StatsigRuntime::finish(statsig).await;
 
         if let Some(done_tx) = shutdown_ack {
             let _ = done_tx.send(());
@@ -1050,7 +1028,6 @@ mod tests {
             cloud_config_bundle: CloudConfigBundleLoader::default(),
             embedded_network_policy: Default::default(),
             thread_config_loader: Arc::new(codex_config::NoopThreadConfigLoader),
-            feedback: CodexFeedback::new(),
             log_db: None,
             state_db: Some(state_db),
             environment_manager: Arc::new(EnvironmentManager::default_for_tests()),

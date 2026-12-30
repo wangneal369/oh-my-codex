@@ -425,7 +425,7 @@ async fn run_review_on_session(
         let mut execution_attempt =
             crate::turn_timing::review_execution::ReviewExecutionObservation::install(
                 Arc::clone(&review_session.session),
-                params.parent_context.review_execution.clone(),
+                None,
             );
         let compact_submission = run_before_review_deadline(
             deadline,
@@ -827,7 +827,7 @@ impl GuardianReviewSession {
         let mut observation =
             crate::turn_timing::review_execution::ReviewExecutionObservation::install(
                 Arc::clone(&self.session),
-                context.review_execution.clone(),
+                None,
             );
         let result: Result<_, GuardianReviewSessionOutcome> = async {
             let id = codex_guardian_reviewer::start_review_turn(

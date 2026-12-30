@@ -63,7 +63,6 @@ use codex_core::config::find_codex_home;
 use codex_exec_server::EnvironmentManager;
 use codex_exec_server::ExecServerRuntimeOptions;
 use codex_features::Feature;
-use codex_feedback::CodexFeedback;
 use codex_protocol::protocol::SessionSource;
 use codex_rollout::state_db as rollout_state_db;
 use codex_state::log_db;
@@ -742,7 +741,6 @@ pub async fn run_main_with_transport_options(
         outgoing_tx,
         analytics_events_client.clone(),
     ));
-    let feedback = CodexFeedback::new();
 
     // Install a simple subscriber so `tracing` output is visible. Users can
     // control the log level with `RUST_LOG` and switch to JSON logs with
@@ -771,20 +769,12 @@ pub async fn run_main_with_transport_options(
             .boxed(),
     };
 
-    let log_write_warning = log_write_warning::LogWriteWarningReporter::new(
-        feedback.clone(),
-        &outgoing_message_sender,
-        &config,
-    );
-    let feedback_layer = feedback.logger_layer();
-    let feedback_metadata_layer = feedback.metadata_layer();
+    let log_write_warning = log_write_warning::LogWriteWarningReporter::new(&outgoing_message_sender);
     let log_db = log_db::start(state_db.clone(), log_write_warning.clone());
     let log_db_layer = log_db.clone().with_filter(log_db::default_filter());
     let (otel_layers, otel_logger_reload_handle) = otel_reloader::layers(otel.as_ref());
     let _ = tracing_subscriber::registry()
         .with(stderr_fmt)
-        .with(feedback_layer)
-        .with(feedback_metadata_layer)
         .with(log_db_layer)
         .with(otel_layers)
         .try_init();
@@ -832,16 +822,6 @@ pub async fn run_main_with_transport_options(
         ));
     }
     let installation_id = resolve_installation_id(&config.codex_home).await?;
-    let statsig = config
-        .start_statsig(
-            codex_core::statsig::StatsigSurface::AppServer,
-            codex_core::statsig::HostIdentity::ServingAccount {
-                auth: Arc::clone(&auth_manager),
-                runtime_auth_slot: runtime_auth_slot.clone(),
-                default_analytics_enabled,
-            },
-        )
-        .await;
     let transport_shutdown_token = CancellationToken::new();
     // Remote enrollment must cancel before RPC drain without shutting down telemetry.
     let remote_control_shutdown_token = transport_shutdown_token.child_token();
@@ -1059,7 +1039,6 @@ pub async fn run_main_with_transport_options(
             startup_cwd,
             config_manager,
             environment_manager,
-            feedback: feedback.clone(),
             log_db: Some(log_db),
             state_db: Some(state_db),
             config_warnings,
@@ -1393,7 +1372,6 @@ pub async fn run_main_with_transport_options(
         let _ = handle.await;
     }
 
-    codex_core::statsig::StatsigRuntime::finish(statsig).await;
     Ok(AppServerExit::Graceful)
 }
 

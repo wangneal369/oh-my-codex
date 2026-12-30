@@ -48,14 +48,12 @@ codex-history = { workspace = true }
 codex-exec-server = { workspace = true }
 codex-extension-items = { workspace = true }
 codex-features = { workspace = true }
-codex-feedback = { workspace = true }
 codex-file-search = { workspace = true }
 codex-git-utils = { workspace = true }
 codex-http-client = { workspace = true }
 codex-websocket-client = { workspace = true }
 tokio-tungstenite = { workspace = true }
 codex-login = { workspace = true }
-codex-statsig = { workspace = true }
 codex-message-history = { workspace = true }
 codex-model-provider = { workspace = true }
 codex-model-provider-info = { workspace = true }
@@ -207,7 +205,6 @@ assert_matches = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 futures = { workspace = true }
 insta = { workspace = true }
-opentelemetry_sdk = { workspace = true }
 pretty_assertions = { workspace = true }
 rand = { workspace = true }
 serial_test = { workspace = true }

@@ -44,7 +44,7 @@ pub(crate) const TARGET_PROGRAM: CyberAccessProgram = selection::TARGET_PROGRAM;
 
 /// Read the executing host's cached rollout. This never grants program access.
 pub fn cyber_fallback_enabled() -> bool {
-    crate::statsig::Gate::new("codex_cyber_refusal_auto_fallback").is_enabled()
+    false
 }
 
 /// Discovery and dispatch both require the built-in provider and normal credentials.

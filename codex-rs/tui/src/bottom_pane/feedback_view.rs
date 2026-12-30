@@ -1,10 +1,36 @@
-use codex_feedback::CODEX_APP_DIRECTORY_CACHE_ATTACHMENT_FILENAME;
-use codex_feedback::CODEX_APPS_TOOLS_CACHE_ATTACHMENT_FILENAME;
-use codex_feedback::DOCTOR_REPORT_ATTACHMENT_FILENAME;
-use codex_feedback::FEEDBACK_DIAGNOSTICS_ATTACHMENT_FILENAME;
-use codex_feedback::FeedbackDiagnostics;
-use codex_feedback::GUARDIAN_MESSAGE_BOARD_ATTACHMENT_FILENAME;
-use codex_feedback::WINDOWS_SANDBOX_LOG_ATTACHMENT_FILENAME;
+pub(crate) const CODEX_APP_DIRECTORY_CACHE_ATTACHMENT_FILENAME: &str =
+    "codex-app-directory-cache.json";
+pub(crate) const CODEX_APPS_TOOLS_CACHE_ATTACHMENT_FILENAME: &str = "codex-apps-tools-cache.json";
+pub(crate) const DOCTOR_REPORT_ATTACHMENT_FILENAME: &str = "doctor-report.txt";
+pub(crate) const FEEDBACK_DIAGNOSTICS_ATTACHMENT_FILENAME: &str = "feedback-diagnostics.txt";
+pub(crate) const GUARDIAN_MESSAGE_BOARD_ATTACHMENT_FILENAME: &str = "guardian-message-board.json";
+pub(crate) const WINDOWS_SANDBOX_LOG_ATTACHMENT_FILENAME: &str = "windows-sandbox.log";
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct FeedbackDiagnostic {
+    pub(crate) headline: String,
+    pub(crate) details: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct FeedbackDiagnostics {
+    diagnostics: Vec<FeedbackDiagnostic>,
+}
+
+impl FeedbackDiagnostics {
+    #[cfg(test)]
+    pub(crate) fn new(diagnostics: Vec<FeedbackDiagnostic>) -> Self {
+        Self { diagnostics }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.diagnostics.is_empty()
+    }
+
+    pub(crate) fn diagnostics(&self) -> &[FeedbackDiagnostic] {
+        &self.diagnostics
+    }
+}
 use ratatui::style::Stylize;
 use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
@@ -342,7 +368,7 @@ pub(crate) fn feedback_consent_params(
 mod tests {
     use super::*;
     use crate::render::renderable::Renderable;
-    use codex_feedback::FeedbackDiagnostic;
+    use super::FeedbackDiagnostic;
     use pretty_assertions::assert_eq;
     use ratatui::buffer::Buffer;
     use ratatui::layout::Rect;

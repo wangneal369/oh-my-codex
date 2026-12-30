@@ -3235,9 +3235,6 @@ async fn handle_assistant_item_done_in_plan_mode(
                 moderation,
             );
             finalized_facts = Some(finalized_turn_item.facts.clone());
-            turn_context
-                .turn_timing_state
-                .remember_sampled_assistant_item(&finalized_turn_item.turn_item);
             emit_turn_item_in_plan_mode(
                 sess,
                 step_context,
@@ -3322,7 +3319,7 @@ async fn try_run_sampling_request(
 ) -> CodexResult<SamplingRequestResult> {
     let turn_context = Arc::clone(&step_context.turn);
     #[expect(deprecated, reason = "Classify feedback using the initial turn cwd.")]
-    let diagnostic_cwd = &turn_context.cwd;
+    let _diagnostic_cwd = &turn_context.cwd;
     feedback_tags!(
         model = step_context.settings.model_info.slug.clone(),
         approval_policy = turn_context.approval_policy(),
@@ -3459,9 +3456,6 @@ async fn try_run_sampling_request(
         .map(std::string::ToString::to_string)
         .unwrap_or_else(|| "default".to_string());
     let plan_mode = turn_context.mode() == ModeKind::Plan;
-    let sampled_text = turn_context
-        .turn_timing_state
-        .track_sampled_text(&cancellation_token);
     let mut assistant_message_stream_parsers = AssistantMessageStreamParsers::new(plan_mode);
     let mut plan_mode_state =
         plan_mode.then(|| PlanModeStreamState::new(&sess.context_ids, unfinished_plan_id.clone()));
@@ -3638,9 +3632,6 @@ async fn try_run_sampling_request(
                 answer_moderation = None;
                 pending_assessment = None;
                 response_id_for_assessment.clone_from(&response_id);
-                if let Some(sampled_text) = &sampled_text {
-                    sampled_text.set_response_id(response_id.as_deref());
-                }
                 if let Some(response_id) = response_id {
                     turn_context
                         .extension_data
@@ -3886,9 +3877,6 @@ async fn try_run_sampling_request(
                         seeded_parsed = plan_mode.then_some(seeded);
                         seeded_item_id = Some(item_id);
                     }
-                    turn_context
-                        .turn_timing_state
-                        .remember_sampled_assistant_item(&turn_item);
                     if let Some(state) = plan_mode_state.as_mut()
                         && matches!(turn_item, TurnItem::AgentMessage(_))
                     {
@@ -4023,9 +4011,6 @@ async fn try_run_sampling_request(
                             tool_call_ids: std::mem::take(&mut analytics_tool_call_ids),
                         },
                     );
-                if let Some(sampled_text) = &sampled_text {
-                    sampled_text.fill_response_id(&response_id);
-                }
                 flush_assistant_text_segments_all(
                     &sess,
                     &step_context,
@@ -4079,9 +4064,6 @@ async fn try_run_sampling_request(
                     requested_drain = false;
                     response_completed = false;
                     response_id_for_assessment = None;
-                    if let Some(sampled_text) = &sampled_text {
-                        sampled_text.reset_for_retry();
-                    }
                     pending_assessment = None;
                     includes_reasoning = step_context.settings.model_info.use_responses_lite;
                     stream = match stream_request(prompt).or_cancel(&cancellation_token).await {
@@ -4260,9 +4242,7 @@ async fn try_run_sampling_request(
     }
 
     if !in_flight.is_empty() || !completed_tools.is_empty() {
-        let _tool_blocking_timing_guard = turn_context
-            .turn_timing_state
-            .begin_tool_blocking(tool_runtime.batch_timing());
+        let _tool_blocking_timing_guard = turn_context.turn_timing_state.begin_tool_blocking();
         let _tool_blocking_span = trace_span!(
             "codex.tool_blocking",
             codex.turn.phase = "tool_blocking",

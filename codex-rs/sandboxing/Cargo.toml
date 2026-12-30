@@ -32,7 +32,6 @@ tracing = { workspace = true, features = ["log"] }
 which = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-codex-statsig = { workspace = true }
 once_cell = { workspace = true }
 rustix = { workspace = true, features = ["fs"] }
 tokio = { workspace = true, features = ["fs", "io-std", "io-util", "macros", "net", "process"] }
