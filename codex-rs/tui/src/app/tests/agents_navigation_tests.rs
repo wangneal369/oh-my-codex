@@ -209,19 +209,7 @@ async fn clearing_focus_keeps_unread_events_on_the_original_thread() -> Result<(
 
 #[tokio::test]
 async fn agents_navigation_opens_the_command_center_on_every_target() -> Result<()> {
-    let endpoint = crate::RemoteAppServerEndpoint::UnixSocket {
-        socket_path: AbsolutePathBuf::relative_to_current_dir("codex.sock")?,
-    };
-    for target in [
-        AppServerTarget::Embedded,
-        AppServerTarget::Remote {
-            endpoint: endpoint.clone(),
-        },
-        AppServerTarget::LocalDaemon {
-            endpoint,
-            allow_embedded_fallback: true,
-        },
-    ] {
+    for target in [AppServerTarget::Embedded] {
         let (mut app, mut events, _op_rx) = make_test_app_with_channels().await;
         let mut tui = crate::tui::test_support::make_test_tui()?;
         let mut app_server = start_config_write_test_app_server(&app).await?;
@@ -307,12 +295,7 @@ async fn externally_archived_thread_keeps_advertised_agents_navigation() -> Resu
     crate::app::test_support::use_modal_agents_overview(&mut app);
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let mut app_server = start_config_write_test_app_server(&app).await?;
-    app.app_server_target = AppServerTarget::LocalDaemon {
-        endpoint: crate::RemoteAppServerEndpoint::UnixSocket {
-            socket_path: AbsolutePathBuf::relative_to_current_dir("codex.sock")?,
-        },
-        allow_embedded_fallback: true,
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     let init = app.chatwidget_init_for_forked_or_resumed_thread(
         &mut tui,
         app.config.clone(),

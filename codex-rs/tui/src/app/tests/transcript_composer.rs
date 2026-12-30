@@ -235,14 +235,11 @@ async fn analytics_menu_reopen_preserves_navigation_and_explicit_view_selects_su
         )
         .mount(&http)
         .await;
-    app.app_server_target = AppServerTarget::LocalDaemon {
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-        allow_embedded_fallback: false,
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     let (_login, client) = crate::analytics::test_server(http.uri(), "plus").await;
     let local = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::Remote(client),
+        codex_app_server_client::AppServerClient::InProcess(client),
         app.app_server_target.thread_params_mode(),
     );
     let (cloud, _requests, _events) =

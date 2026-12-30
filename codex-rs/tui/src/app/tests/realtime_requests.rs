@@ -1783,12 +1783,7 @@ async fn switching_threads_retains_undelivered_voice_answer_after_replay_evictio
     let (side_widget, _, _, _) = make_chatwidget_manual_with_sender().await;
     app.bind_thread_view(Some(side));
     app.replace_chat_widget(side_widget);
-    app.app_server_target = AppServerTarget::LocalDaemon {
-        allow_embedded_fallback: true,
-        endpoint: crate::RemoteAppServerEndpoint::UnixSocket {
-            socket_path: test_path_buf("/tmp/unused.sock").abs(),
-        },
-    };
+    app.app_server_target = AppServerTarget::Cloud;
     assert!(app.begin_reconnect());
     assert_eq!(
         app.threads.pending_realtime_speech_replay[&original].len(),
@@ -2290,9 +2285,7 @@ async fn microphone_channel_is_machine_local_across_project_and_remote_transitio
     .map_err(|error| color_eyre::eyre::eyre!(error.to_string()))?;
     app.cli_kv_overrides = vec![("default_permissions".into(), "work".into())];
     app.config = app.rebuild_config_for_cwd(project.path().into()).await?;
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:9")?,
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     app.configure_test_session_quiet(test_thread_session(
         ThreadId::new(),
         remote.path().to_path_buf(),

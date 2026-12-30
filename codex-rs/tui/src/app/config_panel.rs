@@ -104,10 +104,7 @@ impl App {
                     )
                 })?;
             let server_summary = effective.config.model_reasoning_summary;
-            let (summary, fallback) = if matches!(
-                &self.app_server_target,
-                crate::AppServerTarget::Remote { .. } | crate::AppServerTarget::LocalDaemon { .. }
-            ) {
+            let (summary, fallback) = if false {
                 // /new falls back to cached launch layers if execution settings fail to load.
                 let projected = |layers: &ConfigLayerStack| {
                     launch_value(layers, "model_reasoning_summary")

@@ -185,19 +185,13 @@ impl App {
         {
             return;
         }
-        if !matches!(
-            self.app_server_target,
-            AppServerTarget::Embedded | AppServerTarget::LocalDaemon { .. }
-        ) {
+        if !matches!(self.app_server_target, AppServerTarget::Embedded) {
             self.chat_widget
                 .add_error_message("Dot conversations require a local Codex session.".into());
             return;
         }
         let source = self.current_displayed_thread_id();
-        if source.is_none()
-            && self.chat_widget.dot_room.is_none()
-            && !matches!(self.app_server_target, AppServerTarget::LocalDaemon { .. })
-        {
+        if source.is_none() && self.chat_widget.dot_room.is_none() {
             self.chat_widget.add_info_message(
                 "Wait for the coding thread to start, then use /dot.".into(),
                 /*hint*/ None,

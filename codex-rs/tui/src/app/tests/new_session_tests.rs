@@ -258,9 +258,7 @@ experimental_bearer_token = 'fake-provider-token'
             .await?;
     app.chat_widget.thread_params_mode = server.thread_params_mode();
     app.bind_test_backend(server.backend_id());
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     super::backend_banner_recovery_tests::mock_account_usage(/*used*/ 91)
         // Six reset reads, one replay-only poll, and one read from the parked alt thread.
@@ -659,9 +657,7 @@ async fn new_session_on_same_provider_preserves_quota_and_pending_recovery() -> 
         "model_provider = 'amazon-bedrock'\n",
     )?;
     app.local_settings.codex_home = client_home.path().abs();
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     *app.model_catalog.provider_write.lock().await =
         crate::model_catalog::ProviderChange::Unconfirmed;
@@ -1209,12 +1205,7 @@ async fn replacement_uses_server_defaults_and_preserves_explicit_launch_settings
             ));
         }
         if overview {
-            app.app_server_target = AppServerTarget::LocalDaemon {
-                allow_embedded_fallback: true,
-                endpoint: crate::RemoteAppServerEndpoint::UnixSocket {
-                    socket_path: client_home.path().join("daemon.sock").abs(),
-                },
-            };
+            app.app_server_target = AppServerTarget::Embedded;
             app.backend_registry.connect(&server);
             app.open_agents_overview(&server);
         }
@@ -2415,7 +2406,7 @@ async fn same_backend_reopen_recovers_history_for_a_stale_blank() -> Result<()> 
 
     boxed_future!(app.select_agents_overview_thread(&mut tui, &mut server, thread_id)).await?;
     assert_eq!(app.current_displayed_thread_id(), Some(thread_id));
-    let history = boxed_future!(active_reconnect::drain_history(
+    let history = boxed_future!(drain_history(
         &mut app,
         &mut tui,
         &mut server,

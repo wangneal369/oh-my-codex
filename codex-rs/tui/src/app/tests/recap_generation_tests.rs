@@ -310,12 +310,7 @@ async fn manual_recap_works_when_auto_recap_disabled() -> Result<()> {
     );
 
     // A completion quarantined during reconnect must not leave the next recap stuck as busy.
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url: "ws://127.0.0.1:1".into(),
-            auth_token: None,
-        },
-    };
+    app.app_server_target = AppServerTarget::Cloud;
     app.request_recap(&app_server, thread_id, RecapTrigger::Manual);
     let stale = tokio::time::timeout(Duration::from_secs(/*secs*/ 5), app_event_rx.recv())
         .await?

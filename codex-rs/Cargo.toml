@@ -15,9 +15,7 @@ members = [
     "async-utils",
     "app-server",
     "app-server-transport",
-    "app-server-daemon",
     "app-server-client",
-    "app-server-remote-client",
     "app-server-protocol",
     "app-server-protocol-noop-macros",
     "apply-patch",
@@ -108,7 +106,6 @@ members = [
     "sandboxing",
     "otel",
     "otel-trace-websocket",
-    "tcp-tunnel",
     "tui",
     "user-input",
     "tool-call-id",
@@ -189,9 +186,7 @@ codex-api = { path = "codex-api" }
 codex-attachment-store = { path = "attachment-store" }
 codex-app-server = { path = "app-server" }
 codex-app-server-transport = { path = "app-server-transport" }
-codex-app-server-daemon = { path = "app-server-daemon" }
 codex-app-server-client = { path = "app-server-client" }
-codex-app-server-remote-client = { path = "app-server-remote-client" }
 codex-app-server-protocol = { path = "app-server-protocol" }
 codex-app-server-protocol-noop-macros = { path = "app-server-protocol-noop-macros" }
 codex-apply-patch = { path = "apply-patch" }
@@ -300,7 +295,6 @@ codex-thread-context-ids-test-support = { path = "thread-context-ids/tests/suppo
 codex-thread-store = { path = "thread-store" }
 codex-tool-call-id = { path = "tool-call-id" }
 codex-tools = { path = "tools" }
-codex-tcp-tunnel = { path = "tcp-tunnel" }
 codex-tui = { path = "tui" }
 codex-uds = { path = "uds" }
 codex-utils-absolute-path = { path = "utils/absolute-path" }

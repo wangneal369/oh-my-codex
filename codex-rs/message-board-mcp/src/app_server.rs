@@ -3,26 +3,34 @@
 //! Disconnected or cancelled transports are replaced for new notices, never replayed.
 
 use anyhow::Context;
+use codex_app_server_protocol::ClientInfo;
+use codex_app_server_protocol::ClientNotification;
 use codex_app_server_protocol::ClientRequest;
+use codex_app_server_protocol::InitializeCapabilities;
+use codex_app_server_protocol::InitializeParams;
+use codex_app_server_protocol::JSONRPCErrorError;
+use codex_app_server_protocol::JSONRPCMessage;
 use codex_app_server_protocol::MESSAGE_BOARD_CLIENT_NAME;
 use codex_app_server_protocol::RequestId;
 use codex_app_server_protocol::ThreadInjectItemsParams;
-use codex_app_server_remote_client::AppServerEvent;
-use codex_app_server_remote_client::RemoteAppServerClient;
-use codex_app_server_remote_client::RemoteAppServerConnectArgs;
-use codex_app_server_remote_client::RemoteAppServerEndpoint;
-use codex_app_server_remote_client::RemoteAppServerRequestHandle;
 use codex_message_board::NotificationDelivery;
 use codex_message_board::PostPreview;
 use codex_protocol::AgentPath;
 use codex_protocol::ThreadId;
 use codex_protocol::error::CodexErr;
 use codex_protocol::protocol::InterAgentCommunication;
+use futures::SinkExt;
+use futures::StreamExt;
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Duration;
 use tokio::sync::OnceCell;
+use tokio::sync::mpsc;
+use tokio::sync::oneshot;
 use tokio::time::timeout;
+use tokio_tungstenite::connect_async;
+use tokio_tungstenite::tungstenite::Message;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::AbortOnDropHandle;
 use url::Url;
@@ -31,10 +39,18 @@ use url::Url;
 #[path = "app_server_tests.rs"]
 mod tests;
 
+type RpcResult = Result<serde_json::Value, JSONRPCErrorError>;
+
+struct PendingRequest {
+    request_id: RequestId,
+    payload: String,
+    response_tx: oneshot::Sender<RpcResult>,
+}
+
 struct Connection {
-    requests: RemoteAppServerRequestHandle,
+    requests: mpsc::UnboundedSender<PendingRequest>,
     closed: CancellationToken,
-    _events: AbortOnDropHandle<()>,
+    _worker: AbortOnDropHandle<()>,
 }
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
@@ -47,7 +63,7 @@ pub struct AppServerNotifications {
 }
 
 impl AppServerNotifications {
-    /// Connects to a loopback WebSocket endpoint using the shared app-server client.
+    /// Connects to a loopback WebSocket endpoint using a minimal local JSON-RPC client.
     pub async fn connect(url: Url) -> anyhow::Result<Self> {
         anyhow::ensure!(
             url.scheme() == "ws"
@@ -121,15 +137,25 @@ impl AppServerNotifications {
             // Coalesce reconnects without serializing requests on a healthy client.
             let connection = slot.get_or_try_init(|| connect(&self.url)).await?;
             let failed = connection.closed.clone().drop_guard();
-            let response = connection
+            let request_id = RequestId::String(uuid::Uuid::new_v4().to_string());
+            let request = ClientRequest::ThreadInjectItems {
+                request_id: request_id.clone(),
+                params: ThreadInjectItemsParams {
+                    thread_id: recipient.to_string(),
+                    items: vec![serde_json::to_value(notice.to_model_input_item())?],
+                },
+            };
+            let payload = serde_json::to_string(&request)?;
+            let (response_tx, response_rx) = oneshot::channel();
+            connection
                 .requests
-                .request(ClientRequest::ThreadInjectItems {
-                    request_id: RequestId::String(uuid::Uuid::new_v4().to_string()),
-                    params: ThreadInjectItemsParams {
-                        thread_id: recipient.to_string(),
-                        items: vec![serde_json::to_value(notice.to_model_input_item())?],
-                    },
+                .send(PendingRequest {
+                    request_id,
+                    payload,
+                    response_tx,
                 })
+                .map_err(|_| anyhow::anyhow!("app-server notification connection failed"))?;
+            let response = response_rx
                 .await
                 .map_err(|_| anyhow::anyhow!("app-server notification connection failed"))?;
             // A remote rejection still has a matched reply and a usable transport.
@@ -145,44 +171,130 @@ impl AppServerNotifications {
 }
 
 async fn connect(url: &Url) -> anyhow::Result<Connection> {
-    let mut client = RemoteAppServerClient::connect(RemoteAppServerConnectArgs {
-        required_human_approval: false,
-        endpoint: RemoteAppServerEndpoint::WebSocket {
-            websocket_url: url.to_string(),
-            auth_token: None,
+    let (mut socket, _) = connect_async(url.as_str())
+        .await
+        .map_err(|_| anyhow::anyhow!("failed to connect to the local app-server"))?;
+
+    let init_id = RequestId::String(uuid::Uuid::new_v4().to_string());
+    let init_request = ClientRequest::Initialize {
+        request_id: init_id.clone(),
+        params: InitializeParams {
+            client_info: ClientInfo {
+                name: MESSAGE_BOARD_CLIENT_NAME.into(),
+                title: None,
+                version: env!("CARGO_PKG_VERSION").into(),
+            },
+            capabilities: Some(InitializeCapabilities {
+                experimental_api: true,
+                required_human_approval: false,
+                explicit_gateway_oauth: false,
+                request_attestation: false,
+                extensions: None,
+                opt_out_notification_methods: None,
+                mcp_server_openai_form_elicitation: false,
+            }),
         },
-        client_name: MESSAGE_BOARD_CLIENT_NAME.into(),
-        client_version: env!("CARGO_PKG_VERSION").into(),
-        experimental_api: true,
-        mcp_server_openai_form_elicitation: false,
-        opt_out_notification_methods: Vec::new(),
-        channel_capacity: 1,
-    })
-    .await
-    .map_err(|_| anyhow::anyhow!("failed to connect to the local app-server"))?;
-    let requests = client.request_handle();
+    };
+    socket
+        .send(Message::Text(serde_json::to_string(&init_request)?.into()))
+        .await
+        .map_err(|_| anyhow::anyhow!("failed to connect to the local app-server"))?;
+
+    while let Some(frame) = socket.next().await {
+        let frame =
+            frame.map_err(|_| anyhow::anyhow!("failed to connect to the local app-server"))?;
+        let text = match frame {
+            Message::Text(text) => text,
+            Message::Ping(payload) => {
+                let _ = socket.send(Message::Pong(payload)).await;
+                continue;
+            }
+            Message::Pong(_) => continue,
+            Message::Close(_) => {
+                anyhow::bail!("failed to connect to the local app-server");
+            }
+            Message::Binary(_) | Message::Frame(_) => continue,
+        };
+        let Ok(message) = serde_json::from_str::<JSONRPCMessage>(text.as_str()) else {
+            continue;
+        };
+        match message {
+            JSONRPCMessage::Response(response) if response.id == init_id => break,
+            JSONRPCMessage::Error(error) if error.id == init_id => {
+                anyhow::bail!("failed to connect to the local app-server");
+            }
+            JSONRPCMessage::Request(_) => {
+                anyhow::bail!("failed to connect to the local app-server");
+            }
+            _ => continue,
+        }
+    }
+
+    let initialized = ClientNotification::Initialized;
+    socket
+        .send(Message::Text(serde_json::to_string(&initialized)?.into()))
+        .await
+        .map_err(|_| anyhow::anyhow!("failed to connect to the local app-server"))?;
+
+    let (requests_tx, mut requests_rx) = mpsc::unbounded_channel::<PendingRequest>();
     let closed = CancellationToken::new();
     let disconnected = closed.clone();
-    // Keep the shared client's event queue drained even between notices. The
-    // connection owns this task; dropping it also releases the client handle.
-    let events = AbortOnDropHandle::new(tokio::spawn(async move {
-        while let Some(event) = tokio::select! {
-            _ = disconnected.cancelled() => None,
-            event = client.next_event() => event,
-        } {
-            if matches!(
-                event,
-                AppServerEvent::Disconnected { .. } | AppServerEvent::ServerRequest(_)
-            ) {
-                break;
+    let worker = AbortOnDropHandle::new(tokio::spawn(async move {
+        let mut pending: HashMap<RequestId, oneshot::Sender<RpcResult>> = HashMap::new();
+        loop {
+            tokio::select! {
+                _ = disconnected.cancelled() => break,
+                outgoing = requests_rx.recv() => {
+                    let Some(request) = outgoing else {
+                        break;
+                    };
+                    if socket.send(Message::Text(request.payload.into())).await.is_err() {
+                        break;
+                    }
+                    pending.insert(request.request_id, request.response_tx);
+                }
+                incoming = socket.next() => {
+                    let Some(Ok(frame)) = incoming else {
+                        break;
+                    };
+                    match frame {
+                        Message::Text(text) => {
+                            let Ok(message) = serde_json::from_str::<JSONRPCMessage>(text.as_str()) else {
+                                continue;
+                            };
+                            match message {
+                                JSONRPCMessage::Response(response) => {
+                                    if let Some(tx) = pending.remove(&response.id) {
+                                        let _ = tx.send(Ok(response.result));
+                                    }
+                                }
+                                JSONRPCMessage::Error(error) => {
+                                    if let Some(tx) = pending.remove(&error.id) {
+                                        let _ = tx.send(Err(error.error));
+                                    }
+                                }
+                                JSONRPCMessage::Request(_) => break,
+                                JSONRPCMessage::Notification(_) => continue,
+                            }
+                        }
+                        Message::Ping(payload) => {
+                            if socket.send(Message::Pong(payload)).await.is_err() {
+                                break;
+                            }
+                        }
+                        Message::Close(_) => break,
+                        Message::Pong(_) | Message::Binary(_) | Message::Frame(_) => continue,
+                    }
+                }
             }
         }
         disconnected.cancel();
-        let _ = client.shutdown().await;
+        let _ = socket.close(None).await;
     }));
+
     Ok(Connection {
-        requests,
+        requests: requests_tx,
         closed,
-        _events: events,
+        _worker: worker,
     })
 }

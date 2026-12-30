@@ -47,7 +47,6 @@ struct LegacyEvent {
     event: AppEvent,
     from_agents_overview: bool,
     sparkle_model: Option<String>,
-    verify_daemon: bool,
 }
 
 impl App {
@@ -165,7 +164,6 @@ impl App {
                     | AppEvent::CloudAccountLoginChecked { .. }
                     | AppEvent::CloudAccountSkillsLoaded { .. }
                     | AppEvent::ExitFromReconnect
-                    | AppEvent::OpenDaemonMenu
                     | AppEvent::OpenWarnings
                     | AppEvent::StatusLineSetup { .. }
                     | AppEvent::OpenStatuslinePicker(_)
@@ -198,8 +196,6 @@ impl App {
                     | AppEvent::SelectTranscriptCopy { .. }
                     | AppEvent::ResumeQueuedInput(_)
                     | AppEvent::TranscriptCopyClosed
-                    | AppEvent::ConfirmDaemonUpdate(_)
-                    | AppEvent::RunDaemonUpdate(_)
                     | AppEvent::ThreadInterruptFailed(_)
                     | AppEvent::OlderThreadHistoryLoaded { .. }
                     | AppEvent::InsertHistoryCell(_)
@@ -324,8 +320,6 @@ impl App {
             return Ok(Dispatch::Done(AppRunControl::Continue));
         }
 
-        let verify_daemon = matches!(event, AppEvent::OpenDaemonMenu | AppEvent::OpenWarnings);
-
         // Keep the picker check and model update in one event without recursively polling this
         // large dispatcher on the TUI thread's stack.
         let event = match event {
@@ -377,19 +371,6 @@ impl App {
             AppEvent::ExitFromReconnect => {
                 if self.can_retry_reconnect() {
                     self.confirm_reconnect_exit();
-                }
-            }
-            AppEvent::RemoteControl(_) | AppEvent::RemoteControlForBackend { .. } | AppEvent::RemoteControlFinished { .. } => {}
-            AppEvent::ConfirmDaemonRestart => self.confirm_daemon_restart(),
-            AppEvent::RunDaemonRestart => {
-                if self.chat_widget.remote_connection.as_ref().is_some_and(|connection| connection.is_managed_daemon)
-                    && self.daemon_restart.is_none()
-                {
-                    self.daemon_restart = Some(tokio::spawn(codex_app_server_daemon::run(
-                        codex_app_server_daemon::LifecycleCommand::Restart {
-                            feature_overrides: Default::default(),
-                        },
-                    )));
                 }
             }
             AppEvent::ReviewMisalignment(review) => {
@@ -2371,10 +2352,7 @@ impl App {
             }
             // Existing waits only. A wildcard here would silently route new events to the
             // async driver. Keep guards above this list so partial matches still take priority.
-            AppEvent::OpenDaemonMenu
-            | AppEvent::ConfirmDaemonUpdate(..)
-            | AppEvent::RunDaemonUpdate(..)
-            | AppEvent::UserVerificationApproved { .. }
+            AppEvent::UserVerificationApproved { .. }
             | AppEvent::UserVerificationFinished { .. }
             | AppEvent::ContinueMisalignment(..)
             | AppEvent::ChooseNewSessionCheckout { .. }
@@ -2511,7 +2489,6 @@ impl App {
                     event,
                     from_agents_overview,
                     sparkle_model,
-                    verify_daemon,
                 })));
             }
         }
@@ -2577,32 +2554,8 @@ impl App {
             }
         };
 
-        let save = if matches!(self.app_server_target, AppServerTarget::LocalDaemon { .. }) {
-            // Let the daemon validate shared config before writing: older daemons may
-            // not understand bindings introduced by this TUI, including new defaults.
-            app_server
-                .request_handle()
-                .request_typed::<codex_app_server_protocol::ConfigWriteResponse>(
-                    codex_app_server_protocol::ClientRequest::ConfigValueWrite {
-                        request_id: app_server.next_request_id(),
-                        params: codex_app_server_protocol::ConfigValueWriteParams {
-                            key_path: format!("tui.keymap.{context}.{action}"),
-                            value: match bindings.as_slice() {
-                                [binding] => serde_json::json!(binding),
-                                bindings => serde_json::json!(bindings),
-                            },
-                            merge_strategy: codex_app_server_protocol::MergeStrategy::Replace,
-                            file_path: Some(
-                                self.local_settings.user_config_path.display().to_string(),
-                            ),
-                            expected_version: None,
-                        },
-                    },
-                )
-                .await
-                .map(|_| ())
-                .map_err(anyhow::Error::new)
-        } else {
+        let save = {
+            let _ = &app_server;
             let edit = crate::legacy_core::config::edit::keymap_bindings_edit(
                 &context, &action, &bindings,
             );

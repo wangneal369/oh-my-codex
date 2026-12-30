@@ -182,13 +182,6 @@ impl App {
         let cwd = widget.session_cwd().to_path_buf();
         let target = &backend.target;
         let remote = target.uses_remote_workspace();
-        // Let the normal resume path verify an explicit directory on the remote server.
-        if picker
-            && matches!(target, AppServerTarget::Remote { .. })
-            && (server.remote_cwd_override().is_some() || self.harness_overrides.cwd.is_some())
-        {
-            return Ok(None);
-        }
         let Some(resume_cwd) = self.resume_cwd_context(
             target,
             &backend.local_settings,
@@ -233,9 +226,6 @@ impl App {
         let id = key.thread_id;
         let row = overview.threads.get(&id).and_then(Option::as_ref);
         let resumed = row.or_else(|| overview.search_matches.get(&id)).cloned();
-        if matches!(target, AppServerTarget::LocalDaemon { .. }) && resumed.is_none() {
-            return Ok(None);
-        }
         let config_cwd = if remote {
             backend.config.cwd.to_path_buf()
         } else {

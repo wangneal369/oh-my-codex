@@ -182,9 +182,7 @@ async fn external_writer_escape_returns_to_command_center_without_editing() -> R
         crate::app::test_support::use_modal_agents_overview(&mut app);
         attach_thread(&mut app, ThreadId::new());
         app.transcript_cells = vec![user_cell("First prompt"), user_cell("Second prompt")];
-        app.app_server_target = AppServerTarget::Remote {
-            endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-        };
+        app.app_server_target = AppServerTarget::Cloud;
         app.chat_widget.show_external_writer_thread();
         if offline {
             assert!(app.begin_reconnect());

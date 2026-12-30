@@ -96,9 +96,7 @@ async fn rejected_voice_start_does_not_leave_local_capture_active() -> Result<()
         crate::chatwidget::activate_voice_for_thread(&mut app.chat_widget, thread_id);
         assert!(app.chat_widget.may_receive_realtime_transcripts());
         if replay_only {
-            app.app_server_target = AppServerTarget::Remote {
-                endpoint: crate::resolve_remote_addr("ws://127.0.0.1:9")?,
-            };
+            app.app_server_target = AppServerTarget::Embedded;
             app.bind_thread_view(Some(thread_id));
             app.ensure_thread_channel(thread_id).mark_replay_only();
             assert!(app.thread_unavailable(thread_id));
@@ -151,9 +149,7 @@ async fn rejected_voice_stop_clears_the_owned_session() -> Result<()> {
         app.configure_test_thread_quiet(thread_id);
         crate::chatwidget::activate_voice_for_thread(&mut app.chat_widget, thread_id);
         if replay_only {
-            app.app_server_target = AppServerTarget::Remote {
-                endpoint: crate::resolve_remote_addr("ws://127.0.0.1:9")?,
-            };
+            app.app_server_target = AppServerTarget::Embedded;
             app.bind_thread_view(Some(thread_id));
             app.ensure_thread_channel(thread_id).mark_replay_only();
         }
@@ -387,9 +383,7 @@ async fn lifecycle_actions_stop_parked_voice_before_removing_owner() -> Result<(
             ))
             .await?;
             app.bind_thread_view(Some(root));
-            app.app_server_target = AppServerTarget::Remote {
-                endpoint: crate::resolve_remote_addr("ws://127.0.0.1:9")?,
-            };
+            app.app_server_target = AppServerTarget::Embedded;
             match action {
                 AgentsOverviewAction::Archive => {
                     Box::pin(app.archive_current_thread(&mut tui, &mut server)).await?;

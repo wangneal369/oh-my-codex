@@ -1,13 +1,7 @@
 use super::*;
 use codex_app_server_protocol::AppsListParams;
-use codex_app_server_protocol::JSONRPCMessage;
-use futures::SinkExt;
-use futures::StreamExt;
 use pretty_assertions::assert_eq;
 use serde_json::json;
-use tokio::net::TcpListener;
-use tokio_tungstenite::accept_async;
-use tokio_tungstenite::tungstenite::Message;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum MockResponses {
@@ -16,33 +10,40 @@ enum MockResponses {
 }
 
 async fn load_mock_mentions(responses: MockResponses) -> Result<(ConnectorsSnapshot, Vec<usize>)> {
-    let listener = TcpListener::bind("127.0.0.1:0").await?;
-    let websocket_url = format!("ws://{}", listener.local_addr()?);
+    let (client, mut commands, _events) =
+        codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
     let server = tokio::spawn(async move {
-        let (stream, _) = listener.accept().await?;
-        let mut websocket = accept_async(stream).await?;
         let mut read_batches = Vec::new();
 
-        while let Some(frame) = websocket.next().await {
-            let Message::Text(text) = frame? else {
-                continue;
-            };
-            let JSONRPCMessage::Request(request) = serde_json::from_str(&text)? else {
-                continue;
-            };
-            let request_id = request.id.clone();
-            let response = match request.method.as_str() {
-                "initialize" => {
-                    json!({ "id": request_id, "result": { "userAgent": "codex-tui-test" } })
+        while let Some(command) = commands.recv().await {
+            let codex_app_server_client::InProcessCommand::Request {
+                request,
+                response_tx,
+            } = command
+            else {
+                if let codex_app_server_client::InProcessCommand::Shutdown { response_tx } = command
+                {
+                    let _ = response_tx.send(Ok(()));
+                    break;
                 }
+                continue;
+            };
+            let req_json = serde_json::to_value(&*request)?;
+            let method = req_json["method"].as_str().unwrap_or_default();
+            let params = req_json.get("params").cloned();
+            let response = match method {
                 "app/installed" => {
                     assert_eq!(
-                        request.params,
+                        params,
                         Some(json!({ "threadId": "thread-1", "forceRefresh": true }))
                     );
                     if responses == MockResponses::Unsupported {
                         let message = "Invalid request: unknown variant `app/installed`";
-                        json!({ "id": request_id, "error": { "code": -32600, "message": message } })
+                        Err(codex_app_server_protocol::JSONRPCErrorError {
+                            code: -32600,
+                            message: message.to_string(),
+                            data: None,
+                        })
                     } else {
                         let mut apps = (0..103)
                             .map(|index| json!({
@@ -56,32 +57,29 @@ async fn load_mock_mentions(responses: MockResponses) -> Result<(ConnectorsSnaps
                             json!({ "id": "disabled", "enabled": false, "callable": false }),
                             json!({ "id": "no-visible-tools", "enabled": true, "callable": false }),
                         ]);
-                        json!({ "id": request_id, "result": { "apps": apps } })
+                        Ok(json!({ "apps": apps }))
                     }
                 }
                 "app/list" => {
                     let params = serde_json::from_value::<AppsListParams>(
-                        request.params.expect("app/list params"),
+                        params.expect("app/list params"),
                     )?;
                     assert_eq!(
                         (params.thread_id.as_deref(), params.force_refetch),
                         (Some("thread-1"), true)
                     );
-                    json!({
-                        "id": request_id,
-                        "result": {
-                            "data": [
-                                { "id": "installed", "name": "Installed", "isAccessible": true },
-                                { "id": "disabled", "name": "Disabled", "isAccessible": true, "isEnabled": false },
-                                { "id": "directory", "name": "Directory", "isAccessible": false }
-                            ],
-                            "nextCursor": null
-                        }
-                    })
+                    Ok(json!({
+                        "data": [
+                            { "id": "installed", "name": "Installed", "isAccessible": true },
+                            { "id": "disabled", "name": "Disabled", "isAccessible": true, "isEnabled": false },
+                            { "id": "directory", "name": "Directory", "isAccessible": false }
+                        ],
+                        "nextCursor": null
+                    }))
                 }
                 "app/read" => {
                     let params = serde_json::from_value::<AppsReadParams>(
-                        request.params.expect("app/read params"),
+                        params.expect("app/read params"),
                     )?;
                     assert_eq!(params.thread_id.as_deref(), Some("thread-1"));
                     assert!(!params.include_tools);
@@ -89,9 +87,10 @@ async fn load_mock_mentions(responses: MockResponses) -> Result<(ConnectorsSnaps
                     read_batches.push(params.app_ids.len());
 
                     if responses == MockResponses::FirstBatchFails && read_batches.len() == 1 {
-                        json!({
-                            "id": request_id,
-                            "error": { "code": -32603, "message": "metadata service unavailable" }
+                        Err(codex_app_server_protocol::JSONRPCErrorError {
+                            code: -32603,
+                            message: "metadata service unavailable".to_string(),
+                            data: None,
                         })
                     } else {
                         let apps = params
@@ -100,32 +99,19 @@ async fn load_mock_mentions(responses: MockResponses) -> Result<(ConnectorsSnaps
                             .filter(|id| id != "app-102")
                             .map(|id| json!({ "id": id, "name": format!("Connector {id}") }))
                             .collect::<Vec<_>>();
-                        json!({
-                            "id": request_id,
-                            "result": { "apps": apps, "missingAppIds": ["app-102"] }
-                        })
+                        Ok(json!({ "apps": apps, "missingAppIds": ["app-102"] }))
                     }
                 }
                 method => panic!("unexpected app-server request: {method}"),
             };
-            websocket
-                .send(Message::Text(response.to_string().into()))
-                .await?;
+            let _ = response_tx.send(Ok(response));
         }
 
         Ok::<_, anyhow::Error>(read_batches)
     });
-    let client = crate::connect_remote_app_server(
-        codex_app_server_client::RemoteAppServerEndpoint::WebSocket {
-            websocket_url,
-            auth_token: None,
-        },
-    )
-    .await
-    .expect("connect to mock app server");
 
     let snapshot = fetch_installed_connector_mentions(
-        client.request_handle(),
+        AppServerRequestHandle::InProcess(client.request_handle()),
         Some("thread-1".to_string()),
         /*force_refresh*/ true,
     )

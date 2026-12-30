@@ -306,7 +306,7 @@ async fn foreign_backend_events_leave_thread_cache_and_connection_untouched() ->
     .await;
     app.drain_active_thread_events(&mut tui).await?;
     let history =
-        super::active_reconnect::drain_history(&mut app, &mut tui, &mut server, &mut events)
+        super::drain_history(&mut app, &mut tui, &mut server, &mut events)
             .await?;
     insta::assert_snapshot!(history, @"");
     assert!(!app.chat_widget.thread_stream_disconnected);

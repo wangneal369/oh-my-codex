@@ -391,8 +391,8 @@ async fn execute_inner(
         Some(ToolOrigin::Mcp(events, server)) => (Some(events), Some(server)),
         None => (None, None),
     };
-    let supports_selector = !matches!(handle, AppServerRequestHandle::Remote(_))
-        || app_event_tx.is_some_and(|tx| tx.supports_model_provider_selector);
+    let _ = app_event_tx;
+    let supports_selector = true;
     match params.tool.as_str() {
         "list_threads" | "list_archived_threads" => {
             let arguments: ListArguments = parse_arguments(params.arguments)?;

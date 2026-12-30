@@ -58,7 +58,7 @@ impl Cli {
                 return Ok(None);
             }
         };
-        if self.cloud.enabled || self.remote.is_some() {
+        if self.cloud.enabled {
             anyhow::ensure!(
                 selected.is_none(),
                 "--read-memories and --no-read-memories require local exec or review"
@@ -74,7 +74,7 @@ impl Cli {
         value: Option<String>,
     ) -> anyhow::Result<()> {
         let flag = option.usage;
-        if self.cloud.enabled || self.remote.is_some() {
+        if self.cloud.enabled {
             anyhow::ensure!(value.is_none(), "{flag} requires local exec or review");
             return Ok(());
         }

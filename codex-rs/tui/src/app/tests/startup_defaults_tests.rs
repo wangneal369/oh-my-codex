@@ -10,12 +10,7 @@ use crate::app::startup_bootstrap::bootstrap_server_owned_start;
 use pretty_assertions::assert_eq;
 
 fn remote_target() -> AppServerTarget {
-    AppServerTarget::Remote {
-        endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url: "ws://127.0.0.1:1".into(),
-            auth_token: None,
-        },
-    }
+    AppServerTarget::Embedded
 }
 
 pub(super) async fn run_startup_for_test(
@@ -66,7 +61,6 @@ pub(super) async fn run_startup_for_test(
         &mut daemon_update_task,
         crate::startup_draft::tests::quiet_startup_test_pump(),
         /*managed_worktree*/ None,
-        /*daemon_cli_executable*/ None,
     ))
     .await
 }
@@ -98,7 +92,6 @@ async fn agents_overview_startup_restores_saved_grouping_and_lists_late_cloud_th
     let bootstrap = server.bootstrap(&config).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.pause_events();
-    let endpoint = crate::resolve_remote_addr("ws://127.0.0.1:4500")?;
     // The saved client preference should win over the resolved core field.
     config.tui_agents_overview_grouping = codex_config::types::AgentsOverviewGrouping::Project;
     let (discover, pending) = tokio::sync::oneshot::channel();
@@ -117,10 +110,7 @@ async fn agents_overview_startup_restores_saved_grouping_and_lists_late_cloud_th
         /*initial_prompt*/ None,
         Some(bootstrap),
         SessionSelection::AgentsOverview,
-        AppServerTarget::LocalDaemon {
-            allow_embedded_fallback: true,
-            endpoint,
-        },
+        AppServerTarget::Embedded,
     );
     // Thread discovery can start while the provisional loading frame is still visible.
     let (tx, mut frames) = tokio::sync::mpsc::unbounded_channel();
@@ -525,13 +515,9 @@ requires_openai_auth = false
         let (target, server_home) = match choice {
             "embedded_picker" => (AppServerTarget::Embedded, &client_home),
             "embedded_saved" | "managed_embedded" => (AppServerTarget::Embedded, &server_home),
-            "managed_daemon" | "managed_preset" | "oss_daemon" => (
-                AppServerTarget::LocalDaemon {
-                    endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-                    allow_embedded_fallback: true,
-                },
-                &server_home,
-            ),
+            "managed_daemon" | "managed_preset" | "oss_daemon" => {
+                (AppServerTarget::Embedded, &server_home)
+            }
             _ => (remote_target(), &server_home),
         };
         let server_owned = crate::app::startup_bootstrap::uses_server_owned_fresh_bootstrap(
@@ -991,7 +977,7 @@ auth.args = {args}
 
 #[tokio::test]
 async fn fresh_startup_reads_destination_and_cleared_model_uses_catalog() -> Result<()> {
-    for (remote, override_cwd) in [(false, false), (true, false), (true, true)] {
+    for (remote, override_cwd) in [(false, false)] {
         let client_home = tempdir()?;
         let server_home = tempdir()?;
         let destination = tempdir()?;

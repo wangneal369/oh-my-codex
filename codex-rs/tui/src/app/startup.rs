@@ -82,14 +82,10 @@ pub(super) fn startup_config_cwd<'a>(
     config: &'a Config,
     app_server: &'a AppServerSession,
     app_server_target: &AppServerTarget,
-    resumed_cwd: Option<&'a Path>,
+    _resumed_cwd: Option<&'a Path>,
 ) -> &'a Path {
     match app_server_target {
-        AppServerTarget::Embedded | AppServerTarget::LocalDaemon { .. } => config.cwd.as_path(),
-        AppServerTarget::Remote { .. } => app_server
-            .remote_cwd_override()
-            .or(resumed_cwd)
-            .unwrap_or(Path::new(".")),
+        AppServerTarget::Embedded => config.cwd.as_path(),
         AppServerTarget::Cloud => app_server.remote_cwd_override().unwrap_or(Path::new(".")),
     }
 }
@@ -455,7 +451,6 @@ impl App {
         daemon_update_task: &mut Option<JoinHandle<anyhow::Result<()>>>,
         mut startup_draft: StartupDraftPump,
         managed_worktree: Option<crate::ManagedTuiWorktree>,
-        daemon_cli_executable: Option<AbsolutePathBuf>,
     ) -> Result<AppExitInfo> {
         async fn shutdown_startup_sessions(sessions: impl IntoIterator<Item = AppServerSession>) {
             let shutdowns = sessions.into_iter().map(AppServerSession::shutdown);
@@ -741,14 +736,7 @@ impl App {
         if let Some(connection) = &mut remote_connection {
             connection.is_managed_daemon = connection.is_local_daemon && managed_daemon;
         }
-        let mut check_daemon_update =
-            matches!(app_server_target, AppServerTarget::LocalDaemon { .. })
-                && local_settings.check_for_update_on_startup
-                && config.features.enabled(Feature::DaemonUpdates)
-                && app_server.server_version().is_some_and(|server| {
-                    crate::update_versions::server_version_notice_kind(CODEX_CLI_VERSION, server)
-                        == Some(crate::update_versions::ServerVersionNoticeKind::Older)
-                });
+        let check_daemon_update = false;
         let initial_server_version_notice =
             if !matches!(app_server_target, AppServerTarget::Embedded) {
                 crate::status::remote_connection::pending_server_version_notice(
@@ -817,10 +805,8 @@ impl App {
             );
         let dynamic_tool_status_updates = tokio::sync::broadcast::channel(/*capacity*/ 64).0;
         let initial_generation = uuid::Uuid::new_v4();
-        if matches!(
-            &app_server_target,
-            AppServerTarget::LocalDaemon { .. } | AppServerTarget::Embedded
-        ) && !crate::uses_remote_workspace_or_environment(
+        if matches!(&app_server_target, AppServerTarget::Embedded)
+            && !crate::uses_remote_workspace_or_environment(
             &app_server_target,
             environment_manager.as_ref(),
         ) && let Err(error) = app_server
@@ -1421,10 +1407,7 @@ See the Codex keymap documentation for supported actions and examples."
                     .map(|(_, key)| key.clone()),
                 ..Default::default()
             },
-            daemon_cli_executable,
             pending_update_action: None,
-            daemon_restart: None,
-            remote_control_pending: false,
             pending_shutdown_exit_thread_id: None,
             windows_sandbox: WindowsSandboxState {
                 prompt_after_trust: should_prompt_windows_sandbox_nux_at_startup
@@ -1694,10 +1677,7 @@ See the Codex keymap documentation for supported actions and examples."
 
         let mut backends =
             super::backend_sessions::BackendSessions::from_initial(app_server, other_backends);
-        if matches!(
-            app.app_server_target,
-            AppServerTarget::Embedded | AppServerTarget::LocalDaemon { .. }
-        ) {
+        if matches!(app.app_server_target, AppServerTarget::Embedded) {
             backends.set_preference_key(app.selected_backend_id(), "local");
         }
 
@@ -1743,18 +1723,8 @@ See the Codex keymap documentation for supported actions and examples."
                         );
                     }
                 }
-                // Wait until startup RPCs have finished and we can reconnect after a restart.
-                if check_daemon_update
-                    && !app.pending_startup_thread_start
-                    && !app.reconnect.offline
-                {
-                    check_daemon_update = false;
-                    *daemon_update_task = Some(tokio::spawn(
-                        codex_app_server_daemon::request_background_update_check(
-                            update_shutdown.clone().cancelled_owned(),
-                        ),
-                    ));
-                }
+                // Wait until startup RPCs have finished.
+                let _ = (check_daemon_update, &update_shutdown, &*daemon_update_task);
                 if managed_worktree.is_some()
                     && let Some((_, id)) = app.threads.overview.unused_startup_thread.take()
                 {
@@ -2061,13 +2031,6 @@ See the Codex keymap documentation for supported actions and examples."
                         AppRunControl::Continue
                     }
                     Some(()) = saved_chat(tui.terminal_resume.as_deref_mut()) => { AppRunControl::Continue }
-                    Some(result) = joined(&mut app.daemon_restart) => {
-                        app.daemon_restart = None;
-                        if let Err(err) = result.unwrap_or_else(|err| Err(err.into())) {
-                            app.chat_widget.add_error_message(format!("Could not restart the background server: {err:#}"));
-                        }
-                        AppRunControl::Continue
-                    }
                     Some((backend, valid)) = discovery(
                         &mut cloud_discovery, &mut candidate, &mut cloud_login, check_cloud_login,
                     ) => {
@@ -2095,15 +2058,6 @@ See the Codex keymap documentation for supported actions and examples."
                         let Some(event) = app.pop_deferred_view_event().or(event) else { continue };
                         let Some(event) = app.accept_backend_completion(event) else { continue };
                         let Some(event) = app.route_thread_view_event(tui, backends.session_at(displayed_session), event) else { continue };
-                        if matches!(&event, AppEvent::RemoteControl(_) | AppEvent::RemoteControlForBackend { .. } | AppEvent::RemoteControlFinished { .. }) {
-                            super::remote_control::handle(&mut app, &backends, event);
-                            if app.chat_widget.has_active_modal()
-                                && let Err(err) = app.render_startup_frame(tui, &app_event_rx)
-                            {
-                                break Err(err);
-                            }
-                            continue;
-                        }
                         let switch_backend = match &event {
                             AppEvent::ChooseCloudEnvironment => {
                                 if let Some(source) = cloud_draft
@@ -2551,11 +2505,6 @@ See the Codex keymap documentation for supported actions and examples."
         let clear_pet_result = tui.clear_ambient_pet_image();
         let clear_images = tui.terminal.clear_frame_images(&mut tui.retained_images);
         let clear_result = clear_images.and(tui.terminal.clear());
-        if let Some(task) = app.daemon_restart.take()
-            && let Err(err) = task.await.unwrap_or_else(|err| Err(err.into()))
-        {
-            tracing::warn!(error = %err, "failed to finish background server restart during exit");
-        }
         // Background callbacks can retain event senders after the input loop exits.
         app.app_event_tx.pasted_images.clear();
         // Keep the alternate screen active until the outer guard restores both keyboard stacks.

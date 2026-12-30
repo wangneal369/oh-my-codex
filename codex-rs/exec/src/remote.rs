@@ -1,89 +1,9 @@
-//! Execute noninteractive turns via an external app server or native Cloud connection.
+//! Execute noninteractive turns via a native Cloud connection.
 
 use super::*;
 use anyhow::Context;
 use codex_app_server_client::EnvironmentSelection;
-use codex_app_server_client::RemoteAppServerClient;
-use codex_app_server_client::RemoteAppServerConnectArgs;
-use codex_app_server_client::RemoteAppServerEndpoint;
 use codex_app_server_client::cloud_backend;
-
-pub(super) async fn run(cli: Cli, endpoint: RemoteAppServerEndpoint) -> anyhow::Result<()> {
-    anyhow::ensure!(
-        !cli.trust
-            && !cli.ignore_user_config
-            && !cli.ignore_rules
-            && !cli.strict_config
-            && !cli.ephemeral
-            && cli.thread_source.is_none()
-            && cli.cyber_access_program.is_none()
-            && cli.output_schema.is_none()
-            && cli.images.is_empty()
-            && !matches!(&cli.command, Some(ExecCommand::Resume(args)) if !args.images.is_empty())
-            && !cli.oss
-            && cli.oss_provider.is_none()
-            && cli.config_profile_v2.is_none()
-            && cli.sandbox_mode.is_none()
-            && !cli.auto_review
-            && !cli.dangerously_bypass_approvals_and_sandbox
-            && !cli.bypass_hook_trust
-            && cli.cwd.is_none()
-            && !cli.worktree
-            && cli.add_dir.is_empty(),
-        "--remote supports prompt, resume by UUID, model, reasoning effort, and output options; configure other agent settings on the server"
-    );
-    let mut model = None;
-    let mut effort = None;
-    for (key, value) in cli
-        .config_overrides
-        .parse_overrides()
-        .map_err(anyhow::Error::msg)?
-    {
-        match key.as_str() {
-            "model" => {
-                model = Some(
-                    serde_json::from_value::<String>(serde_json::to_value(value)?)
-                        .context("invalid model override: expected a string")?,
-                );
-            }
-            "model_reasoning_effort" => {
-                effort = Some(
-                    serde_json::from_value::<codex_protocol::openai_models::ReasoningEffort>(
-                        serde_json::to_value(value)?,
-                    )
-                    .context("invalid model_reasoning_effort override")?,
-                );
-            }
-            _ => anyhow::bail!(
-                "--remote does not support config override `{key}`; configure it on the server"
-            ),
-        }
-    }
-    // Match local exec precedence: --model wins over -c model=... .
-    let model = cli.model.clone().or(model);
-    let turn = prepare(
-        cli.command,
-        cli.prompt,
-        Vec::new(),
-        cli.color,
-        cli.last_message_file,
-        cli.json,
-    )?;
-    let client = AppServerClient::Remote(
-        RemoteAppServerClient::connect(RemoteAppServerConnectArgs {
-            required_human_approval: false,
-            endpoint,
-            client_name: "codex_exec".into(),
-            client_version: env!("CARGO_PKG_VERSION").into(),
-            experimental_api: true,
-            mcp_server_openai_form_elicitation: false,
-            opt_out_notification_methods: Vec::new(),
-            channel_capacity: DEFAULT_IN_PROCESS_CHANNEL_CAPACITY,
-        })
-        .await?,
-    );
-    run_turn(client, turn, model, effort, /*environment*/ None).await
-}
 
 pub(super) fn validate_cloud(cli: &Cli) -> anyhow::Result<()> {
     cli.cloud
@@ -96,10 +16,6 @@ pub(super) fn validate_cloud(cli: &Cli) -> anyhow::Result<()> {
     if !cli.cloud.enabled {
         return Ok(());
     }
-    anyhow::ensure!(
-        cli.remote.is_none() && cli.remote_auth_token_env.is_none(),
-        "--cloud cannot be combined with --remote"
-    );
     anyhow::ensure!(
         !cli.trust
             && !cli.ephemeral

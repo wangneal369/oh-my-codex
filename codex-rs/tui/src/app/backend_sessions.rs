@@ -256,9 +256,9 @@ impl BackendSessions {
         let entry = &self.entries[slot.0];
         // Selection can arrive before the event loop polls the disconnect.
         entry.listening
-            && !matches!(entry.session.request_handle(), AppServerRequestHandle::Remote(handle) if handle.is_closed())
     }
 
+    #[cfg(test)]
     pub(super) fn stop_events(&mut self, slot: SessionSlot) {
         self.entries[slot.0].listening = false;
     }

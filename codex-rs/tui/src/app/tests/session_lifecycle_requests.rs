@@ -20,13 +20,10 @@ use app_test_support::create_fake_parented_rollout_with_source;
 use app_test_support::create_fake_rollout;
 use app_test_support::rollout_path;
 use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::ClientNotification;
 use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::JSONRPCError;
 use codex_app_server_protocol::JSONRPCErrorError;
 use codex_app_server_protocol::JSONRPCMessage;
 use codex_app_server_protocol::JSONRPCRequest;
-use codex_app_server_protocol::JSONRPCResponse;
 use codex_app_server_protocol::SortDirection;
 use codex_app_server_protocol::ThreadHistoryMode;
 use codex_app_server_protocol::ThreadItemsListCursor;
@@ -45,17 +42,11 @@ use codex_protocol::protocol::ItemCompletedEvent;
 use codex_protocol::protocol::ReviewTarget;
 use codex_protocol::user_input::UserInput as CoreUserInput;
 use codex_state::SqliteConfig;
-use futures::SinkExt;
 use futures::StreamExt;
 use pretty_assertions::assert_eq;
 use std::sync::Mutex;
-use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
-use tokio_tungstenite::accept_async;
-use tokio_tungstenite::tungstenite::Error as WebSocketError;
-use tokio_tungstenite::tungstenite::Message;
-use tokio_tungstenite::tungstenite::error::ProtocolError;
 
 #[tokio::test]
 async fn diff_result_matches_the_server_session_thread_and_cwd() -> Result<()> {
@@ -4613,19 +4604,6 @@ async fn queued_start_rejection_restores_the_draft() -> Result<()> {
 pub(super) type RecordedRequests = Arc<Mutex<Vec<JSONRPCRequest>>>;
 pub(super) type RecordingAppServer = (AppServerSession, RecordedRequests, JoinHandle<Result<()>>);
 
-fn is_recording_client_disconnect(error: &WebSocketError) -> bool {
-    match error {
-        WebSocketError::Protocol(ProtocolError::ResetWithoutClosingHandshake) => true,
-        WebSocketError::Io(error) => matches!(
-            error.kind(),
-            std::io::ErrorKind::BrokenPipe
-                | std::io::ErrorKind::ConnectionReset
-                | std::io::ErrorKind::ConnectionAborted
-        ),
-        _ => false,
-    }
-}
-
 async fn complete_managed_worktree_creation(
     app: &mut App,
     tui: &mut crate::tui::Tui,
@@ -4951,80 +4929,66 @@ pub(super) async fn start_recording_app_server_with_realtime_speech(
         &mut codex_app_server_client::EmbeddedStorage::default(),
     )
     .await?;
-    let codex_home = config.codex_home.display().to_string();
+    let permissions_reader = embedded.thread_permissions_reader();
     let requests = Arc::new(Mutex::new(Vec::new()));
     let request_sink = Arc::clone(&requests);
-    let listener = TcpListener::bind("127.0.0.1:0").await?;
-    let websocket_url = format!("ws://{}", listener.local_addr()?);
+    let (client, mut commands, events_tx) =
+        codex_app_server_client::InProcessAppServerClient::channel_with_permissions(
+            /*capacity*/ 64,
+            permissions_reader,
+        );
     let proxy = tokio::spawn(async move {
-        let (stream, _) = listener.accept().await?;
-        let mut websocket = accept_async(stream).await?;
         let mut inventories = usize::from(failed_thread_name == Some("background"));
         let mut reject_detach = false;
         let mut reject_thread_list = history_capabilities == HistoryCapabilities::ThreadListFails;
         let mut reject_overview_read = false;
         loop {
-            let frame = tokio::select! {
-                frame = websocket.next() => frame,
+            let command = tokio::select! {
+                command = commands.recv() => command,
                 event = embedded.next_event() => {
                     let Some(event) = event else { break };
-                    if let codex_app_server_client::InProcessServerEvent::ServerNotification(notification) = event
-                        && (history_capabilities == HistoryCapabilities::CurrentWithLiveNotifications
-                            || matches!(*notification, ServerNotification::ThreadSettingsUpdated(_) | ServerNotification::ConfigWarning(_)))
-                    {
-                        let result = websocket.send(Message::Text(serde_json::to_string(&notification)?.into())).await;
-                        if result.as_ref().is_err_and(is_recording_client_disconnect) {
-                            break;
+                    let forward = match &event {
+                        codex_app_server_client::InProcessServerEvent::ServerNotification(notification) => {
+                            history_capabilities == HistoryCapabilities::CurrentWithLiveNotifications
+                                || matches!(
+                                    **notification,
+                                    ServerNotification::ThreadSettingsUpdated(_)
+                                        | ServerNotification::ConfigWarning(_)
+                                )
                         }
-                        result?;
+                        _ => false,
+                    };
+                    if forward && events_tx.send(event).is_err() {
+                        break;
                     }
                     continue;
                 }
             };
-            let Some(frame) = frame else { break };
-            if matches!(frame, Ok(Message::Close(_))) {
-                break;
-            }
-            // The client can close with requests or notifications pending during shutdown.
-            if frame.as_ref().is_err_and(is_recording_client_disconnect) {
-                break;
-            }
-            let Message::Text(text) = frame? else {
-                continue;
-            };
-            let message = serde_json::from_str::<JSONRPCMessage>(&text)?;
-            match message {
-                JSONRPCMessage::Request(request) if request.method == "initialize" => {
-                    let result = websocket
-                        .send(Message::Text(
-                            serde_json::to_string(&JSONRPCMessage::Response(JSONRPCResponse {
-                                id: request.id,
-                                result: serde_json::json!({
-                                    "userAgent": "codex-tui-test",
-                                    "codexHome": codex_home,
-                                }),
-                            }))?
-                            .into(),
-                        ))
-                        .await;
-                    if result.as_ref().is_err_and(is_recording_client_disconnect) {
-                        break;
-                    }
-                    result?;
-                }
-                JSONRPCMessage::Request(request) => {
+            let Some(command) = command else { break };
+            match command {
+                codex_app_server_client::InProcessCommand::Request {
+                    request,
+                    response_tx,
+                } => {
+                    let Ok(JSONRPCMessage::Request(recorded)) =
+                        serde_json::to_value(&*request).and_then(serde_json::from_value)
+                    else {
+                        let result = embedded.request(*request).await?;
+                        let _ = response_tx.send(Ok(result));
+                        continue;
+                    };
                     request_sink
                         .lock()
                         .expect("request recorder lock")
-                        .push(request.clone());
+                        .push(recorded.clone());
                     if realtime_behavior == RealtimeRequestBehavior::AcceptSpeechAndStallStop
-                        && request.method == "thread/realtime/stop"
+                        && recorded.method == "thread/realtime/stop"
                     {
+                        std::mem::forget(response_tx);
                         continue;
                     }
-                    let request_id = request.id.clone();
-                    let params = request.params.as_ref();
-                    if request.method == "thread/loaded/list" {
+                    let params = recorded.params.as_ref();
+                    if recorded.method == "thread/loaded/list" {
                         reject_overview_read =
                             history_capabilities == HistoryCapabilities::FirstOverviewReadFails;
                     }
@@ -5034,7 +4998,7 @@ pub(super) async fn start_recording_app_server_with_realtime_speech(
                             | HistoryCapabilities::LegacyOnlyUnsupportedVariant
                             | HistoryCapabilities::LegacyDynamicToolsAndHistory
                     );
-                    let requires_pagination = match request.method.as_str() {
+                    let requires_pagination = match recorded.method.as_str() {
                         "thread/start" => params
                             .and_then(|params| params.get("historyMode"))
                             .is_some_and(|mode| !mode.is_null()),
@@ -5047,15 +5011,15 @@ pub(super) async fn start_recording_app_server_with_realtime_speech(
                     };
                     let reject_fork_hydration = history_capabilities
                         == HistoryCapabilities::ForkHydrationFails
-                        && request.method == "thread/items/list"
+                        && recorded.method == "thread/items/list"
                         && request_sink
                             .lock()
                             .expect("request recorder lock")
                             .iter()
-                            .any(|recorded| recorded.method == "thread/fork");
+                            .any(|item| item.method == "thread/fork");
                     let reject_dynamic_tools = history_capabilities
                         == HistoryCapabilities::LegacyDynamicToolsAndHistory
-                        && request.method == "thread/start"
+                        && recorded.method == "thread/start"
                         && params
                             .and_then(|params| params.get("dynamicTools"))
                             .and_then(serde_json::Value::as_array)
@@ -5064,63 +5028,53 @@ pub(super) async fn start_recording_app_server_with_realtime_speech(
                             });
                     let fake_realtime_response = (realtime_behavior
                         == RealtimeRequestBehavior::AcceptStart
-                        && request.method == "thread/realtime/start")
+                        && recorded.method == "thread/realtime/start")
                         || (matches!(
                             realtime_behavior,
                             RealtimeRequestBehavior::AcceptSpeech
                                 | RealtimeRequestBehavior::AcceptSpeechAndStallStop
-                        ) && request.method == "thread/realtime/appendSpeech");
-                    let response = if fake_realtime_response {
-                        JSONRPCMessage::Response(JSONRPCResponse {
-                            id: request_id,
-                            result: serde_json::json!({}),
-                        })
+                        ) && recorded.method == "thread/realtime/appendSpeech");
+                    let response: codex_app_server_client::RequestResult = if fake_realtime_response
+                    {
+                        Ok(serde_json::json!({}))
                     } else if (matches!(
                         history_capabilities,
                         HistoryCapabilities::ItemsListFails
                             | HistoryCapabilities::ItemsAndSummaryTurnsFail
-                    ) && (request.method == "thread/items/list"
+                    ) && (recorded.method == "thread/items/list"
                         || (history_capabilities == HistoryCapabilities::ItemsAndSummaryTurnsFail
-                            && request.method == "thread/turns/list"
+                            && recorded.method == "thread/turns/list"
                             && params.is_some_and(|params| params["itemsView"] == "summary"))))
-                        || (request.method == "thread/read"
+                        || (recorded.method == "thread/read"
                             && std::mem::take(&mut reject_overview_read))
                         || (history_capabilities == HistoryCapabilities::ReadAfterResumeFails
-                            && request.method == "thread/read"
+                            && recorded.method == "thread/read"
                             && request_sink
                                 .lock()
                                 .expect("request recorder lock")
                                 .iter()
-                                .any(|recorded| recorded.method == "thread/resume"))
+                                .any(|item| item.method == "thread/resume"))
                     {
-                        JSONRPCMessage::Error(JSONRPCError {
-                            id: request_id,
-                            error: JSONRPCErrorError {
-                                code: -32603,
-                                data: None,
-                                message: "saved history unavailable".to_string(),
-                            },
+                        Err(JSONRPCErrorError {
+                            code: -32603,
+                            data: None,
+                            message: "saved history unavailable".to_string(),
                         })
                     } else if matches!(
                         history_capabilities,
                         HistoryCapabilities::LegacyRateLimits
                             | HistoryCapabilities::LegacyRateLimitsIgnoresThreadId
-                    ) && request.method == "account/rateLimits/read"
+                    ) && recorded.method == "account/rateLimits/read"
                     {
                         if history_capabilities == HistoryCapabilities::LegacyRateLimits
                             && params.is_some_and(serde_json::Value::is_object)
                         {
-                            JSONRPCMessage::Error(JSONRPCError {
-                                id: request_id,
-                                error: JSONRPCErrorError {
-                                    code: -32600,
-                                    message: "Invalid request: invalid type: map, expected unit"
-                                        .into(),
-                                    data: None,
-                                },
+                            Err(JSONRPCErrorError {
+                                code: -32600,
+                                message: "Invalid request: invalid type: map, expected unit".into(),
+                                data: None,
                             })
                         } else {
-                            // Older ChatGPT responses can omit accountId and still include USD spend.
                             let unit =
                                 if history_capabilities == HistoryCapabilities::LegacyRateLimits {
                                     "credit"
@@ -5134,59 +5088,46 @@ pub(super) async fn start_recording_app_server_with_realtime_speech(
                                     "remainingPercent": 68, "resetsAt": 2000000000
                                 }
                             }))?;
-                            JSONRPCMessage::Response(JSONRPCResponse {
-                                id: request_id,
-                                result: serde_json::to_value(
-                                    super::rate_limits::account_rate_limits_response(snapshot),
-                                )?,
-                            })
+                            Ok(serde_json::to_value(
+                                super::rate_limits::account_rate_limits_response(snapshot),
+                            )?)
                         }
                     } else if let HistoryCapabilities::ConfigReadUnsupported(code) =
                         history_capabilities
-                        && request.method == "config/read"
+                        && recorded.method == "config/read"
                     {
-                        JSONRPCMessage::Error(JSONRPCError {
-                            id: request_id,
-                            error: JSONRPCErrorError {
-                                code,
-                                data: None,
-                                message: "unknown variant `config/read`".to_string(),
-                            },
+                        Err(JSONRPCErrorError {
+                            code,
+                            data: None,
+                            message: "unknown variant `config/read`".to_string(),
                         })
                     } else if matches!(
-                        (history_capabilities, request.method.as_str()),
+                        (history_capabilities, recorded.method.as_str()),
                         (HistoryCapabilities::ConfigReadFails, "config/read")
                             | (
                                 HistoryCapabilities::ConfigRequirementsReadFails,
                                 "configRequirements/read"
                             )
                     ) {
-                        JSONRPCMessage::Error(JSONRPCError {
-                            id: request_id,
-                            error: JSONRPCErrorError {
-                                code: -32603,
-                                data: None,
-                                message: "config temporarily unavailable".to_string(),
-                            },
+                        Err(JSONRPCErrorError {
+                            code: -32603,
+                            data: None,
+                            message: "config temporarily unavailable".to_string(),
                         })
                     } else if history_capabilities == HistoryCapabilities::SuperBindingsUnsupported
-                        && request.method == "config/value/write"
+                        && recorded.method == "config/value/write"
                     {
-                        JSONRPCMessage::Error(JSONRPCError {
-                            id: request_id,
-                            error: JSONRPCErrorError {
-                                code: -32600,
-                                data: None,
-                                message: "Invalid configuration: unknown key `super-left`"
-                                    .to_string(),
-                            },
+                        Err(JSONRPCErrorError {
+                            code: -32600,
+                            data: None,
+                            message: "Invalid configuration: unknown key `super-left`".to_string(),
                         })
                     } else if matches!(
                         history_capabilities,
                         HistoryCapabilities::ThreadStartFails
                             | HistoryCapabilities::ThreadStartWhileShuttingDown
                             | HistoryCapabilities::ThreadStartDuringLegacyShutdown
-                    ) && request.method == "thread/start"
+                    ) && recorded.method == "thread/start"
                     {
                         let (code, message, data) = match history_capabilities {
                             HistoryCapabilities::ThreadStartWhileShuttingDown => (
@@ -5199,86 +5140,65 @@ pub(super) async fn start_recording_app_server_with_realtime_speech(
                             }
                             _ => (-32603, "replacement unavailable", None),
                         };
-                        JSONRPCMessage::Error(JSONRPCError {
-                            id: request_id,
-                            error: JSONRPCErrorError {
-                                code,
-                                data,
-                                message: message.to_string(),
-                            },
+                        Err(JSONRPCErrorError {
+                            code,
+                            data,
+                            message: message.to_string(),
                         })
-                    } else if request.method == "thread/list"
+                    } else if recorded.method == "thread/list"
                         && params.is_some_and(|params| params["sortKey"] == "recency_at")
                         && std::mem::take(&mut reject_thread_list)
                     {
-                        JSONRPCMessage::Error(JSONRPCError {
-                            id: request_id,
-                            error: JSONRPCErrorError {
-                                code: -32603,
-                                data: None,
-                                message: "thread listing unavailable".to_string(),
-                            },
+                        Err(JSONRPCErrorError {
+                            code: -32603,
+                            data: None,
+                            message: "thread listing unavailable".to_string(),
                         })
                     } else if history_capabilities == HistoryCapabilities::LegacyOnly
-                        && request.method == "thread/list"
+                        && recorded.method == "thread/list"
                         && params.is_some_and(|params| params["sortKey"] == "recency_at")
                     {
-                        JSONRPCMessage::Error(JSONRPCError {
-                            id: request_id,
-                            error: JSONRPCErrorError {
-                                code: -32602,
-                                data: None,
-                                message: "unknown variant `recency_at`".to_string(),
-                            },
+                        Err(JSONRPCErrorError {
+                            code: -32602,
+                            data: None,
+                            message: "unknown variant `recency_at`".to_string(),
                         })
                     } else if reject_dynamic_tools {
-                        JSONRPCMessage::Error(JSONRPCError {
-                            id: request_id,
-                            error: JSONRPCErrorError {
-                                code: -32602,
-                                data: None,
-                                message: "missing field `inputSchema`".to_string(),
-                            },
+                        Err(JSONRPCErrorError {
+                            code: -32602,
+                            data: None,
+                            message: "missing field `inputSchema`".to_string(),
                         })
                     } else if (legacy_history && requires_pagination)
                         || (history_capabilities == HistoryCapabilities::FirstTurnPageUnsupported
-                            && request.method == "thread/turns/list")
+                            && recorded.method == "thread/turns/list")
                     {
                         let (code, message) = if history_capabilities
                             == HistoryCapabilities::LegacyOnlyUnsupportedVariant
-                            && request.method == "thread/start"
+                            && recorded.method == "thread/start"
                         {
                             (-32602, "unknown variant \"paginated\", expected \"legacy\"")
                         } else {
                             (-32601, "method not found")
                         };
-                        JSONRPCMessage::Error(JSONRPCError {
-                            id: request_id,
-                            error: JSONRPCErrorError {
-                                code,
-                                data: None,
-                                message: message.to_string(),
-                            },
+                        Err(JSONRPCErrorError {
+                            code,
+                            data: None,
+                            message: message.to_string(),
                         })
                     } else if reject_fork_hydration {
-                        JSONRPCMessage::Error(JSONRPCError {
-                            id: request_id,
-                            error: JSONRPCErrorError {
-                                code: -32603,
-                                data: None,
-                                message: "fork history hydration failed".to_string(),
-                            },
+                        Err(JSONRPCErrorError {
+                            code: -32603,
+                            data: None,
+                            message: "fork history hydration failed".to_string(),
                         })
                     } else {
-                        let background = request.method == "thread/backgroundTerminals/list" && {
+                        let background = recorded.method == "thread/backgroundTerminals/list" && {
                             inventories += usize::from(inventories > 0);
                             matches!(inventories, 2 | 4)
                         };
-                        let detach = request.method == "thread/unsubscribe";
-                        let mut request = serde_json::from_value::<ClientRequest>(
-                            serde_json::to_value(request)?,
-                        )?;
-                        // Simulate an older store while advertising pagination for the first probe.
+                        let detach = recorded.method == "thread/unsubscribe";
+                        let mut request = *request;
                         if (legacy_history
                             || history_capabilities
                                 == HistoryCapabilities::FirstTurnPageUnsupported)
@@ -5308,13 +5228,10 @@ pub(super) async fn start_recording_app_server_with_realtime_speech(
                                     && { reject_detach = true; true }
                         ) || (detach && std::mem::take(&mut reject_detach));
                         if force_failure {
-                            JSONRPCMessage::Error(JSONRPCError {
-                                id: request_id,
-                                error: JSONRPCErrorError {
-                                    code: -32603,
-                                    message: "forced thread/name/set failure".to_string(),
-                                    data: None,
-                                },
+                            Err(JSONRPCErrorError {
+                                code: -32603,
+                                message: "forced thread/name/set failure".to_string(),
+                                data: None,
                             })
                         } else {
                             let returning_thread = matches!(
@@ -5347,72 +5264,67 @@ pub(super) async fn start_recording_app_server_with_realtime_speech(
                                 let terminal = r#"{"data":[{"itemId":"x","processId":"42","command":"sleep 60","cwd":"/"}],"nextCursor":null}"#;
                                 result = Ok(serde_json::from_str(terminal)?);
                             }
-                            match result {
-                                Ok(result) => JSONRPCMessage::Response(JSONRPCResponse {
-                                    id: request_id,
-                                    result,
-                                }),
-                                Err(error) => JSONRPCMessage::Error(JSONRPCError {
-                                    id: request_id,
-                                    error,
-                                }),
-                            }
+                            result
                         }
                     };
-                    let result = websocket
-                        .send(Message::Text(serde_json::to_string(&response)?.into()))
-                        .await;
-                    if result.as_ref().is_err_and(is_recording_client_disconnect) {
-                        break;
-                    }
-                    result?;
+                    let _ = response_tx.send(Ok(response));
                 }
-                JSONRPCMessage::Notification(notification)
-                    if notification.method == "initialized" => {}
-                JSONRPCMessage::Notification(notification) => {
-                    embedded
-                        .notify(serde_json::from_value::<ClientNotification>(
-                            serde_json::to_value(notification)?,
-                        )?)
-                        .await?;
+                codex_app_server_client::InProcessCommand::Notify {
+                    notification,
+                    response_tx,
+                } => {
+                    let result = embedded.notify(notification).await;
+                    let _ = response_tx.send(result);
                 }
-                JSONRPCMessage::Response(response) => {
+                codex_app_server_client::InProcessCommand::ResolveServerRequest {
+                    request_id,
+                    result,
+                    response_tx,
+                } => {
                     request_sink
                         .lock()
                         .expect("request recorder lock")
                         .push(JSONRPCRequest {
-                            id: response.id,
+                            id: request_id.clone(),
                             method: "server/request/response".to_string(),
-                            params: Some(response.result),
+                            params: Some(result.clone()),
                             trace: None,
                         });
+                    let res = embedded.resolve_server_request(request_id, result).await;
+                    let _ = response_tx.send(res);
                 }
-                JSONRPCMessage::Error(error) => {
+                codex_app_server_client::InProcessCommand::RejectServerRequest {
+                    request_id,
+                    error,
+                    response_tx,
+                } => {
                     request_sink
                         .lock()
                         .expect("request recorder lock")
                         .push(JSONRPCRequest {
-                            id: error.id,
+                            id: request_id.clone(),
                             method: "server/request/error".to_string(),
-                            params: Some(serde_json::to_value(error.error)?),
+                            params: Some(serde_json::to_value(&error)?),
                             trace: None,
                         });
+                    let res = embedded.reject_server_request(request_id, error).await;
+                    let _ = response_tx.send(res);
+                }
+                codex_app_server_client::InProcessCommand::Shutdown { response_tx } => {
+                    let res = embedded.shutdown().await;
+                    let _ = response_tx.send(res);
+                    return Ok(());
                 }
             }
         }
         embedded.shutdown().await?;
         Ok(())
     });
-    let app_server = crate::connect_remote_app_server(crate::RemoteAppServerEndpoint::WebSocket {
-        websocket_url,
-        auth_token: None,
-    })
-    .await?;
 
     Ok((
         AppServerSession::new(
             crate::backend_id::BackendId::new(),
-            app_server,
+            codex_app_server_client::AppServerClient::InProcess(client),
             thread_params_mode,
         )
         .with_local_codex_home(&config.codex_home),
@@ -5992,15 +5904,7 @@ async fn in_app_remote_resume_picker_lists_all_providers_after_provider_switch()
 
 #[tokio::test]
 async fn delete_current_thread_navigates_only_after_success() -> Result<()> {
-    let endpoint = crate::resolve_remote_addr("ws://127.0.0.1:4500")?;
-    for target in [
-        AppServerTarget::Embedded,
-        AppServerTarget::LocalDaemon {
-            allow_embedded_fallback: true,
-            endpoint: endpoint.clone(),
-        },
-        AppServerTarget::Remote { endpoint },
-    ] {
+    for target in [AppServerTarget::Embedded] {
         let (mut app, _codex_home) = make_history_test_app().await?;
         let thread_id =
             create_history_rollout(&app.config, ThreadHistoryMode::Legacy, "delete me")?;
@@ -6286,9 +6190,7 @@ async fn archive_opens_command_center_before_the_server_replies() -> Result<()> 
         app.app_server_target = if mode == crate::ThreadParamsMode::Cloud {
             AppServerTarget::Cloud
         } else {
-            AppServerTarget::Remote {
-                endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-            }
+            AppServerTarget::Embedded
         };
         let thread_id = ThreadId::from_string("11111111-1111-4111-8111-111111111111")?;
         let other_id = ThreadId::new();
@@ -6436,9 +6338,7 @@ async fn archive_progress_scenario(owned_screen: bool) -> Result<()> {
         AppServerClient::Cloud(client),
         crate::ThreadParamsMode::Remote,
     );
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     let thread_id = ThreadId::new();
     let session = test_thread_session(thread_id, app.config.cwd.to_path_buf());
     app.enqueue_primary_thread_session(session.clone(), Vec::new())
@@ -6514,36 +6414,26 @@ async fn archive_progress_scenario(owned_screen: bool) -> Result<()> {
 
 #[tokio::test]
 async fn archive_current_thread_returns_to_agents() -> Result<()> {
-    let endpoint = crate::resolve_remote_addr("ws://127.0.0.1:4500")?;
-    for (target, attachment, side_exists) in [
-        AppServerTarget::LocalDaemon {
-            allow_embedded_fallback: true,
-            endpoint: endpoint.clone(),
-        },
-        AppServerTarget::Remote { endpoint },
-    ]
-    .into_iter()
-    .flat_map(|target| {
-        [
-            (ThreadEventAttachment::Live, true),
-            (ThreadEventAttachment::ReplayOnly, true),
-            (ThreadEventAttachment::ReplayOnly, false),
-        ]
-        .map(|(attachment, side_exists)| (target.clone(), attachment, side_exists))
-    }) {
+    for (target, attachment, side_exists) in [AppServerTarget::Embedded]
+        .into_iter()
+        .flat_map(|target| {
+            [
+                (ThreadEventAttachment::Live, true),
+                (ThreadEventAttachment::ReplayOnly, true),
+                (ThreadEventAttachment::ReplayOnly, false),
+            ]
+            .map(|(attachment, side_exists)| (target.clone(), attachment, side_exists))
+        })
+    {
         let (mut app, _codex_home) = make_history_test_app().await?;
         let thread_id =
             create_history_rollout(&app.config, ThreadHistoryMode::Legacy, "archive me")?;
-        let (mut server, requests, proxy) = if matches!(&target, AppServerTarget::Remote { .. }) {
-            start_recording_remote_app_server(&app.config).await?
-        } else {
-            start_recording_app_server(
-                &app.config,
-                /*blocked_thread_list*/ None,
-                /*failed_thread_name*/ None,
-            )
-            .await?
-        };
+        let (mut server, requests, proxy) = start_recording_app_server(
+            &app.config,
+            /*blocked_thread_list*/ None,
+            /*failed_thread_name*/ None,
+        )
+        .await?;
         let resumed = server
             .resume_thread(
                 &app.local_settings,
@@ -8913,12 +8803,7 @@ async fn agents_overview_seeds_loaded_threads_when_recent_listing_is_unavailable
                 .await?;
             id
         };
-        app.app_server_target = AppServerTarget::LocalDaemon {
-            allow_embedded_fallback: true,
-            endpoint: crate::RemoteAppServerEndpoint::UnixSocket {
-                socket_path: test_path_buf("/tmp/unused.sock").abs(),
-            },
-        };
+        app.app_server_target = AppServerTarget::Embedded;
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         app.app_event_tx = AppEventSender::new(tx);
         for attempt in 0..2 {
@@ -9954,10 +9839,7 @@ async fn change_directory_scenario() -> Result<()> {
     };
     let mut stale_config = app.rebuild_config_for_cwd(untrusted.clone()).await?;
     stale_config.active_project.trust_level = None;
-    app.app_server_target = crate::AppServerTarget::LocalDaemon {
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:8765")?,
-        allow_embedded_fallback: false,
-    };
+    app.app_server_target = crate::AppServerTarget::Embedded;
     history();
     assert!(
         app.confirm_directory_trust(
@@ -10063,8 +9945,7 @@ async fn change_directory_scenario() -> Result<()> {
             app.harness_overrides.permission_profile = Some(PermissionProfile::Disabled);
         }
         if kind == "workspace" {
-            let endpoint = crate::resolve_remote_addr("ws://127.0.0.1:8765")?;
-            app.app_server_target = crate::AppServerTarget::Remote { endpoint };
+            app.app_server_target = crate::AppServerTarget::Embedded;
         }
         app.environment_manager = [&local, &remote][usize::from(kind == "executor")].clone();
         requests.lock().expect("request recorder lock").clear();
@@ -10970,14 +10851,7 @@ mod startup_defaults_tests;
 
 #[tokio::test]
 async fn external_writer_escape_preserves_snapshot_and_explicit_quits() -> Result<()> {
-    let endpoint = crate::resolve_remote_addr("ws://127.0.0.1:4500")?;
-    for target in [
-        AppServerTarget::LocalDaemon {
-            allow_embedded_fallback: true,
-            endpoint: endpoint.clone(),
-        },
-        AppServerTarget::Remote { endpoint },
-    ] {
+    for target in [AppServerTarget::Embedded] {
         let (mut app, _codex_home) = make_history_test_app().await?;
         crate::app::test_support::use_modal_agents_overview(&mut app);
         let thread_id =
@@ -11165,10 +11039,7 @@ async fn command_center_read_only_open_requests_and_failure_preservation() -> Re
             LoaderOverrides::default(),
         )
         .await?;
-        app.app_server_target = AppServerTarget::LocalDaemon {
-            allow_embedded_fallback: true,
-            endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-        };
+        app.app_server_target = AppServerTarget::Embedded;
         let current = Box::pin(server.start_thread(&app.config)).await?;
         let current_id = current.session.thread_id;
         app.enqueue_primary_thread_session(current.session, current.turns)

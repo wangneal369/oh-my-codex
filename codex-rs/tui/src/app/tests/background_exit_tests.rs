@@ -84,12 +84,7 @@ async fn external_writer_view_preserves_draft_from_keys_and_paste() -> Result<()
         Vec::new(),
     )
     .await?;
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url: "wss://example.com/".to_string(),
-            auth_token: None,
-        },
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     app.ensure_thread_channel(thread_id).mark_external_writer();
     app.transcript_cells
         .push(Arc::new(history_cell::new_user_prompt(
@@ -154,9 +149,7 @@ async fn external_writer_view_opens_agents_with_left_and_vim_h() -> Result<()> {
         (true, KeyCode::Char('h')),
     ] {
         let (mut app, _, _) = make_test_app_with_channels().await;
-        app.app_server_target = AppServerTarget::Remote {
-            endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-        };
+        app.app_server_target = AppServerTarget::Embedded;
         app.chat_widget.insert_str("Retained draft");
         if key == KeyCode::Char('h') {
             app.chat_widget.toggle_vim_mode_and_notify();
@@ -198,9 +191,7 @@ async fn external_writer_view_respects_remapped_left() -> Result<()> {
     let keymap = RuntimeKeymap::from_config(&config).map_err(|err| color_eyre::eyre::eyre!(err))?;
     for (offline, vim) in [(false, false), (true, false), (false, true), (true, true)] {
         let (mut app, _, _) = make_test_app_with_channels().await;
-        app.app_server_target = AppServerTarget::Remote {
-            endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-        };
+        app.app_server_target = AppServerTarget::Embedded;
         app.chat_widget.apply_keymap_update(config.clone(), &keymap);
         app.keymap = keymap.clone();
         if vim {
@@ -330,36 +321,6 @@ async fn daemon_disconnect_exit_summary_before_and_after_turn_completion() -> Re
 }
 
 #[tokio::test]
-async fn remote_disconnect_exit_summary_does_not_require_a_local_rollout_or_print_credentials() {
-    let (mut app, _, _) = make_test_app_with_channels().await;
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url: "wss://user:secret@example.com:443/?token=private#secret".to_string(),
-            auth_token: Some("secret-token".to_string()),
-        },
-    };
-    let thread_id = ThreadId::from_string("123e4567-e89b-12d3-a456-426614174000").unwrap();
-    app.bind_thread_view(Some(thread_id));
-    app.chat_widget.handle_thread_session(test_thread_session(
-        thread_id,
-        test_path_buf("/tmp/project"),
-    ));
-    let exit_info = app
-        .exit_info(ExitReason::Fatal("connection lost".to_string()))
-        .await;
-    let lines = exit_info.format_exit_messages(/*color_enabled*/ false);
-    let command = shlex::split(&lines[2]).unwrap();
-    assert_eq!(
-        crate::resolve_remote_addr(&command[2]).unwrap(),
-        crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url: "wss://example.com/".to_string(),
-            auth_token: None,
-        }
-    );
-    assert_snapshot!("remote_disconnect_exit", lines.join("\n"));
-}
-
-#[tokio::test]
 async fn embedded_exit_keeps_the_session_summary() {
     let (mut app, _, _) = make_test_app_with_channels().await;
     let thread_id = prepare_local_daemon_thread(&mut app).unwrap();
@@ -386,12 +347,7 @@ async fn embedded_exit_keeps_the_session_summary() {
 }
 
 fn prepare_local_daemon_thread(app: &mut App) -> Result<ThreadId> {
-    app.app_server_target = AppServerTarget::LocalDaemon {
-        allow_embedded_fallback: true,
-        endpoint: crate::RemoteAppServerEndpoint::UnixSocket {
-            socket_path: AbsolutePathBuf::relative_to_current_dir("codex.sock")?,
-        },
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     let thread_id = ThreadId::new();
     app.bind_thread_view(Some(thread_id));
     app.chat_widget.handle_thread_session(test_thread_session(
@@ -770,15 +726,7 @@ async fn daemon_ctrl_c_hides_background_exit_with_queued_follow_up() -> Result<(
 
 #[tokio::test]
 async fn non_daemon_ctrl_c_keeps_interrupt_behavior() -> Result<()> {
-    for target in [
-        AppServerTarget::Embedded,
-        AppServerTarget::Remote {
-            endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-                websocket_url: "ws://127.0.0.1:4500".to_string(),
-                auth_token: None,
-            },
-        },
-    ] {
+    for target in [AppServerTarget::Embedded] {
         let (mut app, mut app_event_rx, mut op_rx) = make_test_app_with_channels().await;
         prepare_running_local_daemon(&mut app)?;
         app.app_server_target = target;

@@ -924,10 +924,7 @@ async fn dot_reconnect_targets_parked_coding_thread() -> Result<()> {
     let coding_thread = ThreadId::new();
     app.chat_widget.dot_room = Some("room".into());
     assert_eq!(app.reconnect_thread_id(), None);
-    app.app_server_target = AppServerTarget::LocalDaemon {
-        allow_embedded_fallback: true,
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-    };
+    app.app_server_target = AppServerTarget::Cloud;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let mut server = crate::start_embedded_app_server_for_picker(&app.config).await?;
     app.begin_reconnect();
@@ -1087,50 +1084,43 @@ pub(crate) async fn connect_with_stable_fixture_login(
     mode: crate::app_server_session::ThreadParamsMode,
 ) -> Result<(AppServerSession, AbortOnDropHandle<Result<()>>)> {
     use codex_app_server_protocol::GetAuthStatusResponse;
-    use codex_app_server_protocol::JSONRPCMessage;
-    use futures::SinkExt as _;
-    use futures::StreamExt as _;
-    use serde_json::json;
-    use tokio_tungstenite::tungstenite::Message as Frame;
 
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-    let endpoint = crate::RemoteAppServerEndpoint::WebSocket {
-        websocket_url: format!("ws://{}", listener.local_addr()?),
-        auth_token: None,
-    };
+    let (client, mut commands, _events) =
+        codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
     // Tests of room interactions need a stable login. Auth transitions are covered separately.
     let rpc = AbortOnDropHandle::new(tokio::spawn(async move {
-        let (stream, _) = listener.accept().await?;
-        let mut socket = tokio_tungstenite::accept_async(stream).await?;
-        while let Some(frame) = socket.next().await.transpose()? {
-            let Frame::Text(text) = frame else { continue };
-            let JSONRPCMessage::Request(request) = serde_json::from_str(&text)? else {
+        while let Some(command) = commands.recv().await {
+            let codex_app_server_client::InProcessCommand::Request {
+                request,
+                response_tx,
+            } = command
+            else {
+                if let codex_app_server_client::InProcessCommand::Shutdown { response_tx } = command
+                {
+                    let _ = response_tx.send(Ok(()));
+                    break;
+                }
                 continue;
             };
-            let result = match request.method.as_str() {
-                "initialize" => json!({"userAgent": "dot-history-test"}),
-                "getAuthStatus" => serde_json::to_value(GetAuthStatusResponse {
-                    auth_method: Some(AuthMode::Chatgpt),
-                    auth_token: Some(token.clone()),
-                    requires_openai_auth: Some(true),
-                })?,
-                method => {
-                    color_eyre::eyre::bail!("Unexpected Dot fixture RPC {method}");
+            let result = match &*request {
+                codex_app_server_protocol::ClientRequest::GetAuthStatus { .. } => {
+                    serde_json::to_value(GetAuthStatusResponse {
+                        auth_method: Some(AuthMode::Chatgpt),
+                        auth_token: Some(token.clone()),
+                        requires_openai_auth: Some(true),
+                    })?
+                }
+                other => {
+                    color_eyre::eyre::bail!("Unexpected Dot fixture RPC {other:?}");
                 }
             };
-            socket
-                .send(Frame::Text(
-                    json!({"jsonrpc": "2.0", "id": request.id, "result": result})
-                        .to_string()
-                        .into(),
-                ))
-                .await?;
+            let _ = response_tx.send(Ok(Ok(result)));
         }
         Ok::<(), color_eyre::eyre::Report>(())
     }));
     let server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        crate::connect_remote_app_server(endpoint).await?,
+        codex_app_server_client::AppServerClient::InProcess(client),
         mode,
     );
     Ok((server, rpc))

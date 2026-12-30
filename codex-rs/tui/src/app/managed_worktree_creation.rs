@@ -14,28 +14,14 @@ use codex_app_server_protocol::ThreadBackgroundTerminalsListResponse as ListResp
 pub(super) fn background_terminals_blocker(
     thread_id: ThreadId,
     result: Result<ListResponse, TypedRequestError>,
-    target: &AppServerTarget,
-    features: &codex_features::Features,
+    _target: &AppServerTarget,
+    _features: &codex_features::Features,
 ) -> Option<String> {
     match result {
         Ok(response) => response
             .data
             .first()
             .map(|terminal| background_terminal_message(thread_id, Some(&terminal.process_id))),
-        Err(TypedRequestError::Server { source, .. })
-            if matches!(target, AppServerTarget::LocalDaemon { .. })
-                && (source.code == -32601
-                    || source.code == -32600
-                        && source.message.contains("thread/backgroundTerminals/list")
-                        && (source.message.contains("unknown variant")
-                            || source.message.contains("unknown method"))) =>
-        {
-            Some(if features.enabled(Feature::DaemonUpdates) {
-                "The local Codex service cannot check background terminals. Run `codex app-server daemon update`, then restart Codex.".to_string()
-            } else {
-                "The local Codex service cannot check background terminals. Contact your administrator to update it.".to_string()
-            })
-        }
         Err(_) => Some(format!(
             "Could not check background terminals for thread {thread_id}."
         )),

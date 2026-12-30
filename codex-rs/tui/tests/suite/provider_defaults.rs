@@ -180,7 +180,7 @@ model_providers.gateway.supports_websockets = false
             ]),
         )
         .await;
-        let mut terminal = PtyCodex::start(&cwd, home, &["--no-daemon", "first turn"])?;
+        let mut terminal = PtyCodex::start(&cwd, home, &["first turn"])?;
         terminal.wait_for_screen("first turn received")?;
         let body = sent.single_request().body_json();
         if filtered {
@@ -243,7 +243,7 @@ requires_openai_auth = true
     let mut terminal = PtyCodex::start(
         &cwd,
         home,
-        &["--profile", "work", "--no-daemon", "verify the gateway"],
+        &["--profile", "work", "verify the gateway"],
     )?;
     terminal
         .wait_for_screen("Sign in another way")

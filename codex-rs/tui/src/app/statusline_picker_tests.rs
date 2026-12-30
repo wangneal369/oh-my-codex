@@ -111,9 +111,7 @@ async fn statusline_create_is_ignored_after_dismissing_setup() -> anyhow::Result
 #[tokio::test(start_paused = true)]
 async fn statusline_picker_disconnect_leaves_the_item_editor_open() -> anyhow::Result<()> {
     let (mut app, owner, mut commands, mut events) = picker().await?;
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:9").unwrap(),
-    };
+    app.app_server_target = AppServerTarget::Cloud;
     app.chat_widget.local_settings.tui.status_line_use_colors = false;
     app.chat_widget
         .restore_user_message_to_composer("/statusline".into());

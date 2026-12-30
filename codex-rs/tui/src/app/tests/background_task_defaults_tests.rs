@@ -327,12 +327,7 @@ async fn command_center_new_reads_server_defaults_for_actual_destination() -> Re
             server = server.with_remote_cwd_override(Some(launch.path().to_path_buf()));
         }
         if mode.starts_with("remote") && !launch_override {
-            app.app_server_target = AppServerTarget::Remote {
-                endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-                    websocket_url: "ws://127.0.0.1:1".into(),
-                    auth_token: None,
-                },
-            };
+            app.app_server_target = AppServerTarget::Embedded;
             let mut restored = app.config.clone();
             restored
                 .permissions
@@ -555,13 +550,7 @@ async fn command_center_new_read_failure_keeps_overview_and_does_not_start() -> 
     ] {
         let (mut app, mut events, _) = make_test_app_with_channels().await;
         if capability == HistoryCapabilities::ThreadStartDuringLegacyShutdown {
-            app.app_server_target = AppServerTarget::LocalDaemon {
-                endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-                    websocket_url: "ws://127.0.0.1:1".into(),
-                    auth_token: None,
-                },
-                allow_embedded_fallback: false,
-            };
+            app.app_server_target = AppServerTarget::Embedded;
         }
         trust_launch_folder(&mut app);
         app.harness_overrides.model = Some("local-model".into());
@@ -723,9 +712,7 @@ async fn command_center_new_preserves_only_selected_server_profiles() -> Result<
         .codex_home(home.path().into())
         .build()
         .await?;
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:8765")?,
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     let client = crate::start_embedded_app_server(
         codex_arg0::Arg0DispatchPaths::default(),
         server_config,
@@ -894,9 +881,7 @@ async fn command_center_new_preserves_only_selected_server_profiles() -> Result<
 async fn command_center_new_restores_blank_drafts_and_builtin_permissions() -> Result<()> {
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
     trust_launch_folder(&mut app);
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:8765")?,
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     app.cli_kv_overrides.push((
         "approvals_reviewer".into(),
         TomlValue::String("auto_review".into()),

@@ -20,6 +20,7 @@ pub(crate) fn is_source_build_version(version: &str) -> bool {
 }
 
 /// Older daemons treat the preference as unconditional. Source builds have no release order.
+#[cfg(test)]
 pub(crate) fn daemon_supports_search_mcp(client: &str, server: Option<&str>) -> bool {
     let Some(server) = server else {
         return false;

@@ -131,40 +131,6 @@ impl App {
             );
             return Err(AppRunControl::Continue);
         };
-        if matches!(target, AppServerTarget::Remote { .. })
-            && let Some(requested) = self
-                .harness_overrides
-                .cwd
-                .as_deref()
-                .or(remote_cwd.as_deref())
-        {
-            let requested = crate::config_update::resolve_remote_cwd(
-                &app_server.request_handle(),
-                requested.to_string_lossy().into_owned(),
-            )
-            .await
-            .ok()
-            .map(crate::config_update::directory_spelling);
-            let saved = app_server
-                .thread_read(target_session.thread_id, /*include_turns*/ false)
-                .await
-                .ok()
-                .and_then(|thread| {
-                    crate::app_server_session::decode_thread_cwd(
-                        &thread.cwd,
-                        app_server.path_convention(),
-                    )
-                    .ok()
-                })
-                .map(crate::config_update::directory_spelling);
-            if requested.is_none() || requested != saved {
-                self.add_session_picker_error(
-                    "Cannot verify saved permissions when resuming in a different remote directory."
-                        .to_string(),
-                );
-                return Err(AppRunControl::Continue);
-            }
-        }
         let defer_resume =
             matches!(source, ResumeSource::DuringTurn).then_some(target_session.thread_id);
         let resume_cwd = if target.uses_remote_workspace() {
@@ -226,23 +192,7 @@ impl App {
                 return Err(AppRunControl::Continue);
             }
         };
-        let resumed_thread = if matches!(target, AppServerTarget::LocalDaemon { .. }) {
-            Some(
-                self.wait_for_opening_task(
-                    tui,
-                    app_server.thread_read(target_session.thread_id, /*include_turns*/ false),
-                )
-                .await
-                .map_err(|error| {
-                    self.add_session_picker_error(format!(
-                        "Unable to check resumed folder: {error}"
-                    ));
-                    AppRunControl::Continue
-                })?,
-            )
-        } else {
-            None
-        };
+        let resumed_thread: Option<codex_app_server_protocol::Thread> = None;
         let trust_cwd = resume_config.0.cwd.to_path_buf();
         if let Some(local_settings) = self
             .confirm_directory_trust_for_target(

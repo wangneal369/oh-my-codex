@@ -1109,24 +1109,16 @@ impl AppServerSession {
     }
 
     pub(crate) fn server_version(&self) -> Option<&str> {
-        let Some(AppServerClient::Remote(client)) = &self.connection_owner else {
-            return None;
-        };
-        client.server_version()
+        None
     }
 
     pub(crate) fn server_codex_home(&self) -> Option<&str> {
-        let Some(AppServerClient::Remote(client)) = &self.connection_owner else {
-            return None;
-        };
-        client.codex_home()
+        None
     }
 
     // Unlike the in-process server, a local daemon has no launch-specific defaults.
     fn has_daemon_provider_override(&self) -> bool {
-        self.thread_params_mode == ThreadParamsMode::Embedded
-            && matches!(self.request_handle, AppServerRequestHandle::Remote(_))
-            && self.model_provider_override.is_some()
+        false
     }
 
     pub(crate) async fn read_startup_account(
@@ -1137,7 +1129,11 @@ impl AppServerSession {
         // provider must not inherit its credentials or login failures.
         if self.has_daemon_provider_override()
             && !config.model_provider.requires_openai_auth
-            && crate::daemon_startup::is_builtin_oss_provider(&config.model_provider_id)
+            && matches!(
+                config.model_provider_id.as_str(),
+                codex_model_provider_info::LMSTUDIO_OSS_PROVIDER_ID
+                    | codex_model_provider_info::OLLAMA_OSS_PROVIDER_ID
+            )
         {
             return Ok(GetAccountResponse {
                 account: None,
@@ -2433,15 +2429,7 @@ impl AppServerSession {
                 },
             })
             .await;
-        let compatibility_error = includes_side_chats
-            && !self.uses_embedded_app_server()
-            && matches!(&result, Err(TypedRequestError::Server { source, .. })
-                if source.message.ends_with("delete the attached thread first"));
-        result.wrap_err(if compatibility_error {
-            crate::daemon_startup::FAILURE_HINT
-        } else {
-            "failed to delete session"
-        })?;
+        result.wrap_err("failed to delete session")?;
         self.side_chat_fork_names.remove(&thread_id);
         Ok(())
     }
