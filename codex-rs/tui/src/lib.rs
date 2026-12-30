@@ -1113,7 +1113,6 @@ async fn run_ratatui_app(
                 UpdatePromptOutcome::Continue => {}
                 UpdatePromptOutcome::RunUpdate(action) => {
                     terminal_restore_guard.restore()?;
-                    launch_telemetry.record("update_requested");
                     return Ok(AppExitInfo {
                         update_action: Some(action),
                         ..Default::default()
