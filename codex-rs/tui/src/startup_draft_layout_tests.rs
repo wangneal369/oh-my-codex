@@ -5,7 +5,9 @@ use super::*;
 #[test]
 fn owned_startup_keeps_the_live_bottom_geometry() {
     let mut pump = crate::startup_draft::tests::quiet_startup_test_pump();
-    pump.bottom_pane.set_status_line_enabled(/*enabled*/ true);
+    let mut surface = pump.bottom_pane.surface_config();
+    surface.status_line_enabled = true;
+    pump.bottom_pane.apply_surface_config(surface);
     pump.bottom_pane
         .set_composer_text("first line\nsecond line".into(), Vec::new(), Vec::new());
     pump.bottom_pane.set_footer_hint_override(Some(vec![

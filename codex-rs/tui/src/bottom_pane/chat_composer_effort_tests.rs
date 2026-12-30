@@ -6,7 +6,7 @@ use pretty_assertions::assert_eq;
 #[test]
 fn effort_composer_baseline_repeat_and_lowering_do_not_replay() {
     let (mut composer, _rx) = new_test_composer();
-    composer.set_status_line_enabled(/*enabled*/ true);
+    { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
     composer.set_status_line(Some(Line::from("gpt-5.4 high · main").into()));
     assert!(composer.set_active_reasoning_effort(
         Some(&ReasoningEffort::Ultra),
@@ -42,7 +42,7 @@ fn effort_composer_baseline_repeat_and_lowering_do_not_replay() {
 #[test]
 fn extension_content_skips_the_effort_transition_in_both_directions() {
     let (mut composer, _rx) = new_test_composer();
-    composer.set_status_line_enabled(/*enabled*/ true);
+    { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
     composer.set_status_line(Some("native".into()));
     composer.set_active_reasoning_effort_baseline(Some(&ReasoningEffort::High));
     composer.set_active_reasoning_effort(
@@ -66,7 +66,7 @@ fn extension_content_skips_the_effort_transition_in_both_directions() {
 #[test]
 fn effort_transition_does_not_queue_a_missing_outgoing_status_line() {
     let (mut composer, _rx) = new_test_composer();
-    composer.set_status_line_enabled(/*enabled*/ true);
+    { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
     composer.set_status_line(/*status_line*/ None);
     composer.set_task_running(/*running*/ true);
     composer.set_text_content("queued draft".to_string(), Vec::new(), Vec::new());
@@ -86,7 +86,7 @@ fn effort_transition_does_not_queue_a_missing_outgoing_status_line() {
 #[test]
 fn effort_composer_restored_baseline_and_reduced_motion_do_not_start() {
     let (mut composer, _rx) = new_test_composer();
-    composer.set_status_line_enabled(/*enabled*/ true);
+    { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
     composer.set_status_line(Some(Line::from("gpt-5.4 high · main").into()));
     composer.set_active_reasoning_effort(
         Some(&ReasoningEffort::High),
@@ -122,7 +122,7 @@ fn effort_composer_restored_baseline_and_reduced_motion_do_not_start() {
 #[test]
 fn effort_transition_never_replaces_a_footer_flash() {
     let (mut composer, _rx) = new_test_composer();
-    composer.set_status_line_enabled(/*enabled*/ true);
+    { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
     composer.set_status_line(Some(Line::from("gpt-5.4 high · main").into()));
     composer.set_active_reasoning_effort(
         Some(&ReasoningEffort::High),
@@ -153,9 +153,9 @@ fn effort_transition_never_replaces_a_footer_flash() {
 #[test]
 fn effort_transition_keeps_the_full_footer_row() {
     let (mut composer, _rx) = new_test_composer();
-    composer.set_status_line_enabled(/*enabled*/ true);
-    composer.set_collaboration_modes_enabled(/*enabled*/ true);
-    composer.set_collaboration_mode_indicator(Some(CollaborationModeIndicator::Plan));
+    { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
+    { let mut surface = composer.surface_config(); surface.command_flags.collaboration_modes_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
+    { let mut surface = composer.surface_config(); surface.collaboration_mode_indicator = Some(CollaborationModeIndicator::Plan); composer.apply_surface_config(surface); }
     composer.set_status_line(Some(Line::from("gpt-5.4 high · feature-branch").into()));
     composer.set_active_reasoning_effort(
         Some(&ReasoningEffort::High),

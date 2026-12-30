@@ -32,7 +32,7 @@ impl ChatWidget {
 
     pub(super) fn sync_usage_command_enabled(&mut self) {
         let enabled = self.usage_command_available();
-        self.bottom_pane.set_token_activity_command_enabled(enabled);
+        self.sync_bottom_pane_surface();
         if !enabled {
             self.clear_pending_rate_limit_reset_hint();
             self.bottom_pane.dismiss_view_by_id(USAGE_MENU_VIEW_ID);

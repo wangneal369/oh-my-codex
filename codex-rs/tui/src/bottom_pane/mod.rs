@@ -376,6 +376,46 @@ pub(crate) struct BottomPane {
     keymap: RuntimeKeymap,
 }
 
+pub(crate) use slash_commands::BuiltinCommandFlags;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ComposerCommandSurface {
+    pub(crate) model_command_description: Option<String>,
+    pub(crate) service_tier_commands: Vec<ServiceTierCommand>,
+    pub(crate) model_speeds: crate::slash_command_settings::ModelSpeeds,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct BottomPaneSurfaceConfig {
+    pub(crate) command_flags: BuiltinCommandFlags,
+    pub(crate) commands: ComposerCommandSurface,
+    pub(crate) mentions_v2_enabled: bool,
+    pub(crate) task_mentions_enabled: bool,
+    pub(crate) image_paste_enabled: bool,
+    pub(crate) dot_images: bool,
+    pub(crate) status_line_enabled: bool,
+    pub(crate) ide_context_active: bool,
+    pub(crate) collaboration_mode_indicator: Option<CollaborationModeIndicator>,
+    pub(crate) goal_status_indicator: Option<GoalStatusIndicator>,
+}
+
+impl Default for BottomPaneSurfaceConfig {
+    fn default() -> Self {
+        Self {
+            command_flags: BuiltinCommandFlags::default(),
+            commands: ComposerCommandSurface::default(),
+            mentions_v2_enabled: false,
+            task_mentions_enabled: false,
+            image_paste_enabled: true,
+            dot_images: false,
+            status_line_enabled: false,
+            ide_context_active: false,
+            collaboration_mode_indicator: None,
+            goal_status_indicator: None,
+        }
+    }
+}
+
 pub(crate) struct BottomPaneParams {
     pub(crate) app_event_tx: AppEventSender,
     pub(crate) frame_requester: FrameRequester,
@@ -483,12 +523,20 @@ impl BottomPane {
         self.request_redraw();
     }
 
-    /// Update image-paste behavior for the active composer and repaint immediately.
+    pub(crate) fn surface_config(&self) -> BottomPaneSurfaceConfig {
+        self.composer.surface_config()
+    }
+
+    /// Apply a complete declarative composer surface configuration atomically.
     ///
-    /// Callers use this to keep composer affordances aligned with model capabilities.
-    pub fn set_image_paste_enabled(&mut self, enabled: bool) {
-        self.composer.set_image_paste_enabled(enabled);
-        self.request_redraw();
+    /// Issues at most one redraw and returns `false` without scheduling a redraw
+    /// when the configuration matches the current composer state.
+    pub(crate) fn apply_surface_config(&mut self, config: BottomPaneSurfaceConfig) -> bool {
+        let changed = self.composer.apply_surface_config(config);
+        if changed {
+            self.request_redraw();
+        }
+        changed
     }
 
     pub(crate) fn set_motion_preferences(&mut self, tui: &codex_config::types::Tui) {
@@ -541,15 +589,6 @@ impl BottomPane {
         self.composer.command_center_enabled = true;
     }
 
-    pub(crate) fn set_dot_command_enabled(&mut self, enabled: bool) {
-        self.composer.dots_enabled = enabled;
-    }
-
-    pub(crate) fn enable_dot_images(&mut self) {
-        self.composer.dot_images = true;
-        self.composer.set_image_paste_enabled(/*enabled*/ true);
-    }
-
     pub(crate) fn agents_navigation_hint_for(
         &self,
         available: impl Fn(KeyEvent) -> bool,
@@ -582,11 +621,6 @@ impl BottomPane {
             })
     }
 
-    pub(crate) fn set_task_mentions_enabled(&mut self, enabled: bool) {
-        self.composer.set_task_mentions_enabled(enabled);
-        self.request_redraw();
-    }
-
     pub(crate) fn restart_open_search(&self) {
         self.composer.restart_open_search();
     }
@@ -602,21 +636,6 @@ impl BottomPane {
         matches: Vec<crate::task_mentions::TaskMention>,
     ) {
         self.composer.on_task_search_result(query, cloud, matches);
-        self.request_redraw();
-    }
-
-    pub fn set_plugins_command_enabled(&mut self, enabled: bool) {
-        self.composer.set_plugins_command_enabled(enabled);
-        self.request_redraw();
-    }
-
-    pub fn set_token_activity_command_enabled(&mut self, enabled: bool) {
-        self.composer.set_token_activity_command_enabled(enabled);
-        self.request_redraw();
-    }
-
-    pub fn set_mentions_v2_enabled(&mut self, enabled: bool) {
-        self.composer.set_mentions_v2_enabled(enabled);
         self.request_redraw();
     }
 
@@ -679,85 +698,6 @@ impl BottomPane {
         let _ = self.take_remote_image_urls();
         let _ = self.take_recent_submission_mention_bindings();
         let _ = self.take_mention_bindings();
-    }
-
-    pub fn set_collaboration_modes_enabled(&mut self, enabled: bool) {
-        self.composer.set_collaboration_modes_enabled(enabled);
-        self.request_redraw();
-    }
-
-    pub fn set_connectors_enabled(&mut self, enabled: bool) {
-        self.composer.set_connectors_enabled(enabled);
-    }
-
-    #[cfg(target_os = "windows")]
-    pub fn set_windows_degraded_sandbox_active(&mut self, enabled: bool) {
-        self.composer.set_windows_degraded_sandbox_active(enabled);
-        self.request_redraw();
-    }
-
-    pub fn set_collaboration_mode_indicator(
-        &mut self,
-        indicator: Option<CollaborationModeIndicator>,
-    ) {
-        self.composer.set_collaboration_mode_indicator(indicator);
-        self.request_redraw();
-    }
-
-    pub fn set_goal_status_indicator(&mut self, indicator: Option<GoalStatusIndicator>) {
-        self.composer.set_goal_status_indicator(indicator);
-        self.request_redraw();
-    }
-
-    pub fn set_ide_context_active(&mut self, active: bool) {
-        self.composer.set_ide_context_active(active);
-        self.request_redraw();
-    }
-
-    pub fn set_worktrees_enabled(&mut self, enabled: bool) {
-        self.composer.set_worktrees_enabled(enabled);
-        self.request_redraw();
-    }
-
-    pub fn set_service_tier_commands_enabled(&mut self, enabled: bool) {
-        self.composer.set_service_tier_commands_enabled(enabled);
-        self.request_redraw();
-    }
-
-    pub fn set_daybreak_command_description(&mut self, description: Option<&'static str>) {
-        self.composer.set_daybreak_command_description(description);
-        self.request_redraw();
-    }
-
-    pub fn set_model_commands(
-        &mut self,
-        model_command_description: Option<String>,
-        commands: Vec<ServiceTierCommand>,
-        speeds: crate::slash_command_settings::ModelSpeeds,
-    ) {
-        self.composer
-            .set_model_commands(model_command_description, commands, speeds);
-        self.request_redraw();
-    }
-
-    pub(crate) fn set_persistent_command_description(&mut self, description: Option<&'static str>) {
-        self.composer
-            .set_persistent_command_description(description);
-    }
-
-    pub fn set_goal_command_enabled(&mut self, enabled: bool) {
-        self.composer.set_goal_command_enabled(enabled);
-        self.request_redraw();
-    }
-
-    pub fn set_voice_command_enabled(&mut self, enabled: bool) {
-        self.composer.set_voice_command_enabled(enabled);
-        self.request_redraw();
-    }
-
-    pub(crate) fn set_side_conversation_active(&mut self, active: bool) {
-        self.composer.set_side_conversation_active(active);
-        self.request_redraw();
     }
 
     pub(crate) fn set_placeholder_text(&mut self, placeholder: String) {
@@ -3004,12 +2944,6 @@ impl BottomPane {
         }
     }
 
-    pub(crate) fn set_status_line_enabled(&mut self, enabled: bool) {
-        if self.composer.set_status_line_enabled(enabled) {
-            self.request_redraw();
-        }
-    }
-
     /// Updates the contextual footer label and requests a redraw only when it changed.
     ///
     /// This keeps the footer plumbing cheap during thread transitions where `App` may recompute
@@ -3132,6 +3066,111 @@ mod tests {
         pane.composer.handle_key_event(KeyCode::F(7).into());
         assert_eq!(pane.composer.current_text(), "a");
         assert!(pane.composer.local_image_paths().is_empty());
+    }
+
+    #[test]
+    fn apply_surface_config_batches_changes_into_one_redraw_and_is_idempotent() {
+        let (tx, _) = unbounded_channel();
+        let (frame_requester, mut frame_rx) = FrameRequester::test_channel();
+        let mut pane = BottomPane::new(BottomPaneParams {
+            app_event_tx: AppEventSender::new(tx),
+            frame_requester,
+            has_input_focus: true,
+            enhanced_keys_supported: false,
+            placeholder_text: "Ask Codex to do anything".to_string(),
+            disable_paste_burst: false,
+            animations_enabled: true,
+            effects: Default::default(),
+            skills: Some(Vec::new()),
+        });
+        while frame_rx.try_recv().is_ok() {}
+
+        let mut config = pane.surface_config();
+        config.command_flags.collaboration_modes_enabled = true;
+        config.command_flags.worktrees_enabled = true;
+        config.command_flags.dots_enabled = true;
+        config.command_flags.voice_command_enabled = true;
+        config.command_flags.plugins_command_enabled = true;
+        config.command_flags.token_activity_command_enabled = true;
+        config.mentions_v2_enabled = true;
+        config.task_mentions_enabled = true;
+        config.status_line_enabled = true;
+        config.ide_context_active = true;
+        config.collaboration_mode_indicator = Some(CollaborationModeIndicator::Plan);
+        config.dot_images = true;
+        config.image_paste_enabled = true;
+
+        assert!(pane.apply_surface_config(config.clone()));
+        let mut redraws = 0;
+        while frame_rx.try_recv().is_ok() {
+            redraws += 1;
+        }
+        assert_eq!(redraws, 1);
+        assert!(pane.task_mentions_enabled());
+        assert_eq!(pane.surface_config(), config);
+
+        let rendered = render_snapshot(&pane, Rect::new(0, 0, 80, 6));
+        assert!(
+            rendered.contains("Plan"),
+            "expected Plan indicator in rendered pane:\n{rendered}"
+        );
+
+        assert!(!pane.apply_surface_config(config));
+        assert!(frame_rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn apply_surface_config_rebuilds_open_command_popup_with_one_redraw_preserving_selection() {
+        let (tx, _) = unbounded_channel();
+        let (frame_requester, mut frame_rx) = FrameRequester::test_channel();
+        let mut pane = BottomPane::new(BottomPaneParams {
+            app_event_tx: AppEventSender::new(tx),
+            frame_requester,
+            has_input_focus: true,
+            enhanced_keys_supported: false,
+            placeholder_text: "Ask Codex to do anything".to_string(),
+            disable_paste_burst: false,
+            animations_enabled: true,
+            effects: Default::default(),
+            skills: Some(Vec::new()),
+        });
+        let mut initial = pane.surface_config();
+        initial.command_flags.collaboration_modes_enabled = true;
+        assert!(pane.apply_surface_config(initial));
+
+        pane.handle_key_event(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::NONE));
+        pane.handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        let before = render_snapshot(&pane, Rect::new(0, 0, 80, 14));
+        assert!(!before.contains("/usage"));
+        while frame_rx.try_recv().is_ok() {}
+
+        let mut updated = pane.surface_config();
+        updated.command_flags.token_activity_command_enabled = true;
+        updated.command_flags.worktrees_enabled = true;
+        assert!(pane.apply_surface_config(updated));
+
+        let mut redraws = 0;
+        while frame_rx.try_recv().is_ok() {
+            redraws += 1;
+        }
+        assert_eq!(redraws, 1);
+
+        let after = render_snapshot(&pane, Rect::new(0, 0, 80, 14));
+        assert!(
+            pane.composer.popup_active(),
+            "expected command popup to remain open after rebuild"
+        );
+        assert!(
+            after.contains("› /presets"),
+            "expected rebuilt popup to preserve selected item:\n{after}"
+        );
+
+        pane.set_composer_text("/usage".to_string(), Vec::new(), Vec::new());
+        let filtered = render_snapshot(&pane, Rect::new(0, 0, 80, 14));
+        assert!(
+            filtered.contains("/usage"),
+            "expected rebuilt popup catalog to include /usage:\n{filtered}"
+        );
     }
 
     fn test_pane_with_disable_paste_burst(

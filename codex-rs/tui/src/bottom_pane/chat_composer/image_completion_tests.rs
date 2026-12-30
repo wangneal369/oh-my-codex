@@ -15,7 +15,7 @@ fn image_completion_submits_the_file_from_the_search_root() {
 
     for mentions_v2 in [false, true] {
         let (mut composer, _rx) = new_test_composer();
-        composer.set_mentions_v2_enabled(mentions_v2);
+        { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = mentions_v2; composer.apply_surface_config(surface); }
         complete_file(&mut composer, "@snap", "@snap".len(), "snap", path.clone());
         insta::allow_duplicates! {
             insta::assert_snapshot!(composer.current_text().trim_end(), @"[Image #1]");

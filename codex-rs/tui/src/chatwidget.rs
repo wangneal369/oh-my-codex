@@ -736,6 +736,7 @@ pub(crate) struct ChatWidget {
     thread_name: Option<String>,
     thread_rename_block_message: Option<String>,
     active_side_conversation: bool,
+    task_mentions_enabled: bool,
     pub(crate) opening_dot: Option<crate::dot::Opening>,
     pub(crate) dot_room: Option<String>,
     dot_typing: Option<crate::dot::cell::TypingIndicator>,
@@ -2157,12 +2158,10 @@ impl ChatWidget {
 
     pub(crate) fn sync_plugin_mentions_config(&mut self, config: &Config) {
         self.config.features = config.features.clone();
-        self.bottom_pane
-            .set_dot_command_enabled(config.features.enabled(Feature::TuiDots));
         self.needs_config_rebuild |= self.config.config_layer_stack != config.config_layer_stack;
         self.config.config_layer_stack = config.config_layer_stack.clone();
         self.config.memories = config.memories.clone();
-        self.sync_mentions_v2_enabled();
+        self.sync_bottom_pane_surface();
     }
 
     pub(crate) fn pet_image_support(&self) -> crate::image_protocol::PetImageSupport {

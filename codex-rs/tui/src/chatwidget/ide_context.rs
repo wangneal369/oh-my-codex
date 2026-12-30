@@ -127,7 +127,6 @@ impl ChatWidget {
     }
 
     pub(super) fn sync_ide_context_status_indicator(&mut self) {
-        self.bottom_pane
-            .set_ide_context_active(self.ide_context.is_enabled());
+        self.sync_bottom_pane_surface();
     }
 }
