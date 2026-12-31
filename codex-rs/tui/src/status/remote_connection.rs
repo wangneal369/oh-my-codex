@@ -49,7 +49,7 @@ pub(crate) fn server_version_notice(client: &str, server: Option<&str>) -> Optio
 }
 
 pub(crate) fn server_version_notice_for_tui(
-    settings: &codex_config::types::Tui,
+    settings: &omc_config::types::Tui,
     client: &str,
     server: Option<&str>,
 ) -> Option<String> {
@@ -83,7 +83,7 @@ pub(crate) fn server_version_notice_key(
 }
 
 pub(crate) fn pending_server_version_notice(
-    settings: &codex_config::types::Tui,
+    settings: &omc_config::types::Tui,
     target: &AppServerTarget,
     _daemon_updates_allowed: bool,
     server_home: Option<&str>,

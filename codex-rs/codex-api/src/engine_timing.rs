@@ -1,7 +1,7 @@
 //! Decode one response timing envelope with independently validated complete and pre-visible scopes.
 //! Complete-response attribution rejects ambiguous intervals; pre-visible coverage is producer-owned.
 
-use codex_protocol::protocol::EngineTiming;
+use omc_protocol::protocol::EngineTiming;
 use serde_json::Value;
 use std::time::Duration;
 

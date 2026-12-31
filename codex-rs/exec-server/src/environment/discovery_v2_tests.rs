@@ -9,10 +9,10 @@ use crate::ExecutorPluginReconciliation::Blocking;
 use crate::ExecutorPluginReconciliation::Disabled;
 use crate::PLUGIN_RECONCILE_METHOD;
 use crate::client_api::ExecServerTransportParams;
-use codex_config::ScopedSkillsConfig;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_utils_path_uri::PathUri;
+use omc_config::ScopedSkillsConfig;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_utils_path_uri::PathUri;
 use futures::SinkExt;
 use futures::StreamExt;
 use pretty_assertions::assert_eq;
@@ -121,7 +121,7 @@ async fn discovery_checks_version_and_retries_disconnect(
     }
     assert_eq!(response?, DiscoverV2CapabilitiesResponse::default());
     let mut sandbox = crate::FileSystemSandboxContext::from_permission_profile(
-        codex_protocol::models::PermissionProfile::read_only(),
+        omc_protocol::models::PermissionProfile::read_only(),
         params.cwd.clone(),
     );
     sandbox.windows_sandbox_selection = crate::WindowsSandboxSelection::Mxc;
@@ -338,10 +338,10 @@ async fn queued_plugin_refresh_reloads_after_an_unchanged_partial_reply() -> any
 #[tokio::test]
 async fn prewarm_waits_but_step_retries_and_refreshes_keep_serving_discovery() -> anyhow::Result<()>
 {
-    use codex_otel::MetricsConfig;
-    use codex_otel::SessionTelemetry;
-    use codex_protocol::ThreadId;
-    use codex_protocol::protocol::SessionSource;
+    use omc_otel::MetricsConfig;
+    use omc_otel::SessionTelemetry;
+    use omc_protocol::ThreadId;
+    use omc_protocol::protocol::SessionSource;
     use opentelemetry_sdk::metrics::InMemoryMetricExporter;
     use opentelemetry_sdk::metrics::data::AggregatedMetrics;
     use opentelemetry_sdk::metrics::data::MetricData;

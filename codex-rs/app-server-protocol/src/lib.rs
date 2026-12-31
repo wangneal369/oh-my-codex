@@ -57,9 +57,9 @@ pub use turn_metadata_extractors::extract as extract_turn_metadata;
 pub use turn_metadata_extractors::file_edits::FilePatch;
 
 #[cfg(not(test))]
-pub(crate) use codex_app_server_protocol_noop_macros::JsonSchema;
+pub(crate) use omc_app_server_protocol_noop_macros::JsonSchema;
 #[cfg(not(test))]
-pub(crate) use codex_app_server_protocol_noop_macros::TS;
+pub(crate) use omc_app_server_protocol_noop_macros::TS;
 #[cfg(test)]
 pub(crate) use schemars::JsonSchema;
 #[cfg(test)]

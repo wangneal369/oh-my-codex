@@ -4,17 +4,17 @@ use super::https_mock::tls_listener;
 use anyhow::Context;
 use anyhow::Result;
 use app_test_support::TestAppServer;
-use codex_app_server_protocol::ConfigWriteResponse;
-use codex_app_server_protocol::LoginAccountResponse;
-use codex_app_server_protocol::LogoutAccountResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::UserInput;
-use codex_config::test_support::CloudConfigBundleFixture;
+use omc_app_server_protocol::ConfigWriteResponse;
+use omc_app_server_protocol::LoginAccountResponse;
+use omc_app_server_protocol::LogoutAccountResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::UserInput;
+use omc_config::test_support::CloudConfigBundleFixture;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use pretty_assertions::assert_eq;
@@ -371,7 +371,7 @@ wire_api = 'responses'
             .with_codex_home(self.home.path())
             .with_args(args)
             .with_env_overrides(&env)
-            .with_json_logging("codex_app_server::otel_reloader=info")
+            .with_json_logging("omc_app_server::otel_reloader=info")
             .build_initialized()
             .await
     }
@@ -474,7 +474,7 @@ async fn stdin_token_startup(
         .expect(u64::from(matches!(expected, SkipPolicy | LoadPolicy)))
         .mount_as_scoped(&registry)
         .await;
-    let mut child = tokio::process::Command::new(codex_utils_cargo_bin::cargo_bin("omc")?)
+    let mut child = tokio::process::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
         .current_dir(home.path())
         .env("CODEX_HOME", home.path())
         .env("CODEX_CA_CERTIFICATE", ca)

@@ -2,9 +2,9 @@
 //! Unloaded threads receive the same item on replay; tool-created goals never use this path.
 
 use super::*;
-use codex_core::context::ContextualUserFragment;
-use codex_core::context::UserGoalUpdate;
-use codex_rollout::RolloutRecorderParams;
+use omc_core::context::ContextualUserFragment;
+use omc_core::context::UserGoalUpdate;
+use omc_rollout::RolloutRecorderParams;
 
 impl ThreadGoalRequestProcessor {
     pub(super) async fn record_user_goal_update(
@@ -21,7 +21,7 @@ impl ThreadGoalRequestProcessor {
         let record_error =
             |err| GoalServiceError::Internal(format!("failed to record goal instruction: {err}"));
         let writer_lock = Arc::new(self.writer_locks.acquire(thread_id).map_err(record_error)?);
-        let path = codex_rollout::find_thread_path_by_id_str(
+        let path = omc_rollout::find_thread_path_by_id_str(
             &self.config.codex_home,
             &thread_id.to_string(),
             self.state_db.as_deref(),

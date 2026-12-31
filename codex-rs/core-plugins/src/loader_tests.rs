@@ -3,15 +3,15 @@ use crate::manifest::load_plugin_manifest;
 use crate::manifest::load_plugin_manifest_with_format;
 use crate::test_support::test_skill_root_loader;
 use crate::test_support::write_file;
-use codex_config::ConfigLayerEntry;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigRequirements;
-use codex_config::ConfigRequirementsToml;
-use codex_config::config_toml::ConfigToml;
-use codex_plugin::PluginId;
-use codex_skills::LoadedSkills;
-use codex_skills::SkillLoadFuture;
-use codex_utils_plugins::AGENT_PLUGIN_SCHEMA_URI;
+use omc_config::ConfigLayerEntry;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigRequirements;
+use omc_config::ConfigRequirementsToml;
+use omc_config::config_toml::ConfigToml;
+use omc_plugin::PluginId;
+use omc_skills::LoadedSkills;
+use omc_skills::SkillLoadFuture;
+use omc_utils_plugins::AGENT_PLUGIN_SCHEMA_URI;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 use std::time::Duration;
@@ -433,7 +433,7 @@ async fn installed_agent_plugin_shares_its_isolated_data_root_with_declared_hook
         &stack,
         &stack
             .effective_config()
-            .try_into::<codex_config::config_toml::ConfigToml>()
+            .try_into::<omc_config::config_toml::ConfigToml>()
             .unwrap()
             .plugins,
         RemoteInstalledPluginsSnapshot::default(),
@@ -749,7 +749,7 @@ enabled = true
         &stack,
         &stack
             .effective_config()
-            .try_into::<codex_config::config_toml::ConfigToml>()
+            .try_into::<omc_config::config_toml::ConfigToml>()
             .unwrap()
             .plugins,
         RemoteInstalledPluginsSnapshot::default(),
@@ -764,7 +764,7 @@ enabled = true
         &stack,
         &stack
             .effective_config()
-            .try_into::<codex_config::config_toml::ConfigToml>()
+            .try_into::<omc_config::config_toml::ConfigToml>()
             .unwrap()
             .plugins,
         HashMap::new(),

@@ -5,14 +5,14 @@ use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::sync::Weak;
 
-use codex_core::CodexThread;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ToolContributor;
-use codex_extension_api::ToolExecutor;
-use codex_extension_api::TurnLifecycleContributor;
-use codex_extension_api::TurnStartInput;
-use codex_extension_api::TurnStartPhase;
+use omc_core::CodexThread;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ToolContributor;
+use omc_extension_api::ToolExecutor;
+use omc_extension_api::TurnLifecycleContributor;
+use omc_extension_api::TurnStartInput;
+use omc_extension_api::TurnStartPhase;
 
 pub(super) struct ConversationHistoryTools {
     pub parent: Weak<CodexThread>,
@@ -34,7 +34,7 @@ impl TurnLifecycleContributor for ConversationHistoryTools {
                         .await
                         .guardian_conversation_history_max_output_tokens
                         .map_or(/*default*/ 4_000, NonZeroUsize::get);
-                    codex_core::guardian_review::conversation_history_tools(
+                    omc_core::guardian_review::conversation_history_tools(
                         &parent,
                         max_output_tokens,
                     )

@@ -2,15 +2,15 @@ use anyhow::Result;
 use app_test_support::MockResponsesConfig;
 use app_test_support::TestAppServer;
 use chrono::Utc;
-use codex_app_server_protocol::MemoryResetResponse;
-use codex_features::Feature;
-use codex_protocol::MemoryVersion;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::SessionSource;
-use codex_state::Stage1JobClaimOutcome;
-use codex_state::StateRuntime;
-use codex_state::ThreadMetadataBuilder;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_app_server_protocol::MemoryResetResponse;
+use omc_features::Feature;
+use omc_protocol::MemoryVersion;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::SessionSource;
+use omc_state::Stage1JobClaimOutcome;
+use omc_state::StateRuntime;
+use omc_state::ThreadMetadataBuilder;
+use omc_utils_absolute_path::test_support::PathExt;
 use pretty_assertions::assert_eq;
 use std::path::Path;
 use std::sync::Arc;
@@ -135,7 +135,7 @@ pub(super) async fn seed_stage1_output(
 
 pub(super) async fn init_state_db(codex_home: &Path) -> Result<Arc<StateRuntime>> {
     let state_db = StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.abs()),
+        omc_state::SqliteConfig::new_for_testing(codex_home.abs()),
         "mock_provider".into(),
     )
     .await?;
@@ -147,8 +147,8 @@ pub(super) async fn init_state_db(codex_home: &Path) -> Result<Arc<StateRuntime>
 
 #[tokio::test]
 async fn memory_status_requires_successful_v2_consolidation_and_resets() -> Result<()> {
-    use codex_app_server_protocol::MemoryStatusResponse;
-    use codex_state::Phase2JobClaimOutcome;
+    use omc_app_server_protocol::MemoryStatusResponse;
+    use omc_state::Phase2JobClaimOutcome;
     let home = TempDir::new()?;
     MockResponsesConfig::new("http://127.0.0.1:9")
         .enable_feature(Feature::Sqlite)

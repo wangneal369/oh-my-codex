@@ -18,15 +18,15 @@ use std::sync::Mutex;
 use std::sync::Weak;
 use std::time::SystemTime;
 
-use codex_context_fragments::RenderedFragment;
-use codex_core::CodexThread;
-use codex_core::config::Config;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionMetrics;
-use codex_guardian_context::ContextProfile;
-use codex_guardian_reviewer::ConversationState;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::CatalogModel;
+use omc_context_fragments::RenderedFragment;
+use omc_core::CodexThread;
+use omc_core::config::Config;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionMetrics;
+use omc_guardian_context::ContextProfile;
+use omc_guardian_reviewer::ConversationState;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::CatalogModel;
 use tokio::sync::OwnedSemaphorePermit;
 use tokio::sync::Semaphore;
 use tokio::sync::oneshot;
@@ -174,7 +174,7 @@ impl ConversationBackend {
 
     /// A review can only read a matching cache, never create or replace one.
     pub(super) fn for_review(
-        input: &codex_extension_api::ApprovalDecisionInput<'_>,
+        input: &omc_extension_api::ApprovalDecisionInput<'_>,
     ) -> Option<Arc<Self>> {
         if !input.thread_store.is_current(&input.sampling_model) {
             return None;

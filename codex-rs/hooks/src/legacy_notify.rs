@@ -3,7 +3,7 @@ use std::path::Path;
 use std::process::Stdio;
 use std::sync::Arc;
 
-use codex_protocol::ThreadId;
+use omc_protocol::ThreadId;
 use serde::Serialize;
 use tokio::process::Command;
 
@@ -188,10 +188,10 @@ mod command_tests;
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
-    use codex_protocol::ThreadId;
-    use codex_protocol::shell_environment::CODEX_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR;
-    use codex_utils_absolute_path::test_support::PathBufExt;
-    use codex_utils_absolute_path::test_support::test_path_buf;
+    use omc_protocol::ThreadId;
+    use omc_protocol::shell_environment::CODEX_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR;
+    use omc_utils_absolute_path::test_support::PathBufExt;
+    use omc_utils_absolute_path::test_support::test_path_buf;
     use pretty_assertions::assert_eq;
     use serde_json::Value;
     use serde_json::json;

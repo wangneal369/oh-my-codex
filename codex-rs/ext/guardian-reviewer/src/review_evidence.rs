@@ -2,26 +2,26 @@
 //! Retained answers survive restart even while incompatible checkpoints use legacy review.
 
 use crate::GuardianEvidenceChanges;
-use codex_guardian_context::ElasticBudgetConfig;
-use codex_guardian_context::ElasticSection;
-use codex_guardian_context::PreviousReviews;
-use codex_guardian_context::RenderedReviewEvidence;
-use codex_guardian_context::ReviewEvidence;
-use codex_guardian_context::render_review_evidence;
-use codex_thread_context_ids::ThreadContextIds;
+use omc_guardian_context::ElasticBudgetConfig;
+use omc_guardian_context::ElasticSection;
+use omc_guardian_context::PreviousReviews;
+use omc_guardian_context::RenderedReviewEvidence;
+use omc_guardian_context::ReviewEvidence;
+use omc_guardian_context::render_review_evidence;
+use omc_thread_context_ids::ThreadContextIds;
 use std::collections::BTreeSet;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::PoisonError;
 
-use codex_extension_api::ConversationHistorySnapshot;
-use codex_guardian_context::ContextBudgeting;
-pub use codex_guardian_context::GuardianAuthorizationVersion;
-use codex_guardian_context::GuardianRootMessage;
-use codex_guardian_context::MAX_PREVIOUS_REVIEWS;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::GuardianAssessmentEvent;
+use omc_extension_api::ConversationHistorySnapshot;
+use omc_guardian_context::ContextBudgeting;
+pub use omc_guardian_context::GuardianAuthorizationVersion;
+use omc_guardian_context::GuardianRootMessage;
+use omc_guardian_context::MAX_PREVIOUS_REVIEWS;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::GuardianAssessmentEvent;
 use serde_json::json;
 
 const MAX_TRUSTED_SKILLS: usize = 16;
@@ -41,7 +41,7 @@ pub struct GuardianRootSnapshot {
     pub review_context_revision: u64,
     pub messages: Vec<GuardianRootMessage>,
     /// Request-local originals retained before the bounded compatibility projection.
-    pub request_candidates: Option<codex_guardian_context::RootConversationInput>,
+    pub request_candidates: Option<omc_guardian_context::RootConversationInput>,
     pub trusted_skill_paths: Vec<String>,
 }
 
@@ -105,7 +105,7 @@ impl GuardianReviewEvidence {
     ) -> GuardianUserInputSnapshot {
         match history.retained_context() {
             Some(context) => {
-                let answers = codex_guardian_context::render_verified_answers(context);
+                let answers = omc_guardian_context::render_verified_answers(context);
                 let authorization_version = GuardianAuthorizationVersion {
                     root_runtime_id: None,
                     user_message_revision: history.user_message_revision(),
@@ -263,7 +263,7 @@ impl GuardianReviewEvidence {
 #[derive(Debug)]
 pub struct GuardianReviewEvidenceRecord {
     /// Identifies this immutable completion even if the same action is reviewed again.
-    pub delivery_id: codex_protocol::ResponseItemId,
+    pub delivery_id: omc_protocol::ResponseItemId,
     pub authorization_version: GuardianAuthorizationVersion,
     pub review_context_revision: u64,
     pub root_authorization_version: Option<GuardianAuthorizationVersion>,

@@ -4,7 +4,7 @@
 
 use super::MAX_RESPONSE_MESSAGE_BYTES;
 use super::with_tool_results;
-use codex_protocol::models::ToolResultBody;
+use omc_protocol::models::ToolResultBody;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use serde_json::json;

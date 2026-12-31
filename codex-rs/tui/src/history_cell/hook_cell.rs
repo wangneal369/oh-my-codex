@@ -13,11 +13,11 @@
 use super::HistoryCell;
 use super::plain_lines;
 use crate::status_indicator_widget::fmt_elapsed_compact;
-use codex_ansi_escape::ansi_escape;
-use codex_app_server_protocol::HookOutputEntry;
-use codex_app_server_protocol::HookOutputEntryKind;
-use codex_app_server_protocol::HookRunStatus;
-use codex_app_server_protocol::HookRunSummary;
+use omc_ansi_escape::ansi_escape;
+use omc_app_server_protocol::HookOutputEntry;
+use omc_app_server_protocol::HookOutputEntryKind;
+use omc_app_server_protocol::HookRunStatus;
+use omc_app_server_protocol::HookRunSummary;
 use ratatui::prelude::*;
 use ratatui::style::Stylize;
 use std::time::Duration;
@@ -546,7 +546,7 @@ mod tests {
     use super::*;
     use crate::test_support::PathBufExt;
     use crate::test_support::test_path_buf;
-    use codex_app_server_protocol::HookEventName;
+    use omc_app_server_protocol::HookEventName;
     use pretty_assertions::assert_eq;
     use ratatui::style::Color;
     use ratatui::style::Modifier;
@@ -786,11 +786,11 @@ mod tests {
         HookRunSummary {
             id: id.to_string(),
             event_name: HookEventName::PostToolUse,
-            handler_type: codex_app_server_protocol::HookHandlerType::Command,
-            execution_mode: codex_app_server_protocol::HookExecutionMode::Sync,
-            scope: codex_app_server_protocol::HookScope::Turn,
+            handler_type: omc_app_server_protocol::HookHandlerType::Command,
+            execution_mode: omc_app_server_protocol::HookExecutionMode::Sync,
+            scope: omc_app_server_protocol::HookScope::Turn,
             source_path: test_path_buf("/tmp/hooks.json").abs().into(),
-            source: codex_app_server_protocol::HookSource::User,
+            source: omc_app_server_protocol::HookSource::User,
             display_order: 0,
             status: HookRunStatus::Running,
             status_message: Some("checking output policy".to_string()),

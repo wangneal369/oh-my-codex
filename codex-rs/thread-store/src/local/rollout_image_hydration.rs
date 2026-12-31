@@ -3,11 +3,11 @@
 use std::io;
 use std::path::Path;
 
-use codex_rollout::RolloutImage;
-use codex_rollout::RolloutImageFields;
-use codex_rollout::RolloutItem;
-use codex_rollout::UnavailableRolloutImages;
-use codex_rollout::rollout_image_home;
+use omc_rollout::RolloutImage;
+use omc_rollout::RolloutImageFields;
+use omc_rollout::RolloutItem;
+use omc_rollout::UnavailableRolloutImages;
+use omc_rollout::rollout_image_home;
 
 use super::rollout_lineage::AncestorReads;
 use crate::ThreadStoreError;
@@ -47,7 +47,7 @@ pub(super) async fn hydrate_source(
     })?;
     let source = async {
         let (canonical_path, home) = rollout_image_home(codex_home, path).await?;
-        let owner = codex_rollout::rollout_image_owner(&canonical_path).await?;
+        let owner = omc_rollout::rollout_image_owner(&canonical_path).await?;
         Ok((home, owner))
     };
     let (home, owner) = source.await.map_err(|err: io::Error| {
@@ -61,7 +61,7 @@ pub(super) async fn hydrate_source(
             ),
         }
     })?;
-    codex_rollout::hydrate_rollout_image_fields(&home, owner, images)
+    omc_rollout::hydrate_rollout_image_fields(&home, owner, images)
         .await
         .map_err(|err| ThreadStoreError::Internal {
             message: format!(

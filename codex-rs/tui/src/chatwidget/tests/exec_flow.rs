@@ -1,5 +1,5 @@
 use super::*;
-use codex_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItem;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -64,7 +64,7 @@ async fn replayed_background_terminals_belong_to_the_displayed_thread() {
 
     // A resumed fork can have terminals of its own alongside the inherited command history.
     let request_id = fork.begin_background_terminal_restore();
-    let live = codex_app_server_protocol::ThreadBackgroundTerminal {
+    let live = omc_app_server_protocol::ThreadBackgroundTerminal {
         item_id: "child-call".into(),
         process_id: "43".into(),
         command: "sleep 200".into(),
@@ -73,7 +73,7 @@ async fn replayed_background_terminals_belong_to_the_displayed_thread() {
         cpu_percent: None,
         rss_kb: None,
     };
-    let exited = codex_app_server_protocol::ThreadBackgroundTerminal {
+    let exited = omc_app_server_protocol::ThreadBackgroundTerminal {
         item_id: "exited-call".into(),
         process_id: "44".into(),
         command: "sleep 300".into(),
@@ -312,14 +312,14 @@ async fn adjacent_exploration_groups_across_reasoning_live_and_replayed() {
                 sandbox_type: None,
                 executor_environment_id: None,
                 id: id.to_string(),
-                command: codex_shell_command::parse_command::shlex_join(&command),
+                command: omc_shell_command::parse_command::shlex_join(&command),
                 cwd: chat.config.cwd.clone().into(),
                 process_id: None,
                 plugin_id: None,
                 script_path: None,
                 source: ExecCommandSource::UnifiedExecStartup,
                 status: AppServerCommandExecutionStatus::InProgress,
-                command_actions: codex_shell_command::parse_command::parse_command(&command)
+                command_actions: omc_shell_command::parse_command::parse_command(&command)
                     .into_iter()
                     .map(|parsed| {
                         AppServerCommandAction::from_core_with_cwd(parsed, &chat.config.cwd)
@@ -606,7 +606,7 @@ async fn exec_end_without_begin_uses_event_command() {
         "-lc".to_string(),
         "echo orphaned".to_string(),
     ];
-    let command_actions = codex_shell_command::parse_command::parse_command(&command)
+    let command_actions = omc_shell_command::parse_command::parse_command(&command)
         .into_iter()
         .map(|parsed| AppServerCommandAction::from_core_with_cwd(parsed, &chat.config.cwd))
         .collect();
@@ -618,7 +618,7 @@ async fn exec_end_without_begin_uses_event_command() {
             sandbox_type: None,
             executor_environment_id: None,
             id: "call-orphan".to_string(),
-            command: codex_shell_command::parse_command::shlex_join(&command),
+            command: omc_shell_command::parse_command::shlex_join(&command),
             cwd: cwd.into(),
             process_id: None,
             plugin_id: None,
@@ -1626,7 +1626,7 @@ async fn approval_modal_patch_snapshot() -> anyhow::Result<()> {
     let ev = ApplyPatchApprovalRequestEvent {
         call_id: "call-approve-patch".into(),
         turn_id: "turn-approve-patch".into(),
-        changes: codex_app_server_protocol::convert_patch_changes(
+        changes: omc_app_server_protocol::convert_patch_changes(
             &changes, /*environment_cwd*/ None,
         ),
         reason: Some("The model wants to apply changes".into()),
@@ -1752,7 +1752,7 @@ async fn apply_patch_events_emit_history_cells() {
     let ev = ApplyPatchApprovalRequestEvent {
         call_id: "c1".into(),
         turn_id: "turn-c1".into(),
-        changes: codex_app_server_protocol::convert_patch_changes(
+        changes: omc_app_server_protocol::convert_patch_changes(
             &changes, /*environment_cwd*/ None,
         ),
         reason: None,
@@ -1835,7 +1835,7 @@ async fn apply_patch_manual_approval_adjusts_header() {
         ApplyPatchApprovalRequestEvent {
             call_id: "c1".into(),
             turn_id: "turn-c1".into(),
-            changes: codex_app_server_protocol::convert_patch_changes(
+            changes: omc_app_server_protocol::convert_patch_changes(
                 &proposed_changes,
                 /*environment_cwd*/ None,
             ),
@@ -1880,7 +1880,7 @@ async fn apply_patch_manual_flow_snapshot() {
         ApplyPatchApprovalRequestEvent {
             call_id: "c1".into(),
             turn_id: "turn-c1".into(),
-            changes: codex_app_server_protocol::convert_patch_changes(
+            changes: omc_app_server_protocol::convert_patch_changes(
                 &proposed_changes,
                 /*environment_cwd*/ None,
             ),
@@ -1926,7 +1926,7 @@ async fn apply_patch_approval_sends_op_with_call_id() {
     let ev = ApplyPatchApprovalRequestEvent {
         call_id: "call-999".into(),
         turn_id: "turn-999".into(),
-        changes: codex_app_server_protocol::convert_patch_changes(
+        changes: omc_app_server_protocol::convert_patch_changes(
             &changes, /*environment_cwd*/ None,
         ),
         reason: None,
@@ -1948,7 +1948,7 @@ async fn apply_patch_approval_sends_op_with_call_id() {
             assert_eq!(id, "call-999");
             assert_matches!(
                 decision,
-                codex_app_server_protocol::FileChangeApprovalDecision::Accept
+                omc_app_server_protocol::FileChangeApprovalDecision::Accept
             );
             found = true;
             break;
@@ -1973,7 +1973,7 @@ async fn apply_patch_full_flow_integration_like() {
         ApplyPatchApprovalRequestEvent {
             call_id: "call-1".into(),
             turn_id: "turn-call-1".into(),
-            changes: codex_app_server_protocol::convert_patch_changes(
+            changes: omc_app_server_protocol::convert_patch_changes(
                 &changes, /*environment_cwd*/ None,
             ),
             reason: None,
@@ -2002,7 +2002,7 @@ async fn apply_patch_full_flow_integration_like() {
             assert_eq!(id, "call-1");
             assert_matches!(
                 decision,
-                codex_app_server_protocol::FileChangeApprovalDecision::Accept
+                omc_app_server_protocol::FileChangeApprovalDecision::Accept
             );
         }
         other => panic!("unexpected op forwarded: {other:?}"),
@@ -2050,7 +2050,7 @@ async fn apply_patch_untrusted_shows_approval_modal() -> anyhow::Result<()> {
         ApplyPatchApprovalRequestEvent {
             call_id: "call-1".into(),
             turn_id: "turn-call-1".into(),
-            changes: codex_app_server_protocol::convert_patch_changes(
+            changes: omc_app_server_protocol::convert_patch_changes(
                 &changes, /*environment_cwd*/ None,
             ),
             reason: None,
@@ -2107,7 +2107,7 @@ async fn apply_patch_request_omits_diff_summary_from_modal() -> anyhow::Result<(
         ApplyPatchApprovalRequestEvent {
             call_id: "call-apply".into(),
             turn_id: "turn-apply".into(),
-            changes: codex_app_server_protocol::convert_patch_changes(
+            changes: omc_app_server_protocol::convert_patch_changes(
                 &changes, /*environment_cwd*/ None,
             ),
             reason: None,

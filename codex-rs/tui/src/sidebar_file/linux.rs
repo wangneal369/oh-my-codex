@@ -4,7 +4,7 @@
 use super::Action;
 use super::ChooserAck;
 use super::LocalFile;
-use codex_utils_path_uri::PathUri;
+use omc_utils_path_uri::PathUri;
 use futures::StreamExt;
 use nix::sys::inotify::AddWatchFlags as Watch;
 use nix::sys::inotify::InitFlags;

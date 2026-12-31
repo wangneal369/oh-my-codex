@@ -9,7 +9,7 @@ use crate::loader::refresh_non_curated_plugin_cache;
 use crate::test_support::TEST_CURATED_PLUGIN_CACHE_VERSION;
 use crate::test_support::test_plugins_manager;
 use crate::test_support::write_curated_plugin;
-use codex_plugin::PluginId;
+use omc_plugin::PluginId;
 use pretty_assertions::assert_eq;
 
 #[test]

@@ -5,19 +5,19 @@ use super::collect_structured_response;
 use super::start_temporary_thread;
 use crate::legacy_core::config::ConfigBuilder;
 use crate::test_support::PathBufExt;
-use codex_app_server_client::AppServerClient;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::SandboxPolicy;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadSource;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnStatus;
-use codex_config::LoaderOverrides;
-use codex_exec_server::EnvironmentManager;
+use omc_app_server_client::AppServerClient;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::SandboxPolicy;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadSource;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnStatus;
+use omc_config::LoaderOverrides;
+use omc_exec_server::EnvironmentManager;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 use tempfile::tempdir;
@@ -132,7 +132,7 @@ async fn managed_workspace_default_respects_read_only_availability() -> color_ey
             Default::default(),
             Arc::new(EnvironmentManager::default_for_tests()),
             Default::default(),
-            &mut codex_app_server_client::EmbeddedStorage::default(),
+            &mut omc_app_server_client::EmbeddedStorage::default(),
         )
         .await?;
         let mut app_server = AppServerClient::InProcess(client);
@@ -209,7 +209,7 @@ async fn preserves_custom_permissions_and_disables_required_mcp_servers() -> col
     )?;
     config.codex_home = codex_home.path().to_path_buf().abs();
     config.sqlite =
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().to_path_buf().abs());
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().to_path_buf().abs());
 
     let app_server = crate::start_embedded_app_server_for_picker(&config).await?;
     let response = start_temporary_thread(

@@ -1,8 +1,8 @@
 use super::CONTEXT_APPEND_MAX_BYTES;
 use super::context_append_chunks;
 use super::session_json;
-use codex_protocol::protocol::ConversationTextParams;
-use codex_protocol::protocol::ConversationTextRole;
+use omc_protocol::protocol::ConversationTextParams;
+use omc_protocol::protocol::ConversationTextRole;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 

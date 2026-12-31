@@ -15,17 +15,17 @@ use crate::thread_spawn::ThreadSpawnError;
 use crate::tools::context::ToolCallSource;
 use crate::tools::context::ToolInvocation;
 use crate::tools::context::ToolPayload;
-use codex_config::ScopedSkillsConfig;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_exec_server::ExecServerError;
-use codex_exec_server::RemoteEnvironmentOptions;
-use codex_execpolicy::Decision;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_protocol::ThreadId;
-use codex_protocol::approvals::ExecPolicyAmendment;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_tools::ToolName;
+use omc_config::ScopedSkillsConfig;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_exec_server::ExecServerError;
+use omc_exec_server::RemoteEnvironmentOptions;
+use omc_execpolicy::Decision;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_protocol::ThreadId;
+use omc_protocol::approvals::ExecPolicyAmendment;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_tools::ToolName;
 use pretty_assertions::assert_eq;
 use std::net::TcpListener;
 use std::sync::Arc;
@@ -73,7 +73,7 @@ async fn prepare_child_retains_loaded_exec_policy_requirements_after_mcp_refresh
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         home.path().to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     );
     let parent = manager
         .start_thread(StartThreadOptions::new(config))
@@ -140,7 +140,7 @@ async fn same_manager_creation_retains_step_executor_and_shares_exec_policy() ->
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         home.path().to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     );
     config.features.enable(Feature::MultiAgentV2)?;
     config.features.enable(Feature::DeferredExecutor)?;

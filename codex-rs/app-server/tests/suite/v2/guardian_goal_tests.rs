@@ -1,7 +1,7 @@
 //! Goal API edits reach model history and existing workers' Guardian authorization.
 
 use super::*;
-use codex_app_server_protocol::ThreadGoalSetResponse;
+use omc_app_server_protocol::ThreadGoalSetResponse;
 use pretty_assertions::assert_eq;
 use test_case::test_case;
 
@@ -174,7 +174,7 @@ async fn user_goal_updates_survive_resume_and_clear(unloaded: bool) -> Result<()
         "Draft the report, but do not send it.",
     ] {
         if unloaded && objective.starts_with("Draft") {
-            let path = codex_rollout::find_thread_path_by_id_str(
+            let path = omc_rollout::find_thread_path_by_id_str(
                 codex_home.path(),
                 &thread_id,
                 /*state_db_ctx*/ None,
@@ -209,7 +209,7 @@ async fn user_goal_updates_survive_resume_and_clear(unloaded: bool) -> Result<()
             Some(json!({"threadId": thread_id, "origin": "user"})),
         )
         .await?;
-    let _: codex_app_server_protocol::ThreadGoalClearResponse = app.read_response(id).await?;
+    let _: omc_app_server_protocol::ThreadGoalClearResponse = app.read_response(id).await?;
     let id = app
         .send_turn_start_request(TurnStartParams {
             thread_id,

@@ -3,14 +3,14 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use codex_config::types::PluginsConfigToml;
-use codex_context_fragments::ContextualUserFragment;
-use codex_exec_server_protocol::ExecutorCapabilityDiscoverySnapshot;
-use codex_exec_server_protocol::ExecutorCapabilityDiscoveryV2Snapshot;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::items::TurnItem;
-use codex_protocol::protocol::TokenUsageInfo;
-use codex_tools::ToolExecutor;
+use omc_config::types::PluginsConfigToml;
+use omc_context_fragments::ContextualUserFragment;
+use omc_exec_server_protocol::ExecutorCapabilityDiscoverySnapshot;
+use omc_exec_server_protocol::ExecutorCapabilityDiscoveryV2Snapshot;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::items::TurnItem;
+use omc_protocol::protocol::TokenUsageInfo;
+use omc_tools::ToolExecutor;
 
 use crate::ConversationHistorySnapshot;
 use crate::ExtensionData;
@@ -422,7 +422,7 @@ pub trait SkillInvocationContributor: Send + Sync {
 #[derive(Clone, Copy)]
 pub struct AccessedSelectedCapabilityRoot<'a> {
     pub root: &'a SelectedCapabilityRoot,
-    pub fs: &'a dyn codex_file_system::EnvironmentAccess,
+    pub fs: &'a dyn omc_file_system::EnvironmentAccess,
 }
 
 /// Name the model can use for host artifacts, only when the host is selected and ready.

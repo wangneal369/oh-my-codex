@@ -1,16 +1,16 @@
-use codex_protocol::protocol::PLUGINS_INSTRUCTIONS_CLOSE_TAG;
-use codex_protocol::protocol::PLUGINS_INSTRUCTIONS_OPEN_TAG;
+use omc_protocol::protocol::PLUGINS_INSTRUCTIONS_CLOSE_TAG;
+use omc_protocol::protocol::PLUGINS_INSTRUCTIONS_OPEN_TAG;
 
 use super::ContextualUserFragment;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::input_text;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::input_text;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct AvailablePluginsInstructions(pub(crate) String);
 
-impl From<codex_prompts::ResolvedGenericPluginMessages> for AvailablePluginsInstructions {
-    fn from(messages: codex_prompts::ResolvedGenericPluginMessages) -> Self {
+impl From<omc_prompts::ResolvedGenericPluginMessages> for AvailablePluginsInstructions {
+    fn from(messages: omc_prompts::ResolvedGenericPluginMessages) -> Self {
         let intro = messages.intro;
         let usage = messages.usage_instructions;
         Self(format!(
@@ -21,7 +21,7 @@ impl From<codex_prompts::ResolvedGenericPluginMessages> for AvailablePluginsInst
 
 impl Default for AvailablePluginsInstructions {
     fn default() -> Self {
-        Self::from(codex_prompts::ResolvedModelMessages::bundled().generic_plugin())
+        Self::from(omc_prompts::ResolvedModelMessages::bundled().generic_plugin())
     }
 }
 

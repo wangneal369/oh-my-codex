@@ -1,18 +1,18 @@
 //! Loads executor startup configuration and remote authentication without changing CLI policy.
 
 use anyhow::Context;
-use codex_app_server::in_process::EmbeddedNetworkPolicy;
-use codex_config::ConfigLayerSource;
-use codex_core::config::ConfigBuilder;
-use codex_core::config::bootstrap_auth_config;
-use codex_core::config::find_codex_home;
-use codex_core::config::load_config_toml_with_layer_stack;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::read_codex_access_token_from_env;
-use codex_protocol::auth::AuthMode;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_cli::CliConfigOverrides;
+use omc_app_server::in_process::EmbeddedNetworkPolicy;
+use omc_config::ConfigLayerSource;
+use omc_core::config::ConfigBuilder;
+use omc_core::config::bootstrap_auth_config;
+use omc_core::config::find_codex_home;
+use omc_core::config::load_config_toml_with_layer_stack;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::read_codex_access_token_from_env;
+use omc_protocol::auth::AuthMode;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_cli::CliConfigOverrides;
 use std::io::BufRead;
 use std::io::Read;
 use std::sync::Arc;
@@ -28,7 +28,7 @@ const REMOTE_AUTH_MODES: &[AuthMode] = &[
 
 pub(super) fn read_chatgpt_stdin_auth(account_id: Option<String>) -> anyhow::Result<CodexAuth> {
     const MAX_FRAME_BYTES: u64 = 64 * 1024;
-    let stdin = codex_exec_server::credential_stdin()?;
+    let stdin = omc_exec_server::credential_stdin()?;
     #[cfg(unix)]
     {
         use std::os::fd::AsFd;
@@ -62,7 +62,7 @@ fn chatgpt_auth_from_line(line: &str, account_id: Option<String>) -> anyhow::Res
         !token.is_empty() && token.bytes().all(|b| b.is_ascii_graphic()),
         "invalid ChatGPT access token"
     );
-    let claimed_id = codex_login::token_data::parse_chatgpt_jwt_claims(token)
+    let claimed_id = omc_login::token_data::parse_chatgpt_jwt_claims(token)
         .map_err(|_| anyhow::anyhow!("invalid ChatGPT access token"))?
         .chatgpt_account_id;
     if let (Some(id), Some(claim)) = (&account_id, &claimed_id) {
@@ -82,13 +82,13 @@ fn chatgpt_auth_from_line(line: &str, account_id: Option<String>) -> anyhow::Res
 }
 
 pub(super) async fn load_exec_server_remote_auth_provider(
-    config: &codex_core::config::Config,
+    config: &omc_core::config::Config,
     base_url: &str,
     use_agent_identity_auth: bool,
     plugin_config_builder: Option<ConfigBuilder>,
 ) -> anyhow::Result<(
-    codex_api::SharedAuthProvider,
-    Option<Arc<codex_exec_server::ExecutorPluginConfig>>,
+    omc_api::SharedAuthProvider,
+    Option<Arc<omc_exec_server::ExecutorPluginConfig>>,
 )> {
     if use_agent_identity_auth {
         read_codex_access_token_from_env().ok_or_else(|| {
@@ -104,7 +104,7 @@ pub(super) async fn load_exec_server_remote_auth_provider(
                 "CODEX_ACCESS_TOKEN did not provide permitted Agent Identity authentication"
             );
         }
-        return Ok((codex_model_provider::auth_provider_from_auth(&auth), None));
+        return Ok((omc_model_provider::auth_provider_from_auth(&auth), None));
     }
 
     let (auth_manager, auth) = load_exec_server_remote_auth(
@@ -132,16 +132,16 @@ pub(super) async fn load_exec_server_remote_auth_provider(
         };
         Ok((owner, plugins))
     } else {
-        Ok((codex_model_provider::auth_provider_from_auth(&auth), None))
+        Ok((omc_model_provider::auth_provider_from_auth(&auth), None))
     }
 }
 
 async fn executor_plugin_config(
-    config: &codex_core::config::Config,
+    config: &omc_core::config::Config,
     builder: ConfigBuilder,
     auth_manager: Arc<AuthManager>,
-    owner: Arc<codex_exec_server::ReloadingChatgptAuthProvider>,
-) -> Option<Arc<codex_exec_server::ExecutorPluginConfig>> {
+    owner: Arc<omc_exec_server::ReloadingChatgptAuthProvider>,
+) -> Option<Arc<omc_exec_server::ExecutorPluginConfig>> {
     // Reconciliation updates the account's cache regardless of the launch directory.
     let mut account_config;
     let config = if config
@@ -172,10 +172,10 @@ async fn executor_plugin_config(
     {
         return None;
     }
-    let Ok(plugins) = codex_core::plugins_manager_for_config_with_runtime_role(
+    let Ok(plugins) = omc_core::plugins_manager_for_config_with_runtime_role(
         config,
         auth_manager,
-        codex_core::RuntimeRole::Executor,
+        omc_core::RuntimeRole::Executor,
     )
     .await
     else {
@@ -185,10 +185,10 @@ async fn executor_plugin_config(
         return None;
     };
     let service = plugins.remote_plugin_service_config(&input);
-    codex_login::default_client::set_default_client_residency_requirement(
+    omc_login::default_client::set_default_client_residency_requirement(
         config.enforce_residency.value(),
     );
-    Some(Arc::new(codex_exec_server::ExecutorPluginConfig::new(
+    Some(Arc::new(omc_exec_server::ExecutorPluginConfig::new(
         service,
         config.codex_home.to_path_buf(),
         owner,
@@ -238,7 +238,7 @@ pub(super) async fn load_exec_server_config(
     strict_config: bool,
     enable_cloud_config: bool,
     stdin_auth: Option<&CodexAuth>,
-) -> anyhow::Result<(codex_core::config::Config, ConfigBuilder)> {
+) -> anyhow::Result<(omc_core::config::Config, ConfigBuilder)> {
     let cli_kv_overrides = root_config_overrides
         .parse_overrides()
         .map_err(anyhow::Error::msg)?;
@@ -252,7 +252,7 @@ pub(super) async fn load_exec_server_config(
             &codex_home,
             Some(&bootstrap_cwd),
             Vec::new(),
-            codex_core::config::ConfigLoadOptions {
+            omc_core::config::ConfigLoadOptions {
                 strict_config,
                 ..Default::default()
             },
@@ -270,9 +270,9 @@ pub(super) async fn load_exec_server_config(
 }
 
 async fn load_exec_server_remote_auth(
-    config: &codex_core::config::Config,
+    config: &omc_core::config::Config,
     missing_auth_error: &'static str,
-) -> anyhow::Result<(Arc<AuthManager>, codex_login::CodexAuth)> {
+) -> anyhow::Result<(Arc<AuthManager>, omc_login::CodexAuth)> {
     let auth_manager = AuthManager::shared_from_config_with_auth_modes(
         config,
         /*enable_codex_api_key_env*/ true,

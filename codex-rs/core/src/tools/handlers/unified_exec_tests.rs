@@ -3,9 +3,9 @@ use crate::shell::ShellType;
 use crate::shell::default_user_shell;
 use crate::shell::get_shell;
 #[cfg(not(windows))]
-use codex_exec_server::Environment;
-use codex_utils_output_truncation::TruncationPolicy;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server::Environment;
+use omc_utils_output_truncation::TruncationPolicy;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 
@@ -37,7 +37,7 @@ async fn invocation_for_payload(
         cancellation_token: tokio_util::sync::CancellationToken::new(),
         tracker: Arc::new(Mutex::new(TurnDiffTracker::new())),
         call_id: call_id.into(),
-        tool_name: codex_tools::ToolName::plain(tool_name),
+        tool_name: omc_tools::ToolName::plain(tool_name),
         source: ToolCallSource::Direct,
         payload,
         native_call: None,
@@ -102,7 +102,7 @@ fn test_get_command_keeps_path_prepends_after_login_startup() -> anyhow::Result<
     for directory in [&path_dir, &extra_path_dir] {
         std::fs::create_dir(directory)?;
         let rg = directory.join("rg");
-        codex_utils_cargo_bin::write_executable(&rg, "#!/bin/sh\n")?;
+        omc_utils_cargo_bin::write_executable(&rg, "#!/bin/sh\n")?;
     }
     let rg = path_dir.join("rg");
     let startup = temp_dir.path().join("startup");
@@ -308,7 +308,7 @@ fn test_get_command_resolves_powershell_by_type() -> anyhow::Result<()> {
     )
     .map_err(anyhow::Error::msg)?;
     let expected_shell = get_shell(ShellType::PowerShell)
-        .unwrap_or_else(|| codex_shell_command::shell_detect::ultimate_fallback_shell().into());
+        .unwrap_or_else(|| omc_shell_command::shell_detect::ultimate_fallback_shell().into());
     assert_eq!(
         resolved.command,
         expected_shell.derive_exec_args("echo hello", /*use_login_shell*/ true)
@@ -370,7 +370,7 @@ async fn exec_command_rejects_login_when_selected_environment_disallows_it() {
         cancellation_token: tokio_util::sync::CancellationToken::new(),
         tracker: Arc::new(Mutex::new(TurnDiffTracker::new())),
         call_id: "login-disallowed".into(),
-        tool_name: codex_tools::ToolName::plain("exec_command"),
+        tool_name: omc_tools::ToolName::plain("exec_command"),
         source: ToolCallSource::Direct,
         native_call: None,
         environments: Default::default(),
@@ -395,13 +395,13 @@ async fn exec_command_rejects_login_when_selected_environment_disallows_it() {
 async fn exec_command_reuses_foreign_windows_grant() {
     use crate::environment_selection::EnvironmentAttachment;
     use crate::session::tests::make_session_and_context_with_auth_and_config_and_rx;
-    use codex_features::Feature;
-    use codex_protocol::models::AdditionalPermissionProfile;
-    use codex_protocol::models::FileSystemPermissions;
-    use codex_utils_path_uri::PathUri;
+    use omc_features::Feature;
+    use omc_protocol::models::AdditionalPermissionProfile;
+    use omc_protocol::models::FileSystemPermissions;
+    use omc_utils_path_uri::PathUri;
 
     let (session, mut turn, _events) = make_session_and_context_with_auth_and_config_and_rx(
-        codex_login::CodexAuth::from_api_key("Test API Key"),
+        omc_login::CodexAuth::from_api_key("Test API Key"),
         Vec::new(),
         |config| {
             config
@@ -424,7 +424,7 @@ async fn exec_command_reuses_foreign_windows_grant() {
         ..Default::default()
     };
     let (attachment, _guard, _) = EnvironmentAttachment::new(
-        codex_exec_server::REMOTE_ENVIRONMENT_ID,
+        omc_exec_server::REMOTE_ENVIRONMENT_ID,
         Arc::new(
             Environment::create_for_tests(Some("ws://127.0.0.1:1/remote-exec-server".to_string()))
                 .expect("remote environment"),
@@ -433,7 +433,7 @@ async fn exec_command_reuses_foreign_windows_grant() {
     {
         let turn = Arc::get_mut(&mut turn).expect("turn should be uniquely owned");
         let environment = turn.initial_environments.ready_mut(/*index*/ 0);
-        environment.selection.environment_id = codex_exec_server::REMOTE_ENVIRONMENT_ID.to_string();
+        environment.selection.environment_id = omc_exec_server::REMOTE_ENVIRONMENT_ID.to_string();
         environment.selection.cwd = cwd.clone();
         environment.selection.workspace_roots = vec![cwd.clone()];
         environment.config_mut().workspace_roots = vec![cwd];
@@ -442,7 +442,7 @@ async fn exec_command_reuses_foreign_windows_grant() {
 
     let step_context = StepContext::for_test(Arc::clone(&turn));
     step_context.turn.record_granted_permissions(
-        codex_exec_server::REMOTE_ENVIRONMENT_ID,
+        omc_exec_server::REMOTE_ENVIRONMENT_ID,
         granted_permissions.clone(),
         /*strict_auto_review*/ false,
     );
@@ -453,7 +453,7 @@ async fn exec_command_reuses_foreign_windows_grant() {
             cancellation_token: tokio_util::sync::CancellationToken::new(),
             tracker: Arc::new(Mutex::new(TurnDiffTracker::new())),
             call_id: "foreign-windows-grant".into(),
-            tool_name: codex_tools::ToolName::plain("exec_command"),
+            tool_name: omc_tools::ToolName::plain("exec_command"),
             source: ToolCallSource::Direct,
             native_call: None,
             environments: Default::default(),
@@ -494,7 +494,7 @@ async fn exec_command_pre_tool_use_payload_uses_raw_command() {
             cancellation_token: tokio_util::sync::CancellationToken::new(),
             tracker: Arc::new(Mutex::new(TurnDiffTracker::new())),
             call_id: "call-43".into(),
-            tool_name: codex_tools::ToolName::plain("exec_command"),
+            tool_name: omc_tools::ToolName::plain("exec_command"),
             source: crate::tools::context::ToolCallSource::Direct,
             payload,
             native_call: None,
@@ -525,7 +525,7 @@ async fn exec_command_pre_tool_use_cwd_resolves_selected_environment() {
         cancellation_token: tokio_util::sync::CancellationToken::new(),
         tracker: Arc::new(Mutex::new(TurnDiffTracker::new())),
         call_id: "hook-cwd".into(),
-        tool_name: codex_tools::ToolName::plain("exec_command"),
+        tool_name: omc_tools::ToolName::plain("exec_command"),
         source: ToolCallSource::Direct,
         payload: ToolPayload::Function {
             arguments: String::new(),
@@ -597,7 +597,7 @@ async fn exec_command_pre_tool_use_payload_skips_write_stdin() {
             cancellation_token: tokio_util::sync::CancellationToken::new(),
             tracker: Arc::new(Mutex::new(TurnDiffTracker::new())),
             call_id: "call-44".into(),
-            tool_name: codex_tools::ToolName::plain("write_stdin"),
+            tool_name: omc_tools::ToolName::plain("write_stdin"),
             source: crate::tools::context::ToolCallSource::Direct,
             payload,
             native_call: None,
@@ -813,10 +813,10 @@ async fn exec_command_telemetry_records_configured_snapshot_mode(
     expected_mode: &str,
 ) {
     use crate::session::tests::make_session_and_context_with_auth_and_config_and_rx;
-    use codex_features::Feature;
+    use omc_features::Feature;
 
     let (session, turn, _events) = make_session_and_context_with_auth_and_config_and_rx(
-        codex_login::CodexAuth::from_api_key("Test API Key"),
+        omc_login::CodexAuth::from_api_key("Test API Key"),
         Vec::new(),
         |config| {
             for (feature, enabled) in [
@@ -844,7 +844,7 @@ async fn exec_command_telemetry_records_configured_snapshot_mode(
         cancellation_token: tokio_util::sync::CancellationToken::new(),
         tracker: Arc::new(Mutex::new(TurnDiffTracker::new())),
         call_id: "snapshot-metric".into(),
-        tool_name: codex_tools::ToolName::plain("exec_command"),
+        tool_name: omc_tools::ToolName::plain("exec_command"),
         source: ToolCallSource::Direct,
         // Non-login commands cannot use V2 but must stay in the configured cohort.
         payload: ToolPayload::Function {

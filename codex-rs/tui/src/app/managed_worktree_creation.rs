@@ -8,14 +8,14 @@ use crate::app_event::ManagedWorktreeCreated;
 use crate::app_event::ManagedWorktreeTransition;
 use crate::chatwidget::background_terminal_message;
 use crate::history_cell::McpInventoryLoadingCell as LoadingCell;
-use codex_app_server_protocol::ThreadBackgroundTerminalsListParams;
-use codex_app_server_protocol::ThreadBackgroundTerminalsListResponse as ListResponse;
+use omc_app_server_protocol::ThreadBackgroundTerminalsListParams;
+use omc_app_server_protocol::ThreadBackgroundTerminalsListResponse as ListResponse;
 
 pub(super) fn background_terminals_blocker(
     thread_id: ThreadId,
     result: Result<ListResponse, TypedRequestError>,
     _target: &AppServerTarget,
-    _features: &codex_features::Features,
+    _features: &omc_features::Features,
 ) -> Option<String> {
     match result {
         Ok(response) => response
@@ -31,7 +31,7 @@ pub(super) fn background_terminals_blocker(
 pub(super) async fn check_background_terminals(
     app_server: &mut AppServerSession,
     target: &AppServerTarget,
-    features: &codex_features::Features,
+    features: &omc_features::Features,
     root_thread_id: ThreadId,
     thread_ids: impl IntoIterator<Item = ThreadId>,
 ) -> Option<String> {
@@ -58,7 +58,7 @@ pub(super) async fn check_background_terminals(
                 .thread_read(thread_id, /*include_turns*/ false)
                 .await
                 .is_ok_and(|thread| {
-                    thread.status == codex_app_server_protocol::ThreadStatus::NotLoaded
+                    thread.status == omc_app_server_protocol::ThreadStatus::NotLoaded
                 })
         {
             continue;
@@ -74,7 +74,7 @@ impl App {
     pub(super) async fn worktree_source_is_untrusted(&self, cwd: &Path) -> anyhow::Result<bool> {
         let result = crate::worktree_startup::WorktreeSourceConfig {
             cli_overrides: self.cli_kv_overrides.clone(),
-            options: codex_config::ConfigLoadOptions {
+            options: omc_config::ConfigLoadOptions {
                 loader_overrides: self.loader_overrides.clone(),
                 cloud_config_bundle: self.cloud_config_bundle.clone(),
                 ..Default::default()
@@ -207,14 +207,14 @@ impl App {
                     &self.config.codex_home,
                     /*cwd*/ None,
                     Vec::new(),
-                    codex_config::ConfigLoadOptions::default(),
+                    omc_config::ConfigLoadOptions::default(),
                 )
                 .await?;
-                let settings = codex_worktree::WorktreeSettings::for_cli(
+                let settings = omc_worktree::WorktreeSettings::for_cli(
                     &self.config.codex_home,
                     host.config_toml.desktop.as_ref(),
                 )?;
-                let manager = codex_worktree::WorktreeManager::new(settings);
+                let manager = omc_worktree::WorktreeManager::new(settings);
                 anyhow::Ok(manager)
             }
             .await;
@@ -226,7 +226,7 @@ impl App {
                         let create_cwd = source_cwd.to_path_buf();
                         let result = tokio::task::spawn_blocking(move || {
                             manager
-                                .create(&codex_worktree::CreateWorktree {
+                                .create(&omc_worktree::CreateWorktree {
                                     source_cwd: create_cwd,
                                     base: None,
                                 })
@@ -316,7 +316,7 @@ impl App {
 
     fn retained_worktree_error(
         &mut self,
-        checkout: &codex_worktree::ManagedWorktree,
+        checkout: &omc_worktree::ManagedWorktree,
         reason: impl std::fmt::Display,
     ) {
         self.working_directory_error(format!(

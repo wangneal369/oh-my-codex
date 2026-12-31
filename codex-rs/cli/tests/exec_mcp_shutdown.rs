@@ -3,7 +3,7 @@
 
 use anyhow::Context;
 use app_test_support::MockResponsesConfig;
-use codex_features::Feature;
+use omc_features::Feature;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 use std::time::Duration;
@@ -51,7 +51,7 @@ else:
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn exec_cleans_up_stdio_mcp_grandchildren() -> anyhow::Result<()> {
-    let codex = codex_utils_cargo_bin::cargo_bin("omc")?;
+    let codex = omc_utils_cargo_bin::cargo_bin("omc")?;
     let completed = responses::sse_completed("resp_1");
     let failed = responses::sse_failed("resp_1", "invalid_prompt", "test failure");
     for (mode, response, exit_code, expected) in [

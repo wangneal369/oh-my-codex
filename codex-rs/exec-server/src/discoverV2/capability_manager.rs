@@ -9,9 +9,9 @@ use crate::discover_v2::capability_discoveries::load_capability_discoveries;
 use crate::discover_v2::capability_locations::CapabilityLocationRequest;
 use crate::discover_v2::capability_locations::CapabilityLocations;
 use crate::discover_v2::capability_locations::prewarm_locations;
-use codex_config::loader::system_config_toml_file;
-use codex_file_watcher::WatchRegistration;
-use codex_utils_path_uri::PathUri;
+use omc_config::loader::system_config_toml_file;
+use omc_file_watcher::WatchRegistration;
+use omc_utils_path_uri::PathUri;
 use std::io;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -68,7 +68,7 @@ impl CapabilityManager {
             .prewarmed_locations
             .get_or_try_init(|| async {
                 let request = CapabilityLocationRequest {
-                    codex_home: PathUri::from_abs_path(&codex_utils_home_dir::find_codex_home()?),
+                    codex_home: PathUri::from_abs_path(&omc_utils_home_dir::find_codex_home()?),
                     user_home: dirs::home_dir()
                         .and_then(|home| PathUri::from_host_native_path(home).ok()),
                     system_skills_root: system_config_toml_file()?
@@ -86,7 +86,7 @@ impl CapabilityManager {
     /// Block discovery only during commit and snapshot invalidation.
     pub(crate) async fn commit_plugins(
         self: &Arc<Self>,
-        plan: codex_plugin_materialization::reconcile::PreparedReconcile,
+        plan: omc_plugin_materialization::reconcile::PreparedReconcile,
     ) -> Result<crate::PluginReconcileResponse, &'static str> {
         if let Some(changes) = plan.changes_if_no_writes() {
             return self.finish_plugin_reconcile(changes).await;
@@ -114,7 +114,7 @@ impl CapabilityManager {
 
     async fn finish_plugin_reconcile(
         &self,
-        changes: &codex_plugin_materialization::reconcile::BundleChanges,
+        changes: &omc_plugin_materialization::reconcile::BundleChanges,
     ) -> Result<crate::PluginReconcileResponse, &'static str> {
         let changed = changes.receipts_changed
             || !changes.materialized_plugins.is_empty()

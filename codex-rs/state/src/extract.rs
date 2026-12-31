@@ -1,15 +1,15 @@
 use crate::model::ThreadMetadata;
-use codex_history::RolloutItem;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::SessionMetaLine;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::TurnContextItem;
-use codex_protocol::protocol::UserMessageEvent;
-use codex_protocol::protocol::strip_user_message_prefix;
-use codex_protocol::protocol::user_message_preview;
+use omc_history::RolloutItem;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::SessionMetaLine;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::TurnContextItem;
+use omc_protocol::protocol::UserMessageEvent;
+use omc_protocol::protocol::strip_user_message_prefix;
+use omc_protocol::protocol::user_message_preview;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -230,36 +230,36 @@ mod tests {
     use crate::model::ThreadMetadata;
     use chrono::DateTime;
     use chrono::Utc;
-    use codex_history::RolloutItem;
-    use codex_protocol::ThreadId;
-    use codex_protocol::config_types::ApprovalsReviewer;
-    use codex_protocol::config_types::CollaborationMode;
-    use codex_protocol::config_types::ModeKind;
-    use codex_protocol::config_types::ReasoningSummary;
-    use codex_protocol::config_types::Settings;
-    use codex_protocol::items::TurnItem;
-    use codex_protocol::items::UserMessageItem;
-    use codex_protocol::models::ContentItem;
-    use codex_protocol::models::PermissionProfile;
-    use codex_protocol::models::ResponseItem;
-    use codex_protocol::openai_models::ReasoningEffort;
-    use codex_protocol::protocol::AskForApproval;
-    use codex_protocol::protocol::EventMsg;
-    use codex_protocol::protocol::ItemCompletedEvent;
-    use codex_protocol::protocol::SessionMeta;
-    use codex_protocol::protocol::SessionMetaLine;
-    use codex_protocol::protocol::SessionSource;
-    use codex_protocol::protocol::SubAgentSource;
-    use codex_protocol::protocol::ThreadGoal;
-    use codex_protocol::protocol::ThreadGoalStatus;
-    use codex_protocol::protocol::ThreadGoalUpdatedEvent;
-    use codex_protocol::protocol::ThreadHistoryMode;
-    use codex_protocol::protocol::ThreadSettingsAppliedEvent;
-    use codex_protocol::protocol::ThreadSettingsSnapshot;
-    use codex_protocol::protocol::TurnContextItem;
-    use codex_protocol::protocol::USER_MESSAGE_BEGIN;
-    use codex_protocol::protocol::UserMessageEvent;
-    use codex_protocol::user_input::UserInput;
+    use omc_history::RolloutItem;
+    use omc_protocol::ThreadId;
+    use omc_protocol::config_types::ApprovalsReviewer;
+    use omc_protocol::config_types::CollaborationMode;
+    use omc_protocol::config_types::ModeKind;
+    use omc_protocol::config_types::ReasoningSummary;
+    use omc_protocol::config_types::Settings;
+    use omc_protocol::items::TurnItem;
+    use omc_protocol::items::UserMessageItem;
+    use omc_protocol::models::ContentItem;
+    use omc_protocol::models::PermissionProfile;
+    use omc_protocol::models::ResponseItem;
+    use omc_protocol::openai_models::ReasoningEffort;
+    use omc_protocol::protocol::AskForApproval;
+    use omc_protocol::protocol::EventMsg;
+    use omc_protocol::protocol::ItemCompletedEvent;
+    use omc_protocol::protocol::SessionMeta;
+    use omc_protocol::protocol::SessionMetaLine;
+    use omc_protocol::protocol::SessionSource;
+    use omc_protocol::protocol::SubAgentSource;
+    use omc_protocol::protocol::ThreadGoal;
+    use omc_protocol::protocol::ThreadGoalStatus;
+    use omc_protocol::protocol::ThreadGoalUpdatedEvent;
+    use omc_protocol::protocol::ThreadHistoryMode;
+    use omc_protocol::protocol::ThreadSettingsAppliedEvent;
+    use omc_protocol::protocol::ThreadSettingsSnapshot;
+    use omc_protocol::protocol::TurnContextItem;
+    use omc_protocol::protocol::USER_MESSAGE_BEGIN;
+    use omc_protocol::protocol::UserMessageEvent;
+    use omc_protocol::user_input::UserInput;
     use std::sync::Arc;
 
     use pretty_assertions::assert_eq;
@@ -322,13 +322,13 @@ mod tests {
                 content_token_count: None,
                 thread_id: metadata.id,
                 turn_id: "turn-1".to_string(),
-                item: TurnItem::FunctionCallOutput(codex_protocol::items::FunctionCallOutputItem {
+                item: TurnItem::FunctionCallOutput(omc_protocol::items::FunctionCallOutputItem {
                     kind: None,
                     is_steer: false,
                     id: "output-1".to_string(),
                     name: "create_thread".to_string(),
                     namespace: Some("codex_app".to_string()),
-                    output: codex_protocol::models::FunctionCallOutputBody::Text(text.to_string()),
+                    output: omc_protocol::models::FunctionCallOutputBody::Text(text.to_string()),
                 }),
                 started_at_ms: Some(0),
                 completed_at_ms: 0,
@@ -606,7 +606,7 @@ mod tests {
                 realtime_active: None,
                 cyber_access_program: None,
                 effort: None,
-                summary: Some(codex_protocol::config_types::ReasoningSummary::Auto),
+                summary: Some(omc_protocol::config_types::ReasoningSummary::Auto),
             }),
             "test-provider",
         );
@@ -649,7 +649,7 @@ mod tests {
                 realtime_active: None,
                 cyber_access_program: None,
                 effort: None,
-                summary: Some(codex_protocol::config_types::ReasoningSummary::Auto),
+                summary: Some(omc_protocol::config_types::ReasoningSummary::Auto),
             }),
             "test-provider",
         );
@@ -688,7 +688,7 @@ mod tests {
                 realtime_active: None,
                 cyber_access_program: None,
                 effort: Some(ReasoningEffort::High),
-                summary: Some(codex_protocol::config_types::ReasoningSummary::Auto),
+                summary: Some(omc_protocol::config_types::ReasoningSummary::Auto),
             }),
             "test-provider",
         );
@@ -724,7 +724,7 @@ mod tests {
                 realtime_active: None,
                 cyber_access_program: None,
                 effort: Some(ReasoningEffort::High),
-                summary: Some(codex_protocol::config_types::ReasoningSummary::Auto),
+                summary: Some(omc_protocol::config_types::ReasoningSummary::Auto),
             }),
             "test-provider",
         );

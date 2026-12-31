@@ -10,8 +10,8 @@ use super::owned_transcript::tests::buffer_text;
 use super::*;
 use crate::chatwidget::tests::make_chatwidget_manual_with_sender;
 use crate::test_support::boxed_future;
-use codex_models_manager::test_support::construct_model_info_offline_for_tests;
-use codex_models_manager::test_support::get_model_offline_for_tests;
+use omc_models_manager::test_support::construct_model_info_offline_for_tests;
+use omc_models_manager::test_support::get_model_offline_for_tests;
 
 pub(crate) use super::cloud_switch_wait::ClipboardHandoff;
 pub(crate) use super::cloud_switch_wait::wait_for_cloud_switch;
@@ -84,8 +84,8 @@ impl App {
         let source = self
             .current_displayed_thread_id()
             .expect("displayed thread");
-        let original = codex_app_server_client::AppServerPath::from_app_server(name);
-        let cwd = codex_utils_path_uri::PathUri::from_abs_path(&self.config.cwd);
+        let original = omc_app_server_client::AppServerPath::from_app_server(name);
+        let cwd = omc_utils_path_uri::PathUri::from_abs_path(&self.config.cwd);
         let path = crate::app_server_session::fs::resolve_preview_path(&original, &cwd)?;
         let target = crate::markdown_render::FileLink {
             path: name.into(),

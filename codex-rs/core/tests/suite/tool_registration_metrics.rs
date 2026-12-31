@@ -1,20 +1,20 @@
 //! Verifies registration telemetry on real sampling requests, including stream retries.
 
 use anyhow::Result;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_features::Feature;
-use codex_otel::MetricsClient;
-use codex_otel::MetricsConfig;
-use codex_otel::TOOL_REGISTRATIONS_METRIC;
-use codex_protocol::config_types::WebSearchMode;
-use codex_protocol::dynamic_tools::DynamicToolFunctionSpec;
-use codex_protocol::dynamic_tools::DynamicToolNamespaceSpec;
-use codex_protocol::dynamic_tools::DynamicToolNamespaceTool;
-use codex_protocol::dynamic_tools::DynamicToolSpec;
-use codex_protocol::openai_models::ToolMode;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::user_input::UserInput;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_features::Feature;
+use omc_otel::MetricsClient;
+use omc_otel::MetricsConfig;
+use omc_otel::TOOL_REGISTRATIONS_METRIC;
+use omc_protocol::config_types::WebSearchMode;
+use omc_protocol::dynamic_tools::DynamicToolFunctionSpec;
+use omc_protocol::dynamic_tools::DynamicToolNamespaceSpec;
+use omc_protocol::dynamic_tools::DynamicToolNamespaceTool;
+use omc_protocol::dynamic_tools::DynamicToolSpec;
+use omc_protocol::openai_models::ToolMode;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::user_input::UserInput;
 use core_test_support::responses;
 use core_test_support::responses::namespace_child_tool;
 use core_test_support::skip_if_no_network;

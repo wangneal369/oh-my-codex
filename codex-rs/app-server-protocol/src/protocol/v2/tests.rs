@@ -1,59 +1,59 @@
 use super::*;
 use crate::ServerNotification;
-use codex_protocol::approvals::ElicitationRequest as CoreElicitationRequest;
-use codex_protocol::approvals::GuardianAssessmentAction as CoreGuardianAssessmentAction;
-use codex_protocol::config_types::MultiAgentMode;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::items::AgentMessageItem;
-use codex_protocol::items::CollabAgentTool as CoreCollabAgentTool;
-use codex_protocol::items::CollabAgentToolCallItem;
-use codex_protocol::items::CollabAgentToolCallStatus as CoreCollabAgentToolCallStatus;
-use codex_protocol::items::CommandExecutionItem;
-use codex_protocol::items::CommandExecutionStatus as CoreCommandExecutionStatus;
-use codex_protocol::items::DynamicToolCallItem;
-use codex_protocol::items::DynamicToolCallStatus as CoreDynamicToolCallStatus;
-use codex_protocol::items::FileChangeItem;
-use codex_protocol::items::ImageViewItem;
-use codex_protocol::items::McpToolCallItem;
-use codex_protocol::items::McpToolCallStatus as CoreMcpToolCallStatus;
-use codex_protocol::items::ReasoningItem;
-use codex_protocol::items::SubAgentActivityItem;
-use codex_protocol::items::TurnItem;
-use codex_protocol::items::UserMessageItem;
-use codex_protocol::items::WebSearchItem as CoreWebSearchItem;
-use codex_protocol::mcp::CallToolResult;
-use codex_protocol::mcp::McpServerInfo;
-use codex_protocol::memory_citation::MemoryCitation as CoreMemoryCitation;
-use codex_protocol::memory_citation::MemoryCitationEntry as CoreMemoryCitationEntry;
-use codex_protocol::models::AdditionalPermissionProfile as CoreAdditionalPermissionProfile;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
-use codex_protocol::models::FileSystemPermissions as CoreFileSystemPermissions;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference as CoreImageReference;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::models::NetworkPermissions as CoreNetworkPermissions;
-use codex_protocol::models::WebSearchAction as CoreWebSearchAction;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::permissions::FileSystemAccessMode as CoreFileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath as CoreFileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry as CoreFileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSpecialPath as CoreFileSystemSpecialPath;
-use codex_protocol::protocol::AgentStatus as CoreAgentStatus;
-use codex_protocol::protocol::AskForApproval as CoreAskForApproval;
-use codex_protocol::protocol::CodexErrorInfo as CoreCodexErrorInfo;
-use codex_protocol::protocol::ConversationTextRole;
-use codex_protocol::protocol::ExecCommandSource as CoreExecCommandSource;
-use codex_protocol::protocol::GranularApprovalConfig as CoreGranularApprovalConfig;
-use codex_protocol::protocol::NetworkAccess as CoreNetworkAccess;
-use codex_protocol::protocol::SubAgentActivityKind as CoreSubAgentActivityKind;
-use codex_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
-use codex_protocol::user_input::UserInput as CoreUserInput;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_absolute_path::test_support::PathBufExt;
-use codex_utils_absolute_path::test_support::test_path_buf;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_protocol::approvals::ElicitationRequest as CoreElicitationRequest;
+use omc_protocol::approvals::GuardianAssessmentAction as CoreGuardianAssessmentAction;
+use omc_protocol::config_types::MultiAgentMode;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::items::AgentMessageItem;
+use omc_protocol::items::CollabAgentTool as CoreCollabAgentTool;
+use omc_protocol::items::CollabAgentToolCallItem;
+use omc_protocol::items::CollabAgentToolCallStatus as CoreCollabAgentToolCallStatus;
+use omc_protocol::items::CommandExecutionItem;
+use omc_protocol::items::CommandExecutionStatus as CoreCommandExecutionStatus;
+use omc_protocol::items::DynamicToolCallItem;
+use omc_protocol::items::DynamicToolCallStatus as CoreDynamicToolCallStatus;
+use omc_protocol::items::FileChangeItem;
+use omc_protocol::items::ImageViewItem;
+use omc_protocol::items::McpToolCallItem;
+use omc_protocol::items::McpToolCallStatus as CoreMcpToolCallStatus;
+use omc_protocol::items::ReasoningItem;
+use omc_protocol::items::SubAgentActivityItem;
+use omc_protocol::items::TurnItem;
+use omc_protocol::items::UserMessageItem;
+use omc_protocol::items::WebSearchItem as CoreWebSearchItem;
+use omc_protocol::mcp::CallToolResult;
+use omc_protocol::mcp::McpServerInfo;
+use omc_protocol::memory_citation::MemoryCitation as CoreMemoryCitation;
+use omc_protocol::memory_citation::MemoryCitationEntry as CoreMemoryCitationEntry;
+use omc_protocol::models::AdditionalPermissionProfile as CoreAdditionalPermissionProfile;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
+use omc_protocol::models::FileSystemPermissions as CoreFileSystemPermissions;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference as CoreImageReference;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::models::NetworkPermissions as CoreNetworkPermissions;
+use omc_protocol::models::WebSearchAction as CoreWebSearchAction;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::permissions::FileSystemAccessMode as CoreFileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath as CoreFileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry as CoreFileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSpecialPath as CoreFileSystemSpecialPath;
+use omc_protocol::protocol::AgentStatus as CoreAgentStatus;
+use omc_protocol::protocol::AskForApproval as CoreAskForApproval;
+use omc_protocol::protocol::CodexErrorInfo as CoreCodexErrorInfo;
+use omc_protocol::protocol::ConversationTextRole;
+use omc_protocol::protocol::ExecCommandSource as CoreExecCommandSource;
+use omc_protocol::protocol::GranularApprovalConfig as CoreGranularApprovalConfig;
+use omc_protocol::protocol::NetworkAccess as CoreNetworkAccess;
+use omc_protocol::protocol::SubAgentActivityKind as CoreSubAgentActivityKind;
+use omc_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
+use omc_protocol::user_input::UserInput as CoreUserInput;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::test_support::PathBufExt;
+use omc_utils_absolute_path::test_support::test_path_buf;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use serde_json::Value as JsonValue;
 use serde_json::json;
@@ -205,7 +205,7 @@ fn thread_sources_round_trip_as_scalar_labels() {
             source
         );
 
-        let core_source: codex_protocol::protocol::ThreadSource = source.clone().into();
+        let core_source: omc_protocol::protocol::ThreadSource = source.clone().into();
         assert_eq!(ThreadSource::from(core_source), source);
     }
 }
@@ -2064,7 +2064,7 @@ fn sandbox_policy_round_trips_external_sandbox_network_access() {
     let core_policy = v2_policy.try_to_core().unwrap();
     assert_eq!(
         core_policy,
-        codex_protocol::protocol::SandboxPolicy::ExternalSandbox {
+        omc_protocol::protocol::SandboxPolicy::ExternalSandbox {
             network_access: CoreNetworkAccess::Enabled,
         }
     );
@@ -2082,7 +2082,7 @@ fn sandbox_policy_round_trips_read_only_network_access() {
     let core_policy = v2_policy.try_to_core().unwrap();
     assert_eq!(
         core_policy,
-        codex_protocol::protocol::SandboxPolicy::ReadOnly {
+        omc_protocol::protocol::SandboxPolicy::ReadOnly {
             network_access: true,
         }
     );
@@ -2952,7 +2952,7 @@ fn sandbox_policy_round_trips_workspace_write_access() {
     let core_policy = v2_policy.try_to_core().unwrap();
     assert_eq!(
         core_policy,
-        codex_protocol::protocol::SandboxPolicy::WorkspaceWrite {
+        omc_protocol::protocol::SandboxPolicy::WorkspaceWrite {
             writable_roots: vec![root.clone(), root],
             network_access: true,
             exclude_tmpdir_env_var: false,
@@ -2960,7 +2960,7 @@ fn sandbox_policy_round_trips_workspace_write_access() {
         }
     );
 
-    let profile = codex_protocol::models::PermissionProfile::from_legacy_sandbox_policy_template(
+    let profile = omc_protocol::models::PermissionProfile::from_legacy_sandbox_policy_template(
         &core_policy,
     );
     assert!(
@@ -2969,10 +2969,10 @@ fn sandbox_policy_round_trips_workspace_write_access() {
             .entries
             .iter()
             .any(|entry| {
-                entry.access == codex_protocol::permissions::FileSystemAccessMode::Read
+                entry.access == omc_protocol::permissions::FileSystemAccessMode::Read
                     && matches!(
                         entry.path,
-                        codex_protocol::permissions::FileSystemPath::Path { .. }
+                        omc_protocol::permissions::FileSystemPath::Path { .. }
                     )
             })
     );
@@ -3005,7 +3005,7 @@ fn sandbox_policy_template_preserves_foreign_writable_roots() {
         .file_system_sandbox_policy();
     assert!(file_system.entries.iter().any(|entry| {
         entry.access.can_write()
-            && matches!(&entry.path, codex_protocol::permissions::FileSystemPath::Path { path } if path == &root)
+            && matches!(&entry.path, omc_protocol::permissions::FileSystemPath::Path { path } if path == &root)
     }));
 }
 
@@ -3018,7 +3018,7 @@ fn sandbox_policy_rejects_home_relative_writable_roots_for_enforcement() {
     .expect("workspace-write policy");
     let home = std::env::current_dir().expect("current directory");
     let result =
-        codex_utils_absolute_path::AbsolutePathBufGuard::with_home_directory(&home, || {
+        omc_utils_absolute_path::AbsolutePathBufGuard::with_home_directory(&home, || {
             policy.try_to_core()
         });
     assert_eq!(
@@ -3315,7 +3315,7 @@ fn answer_moderation_preserves_the_display_instruction() {
         if let Some(object) = with_extra_fields["display"].as_object_mut() {
             object.insert("additionalV1Field".into(), json!(true));
         }
-        let core = serde_json::from_value::<codex_protocol::items::AgentMessageModeration>(
+        let core = serde_json::from_value::<omc_protocol::items::AgentMessageModeration>(
             with_extra_fields,
         )
         .unwrap();
@@ -3338,7 +3338,7 @@ fn prompt_wellbeing_results_round_trip_with_or_without_display() {
             "display": display,
             "promptWellbeingResults": [{"inputItemId":"msg_input_1","labels":[],"scores":{"U-S4":0.1}}]
         });
-        let core: codex_protocol::items::AgentMessageModeration =
+        let core: omc_protocol::items::AgentMessageModeration =
             serde_json::from_value(stored.clone()).unwrap();
         let decision: AgentMessageModeration =
             serde_json::from_value(serde_json::to_value(core).unwrap()).unwrap();
@@ -3501,7 +3501,7 @@ fn core_turn_item_into_thread_item_converts_supported_variants() {
     );
 
     let agent_item_with_phase = TurnItem::AgentMessage(AgentMessageItem {
-        moderation: Some(codex_protocol::items::AgentMessageModeration {
+        moderation: Some(omc_protocol::items::AgentMessageModeration {
             prompt_wellbeing_results: None,
             moderated: true,
             display: None,
@@ -3639,7 +3639,7 @@ fn core_turn_item_into_thread_item_converts_supported_variants() {
             "push".to_string(),
         ],
         cwd: PathUri::from_abs_path(&test_path_buf("/tmp").abs()),
-        parsed_cmd: vec![codex_protocol::parse_command::ParsedCommand::Unknown {
+        parsed_cmd: vec![omc_protocol::parse_command::ParsedCommand::Unknown {
             cmd: "git -c 'http.extraHeader=Authorization: Bearer example_synthetic_bearer_token_123456' -c http.extraHeader=X-Trace:example push"
                 .to_string(),
         }],
@@ -3688,13 +3688,13 @@ fn core_turn_item_into_thread_item_converts_supported_variants() {
         arguments: json!({"id": "123"}),
         status: CoreDynamicToolCallStatus::Completed,
         content_items: Some(vec![
-            codex_protocol::dynamic_tools::DynamicToolCallOutputContentItem::InputText {
+            omc_protocol::dynamic_tools::DynamicToolCallOutputContentItem::InputText {
                 text: "ok".to_string(),
             },
-            codex_protocol::dynamic_tools::DynamicToolCallOutputContentItem::InputImage {
+            omc_protocol::dynamic_tools::DynamicToolCallOutputContentItem::InputImage {
                 image_url: Arc::from("data:image/png;base64,AAA"),
             },
-            codex_protocol::dynamic_tools::DynamicToolCallOutputContentItem::InputAudio {
+            omc_protocol::dynamic_tools::DynamicToolCallOutputContentItem::InputAudio {
                 audio_url: "data:audio/wav;base64,YXVkaW8=".to_string(),
             },
         ]),
@@ -3727,8 +3727,8 @@ fn core_turn_item_into_thread_item_converts_supported_variants() {
         }
     );
 
-    let sender_thread_id = codex_protocol::ThreadId::default();
-    let receiver_thread_id = codex_protocol::ThreadId::default();
+    let sender_thread_id = omc_protocol::ThreadId::default();
+    let receiver_thread_id = omc_protocol::ThreadId::default();
     let collab_item = TurnItem::CollabAgentToolCall(CollabAgentToolCallItem {
         id: "collab-1".to_string(),
         tool: CoreCollabAgentTool::SendInput,
@@ -3773,7 +3773,7 @@ fn core_turn_item_into_thread_item_converts_supported_variants() {
         id: "activity-1".to_string(),
         kind: CoreSubAgentActivityKind::Started,
         agent_thread_id: receiver_thread_id,
-        agent_path: codex_protocol::AgentPath::root()
+        agent_path: omc_protocol::AgentPath::root()
             .join("worker")
             .expect("worker path"),
     });
@@ -3844,7 +3844,7 @@ fn core_turn_item_into_thread_item_converts_supported_variants() {
     );
     assert_eq!(
         ThreadItemPayload::from(TurnItem::Extension(
-            codex_extension_items::ExtensionItem::WebSearch(expected_search_item.clone()),
+            omc_extension_items::ExtensionItem::WebSearch(expected_search_item.clone()),
         )),
         ThreadItemPayload::WebSearch(expected_search_item)
     );
@@ -3869,13 +3869,13 @@ fn core_turn_item_into_thread_item_converts_supported_variants() {
         id: "patch-1".to_string(),
         changes: [(
             "README.md".into(),
-            codex_protocol::protocol::FileChange::Add {
+            omc_protocol::protocol::FileChange::Add {
                 content: "hello\n".to_string(),
             },
         )]
         .into_iter()
         .collect(),
-        status: Some(codex_protocol::protocol::PatchApplyStatus::Completed),
+        status: Some(omc_protocol::protocol::PatchApplyStatus::Completed),
         auto_approved: None,
         stdout: Some("Done!".to_string()),
         stderr: Some(String::new()),
@@ -5575,7 +5575,7 @@ fn turn_start_params_preserve_explicit_null_service_tier() {
 
 #[test]
 fn model_access_programs_preserve_availability_across_wire_formats() {
-    use codex_protocol::openai_models::ModelAccessPrograms as CoreModelAccessPrograms;
+    use omc_protocol::openai_models::ModelAccessPrograms as CoreModelAccessPrograms;
 
     for (core_availability, app_server_availability, normalized_availability) in [
         (json!("available"), json!("available"), json!("available")),
@@ -5656,7 +5656,7 @@ fn turn_start_cyber_access_program_uses_separate_wire_formats() {
             "cyberAccessProgram": app_server_value,
         }))
         .expect("params should deserialize");
-        let core_program: codex_protocol::turn_input::CyberAccessProgram = params
+        let core_program: omc_protocol::turn_input::CyberAccessProgram = params
             .cyber_access_program
             .expect("explicit program")
             .into();
@@ -5683,7 +5683,7 @@ fn turn_start_params_round_trip_multi_agent_mode() {
 
     assert_eq!(
         params.multi_agent_mode,
-        Some(codex_protocol::config_types::MultiAgentMode::Proactive)
+        Some(omc_protocol::config_types::MultiAgentMode::Proactive)
     );
     assert_eq!(
         crate::experimental_api::ExperimentalApi::experimental_reason(&params),
@@ -5704,7 +5704,7 @@ fn thread_start_params_round_trip_multi_agent_mode() {
 
     assert_eq!(
         params.multi_agent_mode,
-        Some(codex_protocol::config_types::MultiAgentMode::Proactive)
+        Some(omc_protocol::config_types::MultiAgentMode::Proactive)
     );
     assert_eq!(
         crate::experimental_api::ExperimentalApi::experimental_reason(&params),
@@ -5807,9 +5807,9 @@ fn thread_settings_update_params_preserve_field_level_experimental_gates() {
 
     let collaboration_mode = ThreadSettingsUpdateParams {
         thread_id: "thread_123".to_string(),
-        collaboration_mode: Some(codex_protocol::config_types::CollaborationMode {
-            mode: codex_protocol::config_types::ModeKind::Plan,
-            settings: codex_protocol::config_types::Settings {
+        collaboration_mode: Some(omc_protocol::config_types::CollaborationMode {
+            mode: omc_protocol::config_types::ModeKind::Plan,
+            settings: omc_protocol::config_types::Settings {
                 model: "mock-model".to_string(),
                 reasoning_effort: None,
                 developer_instructions: None,

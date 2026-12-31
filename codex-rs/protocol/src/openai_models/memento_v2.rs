@@ -1,7 +1,7 @@
 //! Sparse Memento V2 tool definitions. Runtime data remains with consumers.
 
 use super::ToolMessage;
-use codex_utils_cached_str::CodexCachedStr;
+use omc_utils_cached_str::CodexCachedStr;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;

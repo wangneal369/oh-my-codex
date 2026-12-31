@@ -76,79 +76,79 @@ use crate::text_formatting::proper_join;
 use crate::token_usage::TokenUsage;
 use crate::token_usage::TokenUsageInfo;
 use crate::version::CODEX_CLI_VERSION;
-use codex_app_server_protocol::AddCreditsNudgeCreditType;
-use codex_app_server_protocol::AddCreditsNudgeEmailStatus;
-use codex_app_server_protocol::AppSummary;
-use codex_app_server_protocol::CodexErrorInfo as AppServerCodexErrorInfo;
-use codex_app_server_protocol::CollabAgentTool;
-use codex_app_server_protocol::CollabAgentToolCallStatus;
-use codex_app_server_protocol::CommandExecutionRequestApprovalParams;
-use codex_app_server_protocol::CommandExecutionSource as ExecCommandSource;
-use codex_app_server_protocol::CreditsSnapshot;
-use codex_app_server_protocol::ErrorNotification;
-use codex_app_server_protocol::FileChangeRequestApprovalParams;
-use codex_app_server_protocol::FileUpdateChange;
-use codex_app_server_protocol::GuardianApprovalReviewAction;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::ItemStartedNotification;
-use codex_app_server_protocol::McpServerElicitationRequest;
-use codex_app_server_protocol::McpServerElicitationRequestParams;
-use codex_app_server_protocol::McpServerStatusDetail;
-use codex_app_server_protocol::ModelVerification as AppServerModelVerification;
-use codex_app_server_protocol::RateLimitReachedType;
-use codex_app_server_protocol::RateLimitSnapshot;
-use codex_app_server_protocol::RequestId as AppServerRequestId;
-use codex_app_server_protocol::ReviewTarget;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::SkillMetadata;
-use codex_app_server_protocol::ThreadGoal as AppThreadGoal;
-use codex_app_server_protocol::ThreadGoalStatus as AppThreadGoalStatus;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadSettingsUpdatedNotification;
-use codex_app_server_protocol::ThreadTokenUsage;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnPlanStepStatus;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::UserInput;
-use codex_app_server_protocol::WindowsSandboxSetupMode;
-use codex_config::Constrained;
-use codex_config::ConstraintResult;
-use codex_config::types::ApprovalsReviewer;
-use codex_config::types::Notifications;
-use codex_app_server_protocol::AppInfo;
-use codex_features::Feature;
-use codex_git_utils::current_branch_name;
-use codex_git_utils::get_git_repo_root;
-use codex_git_utils::local_git_branches;
-use codex_git_utils::recent_commits;
-use codex_otel::RuntimeMetricsSummary;
-use codex_otel::SessionTelemetry;
-use codex_plugin::PluginCapabilitySummary;
-use codex_protocol::ThreadId;
-use codex_protocol::account::PlanType;
-use codex_protocol::approvals::GuardianAssessmentAction;
-use codex_protocol::approvals::GuardianAssessmentDecisionSource;
-use codex_protocol::approvals::GuardianAssessmentEvent;
-use codex_protocol::approvals::GuardianAssessmentStatus;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::CollaborationModeMask;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::config_types::Settings;
+use omc_app_server_protocol::AddCreditsNudgeCreditType;
+use omc_app_server_protocol::AddCreditsNudgeEmailStatus;
+use omc_app_server_protocol::AppSummary;
+use omc_app_server_protocol::CodexErrorInfo as AppServerCodexErrorInfo;
+use omc_app_server_protocol::CollabAgentTool;
+use omc_app_server_protocol::CollabAgentToolCallStatus;
+use omc_app_server_protocol::CommandExecutionRequestApprovalParams;
+use omc_app_server_protocol::CommandExecutionSource as ExecCommandSource;
+use omc_app_server_protocol::CreditsSnapshot;
+use omc_app_server_protocol::ErrorNotification;
+use omc_app_server_protocol::FileChangeRequestApprovalParams;
+use omc_app_server_protocol::FileUpdateChange;
+use omc_app_server_protocol::GuardianApprovalReviewAction;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::ItemStartedNotification;
+use omc_app_server_protocol::McpServerElicitationRequest;
+use omc_app_server_protocol::McpServerElicitationRequestParams;
+use omc_app_server_protocol::McpServerStatusDetail;
+use omc_app_server_protocol::ModelVerification as AppServerModelVerification;
+use omc_app_server_protocol::RateLimitReachedType;
+use omc_app_server_protocol::RateLimitSnapshot;
+use omc_app_server_protocol::RequestId as AppServerRequestId;
+use omc_app_server_protocol::ReviewTarget;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::SkillMetadata;
+use omc_app_server_protocol::ThreadGoal as AppThreadGoal;
+use omc_app_server_protocol::ThreadGoalStatus as AppThreadGoalStatus;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadSettingsUpdatedNotification;
+use omc_app_server_protocol::ThreadTokenUsage;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnPlanStepStatus;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::UserInput;
+use omc_app_server_protocol::WindowsSandboxSetupMode;
+use omc_config::Constrained;
+use omc_config::ConstraintResult;
+use omc_config::types::ApprovalsReviewer;
+use omc_config::types::Notifications;
+use omc_app_server_protocol::AppInfo;
+use omc_features::Feature;
+use omc_git_utils::current_branch_name;
+use omc_git_utils::get_git_repo_root;
+use omc_git_utils::local_git_branches;
+use omc_git_utils::recent_commits;
+use omc_otel::RuntimeMetricsSummary;
+use omc_otel::SessionTelemetry;
+use omc_plugin::PluginCapabilitySummary;
+use omc_protocol::ThreadId;
+use omc_protocol::account::PlanType;
+use omc_protocol::approvals::GuardianAssessmentAction;
+use omc_protocol::approvals::GuardianAssessmentDecisionSource;
+use omc_protocol::approvals::GuardianAssessmentEvent;
+use omc_protocol::approvals::GuardianAssessmentStatus;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::CollaborationModeMask;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::config_types::Settings;
 #[cfg(target_os = "windows")]
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::items::AgentMessageItem;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::plan_tool::PlanItemArg as UpdatePlanItemArg;
-use codex_protocol::plan_tool::StepStatus as UpdatePlanItemStatus;
-use codex_protocol::user_input::ByteRange;
-use codex_protocol::user_input::TextElement;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::items::AgentMessageItem;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::plan_tool::PlanItemArg as UpdatePlanItemArg;
+use omc_protocol::plan_tool::StepStatus as UpdatePlanItemStatus;
+use omc_protocol::user_input::ByteRange;
+use omc_protocol::user_input::TextElement;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
 use crossterm::event::KeyEventKind;
@@ -468,17 +468,17 @@ use crate::streaming::controller::StreamController;
 use crate::workspace_command::WorkspaceCommandRunner;
 
 use chrono::Local;
-use codex_app_server_protocol::AskForApproval;
-use codex_file_search::FileMatch;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::openai_models::ModelPreset;
-use codex_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
-use codex_protocol::plan_tool::StepStatus;
-use codex_protocol::plan_tool::UpdatePlanArgs;
-use codex_utils_approval_presets::ApprovalPreset;
-use codex_utils_approval_presets::builtin_approval_presets;
+use omc_app_server_protocol::AskForApproval;
+use omc_file_search::FileMatch;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::openai_models::ModelPreset;
+use omc_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
+use omc_protocol::plan_tool::StepStatus;
+use omc_protocol::plan_tool::UpdatePlanArgs;
+use omc_utils_approval_presets::ApprovalPreset;
+use omc_utils_approval_presets::builtin_approval_presets;
 use strum::IntoEnumIterator;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -567,7 +567,7 @@ pub(crate) struct ChatWidget {
     pub(crate) needs_config_rebuild: bool,
     config: Config,
     pub(crate) local_settings: crate::local_settings::LocalSettings,
-    pub(crate) config_panel_tui: codex_config::types::Tui,
+    pub(crate) config_panel_tui: omc_config::types::Tui,
     pub(crate) config_panel_reasoning_summary: Option<(BackendId, Option<ReasoningSummary>)>,
     raw_output_mode: bool,
     /// Runtime value resolved by core. `config.service_tier` remains the explicit user choice.
@@ -745,7 +745,7 @@ pub(crate) struct ChatWidget {
     pub(crate) read_only_history: bool,
     thread_settings_confirmed: bool,
     pub(crate) confirmed_permissions: Option<Arc<crate::session_state::ConfirmedPermissions>>,
-    provider_error: Option<codex_app_server_protocol::ModelProviderError>,
+    provider_error: Option<omc_app_server_protocol::ModelProviderError>,
     /// Covers both queued and executing forks so repeated shortcuts cannot queue another one.
     pub(crate) fork_in_progress: bool,
     misalignment_policy_violation: Option<misalignment_policy::MisalignmentViolation>,
@@ -1145,7 +1145,7 @@ impl ChatWidget {
         let diagnostics = crate::bottom_pane::FeedbackDiagnostics::default();
         #[cfg(target_os = "windows")]
         let include_windows_sandbox_log =
-            codex_windows_sandbox::current_log_file_path_for_codex_home(
+            omc_windows_sandbox::current_log_file_path_for_codex_home(
                 &self.local_settings.codex_home,
             )
             .is_file();

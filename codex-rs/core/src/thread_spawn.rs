@@ -20,13 +20,13 @@ use crate::config::Config;
 use crate::session::multi_agents::session_usage_hints;
 use crate::session::session::Session;
 use crate::session::step_context::StepContext;
-use codex_prompts::ResolvedMultiAgentMessages;
-use codex_protocol::AgentPath;
-use codex_protocol::error::CodexErr;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_tool_call_id::ToolCallId;
+use omc_prompts::ResolvedMultiAgentMessages;
+use omc_protocol::AgentPath;
+use omc_protocol::error::CodexErr;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_tool_call_id::ToolCallId;
 
 /// Child creation options; omitted overrides retain native MAv2 inheritance and role rules.
 pub struct ThreadCreateRequest {

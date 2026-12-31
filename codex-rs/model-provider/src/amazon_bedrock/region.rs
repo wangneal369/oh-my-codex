@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use codex_login::AuthManager;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::error::Result;
+use omc_login::AuthManager;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::error::Result;
 
 use super::AmazonBedrockModelProvider;
 use super::auth::resolve_region;

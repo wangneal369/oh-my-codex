@@ -5,30 +5,30 @@ use anyhow::Result;
 use app_test_support::ChatGptAuthFixture;
 use app_test_support::write_chatgpt_auth;
 use app_test_support::write_models_cache;
-use codex_app_server::in_process;
-use codex_app_server::in_process::InProcessServerEvent;
-use codex_app_server::in_process::InProcessStartArgs;
-use codex_app_server_protocol::ClientInfo;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::InitializeCapabilities;
-use codex_app_server_protocol::InitializeParams;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::TurnEnvironmentParams;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::UserInput;
-use codex_arg0::Arg0DispatchPaths;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::LoaderOverrides;
-use codex_config::NoopThreadConfigLoader;
-use codex_core::config::ConfigBuilder;
-use codex_exec_server::EnvironmentManager;
+use omc_app_server::in_process;
+use omc_app_server::in_process::InProcessServerEvent;
+use omc_app_server::in_process::InProcessStartArgs;
+use omc_app_server_protocol::ClientInfo;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::InitializeCapabilities;
+use omc_app_server_protocol::InitializeParams;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::TurnEnvironmentParams;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::UserInput;
+use omc_arg0::Arg0DispatchPaths;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::LoaderOverrides;
+use omc_config::NoopThreadConfigLoader;
+use omc_core::config::ConfigBuilder;
+use omc_exec_server::EnvironmentManager;
 use codex_feedback::CodexFeedback;
-use codex_login::AuthCredentialsStoreMode;
-use codex_protocol::protocol::SessionSource;
+use omc_login::AuthCredentialsStoreMode;
+use omc_protocol::protocol::SessionSource;
 use core_test_support::responses;
 use core_test_support::test_codex::test_env;
 use pretty_assertions::assert_eq;
@@ -123,7 +123,7 @@ metrics_exporter = {{ otlp-http = {{ endpoint = "{}/metrics", protocol = "json" 
             .build()
             .await?,
     );
-    let provider = codex_core::otel_init::build_provider(
+    let provider = omc_core::otel_init::build_provider(
         &config,
         "test",
         Some("codex-app-server"),

@@ -10,7 +10,7 @@ use crate::app_server_session::launch_value;
 use crate::local_settings::LocalSettings;
 use crate::model_catalog::ModelListWarning;
 use crate::model_catalog::ProviderChange;
-use codex_config::config_toml::is_reserved_model_provider_id;
+use omc_config::config_toml::is_reserved_model_provider_id;
 
 pub(crate) fn has_launch_setting(
     config: &Config,
@@ -25,7 +25,7 @@ pub(crate) fn has_launch_setting(
 
 pub(super) fn overlay_reasoning_summary(
     config: &mut Config,
-    defaults: &codex_app_server_protocol::Config,
+    defaults: &omc_app_server_protocol::Config,
     cli_kv_overrides: &[(String, TomlValue)],
 ) {
     if !has_launch_setting(config, cli_kv_overrides, "model_reasoning_summary") {
@@ -36,14 +36,14 @@ pub(super) fn overlay_reasoning_summary(
 
 pub(super) fn overlay_model_providers(
     config: &mut Config,
-    defaults: &codex_app_server_protocol::Config,
+    defaults: &omc_app_server_protocol::Config,
 ) {
     // Compare picker saves against the server's connection, even for a built-in
     // provider with no model_providers entry. Leave the client's live route alone.
     let id = defaults
         .model_provider
         .as_deref()
-        .unwrap_or(codex_model_provider_info::OPENAI_PROVIDER_ID);
+        .unwrap_or(omc_model_provider_info::OPENAI_PROVIDER_ID);
     if is_reserved_model_provider_id(id)
         && config.model_providers.contains_key(id)
         && let Some(provider) = super::server_provider(defaults, id, &config.cwd)
@@ -55,7 +55,7 @@ pub(super) fn overlay_model_providers(
         .get("model_providers")
         .and_then(serde_json::Value::as_object);
     // An explicit OpenAI launch can override another server default.
-    let openai = codex_model_provider_info::OPENAI_PROVIDER_ID;
+    let openai = omc_model_provider_info::OPENAI_PROVIDER_ID;
     if id != openai
         && let Some(provider) = config.model_providers.get_mut(openai)
     {
@@ -77,7 +77,7 @@ pub(super) fn overlay_model_providers(
 
 pub(super) fn overlay_startup_defaults(
     config: &mut Config,
-    defaults: &codex_app_server_protocol::Config,
+    defaults: &omc_app_server_protocol::Config,
     cli_kv_overrides: &[(String, TomlValue)],
     harness_overrides: &ConfigOverrides,
 ) {
@@ -117,7 +117,7 @@ fn fallback_defaults<'a>(
     server: &AppServerSession,
     choices: &StartupLaunchChoices,
     response: &'a crate::config_update::EffectiveConfig,
-) -> Option<&'a codex_app_server_protocol::Config> {
+) -> Option<&'a omc_app_server_protocol::Config> {
     if choices.model.is_some()
         || server
             .managed_new_thread_defaults()
@@ -234,7 +234,7 @@ impl App {
         config.model_provider_id = server
             .explicit_model_provider(config)
             .or_else(|| defaults?.model_provider.clone())
-            .unwrap_or_else(|| codex_model_provider_info::OPENAI_PROVIDER_ID.to_owned());
+            .unwrap_or_else(|| omc_model_provider_info::OPENAI_PROVIDER_ID.to_owned());
         if let Some(defaults) = defaults {
             overlay_model_providers(config, defaults);
         }

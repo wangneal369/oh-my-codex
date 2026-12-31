@@ -1,26 +1,26 @@
 use anyhow::Result;
-use codex_config::ConfigLayerStack;
-use codex_core::ForkSnapshot;
-use codex_core::TurnInputRequest;
-use codex_core::config::Constrained;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_features::Feature;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ApprovalMessages;
-use codex_protocol::openai_models::ModelMessages;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::PermissionMessages;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::ConfigLayerStack;
+use omc_core::ForkSnapshot;
+use omc_core::TurnInputRequest;
+use omc_core::config::Constrained;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_features::Feature;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ApprovalMessages;
+use omc_protocol::openai_models::ModelMessages;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::PermissionMessages;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use core_test_support::responses::ResponsesRequest;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_response_created;
@@ -86,7 +86,7 @@ fn model_with_approval_messages(
     slug: &str,
     on_request: &str,
     on_request_auto_review: &str,
-) -> codex_protocol::openai_models::ModelInfo {
+) -> omc_protocol::openai_models::ModelInfo {
     let mut model = model_info_from_slug(slug);
     model.model_messages = Some(ModelMessages {
         approvals: Some(ApprovalMessages {
@@ -102,7 +102,7 @@ fn model_with_approval_messages(
 fn model_with_permission_messages(
     slug: &str,
     permissions: PermissionMessages,
-) -> codex_protocol::openai_models::ModelInfo {
+) -> omc_protocol::openai_models::ModelInfo {
     let mut model = model_info_from_slug(slug);
     model.model_messages = Some(ModelMessages {
         permissions: Some(permissions),
@@ -901,7 +901,7 @@ async fn resume_and_fork_append_permissions_messages() -> Result<()> {
         .thread_manager
         .fork_legacy_thread(
             ForkSnapshot::Interrupted,
-            codex_core::StartThreadOptions::new(fork_config.clone()),
+            omc_core::StartThreadOptions::new(fork_config.clone()),
             rollout_path,
         )
         .await?;

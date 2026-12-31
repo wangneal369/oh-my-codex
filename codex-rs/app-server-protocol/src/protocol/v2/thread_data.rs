@@ -6,15 +6,15 @@ use super::ThreadStatus;
 use super::TurnStatus;
 use crate::JsonSchema;
 use crate::TS;
-use codex_experimental_api_macros::ExperimentalApi;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::MisalignmentErrorDetails as CoreMisalignmentErrorDetails;
-use codex_protocol::protocol::MisalignmentSteer as CoreMisalignmentSteer;
-use codex_protocol::protocol::SessionSource as CoreSessionSource;
-use codex_protocol::protocol::SubAgentSource as CoreSubAgentSource;
-use codex_protocol::protocol::ThreadHistoryMode as CoreThreadHistoryMode;
-use codex_protocol::protocol::ThreadSource as CoreThreadSource;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_experimental_api_macros::ExperimentalApi;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::MisalignmentErrorDetails as CoreMisalignmentErrorDetails;
+use omc_protocol::protocol::MisalignmentSteer as CoreMisalignmentSteer;
+use omc_protocol::protocol::SessionSource as CoreSessionSource;
+use omc_protocol::protocol::SubAgentSource as CoreSubAgentSource;
+use omc_protocol::protocol::ThreadHistoryMode as CoreThreadHistoryMode;
+use omc_protocol::protocol::ThreadSource as CoreThreadSource;
+use omc_utils_path_uri::LegacyAppPathString;
 #[cfg(test)]
 use schemars::r#gen::SchemaGenerator;
 #[cfg(test)]
@@ -266,8 +266,8 @@ pub struct Thread {
     pub path: Option<PathBuf>,
     /// Working directory captured for the thread.
     // Preserve the published SDK type for this server-native absolute path.
-    #[schemars(with = "codex_utils_absolute_path::AbsolutePathBuf")]
-    #[ts(as = "codex_utils_absolute_path::AbsolutePathBuf")]
+    #[schemars(with = "omc_utils_absolute_path::AbsolutePathBuf")]
+    #[ts(as = "omc_utils_absolute_path::AbsolutePathBuf")]
     pub cwd: LegacyAppPathString,
     /// Version of the CLI that created the thread.
     pub cli_version: String,
@@ -463,8 +463,8 @@ pub struct TurnError {
     pub misalignment: Option<MisalignmentErrorDetails>,
 }
 
-impl From<codex_protocol::protocol::ErrorEvent> for TurnError {
-    fn from(error: codex_protocol::protocol::ErrorEvent) -> Self {
+impl From<omc_protocol::protocol::ErrorEvent> for TurnError {
+    fn from(error: omc_protocol::protocol::ErrorEvent) -> Self {
         let additional_details = None;
         Self {
             message: error.message,

@@ -2,41 +2,41 @@ use crate::config_layer::config_layer_metadata_to_api;
 use crate::config_layer::config_layer_to_api;
 use crate::config_manager::ConfigManager;
 use crate::otel_config::redact_otel_exporter_headers;
-use codex_app_server_protocol::Config as ApiConfig;
-use codex_app_server_protocol::ConfigBatchWriteParams;
-use codex_app_server_protocol::ConfigEdit as ApiConfigEdit;
-use codex_app_server_protocol::ConfigReadParams;
-use codex_app_server_protocol::ConfigReadResponse;
-use codex_app_server_protocol::ConfigValueWriteParams;
-use codex_app_server_protocol::ConfigWriteErrorCode;
-use codex_app_server_protocol::ConfigWriteResponse;
-use codex_app_server_protocol::MergeStrategy;
-use codex_app_server_protocol::OverriddenMetadata;
-use codex_app_server_protocol::WriteStatus;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::ConfigLayerEntry;
-use codex_config::ConfigLayerMetadata;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLayerStack;
-use codex_config::ConfigRequirementsToml;
-use codex_config::ShellEnvironmentPolicyFilterRepresentation;
-use codex_config::config_toml::ConfigToml;
-use codex_config::is_structured_feature_path;
-use codex_config::merge_toml_values;
-use codex_config::shell_environment_filter_entry;
-use codex_config::structured_feature_toggle_field;
-use codex_config::validate_shell_environment_policy_filter_config;
-use codex_core::config::deserialize_config_toml_with_base;
-use codex_core::config::edit::ConfigEdit;
-use codex_core::config::edit::ConfigEditsBuilder;
-use codex_core::config::validate_feature_requirements_for_config_toml;
-use codex_core::path_utils;
-use codex_core::path_utils::SymlinkWritePaths;
-use codex_core::path_utils::resolve_symlink_write_paths;
-use codex_core::path_utils::write_atomically;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::protocol::AskForApproval;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::Config as ApiConfig;
+use omc_app_server_protocol::ConfigBatchWriteParams;
+use omc_app_server_protocol::ConfigEdit as ApiConfigEdit;
+use omc_app_server_protocol::ConfigReadParams;
+use omc_app_server_protocol::ConfigReadResponse;
+use omc_app_server_protocol::ConfigValueWriteParams;
+use omc_app_server_protocol::ConfigWriteErrorCode;
+use omc_app_server_protocol::ConfigWriteResponse;
+use omc_app_server_protocol::MergeStrategy;
+use omc_app_server_protocol::OverriddenMetadata;
+use omc_app_server_protocol::WriteStatus;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::ConfigLayerEntry;
+use omc_config::ConfigLayerMetadata;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLayerStack;
+use omc_config::ConfigRequirementsToml;
+use omc_config::ShellEnvironmentPolicyFilterRepresentation;
+use omc_config::config_toml::ConfigToml;
+use omc_config::is_structured_feature_path;
+use omc_config::merge_toml_values;
+use omc_config::shell_environment_filter_entry;
+use omc_config::structured_feature_toggle_field;
+use omc_config::validate_shell_environment_policy_filter_config;
+use omc_core::config::deserialize_config_toml_with_base;
+use omc_core::config::edit::ConfigEdit;
+use omc_core::config::edit::ConfigEditsBuilder;
+use omc_core::config::validate_feature_requirements_for_config_toml;
+use omc_core::path_utils;
+use omc_core::path_utils::SymlinkWritePaths;
+use omc_core::path_utils::resolve_symlink_write_paths;
+use omc_core::path_utils::write_atomically;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::protocol::AskForApproval;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use serde_json::Value as JsonValue;
 use std::borrow::Cow;
 use std::collections::BTreeSet;
@@ -513,7 +513,7 @@ impl ConfigManager {
         // Strict writes must leave a valid user layer. Other writes can retain stale
         // settings, but must never persist a new blocked request.
         let mut candidate = user_config.clone();
-        for key in codex_config::filter_feature_settings(&mut candidate, layers.feature_policy()) {
+        for key in omc_config::filter_feature_settings(&mut candidate, layers.feature_policy()) {
             if self.strict_config() || written_features.contains(&key) {
                 return Err(ConfigManagerError::write(
                     ConfigWriteErrorCode::ConfigValidationError,

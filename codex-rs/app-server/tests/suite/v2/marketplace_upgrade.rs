@@ -5,18 +5,18 @@ use std::time::Duration;
 use anyhow::Context;
 use anyhow::Result;
 use app_test_support::TestAppServer;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::MarketplaceUpgradeParams;
-use codex_app_server_protocol::MarketplaceUpgradeResponse;
-use codex_app_server_protocol::PluginInstallParams;
-use codex_app_server_protocol::PluginInstallResponse;
-use codex_app_server_protocol::PluginListMarketplaceKind;
-use codex_app_server_protocol::PluginListParams;
-use codex_app_server_protocol::PluginListResponse;
-use codex_app_server_protocol::RequestId;
-use codex_config::MarketplaceConfigUpdate;
-use codex_config::record_user_marketplace;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::MarketplaceUpgradeParams;
+use omc_app_server_protocol::MarketplaceUpgradeResponse;
+use omc_app_server_protocol::PluginInstallParams;
+use omc_app_server_protocol::PluginInstallResponse;
+use omc_app_server_protocol::PluginListMarketplaceKind;
+use omc_app_server_protocol::PluginListParams;
+use omc_app_server_protocol::PluginListResponse;
+use omc_app_server_protocol::RequestId;
+use omc_config::MarketplaceConfigUpdate;
+use omc_config::record_user_marketplace;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use core_test_support::fs_wait::wait_for_path_exists;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
@@ -562,7 +562,7 @@ async fn marketplace_upgrade_reuses_the_installed_revision_when_git_supports_it(
         let path = std::env::var("PATH")?;
         let bin = codex_home.path().join("bin");
         std::fs::create_dir(&bin)?;
-        codex_utils_cargo_bin::write_executable(
+        omc_utils_cargo_bin::write_executable(
             &bin.join("git"),
             r#"#!/bin/sh
 for arg do

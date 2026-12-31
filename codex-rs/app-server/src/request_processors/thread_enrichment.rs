@@ -2,14 +2,14 @@ use super::apply_thread_view_settings;
 use super::thread_input::can_accept_direct_input;
 use crate::thread_status::ThreadWatchManager;
 use crate::thread_status::resolve_thread_status;
-use codex_app_server_protocol::SessionSource;
-use codex_app_server_protocol::Thread;
-use codex_app_server_protocol::ThreadEnvironment;
-use codex_app_server_protocol::ThreadStatus;
-use codex_core::ThreadManager;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::AgentStatus;
-use codex_protocol::protocol::SubAgentSource;
+use omc_app_server_protocol::SessionSource;
+use omc_app_server_protocol::Thread;
+use omc_app_server_protocol::ThreadEnvironment;
+use omc_app_server_protocol::ThreadStatus;
+use omc_core::ThreadManager;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::AgentStatus;
+use omc_protocol::protocol::SubAgentSource;
 use std::collections::HashMap;
 
 pub(super) async fn enrich_loaded_threads<T>(

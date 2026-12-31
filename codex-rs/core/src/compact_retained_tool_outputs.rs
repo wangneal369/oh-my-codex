@@ -1,7 +1,7 @@
 //! Identifies standalone retained tool outputs in model history.
 
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::models::ResponseItem;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::models::ResponseItem;
 
 pub(crate) fn is_retained_tool_output(envelope: &ResponseItemEnvelope) -> bool {
     envelope

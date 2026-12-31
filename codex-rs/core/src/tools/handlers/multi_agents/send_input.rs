@@ -3,10 +3,10 @@ use crate::agent::child_config::build_agent_resume_config;
 use crate::agent::control::render_input_preview;
 use crate::agent::helper_daybreak::turn::explicit_program_for_agent;
 use crate::tools::handlers::multi_agents_spec::create_send_input_tool_v1;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::protocol::Op;
-use codex_tools::ToolSpec;
-use codex_user_input::ResolvedUserInput;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::protocol::Op;
+use omc_tools::ToolSpec;
+use omc_user_input::ResolvedUserInput;
 
 pub(crate) struct Handler;
 
@@ -26,7 +26,7 @@ impl ToolExecutor<ToolInvocation> for Handler {
         )
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(self.handle_call(invocation))
     }
 }

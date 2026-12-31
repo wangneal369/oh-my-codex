@@ -8,8 +8,8 @@ use crate::app_event::ManagedWorktreeCreated;
 use crate::app_event::ManagedWorktreeMode;
 use crate::app_event::ManagedWorktreeTransition;
 use crate::status::remote_connection::ServerVersionNotice;
-use codex_app_server_protocol::ThreadGoalStatus;
-use codex_protocol::ThreadId;
+use omc_app_server_protocol::ThreadGoalStatus;
+use omc_protocol::ThreadId;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(in crate::app) enum EventFamily {
@@ -43,7 +43,7 @@ pub(in crate::app) struct PendingMcpLoginStart {
     pub(in crate::app) name: String,
     pub(in crate::app) environment_id: Option<String>,
     pub(in crate::app) thread_id: ThreadId,
-    pub(in crate::app) completions: Vec<codex_app_server_protocol::McpServerOauthLoginCompletedNotification>,
+    pub(in crate::app) completions: Vec<omc_app_server_protocol::McpServerOauthLoginCompletedNotification>,
 }
 
 /// Owns deferred dispatch transitions and centralizes event classification and gating.
@@ -720,11 +720,11 @@ mod tests {
             open_resume_picker: true,
             working_directory_change: Some(working_directory::PendingWorkingDirectoryChange {
                 source_thread_id: ThreadId::new(),
-                source_cwd: codex_utils_absolute_path::AbsolutePathBuf::from_absolute_path(
+                source_cwd: omc_utils_absolute_path::AbsolutePathBuf::from_absolute_path(
                     if cfg!(windows) { r"C:\tmp\src" } else { "/tmp/src" },
                 )
                 .unwrap(),
-                destination: codex_utils_absolute_path::AbsolutePathBuf::from_absolute_path(
+                destination: omc_utils_absolute_path::AbsolutePathBuf::from_absolute_path(
                     if cfg!(windows) { r"C:\tmp\next" } else { "/tmp/next" },
                 )
                 .unwrap(),
@@ -765,8 +765,8 @@ mod tests {
         use crate::app_server_session::AppServerSession;
         use crate::app_server_session::ThreadParamsMode;
         use crate::backend_id::BackendId;
-        use codex_app_server_client::AppServerClient;
-        use codex_app_server_client::InProcessAppServerClient;
+        use omc_app_server_client::AppServerClient;
+        use omc_app_server_client::InProcessAppServerClient;
 
         let (mut app, mut tui, _events) =
             Box::pin(crate::app::tests::view_routing_tests::make_routed_test_app()).await?;

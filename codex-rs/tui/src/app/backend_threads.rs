@@ -3,7 +3,7 @@ use super::task_agents::TaskAgents;
 use super::*;
 use crate::backend_id::BackendId;
 use crate::backend_id::ThreadKey;
-use codex_app_server_client::AppServerEvent;
+use omc_app_server_client::AppServerEvent;
 
 impl App {
     pub(super) fn capture_agents_for_navigation(&mut self, root: ThreadKey) {
@@ -276,7 +276,7 @@ pub(super) struct BackendThreads {
     pub(super) dynamic_tool_tasks: HashMap<
         (
             crate::backend_id::BackendId,
-            codex_app_server_protocol::RequestId,
+            omc_app_server_protocol::RequestId,
         ),
         dynamic_tool_tasks::DynamicToolTask,
     >,

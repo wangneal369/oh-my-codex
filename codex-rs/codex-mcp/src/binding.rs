@@ -8,16 +8,16 @@ use std::time::Duration;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_config::AppToolApproval;
-use codex_config::McpServerAuth;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::mcp::CallToolResult;
-use codex_protocol::models::PermissionProfile;
-use codex_rmcp_client::TaskProgress;
-use codex_rmcp_client::ToolCallOptions;
-use codex_rmcp_client::ToolCallTimeout;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::AppToolApproval;
+use omc_config::McpServerAuth;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::mcp::CallToolResult;
+use omc_protocol::models::PermissionProfile;
+use omc_rmcp_client::TaskProgress;
+use omc_rmcp_client::ToolCallOptions;
+use omc_rmcp_client::ToolCallTimeout;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use rmcp::model::ListResourceTemplatesResult;
 use rmcp::model::ListResourcesResult;
 use rmcp::model::PaginatedRequestParams;
@@ -383,7 +383,7 @@ impl PreparedMcpCall {
             return false;
         };
         let config = server.config();
-        let codex_config::McpServerTransportConfig::StreamableHttp {
+        let omc_config::McpServerTransportConfig::StreamableHttp {
             url,
             http_headers,
             env_http_headers,
@@ -525,7 +525,7 @@ impl PreparedMcpCall {
                             tokio::time::timeout_at(deadline, add_trusted_access_context)
                                 .await
                                 .map_err(|_| {
-                                    codex_rmcp_client::request_timeout_error("tools/call", timeout)
+                                    omc_rmcp_client::request_timeout_error("tools/call", timeout)
                                 })?
                         }
                         None => add_trusted_access_context.await,
@@ -535,7 +535,7 @@ impl PreparedMcpCall {
                             let remaining =
                                 deadline.saturating_duration_since(tokio::time::Instant::now());
                             if remaining.is_zero() {
-                                return Err(codex_rmcp_client::request_timeout_error(
+                                return Err(omc_rmcp_client::request_timeout_error(
                                     "tools/call",
                                     timeout,
                                 ));

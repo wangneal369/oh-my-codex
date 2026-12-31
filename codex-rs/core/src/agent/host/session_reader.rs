@@ -1,8 +1,8 @@
 //! Read-only host agent session membership for native context construction.
 
-use codex_protocol::AgentPath;
-use codex_protocol::ThreadId;
-use codex_protocol::error::Result;
+use omc_protocol::AgentPath;
+use omc_protocol::ThreadId;
+use omc_protocol::error::Result;
 use futures::future::BoxFuture;
 
 /// An agent's identity in the selected owner's agent session.

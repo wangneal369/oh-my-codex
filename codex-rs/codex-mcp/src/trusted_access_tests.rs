@@ -3,22 +3,22 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use codex_exec_server::ByteChunk;
-use codex_exec_server::ExecServerError;
-use codex_exec_server::HttpClient;
-use codex_exec_server::HttpHeader;
-use codex_exec_server::HttpRedirectPolicy;
-use codex_exec_server::HttpRequestParams;
-use codex_exec_server::HttpRequestResponse;
-use codex_exec_server::HttpResponseBodyStream;
-use codex_login::AuthCredentialsStoreMode;
-use codex_login::AuthHeaders;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::ExternalAuth;
-use codex_login::ExternalAuthFuture;
-use codex_login::ExternalAuthRefreshContext;
+use omc_exec_server::ByteChunk;
+use omc_exec_server::ExecServerError;
+use omc_exec_server::HttpClient;
+use omc_exec_server::HttpHeader;
+use omc_exec_server::HttpRedirectPolicy;
+use omc_exec_server::HttpRequestParams;
+use omc_exec_server::HttpRequestResponse;
+use omc_exec_server::HttpResponseBodyStream;
+use omc_login::AuthCredentialsStoreMode;
+use omc_login::AuthHeaders;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::ExternalAuth;
+use omc_login::ExternalAuthFuture;
+use omc_login::ExternalAuthRefreshContext;
 use futures::FutureExt;
 use futures::future::BoxFuture;
 use pretty_assertions::assert_eq;
@@ -270,7 +270,7 @@ async fn rejects_auth_without_a_nonempty_account_id() -> anyhow::Result<()> {
             AuthCredentialsStoreMode::File,
             /*chatgpt_base_url*/ None,
             AuthKeyringBackendKind::default(),
-            &codex_login::test_support::transport_default_auth_route_config(),
+            &omc_login::test_support::transport_default_auth_route_config(),
         )
         .await?
         .expect("managed ChatGPT auth");

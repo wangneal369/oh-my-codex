@@ -1,11 +1,11 @@
 [package]
-name = "codex-plugin-materialization"
+name = "omc-plugin-materialization"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [lib]
-name = "codex_plugin_materialization"
+name = "omc_plugin_materialization"
 path = "src/lib.rs"
 doctest = false
 
@@ -14,20 +14,20 @@ workspace = true
 
 [dependencies]
 chrono = { workspace = true }
-codex-api = { workspace = true }
-codex-app-server-protocol = { workspace = true }
-codex-config = { workspace = true }
-codex-core-plugin-common = { workspace = true }
-codex-features = { workspace = true }
-codex-http-client = { workspace = true }
-codex-login = { workspace = true }
-codex-model-provider = { workspace = true }
-codex-plugin = { workspace = true }
-codex-plugin-archive-verification = { workspace = true }
-codex-runtime-agent-instance = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-path-uri = { workspace = true }
-codex-utils-plugins = { workspace = true }
+omc-api = { workspace = true }
+omc-app-server-protocol = { workspace = true }
+omc-config = { workspace = true }
+omc-core-plugin-common = { workspace = true }
+omc-features = { workspace = true }
+omc-http-client = { workspace = true }
+omc-login = { workspace = true }
+omc-model-provider = { workspace = true }
+omc-plugin = { workspace = true }
+omc-plugin-archive-verification = { workspace = true }
+omc-runtime-agent-instance = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-path-uri = { workspace = true }
+omc-utils-plugins = { workspace = true }
 flate2 = { workspace = true }
 futures = { workspace = true }
 http = { workspace = true }

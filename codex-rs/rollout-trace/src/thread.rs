@@ -5,11 +5,11 @@
 //! thread-local event methods here avoids repeatedly plumbing `thread_id`
 //! through session code.
 
-use codex_protocol::mcp::CallToolResult;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AgentStatus;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::SessionSource;
+use omc_protocol::mcp::CallToolResult;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AgentStatus;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::SessionSource;
 use serde::Serialize;
 use std::borrow::Cow;
 use std::path::Path;

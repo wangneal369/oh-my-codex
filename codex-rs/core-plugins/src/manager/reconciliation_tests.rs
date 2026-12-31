@@ -7,7 +7,7 @@ use crate::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_MARKETPLACE_NAME;
 use crate::remote::RemotePluginCapabilities;
 use crate::remote::RemotePluginChange;
 use crate::test_support::test_plugins_manager;
-use codex_plugin::PluginId;
+use omc_plugin::PluginId;
 use pretty_assertions::assert_eq;
 use std::time::Duration;
 use wiremock::matchers::query_param;
@@ -401,7 +401,7 @@ enabled = true
     write_cached_plugin(home.path(), REMOTE_WORKSPACE_MARKETPLACE_NAME, "linear");
     let root = home.path().join("plugins/cache/workspace-directory/linear");
     write_receipt(
-        &root.join(codex_core_plugin_common::installed::REMOTE_PLUGIN_INSTALL_METADATA_FILE),
+        &root.join(omc_core_plugin_common::installed::REMOTE_PLUGIN_INSTALL_METADATA_FILE),
     );
     let server = MockServer::start().await;
     Mock::given(method("GET"))

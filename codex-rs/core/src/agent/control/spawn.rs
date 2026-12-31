@@ -19,13 +19,13 @@ use crate::codex_thread::ThreadConfigSnapshot;
 use crate::config::PermissionProfileSnapshot;
 use crate::environment_selection::TurnEnvironmentState;
 use crate::thread_manager::StartThreadOptions;
-use codex_features::Feature;
-use codex_history::RolloutItem;
-use codex_protocol::dynamic_tools::DynamicToolSpec;
-use codex_protocol::error::AgentErrorContext;
-use codex_protocol::intersect_effective_permission_profiles;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_utils_path_uri::PathUri;
+use omc_features::Feature;
+use omc_history::RolloutItem;
+use omc_protocol::dynamic_tools::DynamicToolSpec;
+use omc_protocol::error::AgentErrorContext;
+use omc_protocol::intersect_effective_permission_profiles;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_utils_path_uri::PathUri;
 use futures::StreamExt;
 use futures::stream;
 use std::collections::HashSet;
@@ -53,7 +53,7 @@ pub(in crate::agent) async fn effective_spawn_config(
     let mut config = thread.config_snapshot().await;
     let model_info = thread
         .thread_extension_data()
-        .get::<codex_protocol::openai_models::ModelInfo>()
+        .get::<omc_protocol::openai_models::ModelInfo>()
         .ok_or_else(|| CodexErr::Fatal("spawned thread is missing model metadata".to_string()))?;
     config.reasoning_effort = config
         .reasoning_effort
@@ -131,7 +131,7 @@ impl LocalAgentControl {
         let descendant_ids = match agent_graph_store
             .list_thread_spawn_descendants(
                 root_thread_id,
-                Some(codex_agent_graph_store::ThreadSpawnEdgeStatus::Open),
+                Some(omc_agent_graph_store::ThreadSpawnEdgeStatus::Open),
             )
             .await
         {
@@ -619,7 +619,7 @@ impl LocalAgentControl {
         let request_country = if let Some(parent) = &inherited_parent {
             parent.config_snapshot().await.request_country
         } else {
-            codex_protocol::RequestCountry::UNKNOWN
+            omc_protocol::RequestCountry::UNKNOWN
         };
         let prompt_cache_key = inherited_parent.as_ref().map(|parent| {
             parent
@@ -865,15 +865,15 @@ impl LocalAgentControl {
             {
                 let propagate_program = spawn_owner.is_some()
                     && turn.config.model_provider_id
-                        == codex_model_provider_info::OPENAI_PROVIDER_ID
-                    && codex_model_provider::provider_uses_first_party_auth_path(
+                        == omc_model_provider_info::OPENAI_PROVIDER_ID
+                    && omc_model_provider::provider_uses_first_party_auth_path(
                         turn.provider.info(),
                     )
-                    && config.model_provider_id == codex_model_provider_info::OPENAI_PROVIDER_ID
+                    && config.model_provider_id == omc_model_provider_info::OPENAI_PROVIDER_ID
                     && config
                         .model_provider
                         .supports_cyber_access_programs(&config.model_provider_id)
-                    && codex_model_provider::provider_uses_first_party_auth_path(
+                    && omc_model_provider::provider_uses_first_party_auth_path(
                         &config.model_provider,
                     );
                 if propagate_program
@@ -1016,11 +1016,11 @@ impl LocalAgentControl {
         };
 
         if let Some(inherited) = inherited_program_to_resolve
-            && inherited != codex_protocol::turn_input::CyberAccessProgram::Standard
+            && inherited != omc_protocol::turn_input::CyberAccessProgram::Standard
             && let Some(model) = new_thread
                 .thread
                 .thread_extension_data()
-                .get::<codex_protocol::openai_models::ModelInfo>()
+                .get::<omc_protocol::openai_models::ModelInfo>()
             && let Some(programs) = &model.available_access_programs
             && !programs.cyber.is_empty()
             && !programs.cyber.contains(&inherited)
@@ -1170,7 +1170,7 @@ impl LocalAgentControl {
             let child_ids = match agent_graph_store
                 .list_thread_spawn_children(
                     parent_thread_id,
-                    Some(codex_agent_graph_store::ThreadSpawnEdgeStatus::Open),
+                    Some(omc_agent_graph_store::ThreadSpawnEdgeStatus::Open),
                 )
                 .await
             {
@@ -1299,7 +1299,7 @@ impl LocalAgentControl {
         let request_country = match session_source.parent_thread_id() {
             Some(parent_thread_id) => match state.get_thread(parent_thread_id).await {
                 Ok(parent) => parent.config_snapshot().await.request_country,
-                Err(_) => codex_protocol::RequestCountry::UNKNOWN,
+                Err(_) => omc_protocol::RequestCountry::UNKNOWN,
             },
             None => Default::default(),
         };

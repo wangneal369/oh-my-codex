@@ -51,9 +51,9 @@ async fn startup_retries_saving_a_short_lived_token_without_refreshing_twice() {
     let keyring = Arc::new(MockKeyringStore::default());
     let (manager, home) = client(config(&server), keyring.clone());
     save_token(&manager, "old", Some("refresh"), /*expires_at*/ 0);
-    let account = codex_secrets::compute_keyring_account(
+    let account = omc_secrets::compute_keyring_account(
         home.path(),
-        codex_secrets::LocalSecretsNamespace::GatewayOAuth,
+        omc_secrets::LocalSecretsNamespace::GatewayOAuth,
     );
     Mock::given(path("/token"))
         .respond_with(move |_: &wiremock::Request| {
@@ -112,7 +112,7 @@ async fn logout_removes_saved_and_cached_credentials() {
     assert_eq!(change.status, OAuthSessionStatus::NotReady);
     assert!(other_client.shares_credentials_with(&change.config));
     assert!(!other_client.shares_credentials_with(&OAuthSessionConfig {
-        credentials_store: codex_model_provider_info::OAuthCredentialsStore::File,
+        credentials_store: omc_model_provider_info::OAuthCredentialsStore::File,
         ..change.config
     }));
 
@@ -142,7 +142,7 @@ async fn logout_removes_saved_and_cached_credentials() {
 async fn external_logout_is_observed_on_refresh() -> std::io::Result<()> {
     let (manager, _home) = client(
         OAuthSessionConfig {
-            credentials_store: codex_model_provider_info::OAuthCredentialsStore::File,
+            credentials_store: omc_model_provider_info::OAuthCredentialsStore::File,
             ..loopback_config()
         },
         Arc::new(MockKeyringStore::default()),

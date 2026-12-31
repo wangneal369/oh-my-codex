@@ -1,8 +1,8 @@
 //! Direct dependencies for inference replay. Only an accepted sample consumes mail.
 //! The prompt's existing history sequences identify deliveries across compaction.
 
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::models::ResponseItem;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::models::ResponseItem;
 use indexmap::IndexSet;
 use std::collections::HashMap;
 use std::sync::Arc;

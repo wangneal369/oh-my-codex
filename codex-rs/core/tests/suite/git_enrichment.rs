@@ -1,21 +1,21 @@
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::ensure;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
 #[cfg(not(target_os = "windows"))]
-use codex_core::config::Constrained;
+use omc_core::config::Constrained;
 #[cfg(not(target_os = "windows"))]
-use codex_core::sandboxing::SandboxPermissions;
+use omc_core::sandboxing::SandboxPermissions;
 #[cfg(not(target_os = "windows"))]
-use codex_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::ApprovalsReviewer;
 #[cfg(not(target_os = "windows"))]
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::user_input::UserInput;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::user_input::UserInput;
 use core_test_support::PathBufExt;
 use core_test_support::responses::assert_root_turn;
 use core_test_support::responses::ev_assistant_message;
@@ -134,7 +134,7 @@ async fn requests_refresh_git_refs_after_model_lookup_without_waiting_for_status
         ]),
     )
     .await;
-    let mut catalog = codex_models_manager::bundled_models_response()?;
+    let mut catalog = omc_models_manager::bundled_models_response()?;
     catalog
         .models
         .iter_mut()
@@ -318,7 +318,7 @@ async fn startup_prewarm_skips_git_enrichment_and_user_turn_observes_fresh_state
 
     let rollout_path = test.codex.rollout_path().context("rollout path")?;
     test.codex.shutdown_and_wait().await?;
-    let header = codex_rollout::read_session_meta_line(&rollout_path).await?;
+    let header = omc_rollout::read_session_meta_line(&rollout_path).await?;
     let expected = match git_metadata {
         GitMetadataAtStartup::Present => json!({
             "commit_hash": initial_head,
@@ -604,7 +604,7 @@ async fn ephemeral_turns_only_report_user_workspaces(thread_source: &str) -> Res
         .and_then(|connection| connection.get(2))
         .context("system turn follow-up request")?
         .body_json();
-    let codex_core::TurnInputSubmission::Started { turn_id, .. } = submission else {
+    let omc_core::TurnInputSubmission::Started { turn_id, .. } = submission else {
         panic!("background input should start a turn");
     };
     assert_root_turn(&turn, Some(&turn_id))?;

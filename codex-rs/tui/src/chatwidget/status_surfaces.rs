@@ -18,11 +18,11 @@ use crate::status::format_tokens_compact;
 use crate::terminal_program_status::ProgramStatus;
 use crate::terminal_program_status::ProgramStatusKind;
 use crate::thread_label::ThreadLabelStyle;
-use codex_config::ConfigLayerSource;
-use codex_config::os_host_name;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::models::PermissionProfile;
-use codex_utils_sandbox_summary::summarize_permission_profile_category;
+use omc_config::ConfigLayerSource;
+use omc_config::os_host_name;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::models::PermissionProfile;
+use omc_utils_sandbox_summary::summarize_permission_profile_category;
 
 /// Items shown in the terminal title when the user has not configured a
 /// custom selection. Unnamed threads omit the name until one is available.
@@ -554,8 +554,8 @@ impl ChatWidget {
         }
         self.server_local_workspace().is_some_and(|path| {
             path.infer_path_convention().is_some_and(|style| {
-                style == codex_utils_path_uri::PathConvention::Posix
-                    || style == codex_utils_path_uri::PathConvention::native()
+                style == omc_utils_path_uri::PathConvention::Posix
+                    || style == omc_utils_path_uri::PathConvention::native()
             })
         })
     }
@@ -705,7 +705,7 @@ impl ChatWidget {
         } else if permissions.permission_profile() == &PermissionProfile::Disabled {
             // Legacy Full Access, including --yolo, may have no named profile.
             PullRequestLookup::Profile(
-                codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS.to_owned(),
+                omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS.to_owned(),
             )
         } else {
             PullRequestLookup::DaemonDefault

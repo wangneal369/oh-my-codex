@@ -3,12 +3,12 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 
-use codex_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelInfo;
 
 use crate::cache::ModelsCacheEntry;
 
-pub use codex_protocol::openai_models::CatalogModel;
-pub use codex_protocol::openai_models::ModelOrigin;
+pub use omc_protocol::openai_models::CatalogModel;
+pub use omc_protocol::openai_models::ModelOrigin;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CatalogSelection {

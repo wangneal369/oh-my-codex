@@ -4,31 +4,31 @@ use anyhow::Context as _;
 use anyhow::ensure;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use codex_arg0::Arg0PathEntryGuard;
-use codex_utils_cargo_bin::CargoBinError;
+use omc_arg0::Arg0PathEntryGuard;
+use omc_utils_cargo_bin::CargoBinError;
 use ctor::ctor;
 use std::sync::OnceLock;
 use tempfile::TempDir;
 
-use codex_config::CloudConfigBundleLoader;
-use codex_config::LoaderOverrides;
-pub use codex_config::loader::load_guardian_policy_snapshot;
-pub use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::CodexThread;
-use codex_core::config::Config;
-use codex_core::config::ConfigBuilder;
-use codex_core::config::ConfigOverrides;
-pub use codex_core::test_support::TestCodexResponsesRequestKind;
-pub use codex_core::test_support::responses_metadata;
-pub use codex_exec_server::LOCAL_FS;
-use codex_features::Feature;
-use codex_protocol::request_permissions::RequestPermissionsEvent;
-use codex_protocol::request_permissions::RequestPermissionsResponse;
-use codex_protocol::request_user_input::RequestUserInputEvent;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_utils_absolute_path::AbsolutePathBuf;
-pub use codex_utils_absolute_path::test_support::PathBufExt;
-pub use codex_utils_absolute_path::test_support::PathExt;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::LoaderOverrides;
+pub use omc_config::loader::load_guardian_policy_snapshot;
+pub use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::CodexThread;
+use omc_core::config::Config;
+use omc_core::config::ConfigBuilder;
+use omc_core::config::ConfigOverrides;
+pub use omc_core::test_support::TestCodexResponsesRequestKind;
+pub use omc_core::test_support::responses_metadata;
+pub use omc_exec_server::LOCAL_FS;
+use omc_features::Feature;
+use omc_protocol::request_permissions::RequestPermissionsEvent;
+use omc_protocol::request_permissions::RequestPermissionsResponse;
+use omc_protocol::request_user_input::RequestUserInputEvent;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_utils_absolute_path::AbsolutePathBuf;
+pub use omc_utils_absolute_path::test_support::PathBufExt;
+pub use omc_utils_absolute_path::test_support::PathExt;
 use regex_lite::Regex;
 use std::path::Path;
 use std::path::PathBuf;
@@ -67,13 +67,13 @@ static TEST_ARG0_PATH_ENTRY: OnceLock<Option<Arg0PathEntryGuard>> = OnceLock::ne
 
 #[ctor]
 fn enable_deterministic_unified_exec_process_ids_for_tests() {
-    codex_core::test_support::set_thread_manager_test_mode(/*enabled*/ true);
-    codex_core::test_support::set_deterministic_process_ids(/*enabled*/ true);
+    omc_core::test_support::set_thread_manager_test_mode(/*enabled*/ true);
+    omc_core::test_support::set_deterministic_process_ids(/*enabled*/ true);
 }
 
 #[ctor]
 fn configure_arg0_dispatch_for_test_binaries() {
-    let _ = TEST_ARG0_PATH_ENTRY.get_or_init(codex_arg0::arg0_dispatch);
+    let _ = TEST_ARG0_PATH_ENTRY.get_or_init(omc_arg0::arg0_dispatch);
 }
 
 #[ctor]
@@ -82,7 +82,7 @@ fn configure_insta_workspace_root_for_snapshot_tests() {
         return;
     }
 
-    let workspace_root = codex_utils_cargo_bin::repo_root()
+    let workspace_root = omc_utils_cargo_bin::repo_root()
         .ok()
         .map(|root| root.join("codex-rs"));
 
@@ -298,7 +298,7 @@ fn default_test_overrides() -> ConfigOverrides {
 // starts. Use the CLI and sandbox binaries that Bazel provides as runfiles.
 pub fn exec_server_helper_exe() -> std::io::Result<PathBuf> {
     if cfg!(target_env = "musl")
-        && let Ok(exe) = codex_utils_cargo_bin::cargo_bin("omc")
+        && let Ok(exe) = omc_utils_cargo_bin::cargo_bin("omc")
     {
         return Ok(exe);
     }
@@ -308,7 +308,7 @@ pub fn exec_server_helper_exe() -> std::io::Result<PathBuf> {
 #[cfg(target_os = "linux")]
 pub fn find_codex_linux_sandbox_exe() -> Result<PathBuf, CargoBinError> {
     if cfg!(target_env = "musl")
-        && let Ok(exe) = codex_utils_cargo_bin::cargo_bin("codex-linux-sandbox")
+        && let Ok(exe) = omc_utils_cargo_bin::cargo_bin("codex-linux-sandbox")
     {
         return Ok(exe);
     }
@@ -324,15 +324,15 @@ pub fn find_codex_linux_sandbox_exe() -> Result<PathBuf, CargoBinError> {
         return Ok(path);
     }
 
-    codex_utils_cargo_bin::cargo_bin("codex-linux-sandbox")
+    omc_utils_cargo_bin::cargo_bin("codex-linux-sandbox")
 }
 
 pub async fn wait_for_event<F>(
     codex: &CodexThread,
     predicate: F,
-) -> codex_protocol::protocol::EventMsg
+) -> omc_protocol::protocol::EventMsg
 where
-    F: FnMut(&codex_protocol::protocol::EventMsg) -> bool,
+    F: FnMut(&omc_protocol::protocol::EventMsg) -> bool,
 {
     use tokio::time::Duration;
     wait_for_event_with_timeout(codex, predicate, Duration::from_secs(1)).await
@@ -344,12 +344,12 @@ pub trait AnswerPrompt {
         &self,
         request: &RequestUserInputEvent,
         response: RequestUserInputResponse,
-    ) -> impl Future<Output = codex_protocol::error::Result<()>> + Send;
+    ) -> impl Future<Output = omc_protocol::error::Result<()>> + Send;
     fn answer_permissions(
         &self,
         request: &RequestPermissionsEvent,
         response: RequestPermissionsResponse,
-    ) -> impl Future<Output = codex_protocol::error::Result<()>> + Send;
+    ) -> impl Future<Output = omc_protocol::error::Result<()>> + Send;
 }
 
 impl AnswerPrompt for Arc<CodexThread> {
@@ -357,7 +357,7 @@ impl AnswerPrompt for Arc<CodexThread> {
         &self,
         request: &RequestUserInputEvent,
         response: RequestUserInputResponse,
-    ) -> codex_protocol::error::Result<()> {
+    ) -> omc_protocol::error::Result<()> {
         self.question_reply(request)
             .await
             .expect("expected a live prompt")
@@ -369,7 +369,7 @@ impl AnswerPrompt for Arc<CodexThread> {
         &self,
         request: &RequestPermissionsEvent,
         response: RequestPermissionsResponse,
-    ) -> codex_protocol::error::Result<()> {
+    ) -> omc_protocol::error::Result<()> {
         self.permissions_reply(request)
             .await
             .expect("expected a live prompt")
@@ -379,7 +379,7 @@ impl AnswerPrompt for Arc<CodexThread> {
 }
 
 pub async fn wait_for_successful_turn(codex: &CodexThread) {
-    use codex_protocol::protocol::EventMsg;
+    use omc_protocol::protocol::EventMsg;
 
     let event = wait_for_event(codex, |event| matches!(event, EventMsg::TurnComplete(_))).await;
     assert!(
@@ -390,7 +390,7 @@ pub async fn wait_for_successful_turn(codex: &CodexThread) {
 
 /// Waits for a configured MCP server to finish startup and requires it to be ready.
 pub async fn wait_for_mcp_server(codex: &CodexThread, server_name: &str) -> anyhow::Result<()> {
-    use codex_protocol::protocol::EventMsg;
+    use omc_protocol::protocol::EventMsg;
 
     // Wait for the startup summary regardless of outcome, then interpret the
     // requested server's ready, failed, or cancelled entry below.
@@ -423,10 +423,10 @@ pub async fn wait_for_mcp_server(codex: &CodexThread, server_name: &str) -> anyh
 
 pub async fn submit_thread_settings(
     codex: &CodexThread,
-    thread_settings: codex_protocol::protocol::ThreadSettingsOverrides,
+    thread_settings: omc_protocol::protocol::ThreadSettingsOverrides,
 ) -> anyhow::Result<()> {
-    use codex_protocol::protocol::EventMsg;
-    use codex_protocol::protocol::Op;
+    use omc_protocol::protocol::EventMsg;
+    use omc_protocol::protocol::Op;
     use tokio::time::Duration;
     use tokio::time::timeout;
 
@@ -458,11 +458,11 @@ pub struct ThreadIdle;
 #[derive(Default)]
 struct ThreadIdleNotification(tokio::sync::Notify);
 
-impl codex_extension_api::ThreadLifecycleContributor<Config> for ThreadIdle {
+impl omc_extension_api::ThreadLifecycleContributor<Config> for ThreadIdle {
     fn on_thread_idle<'a>(
         &'a self,
-        input: codex_extension_api::ThreadIdleInput<'a>,
-    ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+        input: omc_extension_api::ThreadIdleInput<'a>,
+    ) -> omc_extension_api::ExtensionFuture<'a, ()> {
         Box::pin(async move {
             input
                 .thread_store
@@ -487,7 +487,7 @@ impl ThreadIdle {
 
 pub async fn wait_for_event_match<T, F>(codex: &CodexThread, matcher: F) -> T
 where
-    F: Fn(&codex_protocol::protocol::EventMsg) -> Option<T>,
+    F: Fn(&omc_protocol::protocol::EventMsg) -> Option<T>,
 {
     let ev = wait_for_event(codex, |ev| matcher(ev).is_some()).await;
     matcher(&ev).expect("EventMsg should match matcher predicate")
@@ -497,9 +497,9 @@ pub async fn wait_for_event_with_timeout<F>(
     codex: &CodexThread,
     mut predicate: F,
     wait_time: tokio::time::Duration,
-) -> codex_protocol::protocol::EventMsg
+) -> omc_protocol::protocol::EventMsg
 where
-    F: FnMut(&codex_protocol::protocol::EventMsg) -> bool,
+    F: FnMut(&omc_protocol::protocol::EventMsg) -> bool,
 {
     use tokio::time::Duration;
     use tokio::time::timeout;
@@ -516,15 +516,15 @@ where
 }
 
 pub fn sandbox_env_var() -> &'static str {
-    codex_core::spawn::CODEX_SANDBOX_ENV_VAR
+    omc_core::spawn::CODEX_SANDBOX_ENV_VAR
 }
 
 pub fn sandbox_network_env_var() -> &'static str {
-    codex_core::spawn::CODEX_SANDBOX_NETWORK_DISABLED_ENV_VAR
+    omc_core::spawn::CODEX_SANDBOX_NETWORK_DISABLED_ENV_VAR
 }
 
 pub fn format_with_current_shell(command: &str) -> Vec<String> {
-    codex_core::shell::default_user_shell().derive_exec_args(command, /*use_login_shell*/ true)
+    omc_core::shell::default_user_shell().derive_exec_args(command, /*use_login_shell*/ true)
 }
 
 pub fn format_with_current_shell_display(command: &str) -> String {
@@ -533,7 +533,7 @@ pub fn format_with_current_shell_display(command: &str) -> String {
 }
 
 pub fn format_with_current_shell_non_login(command: &str) -> Vec<String> {
-    codex_core::shell::default_user_shell()
+    omc_core::shell::default_user_shell()
         .derive_exec_args(command, /*use_login_shell*/ false)
 }
 
@@ -544,7 +544,7 @@ pub fn format_with_current_shell_display_non_login(command: &str) -> String {
 }
 
 pub fn stdio_server_bin() -> Result<String, CargoBinError> {
-    codex_utils_cargo_bin::cargo_bin("test_stdio_server").map(|p| p.to_string_lossy().to_string())
+    omc_utils_cargo_bin::cargo_bin("test_stdio_server").map(|p| p.to_string_lossy().to_string())
 }
 
 pub mod fs_wait {

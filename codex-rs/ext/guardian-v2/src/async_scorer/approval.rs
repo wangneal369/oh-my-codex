@@ -9,23 +9,23 @@ use super::metrics::TOOL_CALL_LAG_METRIC;
 use super::metrics::record_fast_decision;
 use super::parent_compaction::select_parent_compaction;
 use super::sampler::LunaSampler;
-use codex_core::CodexThread;
-use codex_core::ThreadManager;
-use codex_core::context::GuardianContextMode;
-use codex_extension_api::ApprovalDecision;
-use codex_extension_api::ApprovalDecisionInput;
-use codex_extension_api::ApprovalReviewContributor;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionMetrics;
-use codex_guardian_context::CachedApprovalContext;
-use codex_protocol::approvals::GuardianReviewReason;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::mcp::is_node_repl_backed_connector;
-use codex_protocol::openai_models::GuardianModelPolicy;
-use codex_protocol::openai_models::GuardianReviewMode;
-use codex_protocol::openai_models::GuardianScope;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::TruncationPolicy;
+use omc_core::CodexThread;
+use omc_core::ThreadManager;
+use omc_core::context::GuardianContextMode;
+use omc_extension_api::ApprovalDecision;
+use omc_extension_api::ApprovalDecisionInput;
+use omc_extension_api::ApprovalReviewContributor;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionMetrics;
+use omc_guardian_context::CachedApprovalContext;
+use omc_protocol::approvals::GuardianReviewReason;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::mcp::is_node_repl_backed_connector;
+use omc_protocol::openai_models::GuardianModelPolicy;
+use omc_protocol::openai_models::GuardianReviewMode;
+use omc_protocol::openai_models::GuardianScope;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::TruncationPolicy;
 use std::cell::LazyCell;
 use std::sync::Weak;
 
@@ -45,7 +45,7 @@ impl ApprovalReviewContributor for GuardianApprovalReviewer {
                 record_fast_decision(input.metrics.as_deref(), "deferred", "scoring_failure");
                 return None;
             };
-            let config = input.turn_store.get::<codex_core::config::Config>()?;
+            let config = input.turn_store.get::<omc_core::config::Config>()?;
             Some(self.decide_request(&thread, input, &config).await)
         })
     }
@@ -57,7 +57,7 @@ impl GuardianApprovalReviewer {
         &self,
         thread: &CodexThread,
         input: &ApprovalDecisionInput<'_>,
-        config: &codex_core::config::Config,
+        config: &omc_core::config::Config,
     ) -> ApprovalDecision {
         if input.full_access {
             return ApprovalDecision::Allow;
@@ -97,8 +97,8 @@ impl GuardianApprovalReviewer {
         let requirements = config.config_layer_stack.requirements();
         let mut policy = base.as_ref().map_or_else(
             || {
-                codex_config::GuardianPolicyLoader::new(Some(
-                    &codex_features::FeatureToml::Enabled(true),
+                omc_config::GuardianPolicyLoader::new(Some(
+                    &omc_features::FeatureToml::Enabled(true),
                 ))
                 .resolve(review_scope_model, requirements)
             },
@@ -255,7 +255,7 @@ async fn cached_evidence(
             .ok_or(GuardianReviewReason::MissingScore)
     };
     // Elicitations and intercepted execs can expand beyond the original scored action.
-    let action = codex_guardian_context::action_for_review(input.action.clone());
+    let action = omc_guardian_context::action_for_review(input.action.clone());
     let max_action_bytes = TruncationPolicy::Tokens(config.max_action_tokens).byte_budget();
     let action_fits = serde_json::to_string_pretty(&action)
         .is_ok_and(|action| action.len().saturating_add(1) <= max_action_bytes);

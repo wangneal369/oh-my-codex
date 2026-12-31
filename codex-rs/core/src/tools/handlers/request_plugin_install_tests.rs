@@ -7,19 +7,19 @@ use crate::plugins::test_support::write_plugins_feature_config;
 use crate::session::step_context::StepContext;
 use crate::session::tests::make_session_and_context;
 use crate::turn_diff_tracker::TurnDiffTracker;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::config_toml::ConfigToml;
-use codex_config::types::ToolSuggestConfig;
-use codex_config::types::ToolSuggestDisabledTool;
-use codex_config::types::ToolSuggestDiscoverable;
-use codex_config::types::ToolSuggestDiscoverableType;
-use codex_core_plugins::PluginInstallRequest;
-use codex_core_plugins::startup_sync::curated_plugins_repo_path;
-use codex_login::test_support::auth_manager_from_optional_auth;
-use codex_rmcp_client::ElicitationResponse;
-use codex_tools::DiscoverableConnectorInfo;
-use codex_tools::DiscoverablePluginInfo;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::config_toml::ConfigToml;
+use omc_config::types::ToolSuggestConfig;
+use omc_config::types::ToolSuggestDisabledTool;
+use omc_config::types::ToolSuggestDiscoverable;
+use omc_config::types::ToolSuggestDiscoverableType;
+use omc_core_plugins::PluginInstallRequest;
+use omc_core_plugins::startup_sync::curated_plugins_repo_path;
+use omc_login::test_support::auth_manager_from_optional_auth;
+use omc_rmcp_client::ElicitationResponse;
+use omc_tools::DiscoverableConnectorInfo;
+use omc_tools::DiscoverablePluginInfo;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use core_test_support::PathExt;
 use pretty_assertions::assert_eq;
 use rmcp::model::ElicitationAction;
@@ -55,7 +55,7 @@ async fn request_plugin_install_rejects_restricted_threads(presentation: ToolSug
             cancellation_token: tokio_util::sync::CancellationToken::new(),
             tracker: Arc::new(Mutex::new(TurnDiffTracker::default())),
             call_id: "call-1".into(),
-            tool_name: codex_tools::ToolName::plain(REQUEST_PLUGIN_INSTALL_TOOL_NAME),
+            tool_name: omc_tools::ToolName::plain(REQUEST_PLUGIN_INSTALL_TOOL_NAME),
             source: crate::tools::context::ToolCallSource::Direct,
             native_call: None,
             environments: Default::default(),

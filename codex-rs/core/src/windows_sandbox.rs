@@ -2,18 +2,18 @@
 
 use crate::config::Config;
 use crate::config::edit::ConfigEditsBuilder;
-use codex_config::config_toml::ConfigToml;
-use codex_config::types::WindowsSandboxModeToml;
-use codex_features::Feature;
-use codex_features::Features;
-use codex_features::FeaturesToml;
-use codex_login::default_client::originator;
-use codex_otel::sanitize_metric_tag_value;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::sandbox::effective_windows_sandbox_type;
-use codex_sandboxing::SandboxType;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::config_toml::ConfigToml;
+use omc_config::types::WindowsSandboxModeToml;
+use omc_features::Feature;
+use omc_features::Features;
+use omc_features::FeaturesToml;
+use omc_login::default_client::originator;
+use omc_otel::sanitize_metric_tag_value;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::sandbox::effective_windows_sandbox_type;
+use omc_sandboxing::SandboxType;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::path::Path;
@@ -24,10 +24,10 @@ use std::time::Instant;
 pub fn log_windows_sandbox_startup(config: &Config) {
     #[cfg(windows)]
     {
-        let sandbox_dir = codex_windows_sandbox::sandbox_dir(config.codex_home.as_path());
+        let sandbox_dir = omc_windows_sandbox::sandbox_dir(config.codex_home.as_path());
         let _ = std::fs::create_dir_all(&sandbox_dir);
-        let available = codex_sandboxing::windows_mxc_available();
-        codex_windows_sandbox::log_note(
+        let available = omc_sandboxing::windows_mxc_available();
+        omc_windows_sandbox::log_note(
             &format!("MXC availability: {available}"),
             Some(&sandbox_dir),
         );
@@ -73,9 +73,9 @@ fn log_windows_sandbox_selection(
             WindowsSandboxLevel::Elevated => "elevated",
         }
     };
-    let sandbox_dir = codex_windows_sandbox::sandbox_dir(codex_home);
+    let sandbox_dir = omc_windows_sandbox::sandbox_dir(codex_home);
     let _ = std::fs::create_dir_all(&sandbox_dir);
-    codex_windows_sandbox::log_note(
+    omc_windows_sandbox::log_note(
         &format!("Windows sandbox selection: {backend}"),
         Some(&sandbox_dir),
     );
@@ -85,11 +85,11 @@ fn log_windows_sandbox_selection(
 pub fn local_binding_policy_for_sandbox(
     sandbox_type: SandboxType,
     platform_os: Option<&str>,
-) -> codex_network_proxy::LocalBindingPolicy {
+) -> omc_network_proxy::LocalBindingPolicy {
     if sandbox_type == SandboxType::WindowsMxc && platform_os == Some("windows") {
-        codex_network_proxy::LocalBindingPolicy::RequireTrue
+        omc_network_proxy::LocalBindingPolicy::RequireTrue
     } else {
-        codex_network_proxy::LocalBindingPolicy::DefaultFalse
+        omc_network_proxy::LocalBindingPolicy::DefaultFalse
     }
 }
 
@@ -174,7 +174,7 @@ pub fn legacy_windows_sandbox_mode_from_entries(
 
 #[cfg(target_os = "windows")]
 pub fn sandbox_setup_is_complete(codex_home: &Path) -> bool {
-    codex_windows_sandbox::sandbox_setup_is_complete(codex_home)
+    omc_windows_sandbox::sandbox_setup_is_complete(codex_home)
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -192,11 +192,11 @@ pub fn prepare_elevated_sandbox(
 ) -> anyhow::Result<()> {
     if !sandbox_setup_is_complete(codex_home) {
         let permissions =
-            codex_windows_sandbox::ResolvedWindowsSandboxPermissions::try_from_permission_profile_for_workspace_roots(
+            omc_windows_sandbox::ResolvedWindowsSandboxPermissions::try_from_permission_profile_for_workspace_roots(
                 permission_profile,
                 workspace_roots,
             )?;
-        codex_windows_sandbox::run_elevated_setup(codex_windows_sandbox::SandboxSetupRequest {
+        omc_windows_sandbox::run_elevated_setup(omc_windows_sandbox::SandboxSetupRequest {
             permissions: &permissions,
             command_cwd,
             env_map,
@@ -204,7 +204,7 @@ pub fn prepare_elevated_sandbox(
             proxy_enforced: false,
         })?;
     }
-    codex_windows_sandbox::run_setup_refresh(
+    omc_windows_sandbox::run_setup_refresh(
         permission_profile,
         workspace_roots,
         command_cwd,
@@ -217,11 +217,11 @@ pub fn prepare_elevated_sandbox(
 #[cfg(any(target_os = "windows", test))]
 fn provisioning_settings(
     network: Option<&crate::config::NetworkProxySpec>,
-) -> std::io::Result<codex_windows_sandbox::WindowsSandboxProvisioningSettings> {
+) -> std::io::Result<omc_windows_sandbox::WindowsSandboxProvisioningSettings> {
     let Some(network) = network.filter(|network| network.enabled()) else {
-        return Ok(codex_windows_sandbox::WindowsSandboxProvisioningSettings::default());
+        return Ok(omc_windows_sandbox::WindowsSandboxProvisioningSettings::default());
     };
-    Ok(codex_windows_sandbox::WindowsSandboxProvisioningSettings {
+    Ok(omc_windows_sandbox::WindowsSandboxProvisioningSettings {
         proxy_ports: network.configured_proxy_ports()?,
         allow_local_binding: network.allow_local_binding(),
     })
@@ -233,7 +233,7 @@ pub fn run_elevated_provisioning_setup(
     real_user: &str,
     network: Option<&crate::config::NetworkProxySpec>,
 ) -> anyhow::Result<()> {
-    codex_windows_sandbox::run_elevated_provisioning_setup(
+    omc_windows_sandbox::run_elevated_provisioning_setup(
         codex_home,
         real_user,
         provisioning_settings(network)?,
@@ -268,7 +268,7 @@ pub fn run_legacy_setup_preflight(
     env_map: &HashMap<String, String>,
     codex_home: &Path,
 ) -> anyhow::Result<()> {
-    codex_windows_sandbox::run_windows_sandbox_legacy_preflight(
+    omc_windows_sandbox::run_windows_sandbox_legacy_preflight(
         permission_profile,
         workspace_roots,
         codex_home,
@@ -286,7 +286,7 @@ pub fn run_setup_refresh_with_extra_read_roots(
     codex_home: &Path,
     extra_read_roots: Vec<PathBuf>,
 ) -> anyhow::Result<()> {
-    codex_windows_sandbox::run_setup_refresh_with_extra_read_roots(
+    omc_windows_sandbox::run_setup_refresh_with_extra_read_roots(
         permission_profile,
         workspace_roots,
         command_cwd,
@@ -410,7 +410,7 @@ fn emit_windows_sandbox_setup_success_metrics(
     originator_tag: &str,
     duration: std::time::Duration,
 ) {
-    let Some(metrics) = codex_otel::global() else {
+    let Some(metrics) = omc_otel::global() else {
         return;
     };
     let mode_tag = windows_sandbox_setup_mode_tag(mode);
@@ -436,7 +436,7 @@ pub fn emit_windows_sandbox_setup_failure_metrics(
     duration: std::time::Duration,
     _err: &anyhow::Error,
 ) {
-    let Some(metrics) = codex_otel::global() else {
+    let Some(metrics) = omc_otel::global() else {
         return;
     };
     let originator_tag = sanitize_metric_tag_value(originator().value.as_str());
@@ -463,9 +463,9 @@ pub fn emit_windows_sandbox_setup_failure_metrics(
             let mut failure_tags: Vec<(&str, &str)> = vec![("originator", originator_tag)];
             let mut code_tag: Option<String> = None;
             let mut message_tag: Option<String> = None;
-            if let Some(failure) = codex_windows_sandbox::extract_setup_failure(_err) {
+            if let Some(failure) = omc_windows_sandbox::extract_setup_failure(_err) {
                 code_tag = Some(failure.code.as_str().to_string());
-                message_tag = Some(codex_windows_sandbox::sanitize_setup_metric_tag_value(
+                message_tag = Some(omc_windows_sandbox::sanitize_setup_metric_tag_value(
                     &failure.message,
                 ));
             }
@@ -476,10 +476,10 @@ pub fn emit_windows_sandbox_setup_failure_metrics(
                 failure_tags.push(("message", message));
             }
             let metric_name =
-                if codex_windows_sandbox::extract_setup_failure(_err).is_some_and(|failure| {
+                if omc_windows_sandbox::extract_setup_failure(_err).is_some_and(|failure| {
                     matches!(
                         failure.code,
-                        codex_windows_sandbox::SetupErrorCode::OrchestratorHelperLaunchCanceled
+                        omc_windows_sandbox::SetupErrorCode::OrchestratorHelperLaunchCanceled
                     )
                 }) {
                     "codex.windows_sandbox.elevated_setup_canceled"

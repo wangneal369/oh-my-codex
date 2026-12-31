@@ -3,12 +3,12 @@
 mod common;
 
 use anyhow::Result;
-use codex_realtime_webrtc::AudioControls;
-use codex_realtime_webrtc::AudioDeviceKind;
-use codex_realtime_webrtc::AudioDeviceSelection;
-use codex_realtime_webrtc::ConnectionError;
-use codex_realtime_webrtc::RealtimeWebrtcSession;
-use codex_realtime_webrtc::VoiceCall;
+use omc_realtime_webrtc::AudioControls;
+use omc_realtime_webrtc::AudioDeviceKind;
+use omc_realtime_webrtc::AudioDeviceSelection;
+use omc_realtime_webrtc::ConnectionError;
+use omc_realtime_webrtc::RealtimeWebrtcSession;
+use omc_realtime_webrtc::VoiceCall;
 use futures::future::AbortHandle;
 use pretty_assertions::assert_eq;
 use std::fs;
@@ -89,7 +89,7 @@ fn startup_controls_meters_and_helper_loss() -> Result<()> {
     assert_eq!(
         error,
         Some((
-            codex_realtime_webrtc::ConnectionError::AudioSession,
+            omc_realtime_webrtc::ConnectionError::AudioSession,
             "voice audio session stopped unexpectedly".into()
         ))
     );
@@ -159,7 +159,7 @@ fn device_failure_reaches_startup_completion_without_duplicate_error() -> Result
     )?;
     assert_eq!(
         started.handle.apply_answer_sdp("synthetic-answer".into()),
-        Err(codex_realtime_webrtc::ConnectionError::AudioDevices)
+        Err(omc_realtime_webrtc::ConnectionError::AudioDevices)
     );
     started.handle.set_microphone_muted(/*muted*/ true)?;
     assert_eq!(started.handle.take_error(), None);
@@ -202,14 +202,14 @@ async fn device_discovery_does_not_start_capture() -> Result<()> {
     let Some(root) = common::package("device_discovery_does_not_start_capture")? else {
         return Ok(());
     };
-    let package = codex_install_context::InstallContext::current()
+    let package = omc_install_context::InstallContext::current()
         .package_layout
         .as_ref()
         .unwrap();
-    let mut host = codex_realtime_webrtc::VoiceHost::connect(package, common::BUILD_COMMIT).await?;
+    let mut host = omc_realtime_webrtc::VoiceHost::connect(package, common::BUILD_COMMIT).await?;
     assert_eq!(
         host.list_devices(AudioDeviceKind::Input).await?,
-        vec![codex_realtime_webrtc::AudioDevice {
+        vec![omc_realtime_webrtc::AudioDevice {
             name: "Interface".into(),
             channels: 16,
             is_default: true,

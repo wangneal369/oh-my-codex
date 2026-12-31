@@ -1,27 +1,27 @@
 #![cfg(not(target_os = "windows"))]
 
-use codex_core::TurnInputRequest;
-use codex_core::build_startup_models;
+use omc_core::TurnInputRequest;
+use omc_core::build_startup_models;
 use core_test_support::test_codex::local_requests;
 use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
-use codex_features::Feature;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_models_manager::manager::ModelCatalogSettings;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
+use omc_features::Feature;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_models_manager::manager::ModelCatalogSettings;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
 use core_test_support::TempDirExt;
 use core_test_support::load_default_config_for_test;
 use core_test_support::responses;

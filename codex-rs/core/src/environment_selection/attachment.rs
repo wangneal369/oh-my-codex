@@ -4,11 +4,11 @@ use std::sync::Arc;
 
 use async_channel::Receiver;
 use async_channel::Sender;
-use codex_exec_server::Environment;
-use codex_exec_server::EnvironmentConnectionState;
-use codex_protocol::protocol::EnvironmentConnectionEvent;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
+use omc_exec_server::Environment;
+use omc_exec_server::EnvironmentConnectionState;
+use omc_protocol::protocol::EnvironmentConnectionEvent;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use tokio_util::sync::DropGuard;

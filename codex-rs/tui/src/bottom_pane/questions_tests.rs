@@ -1,6 +1,6 @@
 //! Question orchestration retains input buffers and renders pending-question summaries.
 use super::*;
-use codex_protocol::items::AsyncUserInputQuestion;
+use omc_protocol::items::AsyncUserInputQuestion;
 use itertools::Itertools as _;
 use pretty_assertions::assert_eq;
 use tokio::sync::mpsc::unbounded_channel;

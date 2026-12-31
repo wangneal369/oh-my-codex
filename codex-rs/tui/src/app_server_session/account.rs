@@ -2,19 +2,19 @@
 
 use super::*;
 use crate::config_update::EffectiveConfig;
-use codex_app_server_protocol::AccountSessionsListParams;
-use codex_app_server_protocol::AccountSessionsResponse;
-use codex_app_server_protocol::ConfigReadParams;
-use codex_app_server_protocol::GetAccountRateLimitsParams;
-use codex_app_server_protocol::GetAuthStatusParams;
-use codex_app_server_protocol::GetAuthStatusResponse;
-use codex_model_provider_info::OPENAI_PROVIDER_ID;
-use codex_model_provider_info::built_in_model_providers;
+use omc_app_server_protocol::AccountSessionsListParams;
+use omc_app_server_protocol::AccountSessionsResponse;
+use omc_app_server_protocol::ConfigReadParams;
+use omc_app_server_protocol::GetAccountRateLimitsParams;
+use omc_app_server_protocol::GetAuthStatusParams;
+use omc_app_server_protocol::GetAuthStatusResponse;
+use omc_model_provider_info::OPENAI_PROVIDER_ID;
+use omc_model_provider_info::built_in_model_providers;
 
 #[derive(Default)]
 pub(crate) struct SessionAccount {
     pub(crate) display: Option<StatusAccountDisplay>,
-    pub(crate) plan: Option<codex_protocol::account::PlanType>,
+    pub(crate) plan: Option<omc_protocol::account::PlanType>,
     pub(crate) requires_openai_auth: bool,
 }
 

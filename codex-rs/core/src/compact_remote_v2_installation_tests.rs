@@ -8,8 +8,8 @@ use crate::context::world_state::EnvironmentContextMode;
 use crate::context::world_state::EnvironmentsState;
 use crate::context::world_state::WorldState;
 use crate::session::CompactionPrefix;
-use codex_login::CodexAuth;
-use codex_protocol::models::ResponseItem;
+use omc_login::CodexAuth;
+use omc_protocol::models::ResponseItem;
 use core_test_support::responses;
 use futures::future::BoxFuture;
 use pretty_assertions::assert_eq;
@@ -63,7 +63,7 @@ async fn prepared_prefix_installation_respects_caller_intent(
 ) {
     let server = responses::start_mock_server().await;
     let mut provider =
-        codex_model_provider_info::built_in_model_providers(/*openai_base_url*/ None)["openai"]
+        omc_model_provider_info::built_in_model_providers(/*openai_base_url*/ None)["openai"]
             .clone();
     provider.base_url = Some(format!("{}/v1", server.uri()));
     provider.supports_websockets = false;
@@ -112,7 +112,7 @@ async fn prepared_prefix_installation_respects_caller_intent(
                 auth
             }
             HistoryChange::Account => Some(
-                codex_login::AuthManager::from_auth_for_testing_with_home(
+                omc_login::AuthManager::from_auth_for_testing_with_home(
                     CodexAuth::from_api_key("other-account"),
                     std::path::PathBuf::from("unused"),
                 )
@@ -140,7 +140,7 @@ async fn prepared_prefix_installation_respects_caller_intent(
         // The live baseline has no such mapping; a new prefix must not introduce it
         // while keeping the live baseline and suffix.
         cutoff_world_state.add_extension_section(
-            codex_extension_api::WorldStateSectionContribution::new("roots", |_| {
+            omc_extension_api::WorldStateSectionContribution::new("roots", |_| {
                 (Some(serde_json::json!({"r0": "/other-root"})), None)
             })
             .with_window_prefix(),

@@ -1,7 +1,7 @@
 //! A delayed close must not shut down a thread that has already been reloaded.
 
 use super::*;
-use codex_app_server_client::AppServerEvent;
+use omc_app_server_client::AppServerEvent;
 
 #[tokio::test]
 async fn thread_close_exits_only_when_displayed_thread_is_unloaded() -> Result<()> {

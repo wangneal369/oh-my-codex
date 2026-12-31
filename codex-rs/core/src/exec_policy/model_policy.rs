@@ -1,8 +1,8 @@
 use super::ExecPolicyManager;
-use codex_execpolicy::Decision;
-use codex_execpolicy::Policy;
-use codex_execpolicy::PrefixRule;
-use codex_execpolicy::RequirementsExecPolicy;
+use omc_execpolicy::Decision;
+use omc_execpolicy::Policy;
+use omc_execpolicy::PrefixRule;
+use omc_execpolicy::RequirementsExecPolicy;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

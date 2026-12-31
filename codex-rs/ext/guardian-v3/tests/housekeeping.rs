@@ -4,69 +4,69 @@
 #![recursion_limit = "256"]
 
 use chrono::Utc;
-use codex_core::CodexThread;
-use codex_core::config::Config;
-use codex_core::config::Constrained;
-use codex_core::config::GuardianInferenceProvider;
-use codex_core::context::GuardianReviewEvidence;
-use codex_core::guardian_review::AttachedReviewer;
-use codex_core::guardian_review::PreparedAssessment;
-use codex_core::guardian_review::PreserveReviewWrites;
-use codex_core::guardian_review::RecordedReviewMode;
-use codex_core::guardian_review::ReviewPreparationError;
-use codex_core::guardian_review::prepare_review_prewarm;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ThreadReadyInput;
-use codex_extension_api::ThreadStopInput;
-use codex_extension_api::TurnLifecycleContributor;
-use codex_extension_api::TurnStopInput;
-use codex_features::Feature;
-use codex_features::GuardianV3HousekeeperBatchLimit;
-use codex_features::GuardianV3HousekeeperConfigToml;
-use codex_guardian_context::ComposedContext;
-use codex_guardian_context::ContextBudgeting;
-use codex_guardian_context::PlannedAction;
-use codex_guardian_context::PlannedActionKind;
-use codex_guardian_reviewer::GUARDIAN_TRANSCRIPT_START;
-use codex_guardian_reviewer::SessionDisposition;
-use codex_guardian_reviewer::guardian_followup_review_reminder;
-use codex_guardian_v3::ActorReviewer;
-use codex_guardian_v3::EvidenceCursor;
-use codex_guardian_v3::Housekeeper;
-use codex_guardian_v3::LiveDelivery;
-use codex_guardian_v3::LiveRetrievalBinding;
-use codex_guardian_v3::PreparedReviewer;
-use codex_guardian_v3::local_board;
-use codex_history::CodexHarnessMetadata;
-use codex_history::HistoryInitialization;
-use codex_history::ResponseItemEnvelope;
-use codex_history::RolloutItem;
-use codex_message_board::AgentMessageBoard;
-use codex_message_board::ChannelQuery;
-use codex_message_board::PageRequest;
-use codex_message_board::PostQuery;
-use codex_message_board::ReadPostRequest;
-use codex_message_board::SortDirection;
-use codex_message_board::UpsertChannelRequest;
-use codex_protocol::AgentPath;
-use codex_protocol::ThreadId;
-use codex_protocol::approvals::GuardianAssessmentStatus;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TruncationPolicy;
-use codex_protocol::turn_input::TurnInputRequest;
-use codex_protocol::user_input::UserInput;
-use codex_state::SqliteConfig;
-use codex_thread_store::AppendThreadItemsParams;
-use codex_thread_store::PersistContext;
+use omc_core::CodexThread;
+use omc_core::config::Config;
+use omc_core::config::Constrained;
+use omc_core::config::GuardianInferenceProvider;
+use omc_core::context::GuardianReviewEvidence;
+use omc_core::guardian_review::AttachedReviewer;
+use omc_core::guardian_review::PreparedAssessment;
+use omc_core::guardian_review::PreserveReviewWrites;
+use omc_core::guardian_review::RecordedReviewMode;
+use omc_core::guardian_review::ReviewPreparationError;
+use omc_core::guardian_review::prepare_review_prewarm;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ThreadReadyInput;
+use omc_extension_api::ThreadStopInput;
+use omc_extension_api::TurnLifecycleContributor;
+use omc_extension_api::TurnStopInput;
+use omc_features::Feature;
+use omc_features::GuardianV3HousekeeperBatchLimit;
+use omc_features::GuardianV3HousekeeperConfigToml;
+use omc_guardian_context::ComposedContext;
+use omc_guardian_context::ContextBudgeting;
+use omc_guardian_context::PlannedAction;
+use omc_guardian_context::PlannedActionKind;
+use omc_guardian_reviewer::GUARDIAN_TRANSCRIPT_START;
+use omc_guardian_reviewer::SessionDisposition;
+use omc_guardian_reviewer::guardian_followup_review_reminder;
+use omc_guardian_v3::ActorReviewer;
+use omc_guardian_v3::EvidenceCursor;
+use omc_guardian_v3::Housekeeper;
+use omc_guardian_v3::LiveDelivery;
+use omc_guardian_v3::LiveRetrievalBinding;
+use omc_guardian_v3::PreparedReviewer;
+use omc_guardian_v3::local_board;
+use omc_history::CodexHarnessMetadata;
+use omc_history::HistoryInitialization;
+use omc_history::ResponseItemEnvelope;
+use omc_history::RolloutItem;
+use omc_message_board::AgentMessageBoard;
+use omc_message_board::ChannelQuery;
+use omc_message_board::PageRequest;
+use omc_message_board::PostQuery;
+use omc_message_board::ReadPostRequest;
+use omc_message_board::SortDirection;
+use omc_message_board::UpsertChannelRequest;
+use omc_protocol::AgentPath;
+use omc_protocol::ThreadId;
+use omc_protocol::approvals::GuardianAssessmentStatus;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TruncationPolicy;
+use omc_protocol::turn_input::TurnInputRequest;
+use omc_protocol::user_input::UserInput;
+use omc_state::SqliteConfig;
+use omc_thread_store::AppendThreadItemsParams;
+use omc_thread_store::PersistContext;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
 use core_test_support::responses::*;
@@ -729,8 +729,8 @@ async fn routes_captured_originals_and_updates_descriptions(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn root_shutdown_waits_for_the_accepted_evidence_append() -> anyhow::Result<()> {
-    use codex_extension_api::TurnAbortInput;
-    use codex_protocol::protocol::TurnAbortReason;
+    use omc_extension_api::TurnAbortInput;
+    use omc_protocol::protocol::TurnAbortReason;
 
     core_test_support::skip_if_no_network!(Ok(()));
     let home = Arc::new(tempfile::tempdir()?);
@@ -749,14 +749,14 @@ async fn root_shutdown_waits_for_the_accepted_evidence_append() -> anyhow::Resul
         std::fs::write(home.path().join("auth.json"), auth.to_string())
     };
     write_credential("old-token")?;
-    let auth = codex_login::AuthManager::shared(
+    let auth = omc_login::AuthManager::shared(
         home.path().to_path_buf(),
         /*enable_codex_api_key_env*/ false,
-        codex_login::AuthCredentialsStoreMode::File,
+        omc_login::AuthCredentialsStoreMode::File,
         /*forced_chatgpt_workspace_id*/ None,
         /*chatgpt_base_url*/ None,
-        codex_login::AuthKeyringBackendKind::default(),
-        codex_login::test_support::transport_default_auth_route_config(),
+        omc_login::AuthKeyringBackendKind::default(),
+        omc_login::test_support::transport_default_auth_route_config(),
     )
     .await;
     // The root prewarms first. The housekeeper's initial credential is then rejected.
@@ -818,7 +818,7 @@ async fn root_shutdown_waits_for_the_accepted_evidence_append() -> anyhow::Resul
         release: Notify::new(),
     });
     let mut registry = ExtensionRegistryBuilder::default();
-    codex_guardian_v3::install(
+    omc_guardian_v3::install(
         &mut registry,
         Arc::downgrade(&test.thread_manager),
         &test.config,
@@ -835,7 +835,7 @@ async fn root_shutdown_waits_for_the_accepted_evidence_append() -> anyhow::Resul
         .on_thread_ready(ThreadReadyInput {
             config: &test.config,
             session_source: &SessionSource::Exec,
-            history_initialization: codex_history::HistoryInitialization::New,
+            history_initialization: omc_history::HistoryInitialization::New,
             history_mode: ThreadHistoryMode::Paginated,
             session_store: &session,
             thread_store: thread,
@@ -925,7 +925,7 @@ async fn root_shutdown_waits_for_the_accepted_evidence_append() -> anyhow::Resul
             .any(|row| row.channel_name == "release" && row.message_count == 1)
     );
     assert_eq!(
-        codex_core::find_thread_path_by_id_str(
+        omc_core::find_thread_path_by_id_str(
             test.home.path(),
             &housekeeper_id.to_string(),
             /*state_db_ctx*/ None
@@ -1120,7 +1120,7 @@ retrieval_instructions = "{RETRIEVAL}"
             model.defer_environment_context = deferred;
             if named {
                 model.auto_review_model_override = Some(model.slug.clone());
-                model.tool_mode = Some(codex_protocol::openai_models::ToolMode::Direct);
+                model.tool_mode = Some(omc_protocol::openai_models::ToolMode::Direct);
             }
         })
         .with_config(configure)
@@ -1169,7 +1169,7 @@ retrieval_instructions = "{RETRIEVAL}"
         release: Notify::new(),
     });
     let mut registry = ExtensionRegistryBuilder::default();
-    codex_guardian_v3::install(&mut registry, Arc::downgrade(manager), &test.config, {
+    omc_guardian_v3::install(&mut registry, Arc::downgrade(manager), &test.config, {
         let host = Arc::clone(&host);
         move |_| host.clone()
     });
@@ -1243,13 +1243,13 @@ impl ReviewerFixture {
             .expect("unload root");
         let history = test
             .thread_store
-            .load_latest_model_context(codex_thread_store::LoadThreadHistoryParams {
+            .load_latest_model_context(omc_thread_store::LoadThreadHistoryParams {
                 thread_id: root,
                 include_archived: false,
             })
             .await?;
         resume.initial_history =
-            codex_history::InitialHistory::Resumed(codex_history::ResumedHistory {
+            omc_history::InitialHistory::Resumed(omc_history::ResumedHistory {
                 history_revision: None,
                 conversation_id: root,
                 history: Arc::new(history.items),
@@ -1354,7 +1354,7 @@ async fn run_turn(
         ContextBudgeting::Fixed,
         /*frame_native_agent_actions*/ false,
     )?;
-    codex_core::test_support::set_pending_guardian_review(
+    omc_core::test_support::set_pending_guardian_review(
         reviewer,
         context,
         review.take_optional_inputs(),
@@ -1367,7 +1367,7 @@ async fn run_turn(
         .await?;
     wait_for_successful_turn(reviewer).await;
     Ok(
-        codex_core::test_support::take_guardian_input_count(reviewer)
+        omc_core::test_support::take_guardian_input_count(reviewer)
             .expect("accepted review input"),
     )
 }
@@ -1393,7 +1393,7 @@ async fn subscription_returns_a_marked_summary_when_the_description_exceeds_the_
     });
     fixture.mock_reply("seed", &seed.to_string()).await;
     fixture.record(/*order*/ 1, &original).await?;
-    codex_guardian_v3::route_pending_history(Arc::clone(&fixture.root)).await?;
+    omc_guardian_v3::route_pending_history(Arc::clone(&fixture.root)).await?;
 
     let review = reserve(&fixture.root).await?;
     let (_, binding) = fixture.load_reviewer(review.thread_id()).await?;
@@ -1558,7 +1558,7 @@ async fn reused_reviewer_advances_only_past_admitted_posts() -> anyhow::Result<(
             .root
             .review_recorded_call(
                 &serde_json::from_value(call["item"].clone())?,
-                RecordedReviewMode::Attached(Box::pin(codex_guardian_v3::route_pending_history(
+                RecordedReviewMode::Attached(Box::pin(omc_guardian_v3::route_pending_history(
                     Arc::clone(&fixture.root),
                 ))),
                 &CancellationToken::new(),

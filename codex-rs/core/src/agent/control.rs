@@ -22,33 +22,33 @@ use crate::thread_manager::ThreadIdGenerator;
 use crate::thread_manager::ThreadManagerState;
 use crate::thread_manager::default_thread_id_generator;
 use crate::turn_timing::now_unix_timestamp_ms;
-use codex_history::InitialHistory;
-use codex_history::ResumedHistory;
-use codex_protocol::AgentPath;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::items::SubAgentActivityItem;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::ContentItemNamespace;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::HasLegacyEvent;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::ItemStartedEvent;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::user_input::UserInput;
-use codex_thread_store::ReadThreadParams;
-use codex_user_input::ResolvedUserInput;
+use omc_history::InitialHistory;
+use omc_history::ResumedHistory;
+use omc_protocol::AgentPath;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::items::SubAgentActivityItem;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::ContentItemNamespace;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::HasLegacyEvent;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::ItemStartedEvent;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::user_input::UserInput;
+use omc_thread_store::ReadThreadParams;
+use omc_user_input::ResolvedUserInput;
 use futures::StreamExt;
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -714,7 +714,7 @@ impl LocalAgentControl {
             agent_graph_store.upsert_thread_spawn_edge(
                 parent_thread_id,
                 child_thread_id,
-                codex_agent_graph_store::ThreadSpawnEdgeStatus::Open,
+                omc_agent_graph_store::ThreadSpawnEdgeStatus::Open,
             )
         });
         if let Err(err) = upsert.instrument(span).await {

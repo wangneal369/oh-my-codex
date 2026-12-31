@@ -1,17 +1,17 @@
 //! Background compaction eligibility and cancellation.
 
 use super::*;
-use codex_analytics::CompactionReason;
-use codex_analytics::CompactionTrigger;
-use codex_login::CodexAuth;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::TokenUsage;
+use omc_analytics::CompactionReason;
+use omc_analytics::CompactionTrigger;
+use omc_login::CodexAuth;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::TokenUsage;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 
@@ -22,7 +22,7 @@ async fn cancelled_turn_skips_launch_but_preserves_existing_work(trigger: Compac
     let phase = CompactionPhase::MidTurn;
     let server = responses::start_mock_server().await;
     let mut provider =
-        codex_model_provider_info::built_in_model_providers(/*openai_base_url*/ None)["openai"]
+        omc_model_provider_info::built_in_model_providers(/*openai_base_url*/ None)["openai"]
             .clone();
     provider.base_url = Some(format!("{}/v1", server.uri()));
     provider.supports_websockets = false;

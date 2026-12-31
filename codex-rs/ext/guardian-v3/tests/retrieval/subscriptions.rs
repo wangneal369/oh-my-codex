@@ -1,18 +1,18 @@
 //! Guardian can change its own live channel subscriptions and cannot change another actor's.
 
-use codex_guardian_v3::LiveDelivery;
-use codex_guardian_v3::LiveRetrievalBinding;
-use codex_guardian_v3::local_board;
-use codex_message_board::AgentMessageBoard;
-use codex_message_board::AppendRequest;
-use codex_message_board::LocalBoard;
-use codex_message_board::PostDestination;
-use codex_message_board::SubscriptionChange::Subscribe;
-use codex_message_board::SubscriptionRequest;
-use codex_message_board::SubscriptionTarget;
-use codex_protocol::AgentPath;
-use codex_protocol::ThreadId;
-use codex_state::SqliteConfig;
+use omc_guardian_v3::LiveDelivery;
+use omc_guardian_v3::LiveRetrievalBinding;
+use omc_guardian_v3::local_board;
+use omc_message_board::AgentMessageBoard;
+use omc_message_board::AppendRequest;
+use omc_message_board::LocalBoard;
+use omc_message_board::PostDestination;
+use omc_message_board::SubscriptionChange::Subscribe;
+use omc_message_board::SubscriptionRequest;
+use omc_message_board::SubscriptionTarget;
+use omc_protocol::AgentPath;
+use omc_protocol::ThreadId;
+use omc_state::SqliteConfig;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::sync::Arc;

@@ -11,25 +11,25 @@ use crate::housekeeper_sampler::SampleOutcome;
 use crate::inbox::LiveDelivery;
 use crate::sampling::context_input;
 use anyhow::ensure;
-use codex_core::CodexThread;
-use codex_features::GuardianV3HousekeeperBatchLimit;
-use codex_features::GuardianV3HousekeeperConfigToml;
-use codex_guardian_reviewer::GuardianReviewSessionOutcome;
-use codex_guardian_reviewer::ReviewDeadline;
-use codex_guardian_reviewer::run_before_review_deadline;
-use codex_message_board::AgentMessageBoard;
-use codex_message_board::AppendRequest;
-use codex_message_board::ChannelDescription;
-use codex_message_board::ChannelQuery;
-use codex_message_board::PageRequest;
-use codex_message_board::PostDestination;
-use codex_message_board::SortDirection;
-use codex_message_board::UpsertChannelRequest;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::TruncationPolicy;
-use codex_utils_string::to_json_string_bounded;
-use codex_utils_string::truncate_middle_with_marker;
+use omc_core::CodexThread;
+use omc_features::GuardianV3HousekeeperBatchLimit;
+use omc_features::GuardianV3HousekeeperConfigToml;
+use omc_guardian_reviewer::GuardianReviewSessionOutcome;
+use omc_guardian_reviewer::ReviewDeadline;
+use omc_guardian_reviewer::run_before_review_deadline;
+use omc_message_board::AgentMessageBoard;
+use omc_message_board::AppendRequest;
+use omc_message_board::ChannelDescription;
+use omc_message_board::ChannelQuery;
+use omc_message_board::PageRequest;
+use omc_message_board::PostDestination;
+use omc_message_board::SortDirection;
+use omc_message_board::UpsertChannelRequest;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::TruncationPolicy;
+use omc_utils_string::to_json_string_bounded;
+use omc_utils_string::truncate_middle_with_marker;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_json::json;
@@ -93,7 +93,7 @@ impl Housekeeper {
         board: Arc<dyn AgentMessageBoard>,
         delivery: Arc<LiveDelivery>,
         parent: &Arc<CodexThread>,
-        manager: &codex_core::ThreadManager,
+        manager: &omc_core::ThreadManager,
         settings: &GuardianV3HousekeeperConfigToml,
     ) -> anyhow::Result<Self> {
         let owner = delivery.root;
@@ -287,7 +287,7 @@ impl Housekeeper {
             }
             let mut invalid = BTreeSet::new();
             for name in destinations {
-                let reason = if codex_message_board::validate_channel(name).is_err() {
+                let reason = if omc_message_board::validate_channel(name).is_err() {
                     "invalid_channel"
                 } else if !catalog.contains_key(name) && !descriptions.contains_key(name) {
                     "missing_description"

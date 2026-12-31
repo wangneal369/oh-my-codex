@@ -11,16 +11,16 @@
 
 use std::sync::Arc;
 
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadHistoryBuilder;
-use codex_app_server_protocol::ThreadTokenUsage;
-use codex_app_server_protocol::ThreadTokenUsageUpdatedNotification;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnStatus;
-use codex_core::CodexThread;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::EventMsg;
-use codex_rollout::RolloutItem;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadHistoryBuilder;
+use omc_app_server_protocol::ThreadTokenUsage;
+use omc_app_server_protocol::ThreadTokenUsageUpdatedNotification;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnStatus;
+use omc_core::CodexThread;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::EventMsg;
+use omc_rollout::RolloutItem;
 
 use crate::outgoing_message::ConnectionId;
 use crate::outgoing_message::OutgoingMessageSender;
@@ -134,10 +134,10 @@ fn latest_token_usage_turn_id(turns: &[Turn]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use codex_app_server_protocol::build_turns_from_rollout_items;
-    use codex_protocol::protocol::AgentMessageEvent;
-    use codex_protocol::protocol::TokenCountEvent;
-    use codex_protocol::protocol::UserMessageEvent;
+    use omc_app_server_protocol::build_turns_from_rollout_items;
+    use omc_protocol::protocol::AgentMessageEvent;
+    use omc_protocol::protocol::TokenCountEvent;
+    use omc_protocol::protocol::UserMessageEvent;
     use pretty_assertions::assert_eq;
 
     #[test]

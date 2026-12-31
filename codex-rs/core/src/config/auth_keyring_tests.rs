@@ -1,15 +1,15 @@
 use super::*;
-use codex_config::ConfigLayerStack;
-use codex_config::ConfigRequirements;
-use codex_config::ConfigRequirementsToml;
-use codex_config::FeatureRequirementsToml;
-use codex_config::RequirementSource;
-use codex_config::Sourced;
-use codex_config::config_toml::ConfigToml;
-use codex_config::config_toml::ForcedChatgptWorkspaceIds;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_features::FeaturesToml;
-use codex_protocol::config_types::ForcedLoginMethod;
+use omc_config::ConfigLayerStack;
+use omc_config::ConfigRequirements;
+use omc_config::ConfigRequirementsToml;
+use omc_config::FeatureRequirementsToml;
+use omc_config::RequirementSource;
+use omc_config::Sourced;
+use omc_config::config_toml::ConfigToml;
+use omc_config::config_toml::ForcedChatgptWorkspaceIds;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_features::FeaturesToml;
+use omc_protocol::config_types::ForcedLoginMethod;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeMap;
 

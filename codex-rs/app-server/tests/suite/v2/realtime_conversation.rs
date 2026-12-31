@@ -5,75 +5,75 @@ use app_test_support::TestAppServer;
 use app_test_support::create_command_execution_sse_response;
 use app_test_support::create_final_assistant_message_sse_response;
 use app_test_support::create_mock_responses_server_sequence_unchecked;
-use codex_app_server_protocol::CommandExecutionStatus;
-use codex_app_server_protocol::ExperimentalFeatureEnablementSetParams;
-use codex_app_server_protocol::ExperimentalFeatureEnablementSetResponse;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::ItemStartedNotification;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::LoginAccountResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadForkParams;
-use codex_app_server_protocol::ThreadForkResponse;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadItemsListParams;
-use codex_app_server_protocol::ThreadItemsListResponse;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadRealtimeAppendAudioParams;
-use codex_app_server_protocol::ThreadRealtimeAppendAudioResponse;
-use codex_app_server_protocol::ThreadRealtimeAppendSpeechParams;
-use codex_app_server_protocol::ThreadRealtimeAppendSpeechResponse;
-use codex_app_server_protocol::ThreadRealtimeAppendTextParams;
-use codex_app_server_protocol::ThreadRealtimeAppendTextResponse;
-use codex_app_server_protocol::ThreadRealtimeAudioChunk;
-use codex_app_server_protocol::ThreadRealtimeClosedNotification;
-use codex_app_server_protocol::ThreadRealtimeErrorNotification;
-use codex_app_server_protocol::ThreadRealtimeInitialItem;
-use codex_app_server_protocol::ThreadRealtimeItem;
-use codex_app_server_protocol::ThreadRealtimeItemAddedNotification;
-use codex_app_server_protocol::ThreadRealtimeItemCompletedNotification;
-use codex_app_server_protocol::ThreadRealtimeItemContent;
-use codex_app_server_protocol::ThreadRealtimeItemStartedNotification;
-use codex_app_server_protocol::ThreadRealtimeItemTranscriptDeltaNotification;
-use codex_app_server_protocol::ThreadRealtimeListVoicesParams;
-use codex_app_server_protocol::ThreadRealtimeListVoicesResponse;
-use codex_app_server_protocol::ThreadRealtimeOutputAudioDeltaNotification;
-use codex_app_server_protocol::ThreadRealtimeSdpNotification;
-use codex_app_server_protocol::ThreadRealtimeStartParams;
-use codex_app_server_protocol::ThreadRealtimeStartResponse;
-use codex_app_server_protocol::ThreadRealtimeStartTransport;
-use codex_app_server_protocol::ThreadRealtimeStartedNotification;
-use codex_app_server_protocol::ThreadRealtimeStopParams;
-use codex_app_server_protocol::ThreadRealtimeStopResponse;
-use codex_app_server_protocol::ThreadRealtimeTranscriptDeltaNotification;
-use codex_app_server_protocol::ThreadRealtimeTranscriptDoneNotification;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::ThreadTimelineEntry;
-use codex_app_server_protocol::ThreadTimelineListParams;
-use codex_app_server_protocol::ThreadTimelineListResponse;
-use codex_app_server_protocol::ThreadTurnsListParams;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnStartedNotification;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::TurnSteerParams;
-use codex_app_server_protocol::TurnSteerResponse;
-use codex_app_server_protocol::TurnsPage;
-use codex_app_server_protocol::UserInput as V2UserInput;
-use codex_login::default_client::RESIDENCY_HEADER_NAME;
-use codex_protocol::protocol::CodexResponseHandoffMode;
-use codex_protocol::protocol::ConversationTextRole;
-use codex_protocol::protocol::RealtimeConversationVersion;
-use codex_protocol::protocol::RealtimeOutputModality;
-use codex_protocol::protocol::RealtimeVoice;
-use codex_protocol::protocol::RealtimeVoicesList;
+use omc_app_server_protocol::CommandExecutionStatus;
+use omc_app_server_protocol::ExperimentalFeatureEnablementSetParams;
+use omc_app_server_protocol::ExperimentalFeatureEnablementSetResponse;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::ItemStartedNotification;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::LoginAccountResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadForkParams;
+use omc_app_server_protocol::ThreadForkResponse;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadItemsListParams;
+use omc_app_server_protocol::ThreadItemsListResponse;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadRealtimeAppendAudioParams;
+use omc_app_server_protocol::ThreadRealtimeAppendAudioResponse;
+use omc_app_server_protocol::ThreadRealtimeAppendSpeechParams;
+use omc_app_server_protocol::ThreadRealtimeAppendSpeechResponse;
+use omc_app_server_protocol::ThreadRealtimeAppendTextParams;
+use omc_app_server_protocol::ThreadRealtimeAppendTextResponse;
+use omc_app_server_protocol::ThreadRealtimeAudioChunk;
+use omc_app_server_protocol::ThreadRealtimeClosedNotification;
+use omc_app_server_protocol::ThreadRealtimeErrorNotification;
+use omc_app_server_protocol::ThreadRealtimeInitialItem;
+use omc_app_server_protocol::ThreadRealtimeItem;
+use omc_app_server_protocol::ThreadRealtimeItemAddedNotification;
+use omc_app_server_protocol::ThreadRealtimeItemCompletedNotification;
+use omc_app_server_protocol::ThreadRealtimeItemContent;
+use omc_app_server_protocol::ThreadRealtimeItemStartedNotification;
+use omc_app_server_protocol::ThreadRealtimeItemTranscriptDeltaNotification;
+use omc_app_server_protocol::ThreadRealtimeListVoicesParams;
+use omc_app_server_protocol::ThreadRealtimeListVoicesResponse;
+use omc_app_server_protocol::ThreadRealtimeOutputAudioDeltaNotification;
+use omc_app_server_protocol::ThreadRealtimeSdpNotification;
+use omc_app_server_protocol::ThreadRealtimeStartParams;
+use omc_app_server_protocol::ThreadRealtimeStartResponse;
+use omc_app_server_protocol::ThreadRealtimeStartTransport;
+use omc_app_server_protocol::ThreadRealtimeStartedNotification;
+use omc_app_server_protocol::ThreadRealtimeStopParams;
+use omc_app_server_protocol::ThreadRealtimeStopResponse;
+use omc_app_server_protocol::ThreadRealtimeTranscriptDeltaNotification;
+use omc_app_server_protocol::ThreadRealtimeTranscriptDoneNotification;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::ThreadTimelineEntry;
+use omc_app_server_protocol::ThreadTimelineListParams;
+use omc_app_server_protocol::ThreadTimelineListResponse;
+use omc_app_server_protocol::ThreadTurnsListParams;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnStartedNotification;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::TurnSteerParams;
+use omc_app_server_protocol::TurnSteerResponse;
+use omc_app_server_protocol::TurnsPage;
+use omc_app_server_protocol::UserInput as V2UserInput;
+use omc_login::default_client::RESIDENCY_HEADER_NAME;
+use omc_protocol::protocol::CodexResponseHandoffMode;
+use omc_protocol::protocol::ConversationTextRole;
+use omc_protocol::protocol::RealtimeConversationVersion;
+use omc_protocol::protocol::RealtimeOutputModality;
+use omc_protocol::protocol::RealtimeVoice;
+use omc_protocol::protocol::RealtimeVoicesList;
 use core_test_support::responses;
 use core_test_support::responses::WebSocketConnectionConfig;
 use core_test_support::responses::WebSocketRequest;
@@ -1906,7 +1906,7 @@ async fn realtime_conversation_stop_emits_closed_notification(
                 Some(serde_json::json!({"threadId": started.thread_id})),
             )
             .await?;
-        let history: codex_app_server_protocol::ThreadRealtimeListResponse =
+        let history: omc_app_server_protocol::ThreadRealtimeListResponse =
             timeout(DEFAULT_TIMEOUT, mcp.read_response(request)).await??;
         let start_id = "realtime-session-start:call:Voice/one";
         let request = mcp
@@ -1915,7 +1915,7 @@ async fn realtime_conversation_stop_emits_closed_notification(
                 Some(serde_json::json!({"threadId": started.thread_id, "eventId": start_id})),
             )
             .await?;
-        let start: codex_app_server_protocol::ThreadRealtimeListResponse =
+        let start: omc_app_server_protocol::ThreadRealtimeListResponse =
             timeout(DEFAULT_TIMEOUT, mcp.read_response(request)).await??;
         let [start] = start.data.as_slice() else {
             panic!("the known call ID should resolve its opening marker");
@@ -4772,7 +4772,7 @@ async fn realtime_requests_use_runtime_auth(transport: &str, mode: &str) -> Resu
                 read_notification(&mut app, "thread/realtime/started").await?;
             if sideband {
                 // The parent acknowledges the second handshake, caused by a server disconnect.
-                let client = codex_login::default_client::create_client_without_request_logging();
+                let client = omc_login::default_client::create_client_without_request_logging();
                 timeout(DEFAULT_TIMEOUT, async {
                     loop {
                         if client

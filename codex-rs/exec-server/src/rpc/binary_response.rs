@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use bytes::Buf;
 use bytes::Bytes;
-use codex_exec_server_protocol::JSONRPCErrorError;
+use omc_exec_server_protocol::JSONRPCErrorError;
 use tokio::time::Instant;
 
 use crate::ExecServerError;

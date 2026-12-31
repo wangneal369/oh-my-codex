@@ -1,18 +1,18 @@
 //! Check which registered executors expose plugin/reconcile and which login they use.
 
-use codex_exec_server::ExecServerClient;
-use codex_exec_server::ExecServerError;
-use codex_exec_server::NoiseChannelIdentity;
-use codex_exec_server::NoiseRendezvousConnectArgs;
-use codex_exec_server::NoiseRendezvousConnectBundle;
-use codex_exec_server_test_support::relay::TEST_TIMEOUT;
-use codex_exec_server_test_support::relay::accept_websocket;
-use codex_exec_server_test_support::relay::proxy_relay_frames;
-use codex_exec_server_test_support::relay::registered_executor_public_key;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_utils_cargo_bin::cargo_bin;
-use codex_utils_process::background_command;
+use omc_exec_server::ExecServerClient;
+use omc_exec_server::ExecServerError;
+use omc_exec_server::NoiseChannelIdentity;
+use omc_exec_server::NoiseRendezvousConnectArgs;
+use omc_exec_server::NoiseRendezvousConnectBundle;
+use omc_exec_server_test_support::relay::TEST_TIMEOUT;
+use omc_exec_server_test_support::relay::accept_websocket;
+use omc_exec_server_test_support::relay::proxy_relay_frames;
+use omc_exec_server_test_support::relay::registered_executor_public_key;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_utils_cargo_bin::cargo_bin;
+use omc_utils_process::background_command;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::fs;

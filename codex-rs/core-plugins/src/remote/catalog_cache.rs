@@ -4,7 +4,7 @@ use super::RemotePluginScope;
 use super::RemotePluginServiceConfig;
 use chrono::DateTime;
 use chrono::Utc;
-use codex_login::CodexAuth;
+use omc_login::CodexAuth;
 use serde::Deserialize;
 use serde::Deserializer;
 use serde::Serialize;
@@ -281,7 +281,7 @@ pub(crate) fn write_cached_directory_plugins(
     }) else {
         return;
     };
-    let _ = codex_utils_path::write_atomically(&cache_path, &contents);
+    let _ = omc_utils_path::write_atomically(&cache_path, &contents);
 }
 
 pub(crate) fn remove_cached_directory_plugins(

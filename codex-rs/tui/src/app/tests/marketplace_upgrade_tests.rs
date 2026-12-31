@@ -4,9 +4,9 @@ use super::*;
 use crate::app::owned_transcript::tests::buffer_text;
 use crate::chatwidget::tests::helpers::normalize_snapshot_paths;
 use crate::custom_terminal::test_support::last_rendered_buffer;
-use codex_app_server_client::AppServerEvent;
-use codex_config::MarketplaceConfigUpdate;
-use codex_config::record_user_marketplace;
+use omc_app_server_client::AppServerEvent;
+use omc_config::MarketplaceConfigUpdate;
+use omc_config::record_user_marketplace;
 
 #[tokio::test]
 async fn automatic_marketplace_upgrade_failure_shows_warning() -> Result<()> {

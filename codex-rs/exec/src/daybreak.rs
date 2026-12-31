@@ -1,21 +1,21 @@
 //! Resolve the cyber treatment for an exec turn from the connected server's catalog.
 
 use crate::RequestIdSequencer;
-use codex_app_server_client::AppServerClient;
-use codex_app_server_protocol::Account;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::CyberAccessProgram;
-use codex_app_server_protocol::ExperimentalFeatureListParams;
-use codex_app_server_protocol::ExperimentalFeatureListResponse;
-use codex_app_server_protocol::GetAccountParams;
-use codex_app_server_protocol::GetAccountResponse;
-use codex_app_server_protocol::ModelListParams;
-use codex_app_server_protocol::ModelListResponse;
-use codex_core::config::Config;
-use codex_features::Feature;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::openai_models::ModelAccessPrograms;
-use codex_protocol::protocol::SessionConfiguredEvent;
+use omc_app_server_client::AppServerClient;
+use omc_app_server_protocol::Account;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::CyberAccessProgram;
+use omc_app_server_protocol::ExperimentalFeatureListParams;
+use omc_app_server_protocol::ExperimentalFeatureListResponse;
+use omc_app_server_protocol::GetAccountParams;
+use omc_app_server_protocol::GetAccountResponse;
+use omc_app_server_protocol::ModelListParams;
+use omc_app_server_protocol::ModelListResponse;
+use omc_core::config::Config;
+use omc_features::Feature;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::openai_models::ModelAccessPrograms;
+use omc_protocol::protocol::SessionConfiguredEvent;
 
 pub(crate) async fn program_for_turn(
     config: &Config,

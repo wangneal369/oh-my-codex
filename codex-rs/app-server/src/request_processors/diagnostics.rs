@@ -1,9 +1,9 @@
-use codex_app_server_protocol::ServerDiagnosticsGauge;
-use codex_app_server_protocol::ServerDiagnosticsProcess;
-use codex_app_server_protocol::ServerDiagnosticsResponse;
+use omc_app_server_protocol::ServerDiagnosticsGauge;
+use omc_app_server_protocol::ServerDiagnosticsProcess;
+use omc_app_server_protocol::ServerDiagnosticsResponse;
 
 pub(crate) fn read_server_diagnostics() -> ServerDiagnosticsResponse {
-    let diagnostics = codex_diagnostics::snapshot();
+    let diagnostics = omc_diagnostics::snapshot();
 
     ServerDiagnosticsResponse {
         process: ServerDiagnosticsProcess {

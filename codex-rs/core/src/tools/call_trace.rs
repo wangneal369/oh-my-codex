@@ -4,9 +4,9 @@
 
 use std::time::Duration;
 
-use codex_protocol::DEFAULT_FUNCTION_NAMESPACE;
-use codex_protocol::ThreadId;
-use codex_tools::ToolName;
+use omc_protocol::DEFAULT_FUNCTION_NAMESPACE;
+use omc_protocol::ThreadId;
+use omc_tools::ToolName;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Source {

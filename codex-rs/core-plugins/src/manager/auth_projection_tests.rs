@@ -4,8 +4,8 @@
 
 use super::*;
 use crate::test_support::set_test_auth_mode;
-use codex_login::test_support::auth_manager_with_agent_identity;
-use codex_plugin::PluginId;
+use omc_login::test_support::auth_manager_with_agent_identity;
+use omc_plugin::PluginId;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]

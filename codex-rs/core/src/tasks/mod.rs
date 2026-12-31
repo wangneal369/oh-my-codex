@@ -12,8 +12,8 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
 
-use codex_diagnostics::Gauge;
-use codex_extension_api::ThreadIdleCause;
+use omc_diagnostics::Gauge;
+use omc_extension_api::ThreadIdleCause;
 use futures::future::BoxFuture;
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -46,35 +46,35 @@ use crate::state::TurnAdmission;
 use crate::state::TurnKind;
 use crate::state::TurnState;
 use crate::turn_diff_tracker::TurnDiffTracker;
-use codex_analytics::IncompleteReason;
-use codex_analytics::TurnProfileFact;
-use codex_analytics::TurnTokenUsageFact;
-use codex_context_fragments::RenderedFragment;
-use codex_otel::SessionTelemetry;
-use codex_otel::TURN_E2E_DURATION_METRIC;
-use codex_otel::TURN_MEMORY_METRIC;
-use codex_otel::TURN_NETWORK_PROXY_METRIC;
-use codex_otel::TURN_TOOL_CALL_METRIC;
-use codex_otel::TURN_UNIFIED_EXEC_RUNNING_PROCESSES_METRIC;
-use codex_otel::auth_storage::AuthStorageOriginator;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::ErrorEvent;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::TokenUsage;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_protocol::protocol::TurnAbortedEvent;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_protocol::protocol::TurnDiffEvent;
-use codex_protocol::turn_input::NotSubmittedReason;
-use codex_protocol::turn_input::TurnInputSubmission;
-use codex_thread_store::PersistContext;
+use omc_analytics::IncompleteReason;
+use omc_analytics::TurnProfileFact;
+use omc_analytics::TurnTokenUsageFact;
+use omc_context_fragments::RenderedFragment;
+use omc_otel::SessionTelemetry;
+use omc_otel::TURN_E2E_DURATION_METRIC;
+use omc_otel::TURN_MEMORY_METRIC;
+use omc_otel::TURN_NETWORK_PROXY_METRIC;
+use omc_otel::TURN_TOOL_CALL_METRIC;
+use omc_otel::TURN_UNIFIED_EXEC_RUNNING_PROCESSES_METRIC;
+use omc_otel::auth_storage::AuthStorageOriginator;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::ErrorEvent;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::TokenUsage;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_protocol::protocol::TurnAbortedEvent;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_protocol::protocol::TurnDiffEvent;
+use omc_protocol::turn_input::NotSubmittedReason;
+use omc_protocol::turn_input::TurnInputSubmission;
+use omc_thread_store::PersistContext;
 
-use codex_features::Feature;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::Result as CodexResult;
+use omc_features::Feature;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::Result as CodexResult;
 pub(crate) use user_shell::UserShellCommandMode;
 pub(crate) use user_shell::execute_user_shell_command;
 
@@ -341,7 +341,7 @@ impl Session {
         self.emit_turn_start_lifecycle(
             turn_context.as_ref(),
             Some(&token_usage_at_turn_start),
-            codex_extension_api::TurnStartPhase::BeforeTaskRegistration,
+            omc_extension_api::TurnStartPhase::BeforeTaskRegistration,
         )
         .await;
 
@@ -435,7 +435,7 @@ impl Session {
             codex.turn.guardian_completion = field::Empty,
         );
         let storage_originator = AuthStorageOriginator::from_client_name(&turn_context.originator);
-        let span_link = codex_otel::SpanLink::capture(&turn_span);
+        let span_link = omc_otel::SpanLink::capture(&turn_span);
         let command = command(&worker_cancellation);
         let turn_future = async move {
             session
@@ -492,7 +492,7 @@ impl Session {
     pub(crate) fn has_outstanding_durable_sleep(&self) -> bool {
         self.services
             .thread_extension_data
-            .get::<codex_extension_items::sleep::SleepItem>()
+            .get::<omc_extension_items::sleep::SleepItem>()
             .is_some()
     }
 
@@ -570,7 +570,7 @@ impl Session {
         turn_context
             .turn_metadata_state
             .update_responsesapi_client_metadata(
-                codex_protocol::turn_input::ResponsesApiClientMetadataUpdate {
+                omc_protocol::turn_input::ResponsesApiClientMetadataUpdate {
                     replacement: Some(start_options.inherited_client_metadata),
                     ..Default::default()
                 },

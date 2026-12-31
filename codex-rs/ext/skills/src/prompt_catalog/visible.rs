@@ -2,9 +2,9 @@
 //! Borrow the prepared entries so their canonical package and alternate read routes stay intact.
 
 use crate::catalog::SkillCatalogEntry;
-use codex_extension_api::PluginIdentity;
-use codex_utils_plugins::PluginIndex;
-use codex_utils_plugins::PluginPriority;
+use omc_extension_api::PluginIdentity;
+use omc_utils_plugins::PluginIndex;
+use omc_utils_plugins::PluginPriority;
 use std::collections::BTreeMap;
 use std::collections::HashSet;
 

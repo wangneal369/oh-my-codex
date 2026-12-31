@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::Weak;
 use std::sync::atomic::Ordering;
 
-use codex_utils_path_uri::PathUri;
+use omc_utils_path_uri::PathUri;
 
 use super::ExecServerClient;
 use super::ExecServerError;

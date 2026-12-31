@@ -42,21 +42,21 @@ use crate::unified_exec::TerminalPermissions;
 use crate::unified_exec::TerminalSandboxSource;
 use crate::unified_exec::UnifiedExecProcess;
 use crate::unified_exec::UnifiedExecProcessManager;
-use codex_core_plugins::PluginMetricsSidecar;
-use codex_features::Feature;
-use codex_file_system::WindowsSandboxSelection;
-use codex_network_proxy::CREDENTIAL_BROKER_ACTIVE_ENV_KEY;
-use codex_network_proxy::NetworkProxy;
-use codex_network_proxy::RemoteCredentialMasking;
-use codex_network_proxy::RemoteNetworkProxyConfig;
-use codex_protocol::error::CodexErr;
-use codex_protocol::models::AdditionalPermissionProfile;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::WarningEvent;
-use codex_sandboxing::SandboxCommand;
-use codex_sandboxing::policy_transforms::merge_permission_profiles;
-use codex_shell_command::powershell::prefix_powershell_script_with_utf8;
-use codex_utils_path_uri::PathUri;
+use omc_core_plugins::PluginMetricsSidecar;
+use omc_features::Feature;
+use omc_file_system::WindowsSandboxSelection;
+use omc_network_proxy::CREDENTIAL_BROKER_ACTIVE_ENV_KEY;
+use omc_network_proxy::NetworkProxy;
+use omc_network_proxy::RemoteCredentialMasking;
+use omc_network_proxy::RemoteNetworkProxyConfig;
+use omc_protocol::error::CodexErr;
+use omc_protocol::models::AdditionalPermissionProfile;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::WarningEvent;
+use omc_sandboxing::SandboxCommand;
+use omc_sandboxing::policy_transforms::merge_permission_profiles;
+use omc_shell_command::powershell::prefix_powershell_script_with_utf8;
+use omc_utils_path_uri::PathUri;
 use std::collections::HashMap;
 use std::io;
 use std::sync::Arc;
@@ -78,7 +78,7 @@ pub struct UnifiedExecRequest<'a> {
     pub(crate) reservation: &'a Arc<ProcessIdReservation>,
     pub env: HashMap<String, String>,
     pub exec_server_env_config: Option<ExecServerEnvConfig>,
-    pub shell_snapshot: Option<codex_exec_server::ShellSnapshotRequest>,
+    pub shell_snapshot: Option<omc_exec_server::ShellSnapshotRequest>,
     pub explicit_env_overrides: HashMap<String, String>,
     pub network: Option<NetworkProxy>,
     pub exec_approval_requirement: ExecApprovalRequirement,
@@ -415,7 +415,7 @@ impl<'a> ToolRuntime<UnifiedExecRequest<'_>, UnifiedExecAttempt> for UnifiedExec
                 .into_iter()
                 .chain(broker.context_keys)
             {
-                if !codex_network_proxy::is_credential_broker_provider_env_key(&key)
+                if !omc_network_proxy::is_credential_broker_provider_env_key(&key)
                     && let Some(value) = env.get(&key)
                 {
                     explicit_env_overrides.insert(key, value.clone());
@@ -478,7 +478,7 @@ impl<'a> ToolRuntime<UnifiedExecRequest<'_>, UnifiedExecAttempt> for UnifiedExec
         let brokered_shell_snapshot_missing = !environment_is_remote
             && managed_network.is_some()
             && env
-                .get(codex_network_proxy::CREDENTIAL_BROKER_ACTIVE_ENV_KEY)
+                .get(omc_network_proxy::CREDENTIAL_BROKER_ACTIVE_ENV_KEY)
                 .is_some_and(|active| active == "1")
             && command
                 .get(1)
@@ -557,7 +557,7 @@ impl<'a> ToolRuntime<UnifiedExecRequest<'_>, UnifiedExecAttempt> for UnifiedExec
         let snapshot_permissions = shell_snapshot_location
             .as_ref()
             .filter(|_| {
-                env.get(codex_network_proxy::CREDENTIAL_BROKER_ACTIVE_ENV_KEY)
+                env.get(omc_network_proxy::CREDENTIAL_BROKER_ACTIVE_ENV_KEY)
                     .is_some_and(|active| active == "1")
             })
             .and_then(|path| {
@@ -729,15 +729,15 @@ mod tests {
     use crate::tools::handlers::EffectiveAdditionalPermissions;
     use crate::tools::handlers::unified_exec::ResolvedCommand;
     use crate::tools::sandboxing::ToolRuntime;
-    use codex_exec_server::Environment;
-    use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-    use codex_protocol::config_types::WindowsSandboxLevel;
-    use codex_protocol::models::PermissionProfile;
-    use codex_protocol::protocol::EnvironmentConfig;
-    use codex_protocol::protocol::EnvironmentConfigState;
-    use codex_protocol::protocol::TurnEnvironmentSelection;
-    use codex_utils_absolute_path::AbsolutePathBuf;
-    use codex_utils_path_uri::PathUri;
+    use omc_exec_server::Environment;
+    use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+    use omc_protocol::config_types::WindowsSandboxLevel;
+    use omc_protocol::models::PermissionProfile;
+    use omc_protocol::protocol::EnvironmentConfig;
+    use omc_protocol::protocol::EnvironmentConfigState;
+    use omc_protocol::protocol::TurnEnvironmentSelection;
+    use omc_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_path_uri::PathUri;
     use pretty_assertions::assert_eq;
     use std::sync::Arc;
     use std::time::Duration;
@@ -755,7 +755,7 @@ mod tests {
                     allow_login_shell: true,
                     workspace_roots: Vec::new(),
                     windows_sandbox_level: WindowsSandboxLevel::Disabled,
-                    windows_sandbox_type: codex_sandboxing::SandboxType::None,
+                    windows_sandbox_type: omc_sandboxing::SandboxType::None,
                     use_legacy_landlock: false,
                     permission_profile: PermissionProfileSnapshot::legacy(
                         PermissionProfile::read_only(),

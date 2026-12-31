@@ -6,17 +6,17 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use anyhow::Result;
-use codex_app_server_protocol::FilePatch;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadTurnMetadataRecord;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::extract_turn_metadata;
-use codex_protocol::ThreadId;
-use codex_state::SqliteConfig;
-use codex_thread_store::LocalThreadStore;
-use codex_thread_store::ThreadStore;
-use codex_thread_store::TurnChange;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_app_server_protocol::FilePatch;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadTurnMetadataRecord;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::extract_turn_metadata;
+use omc_protocol::ThreadId;
+use omc_state::SqliteConfig;
+use omc_thread_store::LocalThreadStore;
+use omc_thread_store::ThreadStore;
+use omc_thread_store::TurnChange;
+use omc_utils_path_uri::LegacyAppPathString;
 use tokio::sync::mpsc;
 
 use super::Contribution;

@@ -1,10 +1,10 @@
 //! Aggregate statusline counters with fixed labels and analytics consent captured at launch.
 
 use crate::chatwidget::ChatWidget;
-use codex_config::types::DEFAULT_OTEL_ENVIRONMENT;
-use codex_config::types::OtelConfig;
-use codex_config::types::OtelExporterKind;
-use codex_otel::MetricsClient;
+use omc_config::types::DEFAULT_OTEL_ENVIRONMENT;
+use omc_config::types::OtelConfig;
+use omc_config::types::OtelExporterKind;
+use omc_otel::MetricsClient;
 
 #[derive(Default)]
 pub(crate) struct StatuslineMetrics {
@@ -39,7 +39,7 @@ impl StatuslineMetrics {
             OtelExporterKind::None => false,
             OtelExporterKind::Statsig => {
                 otel.environment == DEFAULT_OTEL_ENVIRONMENT
-                    && codex_otel::bounded_originator_tag_value(originator) == originator
+                    && omc_otel::bounded_originator_tag_value(originator) == originator
                     && [
                         "OTEL_RESOURCE_ATTRIBUTES",
                         "OTEL_EXPORTER_OTLP_METRICS_HEADERS",

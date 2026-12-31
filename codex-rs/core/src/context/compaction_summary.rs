@@ -1,7 +1,7 @@
 use super::ContextualUserFragment;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::input_text;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::input_text;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CompactionSummary {
@@ -9,7 +9,7 @@ pub(crate) struct CompactionSummary {
 }
 
 impl CompactionSummary {
-    pub(crate) const KIND: &str = codex_context_fragments::COMPACTION_SUMMARY_KIND;
+    pub(crate) const KIND: &str = omc_context_fragments::COMPACTION_SUMMARY_KIND;
 
     pub(crate) fn new(summary: impl Into<String>) -> Self {
         Self {

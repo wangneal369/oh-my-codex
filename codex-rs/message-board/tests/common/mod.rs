@@ -9,11 +9,11 @@ use std::sync::atomic::Ordering;
 
 use chrono::DateTime;
 use chrono::Utc;
-use codex_message_board::*;
-use codex_protocol::AgentPath;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result;
+use omc_message_board::*;
+use omc_protocol::AgentPath;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result;
 use futures::future::BoxFuture;
 
 pub struct Host {

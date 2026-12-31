@@ -1,9 +1,9 @@
 //! Conversation settings shared by the headless exec and review commands.
 
 use crate::Cli;
-use codex_config::TomlValue;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_utils_cli::ConversationFlag;
+use omc_config::TomlValue;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_utils_cli::ConversationFlag;
 
 #[derive(clap::Args, Debug, Default)]
 pub struct ConversationOptions {

@@ -12,14 +12,14 @@ use std::time::Duration;
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::ensure;
-use codex_windows_sandbox::APP_CORE_RUNNER_ALIAS;
-use codex_windows_sandbox::SandboxRuntimeAccount;
-use codex_windows_sandbox::logon_existing_sandbox_account;
-use codex_windows_sandbox::resolve_sid as lookup_sid;
-use codex_windows_sandbox::sandbox_secrets_dir;
-use codex_windows_sandbox::string_from_sid_bytes;
-use codex_windows_sandbox::to_wide;
-use codex_windows_sandbox::token_groups;
+use omc_windows_sandbox::APP_CORE_RUNNER_ALIAS;
+use omc_windows_sandbox::SandboxRuntimeAccount;
+use omc_windows_sandbox::logon_existing_sandbox_account;
+use omc_windows_sandbox::resolve_sid as lookup_sid;
+use omc_windows_sandbox::sandbox_secrets_dir;
+use omc_windows_sandbox::string_from_sid_bytes;
+use omc_windows_sandbox::to_wide;
+use omc_windows_sandbox::token_groups;
 use windows::Foundation::AsyncStatus;
 use windows::Management::Deployment::DeploymentOptions;
 use windows::Management::Deployment::PackageInstallState;
@@ -265,7 +265,7 @@ pub(crate) fn provision(
 pub(crate) fn prepare_cleanup(record: InstallationRecord) -> Result<InstallationRecord> {
     validate_record(&record)?;
     for account in &record.runtime()?.accounts {
-        if codex_windows_sandbox::local_user_flags(account.account.username())?.is_some() {
+        if omc_windows_sandbox::local_user_flags(account.account.username())?.is_some() {
             validate_account_sid(account)?;
         }
     }
@@ -361,7 +361,7 @@ pub(crate) fn validate_target(
     account: SandboxRuntimeAccount,
     expected_sid: Option<&str>,
 ) -> Result<String> {
-    let user = unsafe { codex_windows_sandbox::get_user_sid_bytes(token) }?;
+    let user = unsafe { omc_windows_sandbox::get_user_sid_bytes(token) }?;
     let user_sid = string_from_sid_bytes(&user).map_err(anyhow::Error::msg)?;
     ensure!(
         expected_sid.is_none_or(|expected| expected == user_sid),
@@ -376,7 +376,7 @@ pub(crate) fn validate_target(
     }
     .context("read runtime account groups")?;
     ensure!(groups.len() <= 256, "invalid runtime account groups");
-    let sandbox_group = lookup_sid(codex_windows_sandbox::SANDBOX_USERS_GROUP)?;
+    let sandbox_group = lookup_sid(omc_windows_sandbox::SANDBOX_USERS_GROUP)?;
     let mut sandbox_member = false;
     for group in groups {
         ensure!(

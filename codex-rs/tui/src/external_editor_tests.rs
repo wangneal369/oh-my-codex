@@ -1,10 +1,10 @@
 use super::editor_directory;
 #[cfg(unix)]
 use super::run_editor;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use std::fs;
 use std::path::Path;

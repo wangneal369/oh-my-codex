@@ -1,8 +1,8 @@
 //! Model-visible context for standalone web search.
 
 use super::*;
-use codex_api::SEARCH_MCP_CONTEXT_KEY;
-use codex_protocol::config_types::WebSearchMode;
+use omc_api::SEARCH_MCP_CONTEXT_KEY;
+use omc_protocol::config_types::WebSearchMode;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::apps_test_server::recorded_apps_tool_calls;
 use core_test_support::runtime_auth::PROBE_SERVER;
@@ -55,9 +55,9 @@ async fn literature_search_and_open() -> Result<()> {
     )
     .await;
 
-    let auth = codex_core::test_support::auth_manager_from_auth(CodexAuth::from_api_key("dummy"));
+    let auth = omc_core::test_support::auth_manager_from_auth(CodexAuth::from_api_key("dummy"));
     let mut extensions = ExtensionRegistryBuilder::new();
-    codex_web_search_extension::install(&mut extensions, Arc::clone(&auth));
+    omc_web_search_extension::install(&mut extensions, Arc::clone(&auth));
     let test = test_codex()
         .with_auth_manager(auth)
         .with_extensions(Arc::new(extensions.build()))
@@ -108,19 +108,19 @@ const SEARCH_NAMESPACE: &str = "mcp__codex_apps__search";
 const WEB_RUN: &str = "_service_web_run";
 
 fn search_mcp_builder() -> core_test_support::test_codex::TestCodexBuilder {
-    let auth = codex_core::test_support::auth_manager_from_auth(
+    let auth = omc_core::test_support::auth_manager_from_auth(
         CodexAuth::create_dummy_chatgpt_auth_for_testing(),
     );
     let mut extensions = ExtensionRegistryBuilder::new();
-    codex_web_search_extension::install(&mut extensions, Arc::clone(&auth));
+    omc_web_search_extension::install(&mut extensions, Arc::clone(&auth));
     core_test_support::apps_test_server::search_capable_apps_builder(
-        codex_model_provider::DEFAULT_CHATGPT_BASE_URL,
+        omc_model_provider::DEFAULT_CHATGPT_BASE_URL,
     )
     .with_auth_manager(auth)
     .with_extensions(Arc::new(extensions.build()))
     .with_config(|config| {
         config.model_provider.base_url =
-            Some(codex_model_provider_info::CHATGPT_CODEX_BASE_URL.to_owned());
+            Some(omc_model_provider_info::CHATGPT_CODEX_BASE_URL.to_owned());
         config.use_search_mcp = Some(true);
         config
             .web_search_mode
@@ -140,9 +140,9 @@ fn search_mcp_builder() -> core_test_support::test_codex::TestCodexBuilder {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn search_mcp_model_calls_use_issuing_step_policy() -> Result<()> {
-    use codex_protocol::models::PermissionProfile;
-    use codex_protocol::protocol::SessionSource;
-    use codex_protocol::protocol::SubAgentSource;
+    use omc_protocol::models::PermissionProfile;
+    use omc_protocol::protocol::SessionSource;
+    use omc_protocol::protocol::SubAgentSource;
 
     skip_if_no_network!(Ok(()));
     if std::env::var_os(PROBE_SERVER).is_some() {
@@ -253,15 +253,15 @@ async fn search_mcp_model_calls_use_issuing_step_policy() -> Result<()> {
 }
 
 async fn submit_search_turn(
-    thread: &codex_core::CodexThread,
+    thread: &omc_core::CodexThread,
     incoming: serde_json::Value,
 ) -> Result<()> {
     let request_meta = json!({
         (SEARCH_MCP_CONTEXT_KEY): incoming.to_string(),
         "unrelated": "preserved",
     });
-    let request = codex_core::TurnInputRequest::user_input(vec![
-        codex_protocol::user_input::UserInput::Text {
+    let request = omc_core::TurnInputRequest::user_input(vec![
+        omc_protocol::user_input::UserInput::Text {
             text: "Find the source.".into(),
             text_elements: Vec::new(),
         },
@@ -271,7 +271,7 @@ async fn submit_search_turn(
     ));
     thread.start_or_steer_turn(request).await?;
     core_test_support::wait_for_event(thread, |event| {
-        matches!(event, codex_protocol::protocol::EventMsg::TurnComplete(_))
+        matches!(event, omc_protocol::protocol::EventMsg::TurnComplete(_))
     })
     .await;
     Ok(())
@@ -299,8 +299,8 @@ async fn search_mcp_model_rejects_a_mismatched_route_before_sending() -> Result<
     skip_if_no_network!(Ok(()));
     let server = start_mock_server().await;
     if std::env::var_os(PROBE_SERVER).is_some() {
-        let metrics = codex_otel::MetricsClient::new(
-            codex_otel::MetricsConfig::in_memory(
+        let metrics = omc_otel::MetricsClient::new(
+            omc_otel::MetricsConfig::in_memory(
                 "test",
                 "codex-core",
                 "test",

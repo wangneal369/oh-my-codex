@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::Weak;
 use std::task::Poll;
 
-use codex_exec_server_protocol::JSONRPCErrorError;
+use omc_exec_server_protocol::JSONRPCErrorError;
 use pretty_assertions::assert_eq;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;

@@ -11,11 +11,11 @@ use crate::app_event::ThreadTitleDestination;
 use crate::backend_id::BackendId;
 use crate::backend_id::ThreadKey;
 use crate::chatwidget::ThreadInputStateRestoreMode;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadStartedNotification;
-use codex_app_server_protocol::TurnInterruptParams;
-use codex_app_server_protocol::TurnInterruptResponse;
-use codex_utils_path_uri::PathUri;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadStartedNotification;
+use omc_app_server_protocol::TurnInterruptParams;
+use omc_app_server_protocol::TurnInterruptResponse;
+use omc_utils_path_uri::PathUri;
 
 // Leave time for side-thread cleanup and unsubscribe inside the two-second exit budget.
 const REALTIME_STOP_TIMEOUT: Duration = Duration::from_secs(/*secs*/ 1);
@@ -487,7 +487,7 @@ impl App {
                     Some(ThreadInteractiveRequest::McpServerElicitation(request))
                 } else {
                     match &params.request {
-                        codex_app_server_protocol::McpServerElicitationRequest::Form {
+                        omc_app_server_protocol::McpServerElicitationRequest::Form {
                             message,
                             requested_schema,
                             ..
@@ -505,7 +505,7 @@ impl App {
                                 message: message.clone(),
                             }),
                         )),
-                        codex_app_server_protocol::McpServerElicitationRequest::UserVerification {
+                        omc_app_server_protocol::McpServerElicitationRequest::UserVerification {
                             title, description, ..
                         } => Some(ThreadInteractiveRequest::UserVerification {
                             thread_id,
@@ -518,16 +518,16 @@ impl App {
                                 description: description.clone(),
                             },
                         }),
-                        codex_app_server_protocol::McpServerElicitationRequest::OpenAiForm {
+                        omc_app_server_protocol::McpServerElicitationRequest::OpenAiForm {
                             ..
                         }
-                        | codex_app_server_protocol::McpServerElicitationRequest::OpenAiElicitationForm { .. }
-                        | codex_app_server_protocol::McpServerElicitationRequest::Url { .. } => {
+                        | omc_app_server_protocol::McpServerElicitationRequest::OpenAiElicitationForm { .. }
+                        | omc_app_server_protocol::McpServerElicitationRequest::Url { .. } => {
                             self.app_event_tx.resolve_elicitation(
                                 thread_id,
                                 params.server_name.clone(),
                                 request_id.clone(),
-                                codex_app_server_protocol::McpServerElicitationAction::Decline,
+                                omc_app_server_protocol::McpServerElicitationAction::Decline,
                                 /*content*/ None,
                                 /*meta*/ None,
                             );
@@ -749,13 +749,13 @@ impl App {
 
     /// Persist prompt text in the local cross-session message history.
     pub(super) fn append_message_history_entry(&self, thread_id: ThreadId, text: String) {
-        let history_config = codex_message_history::HistoryConfig::new(
+        let history_config = omc_message_history::HistoryConfig::new(
             self.local_settings.codex_home.clone(),
             &self.local_settings.history,
         );
         tokio::spawn(async move {
             if let Err(err) =
-                codex_message_history::append_entry(&text, thread_id, &history_config).await
+                omc_message_history::append_entry(&text, thread_id, &history_config).await
             {
                 tracing::warn!(
                     thread_id = %thread_id,
@@ -773,13 +773,13 @@ impl App {
         offset: usize,
         log_id: u64,
     ) {
-        let history_config = codex_message_history::HistoryConfig::new(
+        let history_config = omc_message_history::HistoryConfig::new(
             self.local_settings.codex_home.clone(),
             &self.local_settings.history,
         );
         self.app_event_tx.send_when_ready(async move {
             let entry_opt = tokio::task::spawn_blocking(move || {
-                codex_message_history::lookup(log_id, offset, &history_config)
+                omc_message_history::lookup(log_id, offset, &history_config)
             })
             .await
             .unwrap_or_else(|err| {
@@ -802,16 +802,16 @@ impl App {
     pub(super) fn lookup_message_history_batch(
         &self,
         thread_id: ThreadId,
-        cursor: codex_message_history::HistoryBatchCursor,
+        cursor: omc_message_history::HistoryBatchCursor,
         log_id: u64,
     ) {
-        let history_config = codex_message_history::HistoryConfig::new(
+        let history_config = omc_message_history::HistoryConfig::new(
             self.local_settings.codex_home.clone(),
             &self.local_settings.history,
         );
         self.app_event_tx.send_when_ready(async move {
             let event = match tokio::task::spawn_blocking(move || {
-                codex_message_history::lookup_batch(log_id, cursor, &history_config)
+                omc_message_history::lookup_batch(log_id, cursor, &history_config)
             })
             .await
             {
@@ -902,7 +902,7 @@ impl App {
                                 let failure = Arc::new(ThreadInterruptFailure {
                                     key,
                                     store_id,
-                                    warning: codex_app_server_protocol::WarningNotification {
+                                    warning: omc_app_server_protocol::WarningNotification {
                                         thread_id: Some(thread_id.to_string()),
                                         message: format!("Failed to interrupt turn: {error}"),
                                     },
@@ -929,7 +929,7 @@ impl App {
                 }
                 self.handle_skills_list_result(
                     app_server
-                        .skills_list(codex_app_server_protocol::SkillsListParams {
+                        .skills_list(omc_app_server_protocol::SkillsListParams {
                             cwds: vec![cwd.to_path_buf()],
                             force_reload: *force_reload,
                         })
@@ -2335,13 +2335,13 @@ impl App {
         };
 
         match &params.request {
-            codex_app_server_protocol::McpServerElicitationRequest::UserVerification { .. } => true,
-            codex_app_server_protocol::McpServerElicitationRequest::Form { .. } => true,
-            codex_app_server_protocol::McpServerElicitationRequest::OpenAiForm { .. }
-            | codex_app_server_protocol::McpServerElicitationRequest::OpenAiElicitationForm {
+            omc_app_server_protocol::McpServerElicitationRequest::UserVerification { .. } => true,
+            omc_app_server_protocol::McpServerElicitationRequest::Form { .. } => true,
+            omc_app_server_protocol::McpServerElicitationRequest::OpenAiForm { .. }
+            | omc_app_server_protocol::McpServerElicitationRequest::OpenAiElicitationForm {
                 ..
             } => false,
-            request @ codex_app_server_protocol::McpServerElicitationRequest::Url { .. } => {
+            request @ omc_app_server_protocol::McpServerElicitationRequest::Url { .. } => {
                 let thread_id = ThreadId::from_string(&params.thread_id)
                     .unwrap_or_else(|_| self.thread_ledger.current().chat_widget.thread_id().unwrap_or_default());
                 AppLinkViewParams::from_url_app_server_request(
@@ -2556,8 +2556,8 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use codex_protocol::models::ActivePermissionProfile;
-    use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
+    use omc_protocol::models::ActivePermissionProfile;
+    use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
 
     async fn config_with_workspace_profile() -> Config {
         let temp_dir = tempfile::tempdir().expect("tempdir");

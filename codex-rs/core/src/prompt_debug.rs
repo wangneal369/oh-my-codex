@@ -1,18 +1,18 @@
-use codex_core_plugins::CompositePluginProvider;
+use omc_core_plugins::CompositePluginProvider;
 use std::sync::Arc;
 
-use codex_exec_server::EnvironmentManager;
-use codex_exec_server::ExecServerRuntimeOptions;
-use codex_extension_api::ExtensionRegistry;
-use codex_extension_api::UserInstructionsProvider;
-use codex_login::AuthManager;
-use codex_models_manager::manager::ModelCatalogSettings;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::user_input::UserInput;
-use codex_user_input::ResolvedUserInput;
+use omc_exec_server::EnvironmentManager;
+use omc_exec_server::ExecServerRuntimeOptions;
+use omc_extension_api::ExtensionRegistry;
+use omc_extension_api::UserInstructionsProvider;
+use omc_login::AuthManager;
+use omc_models_manager::manager::ModelCatalogSettings;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::user_input::UserInput;
+use omc_user_input::ResolvedUserInput;
 use tokio_util::sync::CancellationToken;
 
 use crate::ThreadStoreBuilder;

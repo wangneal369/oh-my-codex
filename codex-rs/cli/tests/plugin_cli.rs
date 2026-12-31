@@ -3,11 +3,11 @@ use anyhow::Result;
 use anyhow::ensure;
 use app_test_support::ChatGptAuthFixture;
 use app_test_support::write_chatgpt_auth;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::MarketplaceConfigUpdate;
-use codex_config::record_user_marketplace;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_utils_absolute_path::canonicalize_existing_preserving_symlinks;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::MarketplaceConfigUpdate;
+use omc_config::record_user_marketplace;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_utils_absolute_path::canonicalize_existing_preserving_symlinks;
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use predicates::prelude::PredicateBooleanExt;
@@ -44,7 +44,7 @@ fn marketplace_list_row(marketplace_name: &str, root: &Path) -> String {
 }
 
 fn codex_command(codex_home: &Path) -> Result<assert_cmd::Command> {
-    let mut cmd = assert_cmd::Command::new(codex_utils_cargo_bin::cargo_bin("omc")?);
+    let mut cmd = assert_cmd::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?);
     cmd.env("OMC_HOME", codex_home);
     cmd.env("HOME", codex_home);
     Ok(cmd)
@@ -674,7 +674,7 @@ async fn assert_plugin_list_succeeds_when_stdout_closes_early(args: &[&str]) -> 
         .success();
     assert!(complete.get_output().stdout.len() > 1024 * 1024);
 
-    let mut child = Command::new(codex_utils_cargo_bin::cargo_bin("omc")?)
+    let mut child = Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
         .env("OMC_HOME", codex_home.path())
         .env("HOME", codex_home.path())
         .current_dir(codex_home.path())
@@ -1293,7 +1293,7 @@ impl RemoteMarketplaceFixture {
     }
 
     async fn run(&self, args: &[&str]) -> Result<Output> {
-        Ok(Command::new(codex_utils_cargo_bin::cargo_bin("omc")?)
+        Ok(Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
             .current_dir(self.home.path())
             .env("OMC_HOME", self.home.path())
             .env("HOME", self.home.path())

@@ -27,42 +27,42 @@ use crate::protocol::v2::TurnStatus;
 use crate::protocol::v2::UserInput;
 use crate::protocol::v2::WebSearchItem;
 use crate::protocol::v2::web_search_action_from_core;
-use codex_extension_items::image_generation::GeneratedImageRef;
-use codex_extension_items::image_generation::ImageGenerationItem;
-use codex_protocol::items::parse_hook_prompt_message;
-use codex_protocol::protocol::AgentMessageEvent;
-use codex_protocol::protocol::AgentReasoningEvent;
-use codex_protocol::protocol::AgentReasoningRawContentEvent;
-use codex_protocol::protocol::AgentStatus;
-use codex_protocol::protocol::ApplyPatchApprovalRequestEvent;
-use codex_protocol::protocol::ContextCompactedEvent;
-use codex_protocol::protocol::DynamicToolCallResponseEvent;
-use codex_protocol::protocol::ErrorEvent;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ExecCommandBeginEvent;
-use codex_protocol::protocol::ExecCommandEndEvent;
-use codex_protocol::protocol::GuardianAssessmentEvent;
-use codex_protocol::protocol::GuardianAssessmentStatus;
-use codex_protocol::protocol::ImageGenerationBeginEvent;
-use codex_protocol::protocol::ImageGenerationEndEvent;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::ItemStartedEvent;
-use codex_protocol::protocol::McpToolCallBeginEvent;
-use codex_protocol::protocol::McpToolCallEndEvent;
-use codex_protocol::protocol::PatchApplyBeginEvent;
-use codex_protocol::protocol::PatchApplyEndEvent;
-use codex_protocol::protocol::ThreadRolledBackEvent;
-use codex_protocol::protocol::TurnAbortedEvent;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_protocol::protocol::TurnStartedEvent;
-use codex_protocol::protocol::UserMessageAudioKind;
-use codex_protocol::protocol::UserMessageEvent;
-use codex_protocol::protocol::UserMessageImageKind;
-use codex_protocol::protocol::ViewImageToolCallEvent;
-use codex_protocol::protocol::WebSearchBeginEvent;
-use codex_protocol::protocol::WebSearchEndEvent;
-use codex_rollout::CompactedItem;
-use codex_rollout::RolloutItem;
+use omc_extension_items::image_generation::GeneratedImageRef;
+use omc_extension_items::image_generation::ImageGenerationItem;
+use omc_protocol::items::parse_hook_prompt_message;
+use omc_protocol::protocol::AgentMessageEvent;
+use omc_protocol::protocol::AgentReasoningEvent;
+use omc_protocol::protocol::AgentReasoningRawContentEvent;
+use omc_protocol::protocol::AgentStatus;
+use omc_protocol::protocol::ApplyPatchApprovalRequestEvent;
+use omc_protocol::protocol::ContextCompactedEvent;
+use omc_protocol::protocol::DynamicToolCallResponseEvent;
+use omc_protocol::protocol::ErrorEvent;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ExecCommandBeginEvent;
+use omc_protocol::protocol::ExecCommandEndEvent;
+use omc_protocol::protocol::GuardianAssessmentEvent;
+use omc_protocol::protocol::GuardianAssessmentStatus;
+use omc_protocol::protocol::ImageGenerationBeginEvent;
+use omc_protocol::protocol::ImageGenerationEndEvent;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::ItemStartedEvent;
+use omc_protocol::protocol::McpToolCallBeginEvent;
+use omc_protocol::protocol::McpToolCallEndEvent;
+use omc_protocol::protocol::PatchApplyBeginEvent;
+use omc_protocol::protocol::PatchApplyEndEvent;
+use omc_protocol::protocol::ThreadRolledBackEvent;
+use omc_protocol::protocol::TurnAbortedEvent;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_protocol::protocol::TurnStartedEvent;
+use omc_protocol::protocol::UserMessageAudioKind;
+use omc_protocol::protocol::UserMessageEvent;
+use omc_protocol::protocol::UserMessageImageKind;
+use omc_protocol::protocol::ViewImageToolCallEvent;
+use omc_protocol::protocol::WebSearchBeginEvent;
+use omc_protocol::protocol::WebSearchEndEvent;
+use omc_rollout::CompactedItem;
+use omc_rollout::RolloutItem;
 use std::borrow::Borrow;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -503,8 +503,8 @@ impl ThreadHistoryBuilder {
         changes
     }
 
-    fn handle_response_item(&mut self, item: &codex_protocol::models::ResponseItem) {
-        let codex_protocol::models::ResponseItem::Message {
+    fn handle_response_item(&mut self, item: &omc_protocol::models::ResponseItem) {
+        let omc_protocol::models::ResponseItem::Message {
             role, content, id, ..
         } = item
         else {
@@ -681,7 +681,7 @@ impl ThreadHistoryBuilder {
     fn record_item_times(
         &mut self,
         turn_id: &str,
-        item: &codex_protocol::items::TurnItem,
+        item: &omc_protocol::items::TurnItem,
         started_at_ms: Option<i64>,
         completed_at_ms: Option<i64>,
     ) {
@@ -703,33 +703,33 @@ impl ThreadHistoryBuilder {
     fn handle_materialized_item_lifecycle(
         &mut self,
         turn_id: &str,
-        item: &codex_protocol::items::TurnItem,
+        item: &omc_protocol::items::TurnItem,
     ) {
         let is_review_mode_item = matches!(
             item,
-            codex_protocol::items::TurnItem::EnteredReviewMode(_)
-                | codex_protocol::items::TurnItem::ExitedReviewMode(_)
+            omc_protocol::items::TurnItem::EnteredReviewMode(_)
+                | omc_protocol::items::TurnItem::ExitedReviewMode(_)
         );
         let should_upsert = match item {
-            codex_protocol::items::TurnItem::Plan(plan) => !plan.text.is_empty(),
-            codex_protocol::items::TurnItem::HookPrompt(_)
-            | codex_protocol::items::TurnItem::FunctionCallOutput(_)
-            | codex_protocol::items::TurnItem::FileChange(_)
-            | codex_protocol::items::TurnItem::CommandExecution(_)
-            | codex_protocol::items::TurnItem::DynamicToolCall(_)
-            | codex_protocol::items::TurnItem::CollabAgentToolCall(_)
-            | codex_protocol::items::TurnItem::SubAgentActivity(_)
-            | codex_protocol::items::TurnItem::Extension(_)
-            | codex_protocol::items::TurnItem::EnteredReviewMode(_)
-            | codex_protocol::items::TurnItem::ExitedReviewMode(_) => true,
-            codex_protocol::items::TurnItem::ImageView(item) => item.environment_id.is_some(),
-            codex_protocol::items::TurnItem::UserMessage(_)
-            | codex_protocol::items::TurnItem::AgentMessage(_)
-            | codex_protocol::items::TurnItem::Reasoning(_)
-            | codex_protocol::items::TurnItem::WebSearch(_)
-            | codex_protocol::items::TurnItem::ImageGeneration(_)
-            | codex_protocol::items::TurnItem::McpToolCall(_)
-            | codex_protocol::items::TurnItem::ContextCompaction(_) => false,
+            omc_protocol::items::TurnItem::Plan(plan) => !plan.text.is_empty(),
+            omc_protocol::items::TurnItem::HookPrompt(_)
+            | omc_protocol::items::TurnItem::FunctionCallOutput(_)
+            | omc_protocol::items::TurnItem::FileChange(_)
+            | omc_protocol::items::TurnItem::CommandExecution(_)
+            | omc_protocol::items::TurnItem::DynamicToolCall(_)
+            | omc_protocol::items::TurnItem::CollabAgentToolCall(_)
+            | omc_protocol::items::TurnItem::SubAgentActivity(_)
+            | omc_protocol::items::TurnItem::Extension(_)
+            | omc_protocol::items::TurnItem::EnteredReviewMode(_)
+            | omc_protocol::items::TurnItem::ExitedReviewMode(_) => true,
+            omc_protocol::items::TurnItem::ImageView(item) => item.environment_id.is_some(),
+            omc_protocol::items::TurnItem::UserMessage(_)
+            | omc_protocol::items::TurnItem::AgentMessage(_)
+            | omc_protocol::items::TurnItem::Reasoning(_)
+            | omc_protocol::items::TurnItem::WebSearch(_)
+            | omc_protocol::items::TurnItem::ImageGeneration(_)
+            | omc_protocol::items::TurnItem::McpToolCall(_)
+            | omc_protocol::items::TurnItem::ContextCompaction(_) => false,
         };
 
         if should_upsert {
@@ -834,7 +834,7 @@ impl ThreadHistoryBuilder {
 
     fn handle_dynamic_tool_call_request(
         &mut self,
-        payload: &codex_protocol::dynamic_tools::DynamicToolCallRequest,
+        payload: &omc_protocol::dynamic_tools::DynamicToolCallRequest,
     ) {
         let item = ThreadItemPayload::DynamicToolCall {
             id: payload.call_id.clone(),
@@ -1024,7 +1024,7 @@ impl ThreadHistoryBuilder {
 
     fn handle_collab_agent_spawn_begin(
         &mut self,
-        payload: &codex_protocol::protocol::CollabAgentSpawnBeginEvent,
+        payload: &omc_protocol::protocol::CollabAgentSpawnBeginEvent,
     ) {
         let item = ThreadItemPayload::CollabAgentToolCall {
             id: payload.call_id.clone(),
@@ -1043,7 +1043,7 @@ impl ThreadHistoryBuilder {
 
     fn handle_collab_agent_spawn_end(
         &mut self,
-        payload: &codex_protocol::protocol::CollabAgentSpawnEndEvent,
+        payload: &omc_protocol::protocol::CollabAgentSpawnEndEvent,
     ) {
         let has_receiver = payload.new_thread_id.is_some();
         let status = match &payload.status {
@@ -1079,7 +1079,7 @@ impl ThreadHistoryBuilder {
 
     fn handle_collab_agent_interaction_begin(
         &mut self,
-        payload: &codex_protocol::protocol::CollabAgentInteractionBeginEvent,
+        payload: &omc_protocol::protocol::CollabAgentInteractionBeginEvent,
     ) {
         let item = ThreadItemPayload::CollabAgentToolCall {
             id: payload.call_id.clone(),
@@ -1098,7 +1098,7 @@ impl ThreadHistoryBuilder {
 
     fn handle_collab_agent_interaction_end(
         &mut self,
-        payload: &codex_protocol::protocol::CollabAgentInteractionEndEvent,
+        payload: &omc_protocol::protocol::CollabAgentInteractionEndEvent,
     ) {
         let status = match &payload.status {
             AgentStatus::Errored(_) | AgentStatus::NotFound => CollabAgentToolCallStatus::Failed,
@@ -1123,7 +1123,7 @@ impl ThreadHistoryBuilder {
 
     fn handle_sub_agent_activity(
         &mut self,
-        payload: &codex_protocol::protocol::SubAgentActivityEvent,
+        payload: &omc_protocol::protocol::SubAgentActivityEvent,
     ) {
         let item = ThreadItemPayload::SubAgentActivity {
             model: payload.model.clone(),
@@ -1139,7 +1139,7 @@ impl ThreadHistoryBuilder {
 
     fn handle_collab_waiting_begin(
         &mut self,
-        payload: &codex_protocol::protocol::CollabWaitingBeginEvent,
+        payload: &omc_protocol::protocol::CollabWaitingBeginEvent,
     ) {
         let item = ThreadItemPayload::CollabAgentToolCall {
             id: payload.call_id.clone(),
@@ -1162,7 +1162,7 @@ impl ThreadHistoryBuilder {
 
     fn handle_collab_waiting_end(
         &mut self,
-        payload: &codex_protocol::protocol::CollabWaitingEndEvent,
+        payload: &omc_protocol::protocol::CollabWaitingEndEvent,
     ) {
         // The compatibility event can omit rejected targets from the completed wait.
         if let Some(turn) = &mut self.current_turn
@@ -1213,7 +1213,7 @@ impl ThreadHistoryBuilder {
 
     fn handle_collab_close_begin(
         &mut self,
-        payload: &codex_protocol::protocol::CollabCloseBeginEvent,
+        payload: &omc_protocol::protocol::CollabCloseBeginEvent,
     ) {
         let item = ThreadItemPayload::CollabAgentToolCall {
             id: payload.call_id.clone(),
@@ -1230,7 +1230,7 @@ impl ThreadHistoryBuilder {
         self.upsert_item(/*turn_id*/ None, item, times);
     }
 
-    fn handle_collab_close_end(&mut self, payload: &codex_protocol::protocol::CollabCloseEndEvent) {
+    fn handle_collab_close_end(&mut self, payload: &omc_protocol::protocol::CollabCloseEndEvent) {
         let status = match &payload.status {
             AgentStatus::Errored(_) | AgentStatus::NotFound => CollabAgentToolCallStatus::Failed,
             _ => CollabAgentToolCallStatus::Completed,
@@ -1259,7 +1259,7 @@ impl ThreadHistoryBuilder {
 
     fn handle_collab_resume_begin(
         &mut self,
-        payload: &codex_protocol::protocol::CollabResumeBeginEvent,
+        payload: &omc_protocol::protocol::CollabResumeBeginEvent,
     ) {
         let item = ThreadItemPayload::CollabAgentToolCall {
             id: payload.call_id.clone(),
@@ -1278,7 +1278,7 @@ impl ThreadHistoryBuilder {
 
     fn handle_collab_resume_end(
         &mut self,
-        payload: &codex_protocol::protocol::CollabResumeEndEvent,
+        payload: &omc_protocol::protocol::CollabResumeEndEvent,
     ) {
         let status = match &payload.status {
             AgentStatus::Errored(_) | AgentStatus::NotFound => CollabAgentToolCallStatus::Failed,
@@ -1313,7 +1313,7 @@ impl ThreadHistoryBuilder {
 
     fn handle_entered_review_mode(
         &mut self,
-        payload: &codex_protocol::protocol::EnteredReviewModeEvent,
+        payload: &omc_protocol::protocol::EnteredReviewModeEvent,
     ) {
         let review = payload
             .user_facing_hint
@@ -1331,7 +1331,7 @@ impl ThreadHistoryBuilder {
 
     fn handle_exited_review_mode(
         &mut self,
-        payload: &codex_protocol::protocol::ExitedReviewModeEvent,
+        payload: &omc_protocol::protocol::ExitedReviewModeEvent,
     ) {
         let review = review_output_text(payload.review_output.as_ref());
         let id = payload
@@ -1744,7 +1744,7 @@ impl ThreadHistoryBuilder {
                             continue;
                         };
                         inline_index += 1;
-                        codex_protocol::models::AudioReference::Inline {
+                        omc_protocol::models::AudioReference::Inline {
                             audio_url: url.clone(),
                         }
                     }
@@ -1761,12 +1761,12 @@ impl ThreadHistoryBuilder {
                     }
                 };
                 content.push(UserInput::from(
-                    codex_protocol::user_input::UserInput::Audio { audio },
+                    omc_protocol::user_input::UserInput::Audio { audio },
                 ));
             }
         } else if let Some(audio) = &payload.audio_references {
             content.extend(audio.iter().cloned().map(|audio| {
-                UserInput::from(codex_protocol::user_input::UserInput::Audio { audio })
+                UserInput::from(omc_protocol::user_input::UserInput::Audio { audio })
             }));
         } else if let Some(audio) = &payload.audio {
             content.extend(audio.iter().cloned().map(|url| UserInput::Audio {
@@ -1785,8 +1785,8 @@ impl ThreadHistoryBuilder {
 }
 
 /// These items get synthetic IDs when reconstructed from compatibility events.
-fn has_idless_legacy_copy(item: &codex_protocol::items::TurnItem) -> bool {
-    use codex_protocol::items::TurnItem;
+fn has_idless_legacy_copy(item: &omc_protocol::items::TurnItem) -> bool {
+    use omc_protocol::items::TurnItem;
     matches!(
         item,
         TurnItem::UserMessage(_)
@@ -1797,19 +1797,19 @@ fn has_idless_legacy_copy(item: &codex_protocol::items::TurnItem) -> bool {
 }
 
 fn convert_dynamic_tool_content_items(
-    items: &[codex_protocol::dynamic_tools::DynamicToolCallOutputContentItem],
+    items: &[omc_protocol::dynamic_tools::DynamicToolCallOutputContentItem],
 ) -> Vec<DynamicToolCallOutputContentItem> {
     items
         .iter()
         .cloned()
         .map(|item| match item {
-            codex_protocol::dynamic_tools::DynamicToolCallOutputContentItem::InputText { text } => {
+            omc_protocol::dynamic_tools::DynamicToolCallOutputContentItem::InputText { text } => {
                 DynamicToolCallOutputContentItem::InputText { text }
             }
-            codex_protocol::dynamic_tools::DynamicToolCallOutputContentItem::InputImage {
+            omc_protocol::dynamic_tools::DynamicToolCallOutputContentItem::InputImage {
                 image_url,
             } => DynamicToolCallOutputContentItem::InputImage { image_url },
-            codex_protocol::dynamic_tools::DynamicToolCallOutputContentItem::InputAudio {
+            omc_protocol::dynamic_tools::DynamicToolCallOutputContentItem::InputAudio {
                 audio_url,
             } => DynamicToolCallOutputContentItem::InputAudio { audio_url },
         })

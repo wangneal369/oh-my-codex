@@ -1,89 +1,89 @@
-use codex_app_server_protocol::CollabAgentState as ApiCollabAgentState;
-use codex_app_server_protocol::CollabAgentStatus as ApiCollabAgentStatus;
-use codex_app_server_protocol::CollabAgentTool;
-use codex_app_server_protocol::CollabAgentToolCallStatus as ApiCollabAgentToolCallStatus;
-use codex_app_server_protocol::CommandAction;
-use codex_app_server_protocol::CommandExecutionSource;
-use codex_app_server_protocol::CommandExecutionStatus as ApiCommandExecutionStatus;
-use codex_app_server_protocol::ErrorNotification;
-use codex_app_server_protocol::FileUpdateChange as ApiFileUpdateChange;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::ItemStartedNotification;
-use codex_app_server_protocol::McpToolCallError;
-use codex_app_server_protocol::McpToolCallProgressNotification;
-use codex_app_server_protocol::McpToolCallResult;
-use codex_app_server_protocol::McpToolCallStatus as ApiMcpToolCallStatus;
-use codex_app_server_protocol::PatchApplyStatus as ApiPatchApplyStatus;
-use codex_app_server_protocol::PatchChangeKind as ApiPatchChangeKind;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadItem;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadTokenUsage;
-use codex_app_server_protocol::TokenUsageBreakdown;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnError;
-use codex_app_server_protocol::TurnPlanStep;
-use codex_app_server_protocol::TurnPlanStepStatus;
-use codex_app_server_protocol::TurnPlanUpdatedNotification;
-use codex_app_server_protocol::TurnStartedNotification;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::WebSearchAction as ApiWebSearchAction;
-use codex_app_server_protocol::WebSearchItem as ApiWebSearchItem;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::WebSearchAction;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::SessionConfiguredEvent;
-use codex_protocol::protocol::TokenUsageInfo;
-use codex_utils_absolute_path::test_support::PathBufExt;
-use codex_utils_absolute_path::test_support::test_path_buf;
+use omc_app_server_protocol::CollabAgentState as ApiCollabAgentState;
+use omc_app_server_protocol::CollabAgentStatus as ApiCollabAgentStatus;
+use omc_app_server_protocol::CollabAgentTool;
+use omc_app_server_protocol::CollabAgentToolCallStatus as ApiCollabAgentToolCallStatus;
+use omc_app_server_protocol::CommandAction;
+use omc_app_server_protocol::CommandExecutionSource;
+use omc_app_server_protocol::CommandExecutionStatus as ApiCommandExecutionStatus;
+use omc_app_server_protocol::ErrorNotification;
+use omc_app_server_protocol::FileUpdateChange as ApiFileUpdateChange;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::ItemStartedNotification;
+use omc_app_server_protocol::McpToolCallError;
+use omc_app_server_protocol::McpToolCallProgressNotification;
+use omc_app_server_protocol::McpToolCallResult;
+use omc_app_server_protocol::McpToolCallStatus as ApiMcpToolCallStatus;
+use omc_app_server_protocol::PatchApplyStatus as ApiPatchApplyStatus;
+use omc_app_server_protocol::PatchChangeKind as ApiPatchChangeKind;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadTokenUsage;
+use omc_app_server_protocol::TokenUsageBreakdown;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnError;
+use omc_app_server_protocol::TurnPlanStep;
+use omc_app_server_protocol::TurnPlanStepStatus;
+use omc_app_server_protocol::TurnPlanUpdatedNotification;
+use omc_app_server_protocol::TurnStartedNotification;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::WebSearchAction as ApiWebSearchAction;
+use omc_app_server_protocol::WebSearchItem as ApiWebSearchItem;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::WebSearchAction;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::SessionConfiguredEvent;
+use omc_protocol::protocol::TokenUsageInfo;
+use omc_utils_absolute_path::test_support::PathBufExt;
+use omc_utils_absolute_path::test_support::test_path_buf;
 use core_test_support::responses;
 use core_test_support::test_codex_exec::test_codex_exec;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use serde_json::json;
 
-use codex_exec::AgentMessageItem;
-use codex_exec::CodexStatus;
-use codex_exec::CollabAgentState;
-use codex_exec::CollabAgentStatus;
-use codex_exec::CollabTool;
-use codex_exec::CollabToolCallItem;
-use codex_exec::CollabToolCallStatus;
-use codex_exec::CollectedThreadEvents;
-use codex_exec::CommandExecutionItem;
-use codex_exec::CommandExecutionStatus;
-use codex_exec::ErrorItem;
-use codex_exec::ErrorSeverity;
-use codex_exec::EventProcessorWithJsonOutput;
-use codex_exec::ExecThreadItem;
-use codex_exec::FileChangeItem;
-use codex_exec::FileUpdateChange as ExecFileUpdateChange;
-use codex_exec::ItemCompletedEvent;
-use codex_exec::ItemStartedEvent;
-use codex_exec::ItemUpdatedEvent;
-use codex_exec::McpToolCallItem;
-use codex_exec::McpToolCallItemError;
-use codex_exec::McpToolCallItemResult;
-use codex_exec::McpToolCallStatus;
-use codex_exec::PatchApplyStatus;
-use codex_exec::PatchChangeKind;
-use codex_exec::ReasoningItem;
-use codex_exec::ThreadErrorEvent;
-use codex_exec::ThreadEvent;
-use codex_exec::ThreadItemDetails;
-use codex_exec::ThreadStartedEvent;
-use codex_exec::TodoItem;
-use codex_exec::TodoListItem;
-use codex_exec::TurnCompletedEvent;
-use codex_exec::TurnFailedEvent;
-use codex_exec::TurnStartedEvent;
-use codex_exec::Usage;
-use codex_exec::WebSearchItem;
-use codex_utils_path_uri::EnvironmentPathUri;
+use omc_exec::AgentMessageItem;
+use omc_exec::CodexStatus;
+use omc_exec::CollabAgentState;
+use omc_exec::CollabAgentStatus;
+use omc_exec::CollabTool;
+use omc_exec::CollabToolCallItem;
+use omc_exec::CollabToolCallStatus;
+use omc_exec::CollectedThreadEvents;
+use omc_exec::CommandExecutionItem;
+use omc_exec::CommandExecutionStatus;
+use omc_exec::ErrorItem;
+use omc_exec::ErrorSeverity;
+use omc_exec::EventProcessorWithJsonOutput;
+use omc_exec::ExecThreadItem;
+use omc_exec::FileChangeItem;
+use omc_exec::FileUpdateChange as ExecFileUpdateChange;
+use omc_exec::ItemCompletedEvent;
+use omc_exec::ItemStartedEvent;
+use omc_exec::ItemUpdatedEvent;
+use omc_exec::McpToolCallItem;
+use omc_exec::McpToolCallItemError;
+use omc_exec::McpToolCallItemResult;
+use omc_exec::McpToolCallStatus;
+use omc_exec::PatchApplyStatus;
+use omc_exec::PatchChangeKind;
+use omc_exec::ReasoningItem;
+use omc_exec::ThreadErrorEvent;
+use omc_exec::ThreadEvent;
+use omc_exec::ThreadItemDetails;
+use omc_exec::ThreadStartedEvent;
+use omc_exec::TodoItem;
+use omc_exec::TodoListItem;
+use omc_exec::TurnCompletedEvent;
+use omc_exec::TurnFailedEvent;
+use omc_exec::TurnStartedEvent;
+use omc_exec::Usage;
+use omc_exec::WebSearchItem;
+use omc_utils_path_uri::EnvironmentPathUri;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn json_reports_tool_attempts_without_thread_items() -> anyhow::Result<()> {
@@ -171,7 +171,7 @@ fn session_configured_produces_thread_started_event() {
         model_provider_id: "test-provider".to_string(),
         service_tier: None,
         approval_policy: AskForApproval::Never,
-        approvals_reviewer: codex_protocol::config_types::ApprovalsReviewer::User,
+        approvals_reviewer: omc_protocol::config_types::ApprovalsReviewer::User,
         permission_profile: PermissionProfile::read_only(),
         active_permission_profile: None,
         cwd: test_path_buf("/tmp/project").abs(),
@@ -199,7 +199,7 @@ fn turn_started_emits_turn_started_event() {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: Vec::new(),
                 status: TurnStatus::InProgress,
                 error: None,
@@ -1408,7 +1408,7 @@ fn plan_update_emits_started_then_updated_then_completed() {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: Vec::new(),
                 status: TurnStatus::Completed,
                 error: None,
@@ -1470,7 +1470,7 @@ fn plan_update_after_completion_starts_new_todo_list_with_new_id() {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: Vec::new(),
                 status: TurnStatus::Completed,
                 error: None,
@@ -1518,7 +1518,7 @@ fn token_usage_update_is_emitted_on_turn_completion() {
 
     let usage_update =
         processor.collect_thread_events(ServerNotification::ThreadTokenUsageUpdated(
-            codex_app_server_protocol::ThreadTokenUsageUpdatedNotification {
+            omc_app_server_protocol::ThreadTokenUsageUpdatedNotification {
                 thread_id: "thread-1".to_string(),
                 turn_id: "turn-1".to_string(),
                 token_usage: ThreadTokenUsage {
@@ -1552,7 +1552,7 @@ fn token_usage_update_is_emitted_on_turn_completion() {
 
     // A failed post-turn compaction resets the totals after the answer.
     processor.collect_thread_events(ServerNotification::ThreadTokenUsageUpdated(
-        codex_app_server_protocol::ThreadTokenUsageUpdatedNotification {
+        omc_app_server_protocol::ThreadTokenUsageUpdatedNotification {
             thread_id: "thread-1".to_string(),
             turn_id: "turn-1".to_string(),
             token_usage: TokenUsageInfo::full_context_window(/*context_window*/ 128_000).into(),
@@ -1566,7 +1566,7 @@ fn token_usage_update_is_emitted_on_turn_completion() {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: Vec::new(),
                 status: TurnStatus::Completed,
                 error: None,
@@ -1621,7 +1621,7 @@ fn turn_completion_recovers_final_message_from_turn_items() {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: vec![ThreadItem::untimed(ThreadItemPayload::AgentMessage {
                     file_environment: None,
                     moderation: None,
@@ -1705,7 +1705,7 @@ fn turn_completion_reconciles_started_items_from_turn_items() {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: vec![ThreadItem::untimed(ThreadItemPayload::CommandExecution {
                     model_context: None,
                     sandbox_type: None,
@@ -1786,7 +1786,7 @@ fn turn_completion_overwrites_stale_final_message_from_turn_items() {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: vec![ThreadItem::untimed(ThreadItemPayload::AgentMessage {
                     file_environment: None,
                     moderation: None,
@@ -1857,7 +1857,7 @@ fn check_streamed_final_message(items: Vec<ThreadItem>) {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items,
                 status: TurnStatus::Completed,
                 error: None,
@@ -1914,7 +1914,7 @@ fn failed_turn_clears_stale_final_message() {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: Vec::new(),
                 status: TurnStatus::Failed,
                 error: Some(TurnError {
@@ -1945,7 +1945,7 @@ fn turn_completion_falls_back_to_final_plan_text() {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: vec![ThreadItem::untimed(ThreadItemPayload::Plan {
                     id: "plan-1".to_string(),
                     text: "ship the typed adapter".to_string(),
@@ -2003,7 +2003,7 @@ fn turn_failure_prefers_structured_error_message() {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: Vec::new(),
                 status: TurnStatus::Failed,
                 error: None,
@@ -2031,12 +2031,12 @@ fn model_reroute_surfaces_as_error_item() {
     let mut processor = EventProcessorWithJsonOutput::new(/*last_message_path*/ None);
 
     let collected = processor.collect_thread_events(ServerNotification::ModelRerouted(
-        codex_app_server_protocol::ModelReroutedNotification {
+        omc_app_server_protocol::ModelReroutedNotification {
             thread_id: "thread-1".to_string(),
             turn_id: "turn-1".to_string(),
             from_model: "gpt-5".to_string(),
             to_model: "gpt-5-mini".to_string(),
-            reason: codex_app_server_protocol::ModelRerouteReason::HighRiskCyberActivity,
+            reason: omc_app_server_protocol::ModelRerouteReason::HighRiskCyberActivity,
         },
     ));
 

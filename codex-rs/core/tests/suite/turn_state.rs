@@ -39,7 +39,7 @@ async fn responses_turn_state_persists_within_turn_and_resets_after() -> Result<
             .arg("suite::turn_state::responses_turn_state_persists_within_turn_and_resets_after")
             .env("HTTP_PROXY", "http://127.0.0.1:1")
             .env("HTTPS_PROXY", "http://127.0.0.1:1")
-            .env("NO_PROXY", codex_network_proxy::DEFAULT_NO_PROXY_VALUE)
+            .env("NO_PROXY", omc_network_proxy::DEFAULT_NO_PROXY_VALUE)
             .env_remove("CODEX_CA_CERTIFICATE")
             .env_remove("SSL_CERT_FILE")
             .env_remove("SSL_CERT_DIR");
@@ -154,8 +154,8 @@ async fn responses_turn_state_persists_within_turn_and_resets_after() -> Result<
         #[cfg(target_os = "macos")]
         "default" => {
             // A system proxy or unavailable trust settings require a fresh client.
-            let factory = codex_http_client::HttpClientFactory::new(
-                codex_http_client::OutboundProxyPolicy::ReqwestDefault,
+            let factory = omc_http_client::HttpClientFactory::new(
+                omc_http_client::OutboundProxyPolicy::ReqwestDefault,
             );
             if factory.reuse_key().await.is_some() {
                 1

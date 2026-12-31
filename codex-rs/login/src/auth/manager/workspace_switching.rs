@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::auth::storage::AuthDocument;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::RouteAwareClientPool;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::RouteAwareClientPool;
 use serde_json::json;
 use std::io;
 

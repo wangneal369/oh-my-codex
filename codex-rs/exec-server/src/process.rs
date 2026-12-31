@@ -6,8 +6,8 @@ use std::sync::Mutex as StdMutex;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 
-use codex_network_proxy::NetworkPolicyDecider;
-use codex_sandboxing::SandboxType;
+use omc_network_proxy::NetworkPolicyDecider;
+use omc_sandboxing::SandboxType;
 use tokio::sync::broadcast;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;

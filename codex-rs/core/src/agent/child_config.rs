@@ -10,17 +10,17 @@ use crate::config::Config;
 use crate::session::session::Session;
 use crate::session::step_context::StepContext;
 use crate::session::turn_context::TurnContext;
-use codex_features::Feature;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelOrigin;
-use codex_protocol::openai_models::ModelPreset;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::openai_models::ensure_reasoning_effort_supported;
-use codex_protocol::openai_models::find_model;
-use codex_protocol::protocol::MultiAgentVersion;
+use omc_features::Feature;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelOrigin;
+use omc_protocol::openai_models::ModelPreset;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::ensure_reasoning_effort_supported;
+use omc_protocol::openai_models::find_model;
+use omc_protocol::protocol::MultiAgentVersion;
 
 pub(crate) const MAX_SPAWN_AGENT_MODEL_OVERRIDES: usize = 16;
 

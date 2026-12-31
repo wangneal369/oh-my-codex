@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
 use anyhow::Result;
-use codex_core::TurnInputRequest;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_login::ExternalAuth;
-use codex_login::ExternalAuthFuture;
-use codex_login::ExternalAuthRefreshContext;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::user_input::UserInput;
+use omc_core::TurnInputRequest;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_login::ExternalAuth;
+use omc_login::ExternalAuthFuture;
+use omc_login::ExternalAuthRefreshContext;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::user_input::UserInput;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::stdio_server_bin;

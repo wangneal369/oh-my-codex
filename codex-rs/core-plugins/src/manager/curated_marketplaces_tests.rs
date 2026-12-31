@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::test_support::test_plugins_manager;
-use codex_model_provider::AMAZON_BEDROCK_PROVIDER_ID;
+use omc_model_provider::AMAZON_BEDROCK_PROVIDER_ID;
 use pretty_assertions::assert_eq;
 
 #[test]

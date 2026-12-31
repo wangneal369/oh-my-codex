@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::mcp::MCP_APP_UI_EXTENSION_ID;
-use codex_protocol::mcp::OPENAI_ELICITATION_EXTENSION_ID;
-use codex_protocol::mcp::OPENAI_FORM_EXTENSION_ID;
-use codex_protocol::mcp::OPENAI_STANDARD_FORM_INPUT_EXTENSION_ID;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::mcp::MCP_APP_UI_EXTENSION_ID;
+use omc_protocol::mcp::OPENAI_ELICITATION_EXTENSION_ID;
+use omc_protocol::mcp::OPENAI_FORM_EXTENSION_ID;
+use omc_protocol::mcp::OPENAI_STANDARD_FORM_INPUT_EXTENSION_ID;
 use serde_json::Map;
 use serde_json::Value;
 

@@ -1,11 +1,11 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-mcp-extension"
+name = "omc-mcp-extension"
 version.workspace = true
 
 [lib]
-name = "codex_mcp_extension"
+name = "omc_mcp_extension"
 path = "src/lib.rs"
 doctest = false
 
@@ -14,17 +14,17 @@ workspace = true
 
 [dependencies]
 anyhow = { workspace = true }
-codex-core = { workspace = true }
-codex-core-plugins = { workspace = true }
-codex-config = { workspace = true }
-codex-exec-server = { workspace = true }
-codex-extension-api = { workspace = true }
-codex-features = { workspace = true }
-codex-mcp = { workspace = true }
-codex-plugin = { workspace = true }
-codex-protocol = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-path-uri = { workspace = true }
+omc-core = { workspace = true }
+omc-core-plugins = { workspace = true }
+omc-config = { workspace = true }
+omc-exec-server = { workspace = true }
+omc-extension-api = { workspace = true }
+omc-features = { workspace = true }
+omc-mcp = { workspace = true }
+omc-plugin = { workspace = true }
+omc-protocol = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-path-uri = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
@@ -33,8 +33,8 @@ tokio = { workspace = true, features = ["sync"] }
 [dev-dependencies]
 core_test_support = { workspace = true }
 axum = { workspace = true }
-codex-exec-server-test-support = { workspace = true }
-codex-login = { workspace = true }
+omc-exec-server-test-support = { workspace = true }
+omc-login = { workspace = true }
 futures = { workspace = true }
 pretty_assertions = { workspace = true }
 tempfile = { workspace = true }

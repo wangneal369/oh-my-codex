@@ -8,18 +8,18 @@ use crate::session_archive_commands::SessionArchiveCommandOptions;
 use crate::session_archive_commands::SessionCommand;
 use crate::session_archive_commands::start_app_server_for_session_command;
 #[cfg(test)]
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ThreadQueueAddParams;
-use codex_app_server_protocol::ThreadQueueAddResponse;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadStatus;
-use codex_app_server_protocol::UserInput;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ThreadQueueAddParams;
+use omc_app_server_protocol::ThreadQueueAddResponse;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadStatus;
+use omc_app_server_protocol::UserInput;
 #[cfg(test)]
-use codex_app_server_protocol::experimental_required_message;
-use codex_protocol::ThreadId;
-use codex_utils_home_dir::find_codex_home;
+use omc_app_server_protocol::experimental_required_message;
+use omc_protocol::ThreadId;
+use omc_utils_home_dir::find_codex_home;
 #[cfg(test)]
 use color_eyre::Report;
 use color_eyre::eyre::Result;

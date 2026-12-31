@@ -1,6 +1,6 @@
-use codex_file_search::FileMatch;
-use codex_file_search::MatchType;
-use codex_utils_fuzzy_match::fuzzy_match;
+use omc_file_search::FileMatch;
+use omc_file_search::MatchType;
+use omc_utils_fuzzy_match::fuzzy_match;
 
 use crate::thread_label::ThreadLabelStyle;
 

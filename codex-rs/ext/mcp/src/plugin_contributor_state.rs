@@ -2,20 +2,20 @@
 //! A short-lived mutex guards publication; failed refreshes preserve same-auth fallback data.
 
 use crate::catalog_observability::record_catalog;
-use codex_core_plugins::PluginCatalog;
-use codex_core_plugins::PluginRootOwnership;
-use codex_core_plugins::catalog_from_snapshots;
-use codex_exec_server::EnvironmentAccessKey;
-use codex_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_extension_api::CatalogRefreshBackoff;
-use codex_extension_api::ExtensionMetrics;
-use codex_extension_api::SelectedPluginContribution;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_mcp::McpResourceClient;
-use codex_mcp::McpResourceClientAuthKey;
-use codex_mcp::McpResourceServerCacheKey;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
+use omc_core_plugins::PluginCatalog;
+use omc_core_plugins::PluginRootOwnership;
+use omc_core_plugins::catalog_from_snapshots;
+use omc_exec_server::EnvironmentAccessKey;
+use omc_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_extension_api::CatalogRefreshBackoff;
+use omc_extension_api::ExtensionMetrics;
+use omc_extension_api::SelectedPluginContribution;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_mcp::McpResourceClient;
+use omc_mcp::McpResourceClientAuthKey;
+use omc_mcp::McpResourceServerCacheKey;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -208,7 +208,7 @@ pub(crate) enum CachedPluginMetadata {
 #[derive(Clone, Default)]
 pub(crate) struct SelectedPluginMetadata {
     pub(crate) plugin_display_name: String,
-    pub(crate) servers: Vec<(String, codex_config::McpServerConfig)>,
+    pub(crate) servers: Vec<(String, omc_config::McpServerConfig)>,
     pub(crate) connector_ids: Vec<String>,
 }
 

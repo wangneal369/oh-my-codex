@@ -8,32 +8,32 @@ use crate::store::PLUGINS_CACHE_DIR;
 use crate::store::PluginStore;
 use chrono::DateTime;
 use chrono::Utc;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::PluginAuthPolicy;
-use codex_app_server_protocol::PluginAvailability;
-use codex_app_server_protocol::PluginDisabledReason;
-use codex_app_server_protocol::PluginInstallPolicy;
-use codex_app_server_protocol::PluginInstallPolicySource;
-use codex_app_server_protocol::PluginInterface;
-use codex_app_server_protocol::ScheduledTaskSummary;
-use codex_app_server_protocol::SkillInterface;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::PluginAuthPolicy;
+use omc_app_server_protocol::PluginAvailability;
+use omc_app_server_protocol::PluginDisabledReason;
+use omc_app_server_protocol::PluginInstallPolicy;
+use omc_app_server_protocol::PluginInstallPolicySource;
+use omc_app_server_protocol::PluginInterface;
+use omc_app_server_protocol::ScheduledTaskSummary;
+use omc_app_server_protocol::SkillInterface;
 #[cfg(test)]
-use codex_features::RuntimeAuthMode;
+use omc_features::RuntimeAuthMode;
 #[cfg(test)]
-use codex_http_client::HttpClientFactory;
+use omc_http_client::HttpClientFactory;
 #[cfg(test)]
-use codex_http_client::RouteAwareRequestError;
-use codex_login::CodexAuth;
-use codex_plugin::AppConnectorId;
-use codex_plugin::AppDeclaration;
-use codex_plugin::PluginCapabilitySummary;
-use codex_plugin::PluginId;
-use codex_plugin::app_connector_ids_from_declarations;
-use codex_plugin::prompt_safe_plugin_description;
-use codex_plugin_archive_verification::RemotePluginArchiveDownload;
+use omc_http_client::RouteAwareRequestError;
+use omc_login::CodexAuth;
+use omc_plugin::AppConnectorId;
+use omc_plugin::AppDeclaration;
+use omc_plugin::PluginCapabilitySummary;
+use omc_plugin::PluginId;
+use omc_plugin::app_connector_ids_from_declarations;
+use omc_plugin::prompt_safe_plugin_description;
+use omc_plugin_archive_verification::RemotePluginArchiveDownload;
 #[cfg(test)]
-use codex_runtime_agent_instance::RuntimeAuthSlot;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_runtime_agent_instance::RuntimeAuthSlot;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use http::Method;
 use http::StatusCode;
 use serde::Deserialize;
@@ -52,27 +52,27 @@ use std::time::Duration;
 use tracing::instrument;
 use url::Url;
 
-pub use codex_plugin_materialization::remote::InstalledPluginDisplayAssets;
-pub use codex_plugin_materialization::remote::REMOTE_CREATED_BY_ME_MARKETPLACE_DISPLAY_NAME;
-pub use codex_plugin_materialization::remote::REMOTE_CREATED_BY_ME_MARKETPLACE_NAME;
-pub use codex_plugin_materialization::remote::REMOTE_GLOBAL_MARKETPLACE_DISPLAY_NAME;
-pub use codex_plugin_materialization::remote::REMOTE_GLOBAL_MARKETPLACE_NAME;
-pub use codex_plugin_materialization::remote::REMOTE_WORKSPACE_MARKETPLACE_DISPLAY_NAME;
-pub use codex_plugin_materialization::remote::REMOTE_WORKSPACE_MARKETPLACE_NAME;
-pub use codex_plugin_materialization::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_MARKETPLACE_NAME;
-pub use codex_plugin_materialization::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_PRIVATE_MARKETPLACE_DISPLAY_NAME;
-pub use codex_plugin_materialization::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_PRIVATE_MARKETPLACE_NAME;
-pub use codex_plugin_materialization::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_UNLISTED_MARKETPLACE_DISPLAY_NAME;
-pub use codex_plugin_materialization::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_UNLISTED_MARKETPLACE_NAME;
-pub use codex_plugin_materialization::remote::RemoteAppTemplateUnavailableReason;
-pub use codex_plugin_materialization::remote::RemotePluginCatalogError;
-pub use codex_plugin_materialization::remote::RemotePluginScope;
-pub use codex_plugin_materialization::remote::RemotePluginServiceConfig;
-pub use codex_plugin_materialization::remote::RemotePluginShareDiscoverability;
-pub use codex_plugin_materialization::remote::RemotePluginSharePrincipalRole;
-pub use codex_plugin_materialization::remote::RemotePluginSharePrincipalType;
-pub use codex_plugin_materialization::remote::is_valid_remote_plugin_id;
-pub(crate) use codex_plugin_materialization::remote::*;
+pub use omc_plugin_materialization::remote::InstalledPluginDisplayAssets;
+pub use omc_plugin_materialization::remote::REMOTE_CREATED_BY_ME_MARKETPLACE_DISPLAY_NAME;
+pub use omc_plugin_materialization::remote::REMOTE_CREATED_BY_ME_MARKETPLACE_NAME;
+pub use omc_plugin_materialization::remote::REMOTE_GLOBAL_MARKETPLACE_DISPLAY_NAME;
+pub use omc_plugin_materialization::remote::REMOTE_GLOBAL_MARKETPLACE_NAME;
+pub use omc_plugin_materialization::remote::REMOTE_WORKSPACE_MARKETPLACE_DISPLAY_NAME;
+pub use omc_plugin_materialization::remote::REMOTE_WORKSPACE_MARKETPLACE_NAME;
+pub use omc_plugin_materialization::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_MARKETPLACE_NAME;
+pub use omc_plugin_materialization::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_PRIVATE_MARKETPLACE_DISPLAY_NAME;
+pub use omc_plugin_materialization::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_PRIVATE_MARKETPLACE_NAME;
+pub use omc_plugin_materialization::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_UNLISTED_MARKETPLACE_DISPLAY_NAME;
+pub use omc_plugin_materialization::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_UNLISTED_MARKETPLACE_NAME;
+pub use omc_plugin_materialization::remote::RemoteAppTemplateUnavailableReason;
+pub use omc_plugin_materialization::remote::RemotePluginCatalogError;
+pub use omc_plugin_materialization::remote::RemotePluginScope;
+pub use omc_plugin_materialization::remote::RemotePluginServiceConfig;
+pub use omc_plugin_materialization::remote::RemotePluginShareDiscoverability;
+pub use omc_plugin_materialization::remote::RemotePluginSharePrincipalRole;
+pub use omc_plugin_materialization::remote::RemotePluginSharePrincipalType;
+pub use omc_plugin_materialization::remote::is_valid_remote_plugin_id;
+pub(crate) use omc_plugin_materialization::remote::*;
 #[cfg(test)]
 pub(crate) fn new_with_runtime_auth(
     chatgpt_base_url: String,
@@ -80,8 +80,8 @@ pub(crate) fn new_with_runtime_auth(
     product_sku: Option<String>,
     runtime_auth: (RuntimeAuthSlot, RuntimeAuthMode),
 ) -> RemotePluginServiceConfig {
-    if codex_http_client::classify_openai_api_url(&chatgpt_base_url)
-        == codex_http_client::OpenAiDestination::Other
+    if omc_http_client::classify_openai_api_url(&chatgpt_base_url)
+        == omc_http_client::OpenAiDestination::Other
     {
         return RemotePluginServiceConfig::new(chatgpt_base_url, http_client_factory, product_sku);
     }

@@ -1,10 +1,10 @@
 use super::*;
 use crate::chatwidget::ThreadUsageOutcome;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::AccountUpdatedNotification;
-use codex_app_server_protocol::AuthMode;
-use codex_app_server_protocol::ThreadUsage;
-use codex_protocol::account::PlanType;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::AccountUpdatedNotification;
+use omc_app_server_protocol::AuthMode;
+use omc_app_server_protocol::ThreadUsage;
+use omc_protocol::account::PlanType;
 use pretty_assertions::assert_eq;
 use ratatui::layout::Rect;
 

@@ -8,17 +8,17 @@
 //! API provider construction applies the process-wide managed residency policy also
 //! used by default HTTP headers.
 
-use codex_client::OPENAI_ORGANIZATION_HEADER;
-use codex_client::OPENAI_PROJECT_HEADER;
-use codex_client::Provider as ApiProvider;
-use codex_client::RetryConfig as ApiRetryConfig;
-pub use codex_client::is_azure_provider_name;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::config_types::ModelProviderAuthInfo;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::EnvVarError;
-use codex_protocol::error::Result as CodexResult;
-use codex_utils_redacted_string::RedactedString;
+use omc_client::OPENAI_ORGANIZATION_HEADER;
+use omc_client::OPENAI_PROJECT_HEADER;
+use omc_client::Provider as ApiProvider;
+use omc_client::RetryConfig as ApiRetryConfig;
+pub use omc_client::is_azure_provider_name;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::config_types::ModelProviderAuthInfo;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::EnvVarError;
+use omc_protocol::error::Result as CodexResult;
+use omc_utils_redacted_string::RedactedString;
 use http::HeaderMap;
 use http::header::HeaderName;
 use http::header::HeaderValue;
@@ -370,7 +370,7 @@ other non-default provider fields are not supported"
             self.validate_gcp_credential_file()?;
         }
         if let Some(url) = &self.usage_url {
-            codex_http_client::validate_endpoint_url(url, "usage_url")?;
+            omc_http_client::validate_endpoint_url(url, "usage_url")?;
             if uses_builtin_auth(&self.name) {
                 return Err("usage_url requires a custom provider".into());
             }
@@ -840,7 +840,7 @@ pub fn merge_configured_model_providers(
                 let allowed = catalog_url.parse::<http::Uri>().ok().is_some_and(|uri| {
                     uri.scheme_str() == Some("https")
                         && uri.host().is_some_and(|host| {
-                            codex_http_client::is_allowed_chatgpt_host(&host.to_ascii_lowercase())
+                            omc_http_client::is_allowed_chatgpt_host(&host.to_ascii_lowercase())
                         })
                         && uri
                             .authority()

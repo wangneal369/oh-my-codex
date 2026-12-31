@@ -12,15 +12,15 @@ use crate::client::OpenedModelResponse;
 use crate::client_common::SamplingStream;
 use crate::session::session::Session;
 use crate::session::step_context::StepContext;
-use codex_hooks::ModelRequestHookEvent;
-use codex_hooks::ModelRequestHookInput;
-use codex_hooks::ModelRequestHookOutcome;
-use codex_hooks::SamplingKind;
-use codex_protocol::error::Result;
-use codex_protocol::protocol::HookCompletedEvent;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookExecutionMode;
-use codex_protocol::protocol::HookRunStatus;
+use omc_hooks::ModelRequestHookEvent;
+use omc_hooks::ModelRequestHookInput;
+use omc_hooks::ModelRequestHookOutcome;
+use omc_hooks::SamplingKind;
+use omc_protocol::error::Result;
+use omc_protocol::protocol::HookCompletedEvent;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookExecutionMode;
+use omc_protocol::protocol::HookRunStatus;
 use std::sync::Arc;
 use std::time::Instant;
 use tokio::sync::oneshot;
@@ -134,7 +134,7 @@ impl SamplingRequest {
 /// The sampling future owns the synchronous handlers. Observer-only and
 /// pre-response cancellation notifications run on the session's hook executor.
 struct PostHooks {
-    hooks: Arc<codex_hooks::Hooks>,
+    hooks: Arc<omc_hooks::Hooks>,
     step: Arc<StepContext>,
     input: ModelRequestHookInput,
     mode: HookExecutionMode,

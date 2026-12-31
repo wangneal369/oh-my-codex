@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use super::*;
-use codex_utils_cargo_bin::find_resource;
+use omc_utils_cargo_bin::find_resource;
 use pretty_assertions::assert_eq;
 use ratatui::buffer::Buffer;
 use ratatui::buffer::CellWidth;

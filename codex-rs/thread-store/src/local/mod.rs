@@ -53,18 +53,18 @@ mod test_support;
 #[path = "timestamp_metadata_tests.rs"]
 mod timestamp_metadata_tests;
 
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::GitInfo;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::realtime::RealtimeItem;
-use codex_rollout::ResponseItemEnvelope;
-use codex_rollout::RolloutGitInfo;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutRecorder;
-use codex_rollout::StateDbHandle;
-use codex_rollout::WriterLockCoordinator;
-use codex_state::SqliteConfig;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::GitInfo;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::realtime::RealtimeItem;
+use omc_rollout::ResponseItemEnvelope;
+use omc_rollout::RolloutGitInfo;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutRecorder;
+use omc_rollout::StateDbHandle;
+use omc_rollout::WriterLockCoordinator;
+use omc_state::SqliteConfig;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::hash_map::Entry;
@@ -171,7 +171,7 @@ pub struct LocalThreadStore {
     live_writer_locks: Arc<LiveWriterLocks>,
     writer_lock_coordinator: Arc<WriterLockCoordinator>,
     state_db: Option<StateDbHandle>,
-    thread_history_db: Arc<OnceCell<codex_state::ThreadHistoryDb>>,
+    thread_history_db: Arc<OnceCell<omc_state::ThreadHistoryDb>>,
     /// Only needed if a query discovers corruption after the initial open.
     recovered_history_db: Arc<OnceCell<sqlx::SqlitePool>>,
     /// Queue local history writers before they take a pool connection so readers
@@ -187,7 +187,7 @@ pub struct LocalThreadStore {
 
 type ThreadDataCleanup = dyn Fn(Vec<ThreadId>) -> ThreadStoreFuture<'static, ()> + Send + Sync;
 
-type WriterLockGuard = Arc<codex_rollout::WriterLockGuard>;
+type WriterLockGuard = Arc<omc_rollout::WriterLockGuard>;
 
 struct LiveRecorderEntry {
     recorder: RolloutRecorder,
@@ -288,7 +288,7 @@ pub struct LocalThreadStoreConfig {
 }
 
 impl LocalThreadStoreConfig {
-    pub fn from_config(config: &impl codex_rollout::RolloutConfigView) -> Self {
+    pub fn from_config(config: &impl omc_rollout::RolloutConfigView) -> Self {
         Self {
             codex_home: config.codex_home().to_path_buf(),
             sqlite: config.sqlite_config().clone(),
@@ -357,7 +357,7 @@ impl LocalThreadStore {
 
     /// Finds images owned by a thread even when an earlier deletion already removed its rollout.
     pub async fn has_owned_thread_images(&self, thread_id: ThreadId) -> ThreadStoreResult<bool> {
-        codex_rollout::has_thread_images(self.config.codex_home.as_path(), &[thread_id])
+        omc_rollout::has_thread_images(self.config.codex_home.as_path(), &[thread_id])
             .await
             .map_err(|err| ThreadStoreError::Internal {
                 message: format!("failed to inspect thread images: {err}"),
@@ -375,7 +375,7 @@ impl LocalThreadStore {
         }
         let database = self
             .thread_history_db
-            .get_or_try_init(|| codex_state::ThreadHistoryDb::open(&self.config.sqlite))
+            .get_or_try_init(|| omc_state::ThreadHistoryDb::open(&self.config.sqlite))
             .await
             .map_err(|err| ThreadStoreError::Internal {
                 message: format!("failed to open thread history database: {err}"),
@@ -389,7 +389,7 @@ impl LocalThreadStore {
 
     async fn recover_history_db(
         &self,
-        database: &codex_state::ThreadHistoryDb,
+        database: &omc_state::ThreadHistoryDb,
     ) -> ThreadStoreResult<&sqlx::SqlitePool> {
         self.recovered_history_db
             .get_or_try_init(|| database.recover(&self.config.sqlite))
@@ -681,7 +681,7 @@ impl ThreadStore for LocalThreadStore {
         )
     }
 
-    fn model_ids(&self) -> ThreadStoreResult<Arc<dyn codex_state::SessionModelIdStore>> {
+    fn model_ids(&self) -> ThreadStoreResult<Arc<dyn omc_state::SessionModelIdStore>> {
         let state_db = self
             .state_db
             .clone()
@@ -1051,7 +1051,7 @@ impl ThreadStore for LocalThreadStore {
         &self,
         thread_id: ThreadId,
         realtime_session_id: String,
-    ) -> ThreadStoreFuture<'_, Option<Vec<codex_protocol::realtime::RealtimeItem>>> {
+    ) -> ThreadStoreFuture<'_, Option<Vec<omc_protocol::realtime::RealtimeItem>>> {
         Box::pin(self.with_history_recovery(move || {
             thread_history::load_realtime_session(self, thread_id, realtime_session_id.clone())
         }))
@@ -1164,28 +1164,28 @@ mod tests {
     mod delegated_preview_tests;
     use std::sync::Arc;
 
-    use codex_protocol::ThreadId;
-    use codex_protocol::config_types::ReasoningSummary;
-    use codex_protocol::items::TurnItem;
-    use codex_protocol::items::UserMessageItem;
-    use codex_protocol::models::BaseInstructions;
-    use codex_protocol::models::ContentItem;
-    use codex_protocol::models::FunctionCallOutputPayload;
-    use codex_protocol::models::MessagePhase;
-    use codex_protocol::models::ResponseItem;
-    use codex_protocol::protocol::AgentMessageEvent;
-    use codex_protocol::protocol::AskForApproval;
-    use codex_protocol::protocol::EventMsg;
-    use codex_protocol::protocol::ItemCompletedEvent;
-    use codex_protocol::protocol::SessionSource;
-    use codex_protocol::protocol::ThreadHistoryMode;
-    use codex_protocol::protocol::ThreadMemoryMode;
-    use codex_protocol::protocol::TurnCompleteEvent;
-    use codex_protocol::protocol::TurnContextItem;
-    use codex_protocol::protocol::TurnStartedEvent;
-    use codex_protocol::protocol::UserMessageEvent;
-    use codex_rollout::RolloutImageMode;
-    use codex_rollout::RolloutItem;
+    use omc_protocol::ThreadId;
+    use omc_protocol::config_types::ReasoningSummary;
+    use omc_protocol::items::TurnItem;
+    use omc_protocol::items::UserMessageItem;
+    use omc_protocol::models::BaseInstructions;
+    use omc_protocol::models::ContentItem;
+    use omc_protocol::models::FunctionCallOutputPayload;
+    use omc_protocol::models::MessagePhase;
+    use omc_protocol::models::ResponseItem;
+    use omc_protocol::protocol::AgentMessageEvent;
+    use omc_protocol::protocol::AskForApproval;
+    use omc_protocol::protocol::EventMsg;
+    use omc_protocol::protocol::ItemCompletedEvent;
+    use omc_protocol::protocol::SessionSource;
+    use omc_protocol::protocol::ThreadHistoryMode;
+    use omc_protocol::protocol::ThreadMemoryMode;
+    use omc_protocol::protocol::TurnCompleteEvent;
+    use omc_protocol::protocol::TurnContextItem;
+    use omc_protocol::protocol::TurnStartedEvent;
+    use omc_protocol::protocol::UserMessageEvent;
+    use omc_rollout::RolloutImageMode;
+    use omc_rollout::RolloutItem;
     use pretty_assertions::assert_eq;
     use tempfile::TempDir;
 
@@ -1201,7 +1201,7 @@ mod tests {
     async fn realtime_frames_require_enabled_paginated_local_history() {
         let home = TempDir::new().expect("temp dir");
         let config = test_config(home.path());
-        let runtime = codex_state::StateRuntime::init(
+        let runtime = omc_state::StateRuntime::init(
             config.sqlite.clone(),
             config.default_model_provider_id.clone(),
         )
@@ -1232,7 +1232,7 @@ mod tests {
                         realtime_session_id: "call-1".to_string(),
                         observed_at_ms: Some(1),
                         content:
-                            codex_protocol::realtime::RealtimeItemContent::RealtimeSessionStarted,
+                            omc_protocol::realtime::RealtimeItemContent::RealtimeSessionStarted,
                     })])
                     .await
                     .unwrap();
@@ -1302,7 +1302,7 @@ mod tests {
         // metadata updates must use LiveThread or call update_thread_metadata explicitly.
         let home = TempDir::new().expect("temp dir");
         let config = test_config(home.path());
-        let runtime = codex_state::StateRuntime::init(
+        let runtime = omc_state::StateRuntime::init(
             config.sqlite.clone(),
             config.default_model_provider_id.clone(),
         )
@@ -1337,7 +1337,7 @@ mod tests {
     async fn live_thread_observes_appended_items_into_sqlite_metadata() {
         let home = TempDir::new().expect("temp dir");
         let config = test_config(home.path());
-        let runtime = codex_state::StateRuntime::init(
+        let runtime = omc_state::StateRuntime::init(
             config.sqlite.clone(),
             config.default_model_provider_id.clone(),
         )
@@ -1372,7 +1372,7 @@ mod tests {
     async fn paginated_resume_prefers_explicit_rollout_path_over_stale_sqlite_path() {
         let home = TempDir::new().expect("temp dir");
         let config = test_config(home.path());
-        let runtime = codex_state::StateRuntime::init(
+        let runtime = omc_state::StateRuntime::init(
             config.sqlite.clone(),
             config.default_model_provider_id.clone(),
         )
@@ -1392,7 +1392,7 @@ mod tests {
         tokio::fs::write(&stale_rollout_path, "malformed session metadata\n")
             .await
             .expect("write stale rollout");
-        let builder = codex_state::ThreadMetadataBuilder::new(
+        let builder = omc_state::ThreadMetadataBuilder::new(
             thread_id,
             stale_rollout_path,
             chrono::Utc::now(),
@@ -1460,7 +1460,7 @@ mod tests {
     async fn live_thread_does_not_derive_metadata_from_inherited_items() {
         let home = TempDir::new().expect("temp dir");
         let config = test_config(home.path());
-        let runtime = codex_state::StateRuntime::init(
+        let runtime = omc_state::StateRuntime::init(
             config.sqlite.clone(),
             config.default_model_provider_id.clone(),
         )
@@ -1480,7 +1480,7 @@ mod tests {
                 cwd: serde_json::from_value(serde_json::json!(cwd)).expect("absolute cwd"),
                 approval_policy,
                 approvals_reviewer: None,
-                permission_profile: codex_protocol::models::PermissionProfile::Disabled,
+                permission_profile: omc_protocol::models::PermissionProfile::Disabled,
                 active_permission_profile: None,
                 model: model.to_string(),
                 comp_hash: None,
@@ -1534,7 +1534,7 @@ mod tests {
         let raw = tokio::fs::read_to_string(&path).await.unwrap();
         let mut lines = raw
             .lines()
-            .map(|line| codex_rollout::parse_rollout_line(line).unwrap());
+            .map(|line| omc_rollout::parse_rollout_line(line).unwrap());
         let header = lines.next().expect("session metadata");
         let RolloutItem::SessionMeta(meta) = &header.item else {
             panic!("expected session metadata");
@@ -1575,7 +1575,7 @@ mod tests {
     async fn live_thread_output_advances_updated_at_but_not_recency_at() {
         let home = TempDir::new().expect("temp dir");
         let config = test_config(home.path());
-        let runtime = codex_state::StateRuntime::init(
+        let runtime = omc_state::StateRuntime::init(
             config.sqlite.clone(),
             config.default_model_provider_id.clone(),
         )
@@ -1644,7 +1644,7 @@ mod tests {
                     .into(),
                 ),
                 RolloutItem::EventMsg(EventMsg::TokenCount(
-                    codex_protocol::protocol::TokenCountEvent {
+                    omc_protocol::protocol::TokenCountEvent {
                         info: None,
                         rate_limits: None,
                     },
@@ -1678,7 +1678,7 @@ mod tests {
     async fn live_thread_shutdown_does_not_materialize_empty_thread_metadata() {
         let home = TempDir::new().expect("temp dir");
         let config = test_config(home.path());
-        let runtime = codex_state::StateRuntime::init(
+        let runtime = omc_state::StateRuntime::init(
             config.sqlite.clone(),
             config.default_model_provider_id.clone(),
         )
@@ -1714,7 +1714,7 @@ mod tests {
     async fn live_thread_memory_mode_update_before_rollout_materializes_keeps_history_mode() {
         let home = TempDir::new().expect("temp dir");
         let config = test_config(home.path());
-        let runtime = codex_state::StateRuntime::init(
+        let runtime = omc_state::StateRuntime::init(
             config.sqlite.clone(),
             config.default_model_provider_id.clone(),
         )
@@ -1754,7 +1754,7 @@ mod tests {
     async fn live_thread_shutdown_with_buffered_items_materializes_before_metadata_read() {
         let home = TempDir::new().expect("temp dir");
         let config = test_config(home.path());
-        let runtime = codex_state::StateRuntime::init(
+        let runtime = omc_state::StateRuntime::init(
             config.sqlite.clone(),
             config.default_model_provider_id.clone(),
         )
@@ -1772,7 +1772,7 @@ mod tests {
 
         live_thread
             .append_items(&[RolloutItem::EventMsg(EventMsg::TokenCount(
-                codex_protocol::protocol::TokenCountEvent {
+                omc_protocol::protocol::TokenCountEvent {
                     info: None,
                     rate_limits: None,
                 },
@@ -1798,7 +1798,7 @@ mod tests {
     async fn live_thread_resume_loads_history_before_observing_metadata() {
         let home = TempDir::new().expect("temp dir");
         let config = test_config(home.path());
-        let runtime = codex_state::StateRuntime::init(
+        let runtime = omc_state::StateRuntime::init(
             config.sqlite.clone(),
             config.default_model_provider_id.clone(),
         )
@@ -1856,7 +1856,7 @@ mod tests {
         let home = TempDir::new().expect("temp dir");
         let external_home = TempDir::new().expect("external temp dir");
         let config = test_config(home.path());
-        let runtime = codex_state::StateRuntime::init(
+        let runtime = omc_state::StateRuntime::init(
             config.sqlite.clone(),
             config.default_model_provider_id.clone(),
         )
@@ -2003,7 +2003,7 @@ mod tests {
     async fn attached_creation_and_deletion_coordinate_across_stores() {
         let home = TempDir::new().expect("temp dir");
         let config = test_config(home.path());
-        let runtime = codex_state::StateRuntime::init(
+        let runtime = omc_state::StateRuntime::init(
             config.sqlite.clone(),
             config.default_model_provider_id.clone(),
         )
@@ -2117,7 +2117,7 @@ mod tests {
     async fn resume_thread_reopens_live_writer_and_appends_with_stale_sqlite_path() {
         let home = TempDir::new().expect("temp dir");
         let config = test_config(home.path());
-        let runtime = codex_state::StateRuntime::init(
+        let runtime = omc_state::StateRuntime::init(
             config.sqlite.clone(),
             config.default_model_provider_id.clone(),
         )
@@ -2154,7 +2154,7 @@ mod tests {
             .await
             .expect("shutdown initial writer");
 
-        let builder = codex_state::ThreadMetadataBuilder::new(
+        let builder = omc_state::ThreadMetadataBuilder::new(
             thread_id,
             home.path().join("missing-rollout.jsonl"),
             chrono::Utc::now(),
@@ -2786,7 +2786,7 @@ mod tests {
             last_inherited_turn_id: None,
             inherited_history_visibility: Default::default(),
             subagent_history_start_ordinal: None,
-            initial_window_id: codex_protocol::ContextWindowId::new_uuid_v7(),
+            initial_window_id: omc_protocol::ContextWindowId::new_uuid_v7(),
             runtime_workspace_roots: None,
             metadata: thread_metadata(),
         }

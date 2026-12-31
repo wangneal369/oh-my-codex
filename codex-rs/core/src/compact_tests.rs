@@ -3,21 +3,21 @@ use crate::session::tests::make_session_and_context_with_auth_and_config_and_rx;
 use crate::tools::context::ToolCallSource;
 use crate::tools::context::ToolPayload;
 use crate::tools::router::ToolCall;
-use codex_code_mode::CellId;
-use codex_features::Feature;
-use codex_history::CodexHarnessMetadata;
-use codex_history::ResponseItemEnvelope;
-use codex_login::CodexAuth;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::ResponseItemId;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::DEFAULT_IMAGE_DETAIL;
-use codex_protocol::models::ExecutedToolCall;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::InternalChatMessageMetadataPassthrough;
-use codex_tools::ToolName;
+use omc_code_mode::CellId;
+use omc_features::Feature;
+use omc_history::CodexHarnessMetadata;
+use omc_history::ResponseItemEnvelope;
+use omc_login::CodexAuth;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::ResponseItemId;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::DEFAULT_IMAGE_DETAIL;
+use omc_protocol::models::ExecutedToolCall;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::InternalChatMessageMetadataPassthrough;
+use omc_tools::ToolName;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use pretty_assertions::assert_eq;
@@ -278,9 +278,9 @@ fn compact_items(items: &[ResponseItemEnvelope], summary: &str) -> Vec<ResponseI
 
 #[tokio::test]
 async fn extension_window_prefix_precedes_retained_turns_and_is_not_repeated() {
-    use codex_extension_api::PreviousWorldStateSection;
-    use codex_extension_api::RenderedWorldStateFragment;
-    use codex_extension_api::WorldStateSectionContribution;
+    use omc_extension_api::PreviousWorldStateSection;
+    use omc_extension_api::RenderedWorldStateFragment;
+    use omc_extension_api::WorldStateSectionContribution;
 
     let (session, turn) = crate::session::tests::make_session_and_context().await;
     let step = StepContext::for_test(Arc::new(turn));
@@ -291,7 +291,7 @@ async fn extension_window_prefix_precedes_retained_turns_and_is_not_repeated() {
                 RenderedWorldStateFragment::new(
                     "developer",
                     ("<example>", "</example>"),
-                    codex_protocol::models::input_text("active policy"),
+                    omc_protocol::models::input_text("active policy"),
                 )
             });
             (Some(json!("active policy")), fragment)
@@ -312,7 +312,7 @@ async fn extension_window_prefix_precedes_retained_turns_and_is_not_repeated() {
     assert_eq!(role, "developer");
     assert_eq!(
         content,
-        &[codex_protocol::models::input_text(
+        &[omc_protocol::models::input_text(
             "<example>active policy</example>"
         )]
     );
@@ -660,8 +660,8 @@ fn build_token_limited_compacted_history_truncates_overlong_user_messages(
 
 #[test]
 fn local_compaction_keeps_an_ordinary_user_beside_a_pinned_user() {
-    use codex_protocol::turn_input::InjectedResponseItem;
-    use codex_protocol::turn_input::ItemRetention;
+    use omc_protocol::turn_input::InjectedResponseItem;
+    use omc_protocol::turn_input::ItemRetention;
 
     let ordinary = ResponseItemEnvelope::new(user_message("abcd"));
     let pin = ResponseItemEnvelope::from(InjectedResponseItem {

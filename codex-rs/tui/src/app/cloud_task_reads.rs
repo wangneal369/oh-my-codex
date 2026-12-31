@@ -14,16 +14,16 @@ use crate::app_server_session::HISTORY_ITEM_PAGE_LIMIT;
 use crate::app_server_session::ThreadParamsMode;
 use crate::app_server_session::thread_items_page_params;
 use crate::backend_id::ThreadKey;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::SortDirection;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadItemOutputDeferral;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadItemsListResponse;
-use codex_app_server_protocol::Turn;
-use codex_protocol::ThreadId;
-use codex_utils_path::write_atomically;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::SortDirection;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadItemOutputDeferral;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadItemsListResponse;
+use omc_app_server_protocol::Turn;
+use omc_protocol::ThreadId;
+use omc_utils_path::write_atomically;
 use sha2::Digest;
 use sha2::Sha256;
 use std::collections::HashMap;
@@ -178,7 +178,7 @@ impl Receipts {
             return false;
         };
         if thread.ephemeral
-            || thread.model_provider != codex_model_provider_info::OPENAI_PROVIDER_ID
+            || thread.model_provider != omc_model_provider_info::OPENAI_PROVIDER_ID
         {
             return false;
         }
@@ -330,7 +330,7 @@ impl App {
         // The daemon's default login can differ from the caller's provider.
         if !store.session.as_ref().is_some_and(|session| {
             session.thread_id == caller.thread_id
-                && session.model_provider_id == codex_model_provider_info::OPENAI_PROVIDER_ID
+                && session.model_provider_id == omc_model_provider_info::OPENAI_PROVIDER_ID
         }) {
             let _ = reply.send(Ok(None));
             return;

@@ -11,7 +11,7 @@ impl BottomPane {
     pub(crate) fn push_async_questions(
         &mut self,
         message_id: &str,
-        questions: &[codex_protocol::items::AsyncUserInputQuestion],
+        questions: &[omc_protocol::items::AsyncUserInputQuestion],
     ) {
         self.question_editor().append(message_id, questions);
         self.request_redraw();
@@ -88,7 +88,7 @@ impl BottomPane {
 
 pub(super) struct QuestionSummary<'a> {
     questions: &'a AsyncQuestions,
-    current: &'a codex_protocol::items::AsyncUserInputQuestion,
+    current: &'a omc_protocol::items::AsyncUserInputQuestion,
     queue: PendingInputPreviewContent<'a>,
     gap: Option<&'a ComposerGap>,
 }

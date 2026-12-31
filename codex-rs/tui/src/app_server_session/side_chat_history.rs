@@ -2,15 +2,15 @@
 
 use super::*;
 use crate::chatwidget::ChatWidget;
-use codex_app_server_protocol::SortDirection;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadItemsListResponse;
-use codex_context_fragments::ContextualUserFragment;
-use codex_context_fragments::SIDE_BOUNDARY_TITLE;
-use codex_context_fragments::SideConversationPolicy;
-use codex_protocol::models::ContentItem;
-use codex_rollout::ResponseItemEnvelope;
-use codex_rollout::RolloutItem;
+use omc_app_server_protocol::SortDirection;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadItemsListResponse;
+use omc_context_fragments::ContextualUserFragment;
+use omc_context_fragments::SIDE_BOUNDARY_TITLE;
+use omc_context_fragments::SideConversationPolicy;
+use omc_protocol::models::ContentItem;
+use omc_rollout::ResponseItemEnvelope;
+use omc_rollout::RolloutItem;
 use futures::StreamExt;
 use itertools::Itertools;
 use std::borrow::Cow;
@@ -21,12 +21,12 @@ pub(super) async fn side_context_checkpoint(path: Option<&Path>) -> io::Result<O
     let Some(path) = path else {
         return Ok(None);
     };
-    let mut reader = codex_rollout::open_rollout_line_reader(path).await?;
+    let mut reader = omc_rollout::open_rollout_line_reader(path).await?;
     // The two bootstrap items are written before the first child turn. Inspect
     // only the child's own records, even when its parent has side context.
     let mut has_policy = false;
     while let Some(line) = reader.next_line().await? {
-        let record = codex_rollout::parse_rollout_line(&line)?;
+        let record = omc_rollout::parse_rollout_line(&line)?;
         match record.item {
             RolloutItem::SessionMeta(meta) if !meta.meta.attached_thread => return Ok(None),
             RolloutItem::ResponseItem(ResponseItemEnvelope {
@@ -45,7 +45,7 @@ pub(super) async fn side_context_checkpoint(path: Option<&Path>) -> io::Result<O
                 }
             }
             RolloutItem::EventMsg {
-                event: codex_protocol::protocol::EventMsg::TurnStarted(_),
+                event: omc_protocol::protocol::EventMsg::TurnStarted(_),
                 ..
             } => break,
             _ => {}
@@ -71,7 +71,7 @@ async fn take_inherited_side_chat_name(
     let checkpoint = side_context_checkpoint(thread.path.as_deref())
         .await
         .ok()??;
-    let entries = codex_rollout::find_thread_name_entries_by_ids(codex_home, &HashSet::from([id]))
+    let entries = omc_rollout::find_thread_name_entries_by_ids(codex_home, &HashSet::from([id]))
         .await
         .ok()?;
     let entry = entries.get(&id)?;
@@ -112,7 +112,7 @@ pub(crate) fn side_chat_prompt_preview(content: &[UserInput]) -> Option<Cow<'_, 
             return None;
         };
         fn first_line(text: &str) -> Option<&str> {
-            codex_protocol::protocol::strip_user_message_prefix(text)
+            omc_protocol::protocol::strip_user_message_prefix(text)
                 .lines()
                 .next()
                 .map(str::trim)
@@ -240,7 +240,7 @@ impl AppServerSession {
             .filter(|thread| thread.name.is_some())
             .filter_map(|thread| ThreadId::from_string(&thread.id).ok())
             .collect();
-        let indexed_names = codex_rollout::find_thread_name_entries_by_ids(codex_home, &named_ids)
+        let indexed_names = omc_rollout::find_thread_name_entries_by_ids(codex_home, &named_ids)
             .await
             .unwrap_or_else(|err| {
                 tracing::debug!(%err, "could not read side-chat name timestamps");

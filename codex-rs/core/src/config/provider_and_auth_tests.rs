@@ -6,19 +6,19 @@ use super::*;
 use crate::config::config_fixture::load_base_config;
 use crate::config::config_fixture::load_base_config_in_cwd;
 use crate::config::config_fixture::load_base_toml;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::ConfigLayerEntry;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLayerStack;
-use codex_config::RequirementSource;
-use codex_config::Sourced;
-use codex_config::config_toml::ConfigToml;
-use codex_exec_server::LOCAL_FS;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_login::default_client::RESIDENCY_HEADER_NAME;
-use codex_models_manager::bundled_models_response;
-use codex_protocol::config_types::ModelProviderAuthInfo;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::ConfigLayerEntry;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLayerStack;
+use omc_config::RequirementSource;
+use omc_config::Sourced;
+use omc_config::config_toml::ConfigToml;
+use omc_exec_server::LOCAL_FS;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_login::default_client::RESIDENCY_HEADER_NAME;
+use omc_models_manager::bundled_models_response;
+use omc_protocol::config_types::ModelProviderAuthInfo;
 use core_test_support::PathBufExt;
 use core_test_support::PathExt;
 use core_test_support::TempDirExt;
@@ -32,13 +32,13 @@ async fn managed_runtime_mode_pins_defaults_and_rejects_overrides() -> anyhow::R
         ("dual_header", RuntimeAuthMode::DualHeader),
         ("assertion_only", RuntimeAuthMode::AssertionOnly),
     ] {
-        let requirement: codex_config::ConfigRequirementsToml = toml::from_str(&format!(
+        let requirement: omc_config::ConfigRequirementsToml = toml::from_str(&format!(
             "[features.runtime_agent_instances]\nenabled = true\nmode = '{name}'"
         ))?;
         for local in ["", "[features]\nruntime_agent_instances = true"] {
-            let mut sourced = codex_config::ConfigRequirementsWithSources::default();
+            let mut sourced = omc_config::ConfigRequirementsWithSources::default();
             sourced.merge_unset_fields(RequirementSource::Unknown, requirement.clone());
-            let stack = codex_config::ConfigLayerStack::new(
+            let stack = omc_config::ConfigLayerStack::new(
                 Vec::new(),
                 sourced.try_into()?,
                 requirement.clone(),
@@ -104,7 +104,7 @@ fn unmanaged_runtime_modes_and_legacy_boolean_requirements_work() -> anyhow::Res
             expected
         );
     }
-    let requirement: codex_config::ConfigRequirementsToml =
+    let requirement: omc_config::ConfigRequirementsToml =
         toml::from_str("[features]\nruntime_agent_instances = false")?;
     let requirement = requirement.feature_requirements.unwrap();
     assert_eq!(
@@ -113,7 +113,7 @@ fn unmanaged_runtime_modes_and_legacy_boolean_requirements_work() -> anyhow::Res
     );
     assert_eq!(requirement.runtime_auth_mode, None);
     assert!(
-        toml::from_str::<codex_config::ConfigRequirementsToml>(
+        toml::from_str::<omc_config::ConfigRequirementsToml>(
             "[features.runtime_agent_instances]\nmode = 'unknown'"
         )
         .is_err()
@@ -453,7 +453,7 @@ async fn config_applies_managed_auth_store_and_chatgpt_base_url(
 ) -> std::io::Result<()> {
     let codex_home = TempDir::new()?;
     let managed_store = AuthCredentialsStoreMode::Keyring;
-    let requirements = codex_config::ConfigRequirements {
+    let requirements = omc_config::ConfigRequirements {
         cli_auth_credentials_store: Some(Sourced::new(managed_store, RequirementSource::Unknown)),
         chatgpt_base_url: Some(Sourced::new(
             managed_url.to_string(),
@@ -464,7 +464,7 @@ async fn config_applies_managed_auth_store_and_chatgpt_base_url(
     let config_layer_stack = ConfigLayerStack::new(
         Vec::new(),
         requirements,
-        codex_config::ConfigRequirementsToml::default(),
+        omc_config::ConfigRequirementsToml::default(),
     )?;
 
     let config = Config::load_config_with_layer_stack(
@@ -713,7 +713,7 @@ async fn managed_config_overrides_oauth_store_mode() -> anyhow::Result<()> {
         Some(cwd),
         &Vec::new(),
         overrides,
-        &codex_config::NoopThreadConfigLoader,
+        &omc_config::NoopThreadConfigLoader,
     )
     .await?;
     let cfg =

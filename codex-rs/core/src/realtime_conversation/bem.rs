@@ -1,4 +1,4 @@
-use codex_protocol::models::MessagePhase;
+use omc_protocol::models::MessagePhase;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 

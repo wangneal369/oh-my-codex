@@ -1,15 +1,15 @@
 //! Resolve task titles and statuses for structured attachments on the connected backend.
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadStatus;
-use codex_app_server_protocol::ThreadTurnsListParams;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::TurnsPage;
-use codex_protocol::ThreadId;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadStatus;
+use omc_app_server_protocol::ThreadTurnsListParams;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::TurnsPage;
+use omc_protocol::ThreadId;
 use uuid::Uuid;
 
 const JSONRPC_INVALID_REQUEST: i64 = -32600;

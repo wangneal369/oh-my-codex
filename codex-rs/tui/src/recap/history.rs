@@ -7,24 +7,24 @@ use chrono::Datelike;
 use chrono::Local;
 use chrono::NaiveDate;
 use chrono::Utc;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_protocol::ThreadId;
-use codex_protocol::items::TurnItem;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::SubAgentActivityKind;
-use codex_protocol::protocol::ThreadGoalStatus;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::user_input::UserInput;
-use codex_rollout::ARCHIVED_SESSIONS_SUBDIR;
-use codex_rollout::RolloutItem;
-use codex_rollout::SESSIONS_SUBDIR;
-use codex_rollout::parse_rollout_line;
-use codex_rollout::plain_rollout_path;
-use codex_rollout::read_rollout_lines;
-use codex_rollout::rollout_id_from_path;
-use codex_rollout::thread_id_from_rollout_path;
-use codex_thread_store::LocalHistoryAccount;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_protocol::ThreadId;
+use omc_protocol::items::TurnItem;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::SubAgentActivityKind;
+use omc_protocol::protocol::ThreadGoalStatus;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::user_input::UserInput;
+use omc_rollout::ARCHIVED_SESSIONS_SUBDIR;
+use omc_rollout::RolloutItem;
+use omc_rollout::SESSIONS_SUBDIR;
+use omc_rollout::parse_rollout_line;
+use omc_rollout::plain_rollout_path;
+use omc_rollout::read_rollout_lines;
+use omc_rollout::rollout_id_from_path;
+use omc_rollout::thread_id_from_rollout_path;
+use omc_thread_store::LocalHistoryAccount;
 use futures::StreamExt;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
@@ -138,7 +138,7 @@ pub(super) fn should_invite(home: &Path, cancel: &CancellationToken) -> bool {
     let year = YEAR.to_string();
     visit_rollouts(home, cancel, |path, id| {
         // A revert creates a new rollout for an existing conversation.
-        if let Some((y, month, day)) = path.file_name().and_then(codex_rollout::rollout_date_parts)
+        if let Some((y, month, day)) = path.file_name().and_then(omc_rollout::rollout_date_parts)
             && y == year
             && rollout_id_from_path(path) == Some(id)
             && threads.insert(id)
@@ -188,7 +188,7 @@ pub(super) async fn collect(
     let ids = &ids;
     let originals = &tokio::sync::OnceCell::new();
     let reads = futures::stream::iter(files).map(|(id, path)| async move {
-        let header = codex_rollout::read_session_meta_line(&path)
+        let header = omc_rollout::read_session_meta_line(&path)
             .await
             .ok()?
             .meta;
@@ -200,7 +200,7 @@ pub(super) async fn collect(
         // own original path. No worker holds the shared cache across a file read.
         let mut original = if rollout != id && !header.account_scoped {
             let paths = originals
-                .get_or_init(|| codex_rollout::find_rollout_paths_by_rollout_ids(home, ids))
+                .get_or_init(|| omc_rollout::find_rollout_paths_by_rollout_ids(home, ids))
                 .await;
             Some(HashMap::from([(id, paths.get(&id)?.clone())]))
         } else {
@@ -276,7 +276,7 @@ fn visit_rollouts(
 }
 
 fn interactive(meta: &SessionMeta) -> bool {
-    codex_rollout::INTERACTIVE_SESSION_SOURCES.contains(&meta.source)
+    omc_rollout::INTERACTIVE_SESSION_SOURCES.contains(&meta.source)
         && meta.parent_thread_id.is_none()
         && meta.agent_nickname.is_none()
         && !meta.attached_thread

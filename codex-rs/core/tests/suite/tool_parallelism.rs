@@ -6,11 +6,11 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ToolLifecycleContributor;
-use codex_extension_api::ToolLifecycleFuture;
-use codex_extension_api::ToolStartInput;
-use codex_features::Feature;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ToolLifecycleContributor;
+use omc_extension_api::ToolLifecycleFuture;
+use omc_extension_api::ToolStartInput;
+use omc_features::Feature;
 use core_test_support::fs_wait::wait_for_path_exists;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;

@@ -1,20 +1,20 @@
 use super::*;
 use crate::legacy_core::config::ConfigBuilder;
 use crate::legacy_core::config::edit::ConfigEditsBuilder;
-use codex_config::LoaderOverrides;
-use codex_config::types::BuiltinStatusLine;
-use codex_config::types::RightClickPaste;
-use codex_config::types::SessionPickerViewMode;
-use codex_config::types::StatusLineSelection;
-use codex_terminal_detection::Multiplexer;
-use codex_terminal_detection::TerminalInfo;
-use codex_terminal_detection::TerminalName;
+use omc_config::LoaderOverrides;
+use omc_config::types::BuiltinStatusLine;
+use omc_config::types::RightClickPaste;
+use omc_config::types::SessionPickerViewMode;
+use omc_config::types::StatusLineSelection;
+use omc_terminal_detection::Multiplexer;
+use omc_terminal_detection::TerminalInfo;
+use omc_terminal_detection::TerminalName;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
 async fn launch_screen_mode_survives_configuration_reload() -> anyhow::Result<()> {
     use crate::transcript_mode::TranscriptMode;
-    use codex_config::types::AltScreenMode;
+    use omc_config::types::AltScreenMode;
 
     let home = AbsolutePathBuf::current_dir()?;
     let layers = ConfigLayerStack::default();
@@ -171,7 +171,7 @@ fast_default_opt_out = true
         crate::legacy_core::config::set_project_trust_level(
             home.path(),
             project.path(),
-            codex_protocol::config_types::TrustLevel::Trusted,
+            omc_protocol::config_types::TrustLevel::Trusted,
         )?;
         let cli_overrides = vec![
             ("tui.disable_paste_burst".into(), true.into()),
@@ -209,7 +209,7 @@ fast_default_opt_out = true
             home.path(),
             Some(&project_cwd),
             cli_overrides,
-            codex_config::ConfigLoadOptions {
+            omc_config::ConfigLoadOptions {
                 loader_overrides: LoaderOverrides::without_managed_config_for_tests(),
                 strict_config: true,
                 ..Default::default()
@@ -243,13 +243,13 @@ fast_default_opt_out = true
             History::default()
         } else {
             History {
-                persistence: codex_config::types::HistoryPersistence::None,
+                persistence: omc_config::types::HistoryPersistence::None,
                 max_bytes: Some(4096),
             }
         };
         if managed_override {
             expected.tui.disable_paste_burst = Some(false);
-            expected.tui.alternate_screen = codex_config::types::AltScreenMode::Never;
+            expected.tui.alternate_screen = omc_config::types::AltScreenMode::Never;
             expected.transcript_mode = TranscriptMode::Terminal;
         }
         let settings = LocalSettings::from_layers(&config.codex_home, &config.config_layer_stack)?;
@@ -288,7 +288,7 @@ fast_default_opt_out = true
 #[tokio::test]
 async fn malformed_status_line_provider_uses_project_and_user_validation_rules()
 -> anyhow::Result<()> {
-    use codex_config::ConfigLayerSource;
+    use omc_config::ConfigLayerSource;
 
     let home = tempfile::tempdir()?;
     let project = tempfile::tempdir()?;
@@ -314,7 +314,7 @@ async fn malformed_status_line_provider_uses_project_and_user_validation_rules()
     crate::legacy_core::config::set_project_trust_level(
         home.path(),
         project.path(),
-        codex_protocol::config_types::TrustLevel::Trusted,
+        omc_protocol::config_types::TrustLevel::Trusted,
     )?;
     let build = |strict| {
         ConfigBuilder::default()
@@ -335,7 +335,7 @@ async fn malformed_status_line_provider_uses_project_and_user_validation_rules()
         .expect("trusted project layer");
     assert_eq!(
         project_layer.version,
-        codex_config::version_for_toml(&project_layer.config)
+        omc_config::version_for_toml(&project_layer.config)
     );
     assert_eq!(
         project_layer.config["tui"]["status_line_provider"].as_integer(),
@@ -365,7 +365,7 @@ async fn malformed_status_line_provider_uses_project_and_user_validation_rules()
     let assert_error_at = |error: std::io::Error, path: &std::path::Path, line| {
         let diagnostic = error
             .get_ref()
-            .and_then(|error| error.downcast_ref::<codex_config::ConfigLoadError>())
+            .and_then(|error| error.downcast_ref::<omc_config::ConfigLoadError>())
             .expect("config diagnostic")
             .config_error();
         assert_eq!(

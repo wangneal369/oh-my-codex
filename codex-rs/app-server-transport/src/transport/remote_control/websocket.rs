@@ -36,11 +36,11 @@ use crate::transport::remote_control::server_api::remote_control_retry_delay;
 use crate::transport::remote_control::server_api::retry_after_with_jitter;
 use axum::http::HeaderValue;
 use base64::Engine;
-use codex_app_server_protocol::RemoteControlConnectionStatus;
-use codex_app_server_protocol::RemoteControlStatusChangedNotification;
-use codex_http_client::CodexHeaderMap;
-use codex_state::StateRuntime;
-use codex_utils_rustls_provider::ensure_rustls_crypto_provider;
+use omc_app_server_protocol::RemoteControlConnectionStatus;
+use omc_app_server_protocol::RemoteControlStatusChangedNotification;
+use omc_http_client::CodexHeaderMap;
+use omc_state::StateRuntime;
+use omc_utils_rustls_provider::ensure_rustls_crypto_provider;
 use futures::SinkExt;
 use futures::StreamExt;
 use futures::stream::SplitSink;
@@ -301,7 +301,7 @@ struct RemoteControlEnrollmentAuthContext<'a, 'b> {
 }
 
 enum ConnectOutcome {
-    Connected(Box<codex_websocket_client::WebSocketConnection>),
+    Connected(Box<omc_websocket_client::WebSocketConnection>),
     Disabled,
     Shutdown,
 }
@@ -877,7 +877,7 @@ impl RemoteControlWebsocket {
 
     async fn run_connection(
         &mut self,
-        websocket_connection: codex_websocket_client::WebSocketConnection,
+        websocket_connection: omc_websocket_client::WebSocketConnection,
         shutdown_token: CancellationToken,
     ) -> ConnectionEndReason {
         if !self.auth_manager.owner.is_current() {
@@ -959,7 +959,7 @@ impl RemoteControlWebsocket {
         server_event_rx: Arc<Mutex<mpsc::Receiver<super::QueuedServerEnvelope>>>,
         used_rx: watch::Receiver<usize>,
         websocket_writer: SplitSink<
-            codex_websocket_client::WebSocketConnection,
+            omc_websocket_client::WebSocketConnection,
             tungstenite::Message,
         >,
         ping_interval: std::time::Duration,
@@ -990,7 +990,7 @@ impl RemoteControlWebsocket {
         server_event_rx: Arc<Mutex<mpsc::Receiver<super::QueuedServerEnvelope>>>,
         mut used_rx: watch::Receiver<usize>,
         mut websocket_writer: SplitSink<
-            codex_websocket_client::WebSocketConnection,
+            omc_websocket_client::WebSocketConnection,
             tungstenite::Message,
         >,
         ping_interval: std::time::Duration,
@@ -1162,7 +1162,7 @@ impl RemoteControlWebsocket {
     async fn run_websocket_reader(
         client_tracker: Arc<Mutex<ClientTracker>>,
         state: Arc<Mutex<WebsocketState>>,
-        websocket_reader: SplitStream<codex_websocket_client::WebSocketConnection>,
+        websocket_reader: SplitStream<omc_websocket_client::WebSocketConnection>,
         pong_timeout: std::time::Duration,
         shutdown_token: CancellationToken,
     ) {
@@ -1188,7 +1188,7 @@ impl RemoteControlWebsocket {
     async fn run_websocket_reader_inner(
         client_tracker: Arc<Mutex<ClientTracker>>,
         state: Arc<Mutex<WebsocketState>>,
-        mut websocket_reader: SplitStream<codex_websocket_client::WebSocketConnection>,
+        mut websocket_reader: SplitStream<omc_websocket_client::WebSocketConnection>,
         pong_timeout: std::time::Duration,
         shutdown_token: CancellationToken,
     ) -> io::Result<()> {
@@ -1458,7 +1458,7 @@ pub(super) async fn connect_remote_control_websocket(
     connect_options: RemoteControlConnectOptions<'_>,
     status_publisher: &RemoteControlStatusPublisher,
 ) -> io::Result<(
-    codex_websocket_client::WebSocketConnection,
+    omc_websocket_client::WebSocketConnection,
     tungstenite::http::Response<()>,
 )> {
     ensure_rustls_crypto_provider();
@@ -1493,10 +1493,10 @@ pub(super) async fn connect_remote_control_websocket(
         tokio::time::timeout(REMOTE_CONTROL_WEBSOCKET_CONNECT_TIMEOUT, async {
             let factory = auth.http_client_factory.clone();
             let connector = tokio::task::spawn_blocking(move || {
-                codex_websocket_client::WebSocketConnector::new(&factory).or_else(|_| {
-                    codex_websocket_client::WebSocketConnector::new_with_tls_mode(
+                omc_websocket_client::WebSocketConnector::new(&factory).or_else(|_| {
+                    omc_websocket_client::WebSocketConnector::new_with_tls_mode(
                         &factory,
-                        codex_websocket_client::WebSocketTlsMode::TungsteniteDefault,
+                        omc_websocket_client::WebSocketTlsMode::TungsteniteDefault,
                     )
                 })
             })
@@ -1523,7 +1523,7 @@ pub(super) async fn connect_remote_control_websocket(
     match websocket_connect_result {
         Ok((websocket_stream, response)) => Ok((websocket_stream, response.map(|_| ()))),
         Err(err) => {
-            if let Some(denied) = codex_websocket_client::network_policy_denial(&err) {
+            if let Some(denied) = omc_websocket_client::network_policy_denial(&err) {
                 return Err(io::Error::new(ErrorKind::PermissionDenied, denied));
             }
             match &err {
@@ -1928,23 +1928,23 @@ mod tests {
     use crate::transport::remote_control::protocol::StreamId;
     use crate::transport::remote_control::protocol::normalize_remote_control_url;
     use chrono::Utc;
-    use codex_app_server_protocol::ConfigWarningNotification;
-    use codex_app_server_protocol::JSONRPCMessage;
-    use codex_app_server_protocol::JSONRPCNotification;
-    use codex_app_server_protocol::ServerNotification;
-    use codex_app_server_protocol::ServerNotificationEnvelope;
-    use codex_config::types::AuthCredentialsStoreMode;
-    use codex_core::test_support::auth_manager_from_auth;
-    use codex_login::AuthDotJson;
-    use codex_login::AuthKeyringBackendKind;
-    use codex_login::AuthManager;
-    use codex_login::CodexAuth;
-    use codex_login::save_auth;
-    use codex_login::token_data::TokenData;
-    use codex_login::token_data::parse_chatgpt_jwt_claims;
-    use codex_protocol::auth::AuthMode;
-    use codex_state::StateRuntime;
-    use codex_utils_absolute_path::test_support::PathExt;
+    use omc_app_server_protocol::ConfigWarningNotification;
+    use omc_app_server_protocol::JSONRPCMessage;
+    use omc_app_server_protocol::JSONRPCNotification;
+    use omc_app_server_protocol::ServerNotification;
+    use omc_app_server_protocol::ServerNotificationEnvelope;
+    use omc_config::types::AuthCredentialsStoreMode;
+    use omc_core::test_support::auth_manager_from_auth;
+    use omc_login::AuthDotJson;
+    use omc_login::AuthKeyringBackendKind;
+    use omc_login::AuthManager;
+    use omc_login::CodexAuth;
+    use omc_login::save_auth;
+    use omc_login::token_data::TokenData;
+    use omc_login::token_data::parse_chatgpt_jwt_claims;
+    use omc_protocol::auth::AuthMode;
+    use omc_state::StateRuntime;
+    use omc_utils_absolute_path::test_support::PathExt;
     use futures::StreamExt;
     use pretty_assertions::assert_eq;
     use std::sync::Arc;
@@ -2101,7 +2101,7 @@ mod tests {
 
     pub(super) async fn remote_control_state_runtime(codex_home: &TempDir) -> Arc<StateRuntime> {
         StateRuntime::init(
-            codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+            omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
             "test-provider".to_string(),
         )
         .await
@@ -2363,7 +2363,7 @@ mod tests {
             /*forced_chatgpt_workspace_id*/ None,
             /*chatgpt_base_url*/ None,
             AuthKeyringBackendKind::default(),
-            codex_login::test_support::transport_default_auth_route_config(),
+            omc_login::test_support::transport_default_auth_route_config(),
         )
         .await;
         let session_auth =
@@ -2465,7 +2465,7 @@ mod tests {
             /*forced_chatgpt_workspace_id*/ None,
             /*chatgpt_base_url*/ None,
             AuthKeyringBackendKind::default(),
-            codex_login::test_support::transport_default_auth_route_config(),
+            omc_login::test_support::transport_default_auth_route_config(),
         )
         .await;
         let session_auth =
@@ -2606,7 +2606,7 @@ mod tests {
             /*forced_chatgpt_workspace_id*/ None,
             /*chatgpt_base_url*/ None,
             AuthKeyringBackendKind::default(),
-            codex_login::test_support::transport_default_auth_route_config(),
+            omc_login::test_support::transport_default_auth_route_config(),
         )
         .await;
         let session_auth =
@@ -3650,7 +3650,7 @@ mod tests {
     }
 
     async fn connected_websocket_pair() -> (
-        codex_websocket_client::WebSocketConnection,
+        omc_websocket_client::WebSocketConnection,
         WebSocketStream<TcpStream>,
     ) {
         let listener = TcpListener::bind("127.0.0.1:0")
@@ -3658,9 +3658,9 @@ mod tests {
             .expect("listener should bind");
         let url = format!("ws://{}", listener.local_addr().expect("local address"));
         let connect_task = tokio::spawn(async move {
-            codex_websocket_client::WebSocketConnector::new(
-                &codex_http_client::HttpClientFactory::new(
-                    codex_http_client::OutboundProxyPolicy::ReqwestDefault,
+            omc_websocket_client::WebSocketConnector::new(
+                &omc_http_client::HttpClientFactory::new(
+                    omc_http_client::OutboundProxyPolicy::ReqwestDefault,
                 ),
             )
             .unwrap()

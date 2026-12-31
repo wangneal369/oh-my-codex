@@ -1,25 +1,25 @@
 use super::*;
-use codex_protocol::AgentPath;
-use codex_protocol::ThreadId;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::items::AgentMessageItem;
-use codex_protocol::items::DynamicToolCallItem;
-use codex_protocol::items::DynamicToolCallStatus;
-use codex_protocol::items::ImageGenerationItem;
-use codex_protocol::items::McpToolCallItem;
-use codex_protocol::items::McpToolCallStatus;
-use codex_protocol::items::SubAgentActivityItem;
-use codex_protocol::items::UserMessageItem;
-use codex_protocol::protocol::AgentMessageContentDeltaEvent;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::ItemStartedEvent;
-use codex_protocol::protocol::RealtimeConversationClosedEvent;
-use codex_protocol::protocol::RealtimeConversationRealtimeEvent;
-use codex_protocol::protocol::RealtimeConversationStartedEvent;
-use codex_protocol::protocol::RealtimeConversationVersion;
-use codex_protocol::protocol::SubAgentActivityKind;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_protocol::protocol::TurnAbortedEvent;
+use omc_protocol::AgentPath;
+use omc_protocol::ThreadId;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::items::AgentMessageItem;
+use omc_protocol::items::DynamicToolCallItem;
+use omc_protocol::items::DynamicToolCallStatus;
+use omc_protocol::items::ImageGenerationItem;
+use omc_protocol::items::McpToolCallItem;
+use omc_protocol::items::McpToolCallStatus;
+use omc_protocol::items::SubAgentActivityItem;
+use omc_protocol::items::UserMessageItem;
+use omc_protocol::protocol::AgentMessageContentDeltaEvent;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::ItemStartedEvent;
+use omc_protocol::protocol::RealtimeConversationClosedEvent;
+use omc_protocol::protocol::RealtimeConversationRealtimeEvent;
+use omc_protocol::protocol::RealtimeConversationStartedEvent;
+use omc_protocol::protocol::RealtimeConversationVersion;
+use omc_protocol::protocol::SubAgentActivityKind;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_protocol::protocol::TurnAbortedEvent;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 use test_case::test_case;
@@ -28,7 +28,7 @@ use uuid::Uuid;
 fn started_state() -> RealtimeHistoryState {
     let mut state = RealtimeHistoryState::default();
     state.observe(&EventMsg::TurnStarted(
-        codex_protocol::protocol::TurnStartedEvent {
+        omc_protocol::protocol::TurnStartedEvent {
             turn_attribution: None,
             turn_id: "turn-1".to_string(),
             client_turn_id: None,
@@ -134,7 +134,7 @@ fn interrupted_turn_is_not_associated_with_a_new_voice_session(
 ) {
     let mut state = RealtimeHistoryState::default();
     state.observe(&EventMsg::TurnStarted(
-        codex_protocol::protocol::TurnStartedEvent {
+        omc_protocol::protocol::TurnStartedEvent {
             turn_attribution: None,
             turn_id: "turn-1".to_string(),
             client_turn_id: None,
@@ -633,7 +633,7 @@ fn promotes_successful_dynamic_tools_and_splits_active_transcripts() {
 
 #[test]
 fn overlapping_committed_handoffs_seal_each_frame_once_and_rejection_releases_it() {
-    use codex_protocol::protocol::RealtimeHandoffRequested;
+    use omc_protocol::protocol::RealtimeHandoffRequested;
 
     let mut state = started_state();
     state.frame_enrollment = Some(true);
@@ -777,8 +777,8 @@ fn typed_input_seals_both_roles_but_realtime_delegation_does_not(
 #[test]
 fn recovered_v3_speech_excludes_exact_consumed_frames_and_precedes_new_chunks() {
     use super::handoff::RecoveredSessionStatus;
-    use codex_protocol::protocol::RealtimeTranscriptEntry;
-    use codex_protocol::realtime::SessionInputReason;
+    use omc_protocol::protocol::RealtimeTranscriptEntry;
+    use omc_protocol::realtime::SessionInputReason;
     let item = |id: &str, content| RealtimeItem {
         id: id.to_owned(),
         realtime_session_id: "call".to_owned(),
@@ -861,8 +861,8 @@ fn recovered_v3_speech_excludes_exact_consumed_frames_and_precedes_new_chunks() 
 }
 #[tokio::test]
 async fn handoff_settlement_releases_rejected_sources_but_preserves_uncertain_seals() {
-    use codex_protocol::models::ResponseItem;
-    use codex_protocol::protocol::RealtimeHandoffRequested;
+    use omc_protocol::models::ResponseItem;
+    use omc_protocol::protocol::RealtimeHandoffRequested;
     let mut state = started_state();
     state.frame_enrollment = Some(true);
     let source = observe_realtime(
@@ -917,7 +917,7 @@ async fn handoff_settlement_releases_rejected_sources_but_preserves_uncertain_se
 
 #[test]
 fn handoff_seals_stable_prefix_and_rejection_recomputes_sources() {
-    use codex_protocol::protocol::RealtimeHandoffRequested;
+    use omc_protocol::protocol::RealtimeHandoffRequested;
     let mut state = started_state();
     state.frame_enrollment = Some(true);
     let stream = observe_realtime(
@@ -978,7 +978,7 @@ fn handoff_fallback_is_retained_without_inventing_user_speech() {
     let mut state = started_state();
     state.frame_enrollment = Some(true);
     let prepared = state
-        .prepare_handoff(&codex_protocol::protocol::RealtimeHandoffRequested {
+        .prepare_handoff(&omc_protocol::protocol::RealtimeHandoffRequested {
             handoff_id: "fallback".into(),
             item_id: "upstream".into(),
             input_transcript: "only available in the handoff".into(),
@@ -1048,7 +1048,7 @@ fn final_transcript_after_handoff_seals_only_the_added_suffix() {
         }),
     );
     let first = state
-        .prepare_handoff(&codex_protocol::protocol::RealtimeHandoffRequested {
+        .prepare_handoff(&omc_protocol::protocol::RealtimeHandoffRequested {
             handoff_id: "first".into(),
             item_id: "first".into(),
             input_transcript: "first task".into(),
@@ -1087,8 +1087,8 @@ fn final_transcript_after_handoff_seals_only_the_added_suffix() {
 
 #[test]
 fn v3_completed_chunk_retires_only_its_own_frames() {
-    use codex_protocol::protocol::RealtimeHandoffRequested;
-    use codex_protocol::protocol::RealtimeTranscriptEntry;
+    use omc_protocol::protocol::RealtimeHandoffRequested;
+    use omc_protocol::protocol::RealtimeTranscriptEntry;
     let mut state = RealtimeHistoryState {
         frame_enrollment: Some(true),
         ..Default::default()

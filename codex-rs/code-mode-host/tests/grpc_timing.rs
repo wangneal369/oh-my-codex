@@ -7,16 +7,16 @@ use std::time::Instant;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_code_mode::CodeModeSessionProvider;
-use codex_code_mode::ExecuteRequest;
-use codex_code_mode::GrpcCodeModeSessionProvider;
-use codex_code_mode::NoopCodeModeSessionDelegate;
-use codex_code_mode::RuntimeResponse;
-use codex_code_mode::WaitOutcome;
-use codex_code_mode::WaitRequest;
-use codex_code_mode_protocol::grpc;
-use codex_code_mode_protocol::grpc::code_mode_host_client::CodeModeHostClient;
-use codex_core::ProcessOwnedGrpcCodeModeSessionProvider;
+use omc_code_mode::CodeModeSessionProvider;
+use omc_code_mode::ExecuteRequest;
+use omc_code_mode::GrpcCodeModeSessionProvider;
+use omc_code_mode::NoopCodeModeSessionDelegate;
+use omc_code_mode::RuntimeResponse;
+use omc_code_mode::WaitOutcome;
+use omc_code_mode::WaitRequest;
+use omc_code_mode_protocol::grpc;
+use omc_code_mode_protocol::grpc::code_mode_host_client::CodeModeHostClient;
+use omc_core::ProcessOwnedGrpcCodeModeSessionProvider;
 use pretty_assertions::assert_eq;
 use tokio::time::sleep;
 use tokio::time::timeout;
@@ -121,7 +121,7 @@ async fn execution_timing_includes_javascript_but_excludes_delayed_reads() -> Re
 #[tokio::test]
 async fn stdio_execution_timing_includes_javascript_but_excludes_delayed_reads() -> Result<()> {
     let provider = ProcessOwnedGrpcCodeModeSessionProvider::with_host_program(
-        codex_utils_cargo_bin::cargo_bin("codex-code-mode-host")?,
+        omc_utils_cargo_bin::cargo_bin("codex-code-mode-host")?,
     );
     let delegate = Arc::new(RecordingDelegate::default());
     let session = provider
@@ -188,7 +188,7 @@ async fn observation_timing_excludes_previous_requests_and_background_time() -> 
     let host = HostHarness::start("grpc://127.0.0.1:0").await?;
     let providers: [Arc<dyn CodeModeSessionProvider>; 2] = [
         Arc::new(ProcessOwnedGrpcCodeModeSessionProvider::with_host_program(
-            codex_utils_cargo_bin::cargo_bin("codex-code-mode-host")?,
+            omc_utils_cargo_bin::cargo_bin("codex-code-mode-host")?,
         )),
         Arc::new(GrpcCodeModeSessionProvider::new(host.endpoint)),
     ];

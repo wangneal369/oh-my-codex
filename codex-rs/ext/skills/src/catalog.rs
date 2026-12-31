@@ -1,9 +1,9 @@
 //! Skill catalog data and reconciliation, retaining source-local policy and read routes.
 
-use codex_extension_api::SelectedPluginSnapshot;
-use codex_protocol::protocol::SkillScope;
-use codex_skills::SkillDependencies;
-use codex_utils_path_uri::PathUri;
+use omc_extension_api::SelectedPluginSnapshot;
+use omc_protocol::protocol::SkillScope;
+use omc_skills::SkillDependencies;
+use omc_utils_path_uri::PathUri;
 use std::sync::Arc;
 
 /// Source authority that owns a skill package and must be used to read it.
@@ -333,7 +333,7 @@ impl SkillCatalogEntry {
         } else {
             ""
         };
-        let name = codex_utils_string::take_bytes_at_char_boundary(
+        let name = omc_utils_string::take_bytes_at_char_boundary(
             &self.name,
             crate::render::MAX_SKILL_NAME_BYTES - prefix.len() - 9,
         );

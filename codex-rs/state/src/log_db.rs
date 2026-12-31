@@ -10,10 +10,10 @@
 //! ## Usage
 //!
 //! ```no_run
-//! use codex_state::log_db;
+//! use omc_state::log_db;
 //! use tracing_subscriber::prelude::*;
 //!
-//! # async fn example(state_db: std::sync::Arc<codex_state::StateRuntime>, reporter: std::sync::Arc<dyn codex_state::LogWriteFailureReporter>) {
+//! # async fn example(state_db: std::sync::Arc<omc_state::StateRuntime>, reporter: std::sync::Arc<dyn omc_state::LogWriteFailureReporter>) {
 //! let layer = log_db::start(state_db, reporter);
 //! let _ = tracing_subscriber::registry()
 //!     .with(layer)
@@ -78,15 +78,15 @@ pub fn default_filter() -> Targets {
         .with_target("runtime::", LevelFilter::INFO)
         .with_target("tokio_graceful::guard", LevelFilter::DEBUG)
         .with_target("tokio_graceful::trigger", LevelFilter::DEBUG)
-        .with_target("codex_api::responses_websocket_timing", LevelFilter::OFF)
-        .with_target("codex_core::post_sampling_token_estimate", LevelFilter::OFF)
+        .with_target("omc_api::responses_websocket_timing", LevelFilter::OFF)
+        .with_target("omc_core::post_sampling_token_estimate", LevelFilter::OFF)
         // Full model request bodies and streamed response payloads overwhelm the
         // SQLite log database, but remain available to explicit TRACE subscribers.
-        .with_target("codex_http_client::transport", LevelFilter::DEBUG)
-        .with_target("codex_api::sse", LevelFilter::DEBUG)
+        .with_target("omc_http_client::transport", LevelFilter::DEBUG)
+        .with_target("omc_api::sse", LevelFilter::DEBUG)
         // Per-chunk streaming traces otherwise flood the bounded SQLite log queue.
-        .with_target("codex_tui::streaming::controller", LevelFilter::DEBUG)
-        .with_target("codex_tui::streaming::table_holdback", LevelFilter::DEBUG)
+        .with_target("omc_tui::streaming::controller", LevelFilter::DEBUG)
+        .with_target("omc_tui::streaming::table_holdback", LevelFilter::DEBUG)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -635,7 +635,7 @@ mod tests {
     use std::sync::Mutex;
     use std::sync::atomic::AtomicBool;
 
-    use codex_utils_absolute_path::test_support::PathExt;
+    use omc_utils_absolute_path::test_support::PathExt;
     use pretty_assertions::assert_eq;
     use tracing_subscriber::filter::Targets;
     use tracing_subscriber::fmt::writer::MakeWriter;

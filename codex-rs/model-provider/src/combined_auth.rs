@@ -5,16 +5,16 @@ use std::sync::Arc;
 use crate::GatewayAuthManager;
 use crate::auth::ResolvedProviderAuth;
 use crate::gateway_auth::GatewayHeaders;
-use codex_api::AuthError;
-use codex_api::AuthHeaderTelemetry;
-use codex_api::AuthHeadersFuture;
-use codex_api::AuthProvider;
-use codex_api::AuthProviderFuture;
-use codex_api::SharedAuthProvider;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::OpenAiDelivery;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result;
+use omc_api::AuthError;
+use omc_api::AuthHeaderTelemetry;
+use omc_api::AuthHeadersFuture;
+use omc_api::AuthProvider;
+use omc_api::AuthProviderFuture;
+use omc_api::SharedAuthProvider;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::OpenAiDelivery;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result;
 use http::HeaderMap;
 use http::HeaderName;
 use http::header::AUTHORIZATION;
@@ -121,7 +121,7 @@ impl AuthProvider for CombinedAuth {
         })
     }
 
-    fn apply_auth(&self, request: codex_http_client::Request) -> AuthProviderFuture<'_> {
+    fn apply_auth(&self, request: omc_http_client::Request) -> AuthProviderFuture<'_> {
         Box::pin(async move {
             self.check_openai_headers(&request.headers)?;
             let mut request = self.primary.apply_auth(request).await?;

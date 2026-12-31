@@ -1,13 +1,13 @@
 use std::path::Path;
 
 use anyhow::Result;
-use codex_state::StateRuntime;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_state::StateRuntime;
+use omc_utils_absolute_path::test_support::PathExt;
 use predicates::str::contains;
 use tempfile::TempDir;
 
 fn codex_command(codex_home: &Path) -> Result<assert_cmd::Command> {
-    let mut cmd = assert_cmd::Command::new(codex_utils_cargo_bin::cargo_bin("omc")?);
+    let mut cmd = assert_cmd::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?);
     cmd.env("OMC_HOME", codex_home);
     Ok(cmd)
 }
@@ -15,7 +15,7 @@ fn codex_command(codex_home: &Path) -> Result<assert_cmd::Command> {
 #[tokio::test]
 async fn debug_clear_memories_resets_state_and_removes_memory_dir() -> Result<()> {
     let codex_home = TempDir::new()?;
-    let sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.path().abs());
+    let sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.path().abs());
     let runtime = StateRuntime::init(sqlite.clone(), "test-provider".to_string()).await?;
     runtime.close().await;
 
@@ -137,7 +137,7 @@ INSERT INTO jobs (
 #[tokio::test]
 async fn debug_clear_memories_resets_memories_db_without_state_db() -> Result<()> {
     let codex_home = TempDir::new()?;
-    let sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.path().abs());
+    let sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.path().abs());
     let runtime = StateRuntime::init(sqlite.clone(), "test-provider".to_string()).await?;
     runtime.close().await;
 

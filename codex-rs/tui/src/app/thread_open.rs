@@ -4,7 +4,7 @@
 use super::*;
 use crate::chatwidget::ReadOnlyThread;
 use crate::local_settings::LocalSettings;
-use codex_app_server_protocol::ModelProviderError;
+use omc_app_server_protocol::ModelProviderError;
 
 #[derive(Debug, thiserror::Error)]
 #[error("Failed to load chat history: {0}")]

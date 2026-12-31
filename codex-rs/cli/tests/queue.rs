@@ -178,7 +178,7 @@ async fn queue_does_not_fallback_from_unsupported_explicit_remote() -> Result<()
 
 #[test]
 fn queue_rejects_empty_message() -> Result<()> {
-    let output = std::process::Command::new(codex_utils_cargo_bin::cargo_bin("omc")?)
+    let output = std::process::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
         .args(["queue", "--thread", THREAD_ID, "--message", ""])
         .output()?;
     assert!(!output.status.success());
@@ -207,7 +207,7 @@ fn queue_rejects_unsupported_options() -> Result<()> {
         ("-C . queue --remote unix://", "`--cd` with `--remote`"),
         ("--remote unix:// queue -C .", "`--cd` with `--remote`"),
     ] {
-        let output = std::process::Command::new(codex_utils_cargo_bin::cargo_bin("omc")?)
+        let output = std::process::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
             .env("OMC_HOME", codex_home.path())
             .args(args.split_whitespace())
             .args(["--thread", THREAD_ID, "--message", "do the thing"])
@@ -255,7 +255,7 @@ async fn run_remote_queue_command(response: QueueResponse) -> Result<(Output, Va
             "CODEX_REMOTE_TOKEN",
         ]
     };
-    let output = tokio::process::Command::new(codex_utils_cargo_bin::cargo_bin("omc")?)
+    let output = tokio::process::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
         .env("OMC_HOME", codex_home.path())
         .env("CODEX_REMOTE_TOKEN", "test-token")
         .args(remote_args)
@@ -290,20 +290,20 @@ async fn exec_keeps_saved_approval_settings_for_local_and_remote() -> Result<()>
     use app_test_support::TestAppServer;
     use app_test_support::create_escalated_command_execution_sse_response;
     use app_test_support::create_final_assistant_message_sse_response;
-    use codex_app_server_protocol::ApprovalsReviewer::AutoReview;
-    use codex_app_server_protocol::ApprovalsReviewer::User;
-    use codex_app_server_protocol::AskForApproval::Never;
-    use codex_app_server_protocol::AskForApproval::OnRequest;
-    use codex_app_server_protocol::ThreadResumeParams;
-    use codex_app_server_protocol::ThreadResumeResponse;
-    use codex_app_server_protocol::ThreadStartParams;
-    use codex_app_server_protocol::TurnStartParams;
-    use codex_app_server_protocol::UserInput;
+    use omc_app_server_protocol::ApprovalsReviewer::AutoReview;
+    use omc_app_server_protocol::ApprovalsReviewer::User;
+    use omc_app_server_protocol::AskForApproval::Never;
+    use omc_app_server_protocol::AskForApproval::OnRequest;
+    use omc_app_server_protocol::ThreadResumeParams;
+    use omc_app_server_protocol::ThreadResumeResponse;
+    use omc_app_server_protocol::ThreadStartParams;
+    use omc_app_server_protocol::TurnStartParams;
+    use omc_app_server_protocol::UserInput;
     use core_test_support::responses;
     use tokio::process::Command;
 
     let home = socket_test_home()?;
-    let codex = codex_utils_cargo_bin::cargo_bin("omc")?;
+    let codex = omc_utils_cargo_bin::cargo_bin("omc")?;
     let model = responses::start_mock_server().await;
     let server_config = || {
         MockResponsesConfig::new(&model.uri())
@@ -316,7 +316,7 @@ async fn exec_keeps_saved_approval_settings_for_local_and_remote() -> Result<()>
         .write(home.path())?;
     let config = core_test_support::load_default_config_for_test(&home).await;
     let mut model_info =
-        codex_core::test_support::construct_model_info_offline("mock-model", &config);
+        omc_core::test_support::construct_model_info_offline("mock-model", &config);
     model_info.auto_review_model_override = Some("mock-model".into());
     app_test_support::write_models_cache_with_models(home.path(), vec![model_info]).await?;
     let server = || {
@@ -445,7 +445,7 @@ async fn exec_keeps_saved_approval_settings_for_local_and_remote() -> Result<()>
     let (reviewer_fork, _) = run(&["-c", auto_review, "fork", &human], auto_denial).await?;
     let (never_fork, _) = run(&["-c", never, "fork", &auto], never_denial).await?;
 
-    let socket = codex_app_server::app_server_control_socket_path(home.path())?;
+    let socket = omc_app_server::app_server_control_socket_path(home.path())?;
     let endpoint = format!("unix://{}", socket.as_path().display());
     let remote = server().with_args(&["--listen", "unix://"]).build().await?;
     wait_for_socket(socket.as_path()).await?;
@@ -507,27 +507,27 @@ async fn exec_keeps_saved_approval_settings_for_local_and_remote() -> Result<()>
 async fn remote_session_commands_with_workload_identity_use_server_auth() -> Result<()> {
     use std::time::Duration;
 
-    use codex_app_server_client::AppServerEvent;
-    use codex_app_server_protocol::ClientRequest;
-    use codex_app_server_protocol::RequestId;
-    use codex_app_server_protocol::ServerNotification;
-    use codex_app_server_protocol::ThreadListParams;
-    use codex_app_server_protocol::ThreadListResponse;
-    use codex_app_server_protocol::ThreadQueueListParams;
-    use codex_app_server_protocol::ThreadQueueListResponse;
-    use codex_app_server_protocol::ThreadReadParams;
-    use codex_app_server_protocol::ThreadReadResponse;
-    use codex_app_server_protocol::ThreadSetNameParams;
-    use codex_app_server_protocol::ThreadSetNameResponse;
-    use codex_app_server_protocol::ThreadStatus;
-    use codex_app_server_protocol::TurnStatus;
-    use codex_protocol::shell_environment::OPENAI_FEDERATION_RULE_ID_ENV_VAR;
-    use codex_protocol::shell_environment::OPENAI_IDENTITY_TOKEN_FILE_ENV_VAR;
+    use omc_app_server_client::AppServerEvent;
+    use omc_app_server_protocol::ClientRequest;
+    use omc_app_server_protocol::RequestId;
+    use omc_app_server_protocol::ServerNotification;
+    use omc_app_server_protocol::ThreadListParams;
+    use omc_app_server_protocol::ThreadListResponse;
+    use omc_app_server_protocol::ThreadQueueListParams;
+    use omc_app_server_protocol::ThreadQueueListResponse;
+    use omc_app_server_protocol::ThreadReadParams;
+    use omc_app_server_protocol::ThreadReadResponse;
+    use omc_app_server_protocol::ThreadSetNameParams;
+    use omc_app_server_protocol::ThreadSetNameResponse;
+    use omc_app_server_protocol::ThreadStatus;
+    use omc_app_server_protocol::TurnStatus;
+    use omc_protocol::shell_environment::OPENAI_FEDERATION_RULE_ID_ENV_VAR;
+    use omc_protocol::shell_environment::OPENAI_IDENTITY_TOKEN_FILE_ENV_VAR;
     use tokio::process::Command;
     use tokio::time::timeout;
 
     let codex_home = socket_test_home()?;
-    let codex = codex_utils_cargo_bin::cargo_bin("omc")?;
+    let codex = omc_utils_cargo_bin::cargo_bin("omc")?;
     let (fixture, mut app, thread_id) = remote_exec_support::RemoteExecFixture::start(
         &codex,
         codex_home.path(),
@@ -828,7 +828,7 @@ async fn remote_session_commands_with_workload_identity_use_server_auth() -> Res
 #[test]
 fn remote_exec_rejects_conflicting_endpoints() -> Result<()> {
     for command in [vec!["exec"], vec!["exec", "resume"]] {
-        let output = std::process::Command::new(codex_utils_cargo_bin::cargo_bin("omc")?)
+        let output = std::process::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
             .env_remove("CODEX_TEST_REMOTE_TOKEN")
             .args([
                 "--remote",
@@ -849,7 +849,7 @@ fn remote_exec_rejects_conflicting_endpoints() -> Result<()> {
 fn tui_session_commands_reject_conflicting_remotes_before_token_lookup() -> Result<()> {
     const MISSING_TOKEN: &str = "CODEX_TEST_MISSING_TUI_REMOTE_TOKEN";
     for command in ["resume", "fork"] {
-        let output = std::process::Command::new(codex_utils_cargo_bin::cargo_bin("omc")?)
+        let output = std::process::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
             .env_remove(MISSING_TOKEN)
             .args([
                 "--remote",
@@ -907,7 +907,7 @@ fn remote_session_commands_validate_config() -> Result<()> {
         for &(args, config_file, config) in cases {
             let codex_home = TempDir::new()?;
             std::fs::write(codex_home.path().join(config_file), config)?;
-            let output = std::process::Command::new(codex_utils_cargo_bin::cargo_bin("omc")?)
+            let output = std::process::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
                 .env("OMC_HOME", codex_home.path())
                 .current_dir(codex_home.path())
                 .args(args)
@@ -933,7 +933,7 @@ async fn queue_rejects_local_daemon_that_does_not_support_queueing() -> Result<(
         codex_home.path().join("config.toml"),
         "model_provider = \"daemon-only\"\n",
     )?;
-    let socket_path = codex_app_server::app_server_control_socket_path(codex_home.path())?;
+    let socket_path = omc_app_server::app_server_control_socket_path(codex_home.path())?;
     std::fs::create_dir_all(
         socket_path
             .as_path()
@@ -954,7 +954,7 @@ async fn queue_rejects_local_daemon_that_does_not_support_queueing() -> Result<(
         .await
     });
 
-    let output = tokio::process::Command::new(codex_utils_cargo_bin::cargo_bin("omc")?)
+    let output = tokio::process::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
         .env("OMC_HOME", codex_home.path())
         .env("CODEX_EXEC_SERVER_NOISE_ENVIRONMENT_ID", "unused")
         .arg("--cd")
@@ -990,8 +990,8 @@ async fn queue_rejects_fallback_when_daemon_refuses_handshake() -> Result<()> {
 #[cfg(unix)]
 async fn assert_queue_rejects_daemon_bypass(overrides: &[&str]) -> Result<()> {
     let codex_home = socket_test_home()?;
-    let sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.path().try_into()?);
-    let socket_path = codex_app_server::app_server_control_socket_path(codex_home.path())?;
+    let sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.path().try_into()?);
+    let socket_path = omc_app_server::app_server_control_socket_path(codex_home.path())?;
     std::fs::create_dir_all(
         socket_path
             .as_path()
@@ -1007,8 +1007,8 @@ async fn assert_queue_rejects_daemon_bypass(overrides: &[&str]) -> Result<()> {
     });
 
     // Inherited workload identity or executor selection would skip the handshake.
-    let mut command = tokio::process::Command::new(codex_utils_cargo_bin::cargo_bin("omc")?);
-    for key in codex_protocol::shell_environment::NON_INHERITABLE_ENV_VARS {
+    let mut command = tokio::process::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?);
+    for key in omc_protocol::shell_environment::NON_INHERITABLE_ENV_VARS {
         command.env_remove(key);
     }
     let output = command

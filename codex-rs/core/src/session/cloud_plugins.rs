@@ -2,7 +2,7 @@
 
 use super::Session;
 use crate::McpRefreshReason;
-use codex_extension_api::CloudCatalogRefreshInput;
+use omc_extension_api::CloudCatalogRefreshInput;
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;

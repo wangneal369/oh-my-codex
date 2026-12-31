@@ -2,23 +2,23 @@ use super::audio_duration_store::TestAudioDurationStore;
 use anyhow::Result;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_features::Feature;
-use codex_protocol::dynamic_tools::DynamicToolCallOutputContentItem;
-use codex_protocol::dynamic_tools::DynamicToolFunctionSpec;
-use codex_protocol::dynamic_tools::DynamicToolNamespaceSpec;
-use codex_protocol::dynamic_tools::DynamicToolNamespaceTool;
-use codex_protocol::dynamic_tools::DynamicToolResponse;
-use codex_protocol::dynamic_tools::DynamicToolSpec;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::openai_models::TruncationPolicyConfig;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::user_input::UserInput;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_features::Feature;
+use omc_protocol::dynamic_tools::DynamicToolCallOutputContentItem;
+use omc_protocol::dynamic_tools::DynamicToolFunctionSpec;
+use omc_protocol::dynamic_tools::DynamicToolNamespaceSpec;
+use omc_protocol::dynamic_tools::DynamicToolNamespaceTool;
+use omc_protocol::dynamic_tools::DynamicToolResponse;
+use omc_protocol::dynamic_tools::DynamicToolSpec;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::openai_models::TruncationPolicyConfig;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::user_input::UserInput;
 use core_test_support::responses;
 use core_test_support::responses::sse;
 use core_test_support::skip_if_no_network;
@@ -36,12 +36,12 @@ fn audio_duration_counts_packets_beyond_the_declared_duration() {
     let clips = include_str!("fixtures/browser-audio-urls.txt");
     let [opus, aac]: [&str; 2] = clips.lines().collect::<Vec<_>>().try_into().unwrap();
     for (clip, expected, trailer_len) in [(opus, 1_440, 0), (aac, 3_072, 86)] {
-        assert_eq!(codex_utils_audio::audio_sample_count(clip), Some(expected));
+        assert_eq!(omc_utils_audio::audio_sample_count(clip), Some(expected));
         // Remove the final media byte, including the MP4's trailing index if present.
-        let (mime, mut bytes) = codex_utils_audio::decode_audio(clip).unwrap();
+        let (mime, mut bytes) = omc_utils_audio::decode_audio(clip).unwrap();
         bytes.truncate(bytes.len() - trailer_len - 1);
-        let truncated = codex_utils_audio::audio_data_url(mime, &bytes);
-        assert_eq!(codex_utils_audio::audio_sample_count(&truncated), None);
+        let truncated = omc_utils_audio::audio_data_url(mime, &bytes);
+        assert_eq!(omc_utils_audio::audio_sample_count(&truncated), None);
     }
 }
 

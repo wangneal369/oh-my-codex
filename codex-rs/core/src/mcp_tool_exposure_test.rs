@@ -1,14 +1,14 @@
-use codex_mcp::McpServerKey;
+use omc_mcp::McpServerKey;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_mcp::McpPluginAttribution;
-use codex_mcp::McpServerRegistration;
-use codex_mcp::ResolvedMcpCatalog;
-use codex_mcp::ToolInfo;
-use codex_tools::ToolExposure;
-use codex_tools::ToolName;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_mcp::McpPluginAttribution;
+use omc_mcp::McpServerRegistration;
+use omc_mcp::ResolvedMcpCatalog;
+use omc_mcp::ToolInfo;
+use omc_tools::ToolExposure;
+use omc_tools::ToolName;
 use pretty_assertions::assert_eq;
 use rmcp::model::JsonObject;
 use rmcp::model::MetaObject;
@@ -196,7 +196,7 @@ async fn agent_plugin_budget_hides_only_overflow_agent_tools() {
     tools.push(legacy_tool.clone());
     for tool in &mut tools {
         tool.server_key = McpServerKey::in_environment(
-            codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
+            omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
             tool.server_name(),
         );
     }
@@ -433,7 +433,7 @@ async fn native_search_choice_only_hides_web_run_from_host_owned_apps() {
         Some("connector_openai_search_service"),
         Some("Search"),
     );
-    let server_config = codex_mcp::hosted_plugin_runtime_mcp_server_config(
+    let server_config = omc_mcp::hosted_plugin_runtime_mcp_server_config(
         "https://chatgpt.com/backend-api",
         /*apps_mcp_product_sku*/ None,
         Some("test"),

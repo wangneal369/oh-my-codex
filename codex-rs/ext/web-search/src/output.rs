@@ -1,8 +1,8 @@
-use codex_extension_api::ToolOutput;
-use codex_extension_api::ToolPayload;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ResponseInputItem;
+use omc_extension_api::ToolOutput;
+use omc_extension_api::ToolPayload;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ResponseInputItem;
 
 pub(crate) struct SearchOutput {
     payload: FunctionCallOutputPayload,

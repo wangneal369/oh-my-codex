@@ -1,10 +1,10 @@
 //! Shared app-server event and typed-request types for the local client facade.
 
 use crate::InProcessServerEvent;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::Result as JsonRpcResult;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::Result as JsonRpcResult;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ServerRequest;
 use serde::de::DeserializeOwned;
 use std::error::Error;
 use std::fmt;

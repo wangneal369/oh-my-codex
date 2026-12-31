@@ -2,13 +2,13 @@ use crate::manifest::LoadedPluginManifest;
 use crate::manifest::ManifestCache;
 use crate::manifest::PluginManifestFormat;
 use crate::manifest::PluginManifestInterface;
-use codex_app_server_protocol::PluginAuthPolicy;
-use codex_app_server_protocol::PluginInstallPolicy;
-use codex_git_utils::get_git_repo_root;
-use codex_plugin::PluginId;
-use codex_plugin::PluginIdError;
-use codex_protocol::protocol::Product;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::PluginAuthPolicy;
+use omc_app_server_protocol::PluginInstallPolicy;
+use omc_git_utils::get_git_repo_root;
+use omc_plugin::PluginId;
+use omc_plugin::PluginIdError;
+use omc_protocol::protocol::Product;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use serde::Deserialize;
 use serde_json::Map as JsonMap;
 use serde_json::Value as JsonValue;
@@ -1144,7 +1144,7 @@ pub(crate) fn load_local_manifest(
     plugin_root: &Path,
     fallback: Option<&MarketplacePluginManifestFallback>,
 ) -> Option<LoadedPluginManifest> {
-    if let Some(path) = codex_utils_plugins::find_plugin_manifest_path(plugin_root) {
+    if let Some(path) = omc_utils_plugins::find_plugin_manifest_path(plugin_root) {
         return cache.load_from_path(plugin_root, &path);
     }
     Some(LoadedPluginManifest {

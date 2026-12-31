@@ -5,7 +5,7 @@ use crate::app_event::AppEvent;
 use crate::bottom_pane::ActionableBanner;
 use crate::bottom_pane::SelectionItem;
 use crate::gateway_organization_notice::Notice;
-use codex_app_server_protocol::DismissOrganizationMessageParams;
+use omc_app_server_protocol::DismissOrganizationMessageParams;
 
 const VIEW_ID: &str = "gateway-organization-announcement";
 

@@ -11,88 +11,88 @@ use app_test_support::rollout_path;
 use app_test_support::to_response;
 use app_test_support::write_chatgpt_auth;
 use app_test_support::write_models_cache;
-use codex_app_server_protocol::ActivePermissionProfile;
-use codex_app_server_protocol::ApprovalsReviewer;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::DeprecationNoticeNotification;
-use codex_app_server_protocol::DynamicToolFunctionSpec;
-use codex_app_server_protocol::DynamicToolSpec;
-use codex_app_server_protocol::FunctionCallOutputKind;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::McpServerRefreshResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SandboxMode;
-use codex_app_server_protocol::SandboxPolicy;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::SessionSource;
-use codex_app_server_protocol::ThreadAttachmentAddParams;
-use codex_app_server_protocol::ThreadAttachmentAddResponse;
-use codex_app_server_protocol::ThreadAttachmentListParams;
-use codex_app_server_protocol::ThreadAttachmentListResponse;
-use codex_app_server_protocol::ThreadAttachmentRemoveParams;
-use codex_app_server_protocol::ThreadAttachmentRemoveResponse;
-use codex_app_server_protocol::ThreadClosedNotification;
-use codex_app_server_protocol::ThreadForkParams;
-use codex_app_server_protocol::ThreadForkResponse;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadListParams;
-use codex_app_server_protocol::ThreadListResponse;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadSearchOccurrencesParams;
-use codex_app_server_protocol::ThreadSearchOccurrencesResponse;
-use codex_app_server_protocol::ThreadSource;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::ThreadStartedNotification;
-use codex_app_server_protocol::ThreadStatus;
-use codex_app_server_protocol::ThreadStatusChangedNotification;
-use codex_app_server_protocol::ThreadTurnsListParams;
-use codex_app_server_protocol::ThreadUnsubscribeParams;
-use codex_app_server_protocol::ThreadUnsubscribeResponse;
-use codex_app_server_protocol::TurnItemsView;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::TurnToolOutput;
-use codex_app_server_protocol::TurnsPage;
-use codex_app_server_protocol::UserInput;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_core::config::ConfigBuilder;
-use codex_core::test_support::all_model_presets;
-use codex_core::test_support::construct_model_info_offline;
-use codex_features::Feature;
-use codex_login::REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::items::TurnItem as CoreTurnItem;
-use codex_protocol::items::UserMessageItem;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_protocol::protocol::TurnStartedEvent;
-use codex_protocol::protocol::UserMessageEvent;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutLine;
-use codex_rollout::RolloutRecorder;
-use codex_rollout::append_rollout_item_to_path;
-use codex_rollout::append_thread_name;
-use codex_rollout::read_session_meta_line;
-use codex_state::StateRuntime;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_app_server_protocol::ActivePermissionProfile;
+use omc_app_server_protocol::ApprovalsReviewer;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::DeprecationNoticeNotification;
+use omc_app_server_protocol::DynamicToolFunctionSpec;
+use omc_app_server_protocol::DynamicToolSpec;
+use omc_app_server_protocol::FunctionCallOutputKind;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::McpServerRefreshResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SandboxMode;
+use omc_app_server_protocol::SandboxPolicy;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::SessionSource;
+use omc_app_server_protocol::ThreadAttachmentAddParams;
+use omc_app_server_protocol::ThreadAttachmentAddResponse;
+use omc_app_server_protocol::ThreadAttachmentListParams;
+use omc_app_server_protocol::ThreadAttachmentListResponse;
+use omc_app_server_protocol::ThreadAttachmentRemoveParams;
+use omc_app_server_protocol::ThreadAttachmentRemoveResponse;
+use omc_app_server_protocol::ThreadClosedNotification;
+use omc_app_server_protocol::ThreadForkParams;
+use omc_app_server_protocol::ThreadForkResponse;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadListParams;
+use omc_app_server_protocol::ThreadListResponse;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadSearchOccurrencesParams;
+use omc_app_server_protocol::ThreadSearchOccurrencesResponse;
+use omc_app_server_protocol::ThreadSource;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::ThreadStartedNotification;
+use omc_app_server_protocol::ThreadStatus;
+use omc_app_server_protocol::ThreadStatusChangedNotification;
+use omc_app_server_protocol::ThreadTurnsListParams;
+use omc_app_server_protocol::ThreadUnsubscribeParams;
+use omc_app_server_protocol::ThreadUnsubscribeResponse;
+use omc_app_server_protocol::TurnItemsView;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::TurnToolOutput;
+use omc_app_server_protocol::TurnsPage;
+use omc_app_server_protocol::UserInput;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_core::config::ConfigBuilder;
+use omc_core::test_support::all_model_presets;
+use omc_core::test_support::construct_model_info_offline;
+use omc_features::Feature;
+use omc_login::REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::items::TurnItem as CoreTurnItem;
+use omc_protocol::items::UserMessageItem;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_protocol::protocol::TurnStartedEvent;
+use omc_protocol::protocol::UserMessageEvent;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutLine;
+use omc_rollout::RolloutRecorder;
+use omc_rollout::append_rollout_item_to_path;
+use omc_rollout::append_thread_name;
+use omc_rollout::read_session_meta_line;
+use omc_state::StateRuntime;
+use omc_utils_absolute_path::test_support::PathExt;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
@@ -857,7 +857,7 @@ async fn assert_thread_fork_at_named_boundary_keeps_only_terminal_prefix(
             },
         })
         .await?;
-    let sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.path().abs());
+    let sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.path().abs());
     let pool = sqlite.open_read_write_pool(&sqlite.state_db_path()).await?;
     sqlx::query(
         "CREATE TRIGGER fail_fork_attachment_copy BEFORE INSERT ON thread_attachments \
@@ -958,7 +958,7 @@ async fn assert_thread_fork_at_named_boundary_keeps_only_terminal_prefix(
     assert_ne!(copied.data[0].id, attachment.attachment.id);
     assert_eq!(
         copied.data[0],
-        codex_app_server_protocol::ThreadAttachment {
+        omc_app_server_protocol::ThreadAttachment {
             id: copied.data[0].id.clone(),
             created_at: copied.data[0].created_at,
             ..attachment.attachment.clone()
@@ -1206,7 +1206,7 @@ async fn thread_fork_defers_inherited_active_goal_until_next_turn() -> Result<()
         .await?;
 
     let state_db = StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "mock_provider".into(),
     )
     .await?;
@@ -1215,7 +1215,7 @@ async fn thread_fork_defers_inherited_active_goal_until_next_turn() -> Result<()
         .replace_thread_goal(
             source_thread_id,
             "continue after the retry",
-            codex_state::ThreadGoalStatus::Active,
+            omc_state::ThreadGoalStatus::Active,
             /*token_budget*/ Some(150),
         )
         .await?;
@@ -1225,7 +1225,7 @@ async fn thread_fork_defers_inherited_active_goal_until_next_turn() -> Result<()
             source_thread_id,
             /*time_delta_seconds*/ 11,
             /*token_delta*/ 37,
-            codex_state::GoalAccountingMode::ActiveOnly,
+            omc_state::GoalAccountingMode::ActiveOnly,
             Some(source_goal.goal_id.as_str()),
         )
         .await?;
@@ -1367,7 +1367,7 @@ async fn thread_fork_defers_inherited_active_goal_until_next_turn() -> Result<()
     assert!(forked_goal.time_used_seconds >= source_goal.time_used_seconds);
     assert_eq!(
         forked_goal.status,
-        codex_state::ThreadGoalStatus::BudgetLimited
+        omc_state::ThreadGoalStatus::BudgetLimited
     );
     assert_eq!(
         state_db
@@ -2134,7 +2134,7 @@ async fn thread_fork_freezes_active_paginated_turn_as_interrupted(
             item: CoreTurnItem::UserMessage(UserMessageItem {
                 id: id.to_string(),
                 client_id: None,
-                content: vec![codex_protocol::user_input::UserInput::Text {
+                content: vec![omc_protocol::user_input::UserInput::Text {
                     text: format!("{id} needle"),
                     text_elements: Vec::new(),
                 }],
@@ -2230,7 +2230,7 @@ async fn thread_fork_freezes_active_paginated_turn_as_interrupted(
         .expect("fork history base");
     let child_rollout = std::fs::read_to_string(forked_path.as_path())?
         .lines()
-        .map(codex_rollout::parse_rollout_line)
+        .map(omc_rollout::parse_rollout_line)
         .collect::<Result<Vec<_>, _>>()?;
     assert!(matches!(
         child_rollout.as_slice(),
@@ -2250,7 +2250,7 @@ async fn thread_fork_freezes_active_paginated_turn_as_interrupted(
             },
         ] if matches!(
             &response_item.item,
-            codex_protocol::models::ResponseItem::Message { role, .. }
+            omc_protocol::models::ResponseItem::Message { role, .. }
                 if role == expected_marker_role
         ) && aborted.turn_id.as_deref() == Some("active-turn")
     ));
@@ -3246,13 +3246,13 @@ async fn fork_option_disables_mcp_servers(
     let codex_home = TempDir::new()?;
     let config = ConfigBuilder::default()
         .codex_home(codex_home.path().to_path_buf())
-        .loader_overrides(codex_config::LoaderOverrides::without_managed_config_for_tests())
+        .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
         .build()
         .await?;
     let mut model = construct_model_info_offline("gpt-5.4", &config);
     model.use_responses_lite = responses_lite;
     model.supports_search_tool = false;
-    model.tool_mode = Some(codex_protocol::openai_models::ToolMode::CodeMode);
+    model.tool_mode = Some(omc_protocol::openai_models::ToolMode::CodeMode);
     let catalog = codex_home.path().join("catalog.json");
     std::fs::write(
         &catalog,

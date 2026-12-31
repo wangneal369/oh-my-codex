@@ -8,7 +8,7 @@ use super::merge_request_headers;
 use crate::ApiError;
 use crate::RESPONSES_PATH;
 use crate::WebsocketTelemetry;
-use codex_websocket_client::WebSocketConnector;
+use omc_websocket_client::WebSocketConnector;
 use http::HeaderMap;
 use std::sync::Arc;
 use std::sync::OnceLock;

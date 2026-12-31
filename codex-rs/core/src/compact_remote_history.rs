@@ -8,13 +8,13 @@ use crate::context_manager::estimate_item_token_count_with_audio;
 use crate::session::FileAudioDurations;
 use crate::session::turn_context::TurnContext;
 use crate::tools::is_matching_tool_output;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ResponseItem;
-use codex_utils_output_truncation::approx_token_count;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ResponseItem;
+use omc_utils_output_truncation::approx_token_count;
 
 const CONTEXT_WINDOW_TRUNCATED_OUTPUT_MESSAGE: &str =
     "Output exceeded the available model context and was truncated";

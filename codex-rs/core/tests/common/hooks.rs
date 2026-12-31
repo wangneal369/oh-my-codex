@@ -1,12 +1,12 @@
 use anyhow::Context;
 use anyhow::Result;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::ConfigLayerStack;
-use codex_config::TomlValue;
-use codex_core::config::Config;
-use codex_features::Feature;
-use codex_hooks::HookListEntry;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::ConfigLayerStack;
+use omc_config::TomlValue;
+use omc_core::config::Config;
+use omc_features::Feature;
+use omc_hooks::HookListEntry;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use serde_json::Value;
 use serde_json::json;
 use std::fs;
@@ -116,10 +116,10 @@ pub fn trust_discovered_hooks(config: &mut Config) {
         .enable(Feature::CodexHooks)
         .expect("test config should allow feature update");
 
-    let listed = codex_hooks::list_hooks(codex_hooks::HooksConfig {
+    let listed = omc_hooks::list_hooks(omc_hooks::HooksConfig {
         feature_enabled: true,
         config_layer_stack: Some(config.config_layer_stack.clone()),
-        ..codex_hooks::HooksConfig::default()
+        ..omc_hooks::HooksConfig::default()
     });
     assert!(
         !listed.hooks.is_empty(),

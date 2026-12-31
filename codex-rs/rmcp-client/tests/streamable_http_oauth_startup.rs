@@ -9,24 +9,24 @@ use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
 use base64::Engine;
-use codex_config::McpServerOAuthConfig;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_exec_server::Environment;
-use codex_rmcp_client::McpAuthState;
-use codex_rmcp_client::McpLoginRequirement;
-use codex_rmcp_client::McpOAuthRefreshMode;
-use codex_rmcp_client::McpProtocolMode;
-use codex_rmcp_client::OAuthDiscoveryTimeout;
-use codex_rmcp_client::RmcpClient;
-use codex_rmcp_client::StoredOAuthTokens;
-use codex_rmcp_client::StreamableHttpRedirectMode;
-use codex_rmcp_client::WrappedOAuthTokenResponse;
-use codex_rmcp_client::determine_streamable_http_auth_status;
-use codex_rmcp_client::is_authentication_required_error;
-use codex_rmcp_client::save_oauth_tokens;
-use codex_rmcp_client::with_http_headers_helper;
-use codex_utils_cargo_bin::cargo_bin;
+use omc_config::McpServerOAuthConfig;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_exec_server::Environment;
+use omc_rmcp_client::McpAuthState;
+use omc_rmcp_client::McpLoginRequirement;
+use omc_rmcp_client::McpOAuthRefreshMode;
+use omc_rmcp_client::McpProtocolMode;
+use omc_rmcp_client::OAuthDiscoveryTimeout;
+use omc_rmcp_client::RmcpClient;
+use omc_rmcp_client::StoredOAuthTokens;
+use omc_rmcp_client::StreamableHttpRedirectMode;
+use omc_rmcp_client::WrappedOAuthTokenResponse;
+use omc_rmcp_client::determine_streamable_http_auth_status;
+use omc_rmcp_client::is_authentication_required_error;
+use omc_rmcp_client::save_oauth_tokens;
+use omc_rmcp_client::with_http_headers_helper;
+use omc_utils_cargo_bin::cargo_bin;
 use oauth2::AccessToken;
 use oauth2::RefreshToken;
 use oauth2::basic::BasicTokenType;
@@ -1079,11 +1079,11 @@ async fn oauth_startup_child() -> anyhow::Result<()> {
     // persisted OAuth credentials and the startup refresh under test.
     let mut http_client = Environment::default_for_tests().get_http_client();
     if let Ok(helper_command) = std::env::var(CHILD_HELPER_COMMAND_ENV) {
-        let file = codex_config::AbsolutePathBuf::from_absolute_path(
+        let file = omc_config::AbsolutePathBuf::from_absolute_path(
             std::env::current_dir()?.join("config.toml"),
         )?;
-        let mut layers = vec![codex_config::ConfigLayerEntry::new(
-            codex_config::ConfigLayerSource::System { file: file.clone() },
+        let mut layers = vec![omc_config::ConfigLayerEntry::new(
+            omc_config::ConfigLayerSource::System { file: file.clone() },
             serde_json::from_value(json!({"mcp_servers": {SERVER_NAME: {
                 "url": server_url,
                 "http_headers_helper": helper_command,
@@ -1091,8 +1091,8 @@ async fn oauth_startup_child() -> anyhow::Result<()> {
             }}}))?,
         )];
         if std::env::var("MCP_TEST_GRANT_ENABLED")? == "no" {
-            layers.push(codex_config::ConfigLayerEntry::new(
-                codex_config::ConfigLayerSource::User {
+            layers.push(omc_config::ConfigLayerEntry::new(
+                omc_config::ConfigLayerSource::User {
                     file,
                     profile: None,
                 },
@@ -1102,12 +1102,12 @@ async fn oauth_startup_child() -> anyhow::Result<()> {
             ));
         }
         let stack =
-            codex_config::ConfigLayerStack::new(layers, Default::default(), Default::default())?;
+            omc_config::ConfigLayerStack::new(layers, Default::default(), Default::default())?;
         let mut server = stack.effective_config()["mcp_servers"][SERVER_NAME]
             .clone()
             .try_into()?;
-        codex_config::resolve_http_headers_helper_env(&stack, SERVER_NAME, &mut server);
-        let codex_config::McpServerTransportConfig::StreamableHttp {
+        omc_config::resolve_http_headers_helper_env(&stack, SERVER_NAME, &mut server);
+        let omc_config::McpServerTransportConfig::StreamableHttp {
             http_headers_helper: Some(helper),
             ..
         } = server.transport

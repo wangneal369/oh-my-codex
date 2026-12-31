@@ -9,8 +9,8 @@ use std::os::windows::io::IntoRawHandle;
 use std::os::windows::io::OwnedHandle;
 use std::ptr;
 
-use codex_utils_pty::ChildStdin;
-use codex_utils_pty::Command;
+use omc_utils_pty::ChildStdin;
+use omc_utils_pty::Command;
 use tokio::net::windows::named_pipe::NamedPipeServer;
 use uuid::Uuid;
 use windows_sys::Win32::Foundation::GENERIC_WRITE;

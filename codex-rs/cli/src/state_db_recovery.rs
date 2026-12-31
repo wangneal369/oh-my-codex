@@ -1,6 +1,6 @@
 //! Explain unrecoverable embedded app-server storage failures.
 
-use codex_tui::LocalStateDbStartupError;
+use omc_tui::LocalStateDbStartupError;
 
 pub(crate) fn startup_error(err: &std::io::Error) -> Option<&LocalStateDbStartupError> {
     err.get_ref()
@@ -8,7 +8,7 @@ pub(crate) fn startup_error(err: &std::io::Error) -> Option<&LocalStateDbStartup
 }
 
 pub(crate) fn is_locked(detail: &str) -> bool {
-    codex_state::sqlite_error_detail_is_lock(detail)
+    omc_state::sqlite_error_detail_is_lock(detail)
 }
 
 pub(crate) fn print_diagnostic_guidance(startup_error: &LocalStateDbStartupError) {

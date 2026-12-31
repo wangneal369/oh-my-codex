@@ -5,15 +5,15 @@ use crate::config_manager::ConfigManager;
 use crate::outgoing_message::ConnectionId;
 use crate::outgoing_message::OutgoingMessageSender;
 use crate::plugin_config_reload::PluginStartupConfig;
-use codex_analytics::AppServerRpcTransport;
-use codex_app_server_protocol::RequestId;
-use codex_arg0::Arg0DispatchPaths;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::LoaderOverrides;
-use codex_core::config::Config;
-use codex_exec_server::EnvironmentManager;
-use codex_login::AuthManager;
-use codex_protocol::protocol::SessionSource;
+use omc_analytics::AppServerRpcTransport;
+use omc_app_server_protocol::RequestId;
+use omc_arg0::Arg0DispatchPaths;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::LoaderOverrides;
+use omc_core::config::Config;
+use omc_exec_server::EnvironmentManager;
+use omc_login::AuthManager;
+use omc_protocol::protocol::SessionSource;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc;
@@ -37,7 +37,7 @@ pub(super) async fn build_test_processor(
         /*strict_config*/ false,
         CloudConfigBundleLoader::default(),
         Arg0DispatchPaths::default(),
-        Arc::new(codex_config::NoopThreadConfigLoader),
+        Arc::new(omc_config::NoopThreadConfigLoader),
     );
     let analytics_events_client = analytics_events_client_from_config(
         Arc::clone(&auth_manager),

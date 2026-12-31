@@ -1,9 +1,9 @@
 //! Environment startup failures reach the model, and transient failures can recover next turn.
 use super::*;
-use codex_core::ThreadEvictionOutcome;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::TurnEnvironmentRequest;
-use codex_protocol::protocol::TurnEnvironmentRequests;
+use omc_core::ThreadEvictionOutcome;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::TurnEnvironmentRequest;
+use omc_protocol::protocol::TurnEnvironmentRequests;
 use core_test_support::ThreadIdle;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::apps_test_server::SEARCH_CALENDAR_LIST_TOOL;
@@ -48,7 +48,7 @@ struct EnvironmentResolutionCounter(Arc<AtomicUsize>);
 
 impl<S: Subscriber> Layer<S> for EnvironmentResolutionCounter {
     fn on_new_span(&self, attributes: &Attributes<'_>, _id: &Id, _context: LayerContext<'_, S>) {
-        if attributes.metadata().target() == "codex_core::environment_selection"
+        if attributes.metadata().target() == "omc_core::environment_selection"
             && attributes.metadata().name() == "environments.resolve"
         {
             self.0.fetch_add(1, Ordering::SeqCst);
@@ -386,7 +386,7 @@ async fn registered_executor_recovers_from_startup_failure_and_disconnect(
     available.store(false, Ordering::SeqCst);
     let _reconnected = relay()?;
     connection
-        .wait_for(|s| *s != codex_exec_server::EnvironmentConnectionState::Connected)
+        .wait_for(|s| *s != omc_exec_server::EnvironmentConnectionState::Connected)
         .await?;
 
     for (online, marker, call) in [

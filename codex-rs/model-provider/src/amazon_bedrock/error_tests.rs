@@ -1,13 +1,13 @@
 use std::num::NonZeroU64;
 use std::time::Duration;
 
-use codex_api::ApiError;
-use codex_api::TransportError;
-use codex_http_client::RetryAfter;
-use codex_model_provider_info::AwsCredentialExportConfig;
-use codex_model_provider_info::ModelProviderAwsAuthInfo;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::error::CodexErrorDetails;
+use omc_api::ApiError;
+use omc_api::TransportError;
+use omc_http_client::RetryAfter;
+use omc_model_provider_info::AwsCredentialExportConfig;
+use omc_model_provider_info::ModelProviderAwsAuthInfo;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::error::CodexErrorDetails;
 use http::HeaderMap;
 use http::HeaderValue;
 use http::StatusCode;

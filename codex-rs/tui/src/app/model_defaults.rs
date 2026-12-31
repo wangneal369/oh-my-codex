@@ -13,22 +13,22 @@ use crate::legacy_core::config::Config;
 use crate::legacy_core::config::edit::ConfigEditsBuilder;
 use crate::model_catalog::same_catalog_source;
 use crate::service_tier_resolution;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::ConfigEdit;
-use codex_app_server_protocol::WriteStatus;
-use codex_config::ConfigLayerSource;
-use codex_config::config_toml::is_reserved_model_provider_id;
-use codex_model_provider_info::GCP_PROVIDER_ID;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::OPENAI_PROVIDER_ID;
-use codex_model_provider_info::built_in_model_providers;
-use codex_model_provider_info::merge_configured_model_providers;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::openai_models::MODEL_SPECIALTY_CYBER;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::ConfigEdit;
+use omc_app_server_protocol::WriteStatus;
+use omc_config::ConfigLayerSource;
+use omc_config::config_toml::is_reserved_model_provider_id;
+use omc_model_provider_info::GCP_PROVIDER_ID;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::OPENAI_PROVIDER_ID;
+use omc_model_provider_info::built_in_model_providers;
+use omc_model_provider_info::merge_configured_model_providers;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::openai_models::MODEL_SPECIALTY_CYBER;
+use omc_protocol::openai_models::ReasoningEffort;
 use color_eyre::eyre::Result;
 use std::collections::HashMap;
 
@@ -44,9 +44,9 @@ pub(super) enum DefaultSave {
 
 // config/read returns complete custom definitions but only overrides for built-ins.
 pub(crate) fn server_provider(
-    defaults: &codex_app_server_protocol::Config,
+    defaults: &omc_app_server_protocol::Config,
     id: &str,
-    cwd: &codex_utils_absolute_path::AbsolutePathBuf,
+    cwd: &omc_utils_absolute_path::AbsolutePathBuf,
 ) -> Option<ModelProviderInfo> {
     let entry = defaults
         .additional
@@ -68,14 +68,14 @@ pub(crate) fn server_provider(
     }
     let mut provider = providers.remove(id)?;
     if id == GCP_PROVIDER_ID {
-        codex_config::apply_default_gcp_auth(&mut provider, cwd);
+        omc_config::apply_default_gcp_auth(&mut provider, cwd);
     }
     Some(provider)
 }
 
 fn picker_matches_saved_provider(
     picker: &Config,
-    current: &codex_app_server_protocol::Config,
+    current: &omc_app_server_protocol::Config,
     layers: &[serde_json::Value],
 ) -> bool {
     let id = picker.model_provider_id.as_str();
@@ -90,7 +90,7 @@ fn picker_matches_saved_provider(
     {
         return false;
     }
-    let matches = |config: &codex_app_server_protocol::Config| {
+    let matches = |config: &omc_app_server_protocol::Config| {
         let Some(mut connection) = server_provider(config, id, &picker.cwd) else {
             return false;
         };
@@ -142,7 +142,7 @@ fn picker_matches_saved_provider(
         let Ok(overlay) = toml::Value::try_from(fields) else {
             return false;
         };
-        codex_config::merge_toml_values(&mut saved, &overlay);
+        omc_config::merge_toml_values(&mut saved, &overlay);
     }
     saved.try_into().is_ok_and(|config| matches(&config))
 }

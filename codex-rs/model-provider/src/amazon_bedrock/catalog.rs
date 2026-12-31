@@ -1,22 +1,22 @@
-use codex_model_provider_info::AMAZON_BEDROCK_GPT_5_5_MODEL_ID;
-use codex_model_provider_info::AMAZON_BEDROCK_GPT_5_6_LUNA_MODEL_ID;
-use codex_model_provider_info::AMAZON_BEDROCK_GPT_5_6_SOL_MODEL_ID;
-use codex_model_provider_info::AMAZON_BEDROCK_GPT_5_6_TERRA_MODEL_ID;
-use codex_model_provider_info::AMAZON_BEDROCK_GPT_6_1_SOL_MODEL_ID;
-use codex_model_provider_info::AMAZON_BEDROCK_GPT_6_1_TERRA_MODEL_ID;
-use codex_model_provider_info::AMAZON_BEDROCK_GPT_6_2_ASTRA_MODEL_ID;
-use codex_model_provider_info::AMAZON_BEDROCK_GPT_6_2_SOL_MODEL_ID;
-use codex_model_provider_info::AMAZON_BEDROCK_GPT_6_3_ASTRA_MODEL_ID;
-use codex_model_provider_info::AMAZON_BEDROCK_GPT_6_ASTRA_MODEL_ID;
-use codex_model_provider_info::AMAZON_BEDROCK_GPT_6_LUNA_MODEL_ID;
-use codex_model_provider_info::AMAZON_BEDROCK_GPT_6_SOL_MODEL_ID;
-use codex_models_manager::bundled_models_response;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelServiceTier;
-use codex_protocol::openai_models::ModelVisibility;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::WebSearchToolType;
+use omc_model_provider_info::AMAZON_BEDROCK_GPT_5_5_MODEL_ID;
+use omc_model_provider_info::AMAZON_BEDROCK_GPT_5_6_LUNA_MODEL_ID;
+use omc_model_provider_info::AMAZON_BEDROCK_GPT_5_6_SOL_MODEL_ID;
+use omc_model_provider_info::AMAZON_BEDROCK_GPT_5_6_TERRA_MODEL_ID;
+use omc_model_provider_info::AMAZON_BEDROCK_GPT_6_1_SOL_MODEL_ID;
+use omc_model_provider_info::AMAZON_BEDROCK_GPT_6_1_TERRA_MODEL_ID;
+use omc_model_provider_info::AMAZON_BEDROCK_GPT_6_2_ASTRA_MODEL_ID;
+use omc_model_provider_info::AMAZON_BEDROCK_GPT_6_2_SOL_MODEL_ID;
+use omc_model_provider_info::AMAZON_BEDROCK_GPT_6_3_ASTRA_MODEL_ID;
+use omc_model_provider_info::AMAZON_BEDROCK_GPT_6_ASTRA_MODEL_ID;
+use omc_model_provider_info::AMAZON_BEDROCK_GPT_6_LUNA_MODEL_ID;
+use omc_model_provider_info::AMAZON_BEDROCK_GPT_6_SOL_MODEL_ID;
+use omc_models_manager::bundled_models_response;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelServiceTier;
+use omc_protocol::openai_models::ModelVisibility;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::WebSearchToolType;
 
 use super::BedrockEndpoint;
 use crate::capabilities::remove_persistent_effort;
@@ -236,9 +236,9 @@ fn bundled_openai_model(slug: &str) -> ModelInfo {
 
 #[cfg(test)]
 mod tests {
-    use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
-    use codex_protocol::openai_models::ReasoningEffort;
-    use codex_protocol::protocol::MultiAgentVersion;
+    use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
+    use omc_protocol::openai_models::ReasoningEffort;
+    use omc_protocol::protocol::MultiAgentVersion;
     use pretty_assertions::assert_eq;
 
     use super::*;

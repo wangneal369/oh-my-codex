@@ -1,10 +1,10 @@
-use codex_core::config::Config;
-use codex_features::RuntimeAuthMode;
-use codex_login::AuthManager;
-use codex_otel::SessionTelemetry;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::Event;
-use codex_runtime_agent_instance::RuntimeAuthManager;
+use omc_core::config::Config;
+use omc_features::RuntimeAuthMode;
+use omc_login::AuthManager;
+use omc_otel::SessionTelemetry;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::Event;
+use omc_runtime_agent_instance::RuntimeAuthManager;
 use std::sync::Arc;
 
 pub(crate) struct TurnCostWorker;

@@ -126,8 +126,8 @@ async fn startup_draft_shortcut_guide_stays_inside_the_conversation() -> Result<
     let mut app = crate::app::test_support::make_test_app().await;
     app.local_settings.tui.animations = false;
     app.local_settings.tui.keymap.editor.move_line_end =
-        Some(codex_config::types::KeybindingsSpec::One(
-            codex_config::types::KeybindingSpec("f12 e".into()),
+        Some(omc_config::types::KeybindingsSpec::One(
+            omc_config::types::KeybindingSpec("f12 e".into()),
         ));
     let size = Size::new(/*width*/ 100, /*height*/ 24);
     let mut tui = crate::tui::test_support::make_test_tui_with_size(size)?;
@@ -323,7 +323,7 @@ async fn owned_startup_renders_visible_decisions_and_overview_before_pending_eve
             let view = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
             app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
         } else {
-            let preset = codex_utils_approval_presets::builtin_approval_presets()
+            let preset = omc_utils_approval_presets::builtin_approval_presets()
                 .into_iter()
                 .find(|preset| preset.id == "auto")
                 .expect("auto preset");

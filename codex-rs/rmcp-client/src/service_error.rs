@@ -1,7 +1,7 @@
 //! Access structured MCP errors without dropping their original protocol data.
 
 use anyhow::Error;
-use codex_exec_server::ExecServerError;
+use omc_exec_server::ExecServerError;
 use rmcp::ErrorData;
 use rmcp::service::ServiceError;
 use rmcp::transport::streamable_http_client::StreamableHttpError;

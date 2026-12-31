@@ -33,31 +33,31 @@ use crate::realtime_history::RealtimeHistoryState;
 use crate::state::ActiveTurn;
 use crate::state::RunningTurn;
 use crate::state::TurnState;
-use codex_extension_api::NativeRealtimeOrigin;
-use codex_features::Feature;
-use codex_history::CodexHarnessMetadata;
-use codex_history::ResponseItemEnvelope;
-use codex_history::SenderUserMessages;
-use codex_history::UserInputOrigin;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AdditionalContextEntry;
-use codex_protocol::protocol::AdditionalContextKind;
-use codex_protocol::protocol::NonSteerableTurnKind;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::turn_input::AnnotatedResponseItem;
-use codex_protocol::turn_input::NotSubmittedReason;
-use codex_protocol::turn_input::ResponsesApiClientMetadataUpdate;
-type SubmittedTurnInput = codex_protocol::turn_input::TurnInput<ResolvedUserInput>;
-use codex_protocol::turn_input::TurnInputMode;
-type TurnInputRequest = codex_protocol::turn_input::TurnInputRequest<ResolvedUserInput>;
-use codex_protocol::turn_input::TurnInputSubmission;
-use codex_protocol::turn_input::TurnStartOptions;
-use codex_user_input::ResolvedUserInput;
+use omc_extension_api::NativeRealtimeOrigin;
+use omc_features::Feature;
+use omc_history::CodexHarnessMetadata;
+use omc_history::ResponseItemEnvelope;
+use omc_history::SenderUserMessages;
+use omc_history::UserInputOrigin;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AdditionalContextEntry;
+use omc_protocol::protocol::AdditionalContextKind;
+use omc_protocol::protocol::NonSteerableTurnKind;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::turn_input::AnnotatedResponseItem;
+use omc_protocol::turn_input::NotSubmittedReason;
+use omc_protocol::turn_input::ResponsesApiClientMetadataUpdate;
+type SubmittedTurnInput = omc_protocol::turn_input::TurnInput<ResolvedUserInput>;
+use omc_protocol::turn_input::TurnInputMode;
+type TurnInputRequest = omc_protocol::turn_input::TurnInputRequest<ResolvedUserInput>;
+use omc_protocol::turn_input::TurnInputSubmission;
+use omc_protocol::turn_input::TurnStartOptions;
+use omc_user_input::ResolvedUserInput;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::Weak;
@@ -466,7 +466,7 @@ pub(super) async fn handle_recovery(
 }
 
 fn take_input_metadata(
-    ids: &codex_thread_context_ids::ThreadContextIds,
+    ids: &omc_thread_context_ids::ThreadContextIds,
     request: &mut TurnInputRequest,
     realtime_admission: Option<RealtimeAdmission<'_>>,
 ) -> UserInputMetadata {
@@ -728,7 +728,7 @@ async fn start_if_idle(
     // without replacing the host's persistent turn defaults.
     let idle_admission = turn_extension_init
         .as_ref()
-        .and_then(codex_extension_api::ExtensionDataInit::get::<DaybreakTurnAdmission>);
+        .and_then(omc_extension_api::ExtensionDataInit::get::<DaybreakTurnAdmission>);
     if idle_admission.is_some() {
         turn_extension_init = None;
     }
@@ -947,7 +947,7 @@ impl Session {
     pub(crate) async fn record_started_turn(
         &self,
         turn_id: &str,
-        attribution: Option<codex_history::TurnAttribution>,
+        attribution: Option<omc_history::TurnAttribution>,
     ) {
         let mut state = self.state.lock().await;
         state.last_started_turn_id = Some(turn_id.to_owned());
@@ -1032,7 +1032,7 @@ impl Session {
         let mut options = state
             .turn_attribution
             .as_ref()
-            .map(codex_history::TurnAttribution::start_options)
+            .map(omc_history::TurnAttribution::start_options)
             .unwrap_or_default();
         options.cyber_access_program = state
             .reference_context_item()

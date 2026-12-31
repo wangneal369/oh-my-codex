@@ -2,16 +2,16 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use codex_config::McpServerConfig;
-use codex_file_system::ExecutorFileSystem;
-use codex_mcp::McpServerSource;
-use codex_mcp::PreparedMcpCall;
-use codex_mcp::ResolvedMcpServer;
-use codex_protocol::mcp::CallToolResult;
-use codex_tools::ToolCallSource;
-use codex_tools::ToolName;
-use codex_tools::ToolPayload;
-use codex_utils_path_uri::PathUri;
+use omc_config::McpServerConfig;
+use omc_file_system::ExecutorFileSystem;
+use omc_mcp::McpServerSource;
+use omc_mcp::PreparedMcpCall;
+use omc_mcp::ResolvedMcpServer;
+use omc_protocol::mcp::CallToolResult;
+use omc_tools::ToolCallSource;
+use omc_tools::ToolName;
+use omc_tools::ToolPayload;
+use omc_utils_path_uri::PathUri;
 
 use crate::ConversationHistorySnapshot;
 use crate::ExtensionData;
@@ -162,7 +162,7 @@ impl McpToolContext {
 /// Input supplied when the host starts executing one tool call.
 pub struct ToolStartInput<'a> {
     /// Model that issued this call or its enclosing code cell, preserved across yields and waits.
-    pub sampling_model: Arc<codex_protocol::openai_models::CatalogModel>,
+    pub sampling_model: Arc<omc_protocol::openai_models::CatalogModel>,
     /// Final serving assessment for the unchanged action, including its code cell's value.
     /// When present, replaces asynchronous scoring; it does not grant execution permission.
     pub serving_assessment: Option<bool>,
@@ -183,13 +183,13 @@ pub struct ToolStartInput<'a> {
     pub call_id: &'a str,
     /// Responses item that issued this call or started its code-mode cell.
     /// Hosts preserve the original wrapper identity across yields and waits.
-    pub originating_item_id: Option<&'a codex_protocol::ResponseItemId>,
+    pub originating_item_id: Option<&'a omc_protocol::ResponseItemId>,
     /// Tool name as routed by the host.
     pub tool_name: &'a ToolName,
     /// Read-only metadata and provenance from the exact MCP call that will execute.
     pub mcp_tool: Option<&'a McpToolContext>,
     /// Resolves evidence from the issuing step only when awaited; `None` prevents cached approval.
-    pub permissions: crate::ExtensionFuture<'a, Option<codex_guardian_context::PermissionContext>>,
+    pub permissions: crate::ExtensionFuture<'a, Option<omc_guardian_context::PermissionContext>>,
     /// Finalized tool arguments, including any pre-tool-use hook rewrites.
     ///
     /// Payloads can contain sensitive plaintext and must not be logged.

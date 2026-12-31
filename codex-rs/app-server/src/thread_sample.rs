@@ -7,47 +7,47 @@ use crate::error_code::invalid_request;
 use crate::outgoing_message::ConnectionRequestId;
 use crate::outgoing_message::OutgoingMessageSender;
 use crate::request_processors::build_legacy_api_turns_from_rollout_items;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadSampleParams;
-use codex_app_server_protocol::ThreadSampleResponse;
-use codex_app_server_protocol::ThreadSampleTextDeltaNotification;
-use codex_app_server_protocol::TurnStatus;
-use codex_core::CodexThread;
-use codex_core::ForkSnapshot;
-use codex_core::ThreadManager;
-use codex_extension_api::ModelRequestContributor;
-use codex_extension_api::ModelRequestInput;
-use codex_extension_api::ModelRequestKind;
-use codex_extension_api::ModelResponseInterceptor;
-use codex_extension_api::ModelResponseStream;
-use codex_extension_api::ResponseEvent;
-use codex_features::Feature;
-use codex_otel::auth_storage::AuthStorageOriginator;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AdditionalContextEntry;
-use codex_protocol::protocol::AdditionalContextKind;
-use codex_protocol::protocol::AgentStatus;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::protocol::W3cTraceContext;
-use codex_protocol::turn_input::StartIfIdleSubmission;
-use codex_protocol::turn_input::TurnInputRequest;
-use codex_protocol::turn_input::TurnStartOptions;
-use codex_protocol::user_input::UserInput;
-use codex_rollout::InitialHistory;
-use codex_rollout::ResumedHistory;
-use codex_thread_store::ListTurnsParams;
-use codex_thread_store::LoadThreadHistoryParams;
-use codex_thread_store::SortDirection;
-use codex_thread_store::StoredTurnItemsView;
-use codex_thread_store::StoredTurnStatus;
-use codex_thread_store::ThreadStore;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadSampleParams;
+use omc_app_server_protocol::ThreadSampleResponse;
+use omc_app_server_protocol::ThreadSampleTextDeltaNotification;
+use omc_app_server_protocol::TurnStatus;
+use omc_core::CodexThread;
+use omc_core::ForkSnapshot;
+use omc_core::ThreadManager;
+use omc_extension_api::ModelRequestContributor;
+use omc_extension_api::ModelRequestInput;
+use omc_extension_api::ModelRequestKind;
+use omc_extension_api::ModelResponseInterceptor;
+use omc_extension_api::ModelResponseStream;
+use omc_extension_api::ResponseEvent;
+use omc_features::Feature;
+use omc_otel::auth_storage::AuthStorageOriginator;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AdditionalContextEntry;
+use omc_protocol::protocol::AdditionalContextKind;
+use omc_protocol::protocol::AgentStatus;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::protocol::W3cTraceContext;
+use omc_protocol::turn_input::StartIfIdleSubmission;
+use omc_protocol::turn_input::TurnInputRequest;
+use omc_protocol::turn_input::TurnStartOptions;
+use omc_protocol::user_input::UserInput;
+use omc_rollout::InitialHistory;
+use omc_rollout::ResumedHistory;
+use omc_thread_store::ListTurnsParams;
+use omc_thread_store::LoadThreadHistoryParams;
+use omc_thread_store::SortDirection;
+use omc_thread_store::StoredTurnItemsView;
+use omc_thread_store::StoredTurnStatus;
+use omc_thread_store::ThreadStore;
 use futures::StreamExt;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -246,7 +246,7 @@ impl SampleTask {
         }
         options
             .thread_extension_init
-            .insert(codex_core::compact::AutoCompactionDisabled);
+            .insert(omc_core::compact::AutoCompactionDisabled);
         if params.disable_mcp
             && model.use_responses_lite
             && parent_history
@@ -255,7 +255,7 @@ impl SampleTask {
         {
             options
                 .thread_extension_init
-                .insert(codex_core::McpServersDisabled);
+                .insert(omc_core::McpServersDisabled);
         }
         options.thread_extension_init.insert(SampleThread);
         let effort = params.effort.filter(|_| {

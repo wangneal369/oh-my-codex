@@ -1,12 +1,12 @@
 //! Invoke tools through the same bindings installed in Guardian reviewer threads.
 
 use anyhow::Context;
-use codex_guardian_v3::LiveRetrievalBinding;
-use codex_protocol::openai_models::TruncationPolicyConfig;
-use codex_tools::ToolCall;
-use codex_tools::ToolCallSource;
-use codex_tools::ToolName;
-use codex_tools::ToolPayload;
+use omc_guardian_v3::LiveRetrievalBinding;
+use omc_protocol::openai_models::TruncationPolicyConfig;
+use omc_tools::ToolCall;
+use omc_tools::ToolCallSource;
+use omc_tools::ToolName;
+use omc_tools::ToolPayload;
 use serde_json::Value;
 use std::sync::Arc;
 
@@ -39,8 +39,8 @@ pub(crate) fn reviewer_tool_call(
         truncation_policy: TruncationPolicyConfig::bytes(byte_limit).into(),
         source: ToolCallSource::Direct,
         conversation_history: Default::default(),
-        turn_item_emitter: Arc::new(codex_tools::NoopTurnItemEmitter),
-        attachment_store: Arc::new(codex_attachment_store::InlineAttachmentStore),
+        turn_item_emitter: Arc::new(omc_tools::NoopTurnItemEmitter),
+        attachment_store: Arc::new(omc_attachment_store::InlineAttachmentStore),
         ephemeral: false,
         environments: Vec::new(),
         payload: ToolPayload::Function {

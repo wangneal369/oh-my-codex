@@ -1,13 +1,13 @@
 //! Captures admitted executor hooks from this step's discovery and MCP policy.
 
-use codex_core_plugins::executor_plugin_hook_sources;
-use codex_core_plugins::executor_plugin_hook_sources_v2;
-use codex_exec_server::ExecutorCapabilityDiscoverySnapshot;
-use codex_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
-use codex_extension_api::SelectedPluginSnapshot;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_mcp::McpBinding;
-use codex_plugin::ExecutorPluginHookSource;
+use omc_core_plugins::executor_plugin_hook_sources;
+use omc_core_plugins::executor_plugin_hook_sources_v2;
+use omc_exec_server::ExecutorCapabilityDiscoverySnapshot;
+use omc_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
+use omc_extension_api::SelectedPluginSnapshot;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_mcp::McpBinding;
+use omc_plugin::ExecutorPluginHookSource;
 
 pub(crate) fn prepare_executor_hook_sources(
     mcp: &McpBinding,

@@ -5,10 +5,10 @@
 use super::*;
 use crate::test_support::set_test_auth;
 use crate::test_support::test_plugins_manager;
-use codex_config::AppToolApproval;
-use codex_config::ConfigRequirementsToml;
-use codex_config::McpServerToolConfig;
-use codex_plugin::PluginId;
+use omc_config::AppToolApproval;
+use omc_config::ConfigRequirementsToml;
+use omc_config::McpServerToolConfig;
+use omc_plugin::PluginId;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -136,7 +136,7 @@ async fn plugin_cache_reuses_effective_configurations() {
             stack(session_config),
             stack(session_config)
                 .effective_config()
-                .try_into::<codex_config::config_toml::ConfigToml>()
+                .try_into::<omc_config::config_toml::ConfigToml>()
                 .unwrap()
                 .plugins,
             String::new(),
@@ -307,7 +307,7 @@ async fn plugin_defaults_resolve_remote_enablement_and_separate_cache_entries() 
 
     let mut disabled_plugin = remote_installed_plugin("sample");
     disabled_plugin.enabled = false;
-    disabled_plugin.availability = codex_app_server_protocol::PluginAvailability::DisabledByAdmin;
+    disabled_plugin.availability = omc_app_server_protocol::PluginAvailability::DisabledByAdmin;
     manager.write_remote_installed_plugins_cache(vec![disabled_plugin]);
     write_file(
         &config_path,
@@ -540,7 +540,7 @@ async fn plugins_for_config_discards_in_flight_load_after_account_change() {
 
 #[tokio::test]
 async fn skill_catalog_priority_follows_the_layer_that_actually_enables_the_plugin() {
-    use codex_utils_plugins::PluginPriority;
+    use omc_utils_plugins::PluginPriority;
 
     let home = TempDir::new().unwrap();
     write_cached_plugin(home.path(), "example", "manual");
@@ -580,7 +580,7 @@ enabled = true"#;
         config.plugins = config
             .config_layer_stack
             .effective_config()
-            .try_into::<codex_config::config_toml::ConfigToml>()
+            .try_into::<omc_config::config_toml::ConfigToml>()
             .unwrap()
             .plugins;
         let loaded = manager.plugins_for_config(&config).await;
@@ -629,14 +629,14 @@ enabled = true
     let manager = test_plugins_manager(home.path().to_path_buf());
     let mut default_remote = remote_installed_plugin("remote-default");
     default_remote.install_policy =
-        codex_app_server_protocol::PluginInstallPolicy::InstalledByDefault;
+        omc_app_server_protocol::PluginInstallPolicy::InstalledByDefault;
     manager.write_remote_installed_plugins_cache(vec![
         default_remote,
         remote_installed_plugin("remote-manual"),
     ]);
     let loaded = manager.plugins_for_config(&config).await;
     let plugins = &loaded.skill_catalog.plugins;
-    use codex_utils_plugins::PluginPriority;
+    use omc_utils_plugins::PluginPriority;
     assert_eq!(plugins["manual@example"].priority, PluginPriority::User);
     assert_eq!(
         plugins["default@example"].priority,
@@ -654,7 +654,7 @@ enabled = true
     );
     let snapshots = manager.plugin_skill_snapshots_for_config(&config).unwrap();
     let mut with_logo = remote_installed_plugin("remote-default");
-    with_logo.install_policy = codex_app_server_protocol::PluginInstallPolicy::InstalledByDefault;
+    with_logo.install_policy = omc_app_server_protocol::PluginInstallPolicy::InstalledByDefault;
     with_logo.interface = Some(serde_json::from_value(serde_json::json!({
         "logoUrl": "https://example.com/icon.png", "capabilities": [], "screenshots": [], "screenshotUrls": []
     })).unwrap());

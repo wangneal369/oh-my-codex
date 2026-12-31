@@ -2,9 +2,9 @@
 
 use super::*;
 use anyhow::Context as _;
-use codex_model_provider::RemoteCompactionSupport;
-use codex_protocol::models::AudioReference;
-use codex_protocol::openai_models::InputModality;
+use omc_model_provider::RemoteCompactionSupport;
+use omc_protocol::models::AudioReference;
+use omc_protocol::openai_models::InputModality;
 use core_test_support::responses;
 use core_test_support::responses::mount_response_sequence;
 use pretty_assertions::assert_eq;

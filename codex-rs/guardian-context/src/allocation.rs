@@ -21,11 +21,11 @@ use crate::budget::section_content_tokens;
 use crate::budget::section_tokens;
 use crate::composition::SectionDelivery;
 use crate::composition::SectionOutput;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::ResponseItemId;
-use codex_protocol::models::ContentItem;
-use codex_protocol::protocol::TruncationPolicy;
-use codex_thread_context_ids::ThreadContextIds;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::ResponseItemId;
+use omc_protocol::models::ContentItem;
+use omc_protocol::protocol::TruncationPolicy;
+use omc_thread_context_ids::ThreadContextIds;
 
 const REQUEST_BUDGET_EXCEEDED: SectionError = SectionError::EvidenceLimitExceeded {
     section: "request_budget",
@@ -170,7 +170,7 @@ pub(crate) fn allocation_section(
 pub struct PreparedElasticContext<'a> {
     pub(crate) context: ComposedContext,
     pub(crate) config: &'a ElasticBudgetConfig,
-    pub(crate) delivered_omissions: Option<codex_history::GuardianRetainedOmissions>,
+    pub(crate) delivered_omissions: Option<omc_history::GuardianRetainedOmissions>,
 }
 
 impl PreparedElasticContext<'_> {
@@ -184,7 +184,7 @@ impl PreparedElasticContext<'_> {
             history
                 .iter()
                 .filter_map(|item| item.metadata.as_ref())
-                .flat_map(codex_history::CodexHarnessMetadata::guardian_delivery_sources),
+                .flat_map(omc_history::CodexHarnessMetadata::guardian_delivery_sources),
             crate::ContextBudgeting::Elastic,
         );
         self.context.retain_new_native_messages(history)?;

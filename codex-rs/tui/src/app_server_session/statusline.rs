@@ -3,11 +3,11 @@
 use super::AppServerBootstrap;
 use super::AppServerSession;
 use super::ThreadParamsMode;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ConfigReadParams;
-use codex_app_server_protocol::ConfigRequirements;
-use codex_app_server_protocol::ConfigRequirementsReadResponse;
-use codex_features::Feature;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ConfigReadParams;
+use omc_app_server_protocol::ConfigRequirements;
+use omc_app_server_protocol::ConfigRequirementsReadResponse;
+use omc_features::Feature;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -15,7 +15,7 @@ use std::time::Duration;
 // Only the origin kind matters. Server paths can belong to a different operating system.
 #[derive(serde::Deserialize)]
 struct PolicyConfig {
-    config: codex_app_server_protocol::Config,
+    config: omc_app_server_protocol::Config,
     origins: HashMap<String, Value>,
 }
 

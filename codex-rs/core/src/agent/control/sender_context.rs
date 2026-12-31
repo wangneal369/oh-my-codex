@@ -5,13 +5,13 @@
 
 use crate::context::GuardianSenderMessages;
 use crate::context_manager::ContextManager;
-use codex_history::RolloutItem;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_thread_store::LoadThreadHistoryParams;
-use codex_utils_output_truncation::TruncationPolicy;
+use omc_history::RolloutItem;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_thread_store::LoadThreadHistoryParams;
+use omc_utils_output_truncation::TruncationPolicy;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -127,7 +127,7 @@ impl LocalAgentRuntime {
                             .ok()?;
                         }
                         let retention =
-                            codex_history::MessageRetention::saved(&history, source_thread_id);
+                            omc_history::MessageRetention::saved(&history, source_thread_id);
                         let context = ContextManager::reconstruct_rollout(
                             &history,
                             history_mode,
@@ -143,7 +143,7 @@ impl LocalAgentRuntime {
                 }
             };
             if let Some(context) = context {
-                fragment.messages = codex_guardian_reviewer::guardian_sender_exchanges(&context);
+                fragment.messages = omc_guardian_reviewer::guardian_sender_exchanges(&context);
             }
         }
         Some(fragment)

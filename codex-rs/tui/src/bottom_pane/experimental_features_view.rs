@@ -3,11 +3,11 @@
 //! Retired stable features stay hidden even if an older server reports them as beta.
 
 use crate::experimental_features::FeatureWriteResult;
-use codex_app_server_protocol::ExperimentalFeature;
-use codex_app_server_protocol::ExperimentalFeatureStage;
-use codex_features::FEATURES;
-use codex_features::Feature;
-use codex_protocol::ThreadId;
+use omc_app_server_protocol::ExperimentalFeature;
+use omc_app_server_protocol::ExperimentalFeatureStage;
+use omc_features::FEATURES;
+use omc_features::Feature;
+use omc_protocol::ThreadId;
 use std::time::Duration;
 use std::time::Instant;
 use tokio::sync::oneshot;

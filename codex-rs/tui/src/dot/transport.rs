@@ -23,16 +23,16 @@ use anyhow::ensure;
 use axum::http::HeaderMap;
 use chrono::DateTime;
 use chrono::Utc;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_protocol::AuthMode;
-use codex_app_server_protocol::GetAuthStatusResponse;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::RequestBuilder;
-use codex_http_client::RouteAwareClientPool;
-use codex_login::CodexAuth;
-use codex_login::TokenData;
-use codex_login::token_data::parse_chatgpt_account_user_id;
-use codex_login::token_data::parse_chatgpt_jwt_claims;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_protocol::AuthMode;
+use omc_app_server_protocol::GetAuthStatusResponse;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::RequestBuilder;
+use omc_http_client::RouteAwareClientPool;
+use omc_login::CodexAuth;
+use omc_login::TokenData;
+use omc_login::token_data::parse_chatgpt_account_user_id;
+use omc_login::token_data::parse_chatgpt_jwt_claims;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
@@ -189,12 +189,12 @@ impl Content {
             })
     }
 
-    pub(crate) fn thread_ids(&self) -> impl Iterator<Item = codex_protocol::ThreadId> + '_ {
+    pub(crate) fn thread_ids(&self) -> impl Iterator<Item = omc_protocol::ThreadId> + '_ {
         self.attachments
             .iter()
             .filter_map(|attachment| match attachment {
                 Attachment::Thread { thread_id } => {
-                    codex_protocol::ThreadId::from_string(thread_id).ok()
+                    omc_protocol::ThreadId::from_string(thread_id).ok()
                 }
                 Attachment::File { .. } | Attachment::Automation { .. } | Attachment::Other => None,
             })
@@ -281,11 +281,11 @@ enum Viewer {
 
 #[derive(Clone)]
 pub(crate) struct Client {
-    pub(super) connector: codex_websocket_client::WebSocketConnector,
+    pub(super) connector: omc_websocket_client::WebSocketConnector,
     http: RouteAwareClientPool,
     downloads: RouteAwareClientPool,
     base: String,
-    auth_config: codex_login::AuthConfig,
+    auth_config: omc_login::AuthConfig,
     auth: CodexAuth,
     viewer: Arc<OnceCell<Viewer>>,
 }
@@ -338,7 +338,7 @@ impl Client {
             bail!("Dot conversation requires a local ChatGPT login");
         }
         let client = Self {
-            connector:codex_websocket_client::WebSocketConnector::new(&config.http_client_factory())?,
+            connector:omc_websocket_client::WebSocketConnector::new(&config.http_client_factory())?,
             http: RouteAwareClientPool::with_chatgpt_cloudflare_cookies_without_redirects_or_request_logging(
                 config.http_client_factory(), ClientRouteClass::Api),
             downloads: RouteAwareClientPool::new_without_redirects_or_request_logging(
@@ -484,13 +484,13 @@ impl Client {
 
     async fn auth_headers(&self) -> Result<HeaderMap> {
         let current = self.current_auth().await?;
-        Ok(codex_model_provider::auth_provider_from_auth(&current).to_auth_headers()?)
+        Ok(omc_model_provider::auth_provider_from_auth(&current).to_auth_headers()?)
     }
 
     async fn authenticated(
         &self,
         request: RequestBuilder,
-    ) -> Result<codex_http_client::HttpResponse> {
+    ) -> Result<omc_http_client::HttpResponse> {
         let response = self.send_authenticated(request).await?;
         let status = response.status();
         ensure!(status.is_success(), ResponseError(status));
@@ -500,12 +500,12 @@ impl Client {
     async fn send_authenticated(
         &self,
         request: RequestBuilder,
-    ) -> Result<codex_http_client::HttpResponse> {
+    ) -> Result<omc_http_client::HttpResponse> {
         let response = request
             .headers(self.auth_headers().await?)
             .header(
                 "User-Agent",
-                codex_login::default_client::get_codex_user_agent(),
+                omc_login::default_client::get_codex_user_agent(),
             )
             .send()
             .await
@@ -520,7 +520,7 @@ impl Client {
     pub(super) async fn presence(
         &self,
         room: &str,
-    ) -> Result<(String, codex_http_client::HttpResponse)> {
+    ) -> Result<(String, omc_http_client::HttpResponse)> {
         let mut response = self
             .authenticated(
                 self.http

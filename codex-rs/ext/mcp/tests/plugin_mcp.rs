@@ -1,41 +1,41 @@
 use anyhow::Context;
-use codex_config::AppToolApproval;
-use codex_config::McpServerToolConfig;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::EnvironmentConfig;
-use codex_core::config::Config;
-use codex_core::config::ConfigBuilder;
-use codex_core::windows_sandbox::WindowsSandboxLevelExt;
-use codex_core_plugins::ExecutorPluginProvider;
-use codex_core_plugins::PluginCatalog;
-use codex_core_plugins::PluginCatalogEntry;
-use codex_core_plugins::PluginIdentity;
-use codex_core_plugins::PluginListQuery;
-use codex_core_plugins::PluginProvider;
-use codex_core_plugins::PluginProviderError;
-use codex_core_plugins::PluginProviderFuture;
-use codex_core_plugins::PluginSourceLocation;
-use codex_exec_server::CapabilityRootDiscovery;
-use codex_exec_server::EnvironmentManager;
-use codex_exec_server::ExecutorCapabilityDiscoveryCache;
-use codex_exec_server::ExecutorCapabilityDiscoverySnapshot;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionDataInit;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::McpServerContributionContext;
-use codex_extension_api::SelectedPluginContribution;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_mcp_extension::PluginProviders;
-use codex_mcp_extension::PluginsThreadState;
-use codex_mcp_extension::install_plugin_providers;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_utils_path_uri::PathUri;
+use omc_config::AppToolApproval;
+use omc_config::McpServerToolConfig;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::EnvironmentConfig;
+use omc_core::config::Config;
+use omc_core::config::ConfigBuilder;
+use omc_core::windows_sandbox::WindowsSandboxLevelExt;
+use omc_core_plugins::ExecutorPluginProvider;
+use omc_core_plugins::PluginCatalog;
+use omc_core_plugins::PluginCatalogEntry;
+use omc_core_plugins::PluginIdentity;
+use omc_core_plugins::PluginListQuery;
+use omc_core_plugins::PluginProvider;
+use omc_core_plugins::PluginProviderError;
+use omc_core_plugins::PluginProviderFuture;
+use omc_core_plugins::PluginSourceLocation;
+use omc_exec_server::CapabilityRootDiscovery;
+use omc_exec_server::EnvironmentManager;
+use omc_exec_server::ExecutorCapabilityDiscoveryCache;
+use omc_exec_server::ExecutorCapabilityDiscoverySnapshot;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionDataInit;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::McpServerContributionContext;
+use omc_extension_api::SelectedPluginContribution;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_mcp_extension::PluginProviders;
+use omc_mcp_extension::PluginsThreadState;
+use omc_mcp_extension::install_plugin_providers;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_utils_path_uri::PathUri;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::apps_test_server::recorded_apps_tool_calls;
 use core_test_support::responses::ev_assistant_message;
@@ -286,7 +286,7 @@ async fn selected_root_ownership_retries_errors_and_caches_success() -> TestResu
     })
     .collect::<anyhow::Result<Vec<_>>>()?;
     let mut builder = ExtensionRegistryBuilder::new();
-    codex_mcp_extension::install_plugins(
+    omc_mcp_extension::install_plugins(
         &mut builder,
         Arc::new(EnvironmentManager::default_for_tests()),
     );
@@ -638,7 +638,7 @@ async fn raw_selected_plugin_contributions(
 ) -> Result<Vec<(String, String, SelectedPluginContribution)>, Box<dyn std::error::Error>> {
     let mut builder = ExtensionRegistryBuilder::new();
     let environment_manager = Arc::new(EnvironmentManager::default_for_tests());
-    codex_mcp_extension::install_plugins(&mut builder, Arc::clone(&environment_manager));
+    omc_mcp_extension::install_plugins(&mut builder, Arc::clone(&environment_manager));
     let registry = builder.build();
     let thread_init = ExtensionDataInit::new();
     let selected_capability_roots = vec![SelectedCapabilityRoot {
@@ -949,17 +949,17 @@ async fn run_cloud_plugin_projection_scenarios() -> anyhow::Result<()> {
 /// A thread preference wins for listed installations. A default alone lists nothing.
 #[tokio::test]
 async fn executor_plugin_enablement_is_scoped_and_overridable() -> TestResult {
-    use codex_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
-    use codex_extension_api::PluginEnablement::DisabledForInstallation;
-    use codex_extension_api::PluginEnablement::DisabledForThread;
-    use codex_extension_api::PluginEnablement::Enabled;
-    use codex_protocol::protocol::EnvironmentConfigState;
-    use codex_protocol::protocol::TurnEnvironmentSelection;
+    use omc_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
+    use omc_extension_api::PluginEnablement::DisabledForInstallation;
+    use omc_extension_api::PluginEnablement::DisabledForThread;
+    use omc_extension_api::PluginEnablement::Enabled;
+    use omc_protocol::protocol::EnvironmentConfigState;
+    use omc_protocol::protocol::TurnEnvironmentSelection;
     use core_test_support::test_codex::environment_config_for_selection;
 
     let home = tempfile::tempdir()?;
     let mut builder = ExtensionRegistryBuilder::new();
-    codex_mcp_extension::install_plugins(
+    omc_mcp_extension::install_plugins(
         &mut builder,
         Arc::new(EnvironmentManager::default_for_tests()),
     );

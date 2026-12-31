@@ -3,12 +3,12 @@
 use std::path::Path;
 use std::time::Duration;
 
-use codex_api::AuthError;
-use codex_api::SharedAuthProvider;
-use codex_login::AuthCredentialsStoreMode;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
+use omc_api::AuthError;
+use omc_api::SharedAuthProvider;
+use omc_login::AuthCredentialsStoreMode;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
 use http::HeaderMap;
 use http::HeaderValue;
 use pretty_assertions::assert_eq;
@@ -70,7 +70,7 @@ async fn stored_chatgpt_provider(codex_home: &Path) -> SharedAuthProvider {
             /*forced_chatgpt_workspace_id*/ None,
             /*chatgpt_base_url*/ None,
             AuthKeyringBackendKind::default(),
-            codex_login::test_support::transport_default_auth_route_config(),
+            omc_login::test_support::transport_default_auth_route_config(),
         )
         .await,
     );
@@ -198,7 +198,7 @@ async fn chatgpt_executor_rejects_same_owner_agent_identity() {
         serde_json::json!({"chatgpt_user_id": "test-user-id", "chatgpt_plan_type": "pro"}),
     );
     let provider = stored_chatgpt_provider(home.path()).await;
-    let agent_manager = codex_login::test_support::auth_manager_with_agent_identity()
+    let agent_manager = omc_login::test_support::auth_manager_with_agent_identity()
         .await
         .unwrap();
     let Some(CodexAuth::AgentIdentity(agent)) = agent_manager.auth_cached() else {
@@ -207,7 +207,7 @@ async fn chatgpt_executor_rejects_same_owner_agent_identity() {
     std::fs::write(
         home.path().join("auth.json"),
         serde_json::to_vec(&serde_json::json!({
-            "auth_mode": codex_protocol::auth::AuthMode::AgentIdentity,
+            "auth_mode": omc_protocol::auth::AuthMode::AgentIdentity,
             "agent_identity": agent.record(),
         }))
         .unwrap(),
@@ -220,7 +220,7 @@ async fn chatgpt_executor_rejects_same_owner_agent_identity() {
             AuthCredentialsStoreMode::File,
             /*chatgpt_base_url*/ None,
             AuthKeyringBackendKind::default(),
-            &codex_login::test_support::transport_default_auth_route_config(),
+            &omc_login::test_support::transport_default_auth_route_config(),
         )
         .await
         .unwrap(),
@@ -341,7 +341,7 @@ async fn executor_concurrent_rotation_checks_identity_before_refresh() {
     }
     if mode == "agent" || mode == "kind-switch" {
         if mode == "agent" {
-            let manager = codex_login::test_support::auth_manager_with_agent_identity()
+            let manager = omc_login::test_support::auth_manager_with_agent_identity()
                 .await
                 .unwrap();
             let Some(CodexAuth::AgentIdentity(agent)) = manager.auth_cached() else {
@@ -349,7 +349,7 @@ async fn executor_concurrent_rotation_checks_identity_before_refresh() {
             };
             let mut record = agent.record().clone();
             record.task_id = None;
-            std::fs::write(&auth_path, serde_json::to_vec(&serde_json::json!({"auth_mode":codex_protocol::auth::AuthMode::AgentIdentity, "agent_identity":record})).unwrap()).unwrap();
+            std::fs::write(&auth_path, serde_json::to_vec(&serde_json::json!({"auth_mode":omc_protocol::auth::AuthMode::AgentIdentity, "agent_identity":record})).unwrap()).unwrap();
         } else {
             std::fs::write(&auth_path, r#"{"personal_access_token":"at-initial"}"#).unwrap();
         }

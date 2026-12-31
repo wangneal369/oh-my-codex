@@ -8,35 +8,35 @@ use std::sync::Arc;
 use std::time::Instant;
 use std::time::SystemTime;
 
-use codex_analytics::AnalyticsEventsClient;
-use codex_analytics::GuardianV2Event;
-use codex_analytics::GuardianV2EventKind;
-use codex_core::CodexThread;
-use codex_core::GuardianAuthorizationVersion;
-use codex_core::GuardianRootSnapshot;
-use codex_core::ThreadManager;
-use codex_core::config::Config;
-use codex_core::context::ContextualUserFragment;
-use codex_core::context::GuardianContextMode;
-use codex_core::context::GuardianReviewEvidenceFragment;
-use codex_core::context::GuardianReviewEvidenceRecord;
-use codex_extension_api::ConversationHistorySnapshot;
-use codex_extension_api::ExtensionEventSink;
-use codex_extension_api::ExtensionMetrics;
-use codex_extension_api::ExtensionWarning;
-use codex_extension_api::McpToolContext;
-use codex_extension_api::ResponseItem;
-use codex_guardian_context::ContextBudgeting;
-use codex_guardian_context::ContextTarget;
-use codex_guardian_context::PlannedAction;
-use codex_guardian_context::PlannedActionKind;
-use codex_guardian_context::PreviousReviews;
-use codex_history::RolloutItem;
-use codex_prompts::ResolvedModelMessages;
-use codex_protocol::models::ContentItem;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::security_risk::SecurityRiskScore;
-use codex_protocol::turn_input::CyberAccessProgram;
+use omc_analytics::AnalyticsEventsClient;
+use omc_analytics::GuardianV2Event;
+use omc_analytics::GuardianV2EventKind;
+use omc_core::CodexThread;
+use omc_core::GuardianAuthorizationVersion;
+use omc_core::GuardianRootSnapshot;
+use omc_core::ThreadManager;
+use omc_core::config::Config;
+use omc_core::context::ContextualUserFragment;
+use omc_core::context::GuardianContextMode;
+use omc_core::context::GuardianReviewEvidenceFragment;
+use omc_core::context::GuardianReviewEvidenceRecord;
+use omc_extension_api::ConversationHistorySnapshot;
+use omc_extension_api::ExtensionEventSink;
+use omc_extension_api::ExtensionMetrics;
+use omc_extension_api::ExtensionWarning;
+use omc_extension_api::McpToolContext;
+use omc_extension_api::ResponseItem;
+use omc_guardian_context::ContextBudgeting;
+use omc_guardian_context::ContextTarget;
+use omc_guardian_context::PlannedAction;
+use omc_guardian_context::PlannedActionKind;
+use omc_guardian_context::PreviousReviews;
+use omc_history::RolloutItem;
+use omc_prompts::ResolvedModelMessages;
+use omc_protocol::models::ContentItem;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::security_risk::SecurityRiskScore;
+use omc_protocol::turn_input::CyberAccessProgram;
 use uuid::Uuid;
 
 use super::authorization::ScoreAuthorization;
@@ -248,7 +248,7 @@ impl Classification {
             .map(|review| {
                 let rendered = review.render(budgeting);
                 truncations.extend(rendered.truncations);
-                codex_guardian_context::PreviousReview {
+                omc_guardian_context::PreviousReview {
                     id: review.delivery_id.clone(),
                     fragment: GuardianReviewEvidenceFragment::new(rendered.body)
                         .render()
@@ -264,7 +264,7 @@ impl Classification {
                     .map(|context| budgeting.retained_message_view(context));
                 let answers = retained
                     .as_deref()
-                    .map(codex_guardian_context::collect_verified_answer_candidates)
+                    .map(omc_guardian_context::collect_verified_answer_candidates)
                     .unwrap_or_default();
                 let context_input = ContextInput {
                     target: ContextTarget::Async,
@@ -287,7 +287,7 @@ impl Classification {
                 guardian_config.transcript.collect_with_retained(
                     context_input,
                     retained.as_deref(),
-                    codex_core::guardian_review::exec_output_matcher(&thread),
+                    omc_core::guardian_review::exec_output_matcher(&thread),
                 )
             });
         let evidence = match transcript {
@@ -315,7 +315,7 @@ impl Classification {
         drop(node_repl_images);
         let decisions_comparison_enabled = config
             .features
-            .enabled(codex_features::Feature::GuardianV2DecisionsComparison);
+            .enabled(omc_features::Feature::GuardianV2DecisionsComparison);
         let mut decisions_task = None;
         let mut responses_duration = None;
         let mut failure_reason = "invalid_output";
@@ -327,7 +327,7 @@ impl Classification {
                 || config.guardian_policy_config.is_none())
                 && let Some(parent_model) = parent_model.as_ref()
             {
-                Some(codex_core::guardian_policy_model(&thread, &config, Arc::clone(parent_model)).await.map_err(|error| error.to_string())?)
+                Some(omc_core::guardian_policy_model(&thread, &config, Arc::clone(parent_model)).await.map_err(|error| error.to_string())?)
             } else {
                 None
             };
@@ -498,7 +498,7 @@ impl Classification {
                 turn_id: turn_id.clone(),
                 item_id: Some(call_id),
                 model: parent_model.as_ref().map(|model| model.slug.clone()),
-                occurred_at_ms: codex_analytics::now_unix_millis(),
+                occurred_at_ms: omc_analytics::now_unix_millis(),
                 kind: GuardianV2EventKind::Classification {
                     guardian_context_mode: context_mode.as_str(),
                     outcome,

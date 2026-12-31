@@ -5,12 +5,12 @@ use anyhow::Context;
 use chrono::DateTime;
 use clap::Parser;
 use clap::ValueEnum;
-use codex_core::config::ConfigBuilder;
-use codex_state::LogQuery;
-use codex_state::LogRow;
-use codex_state::SqliteConfig;
-use codex_state::StateRuntime;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_core::config::ConfigBuilder;
+use omc_state::LogQuery;
+use omc_state::LogRow;
+use omc_state::SqliteConfig;
+use omc_state::StateRuntime;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use owo_colors::OwoColorize;
 
 #[derive(Debug, Parser)]

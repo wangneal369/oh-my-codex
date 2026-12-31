@@ -12,24 +12,24 @@ use super::normalize_path_for_sandbox;
 use super::seatbelt_regex_for_glob;
 use super::seatbelt_regex_for_unreadable_glob;
 use super::unix_socket_policy;
-use codex_network_proxy::ConfigReloader;
-use codex_network_proxy::ConfigReloaderFuture;
-use codex_network_proxy::ConfigState;
-use codex_network_proxy::ManagedNetworkSandboxContext;
-use codex_network_proxy::NetworkMode;
-use codex_network_proxy::NetworkProxy;
-use codex_network_proxy::NetworkProxyConfig;
-use codex_network_proxy::NetworkProxyConstraints;
-use codex_network_proxy::NetworkProxyState;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::permissions::PROTECTED_METADATA_PATH_NAMES;
-use codex_protocol::protocol::SandboxPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_network_proxy::ConfigReloader;
+use omc_network_proxy::ConfigReloaderFuture;
+use omc_network_proxy::ConfigState;
+use omc_network_proxy::ManagedNetworkSandboxContext;
+use omc_network_proxy::NetworkMode;
+use omc_network_proxy::NetworkProxy;
+use omc_network_proxy::NetworkProxyConfig;
+use omc_network_proxy::NetworkProxyConstraints;
+use omc_network_proxy::NetworkProxyState;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::permissions::PROTECTED_METADATA_PATH_NAMES;
+use omc_protocol::protocol::SandboxPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use std::ffi::CStr;
 use std::ffi::OsStr;
@@ -1616,7 +1616,7 @@ async fn create_seatbelt_args_merges_proxy_and_explicit_unix_socket_paths() -> a
     let state = ConfigState::new(
         network_config,
         NetworkProxyConstraints::default(),
-        codex_utils_path_uri::Platform::native(),
+        omc_utils_path_uri::Platform::native(),
     )?;
     let network_proxy = NetworkProxy::builder()
         .state(Arc::new(NetworkProxyState::with_reloader(
@@ -2919,7 +2919,7 @@ fn shared_tmpdir_metadata_cannot_restrict_the_workspace() -> anyhow::Result<()> 
     assert!(!can_write(&policy, scratch.join("sibling"))?);
     let host = policy.resolve_for_enforcement(
         &workspace,
-        codex_protocol::permissions::FileSystemPolicyProjection::PreSandboxExecutable,
+        omc_protocol::permissions::FileSystemPolicyProjection::PreSandboxExecutable,
     )?;
     assert!(
         host.writable_roots

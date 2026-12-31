@@ -1,6 +1,6 @@
-use codex_tools::JsonSchema;
-use codex_tools::ResponsesApiTool;
-use codex_tools::ToolSpec;
+use omc_tools::JsonSchema;
+use omc_tools::ResponsesApiTool;
+use omc_tools::ToolSpec;
 use serde_json::json;
 use std::collections::BTreeMap;
 

@@ -5,7 +5,7 @@ use super::*;
 use std::os::unix::process::CommandExt;
 
 fn start(base_url: Option<&str>, editor: Option<&Path>) -> Result<(PtyCodex, TempDir)> {
-    let repo_root = codex_utils_cargo_bin::repo_root()?;
+    let repo_root = omc_utils_cargo_bin::repo_root()?;
     let home = tempfile::tempdir()?;
     write_test_config_with_bundled_models(home.path(), &repo_root)?;
     if let Some(base_url) = base_url {
@@ -21,8 +21,8 @@ fn start(base_url: Option<&str>, editor: Option<&Path>) -> Result<(PtyCodex, Tem
     let fixture = tempfile::tempdir()?;
     let image_path = fixture.path().join("sixel-check.png");
     image::RgbaImage::from_pixel(32, 24, image::Rgba([255, 0, 0, 255])).save(&image_path)?;
-    let codex = codex_utils_cargo_bin::cargo_bin("codex-tui")
-        .or_else(|_| codex_utils_cargo_bin::cargo_bin("omc"))?;
+    let codex = omc_utils_cargo_bin::cargo_bin("codex-tui")
+        .or_else(|_| omc_utils_cargo_bin::cargo_bin("omc"))?;
     let mut command = Command::new(codex);
     command
         .env("TERM_PROGRAM", "WindowsTerminal")

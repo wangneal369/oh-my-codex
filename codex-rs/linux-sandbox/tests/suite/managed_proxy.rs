@@ -5,21 +5,21 @@
 #![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used)]
 
-use codex_core::exec_env::create_env;
-use codex_network_proxy::ManagedNetworkSandboxContext;
-use codex_network_proxy::PROXY_ATTRIBUTION_TOKEN_ENV_KEY;
-use codex_network_proxy::write_attribution_frame;
-use codex_protocol::config_types::ShellEnvironmentPolicy;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSandboxPolicyContext;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_cargo_bin::cargo_bin;
+use omc_core::exec_env::create_env;
+use omc_network_proxy::ManagedNetworkSandboxContext;
+use omc_network_proxy::PROXY_ATTRIBUTION_TOKEN_ENV_KEY;
+use omc_network_proxy::write_attribution_frame;
+use omc_protocol::config_types::ShellEnvironmentPolicy;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSandboxPolicyContext;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_cargo_bin::cargo_bin;
 use pretty_assertions::assert_eq;
 use std::collections::HashMap;
 use std::io::Read;
@@ -348,7 +348,7 @@ async fn proc_mount_denial_preserves_legacy_fallback_and_explicit_pid_inheritanc
         return;
     }
 
-    let Some(system_bwrap) = codex_sandboxing::find_system_bwrap_in_path(
+    let Some(system_bwrap) = omc_sandboxing::find_system_bwrap_in_path(
         &PermissionProfile::read_only().file_system_sandbox_policy(),
         &std::env::current_dir().expect("current directory"),
     ) else {
@@ -357,7 +357,7 @@ async fn proc_mount_denial_preserves_legacy_fallback_and_explicit_pid_inheritanc
     };
     let tempdir = tempfile::tempdir().expect("create PID namespace fixture");
     let wrapper = tempdir.path().join("bwrap");
-    codex_utils_cargo_bin::write_executable(
+    omc_utils_cargo_bin::write_executable(
         &wrapper,
         r#"#!/bin/sh
 for arg in "$@"; do
@@ -502,7 +502,7 @@ async fn unsupported_system_bwrap_falls_back_to_bundled_bwrap() {
         return;
     }
 
-    let Some(system_bwrap) = codex_sandboxing::find_system_bwrap_in_path(
+    let Some(system_bwrap) = omc_sandboxing::find_system_bwrap_in_path(
         &PermissionProfile::read_only().file_system_sandbox_policy(),
         &std::env::current_dir().expect("current directory"),
     ) else {
@@ -515,7 +515,7 @@ async fn unsupported_system_bwrap_falls_back_to_bundled_bwrap() {
     let original_executable =
         cargo_bin("codex-linux-sandbox").expect("sandbox helper should exist");
     if std::fs::hard_link(&original_executable, &sandbox_executable).is_err() {
-        codex_utils_cargo_bin::copy_executable(&original_executable, &sandbox_executable)
+        omc_utils_cargo_bin::copy_executable(&original_executable, &sandbox_executable)
             .expect("copy sandbox executable");
     }
 
@@ -527,7 +527,7 @@ async fn unsupported_system_bwrap_falls_back_to_bundled_bwrap() {
     let system_dir = tempdir.path().join("system");
     std::fs::create_dir(&system_dir).expect("create fake system binary directory");
     let unsupported_bwrap = system_dir.join("bwrap");
-    codex_utils_cargo_bin::write_executable(
+    omc_utils_cargo_bin::write_executable(
         &unsupported_bwrap,
         "#!/bin/sh\nif [ \"$1\" = \"--help\" ]; then printf '%s\\n' '--perms'; exit 0; fi\nexit 91\n",
     )

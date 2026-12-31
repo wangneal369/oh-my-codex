@@ -4,14 +4,14 @@ use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::ensure;
 use clap::Parser;
-use codex_network_proxy::ConfigReloader;
-use codex_network_proxy::ConfigReloaderFuture;
-use codex_network_proxy::ConfigState;
-use codex_network_proxy::NetworkMitmCaConfig;
-use codex_network_proxy::NetworkProxy;
-use codex_network_proxy::NetworkProxyState;
-use codex_network_proxy::Platform;
-use codex_network_proxy::StaticNetworkProxyConfig;
+use omc_network_proxy::ConfigReloader;
+use omc_network_proxy::ConfigReloaderFuture;
+use omc_network_proxy::ConfigState;
+use omc_network_proxy::NetworkMitmCaConfig;
+use omc_network_proxy::NetworkProxy;
+use omc_network_proxy::NetworkProxyState;
+use omc_network_proxy::Platform;
+use omc_network_proxy::StaticNetworkProxyConfig;
 use std::io::Read;
 use std::io::Write;
 use std::net::SocketAddr;
@@ -190,11 +190,11 @@ struct SocketPolicy {
 }
 
 #[cfg(unix)]
-impl codex_network_proxy::NetworkPolicyDecider for SocketPolicy {
+impl omc_network_proxy::NetworkPolicyDecider for SocketPolicy {
     fn decide(
         &self,
-        request: codex_network_proxy::NetworkPolicyRequest,
-    ) -> codex_network_proxy::NetworkPolicyDeciderFuture<'_> {
+        request: omc_network_proxy::NetworkPolicyRequest,
+    ) -> omc_network_proxy::NetworkPolicyDeciderFuture<'_> {
         self.ask(request, /*transaction*/ None)
     }
 
@@ -204,9 +204,9 @@ impl codex_network_proxy::NetworkPolicyDecider for SocketPolicy {
 
     fn decide_transaction(
         &self,
-        request: codex_network_proxy::NetworkPolicyRequest,
-        transaction: codex_network_proxy::HttpTransaction,
-    ) -> codex_network_proxy::NetworkPolicyDeciderFuture<'_> {
+        request: omc_network_proxy::NetworkPolicyRequest,
+        transaction: omc_network_proxy::HttpTransaction,
+    ) -> omc_network_proxy::NetworkPolicyDeciderFuture<'_> {
         self.ask(request, Some(transaction))
     }
 }
@@ -215,10 +215,10 @@ impl codex_network_proxy::NetworkPolicyDecider for SocketPolicy {
 impl SocketPolicy {
     fn ask(
         &self,
-        request: codex_network_proxy::NetworkPolicyRequest,
-        transaction: Option<codex_network_proxy::HttpTransaction>,
-    ) -> codex_network_proxy::NetworkPolicyDeciderFuture<'_> {
-        use codex_network_proxy::NetworkDecision;
+        request: omc_network_proxy::NetworkPolicyRequest,
+        transaction: Option<omc_network_proxy::HttpTransaction>,
+    ) -> omc_network_proxy::NetworkPolicyDeciderFuture<'_> {
+        use omc_network_proxy::NetworkDecision;
         use tokio::io::AsyncReadExt as _;
         use tokio::io::AsyncWriteExt as _;
 
@@ -227,14 +227,14 @@ impl SocketPolicy {
             host: String,
             port: u16,
             #[serde(skip_serializing_if = "Option::is_none")]
-            protocol: Option<codex_network_proxy::NetworkProtocol>,
+            protocol: Option<omc_network_proxy::NetworkProtocol>,
             #[serde(skip_serializing_if = "Option::is_none")]
-            transaction: Option<codex_network_proxy::HttpTransaction>,
+            transaction: Option<omc_network_proxy::HttpTransaction>,
         }
 
         Box::pin(async move {
             // Neither protocol permits UDP escalation.
-            if request.protocol == codex_network_proxy::NetworkProtocol::Socks5Udp
+            if request.protocol == omc_network_proxy::NetworkProtocol::Socks5Udp
                 || self.review_requests != transaction.is_some()
             {
                 return NetworkDecision::deny("not_allowed");

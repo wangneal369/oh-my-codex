@@ -15,23 +15,23 @@ use std::process::Command;
 use std::time::Duration;
 
 use anyhow::Result;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_exec_server::GetMetadataOptions;
-use codex_exec_server::ReadFileOptions;
-use codex_exec_server::RemoveOptions;
-use codex_exec_server::WindowsSandboxSelection;
-use codex_exec_server::WriteFileOptions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_sandboxing::SandboxType;
-use codex_utils_path_uri::PathUri;
-use codex_windows_sandbox_test_support::WindowsSandboxAccountTestGuard;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_exec_server::GetMetadataOptions;
+use omc_exec_server::ReadFileOptions;
+use omc_exec_server::RemoveOptions;
+use omc_exec_server::WindowsSandboxSelection;
+use omc_exec_server::WriteFileOptions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_sandboxing::SandboxType;
+use omc_utils_path_uri::PathUri;
+use omc_windows_sandbox_test_support::WindowsSandboxAccountTestGuard;
 use futures::TryStreamExt;
 use pretty_assertions::assert_eq;
 use test_case::test_case;
@@ -102,7 +102,7 @@ async fn file_system_operations_can_reject_junctions_in_any_path_component(
     let directory_junction = tmp.path().join("directory-junction");
     create_directory_junction(&real, &directory_junction)?;
     assert!(
-        codex_exec_server::BoundOutput::open(&directory_junction.join("existing.txt")).is_err()
+        omc_exec_server::BoundOutput::open(&directory_junction.join("existing.txt")).is_err()
     );
 
     let no_follow_read = ReadFileOptions {
@@ -405,7 +405,7 @@ async fn file_system_remote_fs_helper_respects_windows_sandbox_write_policy(
     assert_eq!(read_result?, b"readable");
 
     let blocked_file = readonly_dir.join("blocked.txt");
-    if sandbox_type == SandboxType::WindowsMxc && !codex_sandboxing::windows_mxc_available() {
+    if sandbox_type == SandboxType::WindowsMxc && !omc_sandboxing::windows_mxc_available() {
         let error = file_system
             .write_file(
                 &PathUri::from_host_native_path(&blocked_file)?,
@@ -466,7 +466,7 @@ async fn file_system_remote_fs_helper_respects_windows_sandbox_write_policy(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn local_mxc_metadata_batch_preserves_junction_denials() -> Result<()> {
-    if !codex_sandboxing::windows_mxc_available() {
+    if !omc_sandboxing::windows_mxc_available() {
         eprintln!("skipping junction test because MXC is unavailable");
         return Ok(());
     }
@@ -524,8 +524,8 @@ fn file_system_elevated_relative_read_denial_uses_policy_cwd(
     let account_guard = WindowsSandboxAccountTestGuard::acquire()?;
     account_guard.stage_helpers(
         &std::env::current_exe()?.with_file_name("codex-resources"),
-        &codex_utils_cargo_bin::cargo_bin("codex-windows-sandbox-setup")?,
-        &codex_utils_cargo_bin::cargo_bin("codex-command-runner")?,
+        &omc_utils_cargo_bin::cargo_bin("codex-windows-sandbox-setup")?,
+        &omc_utils_cargo_bin::cargo_bin("codex-command-runner")?,
     )?;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)

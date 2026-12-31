@@ -1,14 +1,14 @@
 use anyhow::Context;
 use anyhow::Result;
-use codex_app_server::in_process::EmbeddedNetworkPolicy;
-use codex_config::CloudConfigBundleLoader;
-use codex_core::config::Config;
-use codex_core::config::ConfigBuilder;
-use codex_core::config::ConfigOverrides;
-use codex_core::config::LoaderOverrides;
-use codex_core::config::find_codex_home;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_cli::CliConfigOverrides;
+use omc_app_server::in_process::EmbeddedNetworkPolicy;
+use omc_config::CloudConfigBundleLoader;
+use omc_core::config::Config;
+use omc_core::config::ConfigBuilder;
+use omc_core::config::ConfigOverrides;
+use omc_core::config::LoaderOverrides;
+use omc_core::config::find_codex_home;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_cli::CliConfigOverrides;
 
 pub async fn load_config(
     config_overrides: &CliConfigOverrides,
@@ -20,7 +20,7 @@ pub async fn load_config(
 pub(crate) async fn load_config_with_resolution(
     config_overrides: &CliConfigOverrides,
     loader_overrides: LoaderOverrides,
-    resolution: Option<&codex_config::ConfigServerResolution>,
+    resolution: Option<&omc_config::ConfigServerResolution>,
 ) -> Result<Config> {
     let mut config = config_builder(
         config_overrides,
@@ -40,7 +40,7 @@ pub async fn config_builder(
     config_overrides: &CliConfigOverrides,
     loader_overrides: LoaderOverrides,
     harness_overrides: ConfigOverrides,
-    _resolution: Option<&codex_config::ConfigServerResolution>,
+    _resolution: Option<&omc_config::ConfigServerResolution>,
 ) -> Result<ConfigBuilder> {
     let cli_overrides = config_overrides
         .parse_overrides()

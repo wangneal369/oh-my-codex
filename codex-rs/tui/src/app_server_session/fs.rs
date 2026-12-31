@@ -4,28 +4,28 @@ use super::AppServerSession;
 use crate::sidebar_file::LocalFile;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use codex_app_server_client::AppServerPath;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::FsCreateDirectoryParams;
-use codex_app_server_protocol::FsCreateDirectoryResponse;
+use omc_app_server_client::AppServerPath;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::FsCreateDirectoryParams;
+use omc_app_server_protocol::FsCreateDirectoryResponse;
 #[cfg(test)]
-use codex_app_server_protocol::FsGetMetadataParams;
+use omc_app_server_protocol::FsGetMetadataParams;
 #[cfg(test)]
-use codex_app_server_protocol::FsGetMetadataResponse;
-use codex_app_server_protocol::FsReadFileParams;
-use codex_app_server_protocol::FsReadFileResponse;
-use codex_app_server_protocol::FsRemoveParams;
-use codex_app_server_protocol::FsRemoveResponse;
-use codex_app_server_protocol::FsWriteFileParams;
-use codex_app_server_protocol::FsWriteFileResponse;
-use codex_app_server_protocol::RequestId;
-use codex_protocol::ThreadId;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_app_server_protocol::FsGetMetadataResponse;
+use omc_app_server_protocol::FsReadFileParams;
+use omc_app_server_protocol::FsReadFileResponse;
+use omc_app_server_protocol::FsRemoveParams;
+use omc_app_server_protocol::FsRemoveResponse;
+use omc_app_server_protocol::FsWriteFileParams;
+use omc_app_server_protocol::FsWriteFileResponse;
+use omc_app_server_protocol::RequestId;
+use omc_protocol::ThreadId;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 use color_eyre::eyre::Result;
 use color_eyre::eyre::WrapErr;
 use serde::de::DeserializeOwned;
@@ -95,7 +95,7 @@ impl AppServerFileSystem {
         // to a different operating system from the TUI.
         #[derive(serde::Deserialize)]
         struct Workspace {
-            environments: Option<Vec<codex_app_server_protocol::ThreadEnvironment>>,
+            environments: Option<Vec<omc_app_server_protocol::ThreadEnvironment>>,
         }
         #[derive(serde::Deserialize)]
         struct Response {
@@ -106,7 +106,7 @@ impl AppServerFileSystem {
             .request_handle
             .request_typed(ClientRequest::ThreadRead {
                 request_id,
-                params: codex_app_server_protocol::ThreadReadParams {
+                params: omc_app_server_protocol::ThreadReadParams {
                     thread_id: source.to_string(),
                     include_turns: false,
                 },
@@ -442,11 +442,11 @@ impl AppServerFileSystem {
         // fs/changed notifications use client-native absolute paths. If we can't represent
         // this directory, don't register a watch whose notifications we can't decode.
         let path = AbsolutePathBuf::from_absolute_path_checked(path.as_str())?;
-        let _: codex_app_server_protocol::FsWatchResponse = self
+        let _: omc_app_server_protocol::FsWatchResponse = self
             .request_handle
             .request_typed(ClientRequest::FsWatch {
                 request_id: RequestId::String(format!("tui-fs-{}", Uuid::new_v4())),
-                params: codex_app_server_protocol::FsWatchParams {
+                params: omc_app_server_protocol::FsWatchParams {
                     watch_id: id.to_string(),
                     path,
                 },
@@ -456,11 +456,11 @@ impl AppServerFileSystem {
     }
 
     pub(crate) async fn unwatch_document(&self, id: Uuid) {
-        let _: Result<codex_app_server_protocol::FsUnwatchResponse, _> = self
+        let _: Result<omc_app_server_protocol::FsUnwatchResponse, _> = self
             .request_handle
             .request_typed(ClientRequest::FsUnwatch {
                 request_id: RequestId::String(format!("tui-fs-{}", Uuid::new_v4())),
-                params: codex_app_server_protocol::FsUnwatchParams {
+                params: omc_app_server_protocol::FsUnwatchParams {
                     watch_id: id.to_string(),
                 },
             })

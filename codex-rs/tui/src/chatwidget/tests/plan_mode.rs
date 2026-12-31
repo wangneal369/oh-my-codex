@@ -1,5 +1,5 @@
 use super::*;
-use codex_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItem;
 use pretty_assertions::assert_eq;
 
 fn paste_hidden_plan_shell_payload(chat: &mut ChatWidget) -> String {
@@ -567,8 +567,8 @@ async fn request_user_input_notification_overrides_pending_agent_turn_complete_n
         response: "done".to_string(),
     });
     chat.handle_request_user_input_now(crate::bottom_pane::UserInputRequest {
-        request_id: codex_app_server_protocol::RequestId::String("call-1".to_string()),
-        thread_id: codex_protocol::ThreadId::new(),
+        request_id: omc_app_server_protocol::RequestId::String("call-1".to_string()),
+        thread_id: omc_protocol::ThreadId::new(),
         questions: vec![ToolRequestUserInputQuestion {
             id: "reasoning_scope".to_string(),
             header: "Reasoning scope".to_string(),
@@ -598,8 +598,8 @@ async fn delayed_user_input_notifies_and_is_discarded_on_disconnect() {
     chat.handle_paste("draft".to_string());
     chat.open_terminal_title_setup();
     chat.handle_request_user_input_now(crate::bottom_pane::UserInputRequest {
-        request_id: codex_app_server_protocol::RequestId::String("call-1".to_string()),
-        thread_id: codex_protocol::ThreadId::new(),
+        request_id: omc_app_server_protocol::RequestId::String("call-1".to_string()),
+        thread_id: omc_protocol::ThreadId::new(),
         questions: vec![ToolRequestUserInputQuestion {
             id: "reasoning_scope".to_string(),
             header: "Reasoning scope".to_string(),
@@ -812,7 +812,7 @@ async fn plan_implementation_popup_skips_replayed_turn_complete() {
             id: "turn-1".to_string(),
             client_turn_id: None,
             root_turn_id: None,
-            items_view: codex_app_server_protocol::TurnItemsView::Full,
+            items_view: omc_app_server_protocol::TurnItemsView::Full,
             items: vec![ThreadItem::untimed(
                 AppServerThreadItemPayload::AgentMessage {
                     file_environment: None,
@@ -859,7 +859,7 @@ async fn plan_implementation_popup_shows_once_when_replay_precedes_live_turn_com
             id: "turn-1".to_string(),
             client_turn_id: None,
             root_turn_id: None,
-            items_view: codex_app_server_protocol::TurnItemsView::Full,
+            items_view: omc_app_server_protocol::TurnItemsView::Full,
             items: vec![ThreadItem::untimed(
                 AppServerThreadItemPayload::AgentMessage {
                     file_environment: None,
@@ -1175,7 +1175,7 @@ async fn submit_user_message_queues_while_compaction_turn_is_running() {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: Vec::new(),
                 status: AppServerTurnStatus::InProgress,
                 error: None,
@@ -1222,7 +1222,7 @@ async fn submit_user_message_queues_while_compaction_turn_is_running() {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: Vec::new(),
                 status: AppServerTurnStatus::Completed,
                 error: None,
@@ -1249,7 +1249,7 @@ async fn submit_user_message_queues_while_compaction_turn_is_running() {
 fn install_plugin(chat: &mut ChatWidget, id: &str) {
     chat.set_feature_enabled(Feature::Plugins, /*enabled*/ true);
     chat.bottom_pane
-        .set_plugin_mentions(Some(vec![codex_plugin::PluginCapabilitySummary {
+        .set_plugin_mentions(Some(vec![omc_plugin::PluginCapabilitySummary {
             config_name: id.to_string(),
             display_name: "Sample Plugin".to_string(),
             plugin_namespace: None,
@@ -1314,7 +1314,7 @@ async fn oversized_plugin_link_preserves_draft_and_pauses_follow_ups() {
             path: "plugin://sample@test".to_string(),
         }],
     };
-    let limit = codex_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS;
+    let limit = omc_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS;
     for prefix in ["! ", " /new ", " /xyz ", "/plan ! ", "/plan /new "] {
         let (mut chat, _events, mut ops) = make_chatwidget_manual(/*model_override*/ None).await;
         chat.thread_id = Some(ThreadId::new());

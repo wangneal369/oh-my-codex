@@ -1,40 +1,40 @@
 use anyhow::Result;
-use codex_config::types::McpServerConfig;
-use codex_config::types::McpServerTransportConfig;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_core::config::Config;
-use codex_environment_id::EnvironmentIdPair;
-use codex_environment_id::RegisteredEnvironmentId;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_features::Feature;
-use codex_history::InitialHistory;
-use codex_history::RolloutItem;
-use codex_history::RolloutLine;
-use codex_login::CodexAuth;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::config_types::WebSearchMode;
-use codex_protocol::dynamic_tools::DynamicToolFunctionSpec;
-use codex_protocol::dynamic_tools::DynamicToolNamespaceSpec;
-use codex_protocol::dynamic_tools::DynamicToolNamespaceTool;
-use codex_protocol::dynamic_tools::DynamicToolSpec;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::SessionMetaLine;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::UserMessageEvent;
-use codex_protocol::protocol::WorldStateItem;
-use codex_protocol::user_input::UserInput;
-use codex_state::SessionModelIdMapping;
-use codex_thread_store::ThreadMetadataPatch;
-use codex_web_search_extension::install as install_web_search_extension;
+use omc_config::types::McpServerConfig;
+use omc_config::types::McpServerTransportConfig;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_core::config::Config;
+use omc_environment_id::EnvironmentIdPair;
+use omc_environment_id::RegisteredEnvironmentId;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_features::Feature;
+use omc_history::InitialHistory;
+use omc_history::RolloutItem;
+use omc_history::RolloutLine;
+use omc_login::CodexAuth;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::config_types::WebSearchMode;
+use omc_protocol::dynamic_tools::DynamicToolFunctionSpec;
+use omc_protocol::dynamic_tools::DynamicToolNamespaceSpec;
+use omc_protocol::dynamic_tools::DynamicToolNamespaceTool;
+use omc_protocol::dynamic_tools::DynamicToolSpec;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::SessionMetaLine;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::UserMessageEvent;
+use omc_protocol::protocol::WorldStateItem;
+use omc_protocol::user_input::UserInput;
+use omc_state::SessionModelIdMapping;
+use omc_thread_store::ThreadMetadataPatch;
+use omc_web_search_extension::install as install_web_search_extension;
 use core_test_support::responses;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_function_call;
@@ -106,7 +106,7 @@ async fn thread_creator_survives_resume_and_forks_use_current_auth() -> Result<(
         let thread_id = test.session_configured.thread_id;
         let rollout_path = test.codex.rollout_path().expect("rollout path");
         test.codex.shutdown_and_wait().await?;
-        let meta = codex_rollout::read_session_meta_line(&rollout_path)
+        let meta = omc_rollout::read_session_meta_line(&rollout_path)
             .await?
             .meta;
         let stored = test
@@ -138,7 +138,7 @@ async fn thread_creator_survives_resume_and_forks_use_current_auth() -> Result<(
             .await?;
         resumed.submit_turn("resume under another account").await?;
         resumed.codex.shutdown_and_wait().await?;
-        let meta = codex_rollout::read_session_meta_line(&rollout_path)
+        let meta = omc_rollout::read_session_meta_line(&rollout_path)
             .await?
             .meta;
         let stored = resumed
@@ -160,7 +160,7 @@ async fn thread_creator_survives_resume_and_forks_use_current_auth() -> Result<(
         let fork = resumed
             .thread_manager
             .fork_legacy_thread(
-                codex_core::ForkSnapshot::Interrupted,
+                omc_core::ForkSnapshot::Interrupted,
                 StartThreadOptions::new(resumed.config.clone()),
                 rollout_path,
             )
@@ -177,7 +177,7 @@ async fn thread_creator_survives_resume_and_forks_use_current_auth() -> Result<(
         .await;
         let fork_path = fork.thread.rollout_path().expect("fork rollout");
         fork.thread.shutdown_and_wait().await?;
-        let meta = codex_rollout::read_session_meta_line(&fork_path)
+        let meta = omc_rollout::read_session_meta_line(&fork_path)
             .await?
             .meta;
         let stored = fork
@@ -246,7 +246,7 @@ async fn fork_preserves_short_environment_ids_and_records_the_step_names() -> Re
     let path = test.codex.rollout_path().expect("fork rollout");
     test.codex.shutdown_and_wait().await?;
 
-    let (mut items, _, _) = codex_rollout::RolloutRecorder::load_rollout_items(&path).await?;
+    let (mut items, _, _) = omc_rollout::RolloutRecorder::load_rollout_items(&path).await?;
     assert!(
         matches!(items.first(), Some(RolloutItem::SessionMeta(line)) if line.meta.short_environment_ids)
     );
@@ -449,7 +449,7 @@ async fn resume_restores_dynamic_tools_from_rollout_with_sqlite_enabled() -> Res
         .thread_manager
         .start_thread(StartThreadOptions {
             dynamic_tools: vec![dynamic_tool],
-            history_mode: Some(codex_protocol::protocol::ThreadHistoryMode::Legacy),
+            history_mode: Some(omc_protocol::protocol::ThreadHistoryMode::Legacy),
             ..StartThreadOptions::new(base_test.config.clone())
         })
         .await?;
@@ -544,7 +544,7 @@ async fn resume_restores_legacy_dynamic_tools_from_rollout_with_sqlite_enabled()
     let started = base_test
         .thread_manager
         .start_thread(StartThreadOptions {
-            history_mode: Some(codex_protocol::protocol::ThreadHistoryMode::Legacy),
+            history_mode: Some(omc_protocol::protocol::ThreadHistoryMode::Legacy),
             ..StartThreadOptions::new(base_test.config.clone())
         })
         .await?;
@@ -879,7 +879,7 @@ async fn standalone_web_search_marks_thread_memory_mode_polluted_when_configured
     .await;
 
     let auth = CodexAuth::from_api_key("dummy");
-    let auth_manager = codex_core::test_support::auth_manager_from_auth(auth.clone());
+    let auth_manager = omc_core::test_support::auth_manager_from_auth(auth.clone());
     let mut extension_builder = ExtensionRegistryBuilder::<Config>::new();
     install_web_search_extension(&mut extension_builder, auth_manager);
     let mut builder = test_codex()
@@ -1089,7 +1089,7 @@ async fn tool_call_logs_include_thread_id() -> Result<()> {
     test.submit_turn("run a shell command").await?;
 
     let log_db_layer =
-        codex_state::log_db::start(db.clone(), Arc::new(codex_feedback::CodexFeedback::new()));
+        omc_state::log_db::start(db.clone(), Arc::new(codex_feedback::CodexFeedback::new()));
     let subscriber = tracing_subscriber::registry().with(log_db_layer.clone());
     let dispatch = tracing::Dispatch::new(subscriber);
     tracing::dispatcher::with_default(&dispatch, || {
@@ -1105,7 +1105,7 @@ async fn tool_call_logs_include_thread_id() -> Result<()> {
 
     let mut found = None;
     for _ in 0..80 {
-        let query = codex_state::LogQuery {
+        let query = omc_state::LogQuery {
             descending: true,
             limit: Some(20),
             ..Default::default()

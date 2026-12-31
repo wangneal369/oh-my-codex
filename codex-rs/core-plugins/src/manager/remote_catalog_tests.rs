@@ -6,8 +6,8 @@ use super::*;
 use crate::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_MARKETPLACE_NAME;
 use crate::test_support::set_test_auth_mode;
 use crate::test_support::test_plugins_manager;
-use codex_model_provider::AMAZON_BEDROCK_PROVIDER_ID;
-use codex_plugin::PluginId;
+use omc_model_provider::AMAZON_BEDROCK_PROVIDER_ID;
+use omc_plugin::PluginId;
 use pretty_assertions::assert_eq;
 
 #[test]
@@ -238,9 +238,9 @@ async fn build_remote_installed_plugin_marketplaces_from_cache_uses_remote_metad
     let codex_home = TempDir::new().unwrap();
     let manager = test_plugins_manager(codex_home.path().to_path_buf());
     let mut plugin = remote_installed_linear_plugin();
-    plugin.install_policy = codex_app_server_protocol::PluginInstallPolicy::InstalledByDefault;
-    plugin.auth_policy = codex_app_server_protocol::PluginAuthPolicy::OnInstall;
-    plugin.interface = Some(codex_app_server_protocol::PluginInterface {
+    plugin.install_policy = omc_app_server_protocol::PluginInstallPolicy::InstalledByDefault;
+    plugin.auth_policy = omc_app_server_protocol::PluginAuthPolicy::OnInstall;
+    plugin.interface = Some(omc_app_server_protocol::PluginInterface {
         display_name: Some("Linear".to_string()),
         short_description: Some("Track remote work".to_string()),
         long_description: None,
@@ -279,11 +279,11 @@ async fn build_remote_installed_plugin_marketplaces_from_cache_uses_remote_metad
     assert_eq!(plugin.enabled, true);
     assert_eq!(
         plugin.install_policy,
-        codex_app_server_protocol::PluginInstallPolicy::InstalledByDefault
+        omc_app_server_protocol::PluginInstallPolicy::InstalledByDefault
     );
     assert_eq!(
         plugin.auth_policy,
-        codex_app_server_protocol::PluginAuthPolicy::OnInstall
+        omc_app_server_protocol::PluginAuthPolicy::OnInstall
     );
     assert_eq!(plugin.keywords, vec!["issues".to_string()]);
     assert_eq!(

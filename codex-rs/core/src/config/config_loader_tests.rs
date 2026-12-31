@@ -7,24 +7,24 @@ use crate::config::config_fixture::load_base_config_in_cwd;
 use crate::config::deserialize_config_toml_with_base;
 use crate::config::resolve_profile_v2_config_path;
 use crate::config::set_project_trust_level;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::ConfigError;
-use codex_config::ConfigLoadError;
-use codex_config::LoaderOverrides;
-use codex_config::ProfileV2Name;
-use codex_config::config_error_from_ignored_toml_fields;
-use codex_config::config_error_from_typed_toml;
-use codex_config::config_toml::ConfigToml;
-use codex_config::config_toml::ProjectConfig;
-use codex_config::loader::load_config_layers_state;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::ConfigError;
+use omc_config::ConfigLoadError;
+use omc_config::LoaderOverrides;
+use omc_config::ProfileV2Name;
+use omc_config::config_error_from_ignored_toml_fields;
+use omc_config::config_error_from_typed_toml;
+use omc_config::config_toml::ConfigToml;
+use omc_config::config_toml::ProjectConfig;
+use omc_config::loader::load_config_layers_state;
 #[cfg(target_os = "macos")]
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_exec_server::LOCAL_FS;
-use codex_features::Feature;
-use codex_protocol::config_types::EnvironmentVariablePattern;
-use codex_protocol::config_types::TrustLevel;
-use codex_protocol::protocol::AskForApproval;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_exec_server::LOCAL_FS;
+use omc_features::Feature;
+use omc_protocol::config_types::EnvironmentVariablePattern;
+use omc_protocol::config_types::TrustLevel;
+use omc_protocol::protocol::AskForApproval;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use core_test_support::PathBufExt;
 use core_test_support::PathExt;
 use core_test_support::TempDirExt;
@@ -80,9 +80,9 @@ async fn returns_config_error_for_schema_error_in_user_config() {
         .expect_err("expected error");
 
     let config_error = config_error_from_io(&err);
-    let _guard = codex_utils_absolute_path::AbsolutePathBufGuard::new(tmp.path());
+    let _guard = omc_utils_absolute_path::AbsolutePathBufGuard::new(tmp.path());
     let expected_config_error =
-        codex_config::config_error_from_typed_toml(&config_path, contents).expect("schema error");
+        omc_config::config_error_from_typed_toml(&config_path, contents).expect("schema error");
     assert_eq!(config_error, &expected_config_error);
 }
 
@@ -513,9 +513,9 @@ writable_roots = ["~/code"]
     let expected_root = AbsolutePathBuf::from_absolute_path(home.join("code"))?;
     assert_eq!(
         config.permissions.permission_profile(),
-        &codex_protocol::models::PermissionProfile::workspace_write_with(
+        &omc_protocol::models::PermissionProfile::workspace_write_with(
             &[expected_root],
-            codex_protocol::permissions::NetworkSandboxPolicy::Enabled,
+            omc_protocol::permissions::NetworkSandboxPolicy::Enabled,
             /*exclude_tmpdir_env_var*/ true,
             /*exclude_slash_tmp*/ false,
         )
@@ -715,7 +715,7 @@ async fn managed_config_wins_over_cli_overrides() -> anyhow::Result<()> {
         Some(cwd),
         &[("model".to_string(), TomlValue::String("cli".to_string()))],
         overrides,
-        &codex_config::NoopThreadConfigLoader,
+        &omc_config::NoopThreadConfigLoader,
     )
     .await?;
 

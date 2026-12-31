@@ -5,14 +5,14 @@ use super::create_env_from_core_vars;
 use super::run_cmd_result_with_cwd_and_writable_roots;
 use super::run_cmd_result_with_permission_profile_for_cwd;
 use super::should_skip_bwrap_tests;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 
 enum RootLayout {

@@ -1,9 +1,9 @@
-use codex_extension_api::JsonToolOutput;
-use codex_extension_api::ToolCall;
-use codex_extension_api::ToolExecutor;
-use codex_extension_api::ToolName;
-use codex_extension_api::ToolSpec;
-use codex_otel::MetricsClient;
+use omc_extension_api::JsonToolOutput;
+use omc_extension_api::ToolCall;
+use omc_extension_api::ToolExecutor;
+use omc_extension_api::ToolName;
+use omc_extension_api::ToolSpec;
+use omc_otel::MetricsClient;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::json;
@@ -56,7 +56,7 @@ where
         )
     }
 
-    fn handle<'a>(&'a self, call: ToolCall<'a>) -> codex_extension_api::ToolExecutorFuture<'a> {
+    fn handle<'a>(&'a self, call: ToolCall<'a>) -> omc_extension_api::ToolExecutorFuture<'a> {
         Box::pin(self.handle_call(call))
     }
 }
@@ -68,7 +68,7 @@ where
     async fn handle_call(
         &self,
         call: ToolCall<'_>,
-    ) -> Result<Box<dyn codex_extension_api::ToolOutput>, codex_extension_api::FunctionCallError>
+    ) -> Result<Box<dyn omc_extension_api::ToolOutput>, omc_extension_api::FunctionCallError>
     {
         let backend = self.backend.clone();
         let args: AddAdHocNoteArgs = parse_args(&call)?;

@@ -20,11 +20,11 @@ use crate::state::ConfigLayerEntry;
 use crate::state::ConfigLayerStack;
 use crate::state::ConfigLoadOptions;
 use crate::state::LoaderOverrides;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::SandboxMode;
-use codex_protocol::config_types::WebSearchMode;
-use codex_protocol::protocol::AskForApproval;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::SandboxMode;
+use omc_protocol::config_types::WebSearchMode;
+use omc_protocol::protocol::AskForApproval;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeMap;
 use std::io;
@@ -374,7 +374,7 @@ async fn guardian_refresh_validates_fallback_after_merging_retained_layers() {
         stack
             .requirements()
             .approvals_reviewer
-            .can_set(&codex_protocol::config_types::ApprovalsReviewer::User)
+            .can_set(&omc_protocol::config_types::ApprovalsReviewer::User)
             .is_err()
     );
     assert_eq!(stack.effective_config(), before);

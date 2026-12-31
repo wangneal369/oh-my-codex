@@ -1,7 +1,7 @@
-use codex_code_mode_protocol::CellId;
-use codex_code_mode_protocol::NoopCodeModeSessionDelegate;
-use codex_code_mode_protocol::grpc;
-use codex_code_mode_protocol::host::MAX_PENDING_DELEGATE_CALLS;
+use omc_code_mode_protocol::CellId;
+use omc_code_mode_protocol::NoopCodeModeSessionDelegate;
+use omc_code_mode_protocol::grpc;
+use omc_code_mode_protocol::host::MAX_PENDING_DELEGATE_CALLS;
 use pretty_assertions::assert_eq;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -68,7 +68,7 @@ fn notification(execution_id: &str, notification_id: u128) -> grpc::Notification
 #[test]
 fn callbacks_use_their_execution_delegate_before_cell_admission() {
     let mut state = SessionState::default();
-    let delegates: Vec<Arc<dyn codex_code_mode_protocol::CodeModeSessionDelegate>> = vec![
+    let delegates: Vec<Arc<dyn omc_code_mode_protocol::CodeModeSessionDelegate>> = vec![
         Arc::new(NoopCodeModeSessionDelegate),
         Arc::new(NoopCodeModeSessionDelegate),
     ];

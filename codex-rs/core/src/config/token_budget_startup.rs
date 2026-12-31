@@ -7,7 +7,7 @@ use super::ConstraintResult;
 use super::NotesToolConfig;
 use super::RecentNotes;
 use super::TokenBudgetConfig;
-use codex_features::Feature;
+use omc_features::Feature;
 
 /// Token-budget preferences before a session applies experimental or model-owned activation.
 #[derive(Debug, Clone, PartialEq)]

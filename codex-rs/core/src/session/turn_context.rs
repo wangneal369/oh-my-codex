@@ -23,41 +23,41 @@ use crate::tools::sandboxing::configured_windows_sandbox_selection;
 use crate::tools::sandboxing::executor_windows_sandbox_selection;
 use crate::turn_metadata::TurnGitEnrichment;
 use arc_swap::ArcSwap;
-use codex_core_plugins::PluginCommandAttribution;
-use codex_core_plugins::ResolvedPluginMetricsOperation;
-use codex_core_plugins::TrustedPluginRoots;
-use codex_exec_server::Environment;
-use codex_exec_server::ExecutorFileSystem;
-use codex_extension_api::SelectedPluginSnapshot;
-use codex_extension_api::SessionIsolation;
-use codex_file_system::EnvironmentAccess;
-use codex_file_system::FileSystemEnvironmentAccessor;
-use codex_file_system::FileSystemSandboxContext;
-use codex_model_provider::SharedModelProvider;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::ShellEnvironmentPolicy;
-use codex_protocol::models::AdditionalPermissionProfile;
-use codex_protocol::openai_models::CatalogModel;
-use codex_protocol::openai_models::MODEL_SPECIALTY_CYBER;
-use codex_protocol::openai_models::ModelOrigin;
-use codex_protocol::protocol::EnvironmentConfig;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::ErrorEvent;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_protocol::sandbox::SandboxOverride;
-use codex_protocol::turn_input::CyberAccessProgram;
-use codex_sandboxing::policy_transforms::effective_permission_profile;
-use codex_sandboxing::policy_transforms::merge_permission_profiles;
-use codex_skills_extension::HostSkillsSnapshot;
-use codex_skills_extension::SkillLoadOutcome;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
-use codex_utils_path_uri::Platform;
-use codex_utils_plugins::PluginIdentity;
+use omc_core_plugins::PluginCommandAttribution;
+use omc_core_plugins::ResolvedPluginMetricsOperation;
+use omc_core_plugins::TrustedPluginRoots;
+use omc_exec_server::Environment;
+use omc_exec_server::ExecutorFileSystem;
+use omc_extension_api::SelectedPluginSnapshot;
+use omc_extension_api::SessionIsolation;
+use omc_file_system::EnvironmentAccess;
+use omc_file_system::FileSystemEnvironmentAccessor;
+use omc_file_system::FileSystemSandboxContext;
+use omc_model_provider::SharedModelProvider;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::ShellEnvironmentPolicy;
+use omc_protocol::models::AdditionalPermissionProfile;
+use omc_protocol::openai_models::CatalogModel;
+use omc_protocol::openai_models::MODEL_SPECIALTY_CYBER;
+use omc_protocol::openai_models::ModelOrigin;
+use omc_protocol::protocol::EnvironmentConfig;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::ErrorEvent;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::sandbox::SandboxOverride;
+use omc_protocol::turn_input::CyberAccessProgram;
+use omc_sandboxing::policy_transforms::effective_permission_profile;
+use omc_sandboxing::policy_transforms::merge_permission_profiles;
+use omc_skills_extension::HostSkillsSnapshot;
+use omc_skills_extension::SkillLoadOutcome;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
+use omc_utils_path_uri::Platform;
+use omc_utils_plugins::PluginIdentity;
 use futures::FutureExt;
 use futures::future::BoxFuture;
 use futures::future::Shared;
@@ -314,7 +314,7 @@ impl TurnEnvironment {
 
     pub(crate) fn windows_sandbox_selection_for_turn_metadata(
         &self,
-    ) -> codex_file_system::WindowsSandboxSelection {
+    ) -> omc_file_system::WindowsSandboxSelection {
         let config = self.config();
         if self.environment().is_remote() {
             executor_windows_sandbox_selection(
@@ -440,7 +440,7 @@ pub struct TurnContext {
     pub(crate) final_output_json_schema: Option<Value>,
     pub(crate) prompt_cache_ttl: Option<crate::PromptCacheTtl>,
     pub(crate) turn_metadata_state: Arc<TurnMetadataState>,
-    pub(crate) extension_data: Arc<codex_extension_api::ExtensionData>,
+    pub(crate) extension_data: Arc<omc_extension_api::ExtensionData>,
     pub(crate) turn_timing_state: Arc<TurnTimingState>,
     pub(crate) terminal_error: Arc<Mutex<Option<ErrorEvent>>>,
     pub(super) retained_prompts: Arc<std::sync::OnceLock<crate::elicitation::Pause>>,
@@ -516,7 +516,7 @@ impl TurnContext {
         turn_metadata_state: Arc<TurnMetadataState>,
     ) -> Self {
         let session_telemetry = step_settings.telemetry(&self.session_telemetry);
-        let extension_data = Arc::new(codex_extension_api::ExtensionData::new(sub_id.clone()));
+        let extension_data = Arc::new(omc_extension_api::ExtensionData::new(sub_id.clone()));
         extension_data.insert_arc(self.skills_snapshot());
         if let Some(discovery) = self.extension_data.get::<HostSkillDiscovery>() {
             extension_data.insert_arc(discovery);
@@ -604,7 +604,7 @@ impl TurnContext {
     pub(crate) fn turn_skill_filesystem_grants(
         &self,
         environments: &TurnEnvironmentSnapshot,
-    ) -> Option<codex_skills_extension::TurnSkillFilesystemGrants> {
+    ) -> Option<omc_skills_extension::TurnSkillFilesystemGrants> {
         let grants = self
             .turn_grants
             .lock()
@@ -622,7 +622,7 @@ impl TurnContext {
             .cloned()
             .collect::<std::collections::HashSet<_>>();
         (!environment_ids.is_empty())
-            .then_some(codex_skills_extension::TurnSkillFilesystemGrants { environment_ids })
+            .then_some(omc_skills_extension::TurnSkillFilesystemGrants { environment_ids })
     }
 
     #[expect(
@@ -664,8 +664,8 @@ impl TurnContext {
             .strict_auto_review_enabled
     }
 
-    pub(crate) fn attribution(&self) -> codex_history::TurnAttribution {
-        codex_history::TurnAttribution {
+    pub(crate) fn attribution(&self) -> omc_history::TurnAttribution {
+        omc_history::TurnAttribution {
             turn_id: self.sub_id.clone(),
             client_turn_id: self.client_turn_id.clone(),
             turn_trigger: self.turn_metadata_state.current_turn_trigger(),
@@ -695,7 +695,7 @@ impl TurnContext {
     }
 
     /// Country captured when this turn was admitted. Subsequent steps capture their own settings.
-    pub fn request_country(&self) -> &codex_protocol::RequestCountry {
+    pub fn request_country(&self) -> &omc_protocol::RequestCountry {
         self.initial_settings.request_country()
     }
 
@@ -759,11 +759,11 @@ impl TurnContext {
                     .plugins
                     .iter()
                     .map(|plugin| match &plugin.plugin_id {
-                        codex_core_plugins::PluginIdentity::Local { plugin_id } => PluginIdentity {
+                        omc_core_plugins::PluginIdentity::Local { plugin_id } => PluginIdentity {
                             plugin_id: plugin_id.clone(),
                             remote_plugin_id: None,
                         },
-                        codex_core_plugins::PluginIdentity::Remote { remote_plugin_id } => {
+                        omc_core_plugins::PluginIdentity::Remote { remote_plugin_id } => {
                             PluginIdentity {
                                 plugin_id: String::new(),
                                 remote_plugin_id: Some(remote_plugin_id.clone()),
@@ -776,13 +776,13 @@ impl TurnContext {
         for identity in identities {
             let id = match identity.remote_plugin_id {
                 Some(remote_id) => {
-                    if !codex_core_plugins::remote::is_valid_remote_plugin_id(&remote_id) {
+                    if !omc_core_plugins::remote::is_valid_remote_plugin_id(&remote_id) {
                         return None;
                     }
                     remote_id
                 }
                 None => {
-                    if codex_plugin::PluginId::parse(&identity.plugin_id).is_err() {
+                    if omc_plugin::PluginId::parse(&identity.plugin_id).is_err() {
                         return None;
                     }
                     identity.plugin_id
@@ -1190,7 +1190,7 @@ impl Session {
                 .environments
                 .iter()
                 .find(|environment| {
-                    environment.environment_id == codex_exec_server::LOCAL_ENVIRONMENT_ID
+                    environment.environment_id == omc_exec_server::LOCAL_ENVIRONMENT_ID
                         && !matches!(environment.config, EnvironmentConfigState::Failed(_))
                 }),
         );
@@ -1308,7 +1308,7 @@ impl Session {
         turn_metadata_state
             .set_responses_api_metadata(per_turn_config.responses_api_metadata.clone());
         let (current_date, timezone) = local_time_context();
-        let extension_data = Arc::new(codex_extension_api::ExtensionData::new_with_init(
+        let extension_data = Arc::new(omc_extension_api::ExtensionData::new_with_init(
             sub_id.clone(),
             session_configuration.turn_extension_init.clone(),
         ));
@@ -1706,8 +1706,8 @@ impl Session {
         if !tc.code_mode_available
             && matches!(
                 crate::tools::requested_tool_mode(tc, tc.model_info()),
-                codex_protocol::openai_models::ToolMode::CodeMode
-                    | codex_protocol::openai_models::ToolMode::CodeModeOnly
+                omc_protocol::openai_models::ToolMode::CodeMode
+                    | omc_protocol::openai_models::ToolMode::CodeModeOnly
             )
             && let Some(message) = self
                 .services

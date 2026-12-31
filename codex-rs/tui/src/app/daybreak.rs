@@ -2,7 +2,7 @@
 
 use super::model_defaults::ModelSelectionScope;
 use super::*;
-use codex_protocol::turn_input::CyberAccessProgram;
+use omc_protocol::turn_input::CyberAccessProgram;
 
 impl App {
     pub(super) fn daybreak_program_for_turn(

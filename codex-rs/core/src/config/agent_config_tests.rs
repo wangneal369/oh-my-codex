@@ -7,16 +7,16 @@ use crate::config::config_fixture::load_base_config;
 use crate::config::config_fixture::load_base_toml;
 use crate::context::ContextualUserFragment;
 use crate::session::multi_agents::resolve_usage_hints;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::ConfigLayerSource;
-use codex_config::config_toml::AgentRoleToml;
-use codex_config::config_toml::AgentsToml;
-use codex_config::config_toml::ConfigToml;
-use codex_exec_server::LOCAL_FS;
-use codex_features::Feature;
-use codex_prompts::ResolvedMessage;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol_test_support::ContentItemTestExt;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::ConfigLayerSource;
+use omc_config::config_toml::AgentRoleToml;
+use omc_config::config_toml::AgentsToml;
+use omc_config::config_toml::ConfigToml;
+use omc_exec_server::LOCAL_FS;
+use omc_features::Feature;
+use omc_prompts::ResolvedMessage;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol_test_support::ContentItemTestExt;
 use core_test_support::PathBufExt;
 use core_test_support::TempDirExt;
 use pretty_assertions::assert_eq;
@@ -134,8 +134,8 @@ config_file = "./agents/researcher.toml"
 "#,
     )
     .expect("agent role layer config should parse");
-    let config_layer_stack = codex_config::ConfigLayerStack::new(
-        vec![codex_config::ConfigLayerEntry::new(
+    let config_layer_stack = omc_config::ConfigLayerStack::new(
+        vec![omc_config::ConfigLayerEntry::new(
             ConfigLayerSource::User {
                 file: codex_home.path().join(CONFIG_TOML_FILE).abs(),
                 profile: None,
@@ -143,7 +143,7 @@ config_file = "./agents/researcher.toml"
             layer_config,
         )],
         Default::default(),
-        codex_config::ConfigRequirementsToml::default(),
+        omc_config::ConfigRequirementsToml::default(),
     )
     .map_err(std::io::Error::other)?;
 

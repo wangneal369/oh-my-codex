@@ -2,10 +2,10 @@ use std::sync::Arc;
 use std::sync::RwLock;
 use std::time::Duration;
 
-use codex_network_proxy::NetworkDecision;
-use codex_network_proxy::NetworkPolicyDecider;
-use codex_network_proxy::NetworkPolicyRequest;
-use codex_network_proxy::NetworkProtocol;
+use omc_network_proxy::NetworkDecision;
+use omc_network_proxy::NetworkPolicyDecider;
+use omc_network_proxy::NetworkPolicyRequest;
+use omc_network_proxy::NetworkProtocol;
 use tokio_util::sync::CancellationToken;
 
 use crate::ProcessId;

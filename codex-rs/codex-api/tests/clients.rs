@@ -5,29 +5,29 @@ use std::time::Duration;
 
 use anyhow::Result;
 use bytes::Bytes;
-use codex_api::ApiError;
-use codex_api::AuthError;
-use codex_api::AuthProvider;
-use codex_api::Compression;
-use codex_api::Provider;
-use codex_api::ResponsesApiRequest;
-use codex_api::ResponsesClient;
-use codex_api::ResponsesOptions;
-use codex_client::HttpTransport;
-use codex_client::Request;
-use codex_client::RequestBody;
-use codex_client::Response;
-use codex_client::StreamResponse;
-use codex_client::TransportError;
-use codex_http_client::HttpClientBuilder;
-use codex_protocol::ResponseItemId;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ExecutedToolCall;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::ToolResultBody;
-use codex_protocol::models::ToolResultMetadata;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
+use omc_api::ApiError;
+use omc_api::AuthError;
+use omc_api::AuthProvider;
+use omc_api::Compression;
+use omc_api::Provider;
+use omc_api::ResponsesApiRequest;
+use omc_api::ResponsesClient;
+use omc_api::ResponsesOptions;
+use omc_client::HttpTransport;
+use omc_client::Request;
+use omc_client::RequestBody;
+use omc_client::Response;
+use omc_client::StreamResponse;
+use omc_client::TransportError;
+use omc_http_client::HttpClientBuilder;
+use omc_protocol::ResponseItemId;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ExecutedToolCall;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::ToolResultBody;
+use omc_protocol::models::ToolResultMetadata;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
 use http::HeaderMap;
 use http::HeaderValue;
 use http::StatusCode;
@@ -154,7 +154,7 @@ fn provider(name: &str) -> Provider {
         base_url: "https://example.com/v1".to_string(),
         query_params: None,
         headers: HeaderMap::new(),
-        retry: codex_api::RetryConfig {
+        retry: omc_api::RetryConfig {
             max_attempts: 1,
             base_delay: Duration::from_millis(1),
             retry_429: false,
@@ -168,7 +168,7 @@ fn provider(name: &str) -> Provider {
 #[derive(Debug, Default)]
 struct FlakyTransportState {
     attempts: i64,
-    requests: Vec<(RequestBody, HeaderMap, codex_client::RequestCompression)>,
+    requests: Vec<(RequestBody, HeaderMap, omc_client::RequestCompression)>,
 }
 
 #[derive(Clone)]
@@ -196,7 +196,7 @@ impl FlakyTransport {
             .attempts
     }
 
-    fn requests(&self) -> Vec<(RequestBody, HeaderMap, codex_client::RequestCompression)> {
+    fn requests(&self) -> Vec<(RequestBody, HeaderMap, omc_client::RequestCompression)> {
         self.state
             .lock()
             .expect("flaky transport state mutex should not be poisoned")
@@ -250,7 +250,7 @@ impl AuthProvider for FailsOnceAuth {
         Ok(())
     }
 
-    fn apply_auth(&self, request: Request) -> codex_api::AuthProviderFuture<'_> {
+    fn apply_auth(&self, request: Request) -> omc_api::AuthProviderFuture<'_> {
         Box::pin(FailsOnceAuth::apply_auth(self, request))
     }
 }
@@ -556,7 +556,7 @@ async fn responses_retry_keeps_tool_results_and_redirect_omits_them() -> Result<
         let mut provider = provider("openai");
         provider.base_url = origin.uri();
         provider.retry.retry_5xx = true;
-        let transport = codex_client::ReqwestTransport::from_http_client(
+        let transport = omc_client::ReqwestTransport::from_http_client(
             HttpClientBuilder::new().build_direct()?,
         );
         let client = ResponsesClient::new(
@@ -611,7 +611,7 @@ async fn streaming_client_times_out_waiting_for_response_headers() -> Result<()>
     provider.retry.max_attempts = 0;
     provider.stream_idle_timeout = Duration::from_millis(250);
     let transport =
-        codex_client::ReqwestTransport::from_http_client(HttpClientBuilder::new().build_direct()?);
+        omc_client::ReqwestTransport::from_http_client(HttpClientBuilder::new().build_direct()?);
     let client = ResponsesClient::new(transport, provider, Arc::new(NoAuth));
     let result = client
         .stream_request(sampling_request(vec![]), ResponsesOptions::default())
@@ -658,7 +658,7 @@ async fn streaming_client_retries_on_transport_error() -> Result<()> {
         requests[0].1.get(http::header::CONTENT_ENCODING),
         Some(&HeaderValue::from_static("zstd"))
     );
-    assert_eq!(requests[0].2, codex_client::RequestCompression::None);
+    assert_eq!(requests[0].2, omc_client::RequestCompression::None);
     Ok(())
 }
 
@@ -691,7 +691,7 @@ async fn streaming_client_retries_on_transient_auth_error() -> Result<()> {
 async fn streaming_client_does_not_retry_terminal_auth_errors() {
     for error in [
         AuthError::Build("invalid auth configuration".into()),
-        AuthError::Policy(codex_http_client::NetworkPolicyDenied::Revoked),
+        AuthError::Policy(omc_http_client::NetworkPolicyDenied::Revoked),
     ] {
         let state = RecordingState::default();
         let transport = RecordingTransport::new(state.clone());
@@ -855,13 +855,13 @@ async fn header_auth_error_prevents_sending_partial_authentication() {
 struct AsyncHeaderAuth;
 
 impl AuthProvider for AsyncHeaderAuth {
-    fn add_auth_headers(&self, _headers: &mut HeaderMap) -> Result<(), codex_api::AuthError> {
-        Err(codex_api::AuthError::Build(
+    fn add_auth_headers(&self, _headers: &mut HeaderMap) -> Result<(), omc_api::AuthError> {
+        Err(omc_api::AuthError::Build(
             "authentication requires async header resolution".to_string(),
         ))
     }
 
-    fn apply_auth_headers(&self, mut headers: HeaderMap) -> codex_api::AuthHeadersFuture<'_> {
+    fn apply_auth_headers(&self, mut headers: HeaderMap) -> omc_api::AuthHeadersFuture<'_> {
         Box::pin(async move {
             headers.insert(
                 http::header::AUTHORIZATION,
@@ -900,9 +900,9 @@ async fn async_auth_provider_rejects_sync_resolution_and_authenticates_requests(
 
 #[tokio::test]
 async fn responses_websocket_tracks_host_after_authentication() -> Result<()> {
-    use codex_api::ResponsesWebsocketClient;
-    use codex_http_client::HttpClientFactory;
-    use codex_http_client::OutboundProxyPolicy;
+    use omc_api::ResponsesWebsocketClient;
+    use omc_http_client::HttpClientFactory;
+    use omc_http_client::OutboundProxyPolicy;
 
     struct ExplicitHostAuth(HeaderValue);
 
@@ -911,7 +911,7 @@ async fn responses_websocket_tracks_host_after_authentication() -> Result<()> {
             Err(AuthError::Build("requires async header resolution".into()))
         }
 
-        fn apply_auth_headers(&self, mut headers: HeaderMap) -> codex_api::AuthHeadersFuture<'_> {
+        fn apply_auth_headers(&self, mut headers: HeaderMap) -> omc_api::AuthHeadersFuture<'_> {
             Box::pin(async move {
                 headers.insert(http::header::HOST, self.0.clone());
                 Ok(headers)

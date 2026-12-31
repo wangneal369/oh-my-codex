@@ -1,9 +1,9 @@
 //! Local builds do not call the ChatGPT backend for audio transcription.
 
-use codex_core::config::Config;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ThreadStartInput;
+use omc_core::config::Config;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ThreadStartInput;
 
 pub(super) struct LocalAudioTranscripts;
 

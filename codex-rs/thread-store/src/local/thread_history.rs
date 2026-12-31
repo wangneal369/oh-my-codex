@@ -1,14 +1,14 @@
 use std::path::Path;
 use std::sync::atomic::Ordering;
 
-use codex_app_server_protocol::ThreadHistoryChangeSet;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::TurnItemsView;
-use codex_app_server_protocol::TurnStatus;
-use codex_protocol::ThreadId;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::realtime::RealtimeItem;
-use codex_state::SqlitePoolWriteExt;
+use omc_app_server_protocol::ThreadHistoryChangeSet;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::TurnItemsView;
+use omc_app_server_protocol::TurnStatus;
+use omc_protocol::ThreadId;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::realtime::RealtimeItem;
+use omc_state::SqlitePoolWriteExt;
 
 use super::LocalThreadStore;
 use crate::ThreadStoreError;
@@ -169,7 +169,7 @@ WHERE thread_id = ?
     // is gone, a batch already read from the deleted file must not recreate history.
     if projection_state.is_none()
         && let Some(rollout_path) = rollout_path
-        && codex_rollout::existing_rollout_path(rollout_path)
+        && omc_rollout::existing_rollout_path(rollout_path)
             .await
             .is_none()
     {
@@ -698,7 +698,7 @@ fn sqlite_integer(value: u64, field: &str) -> ThreadStoreResult<i64> {
 fn thread_history_error(err: impl std::error::Error + Send + Sync + 'static) -> ThreadStoreError {
     let err = err.into();
     let message = format!("failed to access thread history: {err}");
-    if codex_state::is_sqlite_corruption_error(&err) {
+    if omc_state::is_sqlite_corruption_error(&err) {
         ThreadStoreError::HistoryCorrupt { message }
     } else {
         ThreadStoreError::Internal { message }

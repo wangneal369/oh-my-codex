@@ -2,9 +2,9 @@ use super::*;
 use crate::git_policy::REPOSITORY_LOCAL_GIT_ENVIRONMENT_VARIABLES;
 use crate::test_support::RecordingHttpClientSelector;
 use crate::test_support::recorded_http_client_urls;
-use codex_http_client::DestinationPolicy::Restricted;
-use codex_http_client::NetworkPolicyDenied::Destination;
-use codex_http_client::RouteAwareRequestError::Policy;
+use omc_http_client::DestinationPolicy::Restricted;
+use omc_http_client::NetworkPolicyDenied::Destination;
+use omc_http_client::RouteAwareRequestError::Policy;
 use pretty_assertions::assert_eq;
 use std::ffi::OsStr;
 use std::io::Write;
@@ -188,7 +188,7 @@ async fn backup_archive_routes_metadata_and_backend_supplied_download_urls() {
         .expect("backup archive download should succeed");
 
     assert_eq!(body, b"archive");
-    let controller = codex_http_client::NetworkPolicyController::default();
+    let controller = omc_http_client::NetworkPolicyController::default();
     let policy = controller.policy();
     let allowed_hosts = Default::default();
     controller.publish(policy.revision(), Restricted { allowed_hosts });
@@ -257,7 +257,7 @@ fn git_command_sanitizes_ambient_repository_environment() {
         command.get_args().collect::<Vec<_>>(),
         [
             OsStr::new("-c"),
-            OsStr::new(codex_git_utils::SAFE_BARE_REPOSITORY_CONFIG),
+            OsStr::new(omc_git_utils::SAFE_BARE_REPOSITORY_CONFIG),
             #[cfg(windows)]
             OsStr::new("-c"),
             #[cfg(windows)]
@@ -436,7 +436,7 @@ async fn ordinary_clone_rejects_tracked_embedded_bare_repository() {
         "startup Git must reject the repository before executing its helper"
     );
 
-    let apply_error = codex_git_utils::apply_git_patch(&codex_git_utils::ApplyGitRequest {
+    let apply_error = omc_git_utils::apply_git_patch(&omc_git_utils::ApplyGitRequest {
         cwd: nested.clone(),
         diff: String::new(),
         revert: false,
@@ -444,8 +444,8 @@ async fn ordinary_clone_rejects_tracked_embedded_bare_repository() {
     })
     .expect_err("patch root discovery should reject the tracked embedded repository");
     assert!(apply_error.to_string().contains("not a git repository"));
-    assert!(codex_git_utils::collect_git_info(&nested).await.is_none());
-    assert!(codex_git_utils::git_diff_to_remote(&nested).await.is_none());
+    assert!(omc_git_utils::collect_git_info(&nested).await.is_none());
+    assert!(omc_git_utils::git_diff_to_remote(&nested).await.is_none());
     assert!(
         !marker.exists(),
         "Rust-owned Git inspection must not execute the tracked helper"
@@ -466,7 +466,7 @@ async fn ordinary_clone_rejects_tracked_embedded_bare_repository() {
     );
 
     let explicit_environment = Command::new("git")
-        .args(["-c", codex_git_utils::SAFE_BARE_REPOSITORY_CONFIG])
+        .args(["-c", omc_git_utils::SAFE_BARE_REPOSITORY_CONFIG])
         .args(["rev-parse", "--git-dir"])
         .env("GIT_DIR", &nested)
         .current_dir(&clone)
@@ -548,11 +548,11 @@ fn has_plugins_clone_dirs(codex_home: &Path) -> bool {
 
 #[cfg(unix)]
 fn write_executable_script(path: &Path, contents: &str) {
-    codex_utils_cargo_bin::write_executable(path, contents).expect("write script");
+    omc_utils_cargo_bin::write_executable(path, contents).expect("write script");
 }
 
 fn run_git(repo: &Path, args: &[&str]) -> std::process::Output {
-    let output = codex_utils_process::background_command("git")
+    let output = omc_utils_process::background_command("git")
         .arg("-C")
         .arg(repo)
         .args(args)

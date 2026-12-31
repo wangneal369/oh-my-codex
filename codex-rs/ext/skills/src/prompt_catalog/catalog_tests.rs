@@ -10,10 +10,10 @@ use crate::catalog::SkillResourceId;
 use crate::render::SkillMetadataBudget;
 use crate::step_state::CatalogStatus;
 use crate::step_state::SkillStepCatalog;
-use codex_protocol::protocol::SKILLS_INSTRUCTIONS_CLOSE_TAG;
-use codex_protocol::protocol::SKILLS_INSTRUCTIONS_OPEN_TAG;
-use codex_protocol_test_support::ContentItemTestExt;
-use codex_utils_string::approx_token_count;
+use omc_protocol::protocol::SKILLS_INSTRUCTIONS_CLOSE_TAG;
+use omc_protocol::protocol::SKILLS_INSTRUCTIONS_OPEN_TAG;
+use omc_protocol_test_support::ContentItemTestExt;
+use omc_utils_string::approx_token_count;
 use pretty_assertions::assert_eq;
 
 #[test]
@@ -355,8 +355,8 @@ fn both_caps_preserve_names_and_share_remaining_space() {
 
 #[test]
 fn grouped_updates_only_emit_visible_changes_within_the_remaining_window_budget() {
-    use codex_extension_api::PreviousWorldStateSection::Absent;
-    use codex_extension_api::PreviousWorldStateSection::Known;
+    use omc_extension_api::PreviousWorldStateSection::Absent;
+    use omc_extension_api::PreviousWorldStateSection::Known;
     use std::sync::Arc;
 
     for layout in [

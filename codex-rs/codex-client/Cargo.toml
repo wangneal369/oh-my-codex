@@ -1,11 +1,11 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-client"
+name = "omc-client"
 version.workspace = true
 
 [dependencies]
-codex-http-client = { workspace = true }
+omc-http-client = { workspace = true }
 eventsource-stream = { workspace = true }
 futures = { workspace = true }
 http = { workspace = true }

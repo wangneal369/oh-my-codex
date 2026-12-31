@@ -3,7 +3,7 @@
 use super::super::parse_legacy_plugin_manifest_uri;
 use super::super::parse_resolved_plugin_manifest;
 use super::ManifestCache;
-use codex_utils_path_uri::PathUri;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use std::cell::Cell;
 use std::sync::Mutex;
@@ -87,7 +87,7 @@ fn overlay_revision_and_resource_root_are_part_of_cached_parse() {
     let path = root.join("plugin.json").unwrap();
     let overlay_path = root.join(".codex-plugin/plugin.json").unwrap();
     let contents = serde_json::json!({
-        "$schema": codex_utils_plugins::AGENT_PLUGIN_SCHEMA_URI,
+        "$schema": omc_utils_plugins::AGENT_PLUGIN_SCHEMA_URI,
         "name": "demo"
     })
     .to_string();

@@ -145,8 +145,8 @@ async fn queued_transcript_survives_peer_hangup() {
                 .unwrap()
                 .unwrap(),
             Some(
-                codex_protocol::protocol::RealtimeEvent::InputTranscriptDelta(
-                    codex_protocol::protocol::RealtimeTranscriptDelta {
+                omc_protocol::protocol::RealtimeEvent::InputTranscriptDelta(
+                    omc_protocol::protocol::RealtimeTranscriptDelta {
                         delta: "last words".into()
                     }
                 )
@@ -154,7 +154,7 @@ async fn queued_transcript_survives_peer_hangup() {
         );
         assert_eq!(
             connection.events().take_transcript_tail().await,
-            vec![codex_protocol::protocol::RealtimeTranscriptEntry {
+            vec![omc_protocol::protocol::RealtimeTranscriptEntry {
                 role: "user".into(),
                 text: "last words".into()
             }]
@@ -192,8 +192,8 @@ async fn input_stop_drains_backpressure_without_waiting_for_reserved_permit() {
                 .unwrap()
                 .unwrap(),
             Some(
-                codex_protocol::protocol::RealtimeEvent::InputTranscriptDelta(
-                    codex_protocol::protocol::RealtimeTranscriptDelta {
+                omc_protocol::protocol::RealtimeEvent::InputTranscriptDelta(
+                    omc_protocol::protocol::RealtimeTranscriptDelta {
                         delta: "tail".into()
                     }
                 )

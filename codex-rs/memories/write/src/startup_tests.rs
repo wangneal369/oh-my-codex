@@ -6,39 +6,39 @@ use crate::runtime::MemoryStartupContext;
 use crate::start_memories_startup_task;
 use crate::storage::rebuild_raw_memories_file_from_memories;
 use crate::storage::sync_rollout_summaries_from_memories;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_config::types::MemoriesConfig;
-use codex_features::Feature;
-use codex_git_utils::diff_since_latest_init;
-use codex_git_utils::reset_git_repository;
-use codex_login::AuthCredentialsStoreMode;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_model_provider::ModelProvider;
-use codex_model_provider::ModelProviderFuture;
-use codex_model_provider::ProviderAccountResult;
-use codex_model_provider::SharedModelProvider;
-use codex_model_provider::create_model_provider;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::ResponseItemId;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ModelAccessPrograms;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelServiceTier;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::turn_input::CyberAccessProgram;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutLine;
-use codex_state::Phase2JobClaimOutcome;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_config::types::MemoriesConfig;
+use omc_features::Feature;
+use omc_git_utils::diff_since_latest_init;
+use omc_git_utils::reset_git_repository;
+use omc_login::AuthCredentialsStoreMode;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_model_provider::ModelProvider;
+use omc_model_provider::ModelProviderFuture;
+use omc_model_provider::ProviderAccountResult;
+use omc_model_provider::SharedModelProvider;
+use omc_model_provider::create_model_provider;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::ResponseItemId;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ModelAccessPrograms;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelServiceTier;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::turn_input::CyberAccessProgram;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutLine;
+use omc_state::Phase2JobClaimOutcome;
+use omc_utils_absolute_path::test_support::PathExt;
 use core_test_support::fs_wait;
 use core_test_support::hooks::trust_discovered_hooks;
 use core_test_support::responses::ResponseMock;
@@ -689,9 +689,9 @@ async fn memories_startup_phase1_uses_live_thread_service_tier_and_detached_meta
 
     core_test_support::submit_thread_settings(
         &test.codex,
-        codex_protocol::protocol::ThreadSettingsOverrides {
+        omc_protocol::protocol::ThreadSettingsOverrides {
             service_tier: Some(Some(ServiceTier::Fast.request_value().to_string())),
-            permission_profile: Some(codex_protocol::models::PermissionProfile::workspace_write()),
+            permission_profile: Some(omc_protocol::models::PermissionProfile::workspace_write()),
             ..Default::default()
         },
     )
@@ -708,7 +708,7 @@ async fn memories_startup_phase1_uses_live_thread_service_tier_and_detached_meta
         Arc::clone(&test.thread_manager),
         test.codex
             .thread_extension_data()
-            .get::<codex_model_provider::ProviderAuthContext>()
+            .get::<omc_model_provider::ProviderAuthContext>()
             .expect("session startup installs the provider auth context"),
         test.session_configured.thread_id,
         Arc::clone(&test.codex),
@@ -729,7 +729,7 @@ async fn memories_startup_phase1_uses_live_thread_service_tier_and_detached_meta
 
     // The model was discovered with ChatGPT credentials. A later API-key
     // request must respect disabled forwarding, even with that same model.
-    codex_login::login_with_api_key(
+    omc_login::login_with_api_key(
         home.path(),
         "test-key",
         AuthCredentialsStoreMode::File,
@@ -749,7 +749,7 @@ async fn memories_startup_phase1_uses_live_thread_service_tier_and_detached_meta
     context
         .stream_stage_one_prompt(
             &test.config,
-            codex_core::Prompt::default(),
+            omc_core::Prompt::default(),
             &request_context,
             tokio::task::JoinSet::new(),
         )
@@ -945,7 +945,7 @@ async fn run_memory_phase_one_model_request_test(
             {"type":"input_image", "image_url":"data:image/png;base64,aW1hZ2U="},
         ]}),
     ];
-    if version == codex_protocol::MemoryVersion::V2 {
+    if version == omc_protocol::MemoryVersion::V2 {
         items.extend([
             json!({"type":"message", "role":"user", "content":[
                 {"type":"input_image", "image_url":format!("data:image/png;base64,{}", "A".repeat(12_000))},
@@ -1015,7 +1015,7 @@ async fn run_memory_phase_one_model_request_test(
             ordinal: None,
             item: RolloutItem::ResponseItem(serde_json::from_value::<ResponseItem>(item)?.into()),
         };
-        contents.push_str(&codex_rollout::encode_rollout_line(&line)?);
+        contents.push_str(&omc_rollout::encode_rollout_line(&line)?);
         contents.push('\n');
     }
     // Each block exceeds the 8 MiB reader budget, while each record stays below 1 MiB.
@@ -1072,10 +1072,10 @@ async fn run_memory_phase_one_model_request_test(
         "y".repeat(4_500 - secret.len() - 1),
     );
     let output = match version {
-        codex_protocol::MemoryVersion::V1 => json!({
+        omc_protocol::MemoryVersion::V1 => json!({
             "raw_memory":"raw memory", "rollout_summary":summary, "rollout_slug":"startup-models",
         }),
-        codex_protocol::MemoryVersion::V2 => json!({
+        omc_protocol::MemoryVersion::V2 => json!({
             "rollout_summary":summary, "rollout_slug":"startup-models",
         }),
     };
@@ -1099,12 +1099,12 @@ async fn run_memory_phase_one_model_request_test(
     assert!(!evidence.contains("encrypted_content"));
     assert!(!evidence.contains("@codex-rollout-image:"));
     assert!(evidence.contains("[image omitted]"));
-    if version == codex_protocol::MemoryVersion::V1 {
+    if version == omc_protocol::MemoryVersion::V1 {
         assert!(evidence.contains("memory_test_tool"));
         assert!(evidence.contains("data:image/png;base64,aW1hZ2U="));
     }
     assert_eq!(tokio::fs::read_to_string(&path).await?, contents);
-    if version == codex_protocol::MemoryVersion::V2 {
+    if version == omc_protocol::MemoryVersion::V2 {
         let outputs = db
             .memories_for_version(version)
             .await?
@@ -1182,7 +1182,7 @@ async fn run_memory_phase_two_model_request_test(
     .await?;
 
     let store = db.memories_for_version(version).await?;
-    if version == codex_protocol::MemoryVersion::V2 {
+    if version == omc_protocol::MemoryVersion::V2 {
         let metadata = db.get_thread(source_id).await?.expect("source metadata");
         let phase1_claim = store
             .try_claim_stage1_job(
@@ -1193,7 +1193,7 @@ async fn run_memory_phase_two_model_request_test(
                 /*max_running_jobs*/ 1,
             )
             .await?;
-        let codex_state::Stage1JobClaimOutcome::Claimed { ownership_token } = phase1_claim else {
+        let omc_state::Stage1JobClaimOutcome::Claimed { ownership_token } = phase1_claim else {
             panic!("claim v2 source")
         };
         store
@@ -1222,8 +1222,8 @@ async fn run_memory_phase_two_model_request_test(
     tokio::fs::create_dir_all(&root).await?;
     seed_extension_instructions(&root).await?;
     match version {
-        codex_protocol::MemoryVersion::V1 => seed_required_memory_artifacts(&root).await?,
-        codex_protocol::MemoryVersion::V2 => {
+        omc_protocol::MemoryVersion::V1 => seed_required_memory_artifacts(&root).await?,
+        omc_protocol::MemoryVersion::V2 => {
             tokio::fs::write(root.join("memory_summary.md"), "v1\n\n## User Profile\nTest user\n\n## User preferences\nTest preference\n\n## General Tips\nTest tip\n\n## What's in Memory\nTest source\n").await?
         }
     }
@@ -1249,7 +1249,7 @@ async fn run_memory_phase_two_model_request_test(
             .is_none(),
         "phase-2 consolidation agent should be removed after shutdown"
     );
-    if version == codex_protocol::MemoryVersion::V2 {
+    if version == omc_protocol::MemoryVersion::V2 {
         assert!(!root.join("raw_memories.md").exists());
         assert!(!root.join("MEMORY.md").exists());
         assert!(!root.join("skills").exists());
@@ -1287,9 +1287,9 @@ fn memory_test_codex(home: Arc<TempDir>, memories: MemoriesConfig) -> TestCodexB
     })
 }
 
-async fn init_state_db(home: &Arc<TempDir>) -> anyhow::Result<Arc<codex_state::StateRuntime>> {
-    let db = codex_state::StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(home.path().abs()),
+async fn init_state_db(home: &Arc<TempDir>) -> anyhow::Result<Arc<omc_state::StateRuntime>> {
+    let db = omc_state::StateRuntime::init(
+        omc_state::SqliteConfig::new_for_testing(home.path().abs()),
         "test-provider".into(),
     )
     .await?;
@@ -1318,7 +1318,7 @@ async fn trigger_memories_startup(test: &TestCodex) {
 async fn memory_startup_context_with_provider(
     test: &TestCodex,
     provider: SharedModelProvider,
-) -> (Arc<MemoryStartupContext>, Arc<codex_core::config::Config>) {
+) -> (Arc<MemoryStartupContext>, Arc<omc_core::config::Config>) {
     let config_snapshot = test.codex.config_snapshot().await;
     let mut config = test.config.clone();
     config
@@ -1385,14 +1385,14 @@ impl ModelProvider for MockMemoryModelProvider {
         &self,
         codex_home: PathBuf,
         config_model_catalog: Option<ModelsResponse>,
-    ) -> codex_models_manager::manager::SharedModelsManager {
+    ) -> omc_models_manager::manager::SharedModelsManager {
         self.delegate
             .models_manager(codex_home, config_model_catalog)
     }
 }
 
 async fn seed_stage1_output(
-    db: &codex_state::StateRuntime,
+    db: &omc_state::StateRuntime,
     codex_home: &Path,
     updated_at: chrono::DateTime<chrono::Utc>,
     raw_memory: &str,
@@ -1400,7 +1400,7 @@ async fn seed_stage1_output(
     rollout_slug: &str,
 ) -> anyhow::Result<ThreadId> {
     let thread_id = ThreadId::new();
-    let metadata_builder = codex_state::ThreadMetadataBuilder::new(
+    let metadata_builder = omc_state::ThreadMetadataBuilder::new(
         thread_id,
         codex_home.join(format!("rollout-{thread_id}.jsonl")),
         updated_at,
@@ -1426,7 +1426,7 @@ async fn seed_stage1_output(
 }
 
 async fn seed_stage1_candidate(
-    db: &codex_state::StateRuntime,
+    db: &omc_state::StateRuntime,
     codex_home: &Path,
     updated_at: chrono::DateTime<chrono::Utc>,
     rollout_slug: &str,
@@ -1455,7 +1455,7 @@ async fn seed_stage1_candidate(
     let meta = json!({
         "timestamp": updated_at.to_rfc3339(),
         "type": "session_meta",
-        "payload": codex_rollout::SessionMeta {
+        "payload": omc_rollout::SessionMeta {
             id: thread_id,
             session_id: thread_id.into(),
             timestamp: updated_at.to_rfc3339(),
@@ -1465,7 +1465,7 @@ async fn seed_stage1_candidate(
     });
     tokio::fs::write(&rollout_path, format!("{meta}\n{jsonl}\n")).await?;
 
-    let metadata_builder = codex_state::ThreadMetadataBuilder::new(
+    let metadata_builder = omc_state::ThreadMetadataBuilder::new(
         thread_id,
         rollout_path,
         updated_at,
@@ -1536,7 +1536,7 @@ async fn wait_for_request(mock: &ResponseMock, expected_count: usize) -> Vec<Res
 async fn wait_for_service_tier(
     test: &TestCodex,
     expected_service_tier: Option<String>,
-) -> anyhow::Result<codex_core::ThreadConfigSnapshot> {
+) -> anyhow::Result<omc_core::ThreadConfigSnapshot> {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         let config_snapshot = test.codex.config_snapshot().await;
@@ -1561,7 +1561,7 @@ fn phase2_prompt_text(request: &ResponsesRequest) -> String {
 }
 
 async fn wait_for_phase2_workspace_reset(
-    db: &codex_state::MemoryStore,
+    db: &omc_state::MemoryStore,
     memory_root: &Path,
 ) -> anyhow::Result<()> {
     assert_eq!(
@@ -1574,7 +1574,7 @@ async fn wait_for_phase2_workspace_reset(
 }
 
 async fn wait_for_phase2_job_to_finish(
-    db: &codex_state::MemoryStore,
+    db: &omc_state::MemoryStore,
 ) -> anyhow::Result<Phase2JobClaimOutcome> {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
@@ -1600,7 +1600,7 @@ async fn seed_required_memory_artifacts(root: &Path) -> anyhow::Result<()> {
 }
 
 async fn seed_stage1_output_for_existing_thread(
-    db: &codex_state::StateRuntime,
+    db: &omc_state::StateRuntime,
     thread_id: ThreadId,
     updated_at: i64,
     raw_memory: &str,
@@ -1616,7 +1616,7 @@ async fn seed_stage1_output_for_existing_thread(
         )
         .await?;
     let ownership_token = match claim {
-        codex_state::Stage1JobClaimOutcome::Claimed { ownership_token } => ownership_token,
+        omc_state::Stage1JobClaimOutcome::Claimed { ownership_token } => ownership_token,
         other => panic!("unexpected stage-1 claim outcome: {other:?}"),
     };
 
@@ -1659,7 +1659,7 @@ async fn memories_startup_phase1_v2_preserves_human_evidence_and_redacts_storage
     let server = start_mock_server().await;
     let home = Arc::new(TempDir::new()?);
     let mut memories = startup_test_memories_config();
-    memories.version = codex_protocol::MemoryVersion::V2;
+    memories.version = omc_protocol::MemoryVersion::V2;
     let request = run_memory_phase_one_model_request_test(
         &server,
         home,
@@ -1723,7 +1723,7 @@ async fn memories_startup_phase2_v2_consolidates_without_a_handbook() -> anyhow:
     let server = start_mock_server().await;
     let home = Arc::new(TempDir::new()?);
     let mut memories = startup_test_memories_config();
-    memories.version = codex_protocol::MemoryVersion::V2;
+    memories.version = omc_protocol::MemoryVersion::V2;
     memories.consolidation_service_tier = "flex".to_string();
     let request = run_memory_phase_two_model_request_test(&server, home, memories).await?;
     assert_eq!(
@@ -1738,14 +1738,14 @@ async fn memories_startup_phase2_v2_consolidates_without_a_handbook() -> anyhow:
 async fn memories_startup_uses_thread_runtime_and_keeps_custom_destinations_independent()
 -> anyhow::Result<()> {
     use base64::Engine;
-    use codex_features::RuntimeAuthMode;
-    use codex_login::AuthManager;
-    use codex_login::CodexAuth;
-    use codex_model_provider::ProviderAuthContext;
-    use codex_runtime_agent_instance::AgentHostAuthorization;
-    use codex_runtime_agent_instance::RuntimeAuthManager;
-    use codex_runtime_agent_instance::RuntimeRegistrationMetadata;
-    use codex_runtime_agent_instance::RuntimeRole;
+    use omc_features::RuntimeAuthMode;
+    use omc_login::AuthManager;
+    use omc_login::CodexAuth;
+    use omc_model_provider::ProviderAuthContext;
+    use omc_runtime_agent_instance::AgentHostAuthorization;
+    use omc_runtime_agent_instance::RuntimeAuthManager;
+    use omc_runtime_agent_instance::RuntimeRegistrationMetadata;
+    use omc_runtime_agent_instance::RuntimeRole;
     use core_test_support::runtime_auth::PROBE_SERVER;
     use core_test_support::runtime_auth::run_harness_through_proxy;
     use pretty_assertions::assert_eq;
@@ -1805,7 +1805,7 @@ async fn memories_startup_uses_thread_runtime_and_keeps_custom_destinations_inde
                             .enable(Feature::Sqlite)
                             .expect("enable state database");
                         config.memories = startup_test_memories_config();
-                        config.memories.version = codex_protocol::MemoryVersion::V1;
+                        config.memories.version = omc_protocol::MemoryVersion::V1;
                         config.memories.dual_write = false;
                     })
                     .build(&model_server)

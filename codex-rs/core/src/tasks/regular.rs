@@ -3,11 +3,11 @@
 use crate::agent::helper_daybreak::turn::SavedProgramResolution;
 use std::sync::Arc;
 
-use codex_async_utils::OrCancelExt;
-use codex_extension_api::TurnStartPhase;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
+use omc_async_utils::OrCancelExt;
+use omc_extension_api::TurnStartPhase;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
 use tokio_util::sync::CancellationToken;
 
 use super::worker::AttemptOutcome;
@@ -20,8 +20,8 @@ use crate::session::turn::run_turn;
 use crate::session::turn_context::TurnContext;
 use crate::session::turn_recording::Recording;
 use crate::session::turn_recording::run_hooks_and_record_input_entries;
-use codex_protocol::error::Result as CodexResult;
-use codex_thread_store::PersistContext;
+use omc_protocol::error::Result as CodexResult;
+use omc_thread_store::PersistContext;
 use futures::future::BoxFuture;
 use tracing::Instrument;
 use tracing::trace_span;
@@ -30,7 +30,7 @@ pub(super) fn on_admitted(ctx: &TurnContext) {
     if ctx
         .config
         .features
-        .enabled(codex_features::Feature::CriticalPathTiming)
+        .enabled(omc_features::Feature::CriticalPathTiming)
         && !matches!(
             ctx.session_source,
             SessionSource::Internal(InternalSessionSource::MemoryConsolidation)

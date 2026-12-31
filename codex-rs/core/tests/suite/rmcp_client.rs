@@ -2,8 +2,8 @@ use anyhow::Context as _;
 use anyhow::ensure;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use codex_protocol::protocol::TurnEnvironmentRequest;
-use codex_protocol::protocol::TurnEnvironmentRequests;
+use omc_protocol::protocol::TurnEnvironmentRequest;
+use omc_protocol::protocol::TurnEnvironmentRequests;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -20,88 +20,88 @@ use std::time::Duration;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
-use codex_config::types::McpServerAuth;
-use codex_config::types::McpServerConfig;
-use codex_config::types::McpServerEnvVar;
-use codex_config::types::McpServerTransportConfig;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_core::AgentMcpMetadataRecipient;
-use codex_core::EnvironmentConfig;
-use codex_core::EnvironmentMcpPolicy;
-use codex_core::TurnInputRequest;
-use codex_core::TurnStartOptions;
-use codex_core::X_CODEX_ROUTING_HINT_HEADER;
-use codex_core::config::Config;
-use codex_core::windows_sandbox::WindowsSandboxLevelExt;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_exec_server::Environment;
-use codex_exec_server::HttpRedirectPolicy;
-use codex_exec_server::HttpRequestParams;
-use codex_features::Feature;
-use codex_http_client::HttpClientBuilder;
-use codex_login::CodexAuth;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_mcp::MCP_SANDBOX_LAUNCHER_META_KEY;
-use codex_mcp::MCP_SANDBOX_STATE_CAPABILITY;
-use codex_mcp::MCP_SANDBOX_STATE_META_CAPABILITY;
-use codex_mcp::McpProtocolMode;
-use codex_mcp::SandboxState;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_config::types::McpServerAuth;
+use omc_config::types::McpServerConfig;
+use omc_config::types::McpServerEnvVar;
+use omc_config::types::McpServerTransportConfig;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_core::AgentMcpMetadataRecipient;
+use omc_core::EnvironmentConfig;
+use omc_core::EnvironmentMcpPolicy;
+use omc_core::TurnInputRequest;
+use omc_core::TurnStartOptions;
+use omc_core::X_CODEX_ROUTING_HINT_HEADER;
+use omc_core::config::Config;
+use omc_core::windows_sandbox::WindowsSandboxLevelExt;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_exec_server::Environment;
+use omc_exec_server::HttpRedirectPolicy;
+use omc_exec_server::HttpRequestParams;
+use omc_features::Feature;
+use omc_http_client::HttpClientBuilder;
+use omc_login::CodexAuth;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_mcp::MCP_SANDBOX_LAUNCHER_META_KEY;
+use omc_mcp::MCP_SANDBOX_STATE_CAPABILITY;
+use omc_mcp::MCP_SANDBOX_STATE_META_CAPABILITY;
+use omc_mcp::McpProtocolMode;
+use omc_mcp::SandboxState;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_utils_path_uri::LegacyAppPathString;
 
-use codex_history::RolloutItem;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::config_types::Settings;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::mcp_policy::McpServerIdentity;
-use codex_protocol::mcp_policy::McpServerRequirement;
-use codex_protocol::mcp_policy::PluginMcpRequirements;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ConfigShellToolType;
-use codex_protocol::openai_models::ConfirmationPolicies;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelServiceTier;
-use codex_protocol::openai_models::ModelVisibility;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::ReasoningEffortPreset;
-use codex_protocol::openai_models::ToolMode;
-use codex_protocol::openai_models::TruncationPolicyConfig;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::McpInvocation;
-use codex_protocol::protocol::McpStartupFailureReason;
-use codex_protocol::protocol::McpStartupStatus;
-use codex_protocol::protocol::McpToolCallBeginEvent;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TurnSettingsUpdate;
-use codex_protocol::protocol::TurnSettingsUpdateOutcome;
-use codex_protocol::request_user_input::RequestUserInputAnswer;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_protocol::turn_input::CyberAccessProgram;
-use codex_protocol::turn_input::TurnInput;
-use codex_protocol::user_input::UserInput;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_cargo_bin::cargo_bin;
-use codex_utils_path_uri::PathUri;
+use omc_history::RolloutItem;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::config_types::Settings;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::mcp_policy::McpServerIdentity;
+use omc_protocol::mcp_policy::McpServerRequirement;
+use omc_protocol::mcp_policy::PluginMcpRequirements;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ConfigShellToolType;
+use omc_protocol::openai_models::ConfirmationPolicies;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelServiceTier;
+use omc_protocol::openai_models::ModelVisibility;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::ReasoningEffortPreset;
+use omc_protocol::openai_models::ToolMode;
+use omc_protocol::openai_models::TruncationPolicyConfig;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::McpInvocation;
+use omc_protocol::protocol::McpStartupFailureReason;
+use omc_protocol::protocol::McpStartupStatus;
+use omc_protocol::protocol::McpToolCallBeginEvent;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TurnSettingsUpdate;
+use omc_protocol::protocol::TurnSettingsUpdateOutcome;
+use omc_protocol::request_user_input::RequestUserInputAnswer;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_protocol::turn_input::CyberAccessProgram;
+use omc_protocol::turn_input::TurnInput;
+use omc_protocol::user_input::UserInput;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_cargo_bin::cargo_bin;
+use omc_utils_path_uri::PathUri;
 use core_test_support::AnswerPrompt;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::assert_regex_match;
@@ -236,7 +236,7 @@ pub(super) fn remote_aware_environment_id() -> String {
     if is_remote_test_environment() {
         REMOTE_MCP_ENVIRONMENT.to_string()
     } else {
-        codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string()
+        omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string()
     }
 }
 
@@ -341,7 +341,7 @@ struct TestMcpServerOptions {
 impl Default for TestMcpServerOptions {
     fn default() -> Self {
         Self {
-            environment_id: codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+            environment_id: omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
             auth: McpServerAuth::default(),
             supports_parallel_tool_calls: false,
             tool_timeout_sec: None,
@@ -2033,11 +2033,11 @@ async fn startup_prewarm_connects_before_delayed_mcp_tools_then_reuses_socket(
     #[derive(Default)]
     struct ForegroundStep(tokio::sync::Notify);
 
-    impl codex_extension_api::TurnLifecycleContributor for ForegroundStep {
+    impl omc_extension_api::TurnLifecycleContributor for ForegroundStep {
         fn refresh_catalog_for_step<'a>(
             &'a self,
-            _: codex_extension_api::CatalogRefreshInput<'a>,
-        ) -> codex_extension_api::ExtensionFuture<'a, bool> {
+            _: omc_extension_api::CatalogRefreshInput<'a>,
+        ) -> omc_extension_api::ExtensionFuture<'a, bool> {
             Box::pin(async move {
                 self.0.notify_one();
                 false
@@ -2046,7 +2046,7 @@ async fn startup_prewarm_connects_before_delayed_mcp_tools_then_reuses_socket(
     }
 
     let foreground = Arc::new(ForegroundStep::default());
-    let mut extensions = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut extensions = omc_extension_api::ExtensionRegistryBuilder::new();
     extensions.turn_lifecycle_contributor(foreground.clone());
     let requests = if turn_during_discovery {
         vec![turn_events]
@@ -2478,7 +2478,7 @@ async fn stdio_server_uses_configured_cwd_before_runtime_fallback() -> anyhow::R
 #[serial(mcp_cwd)]
 async fn local_stdio_server_uses_runtime_fallback_cwd_when_config_omits_cwd() -> anyhow::Result<()>
 {
-    use codex_core::StartThreadOptions;
+    use omc_core::StartThreadOptions;
     use core_test_support::exec_server::ExecServerProcess;
     use core_test_support::test_codex::local;
 
@@ -2498,9 +2498,9 @@ async fn local_stdio_server_uses_runtime_fallback_cwd_when_config_omits_cwd() ->
     let additional_workspace = tempdir()?;
     let additional_root = AbsolutePathBuf::try_from(additional_workspace.path().to_path_buf())?;
 
-    let mut extensions = codex_extension_api::ExtensionRegistryBuilder::new();
-    codex_skills_extension::install(&mut extensions, |config: &Config| {
-        codex_skills_extension::SkillsExtensionConfig {
+    let mut extensions = omc_extension_api::ExtensionRegistryBuilder::new();
+    omc_skills_extension::install(&mut extensions, |config: &Config| {
+        omc_skills_extension::SkillsExtensionConfig {
             include_instructions: config.include_skill_instructions,
             catalog_layout: config.skill_catalog_layout,
             catalog_deltas_enabled: config.features.enabled(Feature::SkillCatalogDeltas),
@@ -2527,7 +2527,7 @@ async fn local_stdio_server_uses_runtime_fallback_cwd_when_config_omits_cwd() ->
                 .parent()
                 .expect("relative test server path should include a parent");
             fs::create_dir_all(target_dir).expect("create relative MCP bin directory");
-            codex_utils_cargo_bin::copy_executable(&rmcp_test_server_bin, &target_bin)
+            omc_utils_cargo_bin::copy_executable(&rmcp_test_server_bin, &target_bin)
                 .expect("copy test stdio server");
 
             insert_mcp_server(
@@ -2734,7 +2734,7 @@ async fn stdio_mcp_tool_call_includes_sandbox_state_meta(
     let call_id = "sandbox-meta-call";
     let restricted_call_id = "owner-restricted-call";
     let namespace = format!("mcp__{server_name}");
-    let mut models = codex_models_manager::bundled_models_response()?;
+    let mut models = omc_models_manager::bundled_models_response()?;
     let model = models
         .models
         .iter_mut()
@@ -2903,7 +2903,7 @@ async fn stdio_mcp_tool_call_includes_sandbox_state_meta(
         .get_models_manager()
         .list_models(
             RefreshStrategy::Online,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
     assert_eq!(models_mock.requests().len(), 1);
@@ -3015,7 +3015,7 @@ async fn stdio_mcp_tool_call_includes_sandbox_state_meta(
         use_mxc: prefer_mxc && cfg!(windows) && !attachment_owned_permissions,
     })?;
     let expected_launcher = (remote_aware_environment_id()
-        == codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID)
+        == omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID)
         .then_some(fixture.config.codex_self_exe.as_ref())
         .flatten()
         .map(|executable| json!({"codexExecutable": executable}));
@@ -3899,7 +3899,7 @@ async fn stdio_image_responses_are_sanitized_for_text_only_model() -> anyhow::Re
                 description: Some("Test model without image input support".to_string()),
                 default_reasoning_level: None,
                 supported_reasoning_levels: vec![ReasoningEffortPreset {
-                    effort: codex_protocol::openai_models::ReasoningEffort::Medium,
+                    effort: omc_protocol::openai_models::ReasoningEffort::Medium,
                     description: "Medium".to_string(),
                 }],
                 shell_type: ConfigShellToolType::UnifiedExec,
@@ -4010,7 +4010,7 @@ async fn stdio_image_responses_are_sanitized_for_text_only_model() -> anyhow::Re
         .get_models_manager()
         .list_models(
             RefreshStrategy::Online,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
     assert_eq!(models_mock.requests().len(), 1);
@@ -4558,7 +4558,7 @@ async fn streamable_http_tool_call_round_trip(mode: HeadersHelperMode) -> anyhow
                     env_http_headers: None,
                     http_headers_helper_env_vars: None,
                     http_headers_helper: http_headers_helper
-                        .map(codex_config::McpHttpHeadersHelper::new),
+                        .map(omc_config::McpHttpHeadersHelper::new),
                 },
                 TestMcpServerOptions {
                     environment_id: remote_aware_environment_id(),
@@ -5206,11 +5206,11 @@ async fn streamable_http_with_oauth_round_trip_impl() -> anyhow::Result<()> {
     .context("the newly discovered OAuth server did not recover after its store was unlocked")??;
 
     assert!(
-        codex_rmcp_client::delete_oauth_tokens(
+        omc_rmcp_client::delete_oauth_tokens(
             discovered_credential_name.as_ref(),
             http_server.url(),
             OAuthCredentialsStoreMode::File,
-            codex_config::types::AuthKeyringBackendKind::default(),
+            omc_config::types::AuthKeyringBackendKind::default(),
         )
         .await?
     );
@@ -5718,11 +5718,11 @@ async fn write_fallback_oauth_tokens(
         "expires_at": expires_at,
     }))?;
 
-    codex_rmcp_client::save_oauth_tokens(
+    omc_rmcp_client::save_oauth_tokens(
         server_name,
         &tokens,
         OAuthCredentialsStoreMode::File,
-        codex_config::types::AuthKeyringBackendKind::default(),
+        omc_config::types::AuthKeyringBackendKind::default(),
     )
     .await
 }

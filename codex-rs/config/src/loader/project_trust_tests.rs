@@ -15,8 +15,8 @@ use crate::loader::test_support::TestFileSystem;
 use crate::loader::test_support::load_layers;
 use crate::loader::test_support::write_project_config;
 use crate::merge::merge_toml_values;
-use codex_protocol::config_types::TrustLevel;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::config_types::TrustLevel;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use std::collections::HashMap;
 use tempfile::tempdir;
@@ -835,7 +835,7 @@ fn project_environment_filters_keep_excluded_hosts_out_of_children() {
             .clone()
             .try_into()
             .expect("valid shell environment policy");
-        let actual = codex_protocol::shell_environment::populate_env(
+        let actual = omc_protocol::shell_environment::populate_env(
             [
                 ("GH_HOST", host),
                 ("AWS_SECRET_ACCESS_KEY", "unrelated_secret"),

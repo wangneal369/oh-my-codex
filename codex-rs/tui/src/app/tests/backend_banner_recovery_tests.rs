@@ -3,11 +3,11 @@ use crate::app::rate_limit_refresh::RateLimitReadStatus;
 use crate::app::rate_limit_refresh::RateLimitRefreshOutcome;
 use app_test_support::ChatGptAuthFixture;
 use app_test_support::write_chatgpt_auth;
-use codex_app_server_protocol::CodexErrorInfo;
-use codex_app_server_protocol::ErrorNotification;
-use codex_app_server_protocol::GetAccountRateLimitsResponse;
-use codex_app_server_protocol::SpendControlUnit;
-use codex_config::types::AuthCredentialsStoreMode;
+use omc_app_server_protocol::CodexErrorInfo;
+use omc_app_server_protocol::ErrorNotification;
+use omc_app_server_protocol::GetAccountRateLimitsResponse;
+use omc_app_server_protocol::SpendControlUnit;
+use omc_config::types::AuthCredentialsStoreMode;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use wiremock::Mock;
@@ -143,7 +143,7 @@ async fn luna_reserve_periodic_refresh_adapts_without_an_experiment_banner() -> 
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
     app.config.codex_home = home.path().to_path_buf().abs();
     app.config.chatgpt_base_url = backend.uri();
-    app.config.sqlite = codex_state::SqliteConfig::new_for_testing(home.path().abs());
+    app.config.sqlite = omc_state::SqliteConfig::new_for_testing(home.path().abs());
     set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
     let mut session = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
@@ -220,7 +220,7 @@ async fn backend_banner_limit_error_refreshes_again_after_intervening_rolling_ha
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
     app.config.codex_home = home.path().to_path_buf().abs();
     app.config.chatgpt_base_url = server.uri();
-    app.config.sqlite = codex_state::SqliteConfig::new_for_testing(home.path().abs());
+    app.config.sqlite = omc_state::SqliteConfig::new_for_testing(home.path().abs());
     set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
     app.thread_ledger.current_mut().chat_widget.set_model("test-model-a");
     let mut healthy = response_with_banner();
@@ -302,12 +302,12 @@ async fn backend_banner_limit_error_refreshes_again_after_intervening_rolling_ha
     .await?;
     let mut rolling = response_with_banner().rate_limits;
     rolling.rate_limit_reached_type =
-        Some(codex_app_server_protocol::RateLimitReachedType::WorkspaceMemberCreditsDepleted);
+        Some(omc_app_server_protocol::RateLimitReachedType::WorkspaceMemberCreditsDepleted);
     app.handle_app_server_event(
         &session,
-        codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+        omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
             ServerNotification::AccountRateLimitsUpdated(
-                codex_app_server_protocol::AccountRateLimitsUpdatedNotification {
+                omc_app_server_protocol::AccountRateLimitsUpdatedNotification {
                     rate_limits: rolling.clone(),
                 },
             ),
@@ -340,9 +340,9 @@ async fn backend_banner_limit_error_refreshes_again_after_intervening_rolling_ha
     // aggregate reached_type: included usage for other models is still available.
     app.handle_app_server_event(
         &session,
-        codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+        omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
             ServerNotification::AccountRateLimitsUpdated(
-                codex_app_server_protocol::AccountRateLimitsUpdatedNotification {
+                omc_app_server_protocol::AccountRateLimitsUpdatedNotification {
                     rate_limits: rolling,
                 },
             ),
@@ -395,9 +395,9 @@ async fn backend_banner_rolling_only_recovery_holds_new_input() -> Result<()> {
     rolling.spend_control_reached = Some(true);
     app.handle_app_server_event(
         &session,
-        codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+        omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
             ServerNotification::AccountRateLimitsUpdated(
-                codex_app_server_protocol::AccountRateLimitsUpdatedNotification {
+                omc_app_server_protocol::AccountRateLimitsUpdatedNotification {
                     rate_limits: rolling,
                 },
             ),
@@ -455,9 +455,9 @@ async fn backend_banner_account_changes_invalidate_pending_recovery() -> Result<
         .unwrap();
     app.handle_app_server_event(
         &session,
-        codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+        omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
             ServerNotification::AccountUpdated(
-                codex_app_server_protocol::AccountUpdatedNotification {
+                omc_app_server_protocol::AccountUpdatedNotification {
                     reason: None,
                     auth_mode: None,
                     plan_type: None,
@@ -532,9 +532,9 @@ async fn backend_banner_reset_redemption_rejects_pre_reset_content() -> Result<(
             idempotency_key: "mock-reset".into(),
             credit_id: None,
             result: Ok(
-                codex_app_server_protocol::ConsumeAccountRateLimitResetCreditResponse {
+                omc_app_server_protocol::ConsumeAccountRateLimitResetCreditResponse {
                     outcome:
-                        codex_app_server_protocol::ConsumeAccountRateLimitResetCreditOutcome::Reset,
+                        omc_app_server_protocol::ConsumeAccountRateLimitResetCreditOutcome::Reset,
                 },
             ),
         },
@@ -543,7 +543,7 @@ async fn backend_banner_reset_redemption_rejects_pre_reset_content() -> Result<(
     let mut recovered = banner.clone();
     recovered.rate_limit_upsell = None;
     recovered.rate_limit_reset_credits =
-        Some(codex_app_server_protocol::RateLimitResetCreditsSummary {
+        Some(omc_app_server_protocol::RateLimitResetCreditsSummary {
             available_count: 0,
             credits: None,
         });

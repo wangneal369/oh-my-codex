@@ -10,22 +10,22 @@ use crate::auth::McpAuthProvider;
 use crate::auth::McpRequestAuthSession;
 use crate::mcp::CODEX_APPS_MCP_SERVER_NAME;
 use crate::runtime::McpRuntimeContext;
-use codex_config::AppToolApproval;
-use codex_config::McpServerAuth;
-use codex_config::McpServerConfig;
-use codex_config::McpServerOAuthConfig;
-use codex_config::McpServerTransportConfig;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_exec_server::Environment;
-use codex_login::CodexAuth;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_rmcp_client::McpOAuthRefreshMode;
-use codex_rmcp_client::McpProtocolMode;
-use codex_rmcp_client::StoredOAuthCredentialSnapshot;
-use codex_rmcp_client::StoredOAuthTokens;
-use codex_utils_path_uri::PathUri;
-use codex_utils_redacted_string::RedactedString;
+use omc_config::AppToolApproval;
+use omc_config::McpServerAuth;
+use omc_config::McpServerConfig;
+use omc_config::McpServerOAuthConfig;
+use omc_config::McpServerTransportConfig;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_exec_server::Environment;
+use omc_login::CodexAuth;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_rmcp_client::McpOAuthRefreshMode;
+use omc_rmcp_client::McpProtocolMode;
+use omc_rmcp_client::StoredOAuthCredentialSnapshot;
+use omc_rmcp_client::StoredOAuthTokens;
+use omc_utils_path_uri::PathUri;
+use omc_utils_redacted_string::RedactedString;
 use rmcp::model::ElicitationCapability;
 use tracing::warn;
 
@@ -42,7 +42,7 @@ pub(crate) enum McpCredentialPolicy {
 /// MCP server after runtime additions have been applied.
 #[derive(Debug, Clone)]
 pub struct EffectiveMcpServer {
-    pub(crate) parent_socket: Option<codex_rmcp_client::ParentSocket>,
+    pub(crate) parent_socket: Option<omc_rmcp_client::ParentSocket>,
     config: McpServerConfig,
     request_auth_provider: Option<McpRequestAuthSession>,
     request_hook: Option<crate::McpRequestHookProvider>,
@@ -144,7 +144,7 @@ impl EffectiveMcpServer {
 
     pub(crate) fn with_parent_socket(
         mut self,
-        socket: Option<codex_rmcp_client::ParentSocket>,
+        socket: Option<omc_rmcp_client::ParentSocket>,
     ) -> Self {
         self.parent_socket = socket;
         self
@@ -205,7 +205,7 @@ pub(crate) struct McpServerConnectionIdentity {
     upstream_url: Option<RedactedString>,
     environment_id: String,
     host_plugin_root: Option<PathUri>,
-    parent_socket: Option<codex_rmcp_client::ParentSocket>,
+    parent_socket: Option<omc_rmcp_client::ParentSocket>,
     oauth_store: Option<(OAuthCredentialsStoreMode, AuthKeyringBackendKind)>,
     oauth_refresh_mode: Option<McpOAuthRefreshMode>,
     oauth_config: Option<McpServerOAuthConfig>,
@@ -218,7 +218,7 @@ pub(crate) struct McpServerConnectionIdentity {
     runtime_auth_token: Option<String>,
     request_auth_provider: Option<McpRequestAuthSession>,
     request_hook: Option<crate::McpRequestHookProvider>,
-    runtime_auth_mode: Option<codex_features::RuntimeAuthMode>,
+    runtime_auth_mode: Option<omc_features::RuntimeAuthMode>,
     client_elicitation_capability: ElicitationCapability,
     client_mcp_extensions: ClientMcpExtensions,
     agent_plugin: bool,
@@ -237,7 +237,7 @@ impl McpServerConnectionIdentity {
         resolved_environment: &Result<Option<Arc<Environment>>, String>,
         runtime_context: &McpRuntimeContext,
         runtime_auth_provider: Option<&McpAuthProvider>,
-        runtime_auth_mode: Option<codex_features::RuntimeAuthMode>,
+        runtime_auth_mode: Option<omc_features::RuntimeAuthMode>,
         auth: Option<&CodexAuth>,
         client_elicitation_capability: ElicitationCapability,
         client_mcp_extensions: ClientMcpExtensions,

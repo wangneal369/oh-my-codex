@@ -5,7 +5,7 @@ use crate::guardian::GuardianApprovalRequest;
 use crate::guardian::GuardianReviewContext;
 use crate::guardian::review_session::GuardianReviewSessionOutcome;
 use crate::session::session::Session;
-use codex_guardian_reviewer::ReviewFeedbackSettings;
+use omc_guardian_reviewer::ReviewFeedbackSettings;
 
 impl GuardianReviewSession {
     pub(in crate::guardian) async fn record_failed_review(

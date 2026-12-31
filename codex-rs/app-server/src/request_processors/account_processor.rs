@@ -9,17 +9,17 @@ use crate::auth_mode::auth_mode_to_api;
 use crate::external_auth::ExternalAuthBridge;
 use crate::model_catalog::ModelCatalog;
 use crate::outgoing_message::AccountNotification;
-use codex_app_server_protocol::BedrockProviderId;
-use codex_app_server_protocol::DesktopOnboardingEntrypoint;
-use codex_app_server_protocol::GetAccountRateLimitsParams;
-use codex_core::McpRefreshReason;
-use codex_login::LoginOnboardingEntrypoint;
-use codex_login::login_with_bedrock_access_keys;
-use codex_mcp::ema_auth_scope;
-use codex_model_provider::is_supported_amazon_bedrock_region;
-use codex_model_provider::provider_uses_first_party_auth_path;
-use codex_otel::auth_storage::AuthStorageOriginator;
-use codex_rmcp_client::EnterpriseOAuthCredentialGuard;
+use omc_app_server_protocol::BedrockProviderId;
+use omc_app_server_protocol::DesktopOnboardingEntrypoint;
+use omc_app_server_protocol::GetAccountRateLimitsParams;
+use omc_core::McpRefreshReason;
+use omc_login::LoginOnboardingEntrypoint;
+use omc_login::login_with_bedrock_access_keys;
+use omc_mcp::ema_auth_scope;
+use omc_model_provider::is_supported_amazon_bedrock_region;
+use omc_model_provider::provider_uses_first_party_auth_path;
+use omc_otel::auth_storage::AuthStorageOriginator;
+use omc_rmcp_client::EnterpriseOAuthCredentialGuard;
 
 mod account_switching_policy;
 mod backend_client;
@@ -122,7 +122,7 @@ pub(crate) struct AccountRequestProcessor {
     workspace_routing_shutdown: CancellationToken,
     gateway_login: Arc<std::sync::Mutex<Option<gateway_oauth::ActiveGatewayLogin>>>,
     gateway_clients:
-        Arc<std::sync::Mutex<HashMap<String, Arc<codex_model_provider::GatewayAuthManager>>>>,
+        Arc<std::sync::Mutex<HashMap<String, Arc<omc_model_provider::GatewayAuthManager>>>>,
     _gateway_notifications: Arc<tokio_util::task::AbortOnDropHandle<()>>,
     pub(super) enterprise_login: Arc<enterprise_login::EnterpriseLoginState>,
 }
@@ -161,7 +161,7 @@ impl AccountRequestProcessor {
             workspace_routing_shutdown: CancellationToken::new(),
             enterprise_login,
         });
-        let resolver: Arc<dyn codex_login::WorkspaceRoutingResolver> = processor.clone();
+        let resolver: Arc<dyn omc_login::WorkspaceRoutingResolver> = processor.clone();
         processor
             .auth_manager
             .set_workspace_routing_resolver(Arc::downgrade(&resolver));
@@ -306,7 +306,7 @@ impl AccountRequestProcessor {
                 let refresh_thread_manager = Arc::clone(thread_manager);
                 let refresh_config_manager = config_manager.clone();
                 let on_effective_plugins_changed: Arc<
-                    dyn Fn(codex_core_plugins::EffectivePluginsChange) + Send + Sync,
+                    dyn Fn(omc_core_plugins::EffectivePluginsChange) + Send + Sync,
                 > = Arc::new(move |change| {
                     Self::spawn_effective_plugins_changed_task(
                         Arc::clone(&refresh_thread_manager),
@@ -1278,7 +1278,7 @@ pub(crate) async fn logout_single_account(
         Some(key) => key.lock().await,
         None => Ok(None),
     };
-    let logged_out = codex_login::logout_with_revoke(
+    let logged_out = omc_login::logout_with_revoke(
         &config.codex_home,
         config.cli_auth_credentials_store_mode,
         config.auth_keyring_backend_kind(),
@@ -1350,8 +1350,8 @@ pub(crate) async fn logout_configured_account(
 struct EnterpriseLogoutKey {
     name: String,
     issuer: String,
-    backend: codex_config::types::AuthKeyringBackendKind,
-    store_mode: codex_config::types::OAuthCredentialsStoreMode,
+    backend: omc_config::types::AuthKeyringBackendKind,
+    store_mode: omc_config::types::OAuthCredentialsStoreMode,
 }
 
 fn enterprise_logout_key(

@@ -7,36 +7,36 @@ use crate::context::ImageResizeNotice;
 use crate::context::ImageResizeNoticeSource;
 use crate::context::ResizedImage;
 use crate::original_image_detail::can_request_original_image_detail;
-use codex_analytics::ImageDetailSetting;
-use codex_analytics::ImagePreparationMetadata;
-use codex_attachment_store::AttachmentStore;
-use codex_attachment_store::PreparedImageInfo;
-use codex_attachment_store::SanitizedImageColor;
-use codex_attachment_store::UploadContent;
-use codex_attachment_store::UploadRequest;
-use codex_attachment_store::UploadResult;
-use codex_context_fragments::AnnotatedContent;
-use codex_context_fragments::set_annotated_content;
-use codex_context_fragments::to_annotated_content;
-use codex_features::Feature;
-use codex_history::CodexHarnessMetadata;
-use codex_history::ImageReplaySource;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ModelInfo;
-use codex_utils_cache::sha1_digest;
-use codex_utils_image::EncodedImage;
-use codex_utils_image::ImageProcessingError;
-use codex_utils_image::PromptImageDecoder;
-use codex_utils_image::PromptImageMode;
-use codex_utils_image::data_url_from_bytes;
-use codex_utils_image::load_data_url_for_prompt;
+use omc_analytics::ImageDetailSetting;
+use omc_analytics::ImagePreparationMetadata;
+use omc_attachment_store::AttachmentStore;
+use omc_attachment_store::PreparedImageInfo;
+use omc_attachment_store::SanitizedImageColor;
+use omc_attachment_store::UploadContent;
+use omc_attachment_store::UploadRequest;
+use omc_attachment_store::UploadResult;
+use omc_context_fragments::AnnotatedContent;
+use omc_context_fragments::set_annotated_content;
+use omc_context_fragments::to_annotated_content;
+use omc_features::Feature;
+use omc_history::CodexHarnessMetadata;
+use omc_history::ImageReplaySource;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ModelInfo;
+use omc_utils_cache::sha1_digest;
+use omc_utils_image::EncodedImage;
+use omc_utils_image::ImageProcessingError;
+use omc_utils_image::PromptImageDecoder;
+use omc_utils_image::PromptImageMode;
+use omc_utils_image::data_url_from_bytes;
+use omc_utils_image::load_data_url_for_prompt;
 use tracing::warn;
 
 pub(crate) const IMAGE_PROCESSING_ERROR_PLACEHOLDER: &str =
@@ -365,7 +365,7 @@ async fn prepare_message_content(
                     *item = AnnotatedContent::text(
                         error.placeholder(),
                         ContentItemKind(ImagePreparationError::KIND.to_string()),
-                        codex_protocol::models::ContentItemMetadata::harness(),
+                        omc_protocol::models::ContentItemMetadata::harness(),
                     );
                 }
             }

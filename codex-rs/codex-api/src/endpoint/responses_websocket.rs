@@ -24,12 +24,12 @@ use crate::sse::process_responses_event;
 use crate::sse::responses::CyberRefusal;
 use crate::telemetry::WebsocketTelemetry;
 use bytes::Bytes;
-use codex_client::TransportError;
-use codex_http_client::CodexHeaderMap;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::RetryAfter;
-use codex_websocket_client::WebSocketConnection;
-use codex_websocket_client::WebSocketConnector;
+use omc_client::TransportError;
+use omc_http_client::CodexHeaderMap;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::RetryAfter;
+use omc_websocket_client::WebSocketConnection;
+use omc_websocket_client::WebSocketConnector;
 use futures::FutureExt;
 use futures::Sink;
 use futures::SinkExt;
@@ -78,7 +78,7 @@ use url::Url;
 
 struct WsStream {
     max_message_bytes: Option<usize>,
-    routing_affinity: Option<codex_http_client::ChatGptRoutingAffinity>,
+    routing_affinity: Option<omc_http_client::ChatGptRoutingAffinity>,
     handshake_models_etag: Option<String>,
     tx_command: mpsc::Sender<WsCommand>,
     rx_message: mpsc::UnboundedReceiver<Result<Message, WsError>>,
@@ -207,7 +207,7 @@ where
                         Poll::Ready(Ok(())) => self.queued_pongs = 0,
                         Poll::Ready(Err(error))
                             if !recovering
-                                || codex_websocket_client::network_policy_denial(&error)
+                                || omc_websocket_client::network_policy_denial(&error)
                                     .is_some() =>
                         {
                             return Poll::Ready(Err(error));
@@ -252,14 +252,14 @@ where
 
     async fn recover(&mut self, error: WsError, deadline: Instant) -> WsError {
         if matches!(error, WsError::ConnectionClosed)
-            || codex_websocket_client::network_policy_denial(&error).is_some()
+            || omc_websocket_client::network_policy_denial(&error).is_some()
         {
             return error;
         }
         // Drain immediately readable replies until the socket would block.
         let replies = poll_fn(|cx| self.poll_incoming(cx, /*recovering*/ true));
         if let Ok(Err(read_error)) = tokio::time::timeout_at(deadline, replies).await
-            && codex_websocket_client::network_policy_denial(&read_error).is_some()
+            && omc_websocket_client::network_policy_denial(&read_error).is_some()
         {
             return read_error;
         }
@@ -352,7 +352,7 @@ impl WsStream {
         + Unpin
         + 'static,
         max_message_bytes: Option<usize>,
-        routing_affinity: Option<codex_http_client::ChatGptRoutingAffinity>,
+        routing_affinity: Option<omc_http_client::ChatGptRoutingAffinity>,
     ) -> Self {
         let (tx_command, rx_command) = mpsc::channel::<WsCommand>(32);
         let (tx_message, rx_message) = mpsc::unbounded_channel();
@@ -449,7 +449,7 @@ const PREVIOUS_RESPONSE_NOT_FOUND_CODE: &str = "previous_response_not_found";
 const PREVIOUS_RESPONSE_NOT_FOUND_MESSAGE: &str =
     "Previous response was not found. Retrying the full request.";
 const RESPONSES_WEBSOCKET_TIMING_KIND: &str = "responsesapi.websocket_timing";
-const RESPONSES_WEBSOCKET_TIMING_EVENT_TARGET: &str = "codex_api::responses_websocket_timing";
+const RESPONSES_WEBSOCKET_TIMING_EVENT_TARGET: &str = "omc_api::responses_websocket_timing";
 const SESSION_ID_CLIENT_METADATA_KEY: &str = "session_id";
 const THREAD_ID_CLIENT_METADATA_KEY: &str = "thread_id";
 const TURN_ID_CLIENT_METADATA_KEY: &str = "turn_id";
@@ -484,7 +484,7 @@ impl WsStreamSlot {
 }
 
 pub struct ResponsesWebsocketConnection {
-    routing_affinity: Option<codex_http_client::ChatGptRoutingAffinity>,
+    routing_affinity: Option<omc_http_client::ChatGptRoutingAffinity>,
     stream: Arc<WsStreamSlot>,
     // TODO (pakrym): is this the right place for timeout?
     idle_timeout: Duration,
@@ -985,14 +985,14 @@ fn websocket_config() -> WebSocketConfig {
 }
 
 fn map_ws_stream_error(error: WsError) -> ApiError {
-    match codex_websocket_client::network_policy_denial(&error) {
+    match omc_websocket_client::network_policy_denial(&error) {
         Some(denied) => ApiError::Transport(TransportError::Policy(denied)),
         None => ApiError::Stream(error.to_string()),
     }
 }
 
 fn map_ws_error(err: WsError, url: &Url) -> ApiError {
-    if let Some(denied) = codex_websocket_client::network_policy_denial(&err) {
+    if let Some(denied) = omc_websocket_client::network_policy_denial(&err) {
         return ApiError::Transport(TransportError::Policy(denied));
     }
     match err {
@@ -1427,7 +1427,7 @@ fn emit_responses_websocket_timing_event(
     }
 
     // This full payload is excluded from always-on sinks. Opt in with
-    // `RUST_LOG='codex_api::responses_websocket_timing=trace'`.
+    // `RUST_LOG='omc_api::responses_websocket_timing=trace'`.
     tracing::event!(
         name: RESPONSES_WEBSOCKET_TIMING_KIND,
         target: RESPONSES_WEBSOCKET_TIMING_EVENT_TARGET,
@@ -1473,10 +1473,10 @@ mod tests {
     use super::*;
     use crate::common::ResponseCreateWsRequest;
     use crate::common::ResponsesApiRequest;
-    use codex_protocol::ResponseItemId;
-    use codex_protocol::error::CodexErrorSubreason;
-    use codex_protocol::models::ContentItem;
-    use codex_protocol::models::ResponseItem;
+    use omc_protocol::ResponseItemId;
+    use omc_protocol::error::CodexErrorSubreason;
+    use omc_protocol::models::ContentItem;
+    use omc_protocol::models::ResponseItem;
     use http::HeaderValue;
     use pretty_assertions::assert_eq;
     use serde_json::json;
@@ -1521,7 +1521,7 @@ mod tests {
     fn assert_serialized_request(country_code: Option<&str>, expected_country: Option<Value>) {
         let api_request = ResponsesApiRequest {
             request_country: country_code
-                .map(codex_protocol::RequestCountry::from_iso_code)
+                .map(omc_protocol::RequestCountry::from_iso_code)
                 .transpose()
                 .expect("country is valid")
                 .unwrap_or_default(),
@@ -1558,11 +1558,11 @@ mod tests {
             service_tier: Some("priority".to_string()),
             prompt_cache_key: Some("cache-key".to_string()),
             prompt_cache_options: Some(crate::PromptCacheOptions {
-                ttl: codex_protocol::turn_input::PromptCacheTtl::TwelveHours,
+                ttl: omc_protocol::turn_input::PromptCacheTtl::TwelveHours,
             }),
             text: None,
             access_programs: Some(
-                codex_protocol::turn_input::CyberAccessProgram::DaybreakBlue.into(),
+                omc_protocol::turn_input::CyberAccessProgram::DaybreakBlue.into(),
             ),
             client_metadata: Some(HashMap::from([(
                 "traceparent".to_string(),
@@ -1704,7 +1704,7 @@ mod tests {
             let wrapped = parse_wrapped_websocket_error_event(&payload).expect("websocket error");
             let api_error = map_wrapped_websocket_error_event(wrapped, payload).expect("API error");
             let err = crate::api_bridge::map_api_error(api_error);
-            let codex_protocol::error::CodexErrorDetails::UsageLimitReached(usage_limit) =
+            let omc_protocol::error::CodexErrorDetails::UsageLimitReached(usage_limit) =
                 err.details()
             else {
                 panic!("expected usage-limit error, got {err:?}");
@@ -1783,7 +1783,7 @@ mod tests {
             assert_eq!(
                 matches!(
                     error.details(),
-                    codex_protocol::error::CodexErrorDetails::ContextWindowExceeded
+                    omc_protocol::error::CodexErrorDetails::ContextWindowExceeded
                 ),
                 status == 400
             );

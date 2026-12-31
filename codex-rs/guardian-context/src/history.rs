@@ -16,20 +16,20 @@ use std::io;
 use std::io::Write;
 use std::sync::Arc;
 
-use codex_context_fragments::COMPACTION_SUMMARY_KIND;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::InternalChatMessageMetadataPassthrough;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::executed_tool_call_metadata_bytes;
+use omc_context_fragments::COMPACTION_SUMMARY_KIND;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::InternalChatMessageMetadataPassthrough;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::executed_tool_call_metadata_bytes;
 
 use crate::ContextBudgeting;
 use crate::SectionHistory;
-use codex_history::GuardianHistoryCheckpoint;
-use codex_history::ResponseItemEnvelope;
-use codex_history::RetainedInputSource;
+use omc_history::GuardianHistoryCheckpoint;
+use omc_history::ResponseItemEnvelope;
+use omc_history::RetainedInputSource;
 
 const MAX_ITEMS_PER_KIND: usize = 128;
 const NON_USER_RETENTION_DIVISOR: usize = 2;

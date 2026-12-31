@@ -6,11 +6,11 @@ pub(crate) mod turn;
 use crate::config::Config;
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
-use codex_features::Feature;
-use codex_login::AuthOwner;
-use codex_protocol::openai_models::SavedDaybreakChoice;
-use codex_thread_store::PendingDaybreakPreference;
-use codex_thread_store::ThreadStoreError;
+use omc_features::Feature;
+use omc_login::AuthOwner;
+use omc_protocol::openai_models::SavedDaybreakChoice;
+use omc_thread_store::PendingDaybreakPreference;
+use omc_thread_store::ThreadStoreError;
 
 /// The saved choice and the account under which the choice was observed.
 #[derive(Clone, Debug)]
@@ -34,8 +34,8 @@ pub(crate) async fn spawning_intent(
     spawn_owner: Option<&AuthOwner>,
 ) -> Option<SavedIntent> {
     let owner = spawn_owner?;
-    if turn.config.model_provider_id != codex_model_provider_info::OPENAI_PROVIDER_ID
-        || !codex_model_provider::provider_uses_first_party_auth_path(turn.provider.info())
+    if turn.config.model_provider_id != omc_model_provider_info::OPENAI_PROVIDER_ID
+        || !omc_model_provider::provider_uses_first_party_auth_path(turn.provider.info())
     {
         return None;
     }
@@ -94,7 +94,7 @@ pub(crate) async fn saved_choice(session: &Session) -> Result<Option<bool>, Stri
 
 fn supported_config(config: &Config) -> bool {
     config.features.enabled(Feature::DaybreakProgramPropagation)
-        && config.model_provider_id == codex_model_provider_info::OPENAI_PROVIDER_ID
+        && config.model_provider_id == omc_model_provider_info::OPENAI_PROVIDER_ID
         && config
             .model_provider
             .supports_cyber_access_programs(&config.model_provider_id)

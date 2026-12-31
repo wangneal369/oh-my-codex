@@ -181,7 +181,7 @@ impl AsyncQuestions {
             return;
         }
         let reply = crate::async_question_reply::render(&answers);
-        if reply.chars().count() > codex_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS {
+        if reply.chars().count() > omc_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS {
             self.composer.show_footer_flash(
                 "Answer too long; shorten it before sending".into(),
                 Duration::from_secs(5),

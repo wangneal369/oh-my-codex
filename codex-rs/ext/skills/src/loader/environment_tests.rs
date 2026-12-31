@@ -1,16 +1,16 @@
 use std::fs;
 
-use codex_exec_server::CapabilityRootDiscoverRequest;
-use codex_exec_server::CapabilityRootsDiscoverParams;
-use codex_exec_server::FileSystemEnvironmentAccessor;
-use codex_exec_server::LOCAL_FS;
-use codex_exec_server::discover_capability_roots;
-use codex_protocol::protocol::Product;
-use codex_skills::EnvironmentSkillMetadata;
-use codex_skills::SkillDependencies;
-use codex_skills::SkillPolicy;
-use codex_skills::SkillToolDependency;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server::CapabilityRootDiscoverRequest;
+use omc_exec_server::CapabilityRootsDiscoverParams;
+use omc_exec_server::FileSystemEnvironmentAccessor;
+use omc_exec_server::LOCAL_FS;
+use omc_exec_server::discover_capability_roots;
+use omc_protocol::protocol::Product;
+use omc_skills::EnvironmentSkillMetadata;
+use omc_skills::SkillDependencies;
+use omc_skills::SkillPolicy;
+use omc_skills::SkillToolDependency;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use tempfile::tempdir;
 

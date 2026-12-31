@@ -1,7 +1,7 @@
 //! Replay and captions reconcile once across thread and session changes.
 
 use super::*;
-use codex_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItem;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]

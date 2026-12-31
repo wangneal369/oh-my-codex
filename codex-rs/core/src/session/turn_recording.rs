@@ -12,19 +12,19 @@ use crate::session::TurnInput;
 use crate::session::TurnInputQueue;
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::items::FunctionCallOutputItem;
-use codex_protocol::items::FunctionCallOutputKind;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::protocol::AdditionalContextKind;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_thread_store::PersistContext;
-use codex_user_input::ResolvedUserInput;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::items::FunctionCallOutputItem;
+use omc_protocol::items::FunctionCallOutputKind;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::protocol::AdditionalContextKind;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_thread_store::PersistContext;
+use omc_user_input::ResolvedUserInput;
 use std::borrow::Cow;
 use std::sync::Arc;
 use tracing::instrument;
@@ -289,7 +289,7 @@ pub(super) async fn record_pending_input(
     turn_context: &Arc<TurnContext>,
     model_info: &ModelInfo,
     pending_input: TurnInput,
-    additional_contexts: Vec<codex_hooks::HookContext>,
+    additional_contexts: Vec<omc_hooks::HookContext>,
     persist_context: PersistContext,
 ) -> std::io::Result<Option<u64>> {
     let mut response_item_sequence = None;

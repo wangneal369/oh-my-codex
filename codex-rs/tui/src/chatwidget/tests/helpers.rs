@@ -1,9 +1,9 @@
 use super::*;
 use crate::test_support::boxed_future;
-use codex_app_server_protocol::GeneratedImageRef;
-use codex_app_server_protocol::ImageGenerationItem;
-use codex_app_server_protocol::PluginAvailability;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_app_server_protocol::GeneratedImageRef;
+use omc_app_server_protocol::ImageGenerationItem;
+use omc_app_server_protocol::PluginAvailability;
+use omc_utils_absolute_path::test_support::PathExt;
 use pretty_assertions::assert_eq;
 
 #[track_caller]
@@ -28,7 +28,7 @@ pub(super) async fn test_config() -> (tempfile::TempDir, Config) {
     // Keep generic UI snapshots stable when the bundled catalog default changes.
     config.model = Some("gpt-5.6-sol".to_string());
     config.codex_home = codex_home.path().abs();
-    config.sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.path().abs());
+    config.sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.path().abs());
     config.log_dir = codex_home.path().join("log");
     config.cwd = PathBuf::from(test_path_display("/tmp/project")).abs();
     config.config_layer_stack = ConfigLayerStack::default();
@@ -210,7 +210,7 @@ pub(super) fn test_model_catalog(config: &Config) -> Arc<ModelCatalog> {
             Some(config.model_provider_id.clone()),
         )
         .with_collaboration_modes(
-            codex_models_manager::collaboration_mode_presets::builtin_collaboration_mode_presets(),
+            omc_models_manager::collaboration_mode_presets::builtin_collaboration_mode_presets(),
         ),
     )
 }
@@ -525,8 +525,8 @@ fn thread_id(chat: &ChatWidget) -> String {
     chat.thread_id.map(|id| id.to_string()).unwrap_or_default()
 }
 
-fn token_usage_breakdown(usage: TokenUsage) -> codex_app_server_protocol::TokenUsageBreakdown {
-    codex_app_server_protocol::TokenUsageBreakdown {
+fn token_usage_breakdown(usage: TokenUsage) -> omc_app_server_protocol::TokenUsageBreakdown {
+    omc_app_server_protocol::TokenUsageBreakdown {
         total_tokens: usage.total_tokens,
         input_tokens: usage.input_tokens,
         cached_input_tokens: usage.cached_input_tokens,
@@ -541,14 +541,14 @@ pub(super) fn handle_token_count(chat: &mut ChatWidget, info: Option<TokenUsageI
         Some(info) => {
             chat.handle_server_notification(
                 ServerNotification::ThreadTokenUsageUpdated(
-                    codex_app_server_protocol::ThreadTokenUsageUpdatedNotification {
+                    omc_app_server_protocol::ThreadTokenUsageUpdatedNotification {
                         thread_id: thread_id(chat),
                         turn_id: chat
                             .turn_lifecycle
                             .last_turn_id
                             .clone()
                             .unwrap_or_else(|| "turn-1".to_string()),
-                        token_usage: codex_app_server_protocol::ThreadTokenUsage {
+                        token_usage: omc_app_server_protocol::ThreadTokenUsage {
                             total: token_usage_breakdown(info.total_token_usage),
                             last: token_usage_breakdown(info.last_token_usage),
                             model_context_window: info.model_context_window,
@@ -674,7 +674,7 @@ pub(super) fn start_agent_message(chat: &mut ChatWidget, text: &str, phase: Opti
 pub(crate) fn handle_agent_message_delta(chat: &mut ChatWidget, delta: impl Into<String>) {
     chat.handle_server_notification(
         ServerNotification::AgentMessageDelta(
-            codex_app_server_protocol::AgentMessageDeltaNotification {
+            omc_app_server_protocol::AgentMessageDeltaNotification {
                 thread_id: thread_id(chat),
                 turn_id: chat
                     .turn_lifecycle
@@ -828,7 +828,7 @@ pub(super) fn handle_patch_apply_begin(
             turn_id.into(),
             AppServerThreadItemPayload::FileChange {
                 id: call_id.into(),
-                changes: codex_app_server_protocol::convert_patch_changes(
+                changes: omc_app_server_protocol::convert_patch_changes(
                     &changes, /*environment_cwd*/ None,
                 ),
                 status: AppServerPatchApplyStatus::InProgress,
@@ -852,7 +852,7 @@ pub(super) fn handle_patch_apply_end(
             turn_id.into(),
             AppServerThreadItemPayload::FileChange {
                 id: call_id.into(),
-                changes: codex_app_server_protocol::convert_patch_changes(
+                changes: omc_app_server_protocol::convert_patch_changes(
                     &changes, /*environment_cwd*/ None,
                 ),
                 status,
@@ -1001,7 +1001,7 @@ pub(super) fn replay_agent_message_delta(
 ) {
     chat.handle_server_notification(
         ServerNotification::AgentMessageDelta(
-            codex_app_server_protocol::AgentMessageDeltaNotification {
+            omc_app_server_protocol::AgentMessageDeltaNotification {
                 thread_id: thread_id(chat),
                 turn_id: "turn-1".to_string(),
                 item_id: "msg-1".to_string(),
@@ -1023,7 +1023,7 @@ pub(super) fn begin_exec_with_source(
     // Build the full command vec and parse it using core's parser,
     // then convert to protocol variants for the event payload.
     let command = vec!["bash".to_string(), "-lc".to_string(), raw_cmd.to_string()];
-    let command_actions = codex_shell_command::parse_command::parse_command(&command)
+    let command_actions = omc_shell_command::parse_command::parse_command(&command)
         .into_iter()
         .map(|parsed| AppServerCommandAction::from_core_with_cwd(parsed, &chat.config.cwd))
         .collect();
@@ -1032,7 +1032,7 @@ pub(super) fn begin_exec_with_source(
         sandbox_type: None,
         executor_environment_id: None,
         id: call_id.to_string(),
-        command: codex_shell_command::parse_command::shlex_join(&command),
+        command: omc_shell_command::parse_command::shlex_join(&command),
         cwd: chat.config.cwd.clone().into(),
         process_id: None,
         plugin_id: None,
@@ -1060,7 +1060,7 @@ pub(crate) fn begin_unified_exec_startup(
         sandbox_type: None,
         executor_environment_id: None,
         id: call_id.to_string(),
-        command: codex_shell_command::parse_command::shlex_join(&command),
+        command: omc_shell_command::parse_command::shlex_join(&command),
         cwd: chat.config.cwd.clone().into(),
         process_id: Some(process_id.to_string()),
         plugin_id: None,
@@ -1099,7 +1099,7 @@ pub(super) fn terminal_interaction(
 ) {
     chat.handle_server_notification(
         ServerNotification::TerminalInteraction(
-            codex_app_server_protocol::TerminalInteractionNotification {
+            omc_app_server_protocol::TerminalInteractionNotification {
                 thread_id: thread_id(chat),
                 turn_id: chat
                     .turn_lifecycle
@@ -1202,7 +1202,7 @@ pub(super) fn app_server_turn(
         id: turn_id.to_string(),
         client_turn_id: None,
         root_turn_id: None,
-        items_view: codex_app_server_protocol::TurnItemsView::Full,
+        items_view: omc_app_server_protocol::TurnItemsView::Full,
         items: Vec::new(),
         status,
         error,
@@ -1666,7 +1666,7 @@ pub(super) fn plugins_test_detail(
     summary: PluginSummary,
     description: Option<&str>,
     skills: &[&str],
-    hooks: &[(codex_app_server_protocol::HookEventName, usize)],
+    hooks: &[(omc_app_server_protocol::HookEventName, usize)],
     apps: &[&str],
     mcp_servers: &[&str],
 ) -> PluginDetail {
@@ -1693,7 +1693,7 @@ pub(super) fn plugins_test_detail(
             .enumerate()
             .flat_map(|(event_index, (event_name, handler_count))| {
                 (0..*handler_count).map(move |handler_index| {
-                    codex_app_server_protocol::PluginHookSummary {
+                    omc_app_server_protocol::PluginHookSummary {
                         key: format!("plugin:{event_index}:{handler_index}"),
                         event_name: *event_name,
                     }
@@ -1790,39 +1790,39 @@ pub(super) fn handle_hook_completed(chat: &mut ChatWidget, run: AppServerHookRun
 
 pub(super) fn hook_run(
     run_id: &str,
-    event_name: codex_app_server_protocol::HookEventName,
-    status: codex_app_server_protocol::HookRunStatus,
+    event_name: omc_app_server_protocol::HookEventName,
+    status: omc_app_server_protocol::HookRunStatus,
     status_message: &str,
-    entries: Vec<codex_app_server_protocol::HookOutputEntry>,
-) -> codex_app_server_protocol::HookRunSummary {
-    codex_app_server_protocol::HookRunSummary {
+    entries: Vec<omc_app_server_protocol::HookOutputEntry>,
+) -> omc_app_server_protocol::HookRunSummary {
+    omc_app_server_protocol::HookRunSummary {
         id: run_id.to_string(),
         event_name,
-        handler_type: codex_app_server_protocol::HookHandlerType::Command,
-        execution_mode: codex_app_server_protocol::HookExecutionMode::Sync,
-        scope: codex_app_server_protocol::HookScope::Turn,
+        handler_type: omc_app_server_protocol::HookHandlerType::Command,
+        execution_mode: omc_app_server_protocol::HookExecutionMode::Sync,
+        scope: omc_app_server_protocol::HookScope::Turn,
         source_path: PathBuf::from(test_path_display("/tmp/hooks.json"))
             .abs()
             .into(),
-        source: codex_app_server_protocol::HookSource::User,
+        source: omc_app_server_protocol::HookSource::User,
         display_order: 0,
         status,
         status_message: Some(status_message.to_string()),
         started_at: 1,
         completed_at: matches!(
             status,
-            codex_app_server_protocol::HookRunStatus::Completed
-                | codex_app_server_protocol::HookRunStatus::Failed
-                | codex_app_server_protocol::HookRunStatus::Blocked
-                | codex_app_server_protocol::HookRunStatus::Stopped
+            omc_app_server_protocol::HookRunStatus::Completed
+                | omc_app_server_protocol::HookRunStatus::Failed
+                | omc_app_server_protocol::HookRunStatus::Blocked
+                | omc_app_server_protocol::HookRunStatus::Stopped
         )
         .then_some(11),
         duration_ms: matches!(
             status,
-            codex_app_server_protocol::HookRunStatus::Completed
-                | codex_app_server_protocol::HookRunStatus::Failed
-                | codex_app_server_protocol::HookRunStatus::Blocked
-                | codex_app_server_protocol::HookRunStatus::Stopped
+            omc_app_server_protocol::HookRunStatus::Completed
+                | omc_app_server_protocol::HookRunStatus::Failed
+                | omc_app_server_protocol::HookRunStatus::Blocked
+                | omc_app_server_protocol::HookRunStatus::Stopped
         )
         .then_some(10),
         entries,
@@ -1830,7 +1830,7 @@ pub(super) fn hook_run(
 }
 
 pub(super) async fn assert_hook_events(
-    event_name: codex_app_server_protocol::HookEventName,
+    event_name: omc_app_server_protocol::HookEventName,
     run_id: &str,
     status_message: &str,
 ) {
@@ -1842,7 +1842,7 @@ pub(super) async fn assert_hook_events(
         hook_run(
             run_id,
             event_name,
-            codex_app_server_protocol::HookRunStatus::Running,
+            omc_app_server_protocol::HookRunStatus::Running,
             status_message,
             Vec::new(),
         ),
@@ -1867,13 +1867,13 @@ pub(super) async fn assert_hook_events(
         "hook start should render its status in the activity row: {running}"
     );
 
-    let mut entries = vec![codex_app_server_protocol::HookOutputEntry {
-        kind: codex_app_server_protocol::HookOutputEntryKind::Warning,
+    let mut entries = vec![omc_app_server_protocol::HookOutputEntry {
+        kind: omc_app_server_protocol::HookOutputEntryKind::Warning,
         text: "Heads up from the hook".to_string(),
     }];
-    if event_name != codex_app_server_protocol::HookEventName::Interrupt {
-        entries.push(codex_app_server_protocol::HookOutputEntry {
-            kind: codex_app_server_protocol::HookOutputEntryKind::Context,
+    if event_name != omc_app_server_protocol::HookEventName::Interrupt {
+        entries.push(omc_app_server_protocol::HookOutputEntry {
+            kind: omc_app_server_protocol::HookOutputEntryKind::Context,
             text: "Remember the startup checklist.".to_string(),
         });
     }
@@ -1882,7 +1882,7 @@ pub(super) async fn assert_hook_events(
         hook_run(
             run_id,
             event_name,
-            codex_app_server_protocol::HookRunStatus::Completed,
+            omc_app_server_protocol::HookRunStatus::Completed,
             status_message,
             entries,
         ),

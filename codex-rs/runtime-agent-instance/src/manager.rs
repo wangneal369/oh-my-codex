@@ -9,9 +9,9 @@ use crate::RuntimeAuthError;
 use crate::RuntimeRegistrationMetadata;
 use crate::RuntimeRole;
 use crate::binding::RegistrationTarget;
-use codex_login::AuthManager;
-use codex_login::AuthRuntimeConfig;
-use codex_login::CodexAuth;
+use omc_login::AuthManager;
+use omc_login::AuthRuntimeConfig;
+use omc_login::CodexAuth;
 use std::sync::Arc;
 use url::Url;
 

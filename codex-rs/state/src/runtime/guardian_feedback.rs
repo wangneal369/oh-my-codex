@@ -2,7 +2,7 @@
 //! Insertion and eviction share one budget; deleting the reviewed thread cascades to its evidence.
 
 use super::StateRuntime;
-use codex_protocol::ThreadId;
+use omc_protocol::ThreadId;
 use sqlx::Row;
 use uuid::Uuid;
 

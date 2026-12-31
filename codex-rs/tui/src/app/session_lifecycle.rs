@@ -24,10 +24,10 @@ use crate::chatwidget::ThreadInputStateRestoreMode;
 use crate::chatwidget::UserMessage;
 use crate::multi_agents::SubAgentActivityDisplay;
 use crate::startup_draft::StartupDraftPump;
-use codex_app_server_protocol::SkillScope;
-use codex_app_server_protocol::ThreadNameUpdatedNotification;
-use codex_app_server_protocol::ThreadPrepareApprovedPlanParams;
-use codex_model_provider_info::OPENAI_PROVIDER_ID;
+use omc_app_server_protocol::SkillScope;
+use omc_app_server_protocol::ThreadNameUpdatedNotification;
+use omc_app_server_protocol::ThreadPrepareApprovedPlanParams;
+use omc_model_provider_info::OPENAI_PROVIDER_ID;
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -58,7 +58,7 @@ pub(super) struct PreparedFreshSession {
     pub(super) started: AppServerStartedThread,
     pub(super) provider_fallback: Option<crate::app_server_session::ProviderModelFallback>,
     pub(super) provider_warning: Option<crate::model_catalog::ModelListWarning>,
-    pub(super) thread: Box<codex_app_server_protocol::Thread>,
+    pub(super) thread: Box<omc_app_server_protocol::Thread>,
     pub(super) config: Config,
     pub(super) local_settings: crate::local_settings::LocalSettings,
     pub(super) saved_cloud_environment: Option<(
@@ -359,11 +359,11 @@ impl App {
                 let agent_path = source_agent_path(&thread.source);
                 let is_running = matches!(
                     thread.status,
-                    codex_app_server_protocol::ThreadStatus::Active { .. }
+                    omc_app_server_protocol::ThreadStatus::Active { .. }
                 );
                 let is_closed = matches!(
                     thread.status,
-                    codex_app_server_protocol::ThreadStatus::NotLoaded
+                    omc_app_server_protocol::ThreadStatus::NotLoaded
                 );
                 self.upsert_agent_picker_thread(
                     thread_id,
@@ -619,7 +619,7 @@ impl App {
                     dispatched.retain(|entry| matches!(
                         &entry.request,
                         ServerRequest::McpServerElicitationRequest { params, .. }
-                            if matches!(params.request, codex_app_server_protocol::McpServerElicitationRequest::UserVerification { .. })
+                            if matches!(params.request, omc_app_server_protocol::McpServerElicitationRequest::UserVerification { .. })
                     ));
                 }
             }

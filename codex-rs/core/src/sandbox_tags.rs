@@ -2,11 +2,11 @@
 //! Labels never inspect the filesystem and must not be used for authorization.
 
 use crate::responses_metadata::CodexResponsesMetadata;
-use codex_file_system::WindowsSandboxSelection;
-use codex_protocol::models::PermissionProfile;
-use codex_sandboxing::SandboxType;
-use codex_sandboxing::get_platform_sandbox;
-use codex_sandboxing::policy_transforms::should_require_platform_sandbox;
+use omc_file_system::WindowsSandboxSelection;
+use omc_protocol::models::PermissionProfile;
+use omc_sandboxing::SandboxType;
+use omc_sandboxing::get_platform_sandbox;
+use omc_sandboxing::policy_transforms::should_require_platform_sandbox;
 use std::path::Path;
 
 /// Diagnostic labels captured with a turn's permission configuration.

@@ -1,20 +1,20 @@
 //! Executor-discovered plugin hook admission and trusted MCP routing.
 
-use codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
-use codex_config::HookHandlerConfig;
-use codex_config::types::PluginsConfigToml;
-use codex_exec_server::DiscoveredPluginFiles;
-use codex_exec_server::ExecutorCapabilityDiscoverySnapshot;
-use codex_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_mcp::MCP_TOOL_CODEX_APPS_META_KEY;
-use codex_mcp::ToolInfo;
-use codex_plugin::ExecutorPluginHookSource;
-use codex_plugin::PluginId;
-use codex_plugin::is_allowlisted_bundled_cleanup_hook;
-use codex_plugin::manifest::PluginManifestHooks;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_utils_path_uri::PathUri;
+use omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
+use omc_config::HookHandlerConfig;
+use omc_config::types::PluginsConfigToml;
+use omc_exec_server::DiscoveredPluginFiles;
+use omc_exec_server::ExecutorCapabilityDiscoverySnapshot;
+use omc_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_mcp::MCP_TOOL_CODEX_APPS_META_KEY;
+use omc_mcp::ToolInfo;
+use omc_plugin::ExecutorPluginHookSource;
+use omc_plugin::PluginId;
+use omc_plugin::is_allowlisted_bundled_cleanup_hook;
+use omc_plugin::manifest::PluginManifestHooks;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_utils_path_uri::PathUri;
 use serde_json::Map;
 use serde_json::Value;
 

@@ -3,8 +3,8 @@
 use super::focus_palette::PtyCodex;
 use super::focus_palette::write_test_config;
 use anyhow::Result;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::RequestId;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::RequestId;
 use futures::SinkExt;
 use futures::StreamExt;
 use pretty_assertions::assert_eq;
@@ -34,7 +34,7 @@ async fn connected_trust_cancellation_and_acceptance_control_task_creation() -> 
             config_path,
             format!("{config}\n[tui]\nresume_cwd = \"current\"\n"),
         )?;
-        let socket = codex_app_server_client::app_server_control_socket_path(codex_home.path())?;
+        let socket = omc_app_server_client::app_server_control_socket_path(codex_home.path())?;
         std::fs::create_dir_all(socket.parent().unwrap())?;
         let listener = UnixListener::bind(socket.as_path())?;
         let cwd = repo_root.clone();

@@ -1,11 +1,11 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-guardian-v2"
+name = "omc-guardian-v2"
 version.workspace = true
 
 [lib]
-name = "codex_guardian_v2"
+name = "omc_guardian_v2"
 path = "src/lib.rs"
 doctest = false
 
@@ -13,27 +13,27 @@ doctest = false
 workspace = true
 
 [dependencies]
-codex-thread-context-ids = { workspace = true }
-codex-agent-identity = { workspace = true }
-codex-runtime-agent-instance = { workspace = true }
+omc-thread-context-ids = { workspace = true }
+omc-agent-identity = { workspace = true }
+omc-runtime-agent-instance = { workspace = true }
 anyhow = { workspace = true }
-codex-analytics = { workspace = true }
-codex-api = { workspace = true }
-codex-config = { workspace = true }
-codex-context-fragments = { workspace = true }
-codex-core = { workspace = true }
-codex-extension-api = { workspace = true }
-codex-features = { workspace = true }
-codex-guardian-context = { workspace = true }
-codex-guardian-reviewer = { workspace = true }
-codex-history = { workspace = true }
-codex-http-client = { workspace = true }
-codex-login = { workspace = true }
-codex-model-provider = { workspace = true }
-codex-protocol = { workspace = true }
-codex-prompts = { workspace = true }
-codex-utils-string = { workspace = true }
-codex-websocket-client = { workspace = true }
+omc-analytics = { workspace = true }
+omc-api = { workspace = true }
+omc-config = { workspace = true }
+omc-context-fragments = { workspace = true }
+omc-core = { workspace = true }
+omc-extension-api = { workspace = true }
+omc-features = { workspace = true }
+omc-guardian-context = { workspace = true }
+omc-guardian-reviewer = { workspace = true }
+omc-history = { workspace = true }
+omc-http-client = { workspace = true }
+omc-login = { workspace = true }
+omc-model-provider = { workspace = true }
+omc-protocol = { workspace = true }
+omc-prompts = { workspace = true }
+omc-utils-string = { workspace = true }
+omc-websocket-client = { workspace = true }
 dirs = { workspace = true }
 http = { workspace = true }
 serde_json = { workspace = true }
@@ -43,11 +43,11 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
-codex-thread-context-ids-test-support = { workspace = true }
+omc-thread-context-ids-test-support = { workspace = true }
 base64 = { workspace = true }
-codex-model-provider-info = { workspace = true }
-codex-protocol-test-support = { workspace = true }
-codex-utils-cargo-bin = { workspace = true }
+omc-model-provider-info = { workspace = true }
+omc-protocol-test-support = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
 core_test_support = { workspace = true }
 insta = { workspace = true }
 pretty_assertions = { workspace = true }

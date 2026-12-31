@@ -47,7 +47,7 @@ async fn max_conversation_width_caps_the_inline_frame_without_resizing_the_termi
 async fn max_conversation_width_keeps_fullscreen_shell_links_on_continuation_rows() -> Result<()> {
     use crate::exec_cell::CommandOutput;
     use crate::exec_cell::new_active_exec_command;
-    use codex_app_server_protocol::CommandExecutionSource;
+    use omc_app_server_protocol::CommandExecutionSource;
 
     let url = "https://example.invalid/reports/alpha-bravo-charlie-delta-echo-foxtrot-golf";
     let mut cell = new_active_exec_command(
@@ -318,7 +318,7 @@ async fn max_conversation_width_keeps_full_access_dialog_centered_over_capped_ba
 -> Result<()> {
     let mut app = make_test_app().await;
     app.local_settings.tui.max_conversation_width = Some(20);
-    let preset = codex_utils_approval_presets::builtin_approval_presets()
+    let preset = omc_utils_approval_presets::builtin_approval_presets()
         .into_iter()
         .find(|preset| preset.id == "full-access")
         .unwrap();

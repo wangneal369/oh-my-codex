@@ -1,6 +1,6 @@
 use super::*;
 use crate::create_model_provider;
-use codex_model_provider_info::ModelProviderCapabilities;
+use omc_model_provider_info::ModelProviderCapabilities;
 use pretty_assertions::assert_eq;
 
 #[test]

@@ -1,11 +1,11 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-mcp"
+name = "omc-mcp"
 version.workspace = true
 
 [lib]
-name = "codex_mcp"
+name = "omc_mcp"
 path = "src/lib.rs"
 doctest = false
 
@@ -16,26 +16,26 @@ workspace = true
 anyhow = { workspace = true }
 arc-swap = { workspace = true }
 async-channel = { workspace = true }
-codex-async-utils = { workspace = true }
-codex-api = { workspace = true }
-codex-config = { workspace = true }
-codex-diagnostics = { workspace = true }
-codex-exec-server = { workspace = true }
-codex-features = { workspace = true }
-codex-http-client = { workspace = true }
-codex-login = { workspace = true }
-codex-model-provider = { workspace = true }
-codex-network-proxy = { workspace = true }
-codex-otel = { workspace = true }
-codex-protocol = { workspace = true }
-codex-rmcp-client = { workspace = true }
-codex-runtime-agent-instance = { workspace = true }
-codex-uds = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-path-uri = { workspace = true }
-codex-utils-plugins = { workspace = true }
-codex-utils-process = { workspace = true }
-codex-utils-redacted-string = { workspace = true }
+omc-async-utils = { workspace = true }
+omc-api = { workspace = true }
+omc-config = { workspace = true }
+omc-diagnostics = { workspace = true }
+omc-exec-server = { workspace = true }
+omc-features = { workspace = true }
+omc-http-client = { workspace = true }
+omc-login = { workspace = true }
+omc-model-provider = { workspace = true }
+omc-network-proxy = { workspace = true }
+omc-otel = { workspace = true }
+omc-protocol = { workspace = true }
+omc-rmcp-client = { workspace = true }
+omc-runtime-agent-instance = { workspace = true }
+omc-uds = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-path-uri = { workspace = true }
+omc-utils-plugins = { workspace = true }
+omc-utils-process = { workspace = true }
+omc-utils-redacted-string = { workspace = true }
 futures = { workspace = true }
 http = { workspace = true }
 lru = { workspace = true }
@@ -54,9 +54,9 @@ uuid = { workspace = true, features = ["v4"] }
 [dev-dependencies]
 base64 = { workspace = true }
 assert_matches = { workspace = true }
-codex-exec-server-test-support = { workspace = true }
-codex-plugin = { workspace = true }
-codex-utils-cargo-bin = { workspace = true }
+omc-exec-server-test-support = { workspace = true }
+omc-plugin = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
 insta = { workspace = true }
 pretty_assertions = { workspace = true }
 rmcp = { workspace = true, default-features = false, features = ["base64", "macros", "schemars", "server"] }

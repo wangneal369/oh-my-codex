@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use codex_utils_model_facing_id::ModelIdKind;
+use omc_utils_model_facing_id::ModelIdKind;
 
-pub use codex_utils_model_facing_id::ModelEnvironmentId;
-pub use codex_utils_model_facing_id::RegisteredEnvironmentId;
+pub use omc_utils_model_facing_id::ModelEnvironmentId;
+pub use omc_utils_model_facing_id::RegisteredEnvironmentId;
 
 /// An executor's routing ID and its model-facing ID within one session.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

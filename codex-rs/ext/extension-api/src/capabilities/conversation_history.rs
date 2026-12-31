@@ -1,8 +1,8 @@
-use codex_guardian_context::AudioTranscript;
-use codex_history::CompactionCheckpoint;
-use codex_history::RetainedContext;
+use omc_guardian_context::AudioTranscript;
+use omc_history::CompactionCheckpoint;
+use omc_history::RetainedContext;
 
-use codex_protocol::models::ResponseItem;
+use omc_protocol::models::ResponseItem;
 
 /// Read-only conversation-history snapshot supplied by the extension host.
 ///
@@ -29,7 +29,7 @@ pub trait ConversationHistorySnapshot: Send + Sync {
     fn items_with_metadata(
         &self,
     ) -> Box<
-        dyn Iterator<Item = (&ResponseItem, Option<&codex_history::CodexHarnessMetadata>)>
+        dyn Iterator<Item = (&ResponseItem, Option<&omc_history::CodexHarnessMetadata>)>
             + Send
             + '_,
     > {
@@ -40,7 +40,7 @@ pub trait ConversationHistorySnapshot: Send + Sync {
     fn audio_transcripts_for<'a>(
         &'a self,
         _item: &'a ResponseItem,
-        _metadata: Option<&'a codex_history::CodexHarnessMetadata>,
+        _metadata: Option<&'a omc_history::CodexHarnessMetadata>,
     ) -> Box<dyn Iterator<Item = AudioTranscript<'a>> + Send + 'a> {
         Box::new(std::iter::empty())
     }
@@ -81,7 +81,7 @@ pub trait ConversationHistorySnapshot: Send + Sync {
     /// Legacy providers cannot establish completeness from a message ID alone.
     fn review_items_with_sources(
         &self,
-    ) -> Box<dyn Iterator<Item = codex_guardian_context::SectionHistoryItem<'_>> + Send + '_> {
+    ) -> Box<dyn Iterator<Item = omc_guardian_context::SectionHistoryItem<'_>> + Send + '_> {
         Box::new(self.review_items().map(|item| (item, None, None)))
     }
 

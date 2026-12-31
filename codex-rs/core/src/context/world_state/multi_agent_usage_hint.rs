@@ -5,8 +5,8 @@ use super::WorldStateSection;
 use super::WorldStateUpdate;
 use crate::context::ContextualUserFragment;
 use crate::context::MultiAgentRoleInstructions;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::ContentItemNamespace;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::ContentItemNamespace;
 
 /// Configured or model-owned multi-agent instructions currently visible to the model.
 #[derive(Clone, Debug)]

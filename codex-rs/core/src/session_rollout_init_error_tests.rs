@@ -1,9 +1,9 @@
 //! Checks that storage classifications retain the existing session startup failure policy.
 
 use super::map_session_init_error;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErrorDetails;
-use codex_thread_store::ThreadStoreError;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErrorDetails;
+use omc_thread_store::ThreadStoreError;
 use pretty_assertions::assert_eq;
 use std::path::Path;
 

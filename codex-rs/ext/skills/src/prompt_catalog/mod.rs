@@ -11,8 +11,8 @@ pub(crate) use world_state::grouped_world_state_section;
 #[path = "catalog_tests.rs"]
 mod tests;
 
-use codex_config::SkillCatalogLayout;
-use codex_utils_plugins::PluginIndex;
+use omc_config::SkillCatalogLayout;
+use omc_utils_plugins::PluginIndex;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
@@ -22,7 +22,7 @@ use crate::catalog::SkillCatalogEntry;
 use crate::catalog::SkillSourceKind;
 use crate::render::build_alias_plan;
 use crate::step_state::SkillsStepState;
-use codex_utils_string::approx_token_count;
+use omc_utils_string::approx_token_count;
 
 const ENTRY_TOKENS: usize = 100;
 
@@ -36,7 +36,7 @@ pub(crate) struct CatalogAccess {
 
 impl CatalogAccess {
     pub(crate) fn for_step(
-        input: &codex_extension_api::WorldStateContributionInput<'_>,
+        input: &omc_extension_api::WorldStateContributionInput<'_>,
         step: &SkillsStepState,
     ) -> Self {
         let omit_package_paths = input
@@ -226,7 +226,7 @@ impl Entry {
         }
         let count = self.children().len();
         let header = format!("- {}{}\n", self.name, plugin_label(count));
-        let capacity = codex_utils_string::approx_bytes_for_tokens(ENTRY_TOKENS);
+        let capacity = omc_utils_string::approx_bytes_for_tokens(ENTRY_TOKENS);
         // Charge two bytes per separator and one extra for the surrounding " []".
         let cost = |route: &str| {
             if show_route(route, self.ambiguous_name) {
@@ -281,8 +281,8 @@ impl Entry {
         self.prioritized |= matches!(
             skill.prompt_scope(),
             Some(
-                codex_protocol::protocol::SkillScope::System
-                    | codex_protocol::protocol::SkillScope::Admin
+                omc_protocol::protocol::SkillScope::System
+                    | omc_protocol::protocol::SkillScope::Admin
             )
         );
         if let Some(env) = skill.filesystem_environment(access.repository_environment.as_deref()) {

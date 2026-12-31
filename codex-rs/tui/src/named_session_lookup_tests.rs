@@ -1,15 +1,15 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use codex_app_server_client::InProcessAppServerClient;
-use codex_app_server_client::InProcessCommand;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::SessionMetaLine;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_state::ThreadMetadataBuilder;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_app_server_client::InProcessAppServerClient;
+use omc_app_server_client::InProcessCommand;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::SessionMetaLine;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_state::ThreadMetadataBuilder;
+use omc_utils_absolute_path::test_support::PathExt;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use tempfile::TempDir;
@@ -31,9 +31,9 @@ async fn build_config(temp_dir: &TempDir) -> std::io::Result<Config> {
         .await
 }
 
-async fn state_runtime(config: &Config) -> std::io::Result<Arc<codex_state::StateRuntime>> {
-    let runtime = codex_state::StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(config.codex_home.as_path().abs()),
+async fn state_runtime(config: &Config) -> std::io::Result<Arc<omc_state::StateRuntime>> {
+    let runtime = omc_state::StateRuntime::init(
+        omc_state::SqliteConfig::new_for_testing(config.codex_home.as_path().abs()),
         config.model_provider_id.clone(),
     )
     .await
@@ -51,10 +51,10 @@ async fn lookup_name(
     collections: &[SessionCollection],
     mode: ThreadParamsMode,
     model_provider: Option<Vec<String>>,
-) -> color_eyre::Result<Option<codex_app_server_protocol::Thread>> {
+) -> color_eyre::Result<Option<omc_app_server_protocol::Thread>> {
     let mut app_server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::InProcess(
+        omc_app_server_client::AppServerClient::InProcess(
             start_test_embedded_app_server(config.clone()).await?,
         ),
         mode,
@@ -74,8 +74,8 @@ async fn lookup_name(
 }
 
 async fn upsert_thread(
-    runtime: &codex_state::StateRuntime,
-    metadata: codex_state::ThreadMetadata,
+    runtime: &omc_state::StateRuntime,
+    metadata: omc_state::ThreadMetadata,
 ) -> std::io::Result<()> {
     runtime
         .upsert_thread(&metadata)
@@ -88,7 +88,7 @@ fn thread_metadata(
     thread_id: ThreadId,
     rollout_path: PathBuf,
     title: &str,
-) -> codex_state::ThreadMetadata {
+) -> omc_state::ThreadMetadata {
     let created_at = chrono::DateTime::parse_from_rfc3339("2025-02-01T10:00:00Z")
         .expect("timestamp should parse")
         .with_timezone(&chrono::Utc);
@@ -292,7 +292,7 @@ async fn paginated_exec_names_require_agreement_with_the_index() -> color_eyre::
     upsert_thread(&runtime, metadata).await?;
     let mut server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::InProcess(
+        omc_app_server_client::AppServerClient::InProcess(
             start_test_embedded_app_server(config.clone()).await?,
         ),
         ThreadParamsMode::Embedded,
@@ -315,11 +315,11 @@ async fn paginated_exec_names_require_agreement_with_the_index() -> color_eyre::
         resolve("later-prompt").await.unwrap_err().to_string(),
         expected
     );
-    codex_rollout::append_thread_name(config.codex_home.as_path(), id, "indexed").await?;
+    omc_rollout::append_thread_name(config.codex_home.as_path(), id, "indexed").await?;
     for name in ["indexed", "later-prompt"] {
         assert_eq!(resolve(name).await.unwrap_err().to_string(), expected);
     }
-    codex_rollout::append_thread_name(config.codex_home.as_path(), id, "later-prompt").await?;
+    omc_rollout::append_thread_name(config.codex_home.as_path(), id, "later-prompt").await?;
     assert_eq!(
         resolve("later-prompt").await?.map(|thread| thread.id),
         Some(id.to_string())
@@ -360,7 +360,7 @@ async fn rejects_duplicate_labels_across_server_pages() -> color_eyre::Result<()
 
     let mut app_server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::InProcess(
+        omc_app_server_client::AppServerClient::InProcess(
             start_test_embedded_app_server(config.clone()).await?,
         ),
         ThreadParamsMode::Embedded,
@@ -492,7 +492,7 @@ async fn verifies_name_uniqueness_across_server_pages() -> color_eyre::Result<()
     .await?;
     let mut embedded = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::InProcess(
+        omc_app_server_client::AppServerClient::InProcess(
             start_test_embedded_app_server(config.clone()).await?,
         ),
         ThreadParamsMode::Embedded,
@@ -548,7 +548,7 @@ async fn verifies_name_uniqueness_across_server_pages() -> color_eyre::Result<()
                     "thread/list" => {
                         assert_eq!(
                             params.unwrap()["sortKey"],
-                            json!(codex_app_server_protocol::ThreadSortKey::CreatedAt)
+                            json!(omc_app_server_protocol::ThreadSortKey::CreatedAt)
                         );
                         assert_eq!(params.unwrap()["useStateDbOnly"], json!(true));
                         let data = if mode == ThreadParamsMode::Cloud && !last_page {
@@ -565,7 +565,7 @@ async fn verifies_name_uniqueness_across_server_pages() -> color_eyre::Result<()
                     }
                     "thread/read" if mode == ThreadParamsMode::Cloud => panic!("unattached read"),
                     "thread/read" if params.unwrap()["threadId"] == unreadable.id => {
-                        Err(codex_app_server_protocol::JSONRPCErrorError {
+                        Err(omc_app_server_protocol::JSONRPCErrorError {
                             code: -32603,
                             message: format!("thread not loaded: {unreadable_id}"),
                             data: None,
@@ -586,7 +586,7 @@ async fn verifies_name_uniqueness_across_server_pages() -> color_eyre::Result<()
         });
         let mut remote = AppServerSession::new(
             crate::backend_id::BackendId::new(),
-            codex_app_server_client::AppServerClient::InProcess(client),
+            omc_app_server_client::AppServerClient::InProcess(client),
             mode,
         );
         if mode == ThreadParamsMode::Cloud {

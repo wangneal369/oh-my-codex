@@ -1,12 +1,12 @@
-use codex_app_server_protocol::DynamicToolCallOutputContentItem;
-use codex_app_server_protocol::GeneratedImageRef;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::UserInput;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::ResponseItem;
+use omc_app_server_protocol::DynamicToolCallOutputContentItem;
+use omc_app_server_protocol::GeneratedImageRef;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::UserInput;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::ResponseItem;
 use std::sync::Arc;
 
 pub(crate) fn without_notification_media(notification: ServerNotification) -> ServerNotification {

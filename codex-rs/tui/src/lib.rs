@@ -31,44 +31,44 @@ pub use app::ExitReason;
 pub use app::ResumableThread;
 use app_server_session::AppServerSession;
 use app_server_session::ThreadParamsMode;
-use codex_app_server_client::AppServerClient;
-use codex_app_server_client::DEFAULT_IN_PROCESS_CHANNEL_CAPACITY;
-use codex_app_server_client::EmbeddedStorage;
-use codex_app_server_client::InProcessAppServerClient;
-use codex_app_server_client::InProcessClientStartArgs;
-pub use codex_app_server_client::LocalStateDbStartupError;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::Account as AppServerAccount;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::ConfigWarningNotification;
-use codex_app_server_protocol::GetAccountResponse;
-use codex_app_server_protocol::Thread as AppServerThread;
-use codex_app_server_protocol::ThreadListCwdFilter;
-use codex_app_server_protocol::ThreadListParams;
-use codex_app_server_protocol::ThreadSortKey as AppServerThreadSortKey;
-use codex_app_server_protocol::ThreadSourceKind;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::ConfigLoadError;
-use codex_config::LoaderOverrides;
-use codex_config::format_config_error_with_source;
-use codex_config::types::ResumeCwdMode;
-use codex_exec_server::EnvironmentManager;
-use codex_exec_server::ExecServerRuntimeOptions;
-use codex_features::Feature;
-use codex_login::AuthConfig;
-use codex_login::default_client::originator;
-use codex_login::default_client::set_default_client_residency_requirement;
-use codex_login::enforce_login_restrictions;
-use codex_protocol::ThreadId;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::config_types::AltScreenMode;
-use codex_protocol::config_types::ForcedLoginMethod;
-use codex_protocol::config_types::SandboxMode;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_absolute_path::canonicalize_existing_preserving_symlinks;
-use codex_utils_home_dir::find_codex_home;
-use codex_utils_oss::ensure_oss_provider_ready;
-use codex_utils_oss::get_default_model_for_oss_provider;
+use omc_app_server_client::AppServerClient;
+use omc_app_server_client::DEFAULT_IN_PROCESS_CHANNEL_CAPACITY;
+use omc_app_server_client::EmbeddedStorage;
+use omc_app_server_client::InProcessAppServerClient;
+use omc_app_server_client::InProcessClientStartArgs;
+pub use omc_app_server_client::LocalStateDbStartupError;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::Account as AppServerAccount;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::ConfigWarningNotification;
+use omc_app_server_protocol::GetAccountResponse;
+use omc_app_server_protocol::Thread as AppServerThread;
+use omc_app_server_protocol::ThreadListCwdFilter;
+use omc_app_server_protocol::ThreadListParams;
+use omc_app_server_protocol::ThreadSortKey as AppServerThreadSortKey;
+use omc_app_server_protocol::ThreadSourceKind;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::ConfigLoadError;
+use omc_config::LoaderOverrides;
+use omc_config::format_config_error_with_source;
+use omc_config::types::ResumeCwdMode;
+use omc_exec_server::EnvironmentManager;
+use omc_exec_server::ExecServerRuntimeOptions;
+use omc_features::Feature;
+use omc_login::AuthConfig;
+use omc_login::default_client::originator;
+use omc_login::default_client::set_default_client_residency_requirement;
+use omc_login::enforce_login_restrictions;
+use omc_protocol::ThreadId;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::config_types::AltScreenMode;
+use omc_protocol::config_types::ForcedLoginMethod;
+use omc_protocol::config_types::SandboxMode;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::canonicalize_existing_preserving_symlinks;
+use omc_utils_home_dir::find_codex_home;
+use omc_utils_oss::ensure_oss_provider_ready;
+use omc_utils_oss::get_default_model_for_oss_provider;
 use color_eyre::eyre::WrapErr;
 use crossterm::SynchronizedUpdate;
 use cwd_prompt::CwdPromptAction;
@@ -92,7 +92,7 @@ use tracing_appender::non_blocking;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::prelude::*;
 
-pub(crate) use codex_app_server_client::legacy_core;
+pub(crate) use omc_app_server_client::legacy_core;
 
 pub(crate) use worktree_startup::ManagedTuiWorktree;
 
@@ -298,7 +298,7 @@ use crate::startup_hooks_review::maybe_run_startup_hooks_review;
 use crate::tui::Tui;
 pub use cli::Cli;
 pub use cli::InitialApprovalPreset;
-use codex_arg0::Arg0DispatchPaths;
+use omc_arg0::Arg0DispatchPaths;
 pub use markdown_render::render_markdown_text;
 // (tests access modules directly within the crate)
 
@@ -314,7 +314,7 @@ async fn start_embedded_app_server(
     strict_config: bool,
     cloud_config_bundle: CloudConfigBundleLoader,
     environment_manager: Arc<EnvironmentManager>,
-    embedded_network_policy: codex_app_server_client::EmbeddedNetworkPolicy,
+    embedded_network_policy: omc_app_server_client::EmbeddedNetworkPolicy,
     storage: &mut EmbeddedStorage,
 ) -> color_eyre::Result<InProcessAppServerClient> {
     // Keep recovery inside each test home even when CODEX_SQLITE_HOME is set.
@@ -327,7 +327,7 @@ async fn start_embedded_app_server(
             .home()
             .starts_with(config.codex_home.as_path())
         {
-            config.sqlite = codex_state::SqliteConfig::new_for_testing(config.codex_home.clone());
+            config.sqlite = omc_state::SqliteConfig::new_for_testing(config.codex_home.clone());
         }
         config
     };
@@ -393,7 +393,7 @@ async fn start_app_server(
     strict_config: bool,
     cloud_config_bundle: CloudConfigBundleLoader,
     environment_manager: Arc<EnvironmentManager>,
-    embedded_network_policy: codex_app_server_client::EmbeddedNetworkPolicy,
+    embedded_network_policy: omc_app_server_client::EmbeddedNetworkPolicy,
     storage: &mut EmbeddedStorage,
 ) -> color_eyre::Result<AppServerClient> {
     if *target == AppServerTarget::Cloud {
@@ -438,7 +438,7 @@ pub(crate) async fn start_app_server_for_picker(
 ) -> color_eyre::Result<AppServerSession> {
     let mut target = target.clone();
     let embedded_network_policy =
-        codex_app_server_client::EmbeddedNetworkPolicy::load(&loader_overrides).await;
+        omc_app_server_client::EmbeddedNetworkPolicy::load(&loader_overrides).await;
     let app_server = start_app_server(
         &mut target,
         &LocalSettings::from_layers(&config.codex_home, &config.config_layer_stack)?,
@@ -501,7 +501,7 @@ async fn start_embedded_app_server_with<F, Fut>(
     strict_config: bool,
     cloud_config_bundle: CloudConfigBundleLoader,
     environment_manager: Arc<EnvironmentManager>,
-    embedded_network_policy: codex_app_server_client::EmbeddedNetworkPolicy,
+    embedded_network_policy: omc_app_server_client::EmbeddedNetworkPolicy,
     start_client: F,
 ) -> color_eyre::Result<InProcessAppServerClient>
 where
@@ -725,7 +725,7 @@ async fn lookup_latest_session_target_with_app_server(
         if let Some(target) = target
             && (uses_remote_workspace
                 || match target.path.as_deref() {
-                    Some(path) => codex_rollout::existing_rollout_path(path).await.is_some(),
+                    Some(path) => omc_rollout::existing_rollout_path(path).await.is_some(),
                     None => false,
                 })
         {
@@ -918,8 +918,8 @@ async fn cloud_config_bundle_for_app_server_target(
     _app_server_target: &AppServerTarget,
     _bootstrap_config: &ConfigTomlLoadResult,
     _codex_home: &Path,
-    _embedded_network_policy: &codex_app_server_client::EmbeddedNetworkPolicy,
-    _resolution: Option<&codex_config::ConfigServerResolution>,
+    _embedded_network_policy: &omc_app_server_client::EmbeddedNetworkPolicy,
+    _resolution: Option<&omc_config::ConfigServerResolution>,
 ) -> std::io::Result<CloudConfigBundleLoader> {
     Ok(CloudConfigBundleLoader::default())
 }
@@ -1055,7 +1055,7 @@ async fn run_ratatui_app(
     mut cloud_config_bundle: CloudConfigBundleLoader,
     policy_base_url: Option<String>,
     environment_manager: Arc<EnvironmentManager>,
-    embedded_network_policy: codex_app_server_client::EmbeddedNetworkPolicy,
+    embedded_network_policy: omc_app_server_client::EmbeddedNetworkPolicy,
     mut embedded_storage: EmbeddedStorage,
     cloud_preview_available: bool,
     managed_worktree: Option<ManagedTuiWorktree>,
@@ -1854,7 +1854,7 @@ async fn run_ratatui_app(
         resume_picker::SessionSelection::AgentsOverview
     ) && (!uses_remote_workspace || remote_cwd_override.is_some())
     {
-        let resumed_thread: Option<codex_app_server_protocol::Thread> = None;
+        let resumed_thread: Option<omc_app_server_protocol::Thread> = None;
         let trust_cwd = remote_cwd_override
             .as_deref()
             .unwrap_or(config.cwd.as_path());
@@ -1952,7 +1952,7 @@ async fn run_ratatui_app(
     let display = &local_settings.tui;
     // Count launches that reach final config resolution, regardless of screen policy.
     if tui.terminal_size_tags.analytics_enabled
-        && let Some(metrics) = codex_otel::global()
+        && let Some(metrics) = omc_otel::global()
     {
         let _ = metrics.counter(
             "codex.tui.fullscreen_transcript",
@@ -2436,7 +2436,7 @@ async fn load_config_with_worktree_source_policy(
 async fn load_bootstrap_config_or_exit(
     codex_home: &Path,
     cwd: Option<&AbsolutePathBuf>,
-    cli_kv_overrides: Vec<(String, codex_config::TomlValue)>,
+    cli_kv_overrides: Vec<(String, omc_config::TomlValue)>,
     loader_overrides: LoaderOverrides,
     strict_config: bool,
     cloud_config_bundle: CloudConfigBundleLoader,
@@ -2445,7 +2445,7 @@ async fn load_bootstrap_config_or_exit(
         codex_home,
         cwd,
         cli_kv_overrides,
-        codex_config::ConfigLoadOptions {
+        omc_config::ConfigLoadOptions {
             loader_overrides,
             strict_config,
             cloud_config_bundle,

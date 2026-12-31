@@ -1,23 +1,23 @@
 //! Thread MCP runtime projection and publication.
 //!
 //! This module owns the small correctness boundary between immutable session
-//! inputs and the mutable [`codex_mcp::McpRuntime`]. Background scheduling
+//! inputs and the mutable [`omc_mcp::McpRuntime`]. Background scheduling
 //! belongs elsewhere.
 
 use super::session::SessionConfiguration;
 use super::*;
 use crate::mcp::McpRuntimeProjection;
-use codex_config::McpServerDisabledReason;
-use codex_config::McpServerTransportConfig;
-use codex_file_system::WindowsSandboxSelection;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_mcp::ElicitationReviewerHandle;
-use codex_mcp::McpServerKey;
-use codex_mcp::McpServerRegistration;
-use codex_mcp::McpStartupPolicy;
-use codex_mcp::PreparedMcpCall;
-use codex_mcp::ToolInfo;
-use codex_otel::auth_storage::AuthStorageOriginator;
+use omc_config::McpServerDisabledReason;
+use omc_config::McpServerTransportConfig;
+use omc_file_system::WindowsSandboxSelection;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_mcp::ElicitationReviewerHandle;
+use omc_mcp::McpServerKey;
+use omc_mcp::McpServerRegistration;
+use omc_mcp::McpStartupPolicy;
+use omc_mcp::PreparedMcpCall;
+use omc_mcp::ToolInfo;
+use omc_otel::auth_storage::AuthStorageOriginator;
 
 pub(super) struct McpDesiredState {
     model: String,
@@ -151,7 +151,7 @@ impl Session {
         environments: &'a TurnEnvironmentSnapshot,
         projection_future: BoxFuture<'a, McpRuntimeProjection>,
     ) -> BoxFuture<'a, McpRuntimeProjection> {
-        if self.isolation != codex_extension_api::SessionIsolation::Inherit
+        if self.isolation != omc_extension_api::SessionIsolation::Inherit
             || self
                 .services
                 .mcp_thread_init
@@ -328,7 +328,7 @@ impl Session {
         settings: &Config,
         environments: &TurnEnvironmentSnapshot,
         auth: Option<&CodexAuth>,
-    ) -> HashMap<McpServerKey, codex_mcp::EffectiveMcpServer> {
+    ) -> HashMap<McpServerKey, omc_mcp::EffectiveMcpServer> {
         config.approval_policy = settings.permissions.approval_policy.clone();
         config.permission_profile = settings.permissions.effective_permission_profile();
         config.approvals_reviewer = settings.approvals_reviewer;
@@ -342,7 +342,7 @@ impl Session {
             })
             .collect();
         // The ambient host cwd would make an unavailable local target appear ready.
-        let local = codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
+        let local = omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
         if environments
             .get(local)
             .is_none_or(|s| !s.inherited_offline())
@@ -364,7 +364,7 @@ impl Session {
             .collect();
         config
             .environment_use_mxc
-            .entry(codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string())
+            .entry(omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string())
             .or_insert(
                 cfg!(windows)
                     && settings.effective_local_windows_sandbox_type() == SandboxType::WindowsMxc,

@@ -23,27 +23,27 @@ use crate::session::multi_agents::resolve_usage_hints;
 use crate::session::multi_agents::session_usage_hints;
 use crate::tasks::InterruptedTurnHistoryMarker;
 use crate::thread_manager::ThreadManagerState;
-use codex_context_fragments::set_annotated_content;
-use codex_context_fragments::to_annotated_content;
-use codex_features::Feature;
-use codex_history::CodexHarnessMetadata;
-use codex_history::InitialHistory;
-use codex_history::ResponseItemEnvelope;
-use codex_history::RolloutItem;
-use codex_prompts::ResolvedMultiAgentMessages;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_thread_store::LoadThreadHistoryParams;
+use omc_context_fragments::set_annotated_content;
+use omc_context_fragments::to_annotated_content;
+use omc_features::Feature;
+use omc_history::CodexHarnessMetadata;
+use omc_history::InitialHistory;
+use omc_history::ResponseItemEnvelope;
+use omc_history::RolloutItem;
+use omc_prompts::ResolvedMultiAgentMessages;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_thread_store::LoadThreadHistoryParams;
 use std::sync::Arc;
 
 fn sanitize_forked_rollout_item(
@@ -109,7 +109,7 @@ fn sanitize_forked_rollout_item(
             compacted.guardian_history = None;
             compacted.retained_context = version
                 .uses_v2_runtime()
-                .then(codex_history::RetainedContext::default);
+                .then(omc_history::RetainedContext::default);
             if let Some(history) = &mut compacted.replacement_history {
                 history.retain_mut(&mut retain_envelope);
             }
@@ -346,7 +346,7 @@ pub(super) async fn load_agent_model_context(
     state: &ThreadManagerState,
     thread_id: ThreadId,
     history_mode: ThreadHistoryMode,
-) -> CodexResult<codex_thread_store::StoredModelContext> {
+) -> CodexResult<omc_thread_store::StoredModelContext> {
     let params = LoadThreadHistoryParams {
         thread_id,
         include_archived: true,

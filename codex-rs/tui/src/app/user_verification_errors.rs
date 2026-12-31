@@ -1,11 +1,11 @@
 //! Keeps safe display messages and bounded categories for local verification failures.
 
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::UserVerificationCancellationReason;
-use codex_app_server_protocol::UserVerificationErrorDetails;
-use codex_app_server_protocol::UserVerificationFailureReason;
-use codex_app_server_protocol::UserVerificationInvalidRequestReason;
-use codex_app_server_protocol::UserVerificationUnavailableReason;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::UserVerificationCancellationReason;
+use omc_app_server_protocol::UserVerificationErrorDetails;
+use omc_app_server_protocol::UserVerificationFailureReason;
+use omc_app_server_protocol::UserVerificationInvalidRequestReason;
+use omc_app_server_protocol::UserVerificationUnavailableReason;
 
 use crate::app_command::UserVerificationFailure;
 

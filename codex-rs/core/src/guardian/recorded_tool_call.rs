@@ -3,24 +3,24 @@
 
 use std::sync::Arc;
 
-use codex_analytics::GuardianApprovalRequestSource;
-use codex_app_server_protocol::GuardianRootEvidence;
-use codex_app_server_protocol::GuardianRootEvidenceMessage;
-use codex_features::Feature;
-use codex_guardian_context::GuardianRootMessage;
-use codex_guardian_reviewer::GuardianAssessment;
-use codex_guardian_reviewer::GuardianReviewError;
-use codex_guardian_reviewer::GuardianReviewOutcome;
-use codex_guardian_reviewer::ReviewDeadline;
-use codex_guardian_reviewer::ReviewHost;
-use codex_mcp::ToolInfo;
-use codex_protocol::approvals::GuardianReviewReason;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::ReviewDecision;
-use codex_tools::FunctionCallError;
-use codex_tools::ToolName;
+use omc_analytics::GuardianApprovalRequestSource;
+use omc_app_server_protocol::GuardianRootEvidence;
+use omc_app_server_protocol::GuardianRootEvidenceMessage;
+use omc_features::Feature;
+use omc_guardian_context::GuardianRootMessage;
+use omc_guardian_reviewer::GuardianAssessment;
+use omc_guardian_reviewer::GuardianReviewError;
+use omc_guardian_reviewer::GuardianReviewOutcome;
+use omc_guardian_reviewer::ReviewDeadline;
+use omc_guardian_reviewer::ReviewHost;
+use omc_mcp::ToolInfo;
+use omc_protocol::approvals::GuardianReviewReason;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::ReviewDecision;
+use omc_tools::FunctionCallError;
+use omc_tools::ToolName;
 use tokio_util::sync::CancellationToken;
 
 use super::ApprovalRequestReasons;
@@ -67,7 +67,7 @@ fn is_permission_request(name: &str, namespace: Option<&str>) -> bool {
         && matches!(
             namespace,
             None | Some("")
-                | Some(codex_protocol::DEFAULT_FUNCTION_NAMESPACE)
+                | Some(omc_protocol::DEFAULT_FUNCTION_NAMESPACE)
                 | Some(PERMISSIONS_NAMESPACE)
         )
 }

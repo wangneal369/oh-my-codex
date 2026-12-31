@@ -43,11 +43,11 @@ use crate::pager_overlay::Overlay;
 use crate::pager_overlay::TranscriptHistoryState;
 use crate::tui;
 use crate::tui::TuiEvent;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnStatus;
-use codex_protocol::ThreadId;
-use codex_protocol::models::local_image_label_text;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnStatus;
+use omc_protocol::ThreadId;
+use omc_protocol::models::local_image_label_text;
 use color_eyre::eyre::Result;
 use color_eyre::eyre::bail;
 use crossterm::event::KeyCode;
@@ -846,8 +846,8 @@ mod tests {
     use crate::bottom_pane::MentionBinding;
     use crate::history_cell::AgentMessageCell;
     use crate::history_cell::HistoryCell;
-    use codex_app_server_protocol::ThreadItem;
-    use codex_app_server_protocol::UserInput;
+    use omc_app_server_protocol::ThreadItem;
+    use omc_app_server_protocol::UserInput;
     use pretty_assertions::assert_eq;
     use ratatui::prelude::Line;
     use std::path::PathBuf;
@@ -913,7 +913,7 @@ mod tests {
                 })
                 .map(ThreadItem::untimed)
                 .collect(),
-            items_view: codex_app_server_protocol::TurnItemsView::Full,
+            items_view: omc_app_server_protocol::TurnItemsView::Full,
             status,
             error: None,
             started_at: None,
@@ -1268,7 +1268,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(visible.text, "> Re: Use $prompt?\n\nNo, use $other");
-        let mentions = codex_skills::extract_tool_mentions(&visible.text);
+        let mentions = omc_skills::extract_tool_mentions(&visible.text);
         assert_eq!(mentions.plain_names().collect::<Vec<_>>(), ["other"]);
     }
 
@@ -1283,7 +1283,7 @@ mod tests {
             text_elements: Vec::new(),
         }];
         let mut visible = prompt("@Team Site");
-        visible.text_elements = vec![codex_protocol::user_input::TextElement::new(
+        visible.text_elements = vec![omc_protocol::user_input::TextElement::new(
             (0..visible.text.len()).into(),
             Some(visible.text.clone()),
         )];

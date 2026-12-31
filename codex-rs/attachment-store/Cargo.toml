@@ -1,12 +1,12 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-attachment-store"
+name = "omc-attachment-store"
 version.workspace = true
 
 [lib]
 doctest = false
-name = "codex_attachment_store"
+name = "omc_attachment_store"
 path = "src/lib.rs"
 
 [lints]

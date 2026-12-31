@@ -8,7 +8,7 @@
 
 use crate::key_hint::KeyBindingListExt;
 use crate::keymap::START_TRANSCRIPT_SELECTION;
-use codex_protocol::ThreadId;
+use omc_protocol::ThreadId;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
 use crossterm::event::KeyEventKind;

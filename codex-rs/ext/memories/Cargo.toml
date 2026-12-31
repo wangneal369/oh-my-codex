@@ -1,11 +1,11 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-memories-extension"
+name = "omc-memories-extension"
 version.workspace = true
 
 [lib]
-name = "codex_memories_extension"
+name = "omc_memories_extension"
 path = "src/lib.rs"
 doctest = false
 
@@ -13,15 +13,15 @@ doctest = false
 workspace = true
 
 [dependencies]
-codex-core = { workspace = true }
-codex-extension-api = { workspace = true }
-codex-features = { workspace = true }
-codex-otel = { workspace = true }
-codex-protocol = { workspace = true }
-codex-tools = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-output-truncation = { workspace = true }
-codex-utils-template = { workspace = true }
+omc-core = { workspace = true }
+omc-extension-api = { workspace = true }
+omc-features = { workspace = true }
+omc-otel = { workspace = true }
+omc-protocol = { workspace = true }
+omc-tools = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-output-truncation = { workspace = true }
+omc-utils-template = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }

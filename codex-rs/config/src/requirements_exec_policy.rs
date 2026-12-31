@@ -1,10 +1,10 @@
-use codex_execpolicy_rules::Decision;
-use codex_execpolicy_rules::PatternToken;
-use codex_execpolicy_rules::Policy;
-use codex_execpolicy_rules::PrefixPattern;
-use codex_execpolicy_rules::PrefixRule;
-use codex_execpolicy_rules::RequirementsExecPolicy;
-use codex_execpolicy_rules::RuleRef;
+use omc_execpolicy_rules::Decision;
+use omc_execpolicy_rules::PatternToken;
+use omc_execpolicy_rules::Policy;
+use omc_execpolicy_rules::PrefixPattern;
+use omc_execpolicy_rules::PrefixRule;
+use omc_execpolicy_rules::RequirementsExecPolicy;
+use omc_execpolicy_rules::RuleRef;
 use multimap::MultiMap;
 use serde::Deserialize;
 use std::sync::Arc;

@@ -17,7 +17,7 @@ use crate::terminal_hyperlinks::HyperlinkLine;
 use crate::transcript_reflow::TranscriptReflowState;
 use crate::transcript_view::TranscriptBookmark;
 use crate::transcript_view::TranscriptView;
-use codex_protocol::ThreadId;
+use omc_protocol::ThreadId;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use tokio::sync::Mutex;

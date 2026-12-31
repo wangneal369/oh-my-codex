@@ -4,13 +4,13 @@
 
 use super::session::Session;
 use crate::state::SessionState;
-use codex_history::CompactedItem;
-use codex_history::GuardianHistoryCheckpoint;
-use codex_history::RolloutItem;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::TokenCountEvent;
+use omc_history::CompactedItem;
+use omc_history::GuardianHistoryCheckpoint;
+use omc_history::RolloutItem;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::TokenCountEvent;
 
 pub(super) fn guardian_history_checkpoint(
     state: &SessionState,

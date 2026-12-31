@@ -4,7 +4,7 @@ use super::ChatWidget;
 use crate::app_event::AppEvent;
 use crate::bottom_pane::SelectionItem;
 use crate::bottom_pane::SelectionViewParams;
-use codex_plugin::PluginCapabilitySummary;
+use omc_plugin::PluginCapabilitySummary;
 
 const CLOUD_PLUGINS_VIEW_ID: &str = "cloud-plugins";
 const CLOUD_PLUGINS_LOADING_VIEW_ID: &str = "cloud-plugins-loading";

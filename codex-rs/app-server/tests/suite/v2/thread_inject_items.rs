@@ -2,37 +2,37 @@ use anyhow::Context;
 use anyhow::Result;
 use app_test_support::MockResponsesConfig;
 use app_test_support::TestAppServer;
-use codex_app_server_protocol::AdditionalContextEntry;
-use codex_app_server_protocol::AdditionalContextKind;
-use codex_app_server_protocol::FunctionCallOutputKind;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::ItemStartedNotification;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadInjectItemsParams;
-use codex_app_server_protocol::ThreadInjectItemsResponse;
-use codex_app_server_protocol::ThreadItem;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnStartedNotification;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::TurnToolOutput;
-use codex_app_server_protocol::UserInput as V2UserInput;
-use codex_core::RolloutRecorder;
-use codex_features::Feature;
-use codex_protocol::ThreadId;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::ResponseItem;
-use codex_rollout::InitialHistory;
-use codex_rollout::RolloutItem;
-use codex_state::StateRuntime;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_app_server_protocol::AdditionalContextEntry;
+use omc_app_server_protocol::AdditionalContextKind;
+use omc_app_server_protocol::FunctionCallOutputKind;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::ItemStartedNotification;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadInjectItemsParams;
+use omc_app_server_protocol::ThreadInjectItemsResponse;
+use omc_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnStartedNotification;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::TurnToolOutput;
+use omc_app_server_protocol::UserInput as V2UserInput;
+use omc_core::RolloutRecorder;
+use omc_features::Feature;
+use omc_protocol::ThreadId;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::ResponseItem;
+use omc_rollout::InitialHistory;
+use omc_rollout::RolloutItem;
+use omc_state::StateRuntime;
+use omc_utils_absolute_path::test_support::PathExt;
 use core_test_support::responses;
 use core_test_support::responses::strip_response_item_id;
 use core_test_support::responses::strip_response_item_ids_from_json;
@@ -76,7 +76,7 @@ async fn thread_inject_items_adds_raw_response_items_to_thread_history(
     }
     .write(codex_home.path())?;
     let state_db = StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "mock_provider".into(),
     )
     .await?;

@@ -3,20 +3,20 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use codex_api::Provider;
-use codex_api::SharedAuthProvider;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_models_manager::manager::SharedModelsManager;
-use codex_models_manager::manager::StaticModelsManager;
-use codex_protocol::account::ProviderAccount;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::EnvVarError;
-use codex_protocol::error::Result;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::openai_models::ModelsResponse;
+use omc_api::Provider;
+use omc_api::SharedAuthProvider;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_models_manager::manager::SharedModelsManager;
+use omc_models_manager::manager::StaticModelsManager;
+use omc_protocol::account::ProviderAccount;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::EnvVarError;
+use omc_protocol::error::Result;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::openai_models::ModelsResponse;
 
 use crate::ProviderCapabilities;
 use crate::RemoteCompactionSupport;
@@ -152,12 +152,12 @@ impl ModelProvider for GcpModelProvider {
         config_model_catalog: Option<ModelsResponse>,
     ) -> SharedModelsManager {
         let origin = if config_model_catalog.is_some() {
-            codex_models_manager::ModelOrigin::ExplicitConfig
+            omc_models_manager::ModelOrigin::ExplicitConfig
         } else {
-            codex_models_manager::ModelOrigin::Provider
+            omc_models_manager::ModelOrigin::Provider
         };
         let mut model_catalog = config_model_catalog.unwrap_or_else(|| {
-            let mut catalog = codex_models_manager::bundled_models_response().unwrap_or_default();
+            let mut catalog = omc_models_manager::bundled_models_response().unwrap_or_default();
             catalog.models.retain(|model| {
                 matches!(
                     model.slug.as_str(),

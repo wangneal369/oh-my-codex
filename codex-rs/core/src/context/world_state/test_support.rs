@@ -7,8 +7,8 @@ use super::WorldStateSnapshot;
 use super::WorldStateUpdate;
 use super::WorldStateUpdateContent;
 use crate::context::ContextualUserFragment;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
 
 pub(super) fn render_section_cases<'a, S: WorldStateSection>(
     cases: &[(PreviousSectionState<'a, S>, PreviousSectionState<'a, S>)],

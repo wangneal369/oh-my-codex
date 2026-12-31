@@ -23,19 +23,19 @@ use crate::tools::registry::ToolRegistry;
 use crate::tools::spec_plan::finalize_tool_router;
 use crate::tools::spec_plan::is_hidden_by_code_mode_only;
 use crate::tools::spec_plan::is_native_agent_tool;
-use codex_otel::SessionTelemetry;
-use codex_otel::TOOL_REGISTRATIONS_METRIC;
-use codex_otel::TOOL_REGISTRATIONS_METRIC_BUCKETS;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::SearchToolCallParams;
+use omc_otel::SessionTelemetry;
+use omc_otel::TOOL_REGISTRATIONS_METRIC;
+use omc_otel::TOOL_REGISTRATIONS_METRIC_BUCKETS;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::SearchToolCallParams;
 #[cfg(test)]
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ToolMode;
-use codex_tool_call_id::ToolCallId;
-use codex_tools::DiscoverableTool;
-use codex_tools::ResponsesApiNamespaceTool;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ToolMode;
+use omc_tool_call_id::ToolCallId;
+use omc_tools::DiscoverableTool;
+use omc_tools::ResponsesApiNamespaceTool;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
 use serde::Deserialize;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -108,7 +108,7 @@ pub struct ToolRouter {
     model_visible_specs: Arc<[ToolSpec]>,
     tool_mode: ToolMode,
     code_mode_tool_names: BTreeMap<String, ToolName>,
-    exec_definitions: Option<Arc<codex_code_mode::ExecDefinitions>>,
+    exec_definitions: Option<Arc<omc_code_mode::ExecDefinitions>>,
     tool_namespaces_info: Option<TurnToolNamespacesInfo>,
     #[cfg(test)]
     can_manage_children: bool,
@@ -150,7 +150,7 @@ impl ToolRouter {
         model_visible_specs: Vec<ToolSpec>,
         tool_mode: ToolMode,
         code_mode_tool_names: BTreeMap<String, ToolName>,
-        exec_definitions: Option<Arc<codex_code_mode::ExecDefinitions>>,
+        exec_definitions: Option<Arc<omc_code_mode::ExecDefinitions>>,
         tool_namespaces_info: Option<TurnToolNamespacesInfo>,
         #[cfg_attr(not(test), allow(unused_variables))] child_management_tools: &[ToolName],
     ) -> Self {
@@ -179,7 +179,7 @@ impl ToolRouter {
         Arc::clone(&self.model_visible_specs)
     }
 
-    pub(crate) fn exec_definitions(&self) -> Option<Arc<codex_code_mode::ExecDefinitions>> {
+    pub(crate) fn exec_definitions(&self) -> Option<Arc<omc_code_mode::ExecDefinitions>> {
         self.exec_definitions.clone()
     }
 
@@ -267,10 +267,10 @@ impl ToolRouter {
 
     pub(crate) fn indirect_namespace_prefixes<'a>(
         &self,
-        prefixes: Option<&'a codex_protocol::openai_models::IndirectDescriptionPrefixes>,
+        prefixes: Option<&'a omc_protocol::openai_models::IndirectDescriptionPrefixes>,
     ) -> Result<
-        codex_tools::IndirectNamespacePrefixes<'a>,
-        codex_tools::IndirectNamespacePrefixConflict,
+        omc_tools::IndirectNamespacePrefixes<'a>,
+        omc_tools::IndirectNamespacePrefixConflict,
     > {
         self.registry.indirect_namespace_prefixes(prefixes)
     }
@@ -345,7 +345,7 @@ impl ToolRouter {
                         .is_some_and(|tool| {
                             tool.native_review == NativeReview::Required
                                 || tool.runtime.mcp_tool_info().is_some_and(|info| {
-                                    codex_tools::has_encrypted_arguments(&info.tool.input_schema)
+                                    omc_tools::has_encrypted_arguments(&info.tool.input_schema)
                                 })
                         });
                 Ok(Some(ToolCall {
@@ -471,7 +471,7 @@ impl ToolRouter {
             && tool.is_builtin_async_send(&tool_name)
             && is_hidden_by_code_mode_only(self.tool_mode, &tool_name, tool.exposure)
         {
-            let tool_name = codex_tools::code_mode_name_for_tool_name(&tool_name);
+            let tool_name = omc_tools::code_mode_name_for_tool_name(&tool_name);
             return Err(FunctionCallError::RespondToModel(format!(
                 "{tool_name} requires code mode"
             )));

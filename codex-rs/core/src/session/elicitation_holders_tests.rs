@@ -1,18 +1,18 @@
-use codex_analytics::IncompleteReason;
-use codex_features::Feature;
+use omc_analytics::IncompleteReason;
+use omc_features::Feature;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
 
 use crate::tools::handlers::PreparedPermissionRequest;
-use codex_protocol::approvals::ExecApprovalKind;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::request_permissions::PermissionGrantScope;
-use codex_protocol::request_permissions::RequestPermissionProfile;
-use codex_protocol::request_permissions::RequestPermissionsResponse;
-use codex_protocol::request_user_input::RequestUserInputArgs;
-use codex_protocol::request_user_input::RequestUserInputResponse;
+use omc_protocol::approvals::ExecApprovalKind;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::request_permissions::PermissionGrantScope;
+use omc_protocol::request_permissions::RequestPermissionProfile;
+use omc_protocol::request_permissions::RequestPermissionsResponse;
+use omc_protocol::request_user_input::RequestUserInputArgs;
+use omc_protocol::request_user_input::RequestUserInputResponse;
 use futures::FutureExt;
 use pretty_assertions::assert_eq;
 use tokio::sync::watch;
@@ -22,9 +22,9 @@ use super::command_approval::CommandApproval;
 use super::tests::make_session_and_context_with_rx;
 use crate::session::step_context::StepContext;
 use crate::state::ActiveTurn;
-use codex_protocol::items::CommandExecutionStatus;
-use codex_protocol::items::TurnItem;
-use codex_protocol::protocol::EventMsg;
+use omc_protocol::items::CommandExecutionStatus;
+use omc_protocol::items::TurnItem;
+use omc_protocol::protocol::EventMsg;
 
 fn start_timing(turn: &mut Arc<super::turn_context::TurnContext>, enabled: bool) {
     Arc::make_mut(&mut Arc::get_mut(turn).expect("unique test turn").config)
@@ -351,7 +351,7 @@ async fn withdrawing_a_question_closes_only_its_callback() {
 
 fn test_profile() -> RequestPermissionProfile {
     RequestPermissionProfile {
-        network: Some(codex_protocol::models::NetworkPermissions {
+        network: Some(omc_protocol::models::NetworkPermissions {
             enabled: Some(true),
         }),
         ..RequestPermissionProfile::default()
@@ -360,7 +360,7 @@ fn test_profile() -> RequestPermissionProfile {
 
 fn ask() -> PreparedPermissionRequest {
     PreparedPermissionRequest {
-        environment_id: codex_exec_server::LOCAL_ENVIRONMENT_ID.to_owned(),
+        environment_id: omc_exec_server::LOCAL_ENVIRONMENT_ID.to_owned(),
         reason: None,
         permissions: test_profile(),
     }
@@ -439,7 +439,7 @@ async fn permission_grant_commits_when_core_accepts_the_reply(first: FirstAction
             drop(request);
         }
     }
-    let observed = turn.granted_permissions(codex_exec_server::LOCAL_ENVIRONMENT_ID);
+    let observed = turn.granted_permissions(omc_exec_server::LOCAL_ENVIRONMENT_ID);
     assert_eq!(
         observed,
         matches!(first, FirstAction::AcceptReply).then(|| test_profile().into())

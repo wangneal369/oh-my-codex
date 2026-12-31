@@ -15,8 +15,8 @@ use std::time::Duration;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
-use codex_api::AuthError;
-use codex_api::AuthProvider;
+use omc_api::AuthError;
+use omc_api::AuthProvider;
 use http::HeaderMap;
 use http::HeaderValue;
 use http::header::AUTHORIZATION;
@@ -125,7 +125,7 @@ impl AuthProvider for ExecutorCredentialProvider {
     fn refresh_after_unauthorized(
         &self,
         rejected_headers: HeaderMap,
-    ) -> codex_api::AuthRefreshFuture<'_> {
+    ) -> omc_api::AuthRefreshFuture<'_> {
         Box::pin(async move {
             // The parent owns refresh; only retry if it already supplied a valid replacement.
             self.apply_auth_headers(HeaderMap::new())

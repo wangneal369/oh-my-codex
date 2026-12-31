@@ -2,12 +2,12 @@
 
 #![cfg(test)]
 
-use codex_config::CloudConfigBundleLoader;
-use codex_config::ConfigServer;
-use codex_config::ConfigServerResolution;
-use codex_http_client::OutboundProxyPolicy;
-use codex_model_provider_info::GatewayOAuthDelivery;
-use codex_otel::OtelExporter;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::ConfigServer;
+use omc_config::ConfigServerResolution;
+use omc_http_client::OutboundProxyPolicy;
+use omc_model_provider_info::GatewayOAuthDelivery;
+use omc_otel::OtelExporter;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -32,7 +32,7 @@ name = "X-Gateway-Authorization"
         crate::config::ConfigBuilder::default()
             .codex_home(home.path().to_path_buf())
             .loader_overrides(
-                codex_config::LoaderOverrides::with_managed_config_path_for_tests(
+                omc_config::LoaderOverrides::with_managed_config_path_for_tests(
                     home.path().join("managed_config.toml"),
                 ),
             )

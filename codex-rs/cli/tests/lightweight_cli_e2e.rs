@@ -15,7 +15,7 @@ use wiremock::matchers::method;
 use wiremock::matchers::path;
 
 fn codex_cmd(home: &Path) -> Result<assert_cmd::Command> {
-    let mut cmd = assert_cmd::Command::new(codex_utils_cargo_bin::cargo_bin("omc")?);
+    let mut cmd = assert_cmd::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?);
     cmd.current_dir(home)
         .env("OMC_HOME", home)
         .env("OMC_SQLITE_HOME", home)

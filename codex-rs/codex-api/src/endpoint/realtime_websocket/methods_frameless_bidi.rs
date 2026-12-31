@@ -2,8 +2,8 @@ use crate::endpoint::realtime_websocket::protocol::FramelessContentType;
 use crate::endpoint::realtime_websocket::protocol::FramelessInputTextContent;
 use crate::endpoint::realtime_websocket::protocol::RealtimeContextAppendChannel;
 use crate::endpoint::realtime_websocket::protocol::RealtimeOutboundMessage;
-use codex_protocol::protocol::ConversationTextParams;
-use codex_protocol::protocol::ConversationTextRole;
+use omc_protocol::protocol::ConversationTextParams;
+use omc_protocol::protocol::ConversationTextRole;
 use serde_json::Value;
 use serde_json::json;
 

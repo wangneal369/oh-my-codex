@@ -3,17 +3,17 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 
-use codex_config::SkillConfigRuleSelector;
-use codex_exec_server::EnvironmentAccessKey;
-use codex_protocol::protocol::Product;
-use codex_protocol::protocol::SkillScope;
-use codex_skills::LoadedSkillRoot;
-use codex_skills::SkillMetadata;
-use codex_skills::SkillRootSnapshots;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
-use codex_utils_plugins::PluginSkillRoot;
-use codex_utils_plugins::migrated_command_skills_root;
+use omc_config::SkillConfigRuleSelector;
+use omc_exec_server::EnvironmentAccessKey;
+use omc_protocol::protocol::Product;
+use omc_protocol::protocol::SkillScope;
+use omc_skills::LoadedSkillRoot;
+use omc_skills::SkillMetadata;
+use omc_skills::SkillRootSnapshots;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
+use omc_utils_plugins::PluginSkillRoot;
+use omc_utils_plugins::migrated_command_skills_root;
 use futures::FutureExt;
 use futures::StreamExt;
 use tokio::sync::OnceCell;
@@ -58,7 +58,7 @@ pub(crate) async fn load_and_merge_host_skill_roots(
         restriction_product,
         plugin_skill_snapshots,
         /*request_root_snapshots*/ None,
-        &codex_config::SkillConfigRules::default(),
+        &omc_config::SkillConfigRules::default(),
     )
     .await
 }
@@ -69,7 +69,7 @@ pub(crate) async fn load_and_merge_host_skill_roots_with_request_snapshots(
     restriction_product: Option<Product>,
     plugin_skill_snapshots: Option<&SkillRootSnapshots<PluginSkillRoot>>,
     request_root_snapshots: Option<&RequestSkillRootSnapshots>,
-    rules: &codex_config::SkillConfigRules,
+    rules: &omc_config::SkillConfigRules,
 ) -> SkillLoadOutcome {
     let system_index = roots
         .iter()
@@ -261,7 +261,7 @@ fn dedup_bundled_skills(
     skills: &mut Vec<SkillMetadata>,
     system_root: Option<&AbsolutePathBuf>,
     system_root_timed_out: bool,
-    rules: &codex_config::SkillConfigRules,
+    rules: &omc_config::SkillConfigRules,
 ) {
     const REPLACEMENTS: &[(&str, &str)] =
         &[("review-agent", "plugins_6b0f3db8fa94819183ad2c18318fcd06")];
@@ -310,7 +310,7 @@ fn dedup_bundled_skills(
 fn merge_host_skill_root_snapshots(
     snapshots: Vec<HostSkillRootSnapshot>,
     system_index: Option<usize>,
-    rules: &codex_config::SkillConfigRules,
+    rules: &omc_config::SkillConfigRules,
 ) -> SkillLoadOutcome {
     let mut skills = Vec::new();
     let mut errors = Vec::new();

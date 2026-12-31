@@ -70,125 +70,125 @@ use crate::session_state::ThreadSessionState;
 use crate::status::StatusAccountDisplay;
 use crate::status::plan_type_display_name;
 use crate::terminal_visualization_instructions::with_terminal_visualization_instructions;
-use codex_app_server_client::AppServerClient;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_client::AppServerPath;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::Account;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::AuthMode;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ConfigBatchWriteParams;
-use codex_app_server_protocol::ConfigRequirementsReadResponse;
-use codex_app_server_protocol::ConfigWriteResponse;
-use codex_app_server_protocol::GetAccountParams;
-use codex_app_server_protocol::GetAccountRateLimitsResponse;
-use codex_app_server_protocol::GetAccountResponse;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::LogoutAccountResponse;
-use codex_app_server_protocol::MemoryResetResponse;
-use codex_app_server_protocol::Model as ApiModel;
-use codex_app_server_protocol::NewThreadModelDefaults;
-use codex_app_server_protocol::RateLimitSnapshot;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ReviewDelivery;
-use codex_app_server_protocol::ReviewStartParams;
-use codex_app_server_protocol::ReviewStartResponse;
-use codex_app_server_protocol::ReviewTarget;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::SessionSource;
-use codex_app_server_protocol::SkillsListParams;
-use codex_app_server_protocol::SkillsListResponse;
-use codex_app_server_protocol::Thread;
-use codex_app_server_protocol::ThreadApproveGuardianDeniedActionParams;
-use codex_app_server_protocol::ThreadApproveGuardianDeniedActionResponse;
-use codex_app_server_protocol::ThreadArchiveParams;
-use codex_app_server_protocol::ThreadArchiveResponse;
-use codex_app_server_protocol::ThreadBackgroundTerminal;
-use codex_app_server_protocol::ThreadBackgroundTerminalsCleanParams;
-use codex_app_server_protocol::ThreadBackgroundTerminalsCleanResponse;
-use codex_app_server_protocol::ThreadBackgroundTerminalsListParams;
-use codex_app_server_protocol::ThreadBackgroundTerminalsListResponse;
-use codex_app_server_protocol::ThreadCompactStartParams;
-use codex_app_server_protocol::ThreadCompactStartResponse;
-use codex_app_server_protocol::ThreadDeleteParams;
-use codex_app_server_protocol::ThreadDeleteResponse;
-use codex_app_server_protocol::ThreadForkParams;
-use codex_app_server_protocol::ThreadForkResponse;
-use codex_app_server_protocol::ThreadGoalClearParams;
-use codex_app_server_protocol::ThreadGoalClearResponse;
-use codex_app_server_protocol::ThreadGoalGetParams;
-use codex_app_server_protocol::ThreadGoalGetResponse;
-use codex_app_server_protocol::ThreadGoalSetParams;
-use codex_app_server_protocol::ThreadGoalSetResponse;
-use codex_app_server_protocol::ThreadGoalStatus;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadInjectItemsParams;
-use codex_app_server_protocol::ThreadInjectItemsResponse;
-use codex_app_server_protocol::ThreadListParams;
-use codex_app_server_protocol::ThreadListResponse;
-use codex_app_server_protocol::ThreadLoadedListParams;
-use codex_app_server_protocol::ThreadLoadedListResponse;
-use codex_app_server_protocol::ThreadMemoryMode;
-use codex_app_server_protocol::ThreadMemoryModeSetParams;
-use codex_app_server_protocol::ThreadMemoryModeSetResponse;
-use codex_app_server_protocol::ThreadMetadataGitInfoUpdateParams;
-use codex_app_server_protocol::ThreadMetadataUpdateParams;
-use codex_app_server_protocol::ThreadMetadataUpdateResponse;
-use codex_app_server_protocol::ThreadPrepareApprovedPlanParams;
-use codex_app_server_protocol::ThreadPrepareApprovedPlanResponse;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadSetNameParams;
-use codex_app_server_protocol::ThreadSetNameResponse;
-use codex_app_server_protocol::ThreadSettingsUpdateParams;
-use codex_app_server_protocol::ThreadSettingsUpdateResponse;
-use codex_app_server_protocol::ThreadShellCommandParams;
-use codex_app_server_protocol::ThreadShellCommandResponse;
-use codex_app_server_protocol::ThreadSource;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::ThreadStartSource;
-use codex_app_server_protocol::ThreadStatus;
-use codex_app_server_protocol::ThreadStatusChangedNotification;
-use codex_app_server_protocol::ThreadUnarchiveParams;
-use codex_app_server_protocol::ThreadUnarchiveResponse;
-use codex_app_server_protocol::ThreadUnsubscribeParams;
-use codex_app_server_protocol::ThreadUnsubscribeResponse;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnInterruptParams;
-use codex_app_server_protocol::TurnInterruptResponse;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::TurnSteerParams;
-use codex_app_server_protocol::TurnSteerResponse;
-use codex_app_server_protocol::UserInput;
-use codex_context_fragments::SideConversationPolicy;
-use codex_otel::TelemetryAuthMode;
-use codex_protocol::ThreadId;
-use codex_protocol::approvals::GuardianAssessmentEvent;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::BaseInstructionsProvenance;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ModelAvailabilityNux;
-use codex_protocol::openai_models::ModelPreset;
-use codex_protocol::openai_models::ModelServiceTier;
-use codex_protocol::openai_models::ModelUpgrade;
-use codex_protocol::openai_models::ReasoningEffortPreset;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::SubAgentSource;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::LegacyAppPathStringError;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
-use codex_utils_path_uri::Platform;
+use omc_app_server_client::AppServerClient;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_client::AppServerPath;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::Account;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::AuthMode;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ConfigBatchWriteParams;
+use omc_app_server_protocol::ConfigRequirementsReadResponse;
+use omc_app_server_protocol::ConfigWriteResponse;
+use omc_app_server_protocol::GetAccountParams;
+use omc_app_server_protocol::GetAccountRateLimitsResponse;
+use omc_app_server_protocol::GetAccountResponse;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::LogoutAccountResponse;
+use omc_app_server_protocol::MemoryResetResponse;
+use omc_app_server_protocol::Model as ApiModel;
+use omc_app_server_protocol::NewThreadModelDefaults;
+use omc_app_server_protocol::RateLimitSnapshot;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ReviewDelivery;
+use omc_app_server_protocol::ReviewStartParams;
+use omc_app_server_protocol::ReviewStartResponse;
+use omc_app_server_protocol::ReviewTarget;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::SessionSource;
+use omc_app_server_protocol::SkillsListParams;
+use omc_app_server_protocol::SkillsListResponse;
+use omc_app_server_protocol::Thread;
+use omc_app_server_protocol::ThreadApproveGuardianDeniedActionParams;
+use omc_app_server_protocol::ThreadApproveGuardianDeniedActionResponse;
+use omc_app_server_protocol::ThreadArchiveParams;
+use omc_app_server_protocol::ThreadArchiveResponse;
+use omc_app_server_protocol::ThreadBackgroundTerminal;
+use omc_app_server_protocol::ThreadBackgroundTerminalsCleanParams;
+use omc_app_server_protocol::ThreadBackgroundTerminalsCleanResponse;
+use omc_app_server_protocol::ThreadBackgroundTerminalsListParams;
+use omc_app_server_protocol::ThreadBackgroundTerminalsListResponse;
+use omc_app_server_protocol::ThreadCompactStartParams;
+use omc_app_server_protocol::ThreadCompactStartResponse;
+use omc_app_server_protocol::ThreadDeleteParams;
+use omc_app_server_protocol::ThreadDeleteResponse;
+use omc_app_server_protocol::ThreadForkParams;
+use omc_app_server_protocol::ThreadForkResponse;
+use omc_app_server_protocol::ThreadGoalClearParams;
+use omc_app_server_protocol::ThreadGoalClearResponse;
+use omc_app_server_protocol::ThreadGoalGetParams;
+use omc_app_server_protocol::ThreadGoalGetResponse;
+use omc_app_server_protocol::ThreadGoalSetParams;
+use omc_app_server_protocol::ThreadGoalSetResponse;
+use omc_app_server_protocol::ThreadGoalStatus;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadInjectItemsParams;
+use omc_app_server_protocol::ThreadInjectItemsResponse;
+use omc_app_server_protocol::ThreadListParams;
+use omc_app_server_protocol::ThreadListResponse;
+use omc_app_server_protocol::ThreadLoadedListParams;
+use omc_app_server_protocol::ThreadLoadedListResponse;
+use omc_app_server_protocol::ThreadMemoryMode;
+use omc_app_server_protocol::ThreadMemoryModeSetParams;
+use omc_app_server_protocol::ThreadMemoryModeSetResponse;
+use omc_app_server_protocol::ThreadMetadataGitInfoUpdateParams;
+use omc_app_server_protocol::ThreadMetadataUpdateParams;
+use omc_app_server_protocol::ThreadMetadataUpdateResponse;
+use omc_app_server_protocol::ThreadPrepareApprovedPlanParams;
+use omc_app_server_protocol::ThreadPrepareApprovedPlanResponse;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadSetNameParams;
+use omc_app_server_protocol::ThreadSetNameResponse;
+use omc_app_server_protocol::ThreadSettingsUpdateParams;
+use omc_app_server_protocol::ThreadSettingsUpdateResponse;
+use omc_app_server_protocol::ThreadShellCommandParams;
+use omc_app_server_protocol::ThreadShellCommandResponse;
+use omc_app_server_protocol::ThreadSource;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::ThreadStartSource;
+use omc_app_server_protocol::ThreadStatus;
+use omc_app_server_protocol::ThreadStatusChangedNotification;
+use omc_app_server_protocol::ThreadUnarchiveParams;
+use omc_app_server_protocol::ThreadUnarchiveResponse;
+use omc_app_server_protocol::ThreadUnsubscribeParams;
+use omc_app_server_protocol::ThreadUnsubscribeResponse;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnInterruptParams;
+use omc_app_server_protocol::TurnInterruptResponse;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::TurnSteerParams;
+use omc_app_server_protocol::TurnSteerResponse;
+use omc_app_server_protocol::UserInput;
+use omc_context_fragments::SideConversationPolicy;
+use omc_otel::TelemetryAuthMode;
+use omc_protocol::ThreadId;
+use omc_protocol::approvals::GuardianAssessmentEvent;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::BaseInstructionsProvenance;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ModelAvailabilityNux;
+use omc_protocol::openai_models::ModelPreset;
+use omc_protocol::openai_models::ModelServiceTier;
+use omc_protocol::openai_models::ModelUpgrade;
+use omc_protocol::openai_models::ReasoningEffortPreset;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::SubAgentSource;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::LegacyAppPathStringError;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
+use omc_utils_path_uri::Platform;
 use color_eyre::eyre::Result;
 use color_eyre::eyre::WrapErr;
 use futures::FutureExt;
@@ -224,7 +224,7 @@ pub(crate) enum ForkGoalContinuation {
 pub(crate) enum ForkPermissionMode {
     InheritSaved,
     Launch(crate::resume_permissions::ForkPermissions),
-    Worktree(Option<codex_protocol::config_types::ApprovalsReviewer>),
+    Worktree(Option<omc_protocol::config_types::ApprovalsReviewer>),
     OverrideFromCurrentConfig,
 }
 
@@ -239,7 +239,7 @@ enum ForkPresentation {
     SideConversation(SideChatStorage),
 }
 
-pub(crate) const SIDE_CHAT_SOURCE: &str = codex_protocol::protocol::ThreadSource::TUI_SIDE_CHAT;
+pub(crate) const SIDE_CHAT_SOURCE: &str = omc_protocol::protocol::ThreadSource::TUI_SIDE_CHAT;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum SideChatStorage {
@@ -400,7 +400,7 @@ pub(crate) struct AppServerBootstrap {
     pub(crate) account_email: Option<String>,
     pub(crate) auth_mode: Option<TelemetryAuthMode>,
     pub(crate) status_account_display: Option<StatusAccountDisplay>,
-    pub(crate) plan_type: Option<codex_protocol::account::PlanType>,
+    pub(crate) plan_type: Option<omc_protocol::account::PlanType>,
     /// Whether the configured model provider needs OpenAI-style auth. Combined
     /// with `has_chatgpt_account` to decide if a startup rate-limit prefetch
     /// should be fired.
@@ -411,7 +411,7 @@ pub(crate) struct AppServerBootstrap {
     pub(crate) has_chatgpt_account: bool,
     pub(crate) catalog_provider: Option<String>,
     pub(crate) available_models: Vec<ModelPreset>,
-    pub(crate) collaboration_modes: Vec<codex_protocol::config_types::CollaborationModeMask>,
+    pub(crate) collaboration_modes: Vec<omc_protocol::config_types::CollaborationModeMask>,
     pub(crate) allowed_approval_policies: Option<Vec<AskForApproval>>,
     pub(crate) required_statusline_enabled: Option<bool>,
 }
@@ -510,7 +510,7 @@ pub(crate) struct AppServerSession {
     pub(crate) catalogs: crate::model_catalog::ProviderCatalogs,
     server_service_tiers: service_tier_resolution::ServerServiceTiers,
     // Compare fresh launches to the config that supplied the cached catalog, even after /new.
-    catalog_override: Option<Arc<codex_protocol::openai_models::ModelsResponse>>,
+    catalog_override: Option<Arc<omc_protocol::openai_models::ModelsResponse>>,
     prefetched_model_list: Option<RemoteHandle<Result<models::StartupModels>>>,
     daybreak_api_key_compat: Arc<tokio::sync::Semaphore>,
     managed_new_thread_defaults: Option<NewThreadModelDefaults>,
@@ -630,10 +630,10 @@ pub(crate) struct AppServerStartedThread {
 /// Recognize typed server errors without depending on wording or an older server's behavior.
 pub(crate) fn model_provider_error(
     error: &color_eyre::eyre::Report,
-) -> Option<codex_app_server_protocol::ModelProviderError> {
+) -> Option<omc_app_server_protocol::ModelProviderError> {
     error.chain().find_map(|cause| {
-        let codex_app_server_client::TypedRequestError::Server { source, .. } =
-            cause.downcast_ref::<codex_app_server_client::TypedRequestError>()?
+        let omc_app_server_client::TypedRequestError::Server { source, .. } =
+            cause.downcast_ref::<omc_app_server_client::TypedRequestError>()?
         else {
             return None;
         };
@@ -911,10 +911,10 @@ impl AppServerSession {
             // on supported stores. Probe before advertising tools or allocating a checkout.
             let support = self
                 .request_handle()
-                .request_typed::<codex_app_server_protocol::ThreadAttachmentListResponse>(
+                .request_typed::<omc_app_server_protocol::ThreadAttachmentListResponse>(
                     ClientRequest::ThreadAttachmentList {
                         request_id: RequestId::String(uuid::Uuid::new_v4().to_string()),
-                        params: codex_app_server_protocol::ThreadAttachmentListParams {
+                        params: omc_app_server_protocol::ThreadAttachmentListParams {
                             thread_id: uuid::Uuid::new_v4().to_string(),
                             cursor: None,
                             limit: Some(1),
@@ -959,8 +959,8 @@ impl AppServerSession {
             .is_some_and(|layer| {
                 matches!(
                     layer.name,
-                    codex_config::ConfigLayerSource::SessionFlags
-                        | codex_config::ConfigLayerSource::User {
+                    omc_config::ConfigLayerSource::SessionFlags
+                        | omc_config::ConfigLayerSource::User {
                             profile: Some(_),
                             ..
                         }
@@ -1029,7 +1029,7 @@ impl AppServerSession {
     pub(crate) async fn live_thread_permissions(
         &self,
         source: ThreadId,
-    ) -> Result<Option<codex_app_server_client::ThreadPermissions>> {
+    ) -> Result<Option<omc_app_server_client::ThreadPermissions>> {
         match &self.connection_owner {
             Some(AppServerClient::InProcess(client)) => {
                 Ok(Some(client.thread_permissions(source).await?))
@@ -1093,8 +1093,8 @@ impl AppServerSession {
             && !config.model_provider.requires_openai_auth
             && matches!(
                 config.model_provider_id.as_str(),
-                codex_model_provider_info::LMSTUDIO_OSS_PROVIDER_ID
-                    | codex_model_provider_info::OLLAMA_OSS_PROVIDER_ID
+                omc_model_provider_info::LMSTUDIO_OSS_PROVIDER_ID
+                    | omc_model_provider_info::OLLAMA_OSS_PROVIDER_ID
             )
         {
             return Ok(GetAccountResponse {
@@ -1243,7 +1243,7 @@ impl AppServerSession {
                         .as_deref()
                         .unwrap_or(&config.model_provider_id),
                 )
-                .is_some_and(codex_model_provider_info::ModelProviderInfo::has_command_auth)
+                .is_some_and(omc_model_provider_info::ModelProviderInfo::has_command_auth)
         {
             available_models = self
                 .constrain_api_key_models(
@@ -1353,7 +1353,7 @@ impl AppServerSession {
     }
 
     pub(crate) async fn next_event(&mut self) -> Option<AppServerSessionEvent> {
-        use codex_app_server_protocol::AccountUpdateReason;
+        use omc_app_server_protocol::AccountUpdateReason;
         let event = loop {
             let event = self.connection_owner.as_mut()?.next_event().await;
             if matches!(event, None | Some(AppServerEvent::Disconnected { .. }))
@@ -1374,9 +1374,9 @@ impl AppServerSession {
             }
             break event;
         };
-        if let codex_app_server_client::AppServerEvent::ServerNotification(notification) = &event {
+        if let omc_app_server_client::AppServerEvent::ServerNotification(notification) = &event {
             match notification.as_ref() {
-                codex_app_server_protocol::ServerNotification::AccountUpdated(update) => {
+                omc_app_server_protocol::ServerNotification::AccountUpdated(update) => {
                     if let Some(network) = &self.network_policy {
                         if update.reason != Some(AccountUpdateReason::WorkspaceRoutingReady) {
                             network.policy().invalidate();
@@ -1386,12 +1386,12 @@ impl AppServerSession {
                     self.chatgpt_identity = None;
                     self.catalogs.clear();
                 }
-                codex_app_server_protocol::ServerNotification::ThreadReadStateChanged(change) => {
+                omc_app_server_protocol::ServerNotification::ThreadReadStateChanged(change) => {
                     if let Ok(id) = ThreadId::from_string(&change.thread_id) {
                         self.remember_read_state(id, Some(change.read_state.clone()));
                     }
                 }
-                codex_app_server_protocol::ServerNotification::ThreadNameUpdated(change) => {
+                omc_app_server_protocol::ServerNotification::ThreadNameUpdated(change) => {
                     if let Ok(id) = ThreadId::from_string(&change.thread_id) {
                         self.side_chat_fork_names.remove(&id);
                         if let Some(gate) = self.automatic_name_writes.remove(&id) {
@@ -1993,7 +1993,7 @@ impl AppServerSession {
                     [] => Some(Vec::new()),
                     envs => envs
                         .iter()
-                        .find(|env| env.environment_id == codex_exec_server::LOCAL_ENVIRONMENT_ID)
+                        .find(|env| env.environment_id == omc_exec_server::LOCAL_ENVIRONMENT_ID)
                         .map(|env| env.runtime_workspace_roots.clone()),
                 }),
         };
@@ -2025,7 +2025,7 @@ impl AppServerSession {
             params.sandbox = choices
                 .workspace_write
                 .as_ref()
-                .map(|_| codex_app_server_protocol::SandboxMode::WorkspaceWrite);
+                .map(|_| omc_app_server_protocol::SandboxMode::WorkspaceWrite);
             if let Some(overrides) = params.config.as_mut() {
                 overrides.remove("default_permissions");
             }
@@ -2109,7 +2109,7 @@ impl AppServerSession {
             let workspace = choices.workspace_write.as_ref();
             // The legacy sandbox also lists the parent’s runtime roots, checked below.
             let mut sandbox = response.sandbox.clone();
-            if let codex_app_server_protocol::SandboxPolicy::WorkspaceWrite {
+            if let omc_app_server_protocol::SandboxPolicy::WorkspaceWrite {
                 writable_roots, ..
             } = &mut sandbox
                 && let Some([env]) = fork_parent.as_ref().and_then(|p| p.environments.as_deref())
@@ -2143,7 +2143,7 @@ impl AppServerSession {
                 || requirements.approval_policy.can_set(&policy).is_err()
                 || requirements.approvals_reviewer.can_set(&reviewer).is_err()
                 || (auto_review
-                    && reviewer != codex_protocol::config_types::ApprovalsReviewer::AutoReview)
+                    && reviewer != omc_protocol::config_types::ApprovalsReviewer::AutoReview)
                 || choices.approval_policy.is_some_and(|value| policy != value)
                 || choices.approvals_reviewer.is_some_and(|r| r != reviewer)
                 || (choices.profile_id.is_some() && choices.profile_id.as_ref() != active)
@@ -2231,7 +2231,7 @@ impl AppServerSession {
         local_settings: &LocalSettings,
     ) -> Option<Option<String>> {
         let features = config.features.get();
-        if tier == Some(codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE) {
+        if tier == Some(omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE) {
             return Some(tier.map(str::to_owned));
         }
         let opt_out = local_settings.notices.fast_default_opt_out;
@@ -2531,15 +2531,15 @@ impl AppServerSession {
         items: Vec<UserInput>,
         cwd: PathBuf,
         approval_policy: Option<AskForApproval>,
-        approvals_reviewer: Option<codex_app_server_protocol::ApprovalsReviewer>,
+        approvals_reviewer: Option<omc_app_server_protocol::ApprovalsReviewer>,
         permissions_override: TurnPermissionsOverride,
         model: String,
-        effort: Option<codex_protocol::openai_models::ReasoningEffort>,
-        summary: Option<codex_protocol::config_types::ReasoningSummary>,
+        effort: Option<omc_protocol::openai_models::ReasoningEffort>,
+        summary: Option<omc_protocol::config_types::ReasoningSummary>,
         service_tier: Option<Option<String>>,
-        collaboration_mode: Option<codex_protocol::config_types::CollaborationMode>,
+        collaboration_mode: Option<omc_protocol::config_types::CollaborationMode>,
         output_schema: Option<serde_json::Value>,
-        cyber_access_program: Option<codex_app_server_protocol::CyberAccessProgram>,
+        cyber_access_program: Option<omc_app_server_protocol::CyberAccessProgram>,
         cloud_selection: Option<&user_message_submission::CloudTurnSettings>,
     ) -> Result<TurnStartResponse> {
         let mut params = TurnStartParams {
@@ -2747,7 +2747,7 @@ impl AppServerSession {
             .request_typed(ClientRequest::ThreadGoalSet {
                 request_id,
                 params: ThreadGoalSetParams {
-                    origin: Some(codex_app_server_protocol::ThreadGoalMutationOrigin::User),
+                    origin: Some(omc_app_server_protocol::ThreadGoalMutationOrigin::User),
                     thread_id: thread_id.to_string(),
                     objective,
                     status,
@@ -2767,7 +2767,7 @@ impl AppServerSession {
             .request_typed(ClientRequest::ThreadGoalClear {
                 request_id,
                 params: ThreadGoalClearParams {
-                    origin: Some(codex_app_server_protocol::ThreadGoalMutationOrigin::User),
+                    origin: Some(omc_app_server_protocol::ThreadGoalMutationOrigin::User),
                     thread_id: thread_id.to_string(),
                 },
             })
@@ -3099,7 +3099,7 @@ pub(crate) fn chatgpt_identity(account: &GetAccountResponse) -> Option<(String, 
 
 pub(crate) fn workspace_display(
     name: Option<String>,
-    routing: Option<codex_app_server_protocol::WorkspaceRouting>,
+    routing: Option<omc_app_server_protocol::WorkspaceRouting>,
 ) -> Option<String> {
     let name = name
         .map(|name| name.trim().to_owned())
@@ -3113,7 +3113,7 @@ pub(crate) fn workspace_display(
 
 pub(crate) fn status_account_display_from_auth_mode(
     auth_mode: Option<AuthMode>,
-    plan_type: Option<codex_protocol::account::PlanType>,
+    plan_type: Option<omc_protocol::account::PlanType>,
 ) -> Option<StatusAccountDisplay> {
     match auth_mode {
         Some(AuthMode::ApiKey) => Some(StatusAccountDisplay::ApiKey),
@@ -3198,7 +3198,7 @@ pub(crate) fn model_preset_from_api_model(model: ApiModel) -> ModelPreset {
 
 fn approvals_reviewer_override_from_config(
     config: &Config,
-) -> Option<codex_app_server_protocol::ApprovalsReviewer> {
+) -> Option<omc_app_server_protocol::ApprovalsReviewer> {
     Some(config.approvals_reviewer.into())
 }
 
@@ -3221,10 +3221,10 @@ fn remove_permission_config_overrides(config: &mut Option<HashMap<String, serde_
 fn sandbox_mode_from_permission_profile(
     permission_profile: &PermissionProfile,
     cwd: &std::path::Path,
-) -> Option<codex_app_server_protocol::SandboxMode> {
+) -> Option<omc_app_server_protocol::SandboxMode> {
     match permission_profile {
         PermissionProfile::Disabled => {
-            Some(codex_app_server_protocol::SandboxMode::DangerFullAccess)
+            Some(omc_app_server_protocol::SandboxMode::DangerFullAccess)
         }
         PermissionProfile::External { .. } => None,
         PermissionProfile::Managed { .. } => {
@@ -3233,11 +3233,11 @@ fn sandbox_mode_from_permission_profile(
                 permission_profile
                     .network_sandbox_policy()
                     .is_enabled()
-                    .then_some(codex_app_server_protocol::SandboxMode::DangerFullAccess)
+                    .then_some(omc_app_server_protocol::SandboxMode::DangerFullAccess)
             } else if file_system_policy.can_write_local_path_with_cwd(cwd, cwd) {
-                Some(codex_app_server_protocol::SandboxMode::WorkspaceWrite)
+                Some(omc_app_server_protocol::SandboxMode::WorkspaceWrite)
             } else {
-                Some(codex_app_server_protocol::SandboxMode::ReadOnly)
+                Some(omc_app_server_protocol::SandboxMode::ReadOnly)
             }
         }
     }
@@ -3251,8 +3251,8 @@ pub(crate) fn permission_profile_is_safely_represented_by_sandbox_mode(
         return false;
     };
     let projected_profile = match sandbox_mode {
-        codex_app_server_protocol::SandboxMode::ReadOnly => PermissionProfile::read_only(),
-        codex_app_server_protocol::SandboxMode::WorkspaceWrite => {
+        omc_app_server_protocol::SandboxMode::ReadOnly => PermissionProfile::read_only(),
+        omc_app_server_protocol::SandboxMode::WorkspaceWrite => {
             PermissionProfile::from_runtime_permissions(
                 &FileSystemSandboxPolicy::workspace_write(
                     &[],
@@ -3263,7 +3263,7 @@ pub(crate) fn permission_profile_is_safely_represented_by_sandbox_mode(
                 NetworkSandboxPolicy::Restricted,
             )
         }
-        codex_app_server_protocol::SandboxMode::DangerFullAccess => PermissionProfile::Disabled,
+        omc_app_server_protocol::SandboxMode::DangerFullAccess => PermissionProfile::Disabled,
     };
     permission_profile.network_sandbox_policy() == projected_profile.network_sandbox_policy()
         && permission_profile
@@ -3280,7 +3280,7 @@ pub(crate) fn inherit_thread_start_settings(
     thread_start: &mut ThreadStartParams,
     source: ThreadResumeResponse,
 ) -> Result<TurnStartParams, String> {
-    use codex_app_server_protocol::SandboxMode;
+    use omc_app_server_protocol::SandboxMode;
 
     thread_start.model = Some(source.model);
     thread_start.service_tier = Some(source.service_tier);
@@ -3326,7 +3326,7 @@ pub(crate) fn inherit_thread_start_settings(
 pub(crate) fn thread_started_with_read_only_sandbox(response: &ThreadStartResponse) -> bool {
     matches!(
         response.sandbox,
-        codex_app_server_protocol::SandboxPolicy::ReadOnly { .. }
+        omc_app_server_protocol::SandboxPolicy::ReadOnly { .. }
     )
 }
 
@@ -3334,7 +3334,7 @@ pub(crate) fn turn_permissions_overrides(
     permissions_override: TurnPermissionsOverride,
     cwd: &std::path::Path,
 ) -> Result<(
-    Option<codex_app_server_protocol::SandboxPolicy>,
+    Option<omc_app_server_protocol::SandboxPolicy>,
     Option<String>,
 )> {
     Ok(match permissions_override {
@@ -3395,13 +3395,13 @@ pub(crate) fn thread_start_params_from_config(
 
 pub(crate) fn reasoning_summary_from_config(
     config: &Config,
-) -> Option<codex_protocol::config_types::ReasoningSummary> {
+) -> Option<omc_protocol::config_types::ReasoningSummary> {
     config.model_reasoning_summary.or_else(|| {
         config
             .model_providers
             .get(&config.model_provider_id)
-            .is_some_and(codex_model_provider_info::ModelProviderInfo::is_openai)
-            .then_some(codex_protocol::config_types::ReasoningSummary::Auto)
+            .is_some_and(omc_model_provider_info::ModelProviderInfo::is_openai)
+            .then_some(omc_protocol::config_types::ReasoningSummary::Auto)
     })
 }
 
@@ -3873,7 +3873,7 @@ fn reported_workspace_roots<'a>(
         .filter(|envs| envs.len() > 1)
         .and_then(|envs| {
             envs.iter()
-                .find(|env| env.environment_id == codex_exec_server::LOCAL_ENVIRONMENT_ID)
+                .find(|env| env.environment_id == omc_exec_server::LOCAL_ENVIRONMENT_ID)
         })
         .map_or(roots, |env| env.runtime_workspace_roots.as_slice())
 }
@@ -3913,7 +3913,7 @@ pub(crate) fn decode_thread_cwd(
 )]
 async fn thread_session_state_from_thread_response(
     thread_id: &str,
-    environments: Option<&[codex_app_server_protocol::ThreadEnvironment]>,
+    environments: Option<&[omc_app_server_protocol::ThreadEnvironment]>,
     forked_from_id: Option<String>,
     thread_name: Option<String>,
     rollout_path: Option<PathBuf>,
@@ -3921,14 +3921,14 @@ async fn thread_session_state_from_thread_response(
     model_provider_id: String,
     service_tier: Option<String>,
     approval_policy: AskForApproval,
-    approvals_reviewer: codex_protocol::config_types::ApprovalsReviewer,
+    approvals_reviewer: omc_protocol::config_types::ApprovalsReviewer,
     permission_profile: PermissionProfile,
     confirmed_profile: Option<PermissionProfile>,
     active_permission_profile: Option<ActivePermissionProfile>,
     cwd: PathUri,
     runtime_workspace_roots: Vec<PathUri>,
     instruction_source_paths: Vec<PathUri>,
-    reasoning_effort: Option<codex_protocol::openai_models::ReasoningEffort>,
+    reasoning_effort: Option<omc_protocol::openai_models::ReasoningEffort>,
     local_settings: &LocalSettings,
 ) -> Result<ThreadSessionState, String> {
     let thread_id = ThreadId::from_string(thread_id)
@@ -3938,11 +3938,11 @@ async fn thread_session_state_from_thread_response(
         .map(ThreadId::from_string)
         .transpose()
         .map_err(|err| format!("forked_from_id is invalid: {err}"))?;
-    let history_config = codex_message_history::HistoryConfig::new(
+    let history_config = omc_message_history::HistoryConfig::new(
         local_settings.codex_home.clone(),
         &local_settings.history,
     );
-    let (log_id, entry_count) = codex_message_history::history_metadata(&history_config).await;
+    let (log_id, entry_count) = omc_message_history::history_metadata(&history_config).await;
     Ok(ThreadSessionState {
         // Embedded execution settings can differ from the server's confirmed profile.
         confirmed_permissions: confirmed_profile.map(|profile| {
@@ -4027,27 +4027,27 @@ mod tests {
     use crate::legacy_core::config::ConfigOverrides;
     use app_test_support::create_fake_paginated_rollout;
     use app_test_support::create_fake_rollout;
-    use codex_app_server_protocol::ThreadItem;
-    use codex_app_server_protocol::ThreadItemsListCursor;
-    use codex_app_server_protocol::Turn;
-    use codex_features::Feature;
-    use codex_protocol::config_types::ReasoningSummary;
-    use codex_protocol::config_types::ServiceTier;
-    use codex_protocol::config_types::Verbosity;
-    use codex_protocol::config_types::WebSearchMode;
-    use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
-    use codex_protocol::models::ManagedFileSystemPermissions;
-    use codex_protocol::openai_models::ModelServiceTier;
-    use codex_protocol::openai_models::ReasoningEffort;
-    use codex_protocol::permissions::FileSystemAccessMode;
-    use codex_protocol::permissions::FileSystemPath;
-    use codex_protocol::permissions::FileSystemSandboxEntry;
-    use codex_protocol::permissions::FileSystemSpecialPath;
-    use codex_protocol::permissions::NetworkSandboxPolicy;
-    use codex_protocol::turn_input::CyberAccessProgram;
-    use codex_utils_absolute_path::test_support::PathBufExt;
-    use codex_utils_absolute_path::test_support::test_path_buf;
-    use codex_utils_path_uri::LegacyAppPathString;
+    use omc_app_server_protocol::ThreadItem;
+    use omc_app_server_protocol::ThreadItemsListCursor;
+    use omc_app_server_protocol::Turn;
+    use omc_features::Feature;
+    use omc_protocol::config_types::ReasoningSummary;
+    use omc_protocol::config_types::ServiceTier;
+    use omc_protocol::config_types::Verbosity;
+    use omc_protocol::config_types::WebSearchMode;
+    use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
+    use omc_protocol::models::ManagedFileSystemPermissions;
+    use omc_protocol::openai_models::ModelServiceTier;
+    use omc_protocol::openai_models::ReasoningEffort;
+    use omc_protocol::permissions::FileSystemAccessMode;
+    use omc_protocol::permissions::FileSystemPath;
+    use omc_protocol::permissions::FileSystemSandboxEntry;
+    use omc_protocol::permissions::FileSystemSpecialPath;
+    use omc_protocol::permissions::NetworkSandboxPolicy;
+    use omc_protocol::turn_input::CyberAccessProgram;
+    use omc_utils_absolute_path::test_support::PathBufExt;
+    use omc_utils_absolute_path::test_support::test_path_buf;
+    use omc_utils_path_uri::LegacyAppPathString;
     use pretty_assertions::assert_eq;
     use serde_json::json;
     use tempfile::TempDir;
@@ -4067,7 +4067,7 @@ mod tests {
     async fn bootstrap_reuses_prefetched_account_without_another_account_read() -> Result<()> {
         let codex_home = tempfile::tempdir()?;
         let mut config = build_config(&codex_home).await;
-        let mut catalog = codex_models_manager::bundled_models_response()?;
+        let mut catalog = omc_models_manager::bundled_models_response()?;
         for model in &mut catalog.models {
             model.available_access_programs = Some(crate::test_support::DAYBREAK_PROGRAMS.clone());
         }
@@ -4079,7 +4079,7 @@ mod tests {
             workspace_routing: None,
             account: Some(Account::Chatgpt {
                 email: Some("teammate@openai.com".to_string()),
-                plan_type: codex_protocol::account::PlanType::Plus,
+                plan_type: omc_protocol::account::PlanType::Plus,
                 workspace_name: None,
             }),
             requires_openai_auth: true,
@@ -4099,7 +4099,7 @@ mod tests {
             (
                 Some("teammate@openai.com"),
                 Some(TelemetryAuthMode::Chatgpt),
-                Some(codex_protocol::account::PlanType::Plus),
+                Some(omc_protocol::account::PlanType::Plus),
                 FeedbackAudience::OpenAiEmployee,
                 true,
             )
@@ -4213,7 +4213,7 @@ mod tests {
         let codex_home = tempfile::tempdir()?;
         let mut config = build_config(&codex_home).await;
         config.model = None;
-        config.model_catalog = Some(codex_protocol::openai_models::ModelsResponse::default());
+        config.model_catalog = Some(omc_protocol::openai_models::ModelsResponse::default());
         let mut app_server = crate::start_embedded_app_server_for_picker(&config).await?;
 
         let error = app_server
@@ -4232,7 +4232,7 @@ mod tests {
             limit_id: Some(limit_id.to_string()),
             limit_name: None,
             normal_model_slug: None,
-            primary: Some(codex_app_server_protocol::RateLimitWindow {
+            primary: Some(omc_app_server_protocol::RateLimitWindow {
                 used_percent: 0,
                 window_duration_mins: Some(10_080),
                 resets_at: None,
@@ -4251,7 +4251,7 @@ mod tests {
             id: "model-id".to_string(),
             model: "current-model".to_string(),
             upgrade: Some("replacement-model".to_string()),
-            upgrade_info: Some(codex_app_server_protocol::ModelUpgradeInfo {
+            upgrade_info: Some(omc_app_server_protocol::ModelUpgradeInfo {
                 model: "replacement-model".to_string(),
                 upgrade_copy: None,
                 model_link: None,
@@ -4656,7 +4656,7 @@ mod tests {
 
         assert_eq!(
             sandbox_policy,
-            Some(codex_app_server_protocol::SandboxPolicy::ReadOnly {
+            Some(omc_app_server_protocol::SandboxPolicy::ReadOnly {
                 network_access: false
             })
         );
@@ -4675,7 +4675,7 @@ mod tests {
 
         assert_eq!(
             sandbox_policy,
-            Some(codex_app_server_protocol::SandboxPolicy::WorkspaceWrite {
+            Some(omc_app_server_protocol::SandboxPolicy::WorkspaceWrite {
                 writable_roots: Vec::new(),
                 network_access: false,
                 exclude_tmpdir_env_var: false,
@@ -4886,7 +4886,7 @@ mod tests {
         let cwd = workspace.path();
         std::fs::create_dir(cwd.join(".git")).expect("git metadata");
         let profile = PermissionProfile::from_legacy_sandbox_policy_for_cwd(
-            &codex_protocol::protocol::SandboxPolicy::new_workspace_write_policy(),
+            &omc_protocol::protocol::SandboxPolicy::new_workspace_write_policy(),
             cwd,
         );
         assert!(permission_profile_is_safely_represented_by_sandbox_mode(
@@ -4933,7 +4933,7 @@ mod tests {
 
         assert_eq!(
             sandbox_mode_from_permission_profile(&permission_profile, cwd.as_path()),
-            Some(codex_app_server_protocol::SandboxMode::ReadOnly)
+            Some(omc_app_server_protocol::SandboxMode::ReadOnly)
         );
         assert!(!permission_profile_is_safely_represented_by_sandbox_mode(
             &permission_profile,
@@ -4969,7 +4969,7 @@ mod tests {
 
         assert_eq!(
             sandbox_mode_from_permission_profile(&permission_profile, cwd.as_path()),
-            Some(codex_app_server_protocol::SandboxMode::WorkspaceWrite)
+            Some(omc_app_server_protocol::SandboxMode::WorkspaceWrite)
         );
     }
 
@@ -5145,10 +5145,10 @@ mod tests {
                     cwd: Some(workspace.clone()),
                     ..ConfigOverrides::default()
                 })
-                .loader_overrides(codex_config::LoaderOverrides {
+                .loader_overrides(omc_config::LoaderOverrides {
                     user_config_path: selected_profile.then(|| profile.clone()),
                     user_config_profile: selected_profile.then(|| "work".parse().unwrap()),
-                    ..codex_config::LoaderOverrides::without_managed_config_for_tests()
+                    ..omc_config::LoaderOverrides::without_managed_config_for_tests()
                 })
                 .cli_overrides(if cli {
                     vec![
@@ -5659,7 +5659,7 @@ mod tests {
         assert_eq!(regular.turns.len(), 1);
         assert!(matches!(
             regular.turns[0].items.as_slice(),
-            [codex_app_server_protocol::ThreadItem { payload: codex_app_server_protocol::ThreadItemPayload::UserMessage { content, .. }, .. }]
+            [omc_app_server_protocol::ThreadItem { payload: omc_app_server_protocol::ThreadItemPayload::UserMessage { content, .. }, .. }]
                 if content == &[UserInput::Text {
                     text: "Saved user message".to_string(),
                     text_elements: Vec::new(),
@@ -5767,12 +5767,12 @@ mod tests {
         let thread_id = ThreadId::new();
 
         let history_config =
-            codex_message_history::HistoryConfig::new(config.codex_home.clone(), &config.history);
+            omc_message_history::HistoryConfig::new(config.codex_home.clone(), &config.history);
 
-        codex_message_history::append_entry("older", &thread_id, &history_config)
+        omc_message_history::append_entry("older", &thread_id, &history_config)
             .await
             .expect("history append should succeed");
-        codex_message_history::append_entry("newer", &thread_id, &history_config)
+        omc_message_history::append_entry("newer", &thread_id, &history_config)
             .await
             .expect("history append should succeed");
 
@@ -5786,7 +5786,7 @@ mod tests {
             "openai".to_string(),
             /*service_tier*/ None,
             AskForApproval::Never,
-            codex_protocol::config_types::ApprovalsReviewer::User,
+            omc_protocol::config_types::ApprovalsReviewer::User,
             PermissionProfile::read_only(),
             /*confirmed_profile*/ None,
             /*active_permission_profile*/ None,
@@ -5824,7 +5824,7 @@ mod tests {
             "openai".to_string(),
             /*service_tier*/ None,
             AskForApproval::Never,
-            codex_protocol::config_types::ApprovalsReviewer::User,
+            omc_protocol::config_types::ApprovalsReviewer::User,
             PermissionProfile::read_only(),
             Some(PermissionProfile::Disabled),
             /*active_permission_profile*/ None,
@@ -5849,7 +5849,7 @@ mod tests {
     fn status_account_display_from_auth_mode_uses_remapped_plan_labels() {
         let business = status_account_display_from_auth_mode(
             Some(AuthMode::Chatgpt),
-            Some(codex_protocol::account::PlanType::EnterpriseCbpUsageBased),
+            Some(omc_protocol::account::PlanType::EnterpriseCbpUsageBased),
         );
         assert!(matches!(
             business,
@@ -5862,7 +5862,7 @@ mod tests {
 
         let team = status_account_display_from_auth_mode(
             Some(AuthMode::Chatgpt),
-            Some(codex_protocol::account::PlanType::SelfServeBusinessUsageBased),
+            Some(omc_protocol::account::PlanType::SelfServeBusinessUsageBased),
         );
         assert!(matches!(
             team,
@@ -5875,7 +5875,7 @@ mod tests {
 
         let business_prolite = status_account_display_from_auth_mode(
             Some(AuthMode::Chatgpt),
-            Some(codex_protocol::account::PlanType::SelfServeBusinessProLite),
+            Some(omc_protocol::account::PlanType::SelfServeBusinessProLite),
         );
         assert!(matches!(
             business_prolite,

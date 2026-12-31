@@ -7,15 +7,15 @@
 
 use std::path::PathBuf;
 
-use codex_app_server_protocol::AdditionalPermissionProfile;
-use codex_app_server_protocol::CommandExecutionApprovalDecision;
-use codex_app_server_protocol::CommandExecutionApprovalKind;
-use codex_app_server_protocol::ExecPolicyAmendment;
-use codex_app_server_protocol::FileUpdateChange;
-use codex_app_server_protocol::NetworkApprovalContext;
-use codex_app_server_protocol::NetworkPolicyAmendment;
-use codex_app_server_protocol::NetworkPolicyRuleAction;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::AdditionalPermissionProfile;
+use omc_app_server_protocol::CommandExecutionApprovalDecision;
+use omc_app_server_protocol::CommandExecutionApprovalKind;
+use omc_app_server_protocol::ExecPolicyAmendment;
+use omc_app_server_protocol::FileUpdateChange;
+use omc_app_server_protocol::NetworkApprovalContext;
+use omc_app_server_protocol::NetworkPolicyAmendment;
+use omc_app_server_protocol::NetworkPolicyRuleAction;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use serde::Deserialize;
 use serde::Serialize;
 

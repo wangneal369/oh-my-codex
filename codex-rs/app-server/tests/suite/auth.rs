@@ -6,20 +6,20 @@ use app_test_support::to_response;
 use app_test_support::write_chatgpt_auth;
 use chrono::Duration;
 use chrono::Utc;
-use codex_app_server_protocol::Account;
-use codex_app_server_protocol::AuthMode;
-use codex_app_server_protocol::GetAccountParams;
-use codex_app_server_protocol::GetAccountResponse;
-use codex_app_server_protocol::GetAuthStatusParams;
-use codex_app_server_protocol::GetAuthStatusResponse;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::LoginAccountResponse;
-use codex_app_server_protocol::RequestId;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_features::Feature;
-use codex_login::REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR;
-use codex_protocol::account::PlanType as AccountPlanType;
+use omc_app_server_protocol::Account;
+use omc_app_server_protocol::AuthMode;
+use omc_app_server_protocol::GetAccountParams;
+use omc_app_server_protocol::GetAccountResponse;
+use omc_app_server_protocol::GetAuthStatusParams;
+use omc_app_server_protocol::GetAuthStatusResponse;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::LoginAccountResponse;
+use omc_app_server_protocol::RequestId;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_features::Feature;
+use omc_login::REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR;
+use omc_protocol::account::PlanType as AccountPlanType;
 use pretty_assertions::assert_eq;
 use std::path::Path;
 use tempfile::TempDir;
@@ -221,11 +221,11 @@ async fn personal_access_token_without_email_supports_auth_status_and_account_re
         to_response::<GetAccountResponse>(response)?,
         GetAccountResponse {
             user_id: Some("user-123".to_string()),
-            workspace_routing: Some(codex_app_server_protocol::WorkspaceRouting {
+            workspace_routing: Some(omc_app_server_protocol::WorkspaceRouting {
                 chatgpt_account_id: "account-123".to_string(),
                 backend_origin: "https://chatgpt.com".to_string(),
                 account_routing_override:
-                    codex_app_server_protocol::AccountRoutingOverride::NoConstraint,
+                    omc_app_server_protocol::AccountRoutingOverride::NoConstraint,
             }),
             account: Some(Account::Chatgpt {
                 email: None,

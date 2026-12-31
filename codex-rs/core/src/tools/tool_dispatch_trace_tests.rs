@@ -3,10 +3,10 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use codex_protocol::protocol::SessionSource;
-use codex_rollout_trace::ExecutionStatus;
-use codex_rollout_trace::ThreadStartedTraceMetadata;
-use codex_rollout_trace::ToolCallRequester;
+use omc_protocol::protocol::SessionSource;
+use omc_rollout_trace::ExecutionStatus;
+use omc_rollout_trace::ThreadStartedTraceMetadata;
+use omc_rollout_trace::ToolCallRequester;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 use tokio_util::sync::CancellationToken;
@@ -29,26 +29,26 @@ use crate::tools::registry::ToolRegistry;
 use crate::turn_diff_tracker::TurnDiffTracker;
 
 struct TestHandler {
-    tool_name: codex_tools::ToolName,
+    tool_name: omc_tools::ToolName,
 }
 
 impl ToolExecutor<ToolInvocation> for TestHandler {
-    fn tool_name(&self) -> codex_tools::ToolName {
+    fn tool_name(&self) -> omc_tools::ToolName {
         self.tool_name.clone()
     }
 
-    fn spec(&self) -> codex_tools::ToolSpec {
-        codex_tools::ToolSpec::Function(codex_tools::ResponsesApiTool {
+    fn spec(&self) -> omc_tools::ToolSpec {
+        omc_tools::ToolSpec::Function(omc_tools::ResponsesApiTool {
             name: self.tool_name.name.clone(),
             description: "Test tool.".to_string(),
             strict: false,
             defer_loading: None,
-            parameters: codex_tools::JsonSchema::default(),
+            parameters: omc_tools::JsonSchema::default(),
             output_schema: None,
         })
     }
 
-    fn handle(&self, _invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, _invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(async {
             Ok(
                 Box::new(FunctionToolOutput::from_text("ok".to_string(), Some(true)))
@@ -62,35 +62,35 @@ impl CoreToolRuntime for TestHandler {}
 
 struct WaitTestSessionProvider;
 
-impl codex_code_mode::CodeModeSessionProvider for WaitTestSessionProvider {
-    fn create_session(&self) -> codex_code_mode::CodeModeSessionProviderFuture<'_> {
+impl omc_code_mode::CodeModeSessionProvider for WaitTestSessionProvider {
+    fn create_session(&self) -> omc_code_mode::CodeModeSessionProviderFuture<'_> {
         Box::pin(async {
-            Ok(Arc::new(WaitTestSession) as Arc<dyn codex_code_mode::CodeModeSession>)
+            Ok(Arc::new(WaitTestSession) as Arc<dyn omc_code_mode::CodeModeSession>)
         })
     }
 }
 
 struct WaitTestSession;
 
-impl codex_code_mode::CodeModeSession for WaitTestSession {
+impl omc_code_mode::CodeModeSession for WaitTestSession {
     fn execute<'a>(
         &'a self,
-        _request: codex_code_mode::ExecuteRequest,
-        _delegate: Arc<dyn codex_code_mode::CodeModeSessionDelegate>,
+        _request: omc_code_mode::ExecuteRequest,
+        _delegate: Arc<dyn omc_code_mode::CodeModeSessionDelegate>,
         _preempt: Option<CancellationToken>,
-    ) -> codex_code_mode::CodeModeSessionResultFuture<'a, codex_code_mode::StartedCell> {
+    ) -> omc_code_mode::CodeModeSessionResultFuture<'a, omc_code_mode::StartedCell> {
         Box::pin(async { Err("test session cannot execute cells".to_string()) })
     }
 
     fn wait<'a>(
         &'a self,
-        request: codex_code_mode::WaitRequest,
+        request: omc_code_mode::WaitRequest,
         _preempt: Option<CancellationToken>,
-    ) -> codex_code_mode::CodeModeSessionResultFuture<'a, codex_code_mode::WaitOutcome> {
+    ) -> omc_code_mode::CodeModeSessionResultFuture<'a, omc_code_mode::WaitOutcome> {
         if request.cell_id.as_str() == "live" {
             return Box::pin(async move {
-                Ok(codex_code_mode::WaitOutcome::LiveCell(
-                    codex_code_mode::RuntimeResponse::Yielded {
+                Ok(omc_code_mode::WaitOutcome::LiveCell(
+                    omc_code_mode::RuntimeResponse::Yielded {
                         cell_id: request.cell_id,
                         content_items: Vec::new(),
                         code_mode_host_duration: None,
@@ -103,12 +103,12 @@ impl codex_code_mode::CodeModeSession for WaitTestSession {
 
     fn terminate<'a>(
         &'a self,
-        request: codex_code_mode::TerminateRequest,
-    ) -> codex_code_mode::CodeModeSessionResultFuture<'a, codex_code_mode::WaitOutcome> {
+        request: omc_code_mode::TerminateRequest,
+    ) -> omc_code_mode::CodeModeSessionResultFuture<'a, omc_code_mode::WaitOutcome> {
         Box::pin(async move {
             let cell_id = request.cell_id;
-            Ok(codex_code_mode::WaitOutcome::MissingCell(
-                codex_code_mode::RuntimeResponse::Result {
+            Ok(omc_code_mode::WaitOutcome::MissingCell(
+                omc_code_mode::RuntimeResponse::Result {
                     code_mode_host_duration: None,
                     result_buffered_for: std::time::Duration::ZERO,
                     error_text: Some(format!("exec cell {cell_id} not found")),
@@ -119,7 +119,7 @@ impl codex_code_mode::CodeModeSession for WaitTestSession {
         })
     }
 
-    fn shutdown<'a>(&'a self) -> codex_code_mode::CodeModeSessionResultFuture<'a, ()> {
+    fn shutdown<'a>(&'a self) -> omc_code_mode::CodeModeSessionResultFuture<'a, ()> {
         Box::pin(async { Ok(()) })
     }
 }
@@ -138,7 +138,7 @@ async fn dispatch_lifecycle_trace_records_direct_and_code_mode_requesters() -> a
     );
 
     let registry = ToolRegistry::with_handler_for_test(Arc::new(TestHandler {
-        tool_name: codex_tools::ToolName::plain("test_tool"),
+        tool_name: omc_tools::ToolName::plain("test_tool"),
     }));
     let session = Arc::new(session);
     let turn = Arc::new(turn);
@@ -174,7 +174,7 @@ async fn dispatch_lifecycle_trace_records_direct_and_code_mode_requesters() -> a
         .await?;
 
     trace.flush()?;
-    let replayed = codex_rollout_trace::replay_bundle(single_bundle_dir(temp.path())?)?;
+    let replayed = omc_rollout_trace::replay_bundle(single_bundle_dir(temp.path())?)?;
     assert_eq!(
         replayed.tool_calls["direct-call"].model_visible_call_id,
         Some("direct-call".to_string()),
@@ -246,7 +246,7 @@ async fn dispatch_lifecycle_trace_records_unsupported_tool_failures() -> anyhow:
 
     assert!(matches!(result, Err(FunctionCallError::RespondToModel(_))));
     trace.flush()?;
-    let replayed = codex_rollout_trace::replay_bundle(single_bundle_dir(temp.path())?)?;
+    let replayed = omc_rollout_trace::replay_bundle(single_bundle_dir(temp.path())?)?;
     let tool_call = &replayed.tool_calls["unsupported-call"];
     assert_eq!(tool_call.execution.status, ExecutionStatus::Failed);
     assert!(tool_call.raw_result_payload_id.is_some());
@@ -262,7 +262,7 @@ async fn dispatch_lifecycle_trace_records_incompatible_payload_failures() -> any
     let trace = session.services.rollout_thread_trace.clone();
 
     let registry = ToolRegistry::with_handler_for_test(Arc::new(TestHandler {
-        tool_name: codex_tools::ToolName::plain(codex_code_mode::PUBLIC_TOOL_NAME),
+        tool_name: omc_tools::ToolName::plain(omc_code_mode::PUBLIC_TOOL_NAME),
     }));
     let session = Arc::new(session);
     let turn = Arc::new(turn);
@@ -273,7 +273,7 @@ async fn dispatch_lifecycle_trace_records_incompatible_payload_failures() -> any
                 session,
                 turn,
                 "incompatible-call",
-                codex_tools::ToolName::plain(codex_code_mode::PUBLIC_TOOL_NAME),
+                omc_tools::ToolName::plain(omc_code_mode::PUBLIC_TOOL_NAME),
                 ToolCallSource::Direct,
                 ToolPayload::Custom {
                     input: "{}".to_string(),
@@ -285,7 +285,7 @@ async fn dispatch_lifecycle_trace_records_incompatible_payload_failures() -> any
 
     assert!(matches!(result, Err(FunctionCallError::Fatal(_))));
     trace.flush()?;
-    let replayed = codex_rollout_trace::replay_bundle(single_bundle_dir(temp.path())?)?;
+    let replayed = omc_rollout_trace::replay_bundle(single_bundle_dir(temp.path())?)?;
     let tool_call = &replayed.tool_calls["incompatible-call"];
     assert_eq!(tool_call.execution.status, ExecutionStatus::Failed);
     assert!(tool_call.raw_result_payload_id.is_some());
@@ -339,7 +339,7 @@ async fn wait_handler_records_only_host_confirmed_targets() -> anyhow::Result<()
     ));
 
     trace.flush()?;
-    let replayed = codex_rollout_trace::replay_bundle(single_bundle_dir(temp.path())?)?;
+    let replayed = omc_rollout_trace::replay_bundle(single_bundle_dir(temp.path())?)?;
     assert!(replayed.code_cells.is_empty());
     assert_eq!(
         ["live-wait", "missing-wait", "invalid-wait"].map(|id| replayed.tool_calls[id]
@@ -369,7 +369,7 @@ fn test_invocation(
         session,
         turn,
         call_id,
-        codex_tools::ToolName::plain(tool_name),
+        omc_tools::ToolName::plain(tool_name),
         source,
         ToolPayload::Function {
             arguments: arguments.to_string(),
@@ -381,7 +381,7 @@ fn test_invocation_with_payload(
     session: Arc<Session>,
     turn: Arc<TurnContext>,
     call_id: &str,
-    tool_name: codex_tools::ToolName,
+    tool_name: omc_tools::ToolName,
     source: ToolCallSource,
     payload: ToolPayload,
 ) -> ToolInvocation {
@@ -403,7 +403,7 @@ fn test_invocation_with_payload(
 fn attach_test_trace(session: &mut Session, turn: &TurnContext, root: &Path) -> anyhow::Result<()> {
     let thread_id = session.thread_id;
     let rollout_thread_trace =
-        codex_rollout_trace::ThreadTraceContext::start_root_in_root_for_test(
+        omc_rollout_trace::ThreadTraceContext::start_root_in_root_for_test(
             root,
             ThreadStartedTraceMetadata {
                 thread_id: thread_id.to_string(),

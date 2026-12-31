@@ -28,7 +28,7 @@ use crate::local_stdio_io::Stderr;
 use crate::local_stdio_io::Stdin;
 use crate::protocol_mode::McpProtocolMode;
 use crate::protocol_mode::matches_response_id;
-use codex_utils_pty::Child;
+use omc_utils_pty::Child;
 
 pub(super) struct LocalStdioTransport {
     child: Option<Box<Child>>,

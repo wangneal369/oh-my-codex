@@ -2,15 +2,15 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 use std::time::Instant;
 
-use codex_config::LoaderOverrides;
-use codex_core::config::ConfigBuilder;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSandboxPolicyContext;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_utils_path_uri::PathUri;
+use omc_config::LoaderOverrides;
+use omc_core::config::ConfigBuilder;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSandboxPolicyContext;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use tokio::process::Command;
 
@@ -237,7 +237,7 @@ extends = ":read-only"
         .build()
         .await
         .unwrap();
-    let user_home = codex_utils_absolute_path::AbsolutePathBufGuard::home_directory().unwrap();
+    let user_home = omc_utils_absolute_path::AbsolutePathBufGuard::home_directory().unwrap();
     let path = PathUri::from_host_native_path(user_home.join("doctor-provenance")).unwrap();
     assert_eq!(
         source(&config, &path),

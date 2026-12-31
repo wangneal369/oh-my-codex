@@ -9,33 +9,33 @@ use crate::session::turn_context::TurnEnvironment;
 use crate::state::SessionServices;
 use crate::tools::hook_names::HookToolName;
 use crate::tools::network_approval::NetworkApprovalSpec;
-use codex_file_system::FileSystemSandboxContext;
-use codex_file_system::WindowsSandboxSelection;
-use codex_network_proxy::ManagedNetworkSandboxContext;
-use codex_network_proxy::NetworkProxy;
-use codex_network_proxy::RemoteNetworkProxyLaunchConfig;
-use codex_protocol::approvals::ExecPolicyAmendment;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::error::CodexErr;
-use codex_protocol::models::AdditionalPermissionProfile;
-use codex_protocol::permissions::FileSystemSandboxKind;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::ReviewDecision;
-pub(crate) use codex_protocol::sandbox::SandboxOverride;
-use codex_sandboxing::SandboxCommand;
-use codex_sandboxing::SandboxExecRequest;
-use codex_sandboxing::SandboxExecutables;
-use codex_sandboxing::SandboxManager;
-use codex_sandboxing::SandboxNetwork;
-use codex_sandboxing::SandboxSelection;
-use codex_sandboxing::SandboxTransformRequest;
-use codex_sandboxing::SandboxType;
-use codex_sandboxing::SandboxablePreference;
-use codex_sandboxing::policy_transforms::effective_permission_profile;
-use codex_tools::ToolName;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_file_system::FileSystemSandboxContext;
+use omc_file_system::WindowsSandboxSelection;
+use omc_network_proxy::ManagedNetworkSandboxContext;
+use omc_network_proxy::NetworkProxy;
+use omc_network_proxy::RemoteNetworkProxyLaunchConfig;
+use omc_protocol::approvals::ExecPolicyAmendment;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::error::CodexErr;
+use omc_protocol::models::AdditionalPermissionProfile;
+use omc_protocol::permissions::FileSystemSandboxKind;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::ReviewDecision;
+pub(crate) use omc_protocol::sandbox::SandboxOverride;
+use omc_sandboxing::SandboxCommand;
+use omc_sandboxing::SandboxExecRequest;
+use omc_sandboxing::SandboxExecutables;
+use omc_sandboxing::SandboxManager;
+use omc_sandboxing::SandboxNetwork;
+use omc_sandboxing::SandboxSelection;
+use omc_sandboxing::SandboxTransformRequest;
+use omc_sandboxing::SandboxType;
+use omc_sandboxing::SandboxablePreference;
+use omc_sandboxing::policy_transforms::effective_permission_profile;
+use omc_tools::ToolName;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 use futures::Future;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -294,7 +294,7 @@ pub(crate) fn sandbox_override_for_first_attempt(
 }
 
 pub(crate) async fn ensure_executor_can_escalate_with_denied_reads(
-    environment: &codex_exec_server::Environment,
+    environment: &omc_exec_server::Environment,
 ) -> Result<(), ToolError> {
     if !environment.is_remote() {
         return Ok(());
@@ -414,9 +414,9 @@ pub(crate) struct SandboxAttempt<'a> {
     pub(crate) local_selection: SandboxSelection,
     /// Whether this attempt requests a sandbox, after applying any approved bypass.
     pub sandbox_requested: bool,
-    pub permissions: &'a codex_protocol::models::PermissionProfile,
+    pub permissions: &'a omc_protocol::models::PermissionProfile,
     /// Canonical permissions before this host materializes workspace roots.
-    pub exec_server_permissions: &'a codex_protocol::models::PermissionProfile,
+    pub exec_server_permissions: &'a omc_protocol::models::PermissionProfile,
     pub enforce_managed_network: bool,
     pub(crate) manager: &'a SandboxManager,
     pub(crate) sandbox_cwd: &'a PathUri,
@@ -426,7 +426,7 @@ pub(crate) struct SandboxAttempt<'a> {
     // so process execution and patch writes honor the selected environment's backend.
     pub use_legacy_landlock: bool,
     pub windows_sandbox_type: SandboxType,
-    pub windows_sandbox_level: codex_protocol::config_types::WindowsSandboxLevel,
+    pub windows_sandbox_level: omc_protocol::config_types::WindowsSandboxLevel,
     pub network_denial_cancellation_token: Option<CancellationToken>,
     pub(crate) network_proxy: Option<&'a NetworkProxy>,
 }

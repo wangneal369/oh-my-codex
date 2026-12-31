@@ -2,24 +2,24 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use anyhow::Result;
-use codex_config::McpServerAuth;
-use codex_config::McpServerConfig;
-use codex_config::McpServerTransportConfig;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_exec_server::HttpClient;
-use codex_login::AccountOAuthGrant;
-use codex_login::CodexAuth;
-use codex_rmcp_client::McpAuthState;
-use codex_rmcp_client::McpLoginRequirement;
-use codex_rmcp_client::McpOAuthCallbackMode;
-use codex_rmcp_client::OAuthDiscoveryTimeout;
-use codex_rmcp_client::OAuthProviderError;
-use codex_rmcp_client::StreamableHttpRedirectMode;
-use codex_rmcp_client::determine_streamable_http_auth_status;
-use codex_rmcp_client::determine_streamable_http_auth_status_from_credentials;
-use codex_rmcp_client::discover_streamable_http_oauth;
-use codex_rmcp_client::resolve_mcp_oauth_callback_url;
+use omc_config::McpServerAuth;
+use omc_config::McpServerConfig;
+use omc_config::McpServerTransportConfig;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_exec_server::HttpClient;
+use omc_login::AccountOAuthGrant;
+use omc_login::CodexAuth;
+use omc_rmcp_client::McpAuthState;
+use omc_rmcp_client::McpLoginRequirement;
+use omc_rmcp_client::McpOAuthCallbackMode;
+use omc_rmcp_client::OAuthDiscoveryTimeout;
+use omc_rmcp_client::OAuthProviderError;
+use omc_rmcp_client::StreamableHttpRedirectMode;
+use omc_rmcp_client::determine_streamable_http_auth_status;
+use omc_rmcp_client::determine_streamable_http_auth_status_from_credentials;
+use omc_rmcp_client::discover_streamable_http_oauth;
+use omc_rmcp_client::resolve_mcp_oauth_callback_url;
 use futures::FutureExt;
 use futures::future::join_all;
 use tokio::sync::OnceCell;
@@ -203,7 +203,7 @@ pub async fn compute_auth_statuses<'a, I>(
     store_mode: OAuthCredentialsStoreMode,
     keyring_backend_kind: AuthKeyringBackendKind,
     auth: Option<&CodexAuth>,
-    auth_manager: Option<&std::sync::Arc<codex_login::AuthManager>>,
+    auth_manager: Option<&std::sync::Arc<omc_login::AuthManager>>,
     ema_state: &crate::EmaState,
     runtime_context: &McpRuntimeContext,
 ) -> HashMap<McpServerKey, McpAuthStatusEntry>
@@ -271,7 +271,7 @@ async fn compute_auth_status(
     store_mode: OAuthCredentialsStoreMode,
     keyring_backend_kind: AuthKeyringBackendKind,
     auth: Option<&CodexAuth>,
-    auth_manager: Option<&std::sync::Arc<codex_login::AuthManager>>,
+    auth_manager: Option<&std::sync::Arc<omc_login::AuthManager>>,
     account_grant: &OnceCell<std::io::Result<Option<AccountOAuthGrant>>>,
     ema_state: &crate::EmaState,
     runtime_context: &McpRuntimeContext,
@@ -325,7 +325,7 @@ async fn compute_auth_status(
             .await?
             {
                 Some(snapshot)
-                    if codex_rmcp_client::stored_ema_identity_is_usable(
+                    if omc_rmcp_client::stored_ema_identity_is_usable(
                         snapshot.credentials(),
                         &registration.idp().issuer,
                         &registration.idp().client_id,

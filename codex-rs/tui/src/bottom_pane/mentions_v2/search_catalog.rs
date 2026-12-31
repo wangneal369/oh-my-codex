@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
-use codex_app_server_protocol::SkillMetadata;
-use codex_plugin::PluginCapabilitySummary;
+use omc_app_server_protocol::SkillMetadata;
+use omc_plugin::PluginCapabilitySummary;
 
 use crate::skills_helpers::skill_description;
 use crate::skills_helpers::skill_display_name;

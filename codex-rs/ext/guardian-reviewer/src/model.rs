@@ -1,8 +1,8 @@
 //! Selects the reviewer and its metadata from one eligible catalog snapshot.
 
-use codex_protocol::openai_models::CatalogModel;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::CatalogModel;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ReasoningEffort;
 
 /// Effective model choice, including the attribution carried by existing review events.
 pub struct ReviewModel {

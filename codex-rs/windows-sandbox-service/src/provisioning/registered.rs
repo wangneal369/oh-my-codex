@@ -7,14 +7,14 @@ use std::sync::atomic::AtomicBool;
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::ensure;
-use codex_windows_sandbox::SandboxAccountCredentialMismatch;
-use codex_windows_sandbox::SandboxProvisioningResponse;
-use codex_windows_sandbox::SandboxRuntimeAccount;
-use codex_windows_sandbox::logon_existing_sandbox_account;
-use codex_windows_sandbox::sandbox_secrets_dir;
+use omc_windows_sandbox::SandboxAccountCredentialMismatch;
+use omc_windows_sandbox::SandboxProvisioningResponse;
+use omc_windows_sandbox::SandboxRuntimeAccount;
+use omc_windows_sandbox::logon_existing_sandbox_account;
+use omc_windows_sandbox::sandbox_secrets_dir;
 
 use crate::ipc::ProvisioningRequest;
-use codex_windows_sandbox::string_from_sid_bytes;
+use omc_windows_sandbox::string_from_sid_bytes;
 use windows::ApplicationModel::Package;
 use windows_sys::Win32::NetworkManagement::NetManagement::UF_ACCOUNTDISABLE;
 use windows_sys::Win32::NetworkManagement::NetManagement::UF_PASSWORD_EXPIRED;
@@ -35,15 +35,15 @@ pub(super) fn run(
     on_authenticated_user: &dyn Fn(
         InstallationRecord,
         OwnedHandle,
-        codex_windows_sandbox::SetupRuntime,
+        omc_windows_sandbox::SetupRuntime,
     ) -> Result<InstallationRecord>,
 ) -> Result<SandboxProvisioningResponse> {
     // Keep admission, account provisioning and package registration in one transaction.
-    let _setup_lock = codex_windows_sandbox::acquire_sandbox_setup_lock(/*timeout_ms*/ 5_000)?;
+    let _setup_lock = omc_windows_sandbox::acquire_sandbox_setup_lock(/*timeout_ms*/ 5_000)?;
     ensure!(
-        codex_windows_sandbox::resolve_sid(codex_windows_sandbox::SANDBOX_USERS_GROUP)
+        omc_windows_sandbox::resolve_sid(omc_windows_sandbox::SANDBOX_USERS_GROUP)
             .is_ok_and(|current| current == sandbox_sid),
-        codex_windows_sandbox::SANDBOX_GROUP_CHANGED
+        omc_windows_sandbox::SANDBOX_GROUP_CHANGED
     );
     let settings = request.settings;
     let mut setup_complete = super::setup_is_complete(identity, &settings)?;
@@ -66,9 +66,9 @@ pub(super) fn run(
         for entry in &runtime.accounts {
             let account = entry.account.username();
             ensure!(
-                codex_windows_sandbox::local_user_flags(account)?
+                omc_windows_sandbox::local_user_flags(account)?
                     .is_some_and(|flags| flags & (UF_ACCOUNTDISABLE | UF_PASSWORD_EXPIRED) == 0)
-                    && string_from_sid_bytes(&codex_windows_sandbox::resolve_sid(account)?)
+                    && string_from_sid_bytes(&omc_windows_sandbox::resolve_sid(account)?)
                         .map_err(anyhow::Error::msg)?
                         == entry.user_sid,
                 "registration refresh cannot repair or replace a sandbox account"
@@ -90,10 +90,10 @@ pub(super) fn run(
             .context("persist registered sandbox owner")?;
         // Missing, disabled, or expired accounts require full setup before runtime logon.
         for account in [
-            codex_windows_sandbox::OFFLINE_USERNAME,
-            codex_windows_sandbox::ONLINE_USERNAME,
+            omc_windows_sandbox::OFFLINE_USERNAME,
+            omc_windows_sandbox::ONLINE_USERNAME,
         ] {
-            setup_complete &= codex_windows_sandbox::local_user_flags(account)
+            setup_complete &= omc_windows_sandbox::local_user_flags(account)
                 .with_context(|| format!("inspect registered sandbox account {account}"))?
                 .is_some_and(|flags| flags & (UF_ACCOUNTDISABLE | UF_PASSWORD_EXPIRED) == 0);
         }
@@ -124,14 +124,14 @@ pub(super) fn run(
                 "registration refresh cannot repair sandbox setup"
             );
             // Setup resolves this name for ACL trustees; it must still name the held token's user.
-            let setup_owner_sid = codex_windows_sandbox::resolve_sid(&identity.account)
+            let setup_owner_sid = omc_windows_sandbox::resolve_sid(&identity.account)
                 .context("resolve registered sandbox setup owner")?;
             ensure!(
                 string_from_sid_bytes(&setup_owner_sid).map_err(anyhow::Error::msg)?
                     == identity.user_sid,
                 "sandbox setup account no longer matches the authenticated owner"
             );
-            codex_windows_sandbox::provision_sandbox_in_process(
+            omc_windows_sandbox::provision_sandbox_in_process(
                 &identity.codex_home,
                 &identity.account,
                 settings,
@@ -199,7 +199,7 @@ fn credentials_need_repair(
             SandboxRuntimeAccount::Offline,
             SandboxRuntimeAccount::Online,
         ] {
-            let sid = codex_windows_sandbox::resolve_sid(account.username())?;
+            let sid = omc_windows_sandbox::resolve_sid(account.username())?;
             let sid = string_from_sid_bytes(&sid).map_err(anyhow::Error::msg)?;
             if let Some(entry) = runtime
                 .accounts

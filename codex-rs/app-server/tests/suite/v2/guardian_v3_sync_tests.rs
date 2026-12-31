@@ -4,15 +4,15 @@ use super::sync_sessions::sync_config;
 use super::*;
 use app_test_support::create_escalated_command_execution_sse_response;
 use app_test_support::create_final_assistant_message_sse_response as assistant_response;
-use codex_app_server_protocol::GuardianApprovalReviewStatus;
-use codex_app_server_protocol::ItemGuardianApprovalReviewCompletedNotification;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadGoalSetResponse;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadInjectItemsParams;
-use codex_app_server_protocol::ThreadInjectItemsResponse;
-use codex_exec_server::ReadFileOptions;
-use codex_models_manager::model_info::model_info_from_slug;
+use omc_app_server_protocol::GuardianApprovalReviewStatus;
+use omc_app_server_protocol::ItemGuardianApprovalReviewCompletedNotification;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadGoalSetResponse;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadInjectItemsParams;
+use omc_app_server_protocol::ThreadInjectItemsResponse;
+use omc_exec_server::ReadFileOptions;
+use omc_models_manager::model_info::model_info_from_slug;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
@@ -97,7 +97,7 @@ async fn returning_to_auto_review_restarts_shadow_intake_without_replaying_histo
         .write(home.path())?;
     let mut app = TestAppServer::builder()
         .with_codex_home(home.path())
-        .with_json_logging("warn,codex_guardian_v3::host=debug")
+        .with_json_logging("warn,omc_guardian_v3::host=debug")
         .build_initialized_with_timeout(TIMEOUT)
         .await?;
     let thread = app
@@ -408,7 +408,7 @@ async fn pending_mcp_action_uses_the_configured_reviewer(
     let mut app = TestAppServer::builder()
         .with_codex_home(home.path())
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
-        .with_json_logging("warn,codex_core::guardian=info,codex_guardian_v3::host=debug")
+        .with_json_logging("warn,omc_core::guardian=info,omc_guardian_v3::host=debug")
         .build_initialized_with_timeout(TIMEOUT)
         .await?;
     let thread = app
@@ -826,7 +826,7 @@ async fn pending_mcp_action_uses_the_configured_reviewer(
         .await?;
         let failures = codex_feedback::guardian_review_failures(
             Some(&state),
-            &[codex_protocol::ThreadId::from_string(&thread.id)?],
+            &[omc_protocol::ThreadId::from_string(&thread.id)?],
         )
         .await;
         let attachment = failures.attachment.expect("denial feedback");

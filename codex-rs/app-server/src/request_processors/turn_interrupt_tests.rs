@@ -7,17 +7,17 @@ use crate::bespoke_event_handling::apply_bespoke_event_handling;
 use crate::outgoing_message::OutgoingEnvelope;
 use crate::outgoing_message::OutgoingMessage;
 use app_test_support::create_mock_responses_server_repeating_assistant;
-use codex_app_server_protocol::ThreadQueueAddParams;
-use codex_app_server_protocol::ThreadQueueStartParams;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::NoopExtensionEventSink;
-use codex_extension_api::TurnLifecycleContributor;
-use codex_extension_api::TurnStartInput;
-use codex_extension_api::TurnStopInput;
-use codex_protocol::protocol::Event;
-use codex_queue_extension::QueuedItemService;
-use codex_thread_store::LocalQueueStore;
+use omc_app_server_protocol::ThreadQueueAddParams;
+use omc_app_server_protocol::ThreadQueueStartParams;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::NoopExtensionEventSink;
+use omc_extension_api::TurnLifecycleContributor;
+use omc_extension_api::TurnStartInput;
+use omc_extension_api::TurnStopInput;
+use omc_protocol::protocol::Event;
+use omc_queue_extension::QueuedItemService;
+use omc_thread_store::LocalQueueStore;
 use core_test_support::test_codex::test_codex;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
@@ -243,7 +243,7 @@ async fn interrupt_reply_waits_for_the_requested_turn(
     let delegate_id = if stop_before_delegate {
         // Deliver the actual review announcement while the delegate is still gated.
         let entered = wait_for_event(&test.codex, |msg| matches!(msg,
-            EventMsg::ItemStarted(item) if matches!(item.item, codex_protocol::items::TurnItem::EnteredReviewMode(_))
+            EventMsg::ItemStarted(item) if matches!(item.item, omc_protocol::items::TurnItem::EnteredReviewMode(_))
         )).await;
         deliver(&second, entered).await;
         assert!(

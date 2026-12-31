@@ -1,19 +1,19 @@
-use codex_code_mode::CodeModeToolResult;
-use codex_exec_server::GetMetadataOptions;
-use codex_exec_server::ReadFileOptions;
-use codex_protocol::items::ImageViewItem;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::DEFAULT_IMAGE_DETAIL;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ResponseInputItem;
-use codex_protocol::openai_models::InputModality;
-use codex_utils_image::MAX_SANITIZED_IMAGE_BYTES;
-use codex_utils_image::PromptImageDecoder;
-use codex_utils_image::data_url_from_bytes;
+use omc_code_mode::CodeModeToolResult;
+use omc_exec_server::GetMetadataOptions;
+use omc_exec_server::ReadFileOptions;
+use omc_protocol::items::ImageViewItem;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::DEFAULT_IMAGE_DETAIL;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ResponseInputItem;
+use omc_protocol::openai_models::InputModality;
+use omc_utils_image::MAX_SANITIZED_IMAGE_BYTES;
+use omc_utils_image::PromptImageDecoder;
+use omc_utils_image::data_url_from_bytes;
 use serde::Deserialize;
 use std::sync::Arc;
 
@@ -34,8 +34,8 @@ use crate::tools::handlers::view_image_spec::ViewImageToolOptions;
 use crate::tools::handlers::view_image_spec::create_view_image_tool;
 use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::ToolExecutor;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
 
 pub struct ViewImageHandler {
     options: ViewImageToolOptions,
@@ -89,7 +89,7 @@ impl ToolExecutor<ToolInvocation> for ViewImageHandler {
         true
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(self.handle_call(invocation))
     }
 }
@@ -297,13 +297,13 @@ mod tests {
     use crate::tools::context::ToolCallSource;
     use crate::tools::context::ToolInvocation;
     use crate::turn_diff_tracker::TurnDiffTracker;
-    use codex_protocol::models::PermissionProfile;
-    use codex_protocol::permissions::FileSystemAccessMode;
-    use codex_protocol::permissions::FileSystemSandboxEntry;
-    use codex_protocol::permissions::FileSystemSandboxPolicy;
-    use codex_protocol::permissions::NetworkSandboxPolicy;
-    use codex_utils_absolute_path::AbsolutePathBuf;
-    use codex_utils_path_uri::PathUri;
+    use omc_protocol::models::PermissionProfile;
+    use omc_protocol::permissions::FileSystemAccessMode;
+    use omc_protocol::permissions::FileSystemSandboxEntry;
+    use omc_protocol::permissions::FileSystemSandboxPolicy;
+    use omc_protocol::permissions::NetworkSandboxPolicy;
+    use omc_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_path_uri::PathUri;
     use core_test_support::TempDirExt;
     use image::ImageBuffer;
     use image::ImageFormat;
@@ -411,7 +411,7 @@ mod tests {
                 cancellation_token: tokio_util::sync::CancellationToken::new(),
                 tracker: Arc::new(Mutex::new(TurnDiffTracker::new())),
                 call_id: "call-view-image".into(),
-                tool_name: codex_tools::ToolName::plain("view_image"),
+                tool_name: omc_tools::ToolName::plain("view_image"),
                 source: ToolCallSource::Direct,
                 native_call: None,
                 environments: Default::default(),
@@ -442,7 +442,7 @@ mod tests {
                 cancellation_token: tokio_util::sync::CancellationToken::new(),
                 tracker: Arc::new(Mutex::new(TurnDiffTracker::new())),
                 call_id: "call-view-image".into(),
-                tool_name: codex_tools::ToolName::plain("view_image"),
+                tool_name: omc_tools::ToolName::plain("view_image"),
                 source: ToolCallSource::Direct,
                 native_call: None,
                 environments: Default::default(),
@@ -482,7 +482,7 @@ mod tests {
                 cancellation_token: tokio_util::sync::CancellationToken::new(),
                 tracker: Arc::new(Mutex::new(TurnDiffTracker::new())),
                 call_id: "call-view-image".into(),
-                tool_name: codex_tools::ToolName::plain("view_image"),
+                tool_name: omc_tools::ToolName::plain("view_image"),
                 source: ToolCallSource::Direct,
                 native_call: None,
                 environments: Default::default(),
@@ -517,7 +517,7 @@ mod tests {
                 cancellation_token: tokio_util::sync::CancellationToken::new(),
                 tracker: Arc::new(Mutex::new(TurnDiffTracker::new())),
                 call_id: "call-view-image".into(),
-                tool_name: codex_tools::ToolName::plain("view_image"),
+                tool_name: omc_tools::ToolName::plain("view_image"),
                 source: ToolCallSource::CodeMode {
                     cell_id: "cell-1".to_string(),
                     runtime_tool_call_id: "tool-1".to_string(),

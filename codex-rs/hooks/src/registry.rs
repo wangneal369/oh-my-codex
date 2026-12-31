@@ -31,14 +31,14 @@ use crate::types::HookEvent;
 use crate::types::HookPayload;
 use crate::types::HookResponse;
 use async_channel::Receiver;
-use codex_config::ConfigLayerStack;
-use codex_plugin::ExecutorPluginHookSource;
-use codex_plugin::PluginHookSource;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::HookCompletedEvent;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookExecutionMode;
-use codex_protocol::shell_environment::scrub_non_inheritable_env_vars;
+use omc_config::ConfigLayerStack;
+use omc_plugin::ExecutorPluginHookSource;
+use omc_plugin::PluginHookSource;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::HookCompletedEvent;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookExecutionMode;
+use omc_protocol::shell_environment::scrub_non_inheritable_env_vars;
 use std::ffi::OsString;
 use std::future::Future;
 use std::sync::Arc;
@@ -105,7 +105,7 @@ impl Hooks {
         config: HooksConfig,
         thread_id: ThreadId,
         mcp_executor: Arc<dyn HookMcpExecutor>,
-    ) -> anyhow::Result<(Self, Receiver<codex_protocol::protocol::HookCompletedEvent>)> {
+    ) -> anyhow::Result<(Self, Receiver<omc_protocol::protocol::HookCompletedEvent>)> {
         let (result_sender, result_receiver) = async_channel::unbounded();
         let environment = Arc::new(std::env::vars_os().collect());
         let hooks = Self::from_config(config, mcp_executor, Arc::clone(&environment), |shell| {
@@ -281,21 +281,21 @@ impl Hooks {
     pub fn preview_session_start(
         &self,
         request: &SessionStartRequest,
-    ) -> Vec<codex_protocol::protocol::HookRunSummary> {
+    ) -> Vec<omc_protocol::protocol::HookRunSummary> {
         self.engine.preview_session_start(request)
     }
 
     pub fn preview_pre_tool_use(
         &self,
         request: &PreToolUseRequest,
-    ) -> Vec<codex_protocol::protocol::HookRunSummary> {
+    ) -> Vec<omc_protocol::protocol::HookRunSummary> {
         self.engine.preview_pre_tool_use(request)
     }
 
     pub fn preview_permission_request(
         &self,
         request: &PermissionRequestRequest,
-    ) -> Vec<codex_protocol::protocol::HookRunSummary> {
+    ) -> Vec<omc_protocol::protocol::HookRunSummary> {
         self.engine.preview_permission_request(request)
     }
 
@@ -331,7 +331,7 @@ impl Hooks {
     pub fn preview_post_tool_use(
         &self,
         request: &PostToolUseRequest,
-    ) -> Vec<codex_protocol::protocol::HookRunSummary> {
+    ) -> Vec<omc_protocol::protocol::HookRunSummary> {
         self.engine.preview_post_tool_use(request)
     }
 
@@ -361,7 +361,7 @@ impl Hooks {
     pub fn preview_pre_compact(
         &self,
         request: &PreCompactRequest,
-    ) -> Vec<codex_protocol::protocol::HookRunSummary> {
+    ) -> Vec<omc_protocol::protocol::HookRunSummary> {
         self.engine.preview_pre_compact(request)
     }
 
@@ -372,7 +372,7 @@ impl Hooks {
     pub fn preview_post_compact(
         &self,
         request: &PostCompactRequest,
-    ) -> Vec<codex_protocol::protocol::HookRunSummary> {
+    ) -> Vec<omc_protocol::protocol::HookRunSummary> {
         self.engine.preview_post_compact(request)
     }
 
@@ -383,7 +383,7 @@ impl Hooks {
     pub fn preview_user_prompt_submit(
         &self,
         request: &UserPromptSubmitRequest,
-    ) -> Vec<codex_protocol::protocol::HookRunSummary> {
+    ) -> Vec<omc_protocol::protocol::HookRunSummary> {
         self.engine.preview_user_prompt_submit(request)
     }
 
@@ -397,7 +397,7 @@ impl Hooks {
     pub fn preview_stop(
         &self,
         request: &StopRequest,
-    ) -> Vec<codex_protocol::protocol::HookRunSummary> {
+    ) -> Vec<omc_protocol::protocol::HookRunSummary> {
         self.engine.preview_stop(request)
     }
 
@@ -405,7 +405,7 @@ impl Hooks {
         self.engine.run_stop(request).await
     }
 
-    pub fn preview_session_end(&self) -> Vec<codex_protocol::protocol::HookRunSummary> {
+    pub fn preview_session_end(&self) -> Vec<omc_protocol::protocol::HookRunSummary> {
         self.engine.preview_session_end()
     }
 
@@ -413,7 +413,7 @@ impl Hooks {
         self.engine.run_session_end(request).await
     }
 
-    pub fn preview_interrupt(&self) -> Vec<codex_protocol::protocol::HookRunSummary> {
+    pub fn preview_interrupt(&self) -> Vec<omc_protocol::protocol::HookRunSummary> {
         self.engine.preview_interrupt()
     }
 
@@ -444,7 +444,7 @@ impl Hooks {
     pub fn preview_model_request(
         &self,
         request: &crate::ModelRequestHookInput,
-    ) -> Vec<codex_protocol::protocol::HookRunSummary> {
+    ) -> Vec<omc_protocol::protocol::HookRunSummary> {
         crate::events::model_request::preview(&self.engine.handlers, request)
     }
 
@@ -453,7 +453,7 @@ impl Hooks {
         request: crate::ModelRequestHookInput,
         on_completed: impl FnMut(&HookCompletedEvent) + Send,
     ) -> (
-        Vec<codex_protocol::protocol::HookCompletedEvent>,
+        Vec<omc_protocol::protocol::HookCompletedEvent>,
         crate::ModelRequestHookOutcome,
     ) {
         crate::events::model_request::run(&self.engine, request, on_completed).await
@@ -491,7 +491,7 @@ pub(crate) fn command_from_argv(
     if program.is_empty() {
         return None;
     }
-    let mut command = Command::from(codex_utils_process::background_command(program));
+    let mut command = Command::from(omc_utils_process::background_command(program));
     command.args(args);
     command.env_clear();
     command.envs(environment);

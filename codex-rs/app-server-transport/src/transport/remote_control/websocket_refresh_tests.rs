@@ -15,12 +15,12 @@ use super::*;
 use crate::transport::remote_control::protocol::normalize_remote_control_url;
 use crate::transport::remote_control::server_api::remote_control_retry_at;
 use crate::transport::remote_control::tests::remote_control_handle_with_current_enrollment;
-use codex_app_server_protocol::RemoteControlPairingStartParams;
-use codex_app_server_protocol::RemoteControlPairingStatusParams;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::AuthManager;
-use codex_login::save_auth;
+use omc_app_server_protocol::RemoteControlPairingStartParams;
+use omc_app_server_protocol::RemoteControlPairingStatusParams;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::AuthManager;
+use omc_login::save_auth;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 use tokio::io::AsyncWriteExt;
@@ -455,7 +455,7 @@ async fn pairing_auth_recovery_respects_concurrent_handshake_overload() {
             /*forced_chatgpt_workspace_id*/ None,
             /*chatgpt_base_url*/ None,
             AuthKeyringBackendKind::default(),
-            codex_login::test_support::transport_default_auth_route_config(),
+            omc_login::test_support::transport_default_auth_route_config(),
         )
         .await;
         let state_db = remote_control_state_runtime(&codex_home).await;

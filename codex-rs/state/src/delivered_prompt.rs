@@ -1,8 +1,8 @@
 //! Display text for delegated and scheduled prompts.
 
-use codex_protocol::items::FunctionCallOutputItem;
-use codex_protocol::items::FunctionCallOutputKind;
-use codex_protocol::models::FunctionCallOutputBody;
+use omc_protocol::items::FunctionCallOutputItem;
+use omc_protocol::items::FunctionCallOutputKind;
+use omc_protocol::models::FunctionCallOutputBody;
 
 /// Extract a thread preview without exposing scheduling metadata.
 pub fn delivered_prompt_preview(output: &FunctionCallOutputItem) -> Option<String> {

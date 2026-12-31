@@ -22,37 +22,37 @@ use crate::remote_plugin_id_resolver::RemotePluginIdResolver;
 use crate::store::PluginStore;
 use crate::store::plugin_version_for_source;
 use crate::store::plugin_version_for_source_with_fallback_manifest;
-use codex_config::ConfigLayerStack;
-use codex_config::HooksFile;
-use codex_config::SkillConfigRules;
-use codex_config::skill_config_rules_from_stack;
-use codex_config::types::McpServerConfig;
-use codex_config::types::McpServerTransportConfig;
-use codex_config::types::PluginConfig;
-use codex_config::types::PluginMcpServerConfig;
-use codex_config::types::PluginsConfigToml;
-use codex_mcp::parse_agent_plugin_mcp_config;
-use codex_mcp::parse_plugin_mcp_config;
-use codex_plugin::AppDeclaration;
-use codex_plugin::LoadedPlugin;
-use codex_plugin::PluginCapabilitySummary;
-use codex_plugin::PluginHookSource;
-use codex_plugin::PluginId;
-use codex_plugin::PluginIdError;
-use codex_plugin::app_connector_ids_from_declarations;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::protocol::Product;
-use codex_skills::SkillMetadata;
-use codex_skills::SkillRootLoadRequest;
-use codex_skills::SkillRootLoader;
-use codex_skills::SkillRootSnapshots;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
-use codex_utils_plugins::PluginIdentity;
-use codex_utils_plugins::PluginSkillRoot;
-use codex_utils_plugins::SkillDiscoveryMode;
-use codex_utils_plugins::find_plugin_manifest_path;
-use codex_utils_plugins::migrated_command_skills_root;
+use omc_config::ConfigLayerStack;
+use omc_config::HooksFile;
+use omc_config::SkillConfigRules;
+use omc_config::skill_config_rules_from_stack;
+use omc_config::types::McpServerConfig;
+use omc_config::types::McpServerTransportConfig;
+use omc_config::types::PluginConfig;
+use omc_config::types::PluginMcpServerConfig;
+use omc_config::types::PluginsConfigToml;
+use omc_mcp::parse_agent_plugin_mcp_config;
+use omc_mcp::parse_plugin_mcp_config;
+use omc_plugin::AppDeclaration;
+use omc_plugin::LoadedPlugin;
+use omc_plugin::PluginCapabilitySummary;
+use omc_plugin::PluginHookSource;
+use omc_plugin::PluginId;
+use omc_plugin::PluginIdError;
+use omc_plugin::app_connector_ids_from_declarations;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::protocol::Product;
+use omc_skills::SkillMetadata;
+use omc_skills::SkillRootLoadRequest;
+use omc_skills::SkillRootLoader;
+use omc_skills::SkillRootSnapshots;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
+use omc_utils_plugins::PluginIdentity;
+use omc_utils_plugins::PluginSkillRoot;
+use omc_utils_plugins::SkillDiscoveryMode;
+use omc_utils_plugins::find_plugin_manifest_path;
+use omc_utils_plugins::migrated_command_skills_root;
 use futures::StreamExt;
 use futures::stream::FuturesOrdered;
 use serde::Deserialize;
@@ -137,7 +137,7 @@ pub(crate) fn log_plugin_load_errors(plugins: &[LoadedPlugin<McpServerConfig>]) 
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn load_plugins_from_layer_stack(
     config_layer_stack: &ConfigLayerStack,
-    plugin_policy: &codex_config::types::PluginsConfigToml,
+    plugin_policy: &omc_config::types::PluginsConfigToml,
     remote_installed_plugins_snapshot: RemoteInstalledPluginsSnapshot,
     store: &PluginStore,
     plugin_skill_snapshots: Option<&SkillRootSnapshots<PluginSkillRoot>>,
@@ -169,7 +169,7 @@ pub(crate) async fn load_plugins_from_layer_stack(
 
 async fn load_plugins_from_layer_stack_with_scope(
     config_layer_stack: &ConfigLayerStack,
-    plugin_policy: &codex_config::types::PluginsConfigToml,
+    plugin_policy: &omc_config::types::PluginsConfigToml,
     extra_plugins: HashMap<String, PluginConfig>,
     store: &PluginStore,
     remote_global_catalog_active: bool,
@@ -222,7 +222,7 @@ async fn load_plugins_from_layer_stack_with_scope(
 /// Load hooks from enabled plugins without loading their skills, MCP servers, or apps.
 pub async fn load_plugin_hooks_from_layer_stack(
     config_layer_stack: &ConfigLayerStack,
-    plugin_policy: &codex_config::types::PluginsConfigToml,
+    plugin_policy: &omc_config::types::PluginsConfigToml,
     extra_plugins: HashMap<String, PluginConfig>,
     store: &PluginStore,
     target_curated_marketplace: TargetCuratedMarketplace,
@@ -914,7 +914,7 @@ fn apply_plugin_mcp_server_enablement(
 ) {
     config.enabled = policy.enabled.unwrap_or(config.enabled) && !policy.has_unsupported_ema_auth;
     if policy.has_unsupported_ema_auth {
-        config.auth = codex_config::McpServerAuth::EmaAuth;
+        config.auth = omc_config::McpServerAuth::EmaAuth;
     }
 }
 

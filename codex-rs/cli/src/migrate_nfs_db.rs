@@ -5,11 +5,11 @@
 use anyhow::Context;
 use anyhow::ensure;
 use clap::Parser;
-use codex_config::LoaderOverrides;
-use codex_core::config::ConfigBuilder;
-use codex_state::NfsDbMigration;
-use codex_state::NfsDbMigrationOutcome;
-use codex_utils_cli::CliConfigOverrides;
+use omc_config::LoaderOverrides;
+use omc_core::config::ConfigBuilder;
+use omc_state::NfsDbMigration;
+use omc_state::NfsDbMigrationOutcome;
+use omc_utils_cli::CliConfigOverrides;
 use owo_colors::OwoColorize;
 use std::path::PathBuf;
 

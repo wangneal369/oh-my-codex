@@ -485,7 +485,7 @@ async fn cloud_pending_submission_waits_for_destination_and_protected_input_once
     chat.handle_paste(prompt.clone());
     let mut keymap = RuntimeKeymap::defaults();
     keymap.composer.submit = vec![crate::key_hint::plain(KeyCode::F(6))];
-    chat.apply_keymap_update(codex_config::types::TuiKeymap::default(), &keymap);
+    chat.apply_keymap_update(omc_config::types::TuiKeymap::default(), &keymap);
     chat.handle_restricted_key(KeyCode::F(6).into(), RestrictedInputMode::CloudHandoff);
     chat.thread_id = Some(destination);
     chat.restore_startup_input_when_ready(&mut None, &mut false);
@@ -497,7 +497,7 @@ async fn cloud_pending_submission_waits_for_destination_and_protected_input_once
     assert_no_submit_op(&mut ops);
     chat.thread_id = Some(destination);
     chat.interrupts.push_user_input(UserInputRequest {
-        request_id: codex_app_server_protocol::RequestId::Integer(1),
+        request_id: omc_app_server_protocol::RequestId::Integer(1),
         thread_id: destination,
         questions: Vec::new(),
         is_blocking: true,

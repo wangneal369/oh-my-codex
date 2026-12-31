@@ -7,51 +7,51 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
-use codex_analytics::CompactionTrigger;
-use codex_analytics::HookRunFact;
-use codex_analytics::build_track_events_context;
-use codex_hooks::InterruptRequest;
-use codex_hooks::PermissionRequestDecision;
-use codex_hooks::PermissionRequestOutcome;
-use codex_hooks::PermissionRequestRequest;
-use codex_hooks::PostToolUseOutcome;
-use codex_hooks::PostToolUseRequest;
-use codex_hooks::PreToolUseOutcome;
-use codex_hooks::PreToolUseRequest;
-use codex_hooks::SessionStartOutcome;
-use codex_hooks::StartHookTarget;
-use codex_hooks::StopHookTarget;
-use codex_hooks::StopOutcome;
-use codex_hooks::SubagentHookContext;
-use codex_hooks::UserPromptSubmitOutcome;
-use codex_hooks::UserPromptSubmitRequest;
-use codex_hooks::hook_execution_mode_label;
-use codex_hooks::hook_handler_type_label;
-use codex_otel::HOOK_RUN_DURATION_METRIC;
-use codex_otel::HOOK_RUN_METRIC;
-use codex_protocol::SessionId;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::HookCompletedEvent;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookExecutionMode;
-use codex_protocol::protocol::HookHandlerType;
-use codex_protocol::protocol::HookOutputEntryKind;
-use codex_protocol::protocol::HookRunStatus;
-use codex_protocol::protocol::HookRunSummary;
-use codex_protocol::protocol::HookSource;
-use codex_protocol::protocol::HookStartedEvent;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::WarningEvent;
-use codex_rollout::state_db;
-use codex_thread_store::ReadThreadParams;
-use codex_user_input::ResolvedUserInput;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_analytics::CompactionTrigger;
+use omc_analytics::HookRunFact;
+use omc_analytics::build_track_events_context;
+use omc_hooks::InterruptRequest;
+use omc_hooks::PermissionRequestDecision;
+use omc_hooks::PermissionRequestOutcome;
+use omc_hooks::PermissionRequestRequest;
+use omc_hooks::PostToolUseOutcome;
+use omc_hooks::PostToolUseRequest;
+use omc_hooks::PreToolUseOutcome;
+use omc_hooks::PreToolUseRequest;
+use omc_hooks::SessionStartOutcome;
+use omc_hooks::StartHookTarget;
+use omc_hooks::StopHookTarget;
+use omc_hooks::StopOutcome;
+use omc_hooks::SubagentHookContext;
+use omc_hooks::UserPromptSubmitOutcome;
+use omc_hooks::UserPromptSubmitRequest;
+use omc_hooks::hook_execution_mode_label;
+use omc_hooks::hook_handler_type_label;
+use omc_otel::HOOK_RUN_DURATION_METRIC;
+use omc_otel::HOOK_RUN_METRIC;
+use omc_protocol::SessionId;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::HookCompletedEvent;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookExecutionMode;
+use omc_protocol::protocol::HookHandlerType;
+use omc_protocol::protocol::HookOutputEntryKind;
+use omc_protocol::protocol::HookRunStatus;
+use omc_protocol::protocol::HookRunSummary;
+use omc_protocol::protocol::HookSource;
+use omc_protocol::protocol::HookStartedEvent;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::WarningEvent;
+use omc_rollout::state_db;
+use omc_thread_store::ReadThreadParams;
+use omc_user_input::ResolvedUserInput;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use serde_json::Map;
 use serde_json::Value;
 use tokio::sync::Mutex;
@@ -80,7 +80,7 @@ use crate::turn_metadata::ExecutionMetadata;
 #[derive(Default)]
 pub(crate) struct HookRuntimeOutcome {
     pub should_stop: bool,
-    pub additional_contexts: Vec<codex_hooks::HookContext>,
+    pub additional_contexts: Vec<omc_hooks::HookContext>,
 }
 
 pub(crate) enum PreToolUseHookResult {
@@ -149,8 +149,8 @@ pub(crate) async fn run_pending_session_start_hooks(
             (_, Some(context))
                 if matches!(
                     session_start_source,
-                    codex_hooks::SessionStartSource::Startup
-                        | codex_hooks::SessionStartSource::Fork
+                    omc_hooks::SessionStartSource::Startup
+                        | omc_hooks::SessionStartSource::Fork
                 ) =>
             {
                 StartHookTarget::SubagentStart {
@@ -167,7 +167,7 @@ pub(crate) async fn run_pending_session_start_hooks(
                 source: session_start_source,
             },
         };
-        let request = codex_hooks::SessionStartRequest {
+        let request = omc_hooks::SessionStartRequest {
             session_id: sess.session_id().into(),
             #[allow(deprecated)]
             cwd: turn_context.cwd.clone(),
@@ -221,7 +221,7 @@ pub(crate) async fn run_pre_tool_use_hooks(
     tool_use_id: &str,
     parent_tool_use_id: Option<&str>,
     payload: &PreToolUsePayload,
-    tool_cwd: Option<codex_utils_path_uri::PathUri>,
+    tool_cwd: Option<omc_utils_path_uri::PathUri>,
     target_environments: &[&str],
     context_policy: PreToolUseContextPolicy,
 ) -> PreToolUseHookResult {
@@ -492,7 +492,7 @@ pub(crate) async fn run_turn_stop_hooks(
         (_, None) => (StopHookTarget::Stop, sess.hook_transcript_path().await),
     };
     let request_metadata = build_request_metadata(Some(step_context), turn_context);
-    let request = codex_hooks::StopRequest {
+    let request = omc_hooks::StopRequest {
         session_id: sess.session_id().into(),
         turn_id: turn_context.sub_id.clone(),
         #[allow(deprecated)]
@@ -549,7 +549,7 @@ pub(crate) async fn run_session_end_hooks(sess: &Arc<Session>) {
         return;
     }
 
-    let request = codex_hooks::SessionEndRequest {
+    let request = omc_hooks::SessionEndRequest {
         session_id: sess.session_id().into(),
         turn_id: turn_context.sub_id.clone(),
         #[allow(deprecated)]
@@ -618,7 +618,7 @@ pub(crate) async fn run_pre_compact_hooks(
     turn_context: &Arc<TurnContext>,
     trigger: CompactionTrigger,
 ) -> PreCompactHookOutcome {
-    let request = codex_hooks::PreCompactRequest {
+    let request = omc_hooks::PreCompactRequest {
         session_id: sess.session_id().into(),
         turn_id: turn_context.sub_id.clone(),
         subagent: thread_spawn_subagent_hook_context(sess, turn_context),
@@ -660,7 +660,7 @@ pub(crate) async fn run_post_compact_hooks(
     turn_context: &Arc<TurnContext>,
     trigger: CompactionTrigger,
 ) -> PostCompactHookOutcome {
-    let request = codex_hooks::PostCompactRequest {
+    let request = omc_hooks::PostCompactRequest {
         session_id: sess.session_id().into(),
         turn_id: turn_context.sub_id.clone(),
         subagent: thread_spawn_subagent_hook_context(sess, turn_context),
@@ -721,14 +721,14 @@ pub(crate) async fn run_legacy_after_agent_hook(
     let mut abort_message = None;
     let hooks = sess.hooks();
     for hook_outcome in hooks
-        .dispatch(codex_hooks::HookPayload {
+        .dispatch(omc_hooks::HookPayload {
             session_id: sess.session_id().into(),
             #[allow(deprecated)]
             cwd: turn_context.cwd.clone(),
             client: turn_context.app_server_client_name.clone(),
             triggered_at: chrono::Utc::now(),
-            hook_event: codex_hooks::HookEvent::AfterAgent {
-                event: codex_hooks::HookEventAfterAgent {
+            hook_event: omc_hooks::HookEvent::AfterAgent {
+                event: omc_hooks::HookEventAfterAgent {
                     thread_id: sess.thread_id,
                     turn_id: turn_context.sub_id.clone(),
                     input_messages,
@@ -740,9 +740,9 @@ pub(crate) async fn run_legacy_after_agent_hook(
     {
         let hook_name = hook_outcome.hook_name;
         let (error, should_abort) = match hook_outcome.result {
-            codex_hooks::HookResult::Success => continue,
-            codex_hooks::HookResult::FailedContinue(error) => (error, false),
-            codex_hooks::HookResult::FailedAbort(error) => (error, true),
+            omc_hooks::HookResult::Success => continue,
+            omc_hooks::HookResult::FailedContinue(error) => (error, false),
+            omc_hooks::HookResult::FailedAbort(error) => (error, true),
         };
         let action = if should_abort {
             "aborting operation"
@@ -764,7 +764,7 @@ pub(crate) async fn run_legacy_after_agent_hook(
     let Some(message) = abort_message else {
         return false;
     };
-    let event = EventMsg::Error(codex_protocol::protocol::ErrorEvent {
+    let event = EventMsg::Error(omc_protocol::protocol::ErrorEvent {
         misalignment: None,
         message,
         codex_error_info: Some(CodexErrorInfo::Other),
@@ -845,9 +845,9 @@ pub(crate) async fn drain_async_hook_results(
             .entries
             .iter()
             .filter(|entry| entry.kind == HookOutputEntryKind::Context)
-            .map(|entry| codex_hooks::HookContext {
-                payload: codex_hooks::HookContextPayload::Text(entry.text.clone()),
-                metadata: codex_protocol::models::ContentItemMetadata::command_hook(),
+            .map(|entry| omc_hooks::HookContext {
+                payload: omc_hooks::HookContextPayload::Text(entry.text.clone()),
+                metadata: omc_protocol::models::ContentItemMetadata::command_hook(),
             })
             .collect::<Vec<_>>();
 
@@ -907,7 +907,7 @@ impl HookRuntimeOutcome {
 pub(crate) async fn record_additional_contexts(
     sess: &Arc<Session>,
     turn_context: &Arc<TurnContext>,
-    additional_contexts: Vec<codex_hooks::HookContext>,
+    additional_contexts: Vec<omc_hooks::HookContext>,
 ) {
     let developer_messages = additional_context_messages(additional_contexts);
     if developer_messages.is_empty() {
@@ -923,15 +923,15 @@ pub(crate) async fn record_additional_contexts(
 }
 
 fn additional_context_messages(
-    additional_contexts: Vec<codex_hooks::HookContext>,
+    additional_contexts: Vec<omc_hooks::HookContext>,
 ) -> Vec<ResponseItem> {
     additional_contexts
         .into_iter()
         .map(|context| match context.payload {
-            codex_hooks::HookContextPayload::Text(text) => {
+            omc_hooks::HookContextPayload::Text(text) => {
                 ContextualUserFragment::into(HookAdditionalContext::new(text, context.metadata))
             }
-            codex_hooks::HookContextPayload::EncryptedToolOutput {
+            omc_hooks::HookContextPayload::EncryptedToolOutput {
                 name,
                 namespace,
                 encrypted_content,
@@ -940,15 +940,15 @@ fn additional_context_messages(
                 call_id: None,
                 name: Some(name),
                 namespace,
-                output: codex_protocol::models::FunctionCallOutputPayload::from_content_items(
+                output: omc_protocol::models::FunctionCallOutputPayload::from_content_items(
                     vec![
-                        codex_protocol::models::FunctionCallOutputContentItem::EncryptedContent {
+                        omc_protocol::models::FunctionCallOutputContentItem::EncryptedContent {
                             encrypted_content,
                         },
                     ],
                 ),
                 internal_chat_message_metadata_passthrough: Some(
-                    codex_protocol::models::InternalChatMessageMetadataPassthrough {
+                    omc_protocol::models::InternalChatMessageMetadataPassthrough {
                         content_item_metadata: Some(vec![context.metadata]),
                         ..Default::default()
                     },
@@ -1054,7 +1054,7 @@ fn hook_run_analytics_payload(
     thread_id: String,
     turn_context: &TurnContext,
     completed: &HookCompletedEvent,
-) -> (codex_analytics::TrackEventsContext, HookRunFact) {
+) -> (omc_analytics::TrackEventsContext, HookRunFact) {
     (
         build_track_events_context(
             turn_context.model_info().slug.clone(),
@@ -1174,7 +1174,7 @@ fn compaction_trigger_label(value: CompactionTrigger) -> &'static str {
     }
 }
 
-fn hooks_for_model_request(session: &Arc<Session>, step: &StepContext) -> Arc<codex_hooks::Hooks> {
+fn hooks_for_model_request(session: &Arc<Session>, step: &StepContext) -> Arc<omc_hooks::Hooks> {
     match step.turn.session_source {
         SessionSource::Internal(InternalSessionSource::MemoryConsolidation)
         | SessionSource::SubAgent(SubAgentSource::MemoryConsolidation) => Arc::new(
@@ -1193,9 +1193,9 @@ fn hooks_for_model_request(session: &Arc<Session>, step: &StepContext) -> Arc<co
 async fn run_model_request_hooks(
     session: &Arc<Session>,
     step: &StepContext,
-    hooks: &codex_hooks::Hooks,
-    request: codex_hooks::ModelRequestHookInput,
-) -> codex_hooks::ModelRequestHookOutcome {
+    hooks: &omc_hooks::Hooks,
+    request: omc_hooks::ModelRequestHookInput,
+) -> omc_hooks::ModelRequestHookOutcome {
     emit_hook_started_events(session, &step.turn, hooks.preview_model_request(&request)).await;
     let (events, outcome) = hooks.run_model_request(request, |_| {}).await;
     emit_hook_completed_events(session, &step.turn, events).await;
@@ -1206,14 +1206,14 @@ async fn run_model_request_hooks(
 mod tests {
     use std::sync::Arc;
 
-    use codex_otel::HOOK_RUN_DURATION_METRIC;
-    use codex_protocol::models::ContentItem;
-    use codex_protocol::protocol::HookEventName;
-    use codex_protocol::protocol::HookExecutionMode;
-    use codex_protocol::protocol::HookHandlerType;
-    use codex_protocol::protocol::HookRunStatus;
-    use codex_protocol::protocol::HookScope;
-    use codex_protocol::protocol::HookSource;
+    use omc_otel::HOOK_RUN_DURATION_METRIC;
+    use omc_protocol::models::ContentItem;
+    use omc_protocol::protocol::HookEventName;
+    use omc_protocol::protocol::HookExecutionMode;
+    use omc_protocol::protocol::HookHandlerType;
+    use omc_protocol::protocol::HookRunStatus;
+    use omc_protocol::protocol::HookScope;
+    use omc_protocol::protocol::HookSource;
     use pretty_assertions::assert_eq;
 
     use super::additional_context_messages;
@@ -1223,16 +1223,16 @@ mod tests {
     use super::hook_run_metric_tags;
     use crate::session::tests::make_session_and_context;
     use crate::session::tests::make_session_and_context_with_rx;
-    use codex_protocol::protocol::HookCompletedEvent;
-    use codex_protocol::protocol::HookRunSummary;
-    use codex_utils_absolute_path::test_support::PathBufExt;
-    use codex_utils_absolute_path::test_support::test_path_buf;
+    use omc_protocol::protocol::HookCompletedEvent;
+    use omc_protocol::protocol::HookRunSummary;
+    use omc_utils_absolute_path::test_support::PathBufExt;
+    use omc_utils_absolute_path::test_support::test_path_buf;
 
     #[test]
     fn additional_context_messages_stay_separate_and_ordered() {
         let messages = additional_context_messages(vec![
-            codex_hooks::HookContext::harness("first tide note".to_string()),
-            codex_hooks::HookContext::harness("second tide note".to_string()),
+            omc_hooks::HookContext::harness("first tide note".to_string()),
+            omc_hooks::HookContext::harness("second tide note".to_string()),
         ]);
 
         assert_eq!(messages.len(), 2);
@@ -1240,7 +1240,7 @@ mod tests {
             messages
                 .iter()
                 .map(|message| match message {
-                    codex_protocol::models::ResponseItem::Message { role, content, .. } => {
+                    omc_protocol::models::ResponseItem::Message { role, content, .. } => {
                         let text = content
                             .iter()
                             .map(|item| match item {
@@ -1292,7 +1292,7 @@ mod tests {
         let started = events.try_recv().expect("synchronous hook should start");
         assert!(matches!(
             started.msg,
-            codex_protocol::protocol::EventMsg::HookStarted(event)
+            omc_protocol::protocol::EventMsg::HookStarted(event)
                 if event.run.id == synchronous_run.id
         ));
         assert!(events.try_recv().is_err());
@@ -1323,7 +1323,7 @@ mod tests {
         let completed = events.try_recv().expect("synchronous hook should complete");
         assert!(matches!(
             completed.msg,
-            codex_protocol::protocol::EventMsg::HookCompleted(event)
+            omc_protocol::protocol::EventMsg::HookCompleted(event)
                 if event.run.id == synchronous_run.id
         ));
         assert!(events.try_recv().is_err());

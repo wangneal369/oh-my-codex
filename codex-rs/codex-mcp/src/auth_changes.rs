@@ -4,8 +4,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
-use codex_login::AuthChangeState;
-use codex_rmcp_client::RmcpClient;
+use omc_login::AuthChangeState;
+use omc_rmcp_client::RmcpClient;
 use rmcp::model::ServerCapabilities;
 use serde_json::json;
 use tokio::sync::watch;

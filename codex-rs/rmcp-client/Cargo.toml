@@ -1,5 +1,5 @@
 [package]
-name = "codex-rmcp-client"
+name = "omc-rmcp-client"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,19 +15,19 @@ axum = { workspace = true, default-features = false, features = [
     "tokio",
 ] }
 base64 = { workspace = true }
-codex-api = { workspace = true }
-codex-config = { workspace = true }
-codex-exec-server = { workspace = true }
-codex-http-client = { workspace = true }
-codex-http-headers-helper = { workspace = true }
-codex-keyring-store = { workspace = true }
-codex-network-proxy = { workspace = true }
-codex-otel = { workspace = true }
-codex-protocol = { workspace = true }
-codex-secrets = { workspace = true }
-codex-utils-path-uri = { workspace = true }
-codex-utils-pty = { workspace = true }
-codex-utils-home-dir = { workspace = true }
+omc-api = { workspace = true }
+omc-config = { workspace = true }
+omc-exec-server = { workspace = true }
+omc-http-client = { workspace = true }
+omc-http-headers-helper = { workspace = true }
+omc-keyring-store = { workspace = true }
+omc-network-proxy = { workspace = true }
+omc-otel = { workspace = true }
+omc-protocol = { workspace = true }
+omc-secrets = { workspace = true }
+omc-utils-path-uri = { workspace = true }
+omc-utils-pty = { workspace = true }
+omc-utils-home-dir = { workspace = true }
 bytes = { workspace = true }
 futures = { workspace = true, default-features = false, features = ["std"] }
 http = { workspace = true }
@@ -72,8 +72,8 @@ webbrowser = { workspace = true }
 which = { workspace = true }
 
 [dev-dependencies]
-codex-http-client = { workspace = true }
-codex-utils-cargo-bin = { workspace = true }
+omc-http-client = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
 pretty_assertions = { workspace = true }
 serial_test = { workspace = true }
 tracing-subscriber = { workspace = true }

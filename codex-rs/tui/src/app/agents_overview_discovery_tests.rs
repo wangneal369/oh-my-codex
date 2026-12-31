@@ -15,13 +15,13 @@ use crate::app_event::AgentsOverviewAction;
 use crate::app_server_session::AppServerSessionEvent;
 use crate::app_server_session::ThreadParamsMode;
 use crate::chatwidget::tests::helpers::normalize_agent_center_snapshot;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadItemsListCursor;
-use codex_app_server_protocol::ThreadSortKey;
-use codex_app_server_protocol::ThreadStatus::Idle;
-use codex_app_server_protocol::ThreadUnarchivedNotification;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadItemsListCursor;
+use omc_app_server_protocol::ThreadSortKey;
+use omc_app_server_protocol::ThreadStatus::Idle;
+use omc_app_server_protocol::ThreadUnarchivedNotification;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::sync::Arc;
@@ -233,7 +233,7 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
         .map(|row| ThreadId::from_string(&row.id).unwrap())
         .collect();
     let (client, mut commands, _events) =
-        codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+        omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
     let server_show_reopened_pin = Arc::clone(&show_reopened_pin);
     let server = tokio::spawn(async move {
         let mut cursors = Vec::new();
@@ -241,12 +241,12 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
         let mut fail_loaded_list = mixed_sources;
         let mut fail_refresh = true;
         while let Some(command) = commands.recv().await {
-            let codex_app_server_client::InProcessCommand::Request {
+            let omc_app_server_client::InProcessCommand::Request {
                 request,
                 response_tx,
             } = command
             else {
-                if let codex_app_server_client::InProcessCommand::Shutdown { response_tx } = command
+                if let omc_app_server_client::InProcessCommand::Shutdown { response_tx } = command
                 {
                     let _ = response_tx.send(Ok(()));
                     break;
@@ -259,7 +259,7 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
             let result = match method {
                 "thread/loaded/list" if std::mem::take(&mut fail_loaded_list) => {
                     let _ = response_tx.send(Ok(Err(
-                        codex_app_server_protocol::JSONRPCErrorError {
+                        omc_app_server_protocol::JSONRPCErrorError {
                             code: -32603,
                             message: "transient".into(),
                             data: None,
@@ -296,7 +296,7 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
                     if found && pinned && server_moved.load(Ordering::SeqCst) {
                         if std::mem::take(&mut fail_refresh) {
                             let _ = response_tx.send(Ok(Err(
-                                codex_app_server_protocol::JSONRPCErrorError {
+                                omc_app_server_protocol::JSONRPCErrorError {
                                     code: -32603,
                                     message: "transient".into(),
                                     data: None,
@@ -311,7 +311,7 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
                 "thread/list" => {
                     assert!(params["originators"].is_null());
                     if params["sortKey"] == "section_position" {
-                        assert_eq!(params["sectionId"], codex_state::PINNED_THREAD_SECTION_ID);
+                        assert_eq!(params["sectionId"], omc_state::PINNED_THREAD_SECTION_ID);
                         let interactive = params["sourceKinds"] == json!([]);
                         let cursor = params["cursor"].as_str();
                         let reopened = server_show_reopened_pin.load(Ordering::SeqCst);
@@ -363,7 +363,7 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
                         }
                         if limit == 10 && !mixed_sources && interactive && cursors == [0, 10] {
                             let _ = response_tx.send(Ok(Err(
-                                codex_app_server_protocol::JSONRPCErrorError {
+                                omc_app_server_protocol::JSONRPCErrorError {
                                     code: -32603,
                                     message: "transient".into(),
                                     data: None,
@@ -377,7 +377,7 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
                 }
                 "thread/read" if params["threadId"] == shelf.id => {
                     let _ = response_tx.send(Ok(Err(
-                        codex_app_server_protocol::JSONRPCErrorError {
+                        omc_app_server_protocol::JSONRPCErrorError {
                             code: -32603,
                             message: "cannot open".into(),
                             data: None,
@@ -403,7 +403,7 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
                 "thread/turns/list" => panic!("overview requested legacy transcript: {params}"),
                 "thread/archive" | "thread/delete" => {
                     let _ = response_tx.send(Ok(Err(
-                        codex_app_server_protocol::JSONRPCErrorError {
+                        omc_app_server_protocol::JSONRPCErrorError {
                             code: -32603,
                             message: "try again".into(),
                             data: None,
@@ -421,7 +421,7 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
     });
     let mut session = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::InProcess(client),
+        omc_app_server_client::AppServerClient::InProcess(client),
         ThreadParamsMode::Embedded,
     );
     let owner = session.backend_id();
@@ -884,7 +884,7 @@ async fn query_changes_keep_known_archives_out_of_delayed_dashboard_pages() -> R
     let other_id = ThreadId::new();
     app.backend_registry.observe(BackendId::new(), other_id);
     app.track_agents_overview_notification(&ServerNotification::ThreadStatusChanged(
-        codex_app_server_protocol::ThreadStatusChangedNotification {
+        omc_app_server_protocol::ThreadStatusChangedNotification {
             thread_id: other_id.to_string(),
             status: ThreadStatus::Idle,
         },
@@ -904,7 +904,7 @@ async fn query_changes_keep_known_archives_out_of_delayed_dashboard_pages() -> R
     assert!(app.threads.overview.search_matches.contains_key(&id));
     assert_eq!(bind(rows.clone()).ready().await.unwrap().0, rows);
     app.track_agents_overview_notification(&ServerNotification::ThreadSettingsUpdated(
-        codex_app_server_protocol::ThreadSettingsUpdatedNotification {
+        omc_app_server_protocol::ThreadSettingsUpdatedNotification {
             thread_id: id.to_string(),
             thread_settings: crate::app::app_server_event_targets::tests::test_thread_settings(),
         },

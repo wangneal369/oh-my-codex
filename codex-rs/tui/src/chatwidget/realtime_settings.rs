@@ -3,10 +3,10 @@
 use super::*;
 use crate::bottom_pane::MultiSelectItem;
 use crate::bottom_pane::MultiSelectPicker;
-use codex_app_server_protocol::AccountVoiceSettingsReadResponse;
-use codex_config::config_toml::MicrophoneChannels;
-use codex_realtime_webrtc::AudioDevice;
-use codex_realtime_webrtc::AudioDeviceKind;
+use omc_app_server_protocol::AccountVoiceSettingsReadResponse;
+use omc_config::config_toml::MicrophoneChannels;
+use omc_realtime_webrtc::AudioDevice;
+use omc_realtime_webrtc::AudioDeviceKind;
 
 fn back_item(parent: fn() -> AppEvent) -> SelectionItem {
     SelectionItem {
@@ -20,7 +20,7 @@ fn back_item(parent: fn() -> AppEvent) -> SelectionItem {
 impl ChatWidget {
     pub(super) fn realtime_audio_settings(
         &mut self,
-    ) -> Option<codex_config::config_toml::RealtimeAudioToml> {
+    ) -> Option<omc_config::config_toml::RealtimeAudioToml> {
         match self.local_settings.audio.clone() {
             Ok(audio) => Some(audio),
             Err(error) => {

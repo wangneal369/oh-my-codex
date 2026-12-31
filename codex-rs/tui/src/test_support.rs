@@ -2,12 +2,12 @@
 
 use std::sync::LazyLock;
 
-use codex_models_manager::bundled_models_response;
-use codex_protocol::openai_models::ModelAccessPrograms;
-use codex_protocol::openai_models::ModelPreset;
-use codex_protocol::turn_input::CyberAccessProgram;
-pub(crate) use codex_utils_absolute_path::test_support::PathBufExt;
-pub(crate) use codex_utils_absolute_path::test_support::test_path_buf;
+use omc_models_manager::bundled_models_response;
+use omc_protocol::openai_models::ModelAccessPrograms;
+use omc_protocol::openai_models::ModelPreset;
+use omc_protocol::turn_input::CyberAccessProgram;
+pub(crate) use omc_utils_absolute_path::test_support::PathBufExt;
+pub(crate) use omc_utils_absolute_path::test_support::test_path_buf;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -27,12 +27,12 @@ pub(crate) static TEST_MODEL_PRESETS: LazyLock<Vec<ModelPreset>> = LazyLock::new
 
 pub(crate) fn provider_catalog(
     slug: &str,
-) -> color_eyre::Result<codex_protocol::openai_models::ModelsResponse> {
+) -> color_eyre::Result<omc_protocol::openai_models::ModelsResponse> {
     let mut catalog = bundled_models_response()?;
     catalog.models.truncate(1);
     let model = &mut catalog.models[0];
     model.slug = slug.into();
-    model.default_reasoning_level = Some(codex_protocol::openai_models::ReasoningEffort::Medium);
+    model.default_reasoning_level = Some(omc_protocol::openai_models::ReasoningEffort::Medium);
     model.supported_in_api = true;
     Ok(catalog)
 }
@@ -69,21 +69,21 @@ pub(crate) fn session_source_cli<T>() -> T
 where
     T: DeserializeOwned,
 {
-    from_app_server_wire(codex_app_server_protocol::SessionSource::Cli)
+    from_app_server_wire(omc_app_server_protocol::SessionSource::Cli)
 }
 
 pub(crate) fn skill_scope_user<T>() -> T
 where
     T: DeserializeOwned,
 {
-    from_app_server_wire(codex_app_server_protocol::SkillScope::User)
+    from_app_server_wire(omc_app_server_protocol::SkillScope::User)
 }
 
 pub(crate) fn skill_scope_repo<T>() -> T
 where
     T: DeserializeOwned,
 {
-    from_app_server_wire(codex_app_server_protocol::SkillScope::Repo)
+    from_app_server_wire(omc_app_server_protocol::SkillScope::Repo)
 }
 
 fn from_app_server_wire<T>(value: impl Serialize) -> T
@@ -99,16 +99,16 @@ where
 
 pub(crate) use crate::boxed_future;
 
-pub(crate) fn local_image_uri(path: &std::path::Path) -> codex_utils_path_uri::EnvironmentPathUri {
-    let uri = codex_utils_path_uri::PathUri::from_host_native_path(path).unwrap();
-    codex_utils_path_uri::EnvironmentPathUri::new("local".into(), uri).unwrap()
+pub(crate) fn local_image_uri(path: &std::path::Path) -> omc_utils_path_uri::EnvironmentPathUri {
+    let uri = omc_utils_path_uri::PathUri::from_host_native_path(path).unwrap();
+    omc_utils_path_uri::EnvironmentPathUri::new("local".into(), uri).unwrap()
 }
 
 pub(crate) fn image_generation_cell(
     id: String,
     status: &str,
     revised_prompt: Option<String>,
-    saved_path: Option<codex_utils_absolute_path::AbsolutePathBuf>,
+    saved_path: Option<omc_utils_absolute_path::AbsolutePathBuf>,
 ) -> crate::history_cell::ImageGenerationHistoryCell {
     let item = serde_json::from_value(serde_json::json!({
         "id": id, "status": status, "result": "",
@@ -118,6 +118,6 @@ pub(crate) fn image_generation_cell(
     .unwrap();
     crate::history_cell::new_image_generation_call(
         item,
-        Some(codex_utils_path_uri::PathConvention::native()),
+        Some(omc_utils_path_uri::PathConvention::native()),
     )
 }

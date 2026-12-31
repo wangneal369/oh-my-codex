@@ -19,26 +19,26 @@ use crate::session::turn_context::TurnEnvironment;
 use crate::tools::ToolRouter;
 use crate::tools::parallel::ToolCallRuntime;
 use crate::turn_diff_tracker::TurnDiffTracker;
-use codex_exec_server::Environment;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::TurnItemContributor;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_protocol::ResponseItemId;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::items::MessageFileEnvironment;
-use codex_protocol::items::TurnItem;
-use codex_protocol::memory_citation::MemoryCitation;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::LocalShellAction;
-use codex_protocol::models::LocalShellExecAction;
-use codex_protocol::models::LocalShellStatus;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::models::ResponseItem;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server::Environment;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::TurnItemContributor;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_protocol::ResponseItemId;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::items::MessageFileEnvironment;
+use omc_protocol::items::TurnItem;
+use omc_protocol::memory_citation::MemoryCitation;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::LocalShellAction;
+use omc_protocol::models::LocalShellExecAction;
+use omc_protocol::models::LocalShellStatus;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::models::ResponseItem;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::sync::Arc;
@@ -291,7 +291,7 @@ async fn handle_non_tool_response_item_strips_citations_from_assistant_message()
         .content
         .iter()
         .map(|entry| match entry {
-            codex_protocol::items::AgentMessageContent::Text { text } => text.as_str(),
+            omc_protocol::items::AgentMessageContent::Text { text } => text.as_str(),
         })
         .collect::<String>();
     assert_eq!(text, "hello world");
@@ -317,7 +317,7 @@ impl TurnItemContributor for TestTurnItemContributor {
         _thread_store: &'a ExtensionData,
         turn_store: &'a ExtensionData,
         item: &'a mut TurnItem,
-    ) -> codex_extension_api::ExtensionFuture<'a, Result<(), String>> {
+    ) -> omc_extension_api::ExtensionFuture<'a, Result<(), String>> {
         Box::pin(async move {
             turn_store.insert(TurnItemContributorRan);
             if let TurnItem::AgentMessage(agent_message) = item {
@@ -339,7 +339,7 @@ impl TurnItemContributor for RewriteAgentMessageContributor {
         _thread_store: &'a ExtensionData,
         _turn_store: &'a ExtensionData,
         item: &'a mut TurnItem,
-    ) -> codex_extension_api::ExtensionFuture<'a, Result<(), String>> {
+    ) -> omc_extension_api::ExtensionFuture<'a, Result<(), String>> {
         Box::pin(async move {
             if let TurnItem::AgentMessage(agent_message) = item {
                 agent_message.content = vec![AgentMessageContent::Text {
@@ -354,7 +354,7 @@ impl TurnItemContributor for RewriteAgentMessageContributor {
 #[tokio::test]
 async fn contributors_use_the_issuing_turn_store_only_on_completion() {
     let (mut session, turn_context) = make_session_and_context().await;
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::new();
     builder.turn_item_contributor(Arc::new(TestTurnItemContributor));
     session.services.extensions = Arc::new(builder.build());
     let turn_store = Arc::clone(&turn_context.extension_data);
@@ -388,7 +388,7 @@ async fn contributors_use_the_issuing_turn_store_only_on_completion() {
         .content
         .iter()
         .map(|entry| match entry {
-            codex_protocol::items::AgentMessageContent::Text { text } => text.as_str(),
+            omc_protocol::items::AgentMessageContent::Text { text } => text.as_str(),
         })
         .collect::<String>();
     assert_eq!(text, "hello world");
@@ -420,7 +420,7 @@ async fn output_context(session: Arc<Session>, turn_context: Arc<TurnContext>) -
 #[tokio::test]
 async fn handle_output_item_done_returns_contributed_last_agent_message() {
     let (mut session, turn_context) = make_session_and_context().await;
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::new();
     builder.turn_item_contributor(Arc::new(RewriteAgentMessageContributor));
     session.services.extensions = Arc::new(builder.build());
     let mut ctx = output_context(Arc::new(session), Arc::new(turn_context)).await;
@@ -581,7 +581,7 @@ async fn finalized_turn_item_defers_mailbox_for_contributed_visible_text(plan_mo
             });
         });
     }
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::new();
     builder.turn_item_contributor(Arc::new(RewriteAgentMessageContributor));
     session.services.extensions = Arc::new(builder.build());
     let step = StepContext::for_test(Arc::new(turn_context));
@@ -618,7 +618,7 @@ async fn finalized_turn_item_defers_mailbox_for_contributed_visible_text(plan_mo
 #[tokio::test]
 async fn finalized_turn_item_keeps_mailbox_open_for_nonterminal_text(phase: MessagePhase) {
     let (mut session, turn_context) = make_session_and_context().await;
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::new();
     builder.turn_item_contributor(Arc::new(RewriteAgentMessageContributor));
     session.services.extensions = Arc::new(builder.build());
     let step = StepContext::for_test(Arc::new(turn_context));

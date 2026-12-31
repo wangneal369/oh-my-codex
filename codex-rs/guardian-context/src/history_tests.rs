@@ -1,8 +1,8 @@
 #![cfg(test)]
 
-use codex_protocol::models::ExecutedToolCall;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ReasoningItemContent;
+use omc_protocol::models::ExecutedToolCall;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ReasoningItemContent;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::sync::Arc;
@@ -390,7 +390,7 @@ fn oversized_user_images_preserve_text_and_metadata_in_order() {
                         "A".repeat(image_bytes)
                     )),
                 },
-                detail: Some(codex_protocol::models::ImageDetail::Original),
+                detail: Some(omc_protocol::models::ImageDetail::Original),
             },
         );
         let mut history = TranscriptHistory::default();
@@ -417,7 +417,7 @@ fn rollback_discards_assistant_sources_without_ordering_in_old_backups() {
     })).unwrap());
     let boundary = ResponseItemEnvelope {
         item: message("Queued input"),
-        metadata: Some(codex_history::CodexHarnessMetadata {
+        metadata: Some(omc_history::CodexHarnessMetadata {
             user_input_order: Some(1),
             ..Default::default()
         }),

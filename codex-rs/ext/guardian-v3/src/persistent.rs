@@ -11,42 +11,42 @@ use std::sync::PoisonError;
 use crate::inbox::InboxPost;
 use crate::retrieval_tools::NAMESPACE;
 use anyhow::Context;
-use codex_analytics::GuardianReviewSessionKind;
-use codex_core::CodexThread;
-use codex_core::guardian_review::GuardianReviewSession;
-use codex_core::guardian_review::OptionalReviewInputs;
-use codex_core::guardian_review::PreparedAssessment;
-use codex_core::guardian_review::ReviewRetrieval;
-use codex_core::guardian_review::ShadowEvidenceSource;
-use codex_core::guardian_review::ShadowMail;
-use codex_core::guardian_review::ShadowTranscript;
-use codex_extension_api::ExtensionFuture;
-use codex_guardian_reviewer::GuardianReviewResponse;
-use codex_guardian_reviewer::GuardianReviewSessionOutcome as Outcome;
-use codex_guardian_reviewer::SessionDisposition;
-use codex_guardian_reviewer::guardian_output_schema;
-use codex_protocol::AgentPath;
-use codex_protocol::error::CodexErr;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::ErrorEvent;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::TruncationPolicy;
-use codex_protocol::turn_input::TurnInput;
-use codex_protocol::turn_input::TurnInputRequest;
-use codex_protocol::turn_input::TurnInputSubmission;
-use codex_protocol::turn_input::TurnStartOptions;
-use codex_tools::FunctionCallError;
-use codex_tools::JsonToolOutput;
-use codex_tools::ResponsesApiNamespace;
-use codex_tools::ResponsesApiNamespaceTool;
-use codex_tools::ResponsesApiTool;
-use codex_tools::ToolCall;
-use codex_tools::ToolExecutor;
-use codex_tools::ToolExecutorFuture;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
+use omc_analytics::GuardianReviewSessionKind;
+use omc_core::CodexThread;
+use omc_core::guardian_review::GuardianReviewSession;
+use omc_core::guardian_review::OptionalReviewInputs;
+use omc_core::guardian_review::PreparedAssessment;
+use omc_core::guardian_review::ReviewRetrieval;
+use omc_core::guardian_review::ShadowEvidenceSource;
+use omc_core::guardian_review::ShadowMail;
+use omc_core::guardian_review::ShadowTranscript;
+use omc_extension_api::ExtensionFuture;
+use omc_guardian_reviewer::GuardianReviewResponse;
+use omc_guardian_reviewer::GuardianReviewSessionOutcome as Outcome;
+use omc_guardian_reviewer::SessionDisposition;
+use omc_guardian_reviewer::guardian_output_schema;
+use omc_protocol::AgentPath;
+use omc_protocol::error::CodexErr;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::ErrorEvent;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::TruncationPolicy;
+use omc_protocol::turn_input::TurnInput;
+use omc_protocol::turn_input::TurnInputRequest;
+use omc_protocol::turn_input::TurnInputSubmission;
+use omc_protocol::turn_input::TurnStartOptions;
+use omc_tools::FunctionCallError;
+use omc_tools::JsonToolOutput;
+use omc_tools::ResponsesApiNamespace;
+use omc_tools::ResponsesApiNamespaceTool;
+use omc_tools::ResponsesApiTool;
+use omc_tools::ToolCall;
+use omc_tools::ToolExecutor;
+use omc_tools::ToolExecutorFuture;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
 use serde_json::json;
 use serde_json::value::RawValue;
 use tokio::sync::oneshot;
@@ -84,7 +84,7 @@ impl PersistentEvidence {
             r#"{{"kind":"subscribed_post","channel":{channel},"message_id":"{id}","evidence":"#
         );
         let limit =
-            TruncationPolicy::Tokens(codex_core::guardian_review::SHADOW_MAIL_TOKENS).byte_budget();
+            TruncationPolicy::Tokens(omc_core::guardian_review::SHADOW_MAIL_TOKENS).byte_budget();
         let bytes = self
             .policy
             .byte_budget()
@@ -193,9 +193,9 @@ impl ShadowMail for PersistentSession {
                     "Encrypted action requires native replay"
                 ));
             }
-            let limit = TruncationPolicy::Tokens(codex_core::guardian_review::SHADOW_MAIL_TOKENS)
+            let limit = TruncationPolicy::Tokens(omc_core::guardian_review::SHADOW_MAIL_TOKENS)
                 .byte_budget();
-            let Ok(text) = codex_utils_string::to_json_string_bounded(
+            let Ok(text) = omc_utils_string::to_json_string_bounded(
                 &json!({"kind":"review_request","review_id":review_id,"action":action}),
                 limit,
             ) else {
@@ -505,14 +505,14 @@ impl ToolExecutor for Replies {
     fn handle<'a>(&'a self, call: ToolCall<'a>) -> ToolExecutorFuture<'a> {
         Box::pin(async move {
             let args = call.function_arguments()?;
-            if args.len() > codex_message_board::MAX_TOOL_ARGUMENT_KIB * 1024 {
+            if args.len() > omc_message_board::MAX_TOOL_ARGUMENT_KIB * 1024 {
                 return Err(FunctionCallError::RespondToModel(
                     "Verdict exceeds the tool input limit.".into(),
                 ));
             }
             self.submit(args)?;
             Ok(Box::new(JsonToolOutput::new(json!({"submitted":true})))
-                as Box<dyn codex_tools::ToolOutput>)
+                as Box<dyn omc_tools::ToolOutput>)
         })
     }
 }

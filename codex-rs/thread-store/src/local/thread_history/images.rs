@@ -2,13 +2,13 @@
 
 use std::collections::BTreeMap;
 
-use codex_app_server_protocol::DynamicToolCallOutputContentItem;
-use codex_app_server_protocol::GeneratedImageRef;
-use codex_app_server_protocol::ImageReference;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::UserInput;
-use codex_rollout::RolloutImageFields;
-use codex_rollout::UNAVAILABLE_IMAGE_TEXT;
+use omc_app_server_protocol::DynamicToolCallOutputContentItem;
+use omc_app_server_protocol::GeneratedImageRef;
+use omc_app_server_protocol::ImageReference;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::UserInput;
+use omc_rollout::RolloutImageFields;
+use omc_rollout::UNAVAILABLE_IMAGE_TEXT;
 
 use super::super::LocalThreadStore;
 use super::super::rollout_image_hydration::hydrate_source;

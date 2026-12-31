@@ -1,28 +1,28 @@
 use super::*;
-use codex_app_server_protocol::ThreadSettingsUpdatedNotification;
-use codex_protocol::config_types::MultiAgentMode;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_app_server_protocol::ThreadSettingsUpdatedNotification;
+use omc_protocol::config_types::MultiAgentMode;
+use omc_utils_path_uri::LegacyAppPathString;
 
 pub(super) fn with_thread_spawn_agent_metadata(
-    source: codex_protocol::protocol::SessionSource,
+    source: omc_protocol::protocol::SessionSource,
     agent_nickname: Option<String>,
     agent_role: Option<String>,
-) -> codex_protocol::protocol::SessionSource {
+) -> omc_protocol::protocol::SessionSource {
     if agent_nickname.is_none() && agent_role.is_none() {
         return source;
     }
 
     match source {
-        codex_protocol::protocol::SessionSource::SubAgent(
-            codex_protocol::protocol::SubAgentSource::ThreadSpawn {
+        omc_protocol::protocol::SessionSource::SubAgent(
+            omc_protocol::protocol::SubAgentSource::ThreadSpawn {
                 parent_thread_id,
                 depth,
                 agent_path,
                 agent_nickname: existing_agent_nickname,
                 agent_role: existing_agent_role,
             },
-        ) => codex_protocol::protocol::SessionSource::SubAgent(
-            codex_protocol::protocol::SubAgentSource::ThreadSpawn {
+        ) => omc_protocol::protocol::SessionSource::SubAgent(
+            omc_protocol::protocol::SubAgentSource::ThreadSpawn {
                 parent_thread_id,
                 depth,
                 agent_path,
@@ -35,8 +35,8 @@ pub(super) fn with_thread_spawn_agent_metadata(
 }
 
 pub(crate) fn thread_response_active_permission_profile(
-    active_permission_profile: Option<codex_protocol::models::ActivePermissionProfile>,
-) -> Option<codex_app_server_protocol::ActivePermissionProfile> {
+    active_permission_profile: Option<omc_protocol::models::ActivePermissionProfile>,
+) -> Option<omc_app_server_protocol::ActivePermissionProfile> {
     active_permission_profile.map(Into::into)
 }
 

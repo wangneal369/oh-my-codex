@@ -1,7 +1,7 @@
 use std::io::ErrorKind;
 
 use anyhow::Context;
-use codex_uds::UnixListener;
+use omc_uds::UnixListener;
 use pretty_assertions::assert_eq;
 use tokio::io::AsyncReadExt;
 use tokio::io::AsyncWriteExt;
@@ -48,7 +48,7 @@ async fn pipes_stdin_and_stdout_through_socket() -> anyhow::Result<()> {
         let stdin =
             std::fs::File::open(&request_path).context("failed to open child stdin fixture")?;
         let command =
-            codex_utils_process::background_command(codex_utils_cargo_bin::cargo_bin("omc")?);
+            omc_utils_process::background_command(omc_utils_cargo_bin::cargo_bin("omc")?);
         let output = Command::from(command)
             .args(["app-server", "proxy", "--sock"])
             .arg(&socket_path)

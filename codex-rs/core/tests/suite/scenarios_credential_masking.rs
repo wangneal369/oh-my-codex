@@ -2,10 +2,10 @@
 
 use super::*;
 use anyhow::Context;
-use codex_core::NetworkProxyHosting;
-use codex_core::NetworkProxyHosting::ExecutorOnly;
-use codex_core::NetworkProxyHosting::Local;
-use codex_protocol::models::PermissionProfile;
+use omc_core::NetworkProxyHosting;
+use omc_core::NetworkProxyHosting::ExecutorOnly;
+use omc_core::NetworkProxyHosting::Local;
+use omc_protocol::models::PermissionProfile;
 use core_test_support::exec_server::ExecServerProcess;
 use core_test_support::managed_network_requirements_loader;
 use core_test_support::responses::ev_function_call;
@@ -27,7 +27,7 @@ async fn remote_credential_masking_request_history(
 ) -> Result<()> {
     skip_if_no_network!(Ok(()));
     skip_if_sandbox!(Ok(()));
-    let shell = codex_core::shell::default_user_shell();
+    let shell = omc_core::shell::default_user_shell();
     if !matches!(shell.name(), "bash" | "zsh") {
         eprintln!("skipping credential masking: this scenario requires a Bash or Zsh executor");
         return Ok(());
@@ -36,7 +36,7 @@ async fn remote_credential_masking_request_history(
     let use_zsh_snapshot = shell.name() == "zsh" && expect_masking;
     let home = Arc::new(TempDir::new()?);
     if let Some(warning) =
-        codex_sandboxing::system_bwrap_warning(&PermissionProfile::workspace_write(), home.path())
+        omc_sandboxing::system_bwrap_warning(&PermissionProfile::workspace_write(), home.path())
     {
         eprintln!("skipping sandbox test: {warning}");
         return Ok(());

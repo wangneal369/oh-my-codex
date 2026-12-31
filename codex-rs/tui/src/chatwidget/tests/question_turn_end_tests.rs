@@ -1,7 +1,7 @@
 //! Unsubmitted answers belong to their request. Ending a turn never edits the main draft.
 
 use super::*;
-use codex_protocol::items::AsyncUserInputQuestion;
+use omc_protocol::items::AsyncUserInputQuestion;
 use pretty_assertions::assert_eq;
 
 fn questions(chat: &mut ChatWidget, message_id: &str, title: &str) {
@@ -384,9 +384,9 @@ async fn replayed_idle_preserves_question_draft_until_completion() {
     );
     chat.handle_server_notification(
         ServerNotification::ThreadStatusChanged(
-            codex_app_server_protocol::ThreadStatusChangedNotification {
+            omc_app_server_protocol::ThreadStatusChangedNotification {
                 thread_id: id.to_string(),
-                status: codex_app_server_protocol::ThreadStatus::Idle,
+                status: omc_app_server_protocol::ThreadStatus::Idle,
             },
         ),
         Some(ReplayKind::ThreadSnapshot),

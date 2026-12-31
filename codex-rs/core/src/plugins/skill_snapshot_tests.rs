@@ -1,13 +1,13 @@
-use codex_core_plugins::CompositePluginProvider;
-use codex_core_plugins::PluginsManager;
-use codex_core_plugins::store::PluginStore;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_plugin::PluginId;
-use codex_protocol::protocol::Product;
-use codex_skills_extension::HostSkillsLoadInput;
-use codex_skills_extension::HostSkillsService;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_core_plugins::CompositePluginProvider;
+use omc_core_plugins::PluginsManager;
+use omc_core_plugins::store::PluginStore;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_plugin::PluginId;
+use omc_protocol::protocol::Product;
+use omc_skills_extension::HostSkillsLoadInput;
+use omc_skills_extension::HostSkillsService;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 
@@ -58,7 +58,7 @@ enabled = false
         codex_home.path().to_path_buf(),
         Some(Product::Codex),
         AuthManager::from_auth_for_testing(CodexAuth::create_dummy_chatgpt_auth_for_testing()),
-        codex_runtime_agent_instance::RuntimeAuthSlot::default(),
+        omc_runtime_agent_instance::RuntimeAuthSlot::default(),
         skills_service.clone(),
         Arc::new(CompositePluginProvider::local_and_remote()),
     );

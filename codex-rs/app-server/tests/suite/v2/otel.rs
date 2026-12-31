@@ -6,9 +6,9 @@ use app_test_support::TestAppServer;
 use app_test_support::encode_id_token;
 use app_test_support::write_chatgpt_auth;
 use app_test_support::write_models_cache;
-use codex_app_server_protocol::LoginAccountResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_config::types::AuthCredentialsStoreMode;
+use omc_app_server_protocol::LoginAccountResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_config::types::AuthCredentialsStoreMode;
 use pretty_assertions::assert_eq;
 use std::path::Path;
 use std::time::Duration;
@@ -62,7 +62,7 @@ async fn account_switch_reloads_telemetry_collectors_and_preserves_trace_context
     let mut app_server = TestAppServer::builder()
         .with_codex_home(codex_home.path())
         .with_env_overrides(&[("TRACEPARENT", Some(PARENT_TRACEPARENT))])
-        .with_json_logging("codex_app_server::otel_reloader=info")
+        .with_json_logging("omc_app_server::otel_reloader=info")
         .build_initialized_with_timeout(TEST_TIMEOUT)
         .await?;
     app_server
@@ -232,7 +232,7 @@ async fn account_switch_enables_trace_exporter_after_startup_without_tracing() -
     let mut app_server = TestAppServer::builder()
         .with_codex_home(codex_home.path())
         .with_env_overrides(&[("TRACEPARENT", Some(PARENT_TRACEPARENT))])
-        .with_json_logging("codex_app_server::otel_reloader=info")
+        .with_json_logging("omc_app_server::otel_reloader=info")
         .build_initialized_with_timeout(TEST_TIMEOUT)
         .await?;
     app_server

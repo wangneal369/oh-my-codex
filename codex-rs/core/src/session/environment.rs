@@ -2,23 +2,23 @@ use crate::McpRefreshReason;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-use codex_exec_server::MAX_SELECTED_CAPABILITY_ROOTS;
-use codex_exec_server::SelectedCapabilityRootsStatus;
-use codex_execpolicy::Policy;
-use codex_features::Feature;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::SandboxEnforcement;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AgentStatus;
-use codex_protocol::protocol::EnvironmentConfig;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_protocol::sandbox::SandboxType;
+use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+use omc_exec_server::MAX_SELECTED_CAPABILITY_ROOTS;
+use omc_exec_server::SelectedCapabilityRootsStatus;
+use omc_execpolicy::Policy;
+use omc_features::Feature;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::SandboxEnforcement;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AgentStatus;
+use omc_protocol::protocol::EnvironmentConfig;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::sandbox::SandboxType;
 
 use crate::config::ConstraintError;
 use crate::config::ConstraintResult;
@@ -88,7 +88,7 @@ pub(super) fn validate_environment_configs(
                 field_name: "environments",
                 candidate: selection.environment_id.clone(),
                 allowed: "environments granted at spawn".to_string(),
-                requirement_source: codex_config::RequirementSource::Unknown,
+                requirement_source: omc_config::RequirementSource::Unknown,
             });
         }
         match &selection.config {
@@ -101,7 +101,7 @@ pub(super) fn validate_environment_configs(
                         field_name: "environments",
                         candidate: "environment configuration".to_string(),
                         allowed: format!("valid environment configuration ({error})"),
-                        requirement_source: codex_config::RequirementSource::Unknown,
+                        requirement_source: omc_config::RequirementSource::Unknown,
                     }
                 })?;
             }
@@ -125,7 +125,7 @@ pub(super) fn ensure_configs_stay_owner_provided(
             field_name: "environments",
             candidate: environment.environment_id.clone(),
             allowed: "owner-provided environment configuration".to_string(),
-            requirement_source: codex_config::RequirementSource::Unknown,
+            requirement_source: omc_config::RequirementSource::Unknown,
         });
     }
     Ok(())
@@ -137,7 +137,7 @@ fn validate_environment_config(
     features: &ManagedFeatures,
 ) -> CodexResult<()> {
     if features.enabled(Feature::CodexHooks) {
-        codex_hooks::validate_environment_hooks(
+        omc_hooks::validate_environment_hooks(
             &selection.environment_id,
             &selection.cwd,
             &config.environment_hooks,
@@ -165,7 +165,7 @@ fn validate_environment_config(
             policy,
             config.permission_profile.permission_profile(),
             &Policy::empty(),
-            codex_network_proxy::LocalBindingPolicy::DefaultFalse,
+            omc_network_proxy::LocalBindingPolicy::DefaultFalse,
         )
         .map_err(|error| {
             CodexErr::InvalidRequest(format!("invalid environment network policy: {error}"))

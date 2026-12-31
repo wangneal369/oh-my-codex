@@ -1,43 +1,43 @@
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::ModelProviderError;
-use codex_app_server_protocol::SandboxPolicy;
-use codex_arg0::Arg0DispatchPaths;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::ConfigLayerStack;
-use codex_config::ConfigRequirementsToml;
-use codex_config::ConfigServerResolution;
-use codex_config::LoaderOverrides;
-use codex_config::SandboxModeRequirement;
-use codex_config::ThreadConfigLoader;
-use codex_config::apply_default_gcp_auth;
-use codex_config::config_toml::ConfigToml;
-use codex_config::loader::load_config_layers_state;
-use codex_config::loader::load_managed_requirements_state;
-use codex_core::GuardianPolicyLoader;
-use codex_core::config::Config;
-use codex_core::config::ConfigBuilder;
-use codex_core::config::ConfigOverrides;
-use codex_core::config::McpLaunchSettings;
-use codex_core::config::ProjectLayers;
-use codex_exec_server::LOCAL_FS;
-use codex_features::feature_for_key;
-use codex_login::AuthManager;
-use codex_login::WorkspaceRoutingSession;
-use codex_login::default_client::set_default_client_residency_requirement;
-use codex_model_provider::DEFAULT_CHATGPT_BASE_URL;
-use codex_model_provider_info::AMAZON_BEDROCK_PROVIDER_ID;
-use codex_model_provider_info::AMAZON_BEDROCK_RUNTIME_PROVIDER_ID;
-use codex_model_provider_info::GCP_PROVIDER_ID;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::OPENAI_PROVIDER_ID;
-use codex_model_provider_info::built_in_model_providers;
-use codex_model_provider_info::merge_configured_model_providers;
-use codex_protocol::config_types::WebSearchMode;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_json_to_toml::json_to_toml;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::ModelProviderError;
+use omc_app_server_protocol::SandboxPolicy;
+use omc_arg0::Arg0DispatchPaths;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::ConfigLayerStack;
+use omc_config::ConfigRequirementsToml;
+use omc_config::ConfigServerResolution;
+use omc_config::LoaderOverrides;
+use omc_config::SandboxModeRequirement;
+use omc_config::ThreadConfigLoader;
+use omc_config::apply_default_gcp_auth;
+use omc_config::config_toml::ConfigToml;
+use omc_config::loader::load_config_layers_state;
+use omc_config::loader::load_managed_requirements_state;
+use omc_core::GuardianPolicyLoader;
+use omc_core::config::Config;
+use omc_core::config::ConfigBuilder;
+use omc_core::config::ConfigOverrides;
+use omc_core::config::McpLaunchSettings;
+use omc_core::config::ProjectLayers;
+use omc_exec_server::LOCAL_FS;
+use omc_features::feature_for_key;
+use omc_login::AuthManager;
+use omc_login::WorkspaceRoutingSession;
+use omc_login::default_client::set_default_client_residency_requirement;
+use omc_model_provider::DEFAULT_CHATGPT_BASE_URL;
+use omc_model_provider_info::AMAZON_BEDROCK_PROVIDER_ID;
+use omc_model_provider_info::AMAZON_BEDROCK_RUNTIME_PROVIDER_ID;
+use omc_model_provider_info::GCP_PROVIDER_ID;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::OPENAI_PROVIDER_ID;
+use omc_model_provider_info::built_in_model_providers;
+use omc_model_provider_info::merge_configured_model_providers;
+use omc_protocol::config_types::WebSearchMode;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_json_to_toml::json_to_toml;
 use futures::future::BoxFuture;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -74,8 +74,8 @@ pub(crate) struct ConfigManager {
     arg0_paths: Arg0DispatchPaths,
     mcp_launch_settings: Arc<McpLaunchSettings>,
     thread_config_loader: Arc<dyn ThreadConfigLoader>,
-    network_policy: codex_http_client::NetworkPolicyController,
-    local_network_policy: codex_http_client::NetworkPolicyController,
+    network_policy: omc_http_client::NetworkPolicyController,
+    local_network_policy: omc_http_client::NetworkPolicyController,
     network_policy_reload: Arc<tokio::sync::Semaphore>,
     network_policy_snapshot: Arc<RwLock<Option<Arc<ApplicationPolicySnapshot>>>>,
     /// Captured before config loading so a reload also revokes pending startups.
@@ -119,9 +119,9 @@ pub(crate) struct ApplicationPolicyLoad {
 
 #[derive(PartialEq, Eq)]
 struct ApplicationPolicySnapshot {
-    revision: codex_http_client::NetworkPolicyRevision,
-    policy: codex_http_client::DestinationPolicy,
-    cloud: Option<codex_config::CloudConfigBundle>,
+    revision: omc_http_client::NetworkPolicyRevision,
+    policy: omc_http_client::DestinationPolicy,
+    cloud: Option<omc_config::CloudConfigBundle>,
 }
 
 impl ConfigManager {
@@ -134,7 +134,7 @@ impl ConfigManager {
         arg0_paths: Arg0DispatchPaths,
         thread_config_loader: Arc<dyn ThreadConfigLoader>,
     ) -> Self {
-        let network_policy = codex_http_client::NetworkPolicyController::default();
+        let network_policy = omc_http_client::NetworkPolicyController::default();
         Self {
             codex_home,
             cli_overrides: Arc::new(RwLock::new(cli_overrides)),
@@ -199,12 +199,12 @@ impl ConfigManager {
         current.startup = CancellationToken::new();
     }
 
-    fn capture_mcp_ema_cancellation(&self) -> codex_config::McpEmaCancellation {
+    fn capture_mcp_ema_cancellation(&self) -> omc_config::McpEmaCancellation {
         let current = self
             .mcp_ema_cancellation
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        codex_config::McpEmaCancellation::pending(current.startup.clone(), current.lifetime.clone())
+        omc_config::McpEmaCancellation::pending(current.startup.clone(), current.lifetime.clone())
     }
 
     pub(crate) fn with_embedded_network_policy(
@@ -327,7 +327,7 @@ impl ConfigManager {
     pub(crate) async fn load_account_logout_config(
         &self,
         manager: &Arc<AuthManager>,
-        inactive: Option<codex_login::CodexAuth>,
+        inactive: Option<omc_login::CodexAuth>,
         config: &Config,
     ) -> std::io::Result<Config> {
         let Some(_auth) = inactive else {
@@ -459,13 +459,13 @@ impl ConfigManager {
             return Ok(false);
         }
         let mut manager = self.clone();
-        manager.thread_config_loader = Arc::new(codex_config::NoopThreadConfigLoader);
+        manager.thread_config_loader = Arc::new(omc_config::NoopThreadConfigLoader);
         let current = manager.load_config_layers(/*cwd*/ None).await?;
-        let global = |layer: &&codex_config::ConfigLayerEntry| {
+        let global = |layer: &&omc_config::ConfigLayerEntry| {
             !matches!(
                 layer.name,
-                codex_config::ConfigLayerSource::SessionFlags
-                    | codex_config::ConfigLayerSource::Project { .. }
+                omc_config::ConfigLayerSource::SessionFlags
+                    | omc_config::ConfigLayerSource::Project { .. }
             )
         };
         Ok(current.requirements() == session.requirements()
@@ -487,7 +487,7 @@ impl ConfigManager {
             return self.load_non_project_config().await;
         };
         let mut manager = self.clone();
-        manager.thread_config_loader = Arc::new(codex_config::NoopThreadConfigLoader);
+        manager.thread_config_loader = Arc::new(omc_config::NoopThreadConfigLoader);
         if project_layers == ProjectLayers::FromSession {
             manager.loader_overrides.ignore_project_config = true;
         }
@@ -503,7 +503,7 @@ impl ConfigManager {
         let requirements = load_managed_requirements_state(
             LOCAL_FS.as_ref(),
             &self.codex_home,
-            codex_config::ConfigLoadOptions {
+            omc_config::ConfigLoadOptions {
                 loader_overrides: self.loader_overrides.clone(),
                 strict_config: self.strict_config,
                 cloud_config_bundle: policy_load.cloud_config.clone(),
@@ -580,7 +580,7 @@ impl ConfigManager {
                 != requirements
                     .chatgpt_base_url
                     .as_deref()
-                    .unwrap_or(codex_model_provider::DEFAULT_CHATGPT_BASE_URL);
+                    .unwrap_or(omc_model_provider::DEFAULT_CHATGPT_BASE_URL);
         if selection_changed || definition_changed || routing_changed {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::PermissionDenied,
@@ -830,8 +830,8 @@ impl ConfigManager {
     ) -> std::io::Result<Config> {
         let mut session_flags = TomlValue::Table(Default::default());
         for layer in thread_config.config_layer_stack.layers_low_to_high() {
-            if matches!(layer.name, codex_config::ConfigLayerSource::SessionFlags) {
-                codex_config::merge_toml_values(&mut session_flags, &layer.config);
+            if matches!(layer.name, omc_config::ConfigLayerSource::SessionFlags) {
+                omc_config::merge_toml_values(&mut session_flags, &layer.config);
             }
         }
         let overrides = session_flags
@@ -888,7 +888,7 @@ impl ConfigManager {
         mut typesafe_overrides: ConfigOverrides,
         fallback_cwd: Option<PathBuf>,
         validate: impl FnOnce(
-            &codex_config::config_toml::ConfigToml,
+            &omc_config::config_toml::ConfigToml,
             &ConfigOverrides,
             &ConfigLayerStack,
         ) -> std::io::Result<()>,
@@ -914,7 +914,7 @@ impl ConfigManager {
                     .map(|(key, value)| (key, json_to_toml(value))),
             )
             .collect::<Vec<_>>();
-        let result = codex_core::config::ConfigBuilder::default()
+        let result = omc_core::config::ConfigBuilder::default()
             .codex_home(self.codex_home.clone())
             .cli_overrides(merged_cli_overrides)
             .loader_overrides(self.loader_overrides.clone())
@@ -965,7 +965,7 @@ impl ConfigManager {
             &self.codex_home,
             cwd,
             &self.current_cli_overrides(),
-            codex_config::ConfigLoadOptions {
+            omc_config::ConfigLoadOptions {
                 loader_overrides,
                 strict_config: self.strict_config,
                 cloud_config_bundle: policy_load.cloud_config.clone(),
@@ -992,7 +992,7 @@ impl ConfigManager {
     fn apply_network_policy(&self, config: &mut Config) {
         config.application_network_policy = self.network_policy.policy();
         config.application_auth_route_config = Some(
-            codex_login::AuthRouteConfig::from_http_client_factory(
+            omc_login::AuthRouteConfig::from_http_client_factory(
                 config
                     .http_client_factory()
                     .with_network_policy(self.network_policy.policy()),
@@ -1026,7 +1026,7 @@ impl ConfigManager {
             /*strict_config*/ false,
             cloud_config_bundle,
             Arg0DispatchPaths::default(),
-            Arc::new(codex_config::NoopThreadConfigLoader),
+            Arc::new(omc_config::NoopThreadConfigLoader),
         )
     }
 
@@ -1067,10 +1067,10 @@ impl GuardianPolicyLoader for ConfigManager {
     fn load_guardian_policy_snapshot(
         &self,
         revision: u64,
-    ) -> BoxFuture<'_, std::io::Result<codex_config::GuardianPolicySnapshot>> {
+    ) -> BoxFuture<'_, std::io::Result<omc_config::GuardianPolicySnapshot>> {
         Box::pin(async move {
             let policy_load = self.refresh_application_network_policy().await?;
-            let snapshot = codex_config::loader::load_guardian_policy_snapshot(
+            let snapshot = omc_config::loader::load_guardian_policy_snapshot(
                 LOCAL_FS.as_ref(),
                 &self.codex_home,
                 &self.loader_overrides,

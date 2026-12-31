@@ -5,9 +5,9 @@ use super::JSONRPCErrorError;
 use super::ThreadRequestProcessor;
 use super::invalid_request;
 use super::paginated_history_list_error;
-use codex_app_server_protocol::ThreadRealtimeListParams;
-use codex_protocol::ThreadId;
-use codex_thread_store::ListRealtimeParams;
+use omc_app_server_protocol::ThreadRealtimeListParams;
+use omc_protocol::ThreadId;
+use omc_thread_store::ListRealtimeParams;
 
 impl ThreadRequestProcessor {
     pub(crate) async fn thread_realtime_list(

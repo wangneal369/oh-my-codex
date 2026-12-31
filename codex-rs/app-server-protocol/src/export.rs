@@ -23,7 +23,7 @@ use crate::protocol::common::EXPERIMENTAL_SERVER_METHODS;
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::anyhow;
-use codex_history::RolloutLine;
+use omc_history::RolloutLine;
 use schemars::schema_for;
 use serde_json::Map;
 use serde_json::Value;
@@ -2528,7 +2528,7 @@ mod tests {
     }
 
     fn schema_root() -> Result<PathBuf> {
-        let typescript_index = codex_utils_cargo_bin::find_resource!("schema/typescript/index.ts")
+        let typescript_index = omc_utils_cargo_bin::find_resource!("schema/typescript/index.ts")
             .context("resolve TypeScript schema index.ts")?;
         let schema_root = typescript_index
             .parent()

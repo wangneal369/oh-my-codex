@@ -1,11 +1,11 @@
 [package]
-name = "codex-ollama"
+name = "omc-ollama"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [lib]
-name = "codex_ollama"
+name = "omc_ollama"
 path = "src/lib.rs"
 doctest = false
 
@@ -19,7 +19,7 @@ ignored = ["rustls"]
 [dependencies]
 async-stream = { workspace = true }
 bytes = { workspace = true }
-codex-http-client = { workspace = true }
+omc-http-client = { workspace = true }
 futures = { workspace = true }
 memchr = { workspace = true }
 rustls = { workspace = true, features = ["prefer-post-quantum"] }
@@ -42,7 +42,7 @@ openssl-sys = { workspace = true, features = ["vendored"] }
 openssl-sys = { workspace = true, features = ["vendored"] }
 
 [dev-dependencies]
-codex-core = { workspace = true }
+omc-core = { workspace = true }
 assert_matches = { workspace = true }
 pretty_assertions = { workspace = true }
 wiremock = { workspace = true }

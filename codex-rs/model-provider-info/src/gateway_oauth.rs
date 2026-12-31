@@ -1,12 +1,12 @@
 //! Gateway credentials and their delivery alongside the provider's primary authentication.
 
-use codex_client::CHATGPT_ACCOUNT_ID_HEADER;
+use omc_client::CHATGPT_ACCOUNT_ID_HEADER;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::fmt;
 
-use codex_http_client::validate_endpoint_url;
+use omc_http_client::validate_endpoint_url;
 use http::header::HeaderName;
 use http::header::HeaderValue;
 use schemars::JsonSchema;

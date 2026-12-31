@@ -2,7 +2,7 @@ use super::parse_dynamic_tool;
 use crate::JsonSchema;
 use crate::ToolDefinition;
 use crate::json_schema::CodeModeSchemaHint;
-use codex_protocol::dynamic_tools::DynamicToolFunctionSpec;
+use omc_protocol::dynamic_tools::DynamicToolFunctionSpec;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeMap;
 

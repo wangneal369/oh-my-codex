@@ -4,12 +4,12 @@ use super::*;
 use crate::app::backend_sessions::BackendSessions;
 use crate::app::session_lifecycle::FreshSessionStart;
 use crate::app_server_session::AppServerSessionEvent;
-use codex_app_server_protocol::SkillMetadata;
-use codex_app_server_protocol::SkillScope;
-use codex_app_server_protocol::SkillsListEntry;
-use codex_app_server_protocol::ThreadStatus;
-use codex_config::types::HistoryPersistence;
-use codex_utils_path_uri::PathUri;
+use omc_app_server_protocol::SkillMetadata;
+use omc_app_server_protocol::SkillScope;
+use omc_app_server_protocol::SkillsListEntry;
+use omc_app_server_protocol::ThreadStatus;
+use omc_config::types::HistoryPersistence;
+use omc_utils_path_uri::PathUri;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
 use core_test_support::responses;
@@ -79,7 +79,7 @@ async fn interactive_named_resume_waits_for_the_source_turn_and_keeps_approvals_
         crate::legacy_core::config::set_project_trust_level(
             app.config.codex_home.as_path(),
             destination.path(),
-            codex_protocol::config_types::TrustLevel::Untrusted,
+            omc_protocol::config_types::TrustLevel::Untrusted,
         )
         .map_err(std::io::Error::other)?;
         let id = crate::tests::write_session_rollout(
@@ -918,7 +918,7 @@ async fn replacement_failure_keeps_current_task_and_restores_input() -> Result<(
             crate::legacy_core::config::set_project_trust_level(
                 home.path(),
                 destination_cwd.path(),
-                codex_protocol::config_types::TrustLevel::Trusted,
+                omc_protocol::config_types::TrustLevel::Trusted,
             )
             .map_err(std::io::Error::other)?;
             let mut settings = app.backend_settings();
@@ -1189,7 +1189,7 @@ async fn check_resumed_backend_handoff(running: bool) -> Result<()> {
     let destination_id = destination.backend_id();
     let resumed = destination.start_thread(&app.config).await?;
     let resumed_id = resumed.session.thread_id;
-    let saved_item = serde_json::from_str::<codex_protocol::models::ResponseItem>(
+    let saved_item = serde_json::from_str::<omc_protocol::models::ResponseItem>(
         r#"{"type":"message","role":"assistant","content":[{"type":"output_text","text":"saved history"}]}"#,
     )?;
     destination
@@ -1262,7 +1262,7 @@ async fn check_resumed_backend_handoff(running: bool) -> Result<()> {
         for request in [&source_approval, &resolved_approval] {
             app.handle_app_server_event(
                 &source,
-                codex_app_server_client::AppServerEvent::ServerRequest(Box::new(request.clone())),
+                omc_app_server_client::AppServerEvent::ServerRequest(Box::new(request.clone())),
             )
             .await;
         }
@@ -1284,7 +1284,7 @@ async fn check_resumed_backend_handoff(running: bool) -> Result<()> {
         .insert(destination_id, app.backend_settings());
     let mut stale_input = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state().unwrap();
     stale_input.provider_error = Some(
-        codex_app_server_protocol::ModelProviderError::ModelProviderNotConfigured {
+        omc_app_server_protocol::ModelProviderError::ModelProviderNotConfigured {
             model_provider: "repaired-provider".into(),
         },
     );
@@ -1379,9 +1379,9 @@ async fn check_resumed_backend_handoff(running: bool) -> Result<()> {
             session,
             AppServerSessionEvent {
                 backend_id: source_id,
-                event: codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+                event: omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
                     ServerNotification::ServerRequestResolved(
-                        codex_app_server_protocol::ServerRequestResolvedNotification {
+                        omc_app_server_protocol::ServerRequestResolvedNotification {
                             thread_id: current.to_string(),
                             request_id: AppServerRequestId::Integer(2),
                         },
@@ -1436,7 +1436,7 @@ async fn check_resumed_backend_handoff(running: bool) -> Result<()> {
         let op = AppCommand::ExecApproval {
             id: "command".into(),
             turn_id: None,
-            decision: codex_app_server_protocol::CommandExecutionApprovalDecision::Decline,
+            decision: omc_app_server_protocol::CommandExecutionApprovalDecision::Decline,
         };
         assert!(app.try_resolve_app_server_request(current, &op).await?);
         assert!(!app.try_resolve_app_server_request(current, &op).await?);
@@ -1519,7 +1519,7 @@ async fn same_backend_reopen_recovers_history_for_a_stale_blank() -> Result<()> 
     crate::legacy_core::config::set_project_trust_level(
         &app.config.codex_home,
         app.config.cwd.as_path(),
-        codex_protocol::config_types::TrustLevel::Trusted,
+        omc_protocol::config_types::TrustLevel::Trusted,
     )
     .map_err(std::io::Error::other)?;
     app.config = app
@@ -1739,7 +1739,7 @@ async fn check_retained_draft_handoff(
                 .into()
             }),
             approvals_reviewer: check_permissions
-                .then_some(codex_app_server_protocol::ApprovalsReviewer::User),
+                .then_some(omc_app_server_protocol::ApprovalsReviewer::User),
             ..Default::default()
         };
         assert!(destination.thread_settings_update(settings).await?);
@@ -2084,7 +2084,7 @@ async fn create_statusline_keeps_the_draft_editable() -> Result<()> {
     assert!(draft.text.contains("$create-statusline"));
     let home = app.config.codex_home.canonicalize()?.abs();
     let bundled_skill =
-        codex_skills::system_cache_root_dir(&home).join("create-statusline/SKILL.md");
+        omc_skills::system_cache_root_dir(&home).join("create-statusline/SKILL.md");
     let [binding] = draft.mention_bindings.as_slice() else {
         panic!("expected one skill binding");
     };
@@ -2152,7 +2152,7 @@ async fn provider_continuation_starts_current_provider_and_drafts_saved_referenc
         crate::legacy_core::config::set_project_trust_level(
             home.path(),
             app.config.cwd.as_path(),
-            codex_protocol::config_types::TrustLevel::Trusted,
+            omc_protocol::config_types::TrustLevel::Trusted,
         )
         .map_err(std::io::Error::other)?;
         let source_id = ThreadId::from_string(
@@ -2276,7 +2276,7 @@ async fn provider_continuation_starts_current_provider_and_drafts_saved_referenc
             }
             assert_eq!(
                 submissions,
-                vec![vec![codex_app_server_protocol::UserInput::Text {
+                vec![vec![omc_app_server_protocol::UserInput::Text {
                     text: edited_draft,
                     text_elements: Vec::new(),
                 }]]
@@ -2373,7 +2373,7 @@ async fn cloud_switch_wait_keeps_draft_editable_without_submitting_to_local() ->
         .composer
         .queue
         .push(crate::key_hint::plain(KeyCode::Char('q')));
-    app.update_chat_keymap(codex_config::types::TuiKeymap::default());
+    app.update_chat_keymap(omc_config::types::TuiKeymap::default());
     while operations.try_recv().is_ok() {}
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let (finish_tx, finish_rx) = tokio::sync::oneshot::channel();

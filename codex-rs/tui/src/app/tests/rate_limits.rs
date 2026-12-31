@@ -1,16 +1,16 @@
 use super::*;
 use crate::app_event::RateLimitReadError;
-use codex_app_server_protocol::AccountRateLimitsUpdatedNotification;
-use codex_app_server_protocol::CodexErrorInfo;
-use codex_app_server_protocol::CreditsSnapshot;
-use codex_app_server_protocol::ErrorNotification;
-use codex_app_server_protocol::GetAccountRateLimitsResponse;
-use codex_app_server_protocol::RateLimitReachedType;
-use codex_app_server_protocol::RateLimitResetCreditsSummary;
-use codex_app_server_protocol::RateLimitSnapshot;
-use codex_app_server_protocol::RateLimitWindow;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::AccountRateLimitsUpdatedNotification;
+use omc_app_server_protocol::CodexErrorInfo;
+use omc_app_server_protocol::CreditsSnapshot;
+use omc_app_server_protocol::ErrorNotification;
+use omc_app_server_protocol::GetAccountRateLimitsResponse;
+use omc_app_server_protocol::RateLimitReachedType;
+use omc_app_server_protocol::RateLimitResetCreditsSummary;
+use omc_app_server_protocol::RateLimitSnapshot;
+use omc_app_server_protocol::RateLimitWindow;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
 use pretty_assertions::assert_eq;
@@ -65,7 +65,7 @@ async fn deliver_rolling_rate_limit_snapshot(
 ) {
     app.handle_app_server_event(
         app_server,
-        codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+        omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
             ServerNotification::AccountRateLimitsUpdated(AccountRateLimitsUpdatedNotification {
                 rate_limits: snapshot,
             }),
@@ -160,15 +160,15 @@ async fn remote_account_retries_without_params_on_legacy_server() -> Result<()> 
 
 #[tokio::test]
 async fn monthly_provider_notice_waits_for_fresh_spend_after_a_thread_switch() -> Result<()> {
-    use codex_app_server_protocol::SpendControlLimitSnapshot;
-    use codex_app_server_protocol::SpendControlUnit;
+    use omc_app_server_protocol::SpendControlLimitSnapshot;
+    use omc_app_server_protocol::SpendControlUnit;
 
     let (mut app, mut events, _) = make_test_app_with_channels().await;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     app.config.model_provider_id = "gateway".into();
     app.config.model_providers.insert(
         "gateway".into(),
-        codex_model_provider_info::ModelProviderInfo {
+        omc_model_provider_info::ModelProviderInfo {
             name: "Gateway".into(),
             usage_url: Some("https://gateway.example.com/v1/usage/me".into()),
             ..Default::default()
@@ -597,7 +597,7 @@ async fn backend_banner_state_survives_widget_replacement() -> Result<()> {
 
 #[tokio::test]
 async fn accepted_rate_limit_read_updates_billing_after_its_status_card_is_gone() -> Result<()> {
-    use codex_protocol::account::PlanType;
+    use omc_protocol::account::PlanType;
 
     let (mut app, mut events, _) = make_test_app_with_channels().await;
     let mut tui = crate::tui::test_support::make_test_tui()?;

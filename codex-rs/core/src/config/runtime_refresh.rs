@@ -7,13 +7,13 @@ use crate::config::ManagedFeatures;
 use crate::config::ProjectLayers;
 use crate::config::constrain_mcp_servers;
 use crate::config::resolve_tool_suggest_config_from_layer_stack;
-use codex_config::McpServerAuth;
-use codex_config::McpServerConfig;
-use codex_features::Feature;
-use codex_features::FeatureConfigSource;
-use codex_features::FeatureOverrides;
-use codex_features::Features;
-use codex_features::FeaturesToml;
+use omc_config::McpServerAuth;
+use omc_config::McpServerConfig;
+use omc_features::Feature;
+use omc_features::FeatureConfigSource;
+use omc_features::FeatureOverrides;
+use omc_features::Features;
+use omc_features::FeaturesToml;
 use serde::Deserialize;
 use std::collections::HashMap;
 
@@ -32,9 +32,9 @@ pub(crate) enum RuntimeConfigRefresh {
 #[serde(default)]
 struct McpRefreshToml {
     features: Option<FeaturesToml>,
-    plugins: codex_config::types::PluginsConfigToml,
+    plugins: omc_config::types::PluginsConfigToml,
     #[serde(rename = "apps")]
-    _apps: Option<codex_config::types::AppsConfigToml>,
+    _apps: Option<omc_config::types::AppsConfigToml>,
 }
 
 impl Config {
@@ -58,10 +58,10 @@ impl Config {
                 incoming
                     .config_layer_stack
                     .layers_low_to_high()
-                    .filter(|layer| layer.name == codex_config::ConfigLayerSource::SessionFlags)
+                    .filter(|layer| layer.name == omc_config::ConfigLayerSource::SessionFlags)
                     .filter_map(|layer| layer.config.get(key).cloned())
                     .reduce(|mut value, overlay| {
-                        codex_config::merge_toml_values(&mut value, &overlay);
+                        omc_config::merge_toml_values(&mut value, &overlay);
                         value
                     })
             };
@@ -101,7 +101,7 @@ impl Config {
                     features
                         .entries()
                         .keys()
-                        .any(|key| codex_features::feature_for_key(key) == Some(feature))
+                        .any(|key| omc_features::feature_for_key(key) == Some(feature))
                 });
                 if !explicitly_configured
                     && let Some(enabled) = self.runtime_feature_defaults.get(&feature)

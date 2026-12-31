@@ -20,17 +20,17 @@ use crate::endpoint::realtime_websocket::protocol::RealtimeTranscriptEntry;
 use crate::endpoint::realtime_websocket::protocol::parse_realtime_event;
 use crate::error::ApiError;
 use crate::provider::Provider;
-use codex_client::backoff;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::NetworkPolicyDenied;
-use codex_http_client::maybe_build_rustls_client_config_with_custom_ca;
-use codex_protocol::protocol::ConversationTextParams;
-use codex_protocol::protocol::ConversationTextRole;
-use codex_protocol::protocol::RealtimeTranscriptDelta;
-use codex_utils_rustls_provider::ensure_rustls_crypto_provider;
-use codex_websocket_client::WebSocketConnection;
-use codex_websocket_client::WebSocketConnector;
-use codex_websocket_client::WebSocketTlsMode;
+use omc_client::backoff;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::NetworkPolicyDenied;
+use omc_http_client::maybe_build_rustls_client_config_with_custom_ca;
+use omc_protocol::protocol::ConversationTextParams;
+use omc_protocol::protocol::ConversationTextRole;
+use omc_protocol::protocol::RealtimeTranscriptDelta;
+use omc_utils_rustls_provider::ensure_rustls_crypto_provider;
+use omc_websocket_client::WebSocketConnection;
+use omc_websocket_client::WebSocketConnector;
+use omc_websocket_client::WebSocketTlsMode;
 use futures::SinkExt;
 use futures::StreamExt;
 use http::HeaderMap;
@@ -96,7 +96,7 @@ impl WsStream {
             // Suppress raw frame traces only while polling realtime socket I/O.
             let quiet = tracing::Dispatch::none();
             let report_write_policy_error = |error: &WsError| {
-                if let Some(denied) = codex_websocket_client::network_policy_denial(error) {
+                if let Some(denied) = omc_websocket_client::network_policy_denial(error) {
                     terminal_policy_tx.send_replace(Some(denied));
                     let _ = tx_message.try_send(Err(Self::policy_error(denied)));
                 }
@@ -142,7 +142,7 @@ impl WsStream {
                                 trace!(payload_len = payload.len(), "realtime websocket received ping");
                                 if let Err(err) = inner.send(Message::Pong(payload)).with_subscriber(quiet.clone()).await {
                                     error!("realtime websocket failed to send pong: {err}");
-                                    terminal_policy_tx.send_replace(codex_websocket_client::network_policy_denial(&err));
+                                    terminal_policy_tx.send_replace(omc_websocket_client::network_policy_denial(&err));
                                     let _ = tx_message.send(Err(err)).await;
                                     break;
                                 }
@@ -179,7 +179,7 @@ impl WsStream {
                             }
                             Err(err) => {
                                 error!("realtime websocket receive failed: {err}");
-                                    terminal_policy_tx.send_replace(codex_websocket_client::network_policy_denial(&err));
+                                    terminal_policy_tx.send_replace(omc_websocket_client::network_policy_denial(&err));
                                 let _ = tx_message.send(Err(err)).await;
                                 break;
                             }
@@ -1030,7 +1030,7 @@ impl RealtimeWebsocketClient {
                 .await;
             match result {
                 Ok(connection) => return Ok(connection),
-                Err(err @ ApiError::Transport(codex_http_client::TransportError::Policy(_))) => {
+                Err(err @ ApiError::Transport(omc_http_client::TransportError::Policy(_))) => {
                     return Err(err);
                 }
                 Err(err) if webrtc_sideband_session_ended(&err) => return Err(err),
@@ -1127,7 +1127,7 @@ impl RealtimeWebsocketClient {
         let tls_config = match tls_config {
             Some(tls_config) => Some(tls_config),
             None => Some(
-                codex_http_client::build_windows_platform_tls_config().map_err(|err| {
+                omc_http_client::build_windows_platform_tls_config().map_err(|err| {
                     ApiError::Stream(format!("failed to configure websocket TLS: {err}"))
                 })?,
             ),
@@ -1194,8 +1194,8 @@ fn webrtc_sideband_session_ended(err: &ApiError) -> bool {
 }
 
 fn map_realtime_websocket_connect_error(err: WsError) -> ApiError {
-    if let Some(denied) = codex_websocket_client::network_policy_denial(&err) {
-        return ApiError::Transport(codex_http_client::TransportError::Policy(denied));
+    if let Some(denied) = omc_websocket_client::network_policy_denial(&err) {
+        return ApiError::Transport(omc_http_client::TransportError::Policy(denied));
     }
     match err {
         WsError::Http(response) => ApiError::Api {
@@ -1377,15 +1377,15 @@ mod tests {
     use super::*;
     use crate::endpoint::realtime_websocket::protocol::RealtimeTranscriptEntry;
     use crate::provider::RetryConfig;
-    use codex_http_client::OutboundProxyPolicy::ReqwestDefault;
-    use codex_protocol::protocol::RealtimeHandoffRequested;
-    use codex_protocol::protocol::RealtimeInputAudioSpeechStarted;
-    use codex_protocol::protocol::RealtimeNoopRequested;
-    use codex_protocol::protocol::RealtimeResponseCancelled;
-    use codex_protocol::protocol::RealtimeResponseCreated;
-    use codex_protocol::protocol::RealtimeResponseDone;
-    use codex_protocol::protocol::RealtimeTranscriptDelta;
-    use codex_protocol::protocol::RealtimeTranscriptDone;
+    use omc_http_client::OutboundProxyPolicy::ReqwestDefault;
+    use omc_protocol::protocol::RealtimeHandoffRequested;
+    use omc_protocol::protocol::RealtimeInputAudioSpeechStarted;
+    use omc_protocol::protocol::RealtimeNoopRequested;
+    use omc_protocol::protocol::RealtimeResponseCancelled;
+    use omc_protocol::protocol::RealtimeResponseCreated;
+    use omc_protocol::protocol::RealtimeResponseDone;
+    use omc_protocol::protocol::RealtimeTranscriptDelta;
+    use omc_protocol::protocol::RealtimeTranscriptDone;
     use http::HeaderValue;
     use http::StatusCode;
     use pretty_assertions::assert_eq;
@@ -1631,11 +1631,11 @@ mod tests {
 
     #[tokio::test]
     async fn writer_policy_failure_reaches_realtime_events() {
-        use codex_http_client::DestinationPolicy::Unrestricted;
-        use codex_http_client::NetworkPolicyController;
-        use codex_http_client::NetworkPolicyDenied::Revoked;
-        use codex_http_client::TransportError::Policy;
-        use codex_websocket_client::network_policy_denial;
+        use omc_http_client::DestinationPolicy::Unrestricted;
+        use omc_http_client::NetworkPolicyController;
+        use omc_http_client::NetworkPolicyDenied::Revoked;
+        use omc_http_client::TransportError::Policy;
+        use omc_websocket_client::network_policy_denial;
         use tokio::time::timeout;
 
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

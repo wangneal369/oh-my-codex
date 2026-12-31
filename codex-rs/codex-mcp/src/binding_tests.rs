@@ -5,17 +5,17 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 
-use codex_config::AppToolApproval;
-use codex_config::Constrained;
-use codex_config::types::ApprovalsReviewer;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_protocol::mcp::McpServerInfo;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_rmcp_client::InProcessTransportFactory;
-use codex_rmcp_client::RmcpClient;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_config::AppToolApproval;
+use omc_config::Constrained;
+use omc_config::types::ApprovalsReviewer;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_protocol::mcp::McpServerInfo;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_rmcp_client::InProcessTransportFactory;
+use omc_rmcp_client::RmcpClient;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use futures::FutureExt;
 use pretty_assertions::assert_eq;
 use rmcp::model::JsonObject;
@@ -129,8 +129,8 @@ async fn test_step(
     config.mcp_server_catalog = catalog.build();
     config.host_cwd = config.host_cwd.join(label);
     config.environment_cwds.insert(
-        codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
-        codex_utils_path_uri::PathUri::from_abs_path(&config.host_cwd.join("executor")),
+        omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+        omc_utils_path_uri::PathUri::from_abs_path(&config.host_cwd.join("executor")),
     );
     let server_permissions = if label == "old" {
         config.approval_policy = Constrained::allow_any(AskForApproval::Never);
@@ -505,7 +505,7 @@ async fn sandbox_executable_requires_local_stdio_and_a_full_cli() -> anyhow::Res
         .expect("prepared call");
     // Use a probe-capable CLI so remote/HTTP exclusions cannot pass merely
     // because the supplied executable lacks the sandbox capability.
-    let executable = codex_utils_cargo_bin::cargo_bin("omc")?;
+    let executable = omc_utils_cargo_bin::cargo_bin("omc")?;
     for (server, runtime_environment, path, expected) in [
         (
             serde_json::json!({"command": "mcp"}),
@@ -569,7 +569,7 @@ async fn sandbox_executable_requires_local_stdio_and_a_full_cli() -> anyhow::Res
         let state = crate::SandboxState {
             permission_profile: PermissionProfile::default(),
             codex_linux_sandbox_exe: None,
-            sandbox_cwd: codex_utils_path_uri::PathUri::from_host_native_path(
+            sandbox_cwd: omc_utils_path_uri::PathUri::from_host_native_path(
                 std::env::current_dir()?,
             )?,
             use_legacy_landlock: false,

@@ -183,7 +183,7 @@ async fn incomplete_sample_keeps_reports_pending_for_the_next_prompt() -> anyhow
     use crate::agent_communication::AgentCommunicationKind;
     use crate::agent_communication::MessageDelivery;
     use crate::agent_communication::SamplingPredecessor;
-    use codex_config::config_toml::ResponseProcessMode;
+    use omc_config::config_toml::ResponseProcessMode;
 
     core_test_support::skip_if_no_network!(Ok(()));
     const FIRST: &str = "resp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";

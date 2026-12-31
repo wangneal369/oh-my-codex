@@ -24,7 +24,7 @@ use crate::session_start::SessionStartOutcome;
 use crate::session_start::cancel_session_start;
 use crate::session_start::complete_session_start;
 use crate::unarchive_prompt::run_unarchive_prompt;
-use codex_protocol::config_types::SandboxMode;
+use omc_protocol::config_types::SandboxMode;
 use color_eyre::eyre::ContextCompat;
 
 fn spawn_startup_thread_start(
@@ -109,7 +109,7 @@ pub(super) fn statusline_enabled(
         Some(value) => value.as_bool() == Some(true),
         // A remote server or an older daemon can omit the key even when the
         // user explicitly passed --disable for this invocation.
-        None => codex_config::build_cli_overrides_layer(cli_kv_overrides)
+        None => omc_config::build_cli_overrides_layer(cli_kv_overrides)
             .get("features")
             .and_then(|features| features.get(feature.key()))
             .and_then(TomlValue::as_bool)
@@ -777,7 +777,7 @@ impl App {
                     .config
                     .model_provider
                     .clone()
-                    .unwrap_or_else(|| codex_model_provider_info::OPENAI_PROVIDER_ID.to_owned())
+                    .unwrap_or_else(|| omc_model_provider_info::OPENAI_PROVIDER_ID.to_owned())
             })
         });
         let launch_provider = launch_provider.unwrap_or_else(|| config.model_provider_id.clone());
@@ -810,7 +810,7 @@ impl App {
                 config.clone(),
                 crate::worktree_startup::WorktreeSourceConfig {
                     cli_overrides: cli_kv_overrides.clone(),
-                    options: codex_config::ConfigLoadOptions {
+                    options: omc_config::ConfigLoadOptions {
                         loader_overrides: loader_overrides.clone(),
                         cloud_config_bundle: cloud_config_bundle.clone(),
                         ..Default::default()
@@ -846,7 +846,7 @@ impl App {
             /*account_id*/ None,
             bootstrap.account_email.clone(),
             auth_mode,
-            codex_login::default_client::originator().value,
+            omc_login::default_client::originator().value,
             log_user_prompt,
             user_agent(),
             serde_json::from_value(serde_json::json!("cli"))
@@ -1021,7 +1021,7 @@ impl App {
                     let parent = startup_try!(result);
                     let saved = parent.cwd.as_path();
                     let confirmed = matches!(parent.environments.as_deref(), Some([env])
-                        if env.environment_id == codex_exec_server::LOCAL_ENVIRONMENT_ID
+                        if env.environment_id == omc_exec_server::LOCAL_ENVIRONMENT_ID
                             && (!additions.iter().any(|dir| dir == saved)
                                 || startup_config_cwd(initial_config, &app_server, &app_server_target, Some(saved)) == saved)
                             && additions.iter().all(|dir| env.runtime_workspace_roots.iter()
@@ -2256,19 +2256,19 @@ See the Codex keymap documentation for supported actions and examples."
                                 backends.defer_side_startup(event);
                             }
                             Some(event) if owner != displayed_owner || !app.reconnect.offline => {
-                                if matches!(&event.event, codex_app_server_client::AppServerEvent::Disconnected { .. }) {
+                                if matches!(&event.event, omc_app_server_client::AppServerEvent::Disconnected { .. }) {
                                     app.backend_disconnected(&mut backends, owner);
                                 }
                                 if let Some(slot) = backends.slot(owner) {
                                     match event {
-                                        crate::app_server_session::AppServerSessionEvent { event: codex_app_server_client::AppServerEvent::ServerRequest(request), .. }
+                                        crate::app_server_session::AppServerSessionEvent { event: omc_app_server_client::AppServerEvent::ServerRequest(request), .. }
                                             if owner != displayed_owner => {
                                             let session = backends.session_at(slot);
                                             let request = super::app_server_requests::BufferedServerRequest::new(*request, &session.request_handle());
                                             if let Some(settings) = backends.settings.get(&owner) {
                                                 app.handle_server_request_event(session, request, Some(&settings.config)).await;
                                             } else {
-                                                let _ = request.reply.reject(codex_app_server_protocol::JSONRPCErrorError {
+                                                let _ = request.reply.reject(omc_app_server_protocol::JSONRPCErrorError {
                                                     code: -32000, message: "Source backend configuration unavailable".into(), data: None,
                                                 }).await;
                                             }

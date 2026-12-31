@@ -6,15 +6,15 @@ use super::super::code_mode::custom_tool_output_last_non_empty_text;
 use super::super::reasoning_effort_override::effort_update;
 use super::super::step_settings::apply_turn_settings;
 use super::*;
-use codex_core::AgentConcurrencyLimit;
-use codex_core::AgentExecutionGuard;
-use codex_core::AgentRuntimeOwnership;
-use codex_core::AgentTurnAdmission;
-use codex_core::AgentTurnAdmissionRequest;
-use codex_core::ThreadSettingsPersistence;
-use codex_protocol::approvals::ElicitationAction;
-use codex_protocol::approvals::ElicitationRequest;
-use codex_protocol::approvals::ElicitationRequestEvent;
+use omc_core::AgentConcurrencyLimit;
+use omc_core::AgentExecutionGuard;
+use omc_core::AgentRuntimeOwnership;
+use omc_core::AgentTurnAdmission;
+use omc_core::AgentTurnAdmissionRequest;
+use omc_core::ThreadSettingsPersistence;
+use omc_protocol::approvals::ElicitationAction;
+use omc_protocol::approvals::ElicitationRequest;
+use omc_protocol::approvals::ElicitationRequestEvent;
 use core_test_support::responses::sse_completed;
 use core_test_support::wait_for_successful_turn;
 use pretty_assertions::assert_eq;
@@ -179,7 +179,7 @@ text({reasoning_effort, max_concurrent_subagents});"#),
     // Both records feed resume metadata. The last turn ran at high, but its
     // checkpoint must restore medium when the chat is loaded again.
     test.codex.flush_rollout().await?;
-    let (items, _, _) = codex_rollout::RolloutRecorder::load_rollout_items(
+    let (items, _, _) = omc_rollout::RolloutRecorder::load_rollout_items(
         &test.codex.rollout_path().expect("rollout path"),
     )
     .await?;
@@ -294,12 +294,12 @@ impl ThreadSettingsPersistence for ThreadDefaults {
         &self,
         effort: Option<ReasoningEffort>,
         limit: Option<NonZeroUsize>,
-    ) -> futures::future::BoxFuture<'_, codex_protocol::error::Result<()>> {
+    ) -> futures::future::BoxFuture<'_, omc_protocol::error::Result<()>> {
         Box::pin(async move {
             let mut writes = self.writes.lock().unwrap();
             writes.push((effort, limit));
             if self.fail_first && writes.len() == 1 {
-                return Err(codex_protocol::error::CodexErr::InvalidRequest(
+                return Err(omc_protocol::error::CodexErr::InvalidRequest(
                     "store unavailable".into(),
                 ));
             }
@@ -425,7 +425,7 @@ impl AgentTurnAdmission for HostCapacity {
     fn admit_turn(
         &self,
         _request: AgentTurnAdmissionRequest,
-    ) -> futures::future::BoxFuture<'_, codex_protocol::error::Result<AgentExecutionGuard>> {
+    ) -> futures::future::BoxFuture<'_, omc_protocol::error::Result<AgentExecutionGuard>> {
         Box::pin(async { Ok(AgentExecutionGuard::new(())) })
     }
 }
@@ -437,12 +437,12 @@ impl AgentConcurrencyLimit for HostCapacity {
 
     fn current(
         &self,
-    ) -> futures::future::BoxFuture<'_, codex_protocol::error::Result<Option<usize>>> {
+    ) -> futures::future::BoxFuture<'_, omc_protocol::error::Result<Option<usize>>> {
         Box::pin(async {
             self.limit
                 .lock()
                 .unwrap()
-                .map_err(|message| codex_protocol::error::CodexErr::InvalidRequest(message.into()))
+                .map_err(|message| omc_protocol::error::CodexErr::InvalidRequest(message.into()))
         })
     }
 
@@ -454,7 +454,7 @@ impl AgentConcurrencyLimit for HostCapacity {
         &self,
         expected: usize,
         requested: NonZeroUsize,
-    ) -> futures::future::BoxFuture<'_, codex_protocol::error::Result<()>> {
+    ) -> futures::future::BoxFuture<'_, omc_protocol::error::Result<()>> {
         Box::pin(async move {
             let mut capacity = self.limit.lock().unwrap();
             assert!(
@@ -462,7 +462,7 @@ impl AgentConcurrencyLimit for HostCapacity {
                 "only request an actual increase"
             );
             if capacity.map(|limit| limit.unwrap_or(STARTUP_LIMIT)) != Ok(expected) {
-                return Err(codex_protocol::error::CodexErr::InvalidRequest(
+                return Err(omc_protocol::error::CodexErr::InvalidRequest(
                     "Host limit changed".into(),
                 ));
             }
@@ -474,11 +474,11 @@ impl AgentConcurrencyLimit for HostCapacity {
 
 pub(super) struct HostedLimit(pub(super) usize);
 
-impl codex_extension_api::ThreadLifecycleContributor<Config> for HostedLimit {
+impl omc_extension_api::ThreadLifecycleContributor<Config> for HostedLimit {
     fn on_thread_start<'a>(
         &'a self,
-        input: codex_extension_api::ThreadStartInput<'a, Config>,
-    ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+        input: omc_extension_api::ThreadStartInput<'a, Config>,
+    ) -> omc_extension_api::ExtensionFuture<'a, ()> {
         let host = HostCapacity {
             can_increase: !input.session_source.is_non_root_agent(),
             ..HostCapacity::new(Ok(Some(self.0)))

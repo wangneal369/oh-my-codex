@@ -1,4 +1,4 @@
-use codex_login::AuthOwner;
+use omc_login::AuthOwner;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -42,35 +42,35 @@ use crate::session::SamplingInterrupt;
 use crate::session::session::Session;
 use crate::session::step_context::StepContext;
 use crate::session::turn_context::TurnContext;
-use codex_analytics::CompactionImplementation;
-use codex_analytics::CompactionPhase;
-use codex_analytics::CompactionReason;
-use codex_analytics::CompactionTrigger;
-use codex_async_utils::OrCancelExt;
-use codex_context_fragments::set_annotated_content;
-use codex_context_fragments::to_annotated_content;
-use codex_features::Feature;
-use codex_features::Features;
-use codex_history::CodexHarnessMetadata;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::AgentMessageInputContent;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::FunctionCallOutputContentItem;
+use omc_analytics::CompactionImplementation;
+use omc_analytics::CompactionPhase;
+use omc_analytics::CompactionReason;
+use omc_analytics::CompactionTrigger;
+use omc_async_utils::OrCancelExt;
+use omc_context_fragments::set_annotated_content;
+use omc_context_fragments::to_annotated_content;
+use omc_features::Feature;
+use omc_features::Features;
+use omc_history::CodexHarnessMetadata;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::AgentMessageInputContent;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::FunctionCallOutputContentItem;
 #[cfg(test)]
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::TokenUsage;
-use codex_protocol::protocol::TruncationPolicy;
-use codex_rollout_trace::InferenceTraceContext;
-use codex_utils_output_truncation::approx_token_count;
-use codex_utils_output_truncation::truncate_text;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::TokenUsage;
+use omc_protocol::protocol::TruncationPolicy;
+use omc_rollout_trace::InferenceTraceContext;
+use omc_utils_output_truncation::approx_token_count;
+use omc_utils_output_truncation::truncate_text;
 use futures::StreamExt;
 use tokio_util::sync::CancellationToken;
 
@@ -215,7 +215,7 @@ async fn run_remote_compact_task_inner(
             attempt
                 .track(
                     sess.as_ref(),
-                    codex_analytics::CompactionStatus::Interrupted,
+                    omc_analytics::CompactionStatus::Interrupted,
                     Some(&error),
                     analytics_details,
                 )
@@ -698,7 +698,7 @@ fn is_retained_for_remote_compaction_v2(
         // Guardian's copy is transcript evidence. Retain it whole within both
         // the per-message cap and the shared window budget.
         let quoted_reply = quote_guardian_replies
-            && codex_guardian_context::is_encrypted_subagent_reply(author, recipient, content);
+            && omc_guardian_context::is_encrypted_subagent_reply(author, recipient, content);
         return (quoted_reply || (!is_descendant_progress && !is_completion))
             && estimate_item_token_count(item) <= MAX_RETAINED_AGENT_MESSAGE_TOKENS;
     }
@@ -983,10 +983,10 @@ mod tests {
     use crate::agent::host::AgentUsageAccounting;
     use crate::agent::host::AgentUsageReport;
     use crate::agent::host::UsageAccountingDecision;
-    use codex_protocol::models::ContentItem;
-    use codex_protocol::models::ContentItemKind;
-    use codex_protocol::models::InternalChatMessageMetadataPassthrough;
-    use codex_protocol::models::MessagePhase;
+    use omc_protocol::models::ContentItem;
+    use omc_protocol::models::ContentItemKind;
+    use omc_protocol::models::InternalChatMessageMetadataPassthrough;
+    use omc_protocol::models::MessagePhase;
     use pretty_assertions::assert_eq;
     use std::sync::Mutex;
     use tokio::sync::mpsc;
@@ -1100,7 +1100,7 @@ mod tests {
     fn active_context_stays_between_repeated_user_ids_and_before_pending_mail() {
         let identified = |role: &str, text: &str, suffix: &str| {
             let mut item = message(role, text, /*phase*/ None);
-            item.set_id(Some(codex_protocol::ResponseItemId::with_suffix(
+            item.set_id(Some(omc_protocol::ResponseItemId::with_suffix(
                 "msg", suffix,
             )));
             item
@@ -1163,8 +1163,8 @@ mod tests {
 
     #[test]
     fn build_v2_compacted_history_filters_to_installed_retention_shape() {
-        let hook = codex_protocol::items::build_hook_prompt_message(&[
-            codex_protocol::items::HookPromptFragment::from_single_hook("hook", "hook-run"),
+        let hook = omc_protocol::items::build_hook_prompt_message(&[
+            omc_protocol::items::HookPromptFragment::from_single_hook("hook", "hook-run"),
         ])
         .expect("hook prompt");
         let input = vec![
@@ -1287,8 +1287,8 @@ mod tests {
 
     #[test]
     fn explicit_pins_survive_an_exhausted_budget_only_in_their_destination() {
-        use codex_protocol::turn_input::InjectedResponseItem;
-        use codex_protocol::turn_input::ItemRetention;
+        use omc_protocol::turn_input::InjectedResponseItem;
+        use omc_protocol::turn_input::ItemRetention;
 
         let pin = |text, retention| {
             ResponseItemEnvelope::from(InjectedResponseItem {
@@ -1489,13 +1489,13 @@ mod tests {
             ),
         };
 
-        let source = codex_history::RetainedSource {
-            id: codex_history::RetainedSourceId {
+        let source = omc_history::RetainedSource {
+            id: omc_history::RetainedSourceId {
                 message_id: "original".to_owned(),
                 turn_id: "parent".to_owned(),
-                role: codex_history::RetainedSourceRole::User,
+                role: omc_history::RetainedSourceRole::User,
             },
-            revision: codex_protocol::ResponseItemId::from_server("revision-1".to_owned()),
+            revision: omc_protocol::ResponseItemId::from_server("revision-1".to_owned()),
             complete: true,
         };
         let mut metadata = CodexHarnessMetadata {
@@ -1638,7 +1638,7 @@ mod tests {
         };
         let terminal = if incomplete {
             Err(CodexErr::new(CodexErrorDetails::ResponseIncomplete(
-                Box::new(codex_protocol::error::ResponseIncompleteError {
+                Box::new(omc_protocol::error::ResponseIncompleteError {
                     partial_output: Vec::new(),
                     reason: "max_output_tokens".into(),
                     response_id: Some("compact".into()),
@@ -1703,7 +1703,7 @@ mod tests {
         };
         let stream = response_stream(vec![SamplingEvent {
             event: Err(CodexErr::new(CodexErrorDetails::ResponseIncomplete(
-                Box::new(codex_protocol::error::ResponseIncompleteError {
+                Box::new(omc_protocol::error::ResponseIncompleteError {
                     partial_output: vec![],
                     reason: "max_output_tokens".to_string(),
                     response_id: Some("resp-background".to_string()),
@@ -1711,8 +1711,8 @@ mod tests {
                 }),
             ))),
             hook_output: crate::client_common::SamplingCharge {
-                hooks: codex_hooks::ModelRequestHookOutcome {
-                    charge: codex_hooks::HookCharge::Units(3.0),
+                hooks: omc_hooks::ModelRequestHookOutcome {
+                    charge: omc_hooks::HookCharge::Units(3.0),
                     invalid_price: Some("negative sibling price".into()),
                 },
                 ..Default::default()
@@ -1806,8 +1806,8 @@ mod tests {
                 engine_timing: None,
             }),
             hook_output: crate::client_common::SamplingCharge {
-                hooks: codex_hooks::ModelRequestHookOutcome {
-                    charge: codex_hooks::HookCharge::Units(42.0),
+                hooks: omc_hooks::ModelRequestHookOutcome {
+                    charge: omc_hooks::HookCharge::Units(42.0),
                     invalid_price: bad_sibling.then(|| "negative sibling price".into()),
                 },
                 ..Default::default()
@@ -1879,7 +1879,7 @@ mod tests {
                     total_tokens: 123_498,
                     codex_rollout_budget_units: None,
                 }),
-                usage_metadata: Some(codex_protocol::ResponseUsageMetadata {
+                usage_metadata: Some(omc_protocol::ResponseUsageMetadata {
                     amount: Some("0.125".to_string()),
                     metadata: Some(serde_json::json!({ "extra": { "label": "example" } })),
                 }),
@@ -1909,7 +1909,7 @@ mod tests {
         assert_eq!(completed.response_id, "resp-compact");
         assert_eq!(
             completed.usage_metadata,
-            Some(codex_protocol::ResponseUsageMetadata {
+            Some(omc_protocol::ResponseUsageMetadata {
                 amount: Some("0.125".to_string()),
                 metadata: Some(serde_json::json!({ "extra": { "label": "example" } })),
             })

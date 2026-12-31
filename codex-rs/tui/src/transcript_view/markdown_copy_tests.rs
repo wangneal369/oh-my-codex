@@ -420,7 +420,7 @@ fn mixed_user_prose_preserves_literal_text_without_code_fences() {
     let start = prompt.find(element).unwrap();
     let cell = crate::history_cell::new_user_prompt(
         prompt.into(),
-        vec![codex_protocol::user_input::TextElement::new(
+        vec![omc_protocol::user_input::TextElement::new(
             (start..start + element.len()).into(),
             Some(element.into()),
         )],

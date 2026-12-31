@@ -418,7 +418,7 @@ async fn restored_dot_reply_shows_draft_thumbnails_above_editable_text() -> colo
         });
     draft
         .text_elements
-        .push(codex_protocol::user_input::TextElement::new(
+        .push(omc_protocol::user_input::TextElement::new(
             (0..10).into(),
             Some("[Image #1]".into()),
         ));

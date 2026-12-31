@@ -6,18 +6,18 @@ use std::collections::HashSet;
 use std::collections::VecDeque;
 use std::ops::Range;
 
-use codex_app_server_protocol::ByteRange;
-use codex_app_server_protocol::TextElement as AppServerTextElement;
-use codex_core_plugins::remote::is_cloud_skill_uri;
-use codex_core_plugins::remote::is_valid_remote_plugin_id;
-use codex_plugin::PluginId;
+use omc_app_server_protocol::ByteRange;
+use omc_app_server_protocol::TextElement as AppServerTextElement;
+use omc_core_plugins::remote::is_cloud_skill_uri;
+use omc_core_plugins::remote::is_valid_remote_plugin_id;
+use omc_plugin::PluginId;
 use pulldown_cmark::Event;
 use pulldown_cmark::LinkType;
 use pulldown_cmark::Parser;
 use pulldown_cmark::Tag;
 
-use codex_utils_plugins::mention_syntax::PLUGIN_TEXT_MENTION_SIGIL;
-use codex_utils_plugins::mention_syntax::TOOL_MENTION_SIGIL;
+use omc_utils_plugins::mention_syntax::PLUGIN_TEXT_MENTION_SIGIL;
+use omc_utils_plugins::mention_syntax::TOOL_MENTION_SIGIL;
 
 use crate::bottom_pane::MentionBinding;
 
@@ -196,7 +196,7 @@ fn parse_cloud_skill_link(text: &str, start: usize) -> Option<(String, &str, usi
 /// History and Cloud replay visit links in byte order. A link from the
 /// question must never acquire a binding when a reply is recalled.
 fn mention_position(text: &str) -> impl FnMut(usize) -> bool + '_ {
-    let mut sections = codex_skills::mention_sections(text).peekable();
+    let mut sections = omc_skills::mention_sections(text).peekable();
     move |at| {
         while sections.next_if(|section| section.end <= at).is_some() {}
         sections.peek().is_some_and(|section| section.contains(&at))
@@ -332,7 +332,7 @@ fn plugin_tokens(mentions: &[LinkedMention]) -> HashSet<(char, &str)> {
 pub(crate) fn encode_history_mentions_at_elements(
     text: &str,
     mentions: &[LinkedMention],
-    elements: &[codex_protocol::user_input::TextElement],
+    elements: &[omc_protocol::user_input::TextElement],
     mode: HistoryMentionMode,
 ) -> String {
     if mentions.is_empty() || text.is_empty() {
@@ -855,7 +855,7 @@ mod tests {
         };
         let text = "@Team Site x@Team Site2";
         let range = 12..22;
-        let element = codex_protocol::user_input::TextElement::new(
+        let element = omc_protocol::user_input::TextElement::new(
             range.clone().into(),
             /*placeholder*/ None,
         );

@@ -3,8 +3,8 @@ use crate::McpServerKey;
 use crate::McpServerPermissions;
 use crate::mcp::tests::test_elicitation_config;
 use async_channel::Receiver;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::GranularApprovalConfig;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::GranularApprovalConfig;
 use pretty_assertions::assert_eq;
 use rmcp::model::ElicitRequestParams;
 use rmcp::model::ElicitationSchema;
@@ -768,10 +768,10 @@ async fn strict_auto_review_fails_closed_without_a_canonical_decision() {
 #[tokio::test]
 async fn reused_elicitation_senders_follow_each_servers_latest_permission_authority() {
     let mut config = crate::mcp::tests::test_mcp_config(std::env::temp_dir());
-    config.approval_policy = codex_config::Constrained::allow_any(AskForApproval::Never);
+    config.approval_policy = omc_config::Constrained::allow_any(AskForApproval::Never);
     config.permission_profile = PermissionProfile::Disabled;
     config.apps_enabled = true;
-    let auth = codex_login::CodexAuth::create_dummy_chatgpt_auth_for_testing();
+    let auth = omc_login::CodexAuth::create_dummy_chatgpt_auth_for_testing();
 
     let hosted_server = crate::codex_apps_mcp_server_config(
         "https://example.com",
@@ -793,16 +793,16 @@ async fn reused_elicitation_senders_follow_each_servers_latest_permission_author
     config.mcp_server_catalog = catalog.build();
     let servers = crate::effective_mcp_servers(&config, Some(&auth));
     let attachment = |permissions| {
-        let sandbox = codex_exec_server::FileSystemSandboxContext::from_permission_profile(
+        let sandbox = omc_exec_server::FileSystemSandboxContext::from_permission_profile(
             permissions,
-            codex_utils_path_uri::PathUri::from_host_native_path(std::env::temp_dir()).unwrap(),
+            omc_utils_path_uri::PathUri::from_host_native_path(std::env::temp_dir()).unwrap(),
         );
         let sandbox = Arc::new(sandbox);
         // Hosted Apps must still use thread permissions when a local environment is attached.
         [
             ("attached".to_string(), Arc::clone(&sandbox)),
             (
-                codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+                omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
                 sandbox,
             ),
         ]

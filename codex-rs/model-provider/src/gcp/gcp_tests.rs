@@ -1,11 +1,11 @@
-use codex_models_manager::ModelsManagerConfig;
-use codex_protocol::config_types::ModelProviderAuthInfo;
-use codex_protocol::openai_models::ApplyPatchToolType;
-use codex_protocol::openai_models::ModelOrigin;
-use codex_protocol::openai_models::ModelServiceTier;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::openai_models::ToolMode;
-use codex_protocol::protocol::MultiAgentVersion;
+use omc_models_manager::ModelsManagerConfig;
+use omc_protocol::config_types::ModelProviderAuthInfo;
+use omc_protocol::openai_models::ApplyPatchToolType;
+use omc_protocol::openai_models::ModelOrigin;
+use omc_protocol::openai_models::ModelServiceTier;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::ToolMode;
+use omc_protocol::protocol::MultiAgentVersion;
 use pretty_assertions::assert_eq;
 
 use super::*;
@@ -249,7 +249,7 @@ async fn bundled_vertex_models_filter_catalog_and_normalize_capabilities() {
         PathBuf::from("unused-codex-home"),
         /*config_model_catalog*/ None,
     );
-    let bundled_models = codex_models_manager::bundled_models_response()
+    let bundled_models = omc_models_manager::bundled_models_response()
         .expect("bundled model catalog should deserialize")
         .models;
     let mut expected: Vec<_> = [
@@ -317,7 +317,7 @@ async fn custom_vertex_slugs_preserve_tool_mode_response_format_and_custom_tiers
             ModelProviderInfo::create_gcp_provider(),
             /*auth_manager*/ None,
         );
-        let mut configured_model = codex_models_manager::bundled_models_response()
+        let mut configured_model = omc_models_manager::bundled_models_response()
             .expect("bundled model catalog should deserialize")
             .models
             .into_iter()

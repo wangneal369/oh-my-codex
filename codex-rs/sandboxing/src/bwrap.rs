@@ -1,9 +1,9 @@
 use crate::policy_transforms::should_require_platform_sandbox;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemPolicyProjection;
-use codex_protocol::permissions::FileSystemSandboxKind;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemPolicyProjection;
+use omc_protocol::permissions::FileSystemSandboxKind;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use rustix::fs::AtFlags;
 use rustix::fs::StatVfsMountFlags;
 use rustix::fs::StatxAttributes;

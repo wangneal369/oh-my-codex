@@ -1,36 +1,36 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-guardian-reviewer"
+name = "omc-guardian-reviewer"
 version.workspace = true
 
 [lib]
 doctest = false
-name = "codex_guardian_reviewer"
+name = "omc_guardian_reviewer"
 path = "src/lib.rs"
 
 [lints]
 workspace = true
 
 [dependencies]
-codex-thread-context-ids = { workspace = true }
+omc-thread-context-ids = { workspace = true }
 anyhow = { workspace = true }
-codex-analytics = { workspace = true }
-codex-context-fragments = { workspace = true }
-codex-extension-api = { workspace = true }
-codex-features = { workspace = true }
-codex-file-system = { workspace = true }
-codex-guardian-context = { workspace = true }
-codex-history = { workspace = true }
-codex-mcp = { workspace = true }
-codex-otel = { workspace = true }
-codex-prompts = { workspace = true }
-codex-protocol = { workspace = true }
-codex-rmcp-client = { workspace = true }
-codex-shell-command = { workspace = true }
-codex-utils-path-uri = { workspace = true }
-codex-utils-output-truncation = { workspace = true }
-codex-utils-string = { workspace = true }
+omc-analytics = { workspace = true }
+omc-context-fragments = { workspace = true }
+omc-extension-api = { workspace = true }
+omc-features = { workspace = true }
+omc-file-system = { workspace = true }
+omc-guardian-context = { workspace = true }
+omc-history = { workspace = true }
+omc-mcp = { workspace = true }
+omc-otel = { workspace = true }
+omc-prompts = { workspace = true }
+omc-protocol = { workspace = true }
+omc-rmcp-client = { workspace = true }
+omc-shell-command = { workspace = true }
+omc-utils-path-uri = { workspace = true }
+omc-utils-output-truncation = { workspace = true }
+omc-utils-string = { workspace = true }
 rand = { workspace = true }
 rmcp = { workspace = true }
 serde = { workspace = true }
@@ -40,8 +40,8 @@ tokio-util = { workspace = true, features = ["rt"] }
 tracing = { workspace = true }
 
 [dev-dependencies]
-codex-models-manager = { workspace = true }
-codex-context-fragments = { workspace = true }
-codex-protocol-test-support = { workspace = true }
+omc-models-manager = { workspace = true }
+omc-context-fragments = { workspace = true }
+omc-protocol-test-support = { workspace = true }
 test-case = "3.3.1"
 pretty_assertions = { workspace = true }

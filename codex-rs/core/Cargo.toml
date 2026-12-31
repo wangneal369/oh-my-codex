@@ -1,97 +1,97 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-core"
+name = "omc-core"
 version.workspace = true
 
 [lib]
-name = "codex_core"
+name = "omc_core"
 path = "src/lib.rs"
 
 [lints]
 workspace = true
 
 [dependencies]
-codex-thread-context-ids = { workspace = true }
-codex-utils-process = { workspace = true }
+omc-thread-context-ids = { workspace = true }
+omc-utils-process = { workspace = true }
 anyhow = { workspace = true }
 arc-swap = { workspace = true }
 async-channel = { workspace = true }
 base64 = { workspace = true }
 bm25 = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
-codex-analytics = { workspace = true }
-codex-agent-graph-store = { workspace = true }
-codex-agent-roles = { workspace = true }
-codex-api = { workspace = true }
-codex-app-server-protocol = { workspace = true }
-codex-apply-patch = { workspace = true }
-codex-async-utils = { workspace = true }
-codex-attachment-store = { workspace = true }
-codex-client = { workspace = true }
-codex-code-mode = { workspace = true }
-codex-context-fragments = { workspace = true }
-codex-config = { workspace = true }
-codex-core-plugins = { workspace = true }
-codex-diagnostics = { workspace = true }
-codex-environment-id = { workspace = true }
-codex-exec-server = { workspace = true }
-codex-extension-api = { workspace = true }
-codex-extension-items = { workspace = true }
-codex-features = { workspace = true }
-codex-file-system = { workspace = true }
-codex-login = { workspace = true }
-codex-memories-read = { workspace = true }
-codex-mcp = { workspace = true }
-codex-model-provider-info = { workspace = true }
-codex-models-manager = { workspace = true }
-codex-shell-command = { workspace = true }
-codex-execpolicy = { workspace = true }
-codex-git-utils = { workspace = true }
-codex-guardian-context = { workspace = true }
-codex-guardian-reviewer = { workspace = true }
-codex-history = { workspace = true }
-codex-hooks = { workspace = true }
-codex-http-client = { workspace = true }
-codex-install-context = { workspace = true }
-codex-network-proxy = { workspace = true }
-codex-otel = { workspace = true }
-codex-plugin = { workspace = true }
-codex-model-provider = { workspace = true }
-codex-protocol = { workspace = true }
-codex-response-debug-context = { workspace = true }
-codex-prompts = { workspace = true }
-codex-rollout = { workspace = true }
-codex-rollout-trace = { workspace = true }
-codex-runtime-agent-instance = { workspace = true }
-codex-rmcp-client = { workspace = true }
-codex-sandboxing = { workspace = true }
-codex-secrets = { workspace = true }
-codex-skills = { workspace = true }
-codex-skills-extension = { workspace = true }
-codex-state = { workspace = true }
-codex-terminal-detection = { workspace = true }
-codex-thread-store = { workspace = true }
-codex-tool-call-id = { workspace = true }
-codex-tools = { workspace = true }
-codex-user-input = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-audio = { workspace = true }
-codex-utils-cache = { workspace = true }
-codex-utils-cached-str = { workspace = true }
-codex-utils-critical-path = { workspace = true }
-codex-utils-git-discovery = { workspace = true }
-codex-utils-head-tail-buffer = { workspace = true }
-codex-utils-image = { workspace = true }
-codex-utils-home-dir = { workspace = true }
-codex-utils-output-truncation = { workspace = true }
-codex-utils-path = { workspace = true }
-codex-utils-path-uri = { workspace = true }
-codex-utils-plugins = { workspace = true }
-codex-utils-pty = { workspace = true }
-codex-utils-string = { workspace = true }
-codex-utils-stream-parser = { workspace = true }
-codex-windows-sandbox = { package = "codex-windows-sandbox", path = "../windows-sandbox-rs" }
+omc-analytics = { workspace = true }
+omc-agent-graph-store = { workspace = true }
+omc-agent-roles = { workspace = true }
+omc-api = { workspace = true }
+omc-app-server-protocol = { workspace = true }
+omc-apply-patch = { workspace = true }
+omc-async-utils = { workspace = true }
+omc-attachment-store = { workspace = true }
+omc-client = { workspace = true }
+omc-code-mode = { workspace = true }
+omc-context-fragments = { workspace = true }
+omc-config = { workspace = true }
+omc-core-plugins = { workspace = true }
+omc-diagnostics = { workspace = true }
+omc-environment-id = { workspace = true }
+omc-exec-server = { workspace = true }
+omc-extension-api = { workspace = true }
+omc-extension-items = { workspace = true }
+omc-features = { workspace = true }
+omc-file-system = { workspace = true }
+omc-login = { workspace = true }
+omc-memories-read = { workspace = true }
+omc-mcp = { workspace = true }
+omc-model-provider-info = { workspace = true }
+omc-models-manager = { workspace = true }
+omc-shell-command = { workspace = true }
+omc-execpolicy = { workspace = true }
+omc-git-utils = { workspace = true }
+omc-guardian-context = { workspace = true }
+omc-guardian-reviewer = { workspace = true }
+omc-history = { workspace = true }
+omc-hooks = { workspace = true }
+omc-http-client = { workspace = true }
+omc-install-context = { workspace = true }
+omc-network-proxy = { workspace = true }
+omc-otel = { workspace = true }
+omc-plugin = { workspace = true }
+omc-model-provider = { workspace = true }
+omc-protocol = { workspace = true }
+omc-response-debug-context = { workspace = true }
+omc-prompts = { workspace = true }
+omc-rollout = { workspace = true }
+omc-rollout-trace = { workspace = true }
+omc-runtime-agent-instance = { workspace = true }
+omc-rmcp-client = { workspace = true }
+omc-sandboxing = { workspace = true }
+omc-secrets = { workspace = true }
+omc-skills = { workspace = true }
+omc-skills-extension = { workspace = true }
+omc-state = { workspace = true }
+omc-terminal-detection = { workspace = true }
+omc-thread-store = { workspace = true }
+omc-tool-call-id = { workspace = true }
+omc-tools = { workspace = true }
+omc-user-input = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-audio = { workspace = true }
+omc-utils-cache = { workspace = true }
+omc-utils-cached-str = { workspace = true }
+omc-utils-critical-path = { workspace = true }
+omc-utils-git-discovery = { workspace = true }
+omc-utils-head-tail-buffer = { workspace = true }
+omc-utils-image = { workspace = true }
+omc-utils-home-dir = { workspace = true }
+omc-utils-output-truncation = { workspace = true }
+omc-utils-path = { workspace = true }
+omc-utils-path-uri = { workspace = true }
+omc-utils-plugins = { workspace = true }
+omc-utils-pty = { workspace = true }
+omc-utils-string = { workspace = true }
+omc-utils-stream-parser = { workspace = true }
+omc-windows-sandbox = { package = "omc-windows-sandbox", path = "../windows-sandbox-rs" }
 dirs = { workspace = true }
 dunce = { workspace = true }
 eventsource-stream = { workspace = true }
@@ -148,23 +148,23 @@ openssl-sys = { workspace = true, features = ["vendored"] }
 openssl-sys = { workspace = true, features = ["vendored"] }
 
 [dev-dependencies]
-codex-thread-context-ids-test-support = { workspace = true }
-codex-message-board = { workspace = true }
-codex-agent-message-board-host = { workspace = true }
+omc-thread-context-ids-test-support = { workspace = true }
+omc-message-board = { workspace = true }
+omc-agent-message-board-host = { workspace = true }
 assert_cmd = { workspace = true }
 assert_matches = { workspace = true }
-codex-exec-server-test-support = { workspace = true }
-codex-home = { workspace = true }
-codex-mcp-extension = { workspace = true }
-codex-message-board-mcp = { workspace = true }
-codex-otel = { workspace = true }
-codex-protocol-test-support = { workspace = true }
-codex-test-binary-support = { workspace = true }
-codex-utils-cargo-bin = { workspace = true }
-codex-utils-redacted-string = { workspace = true }
-codex-utils-rustls-provider = { workspace = true }
-codex-web-search-extension = { workspace = true }
-codex-windows-sandbox-test-support = { workspace = true }
+omc-exec-server-test-support = { workspace = true }
+omc-home = { workspace = true }
+omc-mcp-extension = { workspace = true }
+omc-message-board-mcp = { workspace = true }
+omc-otel = { workspace = true }
+omc-protocol-test-support = { workspace = true }
+omc-test-binary-support = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
+omc-utils-redacted-string = { workspace = true }
+omc-utils-rustls-provider = { workspace = true }
+omc-web-search-extension = { workspace = true }
+omc-windows-sandbox-test-support = { workspace = true }
 core_test_support = { workspace = true }
 ctor = { workspace = true }
 insta = { workspace = true }

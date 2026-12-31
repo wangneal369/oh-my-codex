@@ -6,11 +6,11 @@ use super::WorldStateUpdate;
 use super::multi_agent_usage_hint::MultiAgentUsageHintState;
 use crate::context::ContextualUserFragment;
 use crate::context::multi_agent_mode_instructions::MultiAgentModeInstructions;
-use codex_protocol::config_types::MultiAgentMode;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::ContentItemNamespace;
-use codex_utils_output_truncation::TruncationPolicy;
-use codex_utils_output_truncation::truncate_text;
+use omc_protocol::config_types::MultiAgentMode;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::ContentItemNamespace;
+use omc_utils_output_truncation::TruncationPolicy;
+use omc_utils_output_truncation::truncate_text;
 use serde::Deserialize;
 use serde::Serialize;
 

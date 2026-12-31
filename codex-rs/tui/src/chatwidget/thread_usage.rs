@@ -10,7 +10,7 @@ use super::TerminalTitleItem;
 use super::ThreadId;
 use crate::status::StatusReport;
 use crate::status::thread_cost_micros;
-use codex_app_server_protocol::ThreadUsage;
+use omc_app_server_protocol::ThreadUsage;
 use uuid::Uuid;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

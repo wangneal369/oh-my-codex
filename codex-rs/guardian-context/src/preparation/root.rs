@@ -5,9 +5,9 @@
 
 use crate::ContextBudgeting;
 use crate::GuardianRootMessage;
-use codex_history::RetainedContextOrder;
-use codex_history::RetainedUserMessage;
-use codex_protocol::models::ContentItem;
+use omc_history::RetainedContextOrder;
+use omc_history::RetainedUserMessage;
+use omc_protocol::models::ContentItem;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::VecDeque;
@@ -287,7 +287,7 @@ fn prepare_root_assistant_messages(
 }
 
 fn root_retained_assistant(
-    message: &codex_history::RetainedUserMessage,
+    message: &omc_history::RetainedUserMessage,
     budgeting: ContextBudgeting,
 ) -> Option<String> {
     match budgeting {

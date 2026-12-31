@@ -12,15 +12,15 @@ use std::path::PathBuf;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_exec_server::ExecutorFileSystem;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_exec_server::GetMetadataOptions;
-use codex_exec_server::ReadFileOptions;
-use codex_exec_server::RemoveOptions;
-use codex_exec_server::WriteFileOptions;
-use codex_utils_path_uri::PathUri;
-use codex_utils_path_uri::PathUriParseError;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_exec_server::ExecutorFileSystem;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_exec_server::GetMetadataOptions;
+use omc_exec_server::ReadFileOptions;
+use omc_exec_server::RemoveOptions;
+use omc_exec_server::WriteFileOptions;
+use omc_utils_path_uri::PathUri;
+use omc_utils_path_uri::PathUriParseError;
 pub use parser::Hunk;
 pub use parser::ParseError;
 use parser::ParseError::*;
@@ -843,7 +843,7 @@ pub fn print_summary(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use codex_exec_server::LOCAL_FS;
+    use omc_exec_server::LOCAL_FS;
     use pretty_assertions::assert_eq;
     use std::fs;
     use tempfile::tempdir;

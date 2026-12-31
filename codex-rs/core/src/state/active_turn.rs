@@ -10,8 +10,8 @@ use crate::session::SamplingInterrupt;
 use crate::session::TurnInputQueue;
 use crate::session::prompts::Prompts;
 use crate::session::turn_context::TurnContext;
-use codex_diagnostics::GaugeGuard;
-use codex_protocol::ResponseItemId;
+use omc_diagnostics::GaugeGuard;
+use omc_protocol::ResponseItemId;
 use std::collections::HashSet;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -226,7 +226,7 @@ pub(crate) enum TurnAdmission {
 
 pub(crate) struct RunningTurn {
     pub(crate) pending_input: TurnInputQueue,
-    pub(crate) span_link: Option<codex_otel::SpanLink>,
+    pub(crate) span_link: Option<omc_otel::SpanLink>,
     pub(crate) kind: TurnKind,
     pub(crate) cancellation_token: CancellationToken,
     /// MCP reviews can span sampling attempts and must stop even while the sampler drains.
@@ -240,7 +240,7 @@ pub(crate) struct RunningTurn {
     pub(crate) outcome_handoff: Option<TaskTrackerToken>,
     pub(crate) _diagnostics_guard: GaugeGuard,
     // Recorded when the running turn drops.
-    pub(crate) _timer: Option<codex_otel::Timer>,
+    pub(crate) _timer: Option<omc_otel::Timer>,
 }
 
 #[cfg(test)]

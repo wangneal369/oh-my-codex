@@ -1,8 +1,8 @@
 //! Responsiveness during blocked credential reads.
 
 use super::*;
-use codex_keyring_store::CredentialStoreError;
-use codex_keyring_store::KeyringStore;
+use omc_keyring_store::CredentialStoreError;
+use omc_keyring_store::KeyringStore;
 use core_test_support::oauth::mount_device_code_grant;
 use pretty_assertions::assert_eq;
 use std::sync::Mutex;

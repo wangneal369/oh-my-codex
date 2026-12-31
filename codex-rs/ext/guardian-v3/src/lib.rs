@@ -4,10 +4,10 @@
 
 #![recursion_limit = "256"]
 
-use codex_message_board::LocalBoard;
-use codex_message_board::LocalBoardOptions;
-use codex_protocol::SessionId;
-use codex_state::SqliteConfig;
+use omc_message_board::LocalBoard;
+use omc_message_board::LocalBoardOptions;
+use omc_protocol::SessionId;
+use omc_state::SqliteConfig;
 
 mod actor;
 mod conversation;
@@ -42,8 +42,8 @@ pub use retrieval_tools::install_retrieval_tools;
 const TRUNCATION_MARKER: &str = "…[truncated]…";
 
 /// Configures when the reviewer looks for more evidence while retaining board and authority rules.
-pub fn board_retrieval(instructions: Option<&str>) -> codex_core::guardian_review::ReviewRetrieval {
-    codex_core::guardian_review::ReviewRetrieval::Extension(board_instructions(instructions).into())
+pub fn board_retrieval(instructions: Option<&str>) -> omc_core::guardian_review::ReviewRetrieval {
+    omc_core::guardian_review::ReviewRetrieval::Extension(board_instructions(instructions).into())
 }
 
 fn board_instructions(instructions: Option<&str>) -> String {
@@ -97,8 +97,8 @@ pub fn local_board(sqlite: SqliteConfig, root: SessionId) -> LocalBoard {
 pub async fn delete_local_boards(
     sqlite: &SqliteConfig,
     roots: &[SessionId],
-) -> codex_protocol::error::Result<()> {
-    codex_message_board::LocalAgentMessageBoard::delete_boards(
+) -> omc_protocol::error::Result<()> {
+    omc_message_board::LocalAgentMessageBoard::delete_boards(
         sqlite,
         &local_board_options(),
         roots,

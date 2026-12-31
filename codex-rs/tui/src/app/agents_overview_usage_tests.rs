@@ -2,12 +2,12 @@ use super::*;
 use crate::app::agents_overview_usage::AgentsOverviewUsage;
 use crate::app::agents_overview_usage::usage_lines;
 use crate::chatwidget::ThreadUsageOutcome;
-use codex_app_server_protocol::AccountUpdatedNotification;
-use codex_app_server_protocol::ThreadTokenUsage;
-use codex_app_server_protocol::ThreadTokenUsageUpdatedNotification;
-use codex_app_server_protocol::ThreadUsage;
-use codex_app_server_protocol::TokenUsageBreakdown;
-use codex_protocol::account::PlanType;
+use omc_app_server_protocol::AccountUpdatedNotification;
+use omc_app_server_protocol::ThreadTokenUsage;
+use omc_app_server_protocol::ThreadTokenUsageUpdatedNotification;
+use omc_app_server_protocol::ThreadUsage;
+use omc_app_server_protocol::TokenUsageBreakdown;
+use omc_protocol::account::PlanType;
 use pretty_assertions::assert_eq;
 
 

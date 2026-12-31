@@ -6,15 +6,15 @@ use crate::pager_overlay::TranscriptHistoryState;
 use app_test_support::create_fake_paginated_rollout;
 use app_test_support::rollout_path;
 use chrono::TimeZone;
-use codex_app_server_protocol::ThreadItemsListResponse;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::items::AgentMessageItem;
-use codex_protocol::items::TurnItem;
-use codex_protocol::items::UserMessageItem;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_protocol::user_input::UserInput as CoreUserInput;
-use codex_state::SqliteConfig;
+use omc_app_server_protocol::ThreadItemsListResponse;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::items::AgentMessageItem;
+use omc_protocol::items::TurnItem;
+use omc_protocol::items::UserMessageItem;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_protocol::user_input::UserInput as CoreUserInput;
+use omc_state::SqliteConfig;
 use pretty_assertions::assert_eq;
 
 pub(super) async fn completed_history_app(
@@ -26,7 +26,7 @@ pub(super) async fn completed_history_app(
     app.config.sqlite = SqliteConfig::new_for_testing(codex_home.path().abs());
     // The inline scrollback row cap fixes the page boundary used by this regression.
     app.local_settings.transcript_mode = crate::transcript_mode::TranscriptMode::Terminal;
-    app.local_settings.tui.alternate_screen = codex_config::types::AltScreenMode::Never;
+    app.local_settings.tui.alternate_screen = omc_config::types::AltScreenMode::Never;
     app.local_settings.tui.terminal_resize_reflow_max_rows = Some(2);
     let completed_at = chrono::Local
         .with_ymd_and_hms(
@@ -695,7 +695,7 @@ async fn closing_the_first_preview_restores_the_draft_and_keeps_the_file_availab
     enable_side_retention(&mut app)?;
     tui.set_owned_screen(/*owned*/ true)?;
 
-    let original_path = codex_app_server_client::AppServerPath::from_app_server("notes.md");
+    let original_path = omc_app_server_client::AppServerPath::from_app_server("notes.md");
     app.chat_widget.apply_external_edit("ab".into());
     app.chat_widget.set_composer_cursor(/*cursor*/ 1);
     let path = server

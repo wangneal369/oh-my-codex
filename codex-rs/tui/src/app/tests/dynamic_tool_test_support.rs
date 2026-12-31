@@ -7,7 +7,7 @@ pub(super) fn spawn_approved_task_tool_call(
     app: &App,
     app_server: &AppServerSession,
     request_id: AppServerRequestId,
-    params: codex_app_server_protocol::DynamicToolCallParams,
+    params: omc_app_server_protocol::DynamicToolCallParams,
 ) {
     let request_handle = app_server.request_handle();
     let backend_id = app_server.backend_id();

@@ -4,11 +4,11 @@ use super::*;
 use crate::chatwidget::UserMessage;
 use app_test_support::MockResponsesConfig;
 use app_test_support::create_mock_responses_server_sequence_unchecked;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::ServerNotification;
-use codex_login::AuthCredentialsStoreMode;
-use codex_login::AuthKeyringBackendKind;
-use codex_model_provider_info::ModelProviderInfo;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::ServerNotification;
+use omc_login::AuthCredentialsStoreMode;
+use omc_login::AuthKeyringBackendKind;
+use omc_model_provider_info::ModelProviderInfo;
 use core_test_support::responses;
 use core_test_support::responses::WebSocketConnectionConfig;
 use pretty_assertions::assert_eq;
@@ -111,17 +111,17 @@ async fn delegated_core_events_keep_private_output_hidden_and_deliver_final_spee
             "[realtime]\nversion = \"v3\"\ntype = \"conversational\"\nvoice = \"cedar\"",
         )
         .write(codex_home.path())?;
-    codex_login::login_with_api_key(
+    omc_login::login_with_api_key(
         codex_home.path(),
         "sk-test-key",
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
     )?;
     app.config.codex_home = codex_home.path().to_path_buf().abs();
-    app.config.sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.path().abs());
+    app.config.sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.path().abs());
     app.config.cli_auth_credentials_store_mode = AuthCredentialsStoreMode::File;
     app.config.model = Some("mock-model".to_string());
-    app.config.model_provider_id = codex_model_provider_info::OPENAI_PROVIDER_ID.to_string();
+    app.config.model_provider_id = omc_model_provider_info::OPENAI_PROVIDER_ID.to_string();
     app.config.model_provider =
         ModelProviderInfo::create_openai_provider(Some(format!("{}/v1", model_server.uri())));
     app.config.experimental_realtime_ws_base_url = Some(realtime_server.uri().to_string());
@@ -270,7 +270,7 @@ async fn delegated_core_events_keep_private_output_hidden_and_deliver_final_spee
     // Replaying a still-live answer must not duplicate the caption that arrives later.
     app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::ThreadRealtimeTranscriptDone(
-            codex_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
+            omc_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
                 thread_id: thread_id.to_string(),
                 role: "assistant".into(),
                 text: "[ANALYSIS] is the marker you asked about.".into(),

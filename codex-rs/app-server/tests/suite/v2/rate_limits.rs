@@ -4,28 +4,28 @@ use app_test_support::ChatGptAuthFixture;
 use app_test_support::ChatGptIdTokenClaims;
 use app_test_support::TestAppServer;
 use app_test_support::write_chatgpt_auth;
-use codex_app_server_protocol::AddCreditsNudgeCreditType;
-use codex_app_server_protocol::AddCreditsNudgeEmailStatus;
-use codex_app_server_protocol::GetAccountParams;
-use codex_app_server_protocol::GetAccountRateLimitsResponse;
-use codex_app_server_protocol::GetAccountResponse;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::LoginAccountResponse;
-use codex_app_server_protocol::RateLimitReachedType;
-use codex_app_server_protocol::RateLimitResetCredit;
-use codex_app_server_protocol::RateLimitResetCreditStatus;
-use codex_app_server_protocol::RateLimitResetCreditsSummary;
-use codex_app_server_protocol::RateLimitResetType;
-use codex_app_server_protocol::RateLimitSnapshot;
-use codex_app_server_protocol::RateLimitWindow;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SendAddCreditsNudgeEmailParams;
-use codex_app_server_protocol::SendAddCreditsNudgeEmailResponse;
-use codex_app_server_protocol::SpendControlLimitSnapshot;
-use codex_app_server_protocol::SpendControlUnit;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_protocol::account::PlanType as AccountPlanType;
+use omc_app_server_protocol::AddCreditsNudgeCreditType;
+use omc_app_server_protocol::AddCreditsNudgeEmailStatus;
+use omc_app_server_protocol::GetAccountParams;
+use omc_app_server_protocol::GetAccountRateLimitsResponse;
+use omc_app_server_protocol::GetAccountResponse;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::LoginAccountResponse;
+use omc_app_server_protocol::RateLimitReachedType;
+use omc_app_server_protocol::RateLimitResetCredit;
+use omc_app_server_protocol::RateLimitResetCreditStatus;
+use omc_app_server_protocol::RateLimitResetCreditsSummary;
+use omc_app_server_protocol::RateLimitResetType;
+use omc_app_server_protocol::RateLimitSnapshot;
+use omc_app_server_protocol::RateLimitWindow;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SendAddCreditsNudgeEmailParams;
+use omc_app_server_protocol::SendAddCreditsNudgeEmailResponse;
+use omc_app_server_protocol::SpendControlLimitSnapshot;
+use omc_app_server_protocol::SpendControlUnit;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_protocol::account::PlanType as AccountPlanType;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::collections::HashMap;
@@ -766,7 +766,7 @@ async fn provider_usage_for_managed_gateway_uses_api_key_and_reports_missing_end
         home.path().join("requirements.toml"),
         format!("[gateway]\nbase_url = '{root}/team/'\nrequires_openai_auth = true"),
     )?;
-    let bundle = codex_config::test_support::CloudConfigBundleFixture::enterprise_config(
+    let bundle = omc_config::test_support::CloudConfigBundleFixture::enterprise_config(
         "model = 'gpt-5.5'",
     )
     .into_bundle();
@@ -919,39 +919,39 @@ async fn account_requests_share_runtime_and_rotate_on_restart(mode: &str) -> Res
                 );
             }
             let id = app
-                .send_apps_list_request(codex_app_server_protocol::AppsListParams {
+                .send_apps_list_request(omc_app_server_protocol::AppsListParams {
                     limit: None,
                     cursor: None,
                     thread_id: None,
                     force_refetch: true,
                 })
                 .await?;
-            let apps: codex_app_server_protocol::AppsListResponse =
+            let apps: omc_app_server_protocol::AppsListResponse =
                 timeout(DEFAULT_READ_TIMEOUT, app.read_response(id)).await??;
             assert!(!apps.data.is_empty(), "Apps list must return the mock app");
             let id = app
-                .send_apps_read_request(codex_app_server_protocol::AppsReadParams {
+                .send_apps_read_request(omc_app_server_protocol::AppsReadParams {
                     app_ids: vec!["details-only".into()],
                     thread_id: None,
                     include_tools: false,
                 })
                 .await?;
-            let apps: codex_app_server_protocol::AppsReadResponse =
+            let apps: omc_app_server_protocol::AppsReadResponse =
                 timeout(DEFAULT_READ_TIMEOUT, app.read_response(id)).await??;
             assert_eq!(apps.apps[0].id, "details-only");
             let id = app
                 .send_request("account/securitySetup/read", /*params*/ None)
                 .await?;
-            let response: codex_app_server_protocol::GetAccountSecuritySetupResponse =
+            let response: omc_app_server_protocol::GetAccountSecuritySetupResponse =
                 timeout(DEFAULT_READ_TIMEOUT, app.read_response(id)).await??;
             assert_eq!(
                 response.notice,
-                Some(codex_app_server_protocol::AccountSecuritySetupNotice {
+                Some(omc_app_server_protocol::AccountSecuritySetupNotice {
                     account_id: "account-123".into(),
                     user_id: "user-123".into(),
                     title: "Set up security".into(),
                     description: "Account security reminder".into(),
-                    action: codex_app_server_protocol::AccountSecuritySetupAction {
+                    action: omc_app_server_protocol::AccountSecuritySetupAction {
                         label: "Settings".into(),
                         url: "https://chatgpt.com/cyber".into(),
                     },
@@ -1183,7 +1183,7 @@ async fn security_setup_requires_matching_saved_chatgpt_login(kind: &str) -> Res
     let id = app
         .send_request("account/securitySetup/read", /*params*/ None)
         .await?;
-    let response: codex_app_server_protocol::GetAccountSecuritySetupResponse =
+    let response: omc_app_server_protocol::GetAccountSecuritySetupResponse =
         timeout(DEFAULT_READ_TIMEOUT, app.read_response(id)).await??;
     assert_eq!(response.notice, None);
     server.verify().await;

@@ -1,15 +1,15 @@
 //! Exercises managed provider routing and conflict diagnostics through real turns.
 
 use anyhow::Result;
-use codex_config::LoaderOverrides;
-use codex_config::config_toml::ConfigToml;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::config::Config;
-use codex_core::config::ConfigBuilder;
-use codex_core::config::ConfigOverrides;
-use codex_core::config::ProjectLayers;
-use codex_login::CodexAuth;
-use codex_models_manager::bundled_models_response;
+use omc_config::LoaderOverrides;
+use omc_config::config_toml::ConfigToml;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::config::Config;
+use omc_core::config::ConfigBuilder;
+use omc_core::config::ConfigOverrides;
+use omc_core::config::ProjectLayers;
+use omc_login::CodexAuth;
+use omc_models_manager::bundled_models_response;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_response_created;
 use core_test_support::responses::mount_models_once;

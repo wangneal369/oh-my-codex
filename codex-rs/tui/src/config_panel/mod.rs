@@ -27,12 +27,12 @@ use crate::app_event_sender::AppEventSender;
 use crate::bottom_pane::ListSelectionView;
 use crate::key_hint::KeyBinding;
 use crate::keymap::ListKeymap;
-use codex_config::types::CopyOnSelect;
-use codex_config::types::NotificationCondition;
-use codex_config::types::Notifications;
-use codex_config::types::RightClickPaste;
-use codex_config::types::Tui;
-use codex_protocol::config_types::ReasoningSummary;
+use omc_config::types::CopyOnSelect;
+use omc_config::types::NotificationCondition;
+use omc_config::types::Notifications;
+use omc_config::types::RightClickPaste;
+use omc_config::types::Tui;
+use omc_protocol::config_types::ReasoningSummary;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Instant;
@@ -165,14 +165,14 @@ impl ConfigEditor {
             Self::Theme => tui.theme.clone().unwrap_or_else(|| "Automatic".to_string()),
             Self::MouseScrollSpeed => format!("{}×", tui.mouse_scroll_speed.unwrap_or(1.0)),
             Self::SessionPickerLayout => match tui.session_picker_view.unwrap_or_default() {
-                codex_config::types::SessionPickerViewMode::Comfortable => "Comfortable",
-                codex_config::types::SessionPickerViewMode::Dense => "Dense",
+                omc_config::types::SessionPickerViewMode::Comfortable => "Comfortable",
+                omc_config::types::SessionPickerViewMode::Dense => "Dense",
             }
             .to_string(),
             Self::ResumeDirectory => match tui.resume_cwd {
                 None => "Ask",
-                Some(codex_config::types::ResumeCwdMode::Current) => "Current directory",
-                Some(codex_config::types::ResumeCwdMode::Session) => "Session directory",
+                Some(omc_config::types::ResumeCwdMode::Current) => "Current directory",
+                Some(omc_config::types::ResumeCwdMode::Session) => "Session directory",
             }
             .to_string(),
             Self::CopyOnSelect => match tui.copy_on_select {

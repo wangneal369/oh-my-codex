@@ -1,16 +1,16 @@
 //! Exercises board tools through the runtime, including resume and native mailbox notifications.
 
 use anyhow::Context;
-use codex_core::SleepFuture;
-use codex_core::SleepRequest;
-use codex_core::TurnInputRequest;
-use codex_features::Feature;
-use codex_message_board::PostMetadata;
-use codex_protocol::items::TurnItem;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
+use omc_core::SleepFuture;
+use omc_core::SleepRequest;
+use omc_core::TurnInputRequest;
+use omc_features::Feature;
+use omc_message_board::PostMetadata;
+use omc_protocol::items::TurnItem;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
 use core_test_support::context_snapshot::SnapshotEntry;
@@ -43,10 +43,10 @@ enum BoardClock {
     Unavailable,
 }
 
-impl codex_core::TimeProvider for BoardClock {
+impl omc_core::TimeProvider for BoardClock {
     fn current_time(
         &self,
-        _thread_id: codex_protocol::ThreadId,
+        _thread_id: omc_protocol::ThreadId,
     ) -> anyhow::Result<chrono::DateTime<chrono::Utc>> {
         match self {
             Self::Available => Ok(
@@ -76,7 +76,7 @@ fn done() -> String {
     ])
 }
 
-fn configure(config: &mut codex_core::config::Config) {
+fn configure(config: &mut omc_core::config::Config) {
     super::configure_scenario_catalog(config);
     config
         .features
@@ -175,8 +175,8 @@ async fn board_post_and_reads_reach_model_context_without_self_notices(
         .with_config(move |config| {
             configure(config);
             config.multi_agent_v2.message_board_in_memory = in_memory;
-            config.current_time_reminder = Some(codex_core::config::CurrentTimeReminderConfig {
-                clock_source: codex_features::CurrentTimeSource::External,
+            config.current_time_reminder = Some(omc_core::config::CurrentTimeReminderConfig {
+                clock_source: omc_features::CurrentTimeSource::External,
                 ..Default::default()
             });
         })
@@ -341,7 +341,7 @@ async fn board_is_shared_with_children_and_queues_idle_notices(
     assert_eq!(post["author"], "/root/worker");
     assert!(matches!(
         root.codex.agent_status().await,
-        codex_protocol::protocol::AgentStatus::Completed(_)
+        omc_protocol::protocol::AgentStatus::Completed(_)
     ));
     let read = responses::mount_sse_sequence(
         &server,
@@ -927,8 +927,8 @@ async fn board_clock_failure_does_not_fall_back_or_create_a_channel() -> anyhow:
         .with_config(|config| {
             configure(config);
             config.include_environment_context = false;
-            config.current_time_reminder = Some(codex_core::config::CurrentTimeReminderConfig {
-                clock_source: codex_features::CurrentTimeSource::External,
+            config.current_time_reminder = Some(omc_core::config::CurrentTimeReminderConfig {
+                clock_source: omc_features::CurrentTimeSource::External,
                 ..Default::default()
             });
         })
@@ -958,14 +958,14 @@ async fn board_clock_failure_does_not_fall_back_or_create_a_channel() -> anyhow:
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn codex_instances_share_board_with_fixed_access() -> anyhow::Result<()> {
-    use codex_extension_api::ExtensionRegistryBuilder;
-    use codex_extension_api::IsolatedSessionExtensions;
-    use codex_extension_api::SessionIsolation;
-    use codex_extension_api::ToolName;
-    use codex_message_board::LocalBoard;
-    use codex_protocol::protocol::InternalSessionSource;
-    use codex_protocol::protocol::SessionSource;
-    use codex_state::SqliteConfig;
+    use omc_extension_api::ExtensionRegistryBuilder;
+    use omc_extension_api::IsolatedSessionExtensions;
+    use omc_extension_api::SessionIsolation;
+    use omc_extension_api::ToolName;
+    use omc_message_board::LocalBoard;
+    use omc_protocol::protocol::InternalSessionSource;
+    use omc_protocol::protocol::SessionSource;
+    use omc_state::SqliteConfig;
     use std::sync::Arc;
 
     let server = responses::start_mock_server().await;
@@ -1053,8 +1053,8 @@ async fn codex_instances_share_board_with_fixed_access() -> anyhow::Result<()> {
                 .disable(Feature::EnableRequestCompression)
                 .expect("capture gated requests");
             config.multi_agent_v2.tool_namespace = Some("collaboration".into());
-            config.current_time_reminder = Some(codex_core::config::CurrentTimeReminderConfig {
-                clock_source: codex_features::CurrentTimeSource::External,
+            config.current_time_reminder = Some(omc_core::config::CurrentTimeReminderConfig {
+                clock_source: omc_features::CurrentTimeSource::External,
                 ..Default::default()
             });
         })
@@ -1066,7 +1066,7 @@ async fn codex_instances_share_board_with_fixed_access() -> anyhow::Result<()> {
     let alias = storage.path().join("alias");
     std::fs::create_dir(&database_home)?;
     core_test_support::create_directory_symlink(&database_home, &alias);
-    let board_id = codex_protocol::SessionId::new();
+    let board_id = omc_protocol::SessionId::new();
     let writer_board = LocalBoard::new(
         SqliteConfig::new_for_testing(database_home.try_into()?),
         board_id,
@@ -1074,7 +1074,7 @@ async fn codex_instances_share_board_with_fixed_access() -> anyhow::Result<()> {
     let guardian_board =
         LocalBoard::new(SqliteConfig::new_for_testing(alias.try_into()?), board_id);
     let mut extensions = ExtensionRegistryBuilder::new();
-    codex_agent_message_board_host::install_agent_message_board(
+    omc_agent_message_board_host::install_agent_message_board(
         &mut extensions,
         Arc::downgrade(&test.thread_manager),
     );
@@ -1093,7 +1093,7 @@ async fn codex_instances_share_board_with_fixed_access() -> anyhow::Result<()> {
         let mut options = test.start_thread_options().await;
         let internal = source.is_internal();
         options.session_source = Some(source);
-        options.reserved_thread_id = Some(codex_protocol::ThreadId::from_string(&format!(
+        options.reserved_thread_id = Some(omc_protocol::ThreadId::from_string(&format!(
             "00000000-0000-4000-8000-00000000000{index}"
         ))?);
         options
@@ -1102,7 +1102,7 @@ async fn codex_instances_share_board_with_fixed_access() -> anyhow::Result<()> {
         options
             .thread_extension_init
             .insert(IsolatedSessionExtensions(extensions.clone()));
-        let mut policy = codex_guardian_reviewer::reviewer_tool_policy();
+        let mut policy = omc_guardian_reviewer::reviewer_tool_policy();
         policy.allowed_tools.as_mut().unwrap().extend(
             [
                 "post",
@@ -1142,10 +1142,10 @@ async fn codex_instances_share_board_with_fixed_access() -> anyhow::Result<()> {
     let guardian = &instances[1];
     // A same-tree internal runtime has no board access unless its host supplies a connection.
     let writer_id =
-        codex_protocol::ThreadId::from_string(writer.thread_extension_data().level_id())?;
+        omc_protocol::ThreadId::from_string(writer.thread_extension_data().level_id())?;
     let mut options = test.start_thread_options().await;
     options.session_source = Some(SessionSource::Internal(InternalSessionSource::Guardian));
-    options.reserved_thread_id = Some(codex_protocol::ThreadId::from_string(
+    options.reserved_thread_id = Some(omc_protocol::ThreadId::from_string(
         "00000000-0000-4000-8000-000000000002",
     )?);
     let unconnected = test
@@ -1184,7 +1184,7 @@ async fn codex_instances_share_board_with_fixed_access() -> anyhow::Result<()> {
         guardian
             .wait_for_input_activity(&guardian_turn, std::time::Duration::from_secs(/*secs*/ 10))
             .await,
-        codex_core::InputWaitOutcome::MailboxActivity,
+        omc_core::InputWaitOutcome::MailboxActivity,
     );
     release
         .send(())

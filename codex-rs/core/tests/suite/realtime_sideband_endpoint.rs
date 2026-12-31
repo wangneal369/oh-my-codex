@@ -4,22 +4,22 @@
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_features::Feature;
-use codex_features::RuntimeAuthMode;
-use codex_login::AuthHeaders;
-use codex_login::CodexAuth;
-use codex_protocol::protocol::CodexResponseHandoffMode;
-use codex_protocol::protocol::ConversationStartParams;
-use codex_protocol::protocol::ConversationStartTransport;
-use codex_protocol::protocol::ConversationTextParams;
-use codex_protocol::protocol::ConversationTextRole;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::RealtimeAttachmentOptions;
-use codex_protocol::protocol::RealtimeConversationVersion;
-use codex_protocol::protocol::RealtimeEvent;
-use codex_protocol::protocol::RealtimeExistingCallAuth;
-use codex_protocol::protocol::RealtimeOutputModality;
+use omc_features::Feature;
+use omc_features::RuntimeAuthMode;
+use omc_login::AuthHeaders;
+use omc_login::CodexAuth;
+use omc_protocol::protocol::CodexResponseHandoffMode;
+use omc_protocol::protocol::ConversationStartParams;
+use omc_protocol::protocol::ConversationStartTransport;
+use omc_protocol::protocol::ConversationTextParams;
+use omc_protocol::protocol::ConversationTextRole;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::RealtimeAttachmentOptions;
+use omc_protocol::protocol::RealtimeConversationVersion;
+use omc_protocol::protocol::RealtimeEvent;
+use omc_protocol::protocol::RealtimeExistingCallAuth;
+use omc_protocol::protocol::RealtimeOutputModality;
 use core_test_support::responses::start_mock_server;
 use core_test_support::responses::start_websocket_server;
 use core_test_support::runtime_auth::PROBE_SERVER;
@@ -128,7 +128,7 @@ async fn voice_backend_uses_session_login(host: &str, case: &str) -> Result<()> 
     }
 
     let home = Arc::new(tempfile::tempdir()?);
-    let login = codex_login::AuthManager::from_auth_for_testing_with_home(
+    let login = omc_login::AuthManager::from_auth_for_testing_with_home(
         CodexAuth::create_dummy_chatgpt_auth_for_testing(),
         home.path().to_owned(),
     );
@@ -427,11 +427,11 @@ async fn observer_authentication_fails_closed(case: RejectedObserver) -> Result<
     skip_if_no_network!(Ok(()));
     let server = start_mock_server().await;
     let observer = start_websocket_server(vec![vec![]]).await;
-    let controller = codex_http_client::NetworkPolicyController::default();
+    let controller = omc_http_client::NetworkPolicyController::default();
     let policy = controller.policy();
     controller.publish(
         policy.revision(),
-        codex_http_client::DestinationPolicy::Unrestricted,
+        omc_http_client::DestinationPolicy::Unrestricted,
     );
     let auth = match case {
         RejectedObserver::ApiKey => CodexAuth::from_api_key("not-host-headers"),
@@ -454,7 +454,7 @@ async fn observer_authentication_fails_closed(case: RejectedObserver) -> Result<
     if matches!(case, RejectedObserver::NetworkPolicy) {
         controller.publish(
             controller.policy().revision(),
-            codex_http_client::DestinationPolicy::Restricted {
+            omc_http_client::DestinationPolicy::Restricted {
                 allowed_hosts: Default::default(),
             },
         );
@@ -700,11 +700,11 @@ async fn existing_call_uses_selected_endpoint_and_runtime_auth(
     let configured_endpoint = start_websocket_server(events.clone()).await;
     let call_endpoint = start_websocket_server(events).await;
     let configured_base_url = configured_endpoint.uri().to_string();
-    let controller = codex_http_client::NetworkPolicyController::default();
+    let controller = omc_http_client::NetworkPolicyController::default();
     let policy = controller.policy();
     controller.publish(
         policy.revision(),
-        codex_http_client::DestinationPolicy::Unrestricted,
+        omc_http_client::DestinationPolicy::Unrestricted,
     );
     let mut headers = HeaderMap::new();
     headers.insert(
@@ -782,13 +782,13 @@ async fn existing_call_uses_selected_endpoint_and_runtime_auth(
     if matches!(selection, EndpointSelection::Revoked) {
         controller.publish(
             controller.policy().revision(),
-            codex_http_client::DestinationPolicy::Restricted {
+            omc_http_client::DestinationPolicy::Restricted {
                 allowed_hosts: Default::default(),
             },
         );
         let error = wait_for_event_match(&test.codex, |event| match event {
             EventMsg::RealtimeConversationRealtime(event) => match &event.payload {
-                codex_protocol::protocol::RealtimeEvent::Error(message) => Some(message.clone()),
+                omc_protocol::protocol::RealtimeEvent::Error(message) => Some(message.clone()),
                 _ => None,
             },
             _ => None,
@@ -798,7 +798,7 @@ async fn existing_call_uses_selected_endpoint_and_runtime_auth(
         // Recovery must not revive a sideband whose denial was reported as terminal.
         controller.publish(
             controller.policy().revision(),
-            codex_http_client::DestinationPolicy::Unrestricted,
+            omc_http_client::DestinationPolicy::Unrestricted,
         );
         assert!(
             !selected

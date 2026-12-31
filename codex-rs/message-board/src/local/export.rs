@@ -5,8 +5,8 @@ use super::LocalAgentMessageBoard;
 use super::StoredPost;
 use super::storage_error;
 use crate::PageRequest;
-use codex_protocol::ThreadId;
-use codex_protocol::error::Result;
+use omc_protocol::ThreadId;
+use omc_protocol::error::Result;
 use std::collections::BTreeMap;
 
 /// A channel and its complete posts in newest-first order.

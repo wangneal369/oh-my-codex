@@ -7,28 +7,28 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use codex_exec_server::EnvironmentManager;
-use codex_extension_api::LoadInstructionsFuture;
-use codex_extension_api::LoadedUserInstructions;
-use codex_extension_api::UserInstructionsProvider;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_model_provider::create_model_provider;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_models_manager::bundled_models_response;
-use codex_models_manager::collaboration_mode_presets;
-use codex_models_manager::manager::SharedModelsManager;
-use codex_models_manager::test_support::construct_model_info_offline_for_tests;
-use codex_models_manager::test_support::get_model_offline_for_tests;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::CollaborationModeMask;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::mcp::OPENAI_FORM_EXTENSION_ID;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelPreset;
-use codex_protocol::protocol::SessionSource;
+use omc_exec_server::EnvironmentManager;
+use omc_extension_api::LoadInstructionsFuture;
+use omc_extension_api::LoadedUserInstructions;
+use omc_extension_api::UserInstructionsProvider;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_model_provider::create_model_provider;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_models_manager::bundled_models_response;
+use omc_models_manager::collaboration_mode_presets;
+use omc_models_manager::manager::SharedModelsManager;
+use omc_models_manager::test_support::construct_model_info_offline_for_tests;
+use omc_models_manager::test_support::get_model_offline_for_tests;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::CollaborationModeMask;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::mcp::OPENAI_FORM_EXTENSION_ID;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelPreset;
+use omc_protocol::protocol::SessionSource;
 use once_cell::sync::Lazy;
 
 use crate::ThreadManager;
@@ -44,7 +44,7 @@ use crate::unified_exec;
 /// Supply the typed approval request for a mocked Guardian reviewer turn.
 pub fn set_pending_guardian_review(
     thread: &crate::CodexThread,
-    context: codex_guardian_context::ComposedContext,
+    context: omc_guardian_context::ComposedContext,
     optional: crate::guardian_review::OptionalReviewInputs,
 ) {
     thread
@@ -67,14 +67,14 @@ pub fn take_guardian_input_count(thread: &crate::CodexThread) -> Option<usize> {
 /// Supply fixed model metadata to tests without implementing a provider.
 pub fn fixed_model_catalog(
     manager: SharedModelsManager,
-) -> Arc<dyn codex_model_provider::ModelCatalogFactory> {
+) -> Arc<dyn omc_model_provider::ModelCatalogFactory> {
     struct FixedCatalog(SharedModelsManager);
 
-    impl codex_model_provider::ModelCatalogFactory for FixedCatalog {
+    impl omc_model_provider::ModelCatalogFactory for FixedCatalog {
         fn build(
             &self,
-            _provider: codex_model_provider::SharedModelProvider,
-            _config_model_catalog: Option<codex_protocol::openai_models::ModelsResponse>,
+            _provider: omc_model_provider::SharedModelProvider,
+            _config_model_catalog: Option<omc_protocol::openai_models::ModelsResponse>,
             _api_key_model_discovery_default: bool,
         ) -> SharedModelsManager {
             Arc::clone(&self.0)
@@ -100,7 +100,7 @@ static TEST_MODEL_PRESETS: Lazy<Vec<ModelPreset>> = Lazy::new(|| {
 /// Inspect the same resolved environment configurations used to construct sampling steps.
 pub async fn environment_windows_sandbox_types(
     thread: &crate::CodexThread,
-) -> Vec<(String, codex_sandboxing::SandboxType)> {
+) -> Vec<(String, omc_sandboxing::SandboxType)> {
     thread
         .session
         .services
@@ -121,7 +121,7 @@ pub async fn environment_windows_sandbox_types(
 /// Tests inspect this separately from the destination-filtered HTTP/WS request.
 pub async fn history_with_tool_call_metadata(
     thread: &crate::CodexThread,
-) -> Vec<codex_protocol::models::ResponseItem> {
+) -> Vec<omc_protocol::models::ResponseItem> {
     let history = thread.conversation_history_snapshot().await;
     let mut items = history.items().cloned().collect::<Vec<_>>();
     thread
@@ -220,7 +220,7 @@ pub async fn start_thread_with_user_shell_override(
     config: Config,
     user_shell_override: crate::shell::Shell,
     supports_openai_form_elicitation: bool,
-) -> codex_protocol::error::Result<crate::NewThread> {
+) -> omc_protocol::error::Result<crate::NewThread> {
     thread_manager
         .start_thread_with_user_shell_override_for_tests(
             config,
@@ -240,7 +240,7 @@ pub async fn resume_legacy_thread_from_rollout_with_user_shell_override(
     auth_manager: Arc<AuthManager>,
     user_shell_override: crate::shell::Shell,
     supports_openai_form_elicitation: bool,
-) -> codex_protocol::error::Result<crate::NewThread> {
+) -> omc_protocol::error::Result<crate::NewThread> {
     thread_manager
         .resume_legacy_thread_from_rollout_with_user_shell_override_for_tests(
             config,

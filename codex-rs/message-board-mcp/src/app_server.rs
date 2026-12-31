@@ -3,22 +3,22 @@
 //! Disconnected or cancelled transports are replaced for new notices, never replayed.
 
 use anyhow::Context;
-use codex_app_server_protocol::ClientInfo;
-use codex_app_server_protocol::ClientNotification;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::InitializeCapabilities;
-use codex_app_server_protocol::InitializeParams;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::MESSAGE_BOARD_CLIENT_NAME;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadInjectItemsParams;
-use codex_message_board::NotificationDelivery;
-use codex_message_board::PostPreview;
-use codex_protocol::AgentPath;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErr;
-use codex_protocol::protocol::InterAgentCommunication;
+use omc_app_server_protocol::ClientInfo;
+use omc_app_server_protocol::ClientNotification;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::InitializeCapabilities;
+use omc_app_server_protocol::InitializeParams;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::MESSAGE_BOARD_CLIENT_NAME;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadInjectItemsParams;
+use omc_message_board::NotificationDelivery;
+use omc_message_board::PostPreview;
+use omc_protocol::AgentPath;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErr;
+use omc_protocol::protocol::InterAgentCommunication;
 use futures::SinkExt;
 use futures::StreamExt;
 use std::collections::HashMap;
@@ -95,7 +95,7 @@ impl AppServerNotifications {
         recipient: ThreadId,
         path: AgentPath,
         post: PostPreview,
-    ) -> codex_protocol::error::Result<NotificationDelivery> {
+    ) -> omc_protocol::error::Result<NotificationDelivery> {
         let notice = InterAgentCommunication::new(
             post.metadata.author.clone(),
             path,

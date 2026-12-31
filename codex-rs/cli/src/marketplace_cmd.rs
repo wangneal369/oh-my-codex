@@ -2,22 +2,22 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::bail;
 use clap::Parser;
-use codex_core::config::Config;
-use codex_core::config::ConfigOverrides;
-use codex_core::config::LoaderOverrides;
-use codex_core::plugins_manager_for_config;
-use codex_core_plugins::PluginMarketplaceUpgradeOutcome;
-use codex_core_plugins::PluginsConfigInput;
-use codex_core_plugins::installed_marketplaces::marketplace_install_root;
-use codex_core_plugins::installed_marketplaces::resolve_configured_marketplace_root;
-use codex_core_plugins::marketplace::marketplace_root_dir;
-use codex_core_plugins::marketplace_add::MarketplaceAddOutcome;
-use codex_core_plugins::marketplace_add::MarketplaceAddRequest;
-use codex_core_plugins::marketplace_add::add_marketplace;
-use codex_core_plugins::marketplace_remove::MarketplaceRemoveOutcome;
-use codex_core_plugins::marketplace_remove::MarketplaceRemoveRequest;
-use codex_core_plugins::marketplace_remove::remove_marketplace;
-use codex_utils_cli::CliConfigOverrides;
+use omc_core::config::Config;
+use omc_core::config::ConfigOverrides;
+use omc_core::config::LoaderOverrides;
+use omc_core::plugins_manager_for_config;
+use omc_core_plugins::PluginMarketplaceUpgradeOutcome;
+use omc_core_plugins::PluginsConfigInput;
+use omc_core_plugins::installed_marketplaces::marketplace_install_root;
+use omc_core_plugins::installed_marketplaces::resolve_configured_marketplace_root;
+use omc_core_plugins::marketplace::marketplace_root_dir;
+use omc_core_plugins::marketplace_add::MarketplaceAddOutcome;
+use omc_core_plugins::marketplace_add::MarketplaceAddRequest;
+use omc_core_plugins::marketplace_add::add_marketplace;
+use omc_core_plugins::marketplace_remove::MarketplaceRemoveOutcome;
+use omc_core_plugins::marketplace_remove::MarketplaceRemoveRequest;
+use omc_core_plugins::marketplace_remove::remove_marketplace;
+use omc_utils_cli::CliConfigOverrides;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -305,7 +305,7 @@ struct JsonMarketplaceListOutput {
 
 impl JsonMarketplaceListOutput {
     fn from_marketplaces(
-        marketplaces: Vec<codex_core_plugins::marketplace::Marketplace>,
+        marketplaces: Vec<omc_core_plugins::marketplace::Marketplace>,
         marketplace_sources: &HashMap<PathBuf, JsonMarketplaceSource>,
     ) -> Self {
         let mut seen_roots = HashSet::new();
@@ -368,7 +368,7 @@ fn configured_marketplace_sources_by_root(
 async fn run_upgrade(
     config: Config,
     args: UpgradeMarketplaceArgs,
-    builder: codex_core::config::ConfigBuilder,
+    builder: omc_core::config::ConfigBuilder,
 ) -> Result<()> {
     let UpgradeMarketplaceArgs {
         marketplace_name,
@@ -377,7 +377,7 @@ async fn run_upgrade(
     let manager = plugins_manager_for_config(&config, load_cli_auth_manager(&config).await?);
     let plugins_input = config.plugins_config_input();
     let runtime = tokio::runtime::Handle::current();
-    let reload_config: codex_core_plugins::ConfigLayerReload = std::sync::Arc::new(move || {
+    let reload_config: omc_core_plugins::ConfigLayerReload = std::sync::Arc::new(move || {
         runtime
             .block_on(builder.clone().build())
             .map(|config| config.config_layer_stack)

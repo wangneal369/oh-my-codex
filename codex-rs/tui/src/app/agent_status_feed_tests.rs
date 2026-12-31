@@ -1,8 +1,8 @@
 use super::*;
-use codex_app_server_protocol::CommandExecutionSource;
-use codex_app_server_protocol::CommandExecutionStatus;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::CommandExecutionSource;
+use omc_app_server_protocol::CommandExecutionStatus;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_utils_absolute_path::AbsolutePathBuf;
 
 #[test]
 fn agent_status_uses_bounded_buffered_activity() {

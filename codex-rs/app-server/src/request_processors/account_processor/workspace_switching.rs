@@ -1,17 +1,17 @@
 //! Local-only account session listing; remote workspace membership checks are removed.
 
 use super::*;
-use codex_app_server_protocol::AccountSession;
-use codex_app_server_protocol::AccountSessionWorkspace;
-use codex_app_server_protocol::AccountSessionWorkspaceKind;
-use codex_app_server_protocol::AccountSessionsAddParams;
-use codex_app_server_protocol::AccountSessionsAddResponse;
-use codex_app_server_protocol::AccountSessionsListParams;
-use codex_app_server_protocol::AccountSessionsResponse;
-use codex_app_server_protocol::AccountSessionsSwitchParams;
-use codex_app_server_protocol::AccountSessionsSwitchResponse;
-use codex_login::SavedAccount;
-use codex_login::SavedWorkspace;
+use omc_app_server_protocol::AccountSession;
+use omc_app_server_protocol::AccountSessionWorkspace;
+use omc_app_server_protocol::AccountSessionWorkspaceKind;
+use omc_app_server_protocol::AccountSessionsAddParams;
+use omc_app_server_protocol::AccountSessionsAddResponse;
+use omc_app_server_protocol::AccountSessionsListParams;
+use omc_app_server_protocol::AccountSessionsResponse;
+use omc_app_server_protocol::AccountSessionsSwitchParams;
+use omc_app_server_protocol::AccountSessionsSwitchResponse;
+use omc_login::SavedAccount;
+use omc_login::SavedWorkspace;
 use futures::future::BoxFuture;
 
 impl AccountRequestProcessor {

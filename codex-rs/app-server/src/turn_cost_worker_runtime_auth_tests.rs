@@ -1,11 +1,11 @@
 //! Exercise runtime-authenticated turn-cost requests through OpenAI and provider aliases.
 
 use super::*;
-use codex_features::RuntimeAuthMode;
-use codex_runtime_agent_instance::AgentHostAuthorization;
-use codex_runtime_agent_instance::RuntimeAuthManager;
-use codex_runtime_agent_instance::RuntimeRegistrationMetadata;
-use codex_runtime_agent_instance::RuntimeRole;
+use omc_features::RuntimeAuthMode;
+use omc_runtime_agent_instance::AgentHostAuthorization;
+use omc_runtime_agent_instance::RuntimeAuthManager;
+use omc_runtime_agent_instance::RuntimeRegistrationMetadata;
+use omc_runtime_agent_instance::RuntimeRole;
 use pretty_assertions::assert_eq;
 use test_case::test_case;
 use wiremock::matchers::body_partial_json;
@@ -55,7 +55,7 @@ async fn turn_costs_register_with_requested_organization(openai_alias: bool) {
             },
             format!("{}/agent/register", server.uri()).parse().unwrap(),
         ));
-        let mut info = codex_model_provider_info::ModelProviderInfo::create_openai_provider(Some(
+        let mut info = omc_model_provider_info::ModelProviderInfo::create_openai_provider(Some(
             format!("{}/v1", server.uri()),
         ));
         info.name = "OpenAI alias".to_string();
@@ -65,7 +65,7 @@ async fn turn_costs_register_with_requested_organization(openai_alias: bool) {
         )]));
         if openai_alias {
             worker.backend = TurnCostBackend::ModelProvider(
-                codex_model_provider::test_support::runtime_model_provider(
+                omc_model_provider::test_support::runtime_model_provider(
                     info,
                     credentials,
                     (owner, mode),

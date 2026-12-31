@@ -1,5 +1,5 @@
 use super::*;
-use codex_plugin::AppConnectorId;
+use omc_plugin::AppConnectorId;
 use pretty_assertions::assert_eq;
 use std::collections::HashMap;
 

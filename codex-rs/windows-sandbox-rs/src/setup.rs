@@ -40,8 +40,8 @@ use anyhow::Result;
 use anyhow::anyhow;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use codex_protocol::models::PermissionProfile;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::models::PermissionProfile;
+use omc_utils_absolute_path::AbsolutePathBuf;
 
 use windows_sys::Win32::Foundation::CloseHandle;
 use windows_sys::Win32::Foundation::GetLastError;
@@ -412,7 +412,7 @@ fn run_setup_refresh_payload(b64: &str, codex_home: &Path) -> Result<()> {
         }
     };
     // Refresh should never request elevation; ensure verb isn't set and we don't trigger UAC.
-    let mut cmd = codex_utils_process::background_command(&exe);
+    let mut cmd = omc_utils_process::background_command(&exe);
     crate::launch_environment::configure_command(&mut cmd, b64)?;
     cmd.stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -740,7 +740,7 @@ struct ElevationPayload {
     proxy_ports: Vec<u16>,
     #[serde(default)]
     allow_local_binding: bool,
-    otel: Option<codex_otel::StatsigMetricsSettings>,
+    otel: Option<omc_otel::StatsigMetricsSettings>,
     real_user: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     user_profile: Option<PathBuf>,
@@ -1192,7 +1192,7 @@ fn elevated_provisioning_payload(
         proxy_ports: offline_proxy_settings.proxy_ports,
         allow_local_binding: offline_proxy_settings.allow_local_binding,
         real_user,
-        otel: codex_otel::global_statsig_metrics_settings(),
+        otel: omc_otel::global_statsig_metrics_settings(),
         user_profile: None,
         allow_profile_listing: false,
         mode: SetupMode::InteractiveProvision,
@@ -1273,7 +1273,7 @@ pub fn run_elevated_provisioning_setup_with_retained_handles(
         deny_write_paths: Vec::new(),
         proxy_ports: settings.proxy_ports,
         allow_local_binding: settings.allow_local_binding,
-        otel: codex_otel::global_statsig_metrics_settings(),
+        otel: omc_otel::global_statsig_metrics_settings(),
         real_user: real_user.to_string(),
         user_profile: std::env::var_os("USERPROFILE")
             .filter(|value| !value.is_empty())
@@ -1478,16 +1478,16 @@ mod tests {
     use crate::setup_error::SetupErrorReport;
     use crate::setup_error::extract_failure;
     use crate::setup_error::write_setup_error_report;
-    use codex_protocol::models::ManagedFileSystemPermissions;
-    use codex_protocol::models::PermissionProfile;
-    use codex_protocol::permissions::FileSystemAccessMode;
-    use codex_protocol::permissions::FileSystemPath;
-    use codex_protocol::permissions::FileSystemSandboxEntry;
-    use codex_protocol::permissions::FileSystemSandboxPolicy;
-    use codex_protocol::permissions::FileSystemSpecialPath;
-    use codex_protocol::permissions::NetworkSandboxPolicy;
-    use codex_protocol::permissions::project_roots_glob_pattern;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_protocol::models::ManagedFileSystemPermissions;
+    use omc_protocol::models::PermissionProfile;
+    use omc_protocol::permissions::FileSystemAccessMode;
+    use omc_protocol::permissions::FileSystemPath;
+    use omc_protocol::permissions::FileSystemSandboxEntry;
+    use omc_protocol::permissions::FileSystemSandboxPolicy;
+    use omc_protocol::permissions::FileSystemSpecialPath;
+    use omc_protocol::permissions::NetworkSandboxPolicy;
+    use omc_protocol::permissions::project_roots_glob_pattern;
+    use omc_utils_absolute_path::AbsolutePathBuf;
     use pretty_assertions::assert_eq;
     use std::collections::HashMap;
     use std::collections::HashSet;

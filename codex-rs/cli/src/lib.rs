@@ -8,9 +8,9 @@ pub mod shared_sandbox_launcher;
 
 use clap::Args;
 use clap::Parser;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_cli::CliConfigOverrides;
-use codex_utils_cli::ProfileV2Name;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_cli::CliConfigOverrides;
+use omc_utils_cli::ProfileV2Name;
 use std::path::PathBuf;
 
 pub use debug_sandbox::run_command_under_linux_sandbox;

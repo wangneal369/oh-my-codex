@@ -1,18 +1,18 @@
 //! Pages facts whose completion position still matches history.
 use std::time::Duration;
 
-use codex_app_server_protocol::ThreadMetadataEntry;
-use codex_app_server_protocol::ThreadMetadataListParams;
-use codex_app_server_protocol::ThreadMetadataListResponse;
-use codex_app_server_protocol::ThreadTurnMetadataPage;
-use codex_protocol::ThreadId;
-use codex_thread_store::ListTurnsParams;
-use codex_thread_store::LocalThreadStore;
-use codex_thread_store::SortDirection;
-use codex_thread_store::StoredTurn;
-use codex_thread_store::StoredTurnItemsView;
-use codex_thread_store::ThreadStoreError;
-use codex_thread_store::ThreadStoreResult;
+use omc_app_server_protocol::ThreadMetadataEntry;
+use omc_app_server_protocol::ThreadMetadataListParams;
+use omc_app_server_protocol::ThreadMetadataListResponse;
+use omc_app_server_protocol::ThreadTurnMetadataPage;
+use omc_protocol::ThreadId;
+use omc_thread_store::ListTurnsParams;
+use omc_thread_store::LocalThreadStore;
+use omc_thread_store::SortDirection;
+use omc_thread_store::StoredTurn;
+use omc_thread_store::StoredTurnItemsView;
+use omc_thread_store::ThreadStoreError;
+use omc_thread_store::ThreadStoreResult;
 use futures::TryStreamExt;
 use serde::Deserialize;
 use serde::Serialize;
@@ -102,7 +102,7 @@ impl TurnCache {
                     items_view: StoredTurnItemsView::NotLoaded,
                 },
                 params.turn_id.as_deref(),
-                codex_thread_store::ImageHydration::Eager,
+                omc_thread_store::ImageHydration::Eager,
             )
             .await?;
         let mut db = self.open_reader(&page.turns).await;

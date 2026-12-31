@@ -1,19 +1,19 @@
 mod app_mcp_routing;
 mod artifact_operation;
 mod catalog;
-use codex_plugin_materialization::command_migration;
+use omc_plugin_materialization::command_migration;
 mod discoverable;
-use codex_plugin_materialization::error_subtype;
+use omc_plugin_materialization::error_subtype;
 mod executor_catalog;
 mod executor_hooks;
 mod executor_provider;
 mod git_policy;
-use codex_plugin_materialization::http_client_selector;
+use omc_plugin_materialization::http_client_selector;
 pub mod installed_marketplaces;
 mod loaded_cache_metrics;
 pub mod loader;
 mod manager;
-pub use codex_plugin_materialization::manifest;
+pub use omc_plugin_materialization::manifest;
 pub mod marketplace;
 pub mod marketplace_add;
 mod marketplace_policy;
@@ -21,21 +21,21 @@ pub mod marketplace_remove;
 mod marketplace_staging;
 pub mod marketplace_upgrade;
 mod npm_source;
-use codex_plugin_materialization::plugin_bundle_archive;
+use omc_plugin_materialization::plugin_bundle_archive;
 mod plugin_measurement_references;
 mod plugin_metrics;
 mod plugin_metrics_sidecar;
 mod provider;
 mod recommended_plugin_install;
 pub mod remote;
-pub use codex_plugin_materialization::remote_bundle;
+pub use omc_plugin_materialization::remote_bundle;
 pub mod remote_legacy;
 mod remote_metadata;
 mod remote_plugin_id_resolver;
 mod script_attribution;
 mod skill_snapshots;
 pub mod startup_sync;
-pub use codex_plugin_materialization::store;
+pub use omc_plugin_materialization::store;
 #[cfg(test)]
 mod test_support;
 pub mod toggles;
@@ -46,17 +46,17 @@ pub(crate) use git_policy::configure_trusted_git_repository;
 
 pub const OPENAI_CURATED_MARKETPLACE_NAME: &str = "openai-curated";
 pub const OPENAI_API_CURATED_MARKETPLACE_NAME: &str = "openai-api-curated";
-pub(crate) use codex_utils_plugins::OPENAI_BUNDLED_ALPHA_MARKETPLACE_NAME;
-pub use codex_utils_plugins::OPENAI_BUNDLED_MARKETPLACE_NAME;
-pub(crate) use codex_utils_plugins::OPENAI_PRIMARY_RUNTIME_MARKETPLACE_NAME;
+pub(crate) use omc_utils_plugins::OPENAI_BUNDLED_ALPHA_MARKETPLACE_NAME;
+pub use omc_utils_plugins::OPENAI_BUNDLED_MARKETPLACE_NAME;
+pub(crate) use omc_utils_plugins::OPENAI_PRIMARY_RUNTIME_MARKETPLACE_NAME;
 
 pub fn is_openai_curated_marketplace_name(marketplace_name: &str) -> bool {
     marketplace_name == OPENAI_CURATED_MARKETPLACE_NAME
         || marketplace_name == OPENAI_API_CURATED_MARKETPLACE_NAME
 }
 
-pub type LoadedPlugin = codex_plugin::LoadedPlugin<codex_config::McpServerConfig>;
-pub type PluginLoadOutcome = codex_plugin::PluginLoadOutcome<codex_config::McpServerConfig>;
+pub type LoadedPlugin = omc_plugin::LoadedPlugin<omc_config::McpServerConfig>;
+pub type PluginLoadOutcome = omc_plugin::PluginLoadOutcome<omc_config::McpServerConfig>;
 
 pub use app_mcp_routing::apps_route_available;
 pub use artifact_operation::ArtifactOperation;
@@ -66,7 +66,7 @@ pub use catalog::PluginCatalogConfig;
 pub use catalog::PluginCatalogEntry;
 pub use catalog::PluginSourceLocation;
 pub use catalog::merge_catalogs;
-pub use codex_core_plugin_common::PluginIdentity;
+pub use omc_core_plugin_common::PluginIdentity;
 pub use command_migration::CommandDescriptionMode;
 pub use command_migration::CommandMigrationProfile;
 pub use command_migration::RewriteProfile as CommandRewriteProfile;

@@ -1,13 +1,13 @@
 use super::super::clients::list_remote_control_clients;
 use super::super::clients::revoke_remote_control_client;
 use super::*;
-use codex_app_server_protocol::RemoteControlClient;
-use codex_app_server_protocol::RemoteControlClientsListOrder;
-use codex_app_server_protocol::RemoteControlClientsListParams;
-use codex_app_server_protocol::RemoteControlClientsListResponse;
-use codex_app_server_protocol::RemoteControlClientsRevokeParams;
-use codex_app_server_protocol::RemoteControlClientsRevokeResponse;
-use codex_login::AuthKeyringBackendKind;
+use omc_app_server_protocol::RemoteControlClient;
+use omc_app_server_protocol::RemoteControlClientsListOrder;
+use omc_app_server_protocol::RemoteControlClientsListParams;
+use omc_app_server_protocol::RemoteControlClientsListResponse;
+use omc_app_server_protocol::RemoteControlClientsRevokeParams;
+use omc_app_server_protocol::RemoteControlClientsRevokeResponse;
+use omc_login::AuthKeyringBackendKind;
 use pretty_assertions::assert_eq;
 
 fn client_management_handle(
@@ -206,7 +206,7 @@ async fn list_remote_control_clients_recovers_auth_after_unauthorized() {
         /*forced_chatgpt_workspace_id*/ None,
         /*chatgpt_base_url*/ None,
         AuthKeyringBackendKind::default(),
-        codex_login::test_support::transport_default_auth_route_config(),
+        omc_login::test_support::transport_default_auth_route_config(),
     )
     .await;
     let mut fresh_auth = remote_control_auth_dot_json(Some("account_id"));
@@ -304,7 +304,7 @@ async fn list_remote_control_clients_retries_unauthorized_only_once() {
         /*forced_chatgpt_workspace_id*/ None,
         /*chatgpt_base_url*/ None,
         AuthKeyringBackendKind::default(),
-        codex_login::test_support::transport_default_auth_route_config(),
+        omc_login::test_support::transport_default_auth_route_config(),
     )
     .await;
     let mut fresh_auth = remote_control_auth_dot_json(Some("account_id"));

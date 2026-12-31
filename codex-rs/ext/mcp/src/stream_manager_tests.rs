@@ -2,15 +2,15 @@
 #![allow(clippy::unwrap_used)]
 
 use anyhow::Result;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ThreadReadyInput;
-use codex_extension_api::ThreadStartInput;
-use codex_login::CodexAuth;
-use codex_mcp::McpEventStreamOpener;
-use codex_mcp::McpResourceClient;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::SessionSource;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ThreadReadyInput;
+use omc_extension_api::ThreadStartInput;
+use omc_login::CodexAuth;
+use omc_mcp::McpEventStreamOpener;
+use omc_mcp::McpResourceClient;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::SessionSource;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::sync::Arc;
@@ -62,8 +62,8 @@ async fn connect_loaded_task(
         .on_thread_ready(ThreadReadyInput {
             config: &(),
             session_source: &SessionSource::Exec,
-            history_initialization: codex_extension_api::HistoryInitialization::New,
-            history_mode: codex_protocol::protocol::ThreadHistoryMode::Legacy,
+            history_initialization: omc_extension_api::HistoryInitialization::New,
+            history_mode: omc_protocol::protocol::ThreadHistoryMode::Legacy,
             session_store: &session_store,
             thread_store: &thread_store,
         })

@@ -2,8 +2,8 @@
 
 use crate::ConfigRequirementsToml;
 use crate::config_toml::validate_model_providers;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::OPENAI_PROVIDER_ID;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::OPENAI_PROVIDER_ID;
 use std::io;
 use toml::Value;
 

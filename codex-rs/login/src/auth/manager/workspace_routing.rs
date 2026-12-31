@@ -1,7 +1,7 @@
 //! Connects account-owned routing discovery to ChatGPT request builders.
 //! The resolver is weakly held so it cannot keep its app-server owner alive.
 
-use codex_config::ConfigLayerStack;
+use omc_config::ConfigLayerStack;
 use std::future::Future;
 use std::io;
 use std::path::PathBuf;
@@ -25,7 +25,7 @@ pub struct WorkspaceRouting {
 pub struct WorkspaceRoutingSession {
     pub cwd: PathBuf,
     pub model_provider_id: String,
-    pub model_provider: codex_model_provider_info::ModelProviderInfo,
+    pub model_provider: omc_model_provider_info::ModelProviderInfo,
     pub chatgpt_base_url: String,
     pub config_layer_stack: ConfigLayerStack,
 }

@@ -12,9 +12,9 @@ use crate::empty_state_animation::ComposerState;
 use crate::empty_state_animation::EmptyStateAnimation;
 use crate::key_hint::ShortcutHint;
 use crate::keymap::KeymapContext::Composer;
-use codex_app_server_protocol::ThreadSettings;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_app_server_protocol::ThreadSettings;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::openai_models::ReasoningEffort;
 use ratatui::buffer::Buffer;
 use ratatui::widgets::Widget;
 

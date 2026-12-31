@@ -1,10 +1,10 @@
 //! Resolve session and launch service tiers against client preferences and the server catalog.
 
-use codex_features::Feature;
-use codex_features::Features;
-use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::openai_models::ModelPreset;
+use omc_features::Feature;
+use omc_features::Features;
+use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::openai_models::ModelPreset;
 
 /// Server speed requirements apply to subsequent model lists on this connection too.
 #[derive(Clone, Copy, Default)]
@@ -15,7 +15,7 @@ pub(crate) struct ServerServiceTiers {
 
 impl ServerServiceTiers {
     pub(crate) fn from_requirements(
-        response: &codex_app_server_protocol::ConfigRequirementsReadResponse,
+        response: &omc_app_server_protocol::ConfigRequirementsReadResponse,
     ) -> Self {
         let Some(features) = response
             .requirements

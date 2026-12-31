@@ -10,13 +10,13 @@ use crate::tools::context::ToolInvocation;
 use crate::tools::context::ToolOutput;
 use crate::tools::context::ToolPayload;
 use crate::tools::registry::AnyToolResult;
-use codex_rollout_trace::ExecutionStatus;
-use codex_rollout_trace::ToolDispatchInvocation;
-use codex_rollout_trace::ToolDispatchPayload;
-use codex_rollout_trace::ToolDispatchRequester;
-use codex_rollout_trace::ToolDispatchResult;
-use codex_rollout_trace::ToolDispatchTraceContext;
-use codex_tool_call_id::ToolCallId;
+use omc_rollout_trace::ExecutionStatus;
+use omc_rollout_trace::ToolDispatchInvocation;
+use omc_rollout_trace::ToolDispatchPayload;
+use omc_rollout_trace::ToolDispatchRequester;
+use omc_rollout_trace::ToolDispatchResult;
+use omc_rollout_trace::ToolDispatchTraceContext;
+use omc_tool_call_id::ToolCallId;
 
 /// Keeps registry results and abandoned dispatches paired with trace end events.
 pub(crate) struct ToolDispatchTrace {

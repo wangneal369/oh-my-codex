@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use codex_async_utils::OrCancelExt;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::Result;
+use omc_async_utils::OrCancelExt;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::Result;
 use tokio_util::sync::CancellationToken;
 
 use crate::agent::host::AgentTurnAdmission;

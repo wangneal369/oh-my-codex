@@ -6,14 +6,14 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 
-use codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
-use codex_config::McpServerConfig;
-use codex_config::McpServerDisabledReason;
-use codex_config::McpServerIdpOAuthConfig;
-use codex_config::McpServerTransportConfig;
-use codex_config::RequirementSource;
-use codex_protocol::mcp_policy::EnvironmentMcpPolicy;
-use codex_utils_path_uri::PathUri;
+use omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
+use omc_config::McpServerConfig;
+use omc_config::McpServerDisabledReason;
+use omc_config::McpServerIdpOAuthConfig;
+use omc_config::McpServerTransportConfig;
+use omc_config::RequirementSource;
+use omc_protocol::mcp_policy::EnvironmentMcpPolicy;
+use omc_utils_path_uri::PathUri;
 
 use crate::CODEX_APPS_MCP_SERVER_NAME;
 use crate::McpProtocolMode;
@@ -647,7 +647,7 @@ impl McpCatalogBuilder {
                             McpServerSource::Plugin(_) | McpServerSource::SelectedPlugin(_)
                         ) && matches!(
                             registration.config.auth,
-                            codex_config::McpServerAuth::EmaAuth
+                            omc_config::McpServerAuth::EmaAuth
                         ));
                     if !registration.config.enabled && persist_disabled_name {
                         match &registration.config.disabled_reason {
@@ -683,7 +683,7 @@ impl McpCatalogBuilder {
                     }
                     if matches!(
                         registration.config.auth,
-                        codex_config::McpServerAuth::EmaAuth
+                        omc_config::McpServerAuth::EmaAuth
                     ) {
                         let allowed = matches!(&registration.source, McpServerSource::Config)
                             && ema_idp.as_ref().is_some_and(|idp| {

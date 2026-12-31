@@ -5,13 +5,13 @@ use std::time::Duration;
 
 use sha1::digest::Output;
 
-use codex_app_server_protocol::ThreadTurnMetadataFileEdit;
-use codex_apply_patch::AppliedPatchChange;
-use codex_apply_patch::AppliedPatchDelta;
-use codex_apply_patch::AppliedPatchFileChange;
-use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-use codex_utils_path_uri::PathUri;
-use codex_utils_path_uri::RegisteredPath;
+use omc_app_server_protocol::ThreadTurnMetadataFileEdit;
+use omc_apply_patch::AppliedPatchChange;
+use omc_apply_patch::AppliedPatchDelta;
+use omc_apply_patch::AppliedPatchFileChange;
+use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+use omc_utils_path_uri::PathUri;
+use omc_utils_path_uri::RegisteredPath;
 
 const ZERO_OID: &str = "0000000000000000000000000000000000000000";
 const DEV_NULL: &str = "/dev/null";

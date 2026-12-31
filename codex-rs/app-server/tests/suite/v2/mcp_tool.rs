@@ -11,47 +11,47 @@ use app_test_support::create_fake_rollout_with_session_and_thread_source;
 use app_test_support::create_final_assistant_message_sse_response;
 use app_test_support::create_mock_responses_server_sequence;
 use axum::Router;
-use codex_app_server_protocol::CapabilityRootLocation;
-use codex_app_server_protocol::ClientInfo;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::EnvironmentAddResponse;
-use codex_app_server_protocol::ExperimentalFeatureEnablementSetParams;
-use codex_app_server_protocol::ExperimentalFeatureEnablementSetResponse;
-use codex_app_server_protocol::InitializeCapabilities;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::McpElicitationSchema;
-use codex_app_server_protocol::McpServerElicitationAction;
-use codex_app_server_protocol::McpServerElicitationRequest;
-use codex_app_server_protocol::McpServerElicitationRequestParams;
-use codex_app_server_protocol::McpServerElicitationRequestResponse;
-use codex_app_server_protocol::McpServerToolCallParams;
-use codex_app_server_protocol::McpServerToolCallResponse;
-use codex_app_server_protocol::McpToolCallStatus;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SelectedCapabilityRoot;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnEnvironmentParams;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::UserInput as V2UserInput;
-use codex_features::Feature;
-use codex_mcp::MCP_SANDBOX_STATE_CAPABILITY;
-use codex_mcp::MCP_SANDBOX_STATE_META_CAPABILITY;
-use codex_protocol::mcp::OPENAI_STANDARD_FORM_INPUT_EXTENSION_ID;
-use codex_protocol::protocol::SessionSource as CoreSessionSource;
-use codex_protocol::protocol::ThreadSource as CoreThreadSource;
-use codex_utils_path_uri::PathUri;
-use codex_utils_pty::DEFAULT_OUTPUT_BYTES_CAP;
+use omc_app_server_protocol::CapabilityRootLocation;
+use omc_app_server_protocol::ClientInfo;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::EnvironmentAddResponse;
+use omc_app_server_protocol::ExperimentalFeatureEnablementSetParams;
+use omc_app_server_protocol::ExperimentalFeatureEnablementSetResponse;
+use omc_app_server_protocol::InitializeCapabilities;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::McpElicitationSchema;
+use omc_app_server_protocol::McpServerElicitationAction;
+use omc_app_server_protocol::McpServerElicitationRequest;
+use omc_app_server_protocol::McpServerElicitationRequestParams;
+use omc_app_server_protocol::McpServerElicitationRequestResponse;
+use omc_app_server_protocol::McpServerToolCallParams;
+use omc_app_server_protocol::McpServerToolCallResponse;
+use omc_app_server_protocol::McpToolCallStatus;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SelectedCapabilityRoot;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnEnvironmentParams;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::UserInput as V2UserInput;
+use omc_features::Feature;
+use omc_mcp::MCP_SANDBOX_STATE_CAPABILITY;
+use omc_mcp::MCP_SANDBOX_STATE_META_CAPABILITY;
+use omc_protocol::mcp::OPENAI_STANDARD_FORM_INPUT_EXTENSION_ID;
+use omc_protocol::protocol::SessionSource as CoreSessionSource;
+use omc_protocol::protocol::ThreadSource as CoreThreadSource;
+use omc_utils_path_uri::PathUri;
+use omc_utils_pty::DEFAULT_OUTPUT_BYTES_CAP;
 use core_test_support::responses;
 use futures::SinkExt;
 use pretty_assertions::assert_eq;
@@ -201,7 +201,7 @@ supports_parallel_tool_calls = true
         )
         .await?;
     }
-    let _: codex_app_server_protocol::TurnCompletedNotification = timeout(
+    let _: omc_app_server_protocol::TurnCompletedNotification = timeout(
         DEFAULT_READ_TIMEOUT,
         app.read_notification("turn/completed"),
     )
@@ -239,7 +239,7 @@ async fn mcp_server_tool_call_uses_each_threads_sandbox_cwd() -> Result<()> {
         let cwd = workspace.canonicalize()?;
         let cwd_uri = PathUri::from_host_native_path(cwd.clone())?;
         let mut environment = mcp.auto_env_params()?;
-        if environment.environment_id == codex_exec_server::LOCAL_ENVIRONMENT_ID {
+        if environment.environment_id == omc_exec_server::LOCAL_ENVIRONMENT_ID {
             environment.cwd = cwd_uri.clone().into();
         }
         let ThreadStartResponse { thread, .. } = mcp
@@ -638,7 +638,7 @@ async fn mcp_server_tool_call_round_trips_elicitation() -> Result<()> {
     mcp_server_tool_call_round_trips_elicitation_for_thread(ElicitationThread::Start {
         params: ThreadStartParams {
             model: Some("mock-model".to_string()),
-            approval_policy: Some(codex_app_server_protocol::AskForApproval::UnlessTrusted),
+            approval_policy: Some(omc_app_server_protocol::AskForApproval::UnlessTrusted),
             ..Default::default()
         },
         session_source: "vscode",
@@ -653,9 +653,9 @@ async fn mcp_server_tool_call_round_trips_user_input_in_full_access_for_user_thr
     mcp_server_tool_call_round_trips_elicitation_for_thread(ElicitationThread::Start {
         params: ThreadStartParams {
             model: Some("mock-model".to_string()),
-            approval_policy: Some(codex_app_server_protocol::AskForApproval::Never),
-            sandbox: Some(codex_app_server_protocol::SandboxMode::DangerFullAccess),
-            thread_source: Some(codex_app_server_protocol::ThreadSource::User),
+            approval_policy: Some(omc_app_server_protocol::AskForApproval::Never),
+            sandbox: Some(omc_app_server_protocol::SandboxMode::DangerFullAccess),
+            thread_source: Some(omc_app_server_protocol::ThreadSource::User),
             ..Default::default()
         },
         session_source: "vscode",
@@ -670,9 +670,9 @@ async fn mcp_server_tool_call_round_trips_user_input_for_custom_frontend_user_th
     mcp_server_tool_call_round_trips_elicitation_for_thread(ElicitationThread::Start {
         params: ThreadStartParams {
             model: Some("mock-model".to_string()),
-            approval_policy: Some(codex_app_server_protocol::AskForApproval::Never),
-            sandbox: Some(codex_app_server_protocol::SandboxMode::DangerFullAccess),
-            thread_source: Some(codex_app_server_protocol::ThreadSource::User),
+            approval_policy: Some(omc_app_server_protocol::AskForApproval::Never),
+            sandbox: Some(omc_app_server_protocol::SandboxMode::DangerFullAccess),
+            thread_source: Some(omc_app_server_protocol::ThreadSource::User),
             ..Default::default()
         },
         session_source: "chatgpt",
@@ -687,8 +687,8 @@ async fn mcp_server_tool_call_uses_current_frontend_for_full_access_elicitation(
         source: CoreSessionSource::Exec,
         params: ThreadResumeParams {
             model: Some("mock-model".to_string()),
-            approval_policy: Some(codex_app_server_protocol::AskForApproval::Never),
-            sandbox: Some(codex_app_server_protocol::SandboxMode::DangerFullAccess),
+            approval_policy: Some(omc_app_server_protocol::AskForApproval::Never),
+            sandbox: Some(omc_app_server_protocol::SandboxMode::DangerFullAccess),
             ..Default::default()
         },
     })
@@ -699,7 +699,7 @@ async fn mcp_server_tool_call_uses_current_frontend_for_full_access_elicitation(
 async fn mcp_server_tool_call_declines_full_access_elicitation_without_form_input_capability()
 -> Result<()> {
     assert_full_access_form_elicitation_is_declined(FullAccessElicitationCase {
-        thread_source: Some(codex_app_server_protocol::ThreadSource::User),
+        thread_source: Some(omc_app_server_protocol::ThreadSource::User),
         client_advertises_standard_form_input: false,
     })
     .await
@@ -719,7 +719,7 @@ async fn mcp_server_tool_call_declines_full_access_elicitation_with_unspecified_
 async fn mcp_server_tool_call_declines_full_access_elicitation_for_automation_thread() -> Result<()>
 {
     assert_full_access_form_elicitation_is_declined(FullAccessElicitationCase {
-        thread_source: Some(codex_app_server_protocol::ThreadSource::Feature(
+        thread_source: Some(omc_app_server_protocol::ThreadSource::Feature(
             "automation".to_string(),
         )),
         client_advertises_standard_form_input: true,
@@ -730,14 +730,14 @@ async fn mcp_server_tool_call_declines_full_access_elicitation_for_automation_th
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn mcp_server_tool_call_declines_full_access_elicitation_for_subagent_thread() -> Result<()> {
     assert_full_access_form_elicitation_is_declined(FullAccessElicitationCase {
-        thread_source: Some(codex_app_server_protocol::ThreadSource::Subagent),
+        thread_source: Some(omc_app_server_protocol::ThreadSource::Subagent),
         client_advertises_standard_form_input: true,
     })
     .await
 }
 
 struct FullAccessElicitationCase {
-    thread_source: Option<codex_app_server_protocol::ThreadSource>,
+    thread_source: Option<omc_app_server_protocol::ThreadSource>,
     client_advertises_standard_form_input: bool,
 }
 
@@ -764,19 +764,19 @@ async fn assert_full_access_form_elicitation_is_declined(
     } = mcp
         .start_thread(ThreadStartParams {
             model: Some("mock-model".to_string()),
-            approval_policy: Some(codex_app_server_protocol::AskForApproval::Never),
-            sandbox: Some(codex_app_server_protocol::SandboxMode::DangerFullAccess),
+            approval_policy: Some(omc_app_server_protocol::AskForApproval::Never),
+            sandbox: Some(omc_app_server_protocol::SandboxMode::DangerFullAccess),
             thread_source: case.thread_source,
             ..Default::default()
         })
         .await?;
     assert_eq!(
         approval_policy,
-        codex_app_server_protocol::AskForApproval::Never
+        omc_app_server_protocol::AskForApproval::Never
     );
     assert_eq!(
         sandbox,
-        codex_app_server_protocol::SandboxPolicy::DangerFullAccess
+        omc_app_server_protocol::SandboxPolicy::DangerFullAccess
     );
 
     let request_id = mcp
@@ -864,15 +864,15 @@ async fn mcp_server_tool_call_round_trips_elicitation_for_thread(
             } = timeout(DEFAULT_READ_TIMEOUT, mcp.read_response(resume_id)).await??;
             assert_eq!(
                 thread.source,
-                codex_app_server_protocol::SessionSource::from(source)
+                omc_app_server_protocol::SessionSource::from(source)
             );
             assert_eq!(
                 approval_policy,
-                codex_app_server_protocol::AskForApproval::Never
+                omc_app_server_protocol::AskForApproval::Never
             );
             assert_eq!(
                 sandbox,
-                codex_app_server_protocol::SandboxPolicy::DangerFullAccess
+                omc_app_server_protocol::SandboxPolicy::DangerFullAccess
             );
             thread
         }
@@ -1016,10 +1016,10 @@ async fn mcp_server_elicitation_survives_environment_runtime_refresh() -> Result
     let thread_start_id = mcp
         .send_thread_start_request(ThreadStartParams {
             model: Some("mock-model".to_string()),
-            approval_policy: Some(codex_app_server_protocol::AskForApproval::UnlessTrusted),
+            approval_policy: Some(omc_app_server_protocol::AskForApproval::UnlessTrusted),
             environments: Some(vec![TurnEnvironmentParams {
                 environment_id: LATE_ENVIRONMENT_ID.to_string(),
-                cwd: codex_utils_absolute_path::AbsolutePathBuf::try_from(
+                cwd: omc_utils_absolute_path::AbsolutePathBuf::try_from(
                     capability_root.path().to_path_buf(),
                 )?
                 .into(),
@@ -1118,7 +1118,7 @@ async fn mcp_server_tool_call_forwards_url_elicitation() -> Result<()> {
     let ThreadStartResponse { thread, .. } = mcp
         .start_thread(ThreadStartParams {
             model: Some("mock-model".to_string()),
-            approval_policy: Some(codex_app_server_protocol::AskForApproval::UnlessTrusted),
+            approval_policy: Some(omc_app_server_protocol::AskForApproval::UnlessTrusted),
             ..Default::default()
         })
         .await?;
@@ -1316,7 +1316,7 @@ async fn mcp_tool_call_completion_notification_contains_truncated_large_result()
         .collect();
     assert_eq!(completions.len(), 1);
     let reference = serde_json::from_value(completions[0]["runtime_payload"].clone())?;
-    let payload = codex_rollout_trace::PayloadReader::new(&bundle).read_json(&reference)?;
+    let payload = omc_rollout_trace::PayloadReader::new(&bundle).read_json(&reference)?;
     let expected = json!({
         "content": [
             {"type": "text", "text": "large-mcp-content-".repeat(DEFAULT_OUTPUT_BYTES_CAP / 8)},
@@ -1453,7 +1453,7 @@ async fn mcp_tool_call_hint_survives_mid_call_thread_read_and_resume(
         .start_thread(ThreadStartParams {
             history_mode: Some(ThreadHistoryMode::Paginated),
             model: Some("mock-model".to_string()),
-            approval_policy: Some(codex_app_server_protocol::AskForApproval::UnlessTrusted),
+            approval_policy: Some(omc_app_server_protocol::AskForApproval::UnlessTrusted),
             ..Default::default()
         })
         .await?;

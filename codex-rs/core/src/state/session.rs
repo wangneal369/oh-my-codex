@@ -1,10 +1,10 @@
 //! Session-wide mutable state.
 
-use codex_protocol::dynamic_tools::DynamicToolSpec;
-use codex_protocol::models::BaseInstructionsProvenance;
+use omc_protocol::dynamic_tools::DynamicToolSpec;
+use omc_protocol::models::BaseInstructionsProvenance;
 #[cfg(test)]
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ReasoningEffort;
 use std::collections::BTreeSet;
 use std::collections::HashSet;
 use std::collections::VecDeque;
@@ -24,15 +24,15 @@ use crate::session::session::SessionConfiguration;
 use crate::session::startup_prewarm::SessionStartupPrewarmHandle;
 use crate::session::time_reminder::CurrentTimeReminderState;
 use crate::session::turn_context::TurnContext;
-use codex_history::ResponseItemEnvelope;
-use codex_history::TurnAttribution;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::RateLimitSnapshot;
-use codex_protocol::protocol::TokenUsage;
-use codex_protocol::protocol::TokenUsageInfo;
-use codex_protocol::protocol::TokenUsageRecord;
-use codex_protocol::protocol::TurnContextItem;
+use omc_history::ResponseItemEnvelope;
+use omc_history::TurnAttribution;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::RateLimitSnapshot;
+use omc_protocol::protocol::TokenUsage;
+use omc_protocol::protocol::TokenUsageInfo;
+use omc_protocol::protocol::TokenUsageRecord;
+use omc_protocol::protocol::TurnContextItem;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::AbortOnDropHandle;
 
@@ -123,7 +123,7 @@ pub(crate) struct SessionState {
     pub(crate) shell_snapshot_prewarm: Option<AbortOnDropHandle<()>>,
     pub(crate) current_time_reminder: CurrentTimeReminderState,
     pub(crate) active_connector_selection: HashSet<String>,
-    pub(crate) pending_session_start_sources: VecDeque<codex_hooks::SessionStartSource>,
+    pub(crate) pending_session_start_sources: VecDeque<omc_hooks::SessionStartSource>,
     next_turn_is_first: bool,
     initial_settings_pending: bool,
 }
@@ -473,14 +473,14 @@ impl SessionState {
 
     pub(crate) fn queue_pending_session_start_source(
         &mut self,
-        value: codex_hooks::SessionStartSource,
+        value: omc_hooks::SessionStartSource,
     ) {
         self.pending_session_start_sources.push_back(value);
     }
 
     pub(crate) fn take_pending_session_start_source(
         &mut self,
-    ) -> Option<codex_hooks::SessionStartSource> {
+    ) -> Option<omc_hooks::SessionStartSource> {
         self.pending_session_start_sources.pop_front()
     }
 }

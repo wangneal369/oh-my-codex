@@ -1,8 +1,8 @@
 //! Exercise the rendered host names and tool dispatch against the same step snapshot.
 
 use super::*;
-use codex_skills::SETTINGS_SKILL_NAME;
-use codex_skills::SkillPolicy;
+use omc_skills::SETTINGS_SKILL_NAME;
+use omc_skills::SkillPolicy;
 use pretty_assertions::assert_eq;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -106,11 +106,11 @@ async fn enabled_host_skills_are_readable_by_name_even_when_hidden() -> TestResu
         step.insert(snapshot.clone());
         step.insert(host_skills_read()?);
         if pathless {
-            step.insert(codex_skills_extension::PathlessHostSkills);
+            step.insert(omc_skills_extension::PathlessHostSkills);
         }
         // Only the system copy needs the step-specific visibility override.
         if session == HostOnly {
-            step.insert(codex_skills_extension::ShowSettingsSkill);
+            step.insert(omc_skills_extension::ShowSettingsSkill);
         }
         let body = harness.render().await?;
         assert!(!body.contains("- hidden"), "{body}");

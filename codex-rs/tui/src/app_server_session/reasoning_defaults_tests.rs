@@ -2,9 +2,9 @@
 
 use super::*;
 use crate::legacy_core::config::ConfigBuilder;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::ServerNotification;
-use codex_protocol::config_types::ReasoningSummary;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::ServerNotification;
+use omc_protocol::config_types::ReasoningSummary;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -66,20 +66,20 @@ stream_max_retries = 0
         crate::legacy_core::config::set_project_trust_level(
             home.path(),
             &std::env::current_dir()?,
-            codex_protocol::config_types::TrustLevel::Trusted,
+            omc_protocol::config_types::TrustLevel::Trusted,
         )
         .map_err(|error| color_eyre::eyre::eyre!(error.to_string()))?;
         let mut server_config = ConfigBuilder::default()
             .codex_home(home.path().to_path_buf())
             .build()
             .await?;
-        let mut catalog = codex_models_manager::bundled_models_response()?;
+        let mut catalog = omc_models_manager::bundled_models_response()?;
         catalog
             .models
             .iter_mut()
             .find(|model| model.slug == "gpt-5.5")
             .expect("bundled model")
-            .default_reasoning_summary = codex_protocol::config_types::ReasoningSummary::Concise;
+            .default_reasoning_summary = omc_protocol::config_types::ReasoningSummary::Concise;
         server_config.model_catalog = Some(catalog);
         let client_home = tempfile::tempdir()?;
         let config = if mode == ThreadParamsMode::Remote {
@@ -156,7 +156,7 @@ stream_max_retries = 0
                     {
                         assert_eq!(
                             completed.turn.status,
-                            codex_app_server_protocol::TurnStatus::Completed
+                            omc_app_server_protocol::TurnStatus::Completed
                         );
                         return;
                     }

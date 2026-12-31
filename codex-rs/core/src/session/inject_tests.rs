@@ -1,12 +1,12 @@
 use crate::session::tests::make_session_and_context_with_rx;
-use codex_features::Feature;
-use codex_history::CodexHarnessMetadata;
-use codex_history::ResponseItemEnvelope;
-use codex_history::RolloutItem;
-use codex_protocol::models::ConfigurationReasoning;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::EventMsg;
+use omc_features::Feature;
+use omc_history::CodexHarnessMetadata;
+use omc_history::ResponseItemEnvelope;
+use omc_history::RolloutItem;
+use omc_protocol::models::ConfigurationReasoning;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::EventMsg;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]

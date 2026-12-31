@@ -1,6 +1,6 @@
 //! Retains bounded failure details and native causes while redacting credential JSON data errors.
 
-use codex_keyring_store::CredentialStoreError;
+use omc_keyring_store::CredentialStoreError;
 use std::io::ErrorKind;
 
 #[derive(thiserror::Error)]
@@ -64,7 +64,7 @@ fn io_reason(kind: ErrorKind) -> Option<&'static str> {
         ErrorKind::IsADirectory => Some("is_directory"),
         ErrorKind::NotADirectory => Some("not_directory"),
         ErrorKind::InvalidData => Some("invalid_data"),
-        _ => codex_otel::auth_storage::secure_error_kind(kind),
+        _ => omc_otel::auth_storage::secure_error_kind(kind),
     }
 }
 
@@ -77,7 +77,7 @@ pub(super) fn with_context(
     source: impl Into<anyhow::Error>,
 ) -> std::io::Error {
     let mut source = source.into();
-    let (stage, mut reason) = match codex_secrets::local_failure(&source) {
+    let (stage, mut reason) = match omc_secrets::local_failure(&source) {
         Some((stage, reason)) => (Some(stage), reason),
         None => (None, None),
     };

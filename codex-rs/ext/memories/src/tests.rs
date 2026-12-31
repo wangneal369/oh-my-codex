@@ -1,25 +1,25 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use codex_extension_api::ContextContributor;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::NoopTurnItemEmitter;
-use codex_extension_api::PromptFragment;
-use codex_extension_api::PromptSlot;
-use codex_extension_api::ToolCall;
-use codex_extension_api::ToolCallSource;
-use codex_extension_api::ToolContributor;
-use codex_extension_api::ToolExecutor;
-use codex_extension_api::ToolName;
-use codex_extension_api::ToolPayload;
-use codex_protocol::MemoryVersion;
-use codex_protocol::models::ContentItem;
-use codex_tools::ToolOutput;
-use codex_utils_absolute_path::test_support::PathBufExt;
-use codex_utils_absolute_path::test_support::PathExt;
-use codex_utils_absolute_path::test_support::test_path_buf;
-use codex_utils_output_truncation::TruncationPolicy;
+use omc_extension_api::ContextContributor;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::NoopTurnItemEmitter;
+use omc_extension_api::PromptFragment;
+use omc_extension_api::PromptSlot;
+use omc_extension_api::ToolCall;
+use omc_extension_api::ToolCallSource;
+use omc_extension_api::ToolContributor;
+use omc_extension_api::ToolExecutor;
+use omc_extension_api::ToolName;
+use omc_extension_api::ToolPayload;
+use omc_protocol::MemoryVersion;
+use omc_protocol::models::ContentItem;
+use omc_tools::ToolOutput;
+use omc_utils_absolute_path::test_support::PathBufExt;
+use omc_utils_absolute_path::test_support::PathExt;
+use omc_utils_absolute_path::test_support::test_path_buf;
+use omc_utils_output_truncation::TruncationPolicy;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -64,7 +64,7 @@ fn tools_are_not_contributed_when_disabled() {
     let extension = MemoriesExtension::default();
     let thread_store = ExtensionData::new("thread");
     thread_store.insert(MemoriesExtensionConfig {
-        version: codex_protocol::MemoryVersion::V1,
+        version: omc_protocol::MemoryVersion::V1,
         enabled: false,
         dedicated_tools: true,
         codex_home: test_path_buf("/tmp/codex-home").abs(),
@@ -82,7 +82,7 @@ fn tools_are_not_contributed_when_dedicated_tools_disabled() {
     let extension = MemoriesExtension::default();
     let thread_store = ExtensionData::new("thread");
     thread_store.insert(MemoriesExtensionConfig {
-        version: codex_protocol::MemoryVersion::V1,
+        version: omc_protocol::MemoryVersion::V1,
         enabled: true,
         dedicated_tools: false,
         codex_home: test_path_buf("/tmp/codex-home").abs(),
@@ -100,7 +100,7 @@ fn tools_are_contributed_when_enabled_with_dedicated_tools() {
     let extension = MemoriesExtension::default();
     let thread_store = ExtensionData::new("thread");
     thread_store.insert(MemoriesExtensionConfig {
-        version: codex_protocol::MemoryVersion::V1,
+        version: omc_protocol::MemoryVersion::V1,
         enabled: true,
         dedicated_tools: true,
         codex_home: test_path_buf("/tmp/codex-home").abs(),
@@ -125,12 +125,12 @@ fn tools_are_contributed_when_enabled_with_dedicated_tools() {
 
 #[test]
 fn install_registers_dedicated_tool_contributor() {
-    let mut builder = ExtensionRegistryBuilder::<codex_core::config::Config>::new();
+    let mut builder = ExtensionRegistryBuilder::<omc_core::config::Config>::new();
     crate::install(&mut builder, /*metrics_client*/ None);
     let registry = builder.build();
     let thread_store = ExtensionData::new("thread");
     thread_store.insert(MemoriesExtensionConfig {
-        version: codex_protocol::MemoryVersion::V1,
+        version: omc_protocol::MemoryVersion::V1,
         enabled: true,
         dedicated_tools: true,
         codex_home: test_path_buf("/tmp/codex-home").abs(),
@@ -227,7 +227,7 @@ async fn v2_prompt_preserves_the_summary_across_utf8_fragment_boundaries() {
         assert_eq!(fragment.slot(), PromptSlot::DeveloperPolicy);
         assert_eq!(
             fragment.content_kind().0,
-            codex_core::context::MemoryContextFragment::READ_INSTRUCTIONS_KIND
+            omc_core::context::MemoryContextFragment::READ_INSTRUCTIONS_KIND
         );
         let ContentItem::InputText { text } = fragment.content() else {
             panic!("expected memory instructions");
@@ -259,9 +259,9 @@ async fn add_ad_hoc_note_tool_creates_note_file() {
             codex_turn_metadata: None,
             truncation_policy: TruncationPolicy::Bytes(1024),
             source: ToolCallSource::Direct,
-            conversation_history: codex_extension_api::ConversationHistory::default(),
+            conversation_history: omc_extension_api::ConversationHistory::default(),
             turn_item_emitter: Arc::new(NoopTurnItemEmitter),
-            attachment_store: codex_core::passthrough_image_store(),
+            attachment_store: omc_core::passthrough_image_store(),
             ephemeral: false,
             environments: Vec::new(),
             payload: payload.clone(),
@@ -331,9 +331,9 @@ async fn add_ad_hoc_note_tool_rejects_paths_as_filenames() {
             codex_turn_metadata: None,
             truncation_policy: TruncationPolicy::Bytes(1024),
             source: ToolCallSource::Direct,
-            conversation_history: codex_extension_api::ConversationHistory::default(),
+            conversation_history: omc_extension_api::ConversationHistory::default(),
             turn_item_emitter: Arc::new(NoopTurnItemEmitter),
-            attachment_store: codex_core::passthrough_image_store(),
+            attachment_store: omc_core::passthrough_image_store(),
             ephemeral: false,
             environments: Vec::new(),
             payload,
@@ -380,9 +380,9 @@ async fn read_tool_reads_memory_file() {
             codex_turn_metadata: None,
             truncation_policy: TruncationPolicy::Bytes(1024),
             source: ToolCallSource::Direct,
-            conversation_history: codex_extension_api::ConversationHistory::default(),
+            conversation_history: omc_extension_api::ConversationHistory::default(),
             turn_item_emitter: Arc::new(NoopTurnItemEmitter),
-            attachment_store: codex_core::passthrough_image_store(),
+            attachment_store: omc_core::passthrough_image_store(),
             ephemeral: false,
             environments: Vec::new(),
             payload: payload.clone(),
@@ -499,9 +499,9 @@ async fn search_tool_accepts_multiple_queries() {
             codex_turn_metadata: None,
             truncation_policy: TruncationPolicy::Bytes(1024),
             source: ToolCallSource::Direct,
-            conversation_history: codex_extension_api::ConversationHistory::default(),
+            conversation_history: omc_extension_api::ConversationHistory::default(),
             turn_item_emitter: Arc::new(NoopTurnItemEmitter),
-            attachment_store: codex_core::passthrough_image_store(),
+            attachment_store: omc_core::passthrough_image_store(),
             ephemeral: false,
             environments: Vec::new(),
             payload: payload.clone(),
@@ -580,9 +580,9 @@ async fn search_tool_accepts_windowed_all_match_mode() {
             codex_turn_metadata: None,
             truncation_policy: TruncationPolicy::Bytes(1024),
             source: ToolCallSource::Direct,
-            conversation_history: codex_extension_api::ConversationHistory::default(),
+            conversation_history: omc_extension_api::ConversationHistory::default(),
             turn_item_emitter: Arc::new(NoopTurnItemEmitter),
-            attachment_store: codex_core::passthrough_image_store(),
+            attachment_store: omc_core::passthrough_image_store(),
             ephemeral: false,
             environments: Vec::new(),
             payload: payload.clone(),
@@ -645,9 +645,9 @@ async fn search_tool_rejects_legacy_single_query() {
             codex_turn_metadata: None,
             truncation_policy: TruncationPolicy::Bytes(1024),
             source: ToolCallSource::Direct,
-            conversation_history: codex_extension_api::ConversationHistory::default(),
+            conversation_history: omc_extension_api::ConversationHistory::default(),
             turn_item_emitter: Arc::new(NoopTurnItemEmitter),
-            attachment_store: codex_core::passthrough_image_store(),
+            attachment_store: omc_core::passthrough_image_store(),
             ephemeral: false,
             environments: Vec::new(),
             payload,

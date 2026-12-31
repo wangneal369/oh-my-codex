@@ -1,8 +1,8 @@
 //! Cloud plugin publication and first-turn admission during startup prewarm.
 
 use super::*;
-use codex_core::CloudCatalogRefreshPolicy;
-use codex_protocol::protocol::EventMsg;
+use omc_core::CloudCatalogRefreshPolicy;
+use omc_protocol::protocol::EventMsg;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 

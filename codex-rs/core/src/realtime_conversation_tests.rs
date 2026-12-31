@@ -16,25 +16,25 @@ use super::wrap_realtime_delegation_input;
 use crate::context::RealtimeDelegationSource;
 use async_channel::bounded;
 use base64::Engine;
-use codex_api::ApiError;
-use codex_api::RealtimeEventParser;
-use codex_features::Feature;
-use codex_features::RuntimeAuthMode;
-use codex_login::CodexAuth;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::protocol::CodexResponseHandoffMode;
-use codex_protocol::protocol::ConversationStartParams;
-use codex_protocol::protocol::ConversationTextParams;
-use codex_protocol::protocol::ConversationTextRole;
-use codex_protocol::protocol::RealtimeConversationVersion;
-use codex_protocol::protocol::RealtimeHandoffRequested;
-use codex_protocol::protocol::RealtimeOutputModality;
-use codex_protocol::protocol::RealtimeTranscriptEntry;
-use codex_runtime_agent_instance::AgentHostAuthorization;
-use codex_runtime_agent_instance::RuntimeAuthManager;
-use codex_runtime_agent_instance::RuntimeRegistrationMetadata;
-use codex_runtime_agent_instance::RuntimeRole;
+use omc_api::ApiError;
+use omc_api::RealtimeEventParser;
+use omc_features::Feature;
+use omc_features::RuntimeAuthMode;
+use omc_login::CodexAuth;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::protocol::CodexResponseHandoffMode;
+use omc_protocol::protocol::ConversationStartParams;
+use omc_protocol::protocol::ConversationTextParams;
+use omc_protocol::protocol::ConversationTextRole;
+use omc_protocol::protocol::RealtimeConversationVersion;
+use omc_protocol::protocol::RealtimeHandoffRequested;
+use omc_protocol::protocol::RealtimeOutputModality;
+use omc_protocol::protocol::RealtimeTranscriptEntry;
+use omc_runtime_agent_instance::AgentHostAuthorization;
+use omc_runtime_agent_instance::RuntimeAuthManager;
+use omc_runtime_agent_instance::RuntimeRegistrationMetadata;
+use omc_runtime_agent_instance::RuntimeRole;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -154,7 +154,7 @@ async fn prepared_realtime_routing_follows_selected_api_key_and_explicit_overrid
 #[tokio::test]
 async fn explicit_isolation_rejects_realtime_startup_context() {
     let (mut session, _) = crate::session::tests::make_session_and_context().await;
-    session.isolation = codex_extension_api::SessionIsolation::Explicit;
+    session.isolation = omc_extension_api::SessionIsolation::Explicit;
     let mut params = websocket_start_params();
     params.include_startup_context = true;
     let Err(error) = prepare_realtime_start(&Arc::new(session), params).await else {
@@ -257,10 +257,10 @@ async fn natural_close_finishes_before_successor_and_ignores_old_identity() {
     use super::ConversationState;
     use super::RealtimeConversationEnd;
     use super::RealtimeHandoffAdmission;
-    use codex_protocol::protocol::Event;
-    use codex_protocol::protocol::EventMsg;
-    use codex_protocol::protocol::RealtimeConversationStartedEvent;
-    use codex_protocol::protocol::RealtimeConversationVersion;
+    use omc_protocol::protocol::Event;
+    use omc_protocol::protocol::EventMsg;
+    use omc_protocol::protocol::RealtimeConversationStartedEvent;
+    use omc_protocol::protocol::RealtimeConversationVersion;
     use std::sync::atomic::AtomicBool;
     use tokio::sync::oneshot;
     use tokio_util::sync::CancellationToken;
@@ -700,7 +700,7 @@ fn uses_frameless_alpha_header_for_realtime_v3() {
 
 #[test]
 fn realtime_headers_include_only_non_default_originator() {
-    let default_originator = codex_login::default_client::originator();
+    let default_originator = omc_login::default_client::originator();
     for (originator, expected_header) in [
         ("codex_work_desktop", Some("codex_work_desktop")),
         (default_originator.value.as_str(), None),

@@ -1,6 +1,6 @@
 use crate::EnvironmentPathUri;
 use crate::PathUri;
-use codex_utils_model_facing_id::RegisteredEnvironmentId;
+use omc_utils_model_facing_id::RegisteredEnvironmentId;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;

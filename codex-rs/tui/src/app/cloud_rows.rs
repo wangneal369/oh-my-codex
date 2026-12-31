@@ -11,9 +11,9 @@ use crate::backend_id::BackendId;
 use crate::backend_id::ThreadKey;
 use crate::reactive::OrderedStarts;
 use crate::reactive::Task;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::AccountUpdateReason;
-use codex_app_server_protocol::ThreadStatus::Idle;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::AccountUpdateReason;
+use omc_app_server_protocol::ThreadStatus::Idle;
 use std::task::Poll;
 use tokio::sync::OnceCell;
 

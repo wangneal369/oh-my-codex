@@ -11,24 +11,24 @@ use app_test_support::MockResponsesConfig;
 use app_test_support::TestAppServer;
 use app_test_support::create_fake_rollout;
 use app_test_support::create_mock_responses_server_repeating_assistant;
-use codex_app_server_protocol::ClientInfo;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::InitializeCapabilities;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadListResponse;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadReadStateChangedNotification;
-use codex_app_server_protocol::ThreadReadStateUpdateResponse;
-use codex_app_server_protocol::ThreadRevertParams;
-use codex_app_server_protocol::ThreadRevertResponse;
-use codex_app_server_protocol::ThreadSource;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::UserInput;
-use codex_features::Feature;
+use omc_app_server_protocol::ClientInfo;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::InitializeCapabilities;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadListResponse;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadReadStateChangedNotification;
+use omc_app_server_protocol::ThreadReadStateUpdateResponse;
+use omc_app_server_protocol::ThreadRevertParams;
+use omc_app_server_protocol::ThreadRevertResponse;
+use omc_app_server_protocol::ThreadSource;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::UserInput;
+use omc_features::Feature;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use tempfile::TempDir;
@@ -202,7 +202,7 @@ async fn read_state_tracks_terminal_activity_and_reverted_history(
         .context("durable completed chat should have read state")?;
     assert_eq!(
         first.first_unread,
-        Some(codex_app_server_protocol::ThreadUnreadPosition::Turn {
+        Some(omc_app_server_protocol::ThreadUnreadPosition::Turn {
             turn_id: completed.turn.id.clone()
         })
     );
@@ -251,7 +251,7 @@ async fn read_state_tracks_terminal_activity_and_reverted_history(
         timeout(TIMEOUT, server.read_response(id)).await??;
     assert_eq!(
         marked.read_state.first_unread,
-        Some(codex_app_server_protocol::ThreadUnreadPosition::ThreadStart)
+        Some(omc_app_server_protocol::ThreadUnreadPosition::ThreadStart)
     );
     let changed: ThreadReadStateChangedNotification = timeout(
         TIMEOUT,

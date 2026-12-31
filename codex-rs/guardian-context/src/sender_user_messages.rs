@@ -1,10 +1,10 @@
 //! Both reviewers consume the same host-rendered, delivery-bound sender evidence.
 
-use codex_history::RetainedContext;
-use codex_history::RetainedSource;
-use codex_history::RetainedSourceId;
-use codex_history::RetainedSourceRole;
-use codex_protocol::ResponseItemId;
+use omc_history::RetainedContext;
+use omc_history::RetainedSource;
+use omc_history::RetainedSourceId;
+use omc_history::RetainedSourceRole;
+use omc_protocol::ResponseItemId;
 
 use crate::ContextSection;
 use crate::SectionContributor;

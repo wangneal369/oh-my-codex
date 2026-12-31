@@ -1,18 +1,18 @@
 #![recursion_limit = "256"]
 
 use clap::Parser;
-use codex_app_server::AppServerCodeModeHostArgs;
-use codex_app_server::AppServerRuntimeOptions;
-use codex_app_server::AppServerTransport;
-use codex_app_server::PluginMcpLaunchArgs;
-use codex_app_server::PluginStartupTasks;
-use codex_app_server::run_main_with_transport_options;
-use codex_arg0::Arg0DispatchPaths;
-use codex_arg0::arg0_dispatch_or_else;
-use codex_config::LoaderOverrides;
-use codex_protocol::protocol::SessionSource;
-use codex_utils_cli::CliConfigOverrides;
-use codex_websocket_auth::WebsocketAuthArgs;
+use omc_app_server::AppServerCodeModeHostArgs;
+use omc_app_server::AppServerRuntimeOptions;
+use omc_app_server::AppServerTransport;
+use omc_app_server::PluginMcpLaunchArgs;
+use omc_app_server::PluginStartupTasks;
+use omc_app_server::run_main_with_transport_options;
+use omc_arg0::Arg0DispatchPaths;
+use omc_arg0::arg0_dispatch_or_else;
+use omc_config::LoaderOverrides;
+use omc_protocol::protocol::SessionSource;
+use omc_utils_cli::CliConfigOverrides;
+use omc_websocket_auth::WebsocketAuthArgs;
 use std::path::PathBuf;
 
 #[cfg(all(
@@ -32,7 +32,7 @@ const DISABLE_MANAGED_CONFIG_ENV_VAR: &str = "CODEX_APP_SERVER_DISABLE_MANAGED_C
 #[command(version)]
 struct AppServerArgs {
     #[command(flatten)]
-    server_startup: codex_utils_cli::ServerStartupOptions,
+    server_startup: omc_utils_cli::ServerStartupOptions,
 
     /// Load frozen cloud skills from a JSON snapshot instead of a live skill service.
     #[arg(long, value_name = "PATH")]
@@ -87,7 +87,7 @@ struct AppServerArgs {
 }
 
 fn main() -> anyhow::Result<()> {
-    let remote_control_disabled = codex_app_server::take_remote_control_disabled_env();
+    let remote_control_disabled = omc_app_server::take_remote_control_disabled_env();
     arg0_dispatch_or_else(move |arg0_paths: Arg0DispatchPaths| async move {
         let AppServerArgs {
             server_startup,
@@ -131,9 +131,9 @@ fn main() -> anyhow::Result<()> {
         }
         runtime_options.remote_control_startup_mode =
             match (remote_control, remote_control_disabled) {
-                (true, _) => codex_app_server::RemoteControlStartupMode::EnabledEphemeral,
-                (false, true) => codex_app_server::RemoteControlStartupMode::DisabledEphemeral,
-                (false, false) => codex_app_server::RemoteControlStartupMode::ResolvePersisted,
+                (true, _) => omc_app_server::RemoteControlStartupMode::EnabledEphemeral,
+                (false, true) => omc_app_server::RemoteControlStartupMode::DisabledEphemeral,
+                (false, false) => omc_app_server::RemoteControlStartupMode::ResolvePersisted,
             };
 
         let exit = run_main_with_transport_options(
@@ -148,7 +148,7 @@ fn main() -> anyhow::Result<()> {
             runtime_options,
         )
         .await?;
-        if exit == codex_app_server::AppServerExit::Forced {
+        if exit == omc_app_server::AppServerExit::Forced {
             // Runtime teardown can wait forever for blocked rollout I/O.
             std::process::exit(0);
         }

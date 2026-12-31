@@ -9,9 +9,9 @@ use crate::TruncationObservation;
 use crate::budget::content_framing_tokens;
 use crate::budget::content_tokens;
 use crate::trusted_tool::MAX_TRUSTED_TOOL_CONTEXT_TOKENS;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::input_text;
-use codex_protocol::protocol::TruncationPolicy;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::input_text;
+use omc_protocol::protocol::TruncationPolicy;
 
 pub(super) fn apply(
     context: &mut CollectedContext,

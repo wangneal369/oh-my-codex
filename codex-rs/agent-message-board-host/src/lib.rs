@@ -10,33 +10,33 @@
 
 use chrono::DateTime;
 use chrono::Utc;
-use codex_agent_message_board_client::RemoteAgentMessageBoard;
-use codex_agent_message_board_extension::BoardBackend;
-use codex_agent_message_board_extension::local_board_options;
-use codex_core::CodexThread;
-use codex_core::MULTI_AGENT_V2_NAMESPACE_DESCRIPTION;
-use codex_core::ThreadManager;
-use codex_core::config::Config;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ThreadStartInput;
-use codex_features::Feature;
-use codex_message_board::LocalAgentMessageBoard;
-use codex_message_board::LocalBoardConnection;
-use codex_message_board::MessageBoardHost;
-use codex_message_board::NotificationDelivery;
-use codex_message_board::PostPreview;
-use codex_protocol::AgentPath;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::Result;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::Op;
-use codex_state::SqliteConfig;
-use codex_thread_store::ThreadStoreError;
-use codex_thread_store::ThreadStoreResult;
+use omc_agent_message_board_client::RemoteAgentMessageBoard;
+use omc_agent_message_board_extension::BoardBackend;
+use omc_agent_message_board_extension::local_board_options;
+use omc_core::CodexThread;
+use omc_core::MULTI_AGENT_V2_NAMESPACE_DESCRIPTION;
+use omc_core::ThreadManager;
+use omc_core::config::Config;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ThreadStartInput;
+use omc_features::Feature;
+use omc_message_board::LocalAgentMessageBoard;
+use omc_message_board::LocalBoardConnection;
+use omc_message_board::MessageBoardHost;
+use omc_message_board::NotificationDelivery;
+use omc_message_board::PostPreview;
+use omc_protocol::AgentPath;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::Result;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::Op;
+use omc_state::SqliteConfig;
+use omc_thread_store::ThreadStoreError;
+use omc_thread_store::ThreadStoreResult;
 use futures::future::BoxFuture;
 use std::sync::Arc;
 use std::sync::Weak;
@@ -47,7 +47,7 @@ pub fn install_agent_message_board(
     registry: &mut ExtensionRegistryBuilder<Config>,
     manager: Weak<ThreadManager>,
 ) {
-    codex_agent_message_board_client::install_notifications(registry, |input| {
+    omc_agent_message_board_client::install_notifications(registry, |input| {
         let board = input.thread_store.get::<RemoteAgentMessageBoard>()?;
         let host = input.thread_store.get::<LocalBoardHost>()?;
         Some((
@@ -58,7 +58,7 @@ pub fn install_agent_message_board(
             }),
         ))
     });
-    codex_agent_message_board_extension::install(
+    omc_agent_message_board_extension::install(
         registry,
         MULTI_AGENT_V2_NAMESPACE_DESCRIPTION,
         |config: &Config| config.multi_agent_v2.tool_namespace.clone(),

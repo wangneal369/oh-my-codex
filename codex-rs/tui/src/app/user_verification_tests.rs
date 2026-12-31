@@ -1,9 +1,9 @@
 //! Covers the controller's RPC boundary, cancellation generations, and proof redaction.
 
 use super::*;
-use codex_app_server_protocol::McpServerElicitationRequest;
-use codex_app_server_protocol::McpServerElicitationRequestParams;
-use codex_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::McpServerElicitationRequest;
+use omc_app_server_protocol::McpServerElicitationRequestParams;
+use omc_app_server_protocol::ServerRequest;
 use pretty_assertions::assert_eq;
 
 fn verification_request() -> ServerRequest {
@@ -94,7 +94,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
     };
     let thread_id = ThreadId::from_string(&params.thread_id)?;
     let (client, mut commands, _events) =
-        codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+        omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
     let expected_params = serde_json::json!({ "title": "Approve deployment?", "description": "Deploy the reviewed change.", "challenge": "AQID" });
     let proof =
         serde_json::json!({ "credentialId": "issued-credential", "signature": "issued-signature" });
@@ -105,7 +105,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
         let mut response_received = false;
         while let Some(command) = commands.recv().await {
             match command {
-                codex_app_server_client::InProcessCommand::Request {
+                omc_app_server_client::InProcessCommand::Request {
                     request,
                     response_tx,
                 } => {
@@ -123,7 +123,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
                                 continue;
                             }
                             if scenario == RpcScenario::MethodNotFound {
-                                Err(codex_app_server_protocol::JSONRPCErrorError {
+                                Err(omc_app_server_protocol::JSONRPCErrorError {
                                     code: -32601,
                                     message: "unknown method: private server diagnostic".into(),
                                     data: None,
@@ -134,7 +134,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
                                 ..
                             } = scenario
                             {
-                                Err(codex_app_server_protocol::JSONRPCErrorError {
+                                Err(omc_app_server_protocol::JSONRPCErrorError {
                                     code: -32603,
                                     message: "private native provider diagnostic".into(),
                                     data: Some(
@@ -156,7 +156,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
                     };
                     let _ = response_tx.send(Ok(response));
                 }
-                codex_app_server_client::InProcessCommand::ResolveServerRequest {
+                omc_app_server_client::InProcessCommand::ResolveServerRequest {
                     request_id,
                     result,
                     response_tx,
@@ -193,15 +193,15 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
                     }
                     return Ok::<_, color_eyre::Report>(());
                 }
-                codex_app_server_client::InProcessCommand::RejectServerRequest {
+                omc_app_server_client::InProcessCommand::RejectServerRequest {
                     error, ..
                 } => {
                     panic!("unexpected RPC error: {}", error.code)
                 }
-                codex_app_server_client::InProcessCommand::Notify { response_tx, .. } => {
+                omc_app_server_client::InProcessCommand::Notify { response_tx, .. } => {
                     let _ = response_tx.send(Ok(()));
                 }
-                codex_app_server_client::InProcessCommand::Shutdown { response_tx } => {
+                omc_app_server_client::InProcessCommand::Shutdown { response_tx } => {
                     let _ = response_tx.send(Ok(()));
                     break;
                 }
@@ -209,7 +209,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
         }
         color_eyre::eyre::bail!("connection closed before the elicitation response");
     });
-    let client = codex_app_server_client::AppServerClient::InProcess(client);
+    let client = omc_app_server_client::AppServerClient::InProcess(client);
     let shows_prompt = matches!(
         scenario,
         RpcScenario::Success | RpcScenario::CancelWithQueuedProof | RpcScenario::RemoteWorkspace
@@ -327,10 +327,10 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
         // second elicitation response before acknowledging this harmless read.
         session
             .request_handle()
-            .request_typed::<codex_app_server_protocol::UserVerificationStatusResponse>(
+            .request_typed::<omc_app_server_protocol::UserVerificationStatusResponse>(
                 ClientRequest::UserVerificationStatus {
                     request_id: RequestId::String("after-cancel".to_string()),
-                    params: codex_app_server_protocol::UserVerificationStatusParams {},
+                    params: omc_app_server_protocol::UserVerificationStatusParams {},
                 },
             )
             .await?;

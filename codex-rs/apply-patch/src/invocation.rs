@@ -3,10 +3,10 @@ use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::sync::LazyLock;
 
-use codex_exec_server::ExecutorFileSystem;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_exec_server::GetMetadataOptions;
-use codex_shell_command::bash::parse_literal_shell_word;
+use omc_exec_server::ExecutorFileSystem;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_exec_server::GetMetadataOptions;
+use omc_shell_command::bash::parse_literal_shell_word;
 use tree_sitter::Parser;
 use tree_sitter::Query;
 use tree_sitter::QueryCursor;
@@ -24,8 +24,8 @@ use crate::parser::Hunk;
 use crate::parser::ParseError;
 use crate::parser::parse_patch;
 use crate::unified_diff_from_chunks;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 use tree_sitter::LanguageError;
 
 const APPLY_PATCH_COMMANDS: [&str; 2] = ["apply_patch", "applypatch"];
@@ -484,7 +484,7 @@ fn extract_apply_patch_from_shell(
 mod tests {
     use super::*;
     use assert_matches::assert_matches;
-    use codex_exec_server::LOCAL_FS;
+    use omc_exec_server::LOCAL_FS;
     use pretty_assertions::assert_eq;
     use std::fs;
     use std::path::PathBuf;

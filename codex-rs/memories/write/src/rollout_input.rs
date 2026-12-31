@@ -3,26 +3,26 @@
 //! Budgets use the same token estimate as the rest of the memory pipeline.
 //! Extraction chunks preserve selected evidence in order within bounded messages.
 
-use codex_core::context::ContextualUserFragment;
-use codex_core::context::MemoryContextFragment;
-use codex_protocol::ToolName;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_rollout::ReverseJsonlScanner;
-use codex_rollout::RolloutItem;
-use codex_rollout::ScanOutcome;
-use codex_rollout::is_rollout_image_reference;
-use codex_rollout::open_rollout_seekable_reader;
-use codex_rollout::should_persist_response_item_for_memories;
-use codex_secrets::redact_secrets;
-use codex_utils_output_truncation::TruncationPolicy;
-use codex_utils_output_truncation::approx_bytes_for_tokens;
-use codex_utils_output_truncation::truncate_text;
+use omc_core::context::ContextualUserFragment;
+use omc_core::context::MemoryContextFragment;
+use omc_protocol::ToolName;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_rollout::ReverseJsonlScanner;
+use omc_rollout::RolloutItem;
+use omc_rollout::ScanOutcome;
+use omc_rollout::is_rollout_image_reference;
+use omc_rollout::open_rollout_seekable_reader;
+use omc_rollout::should_persist_response_item_for_memories;
+use omc_secrets::redact_secrets;
+use omc_utils_output_truncation::TruncationPolicy;
+use omc_utils_output_truncation::approx_bytes_for_tokens;
+use omc_utils_output_truncation::truncate_text;
 use std::collections::HashMap;
 use std::io::BufRead;
 use std::io::Read;
@@ -47,7 +47,7 @@ pub(crate) async fn read_recent_rollout_items(path: &Path) -> anyhow::Result<Vec
             .read_line(&mut header)?;
         anyhow::ensure!(
             matches!(
-                codex_rollout::parse_rollout_line(&header)?.item,
+                omc_rollout::parse_rollout_line(&header)?.item,
                 RolloutItem::SessionMeta(_)
             ),
             "memory extraction requires valid session metadata within the record limit"

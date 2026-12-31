@@ -10,16 +10,16 @@ use crate::guardian_assessment::parse_guardian_assessment;
 use crate::rate_limits::parse_all_rate_limits;
 use crate::safety_buffering::treatment_from_headers;
 use crate::telemetry::SseTelemetry;
-use codex_client::ByteStream;
-use codex_client::StreamResponse;
-use codex_http_client::CodexHeaderMap;
-use codex_protocol::ResponseUsageMetadata;
-use codex_protocol::error::ResponseIncompleteError;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::ModelVerification;
-use codex_protocol::protocol::TokenUsage;
-use codex_protocol::protocol::TurnModerationMetadataEvent;
-use codex_protocol::turn_input::CyberAccessProgram;
+use omc_client::ByteStream;
+use omc_client::StreamResponse;
+use omc_http_client::CodexHeaderMap;
+use omc_protocol::ResponseUsageMetadata;
+use omc_protocol::error::ResponseIncompleteError;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::ModelVerification;
+use omc_protocol::protocol::TokenUsage;
+use omc_protocol::protocol::TurnModerationMetadataEvent;
+use omc_protocol::turn_input::CyberAccessProgram;
 use eventsource_stream::Eventsource;
 use futures::StreamExt;
 use http::header::TRANSFER_ENCODING;
@@ -732,7 +732,7 @@ async fn process_sse_with_treatment(
                 debug!("SSE Error: {e:#}");
                 let error = match e {
                     eventsource_stream::EventStreamError::Transport(
-                        error @ codex_client::TransportError::Policy(_),
+                        error @ omc_client::TransportError::Policy(_),
                     ) => ApiError::Transport(error),
                     error => ApiError::Stream(error.to_string()),
                 };
@@ -847,12 +847,12 @@ mod tests {
     use super::*;
     use assert_matches::assert_matches;
     use bytes::Bytes;
-    use codex_client::StreamResponse;
-    use codex_client::TransportError;
-    use codex_http_client::RetryAfter;
-    use codex_protocol::models::MessagePhase;
-    use codex_protocol::models::ResponseItem;
-    use codex_protocol::protocol::MisalignmentErrorDetails;
+    use omc_client::StreamResponse;
+    use omc_client::TransportError;
+    use omc_http_client::RetryAfter;
+    use omc_protocol::models::MessagePhase;
+    use omc_protocol::models::ResponseItem;
+    use omc_protocol::protocol::MisalignmentErrorDetails;
     use futures::TryStreamExt;
     use futures::stream;
     use http::HeaderMap;
@@ -958,7 +958,7 @@ mod tests {
             Ok(ResponseEvent::Completed { end_turn: Some(false), .. }),
         ] if start_content.is_empty()
             && text == "First result."
-            && done_content == &vec![codex_protocol::models::ContentItem::OutputText {
+            && done_content == &vec![omc_protocol::models::ContentItem::OutputText {
                 annotations: None,
                 logprobs: None,
                 text: "First result.".to_string()
@@ -1550,7 +1550,7 @@ mod tests {
                         detailed_explanation: Some(
                             "The agent attempted an external transfer.".to_string()
                         ),
-                        steer: Some(codex_protocol::protocol::MisalignmentSteer {
+                        steer: Some(omc_protocol::protocol::MisalignmentSteer {
                             message: "Do not transfer the user's files.".to_string(),
                         }),
                     })

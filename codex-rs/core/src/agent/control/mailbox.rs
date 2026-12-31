@@ -3,10 +3,10 @@
 
 use crate::PendingAgentMessage;
 use crate::agent_communication::PENDING_MAILBOX_MESSAGES;
-use codex_diagnostics::GaugeGuard;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result;
+use omc_diagnostics::GaugeGuard;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::PoisonError;

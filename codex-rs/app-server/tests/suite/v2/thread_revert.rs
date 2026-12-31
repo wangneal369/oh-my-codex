@@ -6,47 +6,47 @@ use app_test_support::create_mock_responses_server_repeating_assistant;
 use app_test_support::create_mock_responses_server_sequence;
 use app_test_support::create_request_user_input_sse_response;
 use app_test_support::write_models_cache_with_models;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::ClientInfo;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::InitializeCapabilities;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SortDirection;
-use codex_app_server_protocol::ThreadForkParams;
-use codex_app_server_protocol::ThreadForkResponse;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadItemsListCursor;
-use codex_app_server_protocol::ThreadItemsListParams;
-use codex_app_server_protocol::ThreadItemsListResponse;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadRevertParams;
-use codex_app_server_protocol::ThreadRevertResponse;
-use codex_app_server_protocol::ThreadRevertedNotification;
-use codex_app_server_protocol::ThreadSettingsUpdatedNotification;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::ThreadTurnsListParams;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::TurnsPage;
-use codex_app_server_protocol::UserInput;
-use codex_features::Feature;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Personality;
-use codex_protocol::config_types::Settings;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_rollout::RolloutItem;
-use codex_rollout::read_session_meta_line;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::ClientInfo;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::InitializeCapabilities;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SortDirection;
+use omc_app_server_protocol::ThreadForkParams;
+use omc_app_server_protocol::ThreadForkResponse;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadItemsListCursor;
+use omc_app_server_protocol::ThreadItemsListParams;
+use omc_app_server_protocol::ThreadItemsListResponse;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadRevertParams;
+use omc_app_server_protocol::ThreadRevertResponse;
+use omc_app_server_protocol::ThreadRevertedNotification;
+use omc_app_server_protocol::ThreadSettingsUpdatedNotification;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::ThreadTurnsListParams;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::TurnsPage;
+use omc_app_server_protocol::UserInput;
+use omc_features::Feature;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Personality;
+use omc_protocol::config_types::Settings;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_rollout::RolloutItem;
+use omc_rollout::read_session_meta_line;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::LegacyAppPathString;
 use core_test_support::load_default_config_for_test;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
@@ -103,7 +103,7 @@ async fn thread_revert_rejects_ephemeral_without_losing_context(
     .await??;
     assert_eq!(
         error.error,
-        codex_app_server_protocol::JSONRPCErrorError {
+        omc_app_server_protocol::JSONRPCErrorError {
             code: -32600,
             message: "ephemeral threads do not support thread/revert".to_string(),
             data: None,
@@ -151,7 +151,7 @@ async fn thread_revert_preserves_model_selected_multi_agent_version(restart: boo
         .disable_feature(Feature::MultiAgentV2)
         .write(codex_home.path())?;
     let config = load_default_config_for_test(&codex_home).await;
-    let mut model = codex_core::test_support::construct_model_info_offline("mock-model", &config);
+    let mut model = omc_core::test_support::construct_model_info_offline("mock-model", &config);
     model.multi_agent_version = Some(MultiAgentVersion::V2);
     write_models_cache_with_models(codex_home.path(), vec![model]).await?;
     let mut mcp = TestAppServer::builder()
@@ -303,7 +303,7 @@ async fn thread_revert_preserves_fork_cutoff_after_cold_resume() -> Result<()> {
     let inherited_revert_cutoff =
         std::fs::read_to_string(parent.path.as_ref().expect("parent rollout"))?
             .lines()
-            .map(codex_rollout::parse_rollout_line)
+            .map(omc_rollout::parse_rollout_line)
             .collect::<Result<Vec<_>, _>>()?
             .into_iter()
             .find_map(|line| match line.item {

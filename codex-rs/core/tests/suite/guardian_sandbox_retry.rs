@@ -9,21 +9,21 @@ use anyhow::Context;
 use anyhow::Result;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use codex_core::config::Config;
-use codex_core::config::Constrained;
-use codex_features::Feature;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::items::CommandExecutionStatus;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::GranularApprovalConfig;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::ItemStartedEvent;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::sandbox::SandboxType;
+use omc_core::config::Config;
+use omc_core::config::Constrained;
+use omc_features::Feature;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::items::CommandExecutionStatus;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::GranularApprovalConfig;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::ItemStartedEvent;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::sandbox::SandboxType;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_function_call;
@@ -331,7 +331,7 @@ async fn check_guardian_retry(allow_retry: bool) -> Result<()> {
         .collect::<Result<Vec<_>>>()?;
     let action = json!({
         "tool": "exec_command", "command": ["/bin/zsh", "-c", "touch marker"],
-        "environment_id": codex_exec_server::REMOTE_ENVIRONMENT_ID,
+        "environment_id": omc_exec_server::REMOTE_ENVIRONMENT_ID,
         "cwd": test.config.cwd.to_string_lossy(), "tty": false,
         "sandbox_permissions": "use_default",
     });

@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use codex_config::ScopedSkillsConfig;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
+use omc_config::ScopedSkillsConfig;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
 use futures::SinkExt;
 use futures::StreamExt;
 use http::HeaderValue;

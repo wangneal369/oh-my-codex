@@ -3,15 +3,15 @@ use crate::app_event::ConnectorsSnapshot;
 use crate::bottom_pane::ExperimentalFeatureItem;
 use crate::chatwidget::connectors::ConnectorsCacheState;
 use crate::hooks_rpc::HooksListTarget;
-use codex_app_server_protocol::HookErrorInfo;
-use codex_app_server_protocol::HooksListEntry;
-use codex_app_server_protocol::MarketplaceLoadErrorInfo;
-use codex_app_server_protocol::MarketplaceRemoveResponse;
-use codex_app_server_protocol::PluginAvailability;
-use codex_app_server_protocol::PluginShareContext;
-use codex_app_server_protocol::PluginShareDiscoverability;
-use codex_app_server_protocol::PluginSource;
-use codex_app_server_protocol::AppInfo;
+use omc_app_server_protocol::HookErrorInfo;
+use omc_app_server_protocol::HooksListEntry;
+use omc_app_server_protocol::MarketplaceLoadErrorInfo;
+use omc_app_server_protocol::MarketplaceRemoveResponse;
+use omc_app_server_protocol::PluginAvailability;
+use omc_app_server_protocol::PluginShareContext;
+use omc_app_server_protocol::PluginShareDiscoverability;
+use omc_app_server_protocol::PluginSource;
+use omc_app_server_protocol::AppInfo;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -681,8 +681,8 @@ async fn plugin_detail_popup_snapshot_labels_personal_marketplace_as_local() {
         Some("Turn Figma files into implementation context."),
         &["design-review", "extract-copy"],
         &[
-            (codex_app_server_protocol::HookEventName::PreToolUse, 1),
-            (codex_app_server_protocol::HookEventName::Stop, 2),
+            (omc_app_server_protocol::HookEventName::PreToolUse, 1),
+            (omc_app_server_protocol::HookEventName::Stop, 2),
         ],
         &["Figma", "Slack"],
         &["figma-mcp", "docs-mcp"],
@@ -1042,8 +1042,8 @@ async fn plugin_detail_popup_snapshot_shows_npm_source() {
         Some("Turn Figma files into implementation context."),
         &["design-review", "extract-copy"],
         &[
-            (codex_app_server_protocol::HookEventName::PreToolUse, 1),
-            (codex_app_server_protocol::HookEventName::Stop, 2),
+            (omc_app_server_protocol::HookEventName::PreToolUse, 1),
+            (omc_app_server_protocol::HookEventName::Stop, 2),
         ],
         &["Figma", "Slack"],
         &["figma-mcp", "docs-mcp"],
@@ -1081,8 +1081,8 @@ async fn plugin_detail_popup_distinguishes_admin_installed_from_enabled() {
         Some("Turn Figma files into implementation context."),
         &["design-review", "extract-copy"],
         &[
-            (codex_app_server_protocol::HookEventName::PreToolUse, 1),
-            (codex_app_server_protocol::HookEventName::Stop, 2),
+            (omc_app_server_protocol::HookEventName::PreToolUse, 1),
+            (omc_app_server_protocol::HookEventName::Stop, 2),
         ],
         &["Figma", "Slack"],
         &["figma-mcp", "docs-mcp"],
@@ -3484,9 +3484,9 @@ async fn experimental_features_popup_snapshot() {
     let popup = render_bottom_popup(&chat, /*width*/ 80);
     assert_chatwidget_snapshot!("experimental_features_popup", popup);
 
-    let mut config = codex_config::types::TuiKeymap::default();
-    config.list.accept = Some(codex_config::types::KeybindingsSpec::One(
-        codex_config::types::KeybindingSpec("ctrl-x enter".to_string()),
+    let mut config = omc_config::types::TuiKeymap::default();
+    config.list.accept = Some(omc_config::types::KeybindingsSpec::One(
+        omc_config::types::KeybindingSpec("ctrl-x enter".to_string()),
     ));
     let keymap = crate::keymap::RuntimeKeymap::from_config(&config)
         .expect("valid experimental-feature chord");
@@ -3581,9 +3581,9 @@ async fn experimental_popup_available_snapshot() {
         ("prevent_idle_sleep", "Prevent sleep while running", "Keep your computer awake while Codex is running a thread."),
     ]
     .into_iter()
-    .map(|(name, display_name, description)| codex_app_server_protocol::ExperimentalFeature {
+    .map(|(name, display_name, description)| omc_app_server_protocol::ExperimentalFeature {
         name: name.to_string(),
-        stage: codex_app_server_protocol::ExperimentalFeatureStage::Beta,
+        stage: omc_app_server_protocol::ExperimentalFeatureStage::Beta,
         display_name: Some(display_name.to_string()),
         description: Some(description.to_string()),
         announcement: None,
@@ -4761,7 +4761,7 @@ async fn feedback_upload_consent_popup_snapshot() {
     let target = crate::app_event::FeedbackShareTarget {
         thread_id: ThreadId::new(),
         turn_id: "turn-1".into(),
-        share: codex_app_server_protocol::FeedbackModelRequestShare {
+        share: omc_app_server_protocol::FeedbackModelRequestShare {
             user_id: "user".into(),
             chatgpt_account_id: "workspace".into(),
         },

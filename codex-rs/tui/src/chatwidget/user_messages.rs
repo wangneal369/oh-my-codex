@@ -17,17 +17,17 @@ use crate::bottom_pane::CommandPrefixHandling;
 use crate::bottom_pane::LocalImageAttachment;
 use crate::bottom_pane::MentionBinding;
 use crate::bottom_pane::QueuedInputAction;
-use codex_app_server_protocol::ImageReference;
-use codex_app_server_protocol::TextElement as AppServerTextElement;
-use codex_app_server_protocol::UserInput;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::CollaborationModeMask;
-use codex_protocol::models::local_image_label_text;
-use codex_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
-use codex_protocol::user_input::ByteRange;
-use codex_protocol::user_input::TextElement;
-use codex_utils_plugins::mention_syntax::PLUGIN_TEXT_MENTION_SIGIL;
-use codex_utils_plugins::mention_syntax::TOOL_MENTION_SIGIL;
+use omc_app_server_protocol::ImageReference;
+use omc_app_server_protocol::TextElement as AppServerTextElement;
+use omc_app_server_protocol::UserInput;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::CollaborationModeMask;
+use omc_protocol::models::local_image_label_text;
+use omc_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
+use omc_protocol::user_input::ByteRange;
+use omc_protocol::user_input::TextElement;
+use omc_utils_plugins::mention_syntax::PLUGIN_TEXT_MENTION_SIGIL;
+use omc_utils_plugins::mention_syntax::TOOL_MENTION_SIGIL;
 
 use super::ChatWidget;
 use super::StatusSurfaceOverrides;
@@ -218,10 +218,10 @@ impl ThreadComposerState {
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ThreadInputState {
-    pub(crate) provider_error: Option<codex_app_server_protocol::ModelProviderError>,
+    pub(crate) provider_error: Option<omc_app_server_protocol::ModelProviderError>,
     pub(crate) questions: Option<crate::bottom_pane::QuestionState>,
     pub(crate) pending_thread_settings:
-        Option<codex_app_server_protocol::ThreadSettingsUpdatedNotification>,
+        Option<omc_app_server_protocol::ThreadSettingsUpdatedNotification>,
     pub(super) initial_user_message: Option<UserMessage>,
     pub(super) startup_submission: Option<super::startup_submission::StartupSubmission>,
     pub(super) composer: Option<ThreadComposerState>,
@@ -819,7 +819,7 @@ fn annotate_mention_element(
             text_elements.insert(
                 insert_at,
                 AppServerTextElement::new(
-                    codex_app_server_protocol::ByteRange { start, end },
+                    omc_app_server_protocol::ByteRange { start, end },
                     placeholder,
                 ),
             );
@@ -959,10 +959,10 @@ pub(crate) fn recalled_mentions(items: &[UserInput]) -> (Vec<MentionBinding>, Ve
         let local_plugin = binding
             .path
             .strip_prefix("plugin://")
-            .is_some_and(|id| codex_plugin::PluginId::parse(id).is_ok());
+            .is_some_and(|id| omc_plugin::PluginId::parse(id).is_ok());
         if (local_plugin
             || (binding.sigil == TOOL_MENTION_SIGIL
-                && codex_core_plugins::remote::is_cloud_skill_uri(&binding.path)))
+                && omc_core_plugins::remote::is_cloud_skill_uri(&binding.path)))
             && selected_position(binding.sigil, &binding.mention, &claimed).is_none()
             && mention_bindings[..linked_count]
                 .iter()
@@ -1067,7 +1067,7 @@ impl ChatWidget {
                 plugins_enabled: self
                     .config
                     .features
-                    .enabled(codex_features::Feature::Plugins),
+                    .enabled(omc_features::Feature::Plugins),
             }
         } else {
             MentionProjection::Unchanged
@@ -1259,9 +1259,9 @@ impl ThreadInputState {
     /// owned the input, even when another client requested the stop.
     pub(crate) fn reconcile_reopened_queue<'a>(
         &mut self,
-        turns: impl DoubleEndedIterator<Item = &'a codex_app_server_protocol::Turn> + Clone,
+        turns: impl DoubleEndedIterator<Item = &'a omc_app_server_protocol::Turn> + Clone,
     ) {
-        use codex_app_server_protocol::TurnStatus;
+        use omc_app_server_protocol::TurnStatus;
 
         let owner = |id: &str| turns.clone().rfind(|turn| turn.id == id);
         self.recovered_queue |= self.queued_user_messages.iter().any(|message| {

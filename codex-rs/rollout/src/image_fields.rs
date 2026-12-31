@@ -3,21 +3,21 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use codex_context_fragments::UNAVAILABLE_IMAGE_TEXT;
-use codex_context_fragments::replace_unavailable_message_images;
-use codex_extension_items::ExtensionItem;
-use codex_extension_items::image_generation::GeneratedImageRef;
-use codex_protocol::dynamic_tools::DynamicToolCallOutputContentItem;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::UserMessageEvent;
-use codex_protocol::protocol::UserMessageImageKind;
-use codex_protocol::user_input::UserInput;
+use omc_context_fragments::UNAVAILABLE_IMAGE_TEXT;
+use omc_context_fragments::replace_unavailable_message_images;
+use omc_extension_items::ExtensionItem;
+use omc_extension_items::image_generation::GeneratedImageRef;
+use omc_protocol::dynamic_tools::DynamicToolCallOutputContentItem;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::UserMessageEvent;
+use omc_protocol::protocol::UserMessageImageKind;
+use omc_protocol::user_input::UserInput;
 
 use super::IMAGE_REFERENCE_PREFIX;
 use super::RolloutImage;

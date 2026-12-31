@@ -1,13 +1,13 @@
 //! Snapshots context retention across compaction, interruption, restart, and normal inference.
 
 use super::*;
-use codex_core::TurnInputSubmission;
-use codex_protocol::AgentPath;
-use codex_protocol::protocol::AgentStatus;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_protocol::turn_input::InjectedResponseItem;
+use omc_core::TurnInputSubmission;
+use omc_protocol::AgentPath;
+use omc_protocol::protocol::AgentStatus;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_protocol::turn_input::InjectedResponseItem;
 use core_test_support::responses::ev_function_call;
 use core_test_support::responses::mount_sse_once;
 use core_test_support::responses::received_responses_requests;

@@ -78,7 +78,7 @@ async fn hidden_cloud_reply_preserves_only_this_turns_committed_notification() {
         /*error*/ None,
     );
     turn.items
-        .push(codex_app_server_protocol::ThreadItem::untimed(
+        .push(omc_app_server_protocol::ThreadItem::untimed(
             AppServerThreadItemPayload::AgentMessage {
                 file_environment: None,
                 id: "legacy".into(),
@@ -128,7 +128,7 @@ async fn hidden_cloud_reply_preserves_only_this_turns_committed_notification() {
     );
     let older_entry = |id: &str, text: &str| {
         let payload = serde_json::json!({"type":"agentMessage", "id":id, "text":text});
-        codex_app_server_protocol::ThreadItem::untimed(serde_json::from_value(payload).unwrap())
+        omc_app_server_protocol::ThreadItem::untimed(serde_json::from_value(payload).unwrap())
     };
     let in_progress = AppServerTurnStatus::InProgress;
     let mut later = older_entry("later", "Later answer");
@@ -228,7 +228,7 @@ async fn cloud_turn_start_separates_replies_when_completion_was_intercepted() {
         handle_turn_started(&mut chat, turn);
         chat.handle_server_notification(
             ServerNotification::AgentMessageDelta(
-                codex_app_server_protocol::AgentMessageDeltaNotification {
+                omc_app_server_protocol::AgentMessageDeltaNotification {
                     thread_id: chat.thread_id.map(|id| id.to_string()).unwrap_or_default(),
                     turn_id: turn.into(),
                     item_id: item.into(),

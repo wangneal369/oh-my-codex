@@ -1,18 +1,18 @@
 use std::path::Path;
 
-use codex_protocol::protocol::HookCompletedEvent;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookOutputEntry;
-use codex_protocol::protocol::HookOutputEntryKind;
-use codex_protocol::protocol::HookRunStatus;
-use codex_protocol::protocol::HookRunSummary;
-use codex_utils_path_uri::PathUri;
+use omc_protocol::protocol::HookCompletedEvent;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookOutputEntry;
+use omc_protocol::protocol::HookOutputEntryKind;
+use omc_protocol::protocol::HookRunStatus;
+use omc_protocol::protocol::HookRunSummary;
+use omc_utils_path_uri::PathUri;
 
 use crate::engine::ConfiguredHandler;
 use crate::engine::HandlerSourcePath;
 use crate::engine::dispatcher;
 use crate::output_spill::AdditionalContext;
-use codex_protocol::models::ContentItemMetadata;
+use omc_protocol::models::ContentItemMetadata;
 
 /// Identifies a thread-spawned subagent when a normal hook runs inside it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -196,7 +196,7 @@ pub(crate) fn matcher_inputs<'a>(
 
 #[cfg(test)]
 mod tests {
-    use codex_protocol::protocol::HookEventName;
+    use omc_protocol::protocol::HookEventName;
     use pretty_assertions::assert_eq;
 
     use super::matcher_pattern_for_event;

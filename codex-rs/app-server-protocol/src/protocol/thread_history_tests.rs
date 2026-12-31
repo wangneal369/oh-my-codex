@@ -12,62 +12,62 @@ use crate::protocol::v2::MessageFileEnvironment;
 use crate::protocol::v2::PatchApplyStatus;
 use crate::protocol::v2::PatchChangeKind;
 use crate::protocol::v2::WebSearchAction;
-use codex_extension_items::ExtensionItem as CoreExtensionItem;
-use codex_extension_items::image_generation::ImageGenerationInputImage;
-use codex_extension_items::sleep::SleepItem as CoreSleepItem;
-use codex_protocol::ThreadId;
-use codex_protocol::dynamic_tools::DynamicToolCallOutputContentItem as CoreDynamicToolCallOutputContentItem;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::items::AgentMessageItem;
-use codex_protocol::items::CommandExecutionItem as CoreCommandExecutionItem;
-use codex_protocol::items::CommandExecutionStatus as CoreCommandExecutionStatus;
-use codex_protocol::items::EnteredReviewModeItem as CoreEnteredReviewModeItem;
-use codex_protocol::items::ExitedReviewModeItem as CoreExitedReviewModeItem;
-use codex_protocol::items::HookPromptFragment as CoreHookPromptFragment;
-use codex_protocol::items::SubAgentActivityItem as CoreSubAgentActivityItem;
-use codex_protocol::items::TurnItem as CoreTurnItem;
-use codex_protocol::items::UserMessageItem as CoreUserMessageItem;
-use codex_protocol::items::build_hook_prompt_message;
-use codex_protocol::mcp::CallToolResult;
-use codex_protocol::models::AudioReference as CoreAudioReference;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::MessagePhase as CoreMessagePhase;
-use codex_protocol::models::WebSearchAction as CoreWebSearchAction;
-use codex_protocol::parse_command::ParsedCommand;
-use codex_protocol::protocol::AgentReasoningEvent;
-use codex_protocol::protocol::AgentReasoningRawContentEvent;
-use codex_protocol::protocol::ApplyPatchApprovalRequestEvent;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::DynamicToolCallResponseEvent;
-use codex_protocol::protocol::EnteredReviewModeEvent;
-use codex_protocol::protocol::ExecCommandBeginEvent;
-use codex_protocol::protocol::ExecCommandEndEvent;
-use codex_protocol::protocol::ExecCommandSource;
-use codex_protocol::protocol::ExecCommandStatus as CoreExecCommandStatus;
-use codex_protocol::protocol::ExitedReviewModeEvent;
-use codex_protocol::protocol::ItemStartedEvent;
-use codex_protocol::protocol::McpInvocation;
-use codex_protocol::protocol::McpToolCallEndEvent;
-use codex_protocol::protocol::PatchApplyBeginEvent;
-use codex_protocol::protocol::PatchApplyStatus as CorePatchApplyStatus;
-use codex_protocol::protocol::ReviewTarget;
-use codex_protocol::protocol::SubAgentActivityKind as CoreSubAgentActivityKind;
-use codex_protocol::protocol::ThreadRolledBackEvent;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_protocol::protocol::TurnAbortedEvent;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_protocol::protocol::TurnStartedEvent;
-use codex_protocol::protocol::UserMessageEvent;
-use codex_protocol::protocol::WebSearchBeginEvent;
-use codex_protocol::protocol::WebSearchEndEvent;
-use codex_protocol::review_format::REVIEW_FALLBACK_MESSAGE;
-use codex_protocol::user_input::ByteRange;
-use codex_protocol::user_input::TextElement;
-use codex_protocol::user_input::UserInput as CoreUserInput;
-use codex_rollout::CompactedItem;
-use codex_utils_absolute_path::test_support::PathBufExt;
-use codex_utils_absolute_path::test_support::test_path_buf;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_extension_items::ExtensionItem as CoreExtensionItem;
+use omc_extension_items::image_generation::ImageGenerationInputImage;
+use omc_extension_items::sleep::SleepItem as CoreSleepItem;
+use omc_protocol::ThreadId;
+use omc_protocol::dynamic_tools::DynamicToolCallOutputContentItem as CoreDynamicToolCallOutputContentItem;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::items::AgentMessageItem;
+use omc_protocol::items::CommandExecutionItem as CoreCommandExecutionItem;
+use omc_protocol::items::CommandExecutionStatus as CoreCommandExecutionStatus;
+use omc_protocol::items::EnteredReviewModeItem as CoreEnteredReviewModeItem;
+use omc_protocol::items::ExitedReviewModeItem as CoreExitedReviewModeItem;
+use omc_protocol::items::HookPromptFragment as CoreHookPromptFragment;
+use omc_protocol::items::SubAgentActivityItem as CoreSubAgentActivityItem;
+use omc_protocol::items::TurnItem as CoreTurnItem;
+use omc_protocol::items::UserMessageItem as CoreUserMessageItem;
+use omc_protocol::items::build_hook_prompt_message;
+use omc_protocol::mcp::CallToolResult;
+use omc_protocol::models::AudioReference as CoreAudioReference;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::MessagePhase as CoreMessagePhase;
+use omc_protocol::models::WebSearchAction as CoreWebSearchAction;
+use omc_protocol::parse_command::ParsedCommand;
+use omc_protocol::protocol::AgentReasoningEvent;
+use omc_protocol::protocol::AgentReasoningRawContentEvent;
+use omc_protocol::protocol::ApplyPatchApprovalRequestEvent;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::DynamicToolCallResponseEvent;
+use omc_protocol::protocol::EnteredReviewModeEvent;
+use omc_protocol::protocol::ExecCommandBeginEvent;
+use omc_protocol::protocol::ExecCommandEndEvent;
+use omc_protocol::protocol::ExecCommandSource;
+use omc_protocol::protocol::ExecCommandStatus as CoreExecCommandStatus;
+use omc_protocol::protocol::ExitedReviewModeEvent;
+use omc_protocol::protocol::ItemStartedEvent;
+use omc_protocol::protocol::McpInvocation;
+use omc_protocol::protocol::McpToolCallEndEvent;
+use omc_protocol::protocol::PatchApplyBeginEvent;
+use omc_protocol::protocol::PatchApplyStatus as CorePatchApplyStatus;
+use omc_protocol::protocol::ReviewTarget;
+use omc_protocol::protocol::SubAgentActivityKind as CoreSubAgentActivityKind;
+use omc_protocol::protocol::ThreadRolledBackEvent;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_protocol::protocol::TurnAbortedEvent;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_protocol::protocol::TurnStartedEvent;
+use omc_protocol::protocol::UserMessageEvent;
+use omc_protocol::protocol::WebSearchBeginEvent;
+use omc_protocol::protocol::WebSearchEndEvent;
+use omc_protocol::review_format::REVIEW_FALLBACK_MESSAGE;
+use omc_protocol::user_input::ByteRange;
+use omc_protocol::user_input::TextElement;
+use omc_protocol::user_input::UserInput as CoreUserInput;
+use omc_rollout::CompactedItem;
+use omc_utils_absolute_path::test_support::PathBufExt;
+use omc_utils_absolute_path::test_support::test_path_buf;
+use omc_utils_path_uri::LegacyAppPathString;
 use pretty_assertions::assert_eq;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -634,8 +634,8 @@ fn indexed_items_stay_with_their_turn_after_rollback() {
 
 #[test]
 fn rebuilds_extension_image_generation_item_from_persisted_completion() {
-    use codex_utils_path_uri::EnvironmentPathUri;
-    use codex_utils_path_uri::PathUri;
+    use omc_utils_path_uri::EnvironmentPathUri;
+    use omc_utils_path_uri::PathUri;
 
     let turn_id = "turn-1";
     let thread_id = ThreadId::new();
@@ -858,7 +858,7 @@ fn preserves_user_message_client_id_from_legacy_event() {
             item: CoreTurnItem::UserMessage(CoreUserMessageItem {
                 id: "user-item-id".to_string(),
                 client_id: Some("client-message-1".to_string()),
-                content: vec![codex_protocol::user_input::UserInput::Text {
+                content: vec![omc_protocol::user_input::UserInput::Text {
                     text: "hello".into(),
                     text_elements: Vec::new(),
                 }],
@@ -980,12 +980,12 @@ fn replays_file_backed_image_generation_end_events_into_turn_history() {
                 },
                 transparent_background: Some(true),
                 failure: Some(
-                    codex_extension_items::image_generation::ImageGenerationFailure::UsageLimitExceeded {
+                    omc_extension_items::image_generation::ImageGenerationFailure::UsageLimitExceeded {
                         limit_id: "image_gen".into(),
                         resets_at: Some(1_786_150_800),
                     },
                 ),
-                saved_path: Some(codex_utils_path_uri::LegacyAppPathString::from_string(foreign)),
+                saved_path: Some(omc_utils_path_uri::LegacyAppPathString::from_string(foreign)),
                 saved_path_uri: None,
                 input_images: vec![ImageGenerationInputImage {
                     path_uri: None,
@@ -1030,7 +1030,7 @@ fn replays_file_backed_image_generation_end_events_into_turn_history() {
                         },
                         transparent_background: Some(true),
                         failure: Some(
-                            codex_extension_items::image_generation::ImageGenerationFailure::UsageLimitExceeded {
+                            omc_extension_items::image_generation::ImageGenerationFailure::UsageLimitExceeded {
                                 limit_id: "image_gen".into(),
                                 resets_at: Some(1_786_150_800),
                             },
@@ -1584,7 +1584,7 @@ fn reconstructs_dynamic_tool_items_from_request_and_response_events() {
     let events = vec![
         turn_started("turn-1"),
         user_message("run dynamic tool"),
-        EventMsg::DynamicToolCallRequest(codex_protocol::dynamic_tools::DynamicToolCallRequest {
+        EventMsg::DynamicToolCallRequest(omc_protocol::dynamic_tools::DynamicToolCallRequest {
             call_id: "dyn-1".into(),
             turn_id: "turn-1".into(),
             started_at_ms: 0,
@@ -1679,7 +1679,7 @@ fn reconstructs_declined_exec_and_patch_items() {
             success: false,
             changes: [(
                 "README.md".into(),
-                codex_protocol::protocol::FileChange::Add {
+                omc_protocol::protocol::FileChange::Add {
                     content: "hello\n".into(),
                 },
             )]
@@ -1772,11 +1772,11 @@ fn reconstructs_declined_guardian_command_item() {
             started_at_ms: 1_000,
             completed_at_ms: Some(1_042),
             status: GuardianAssessmentStatus::Denied,
-            risk_level: Some(codex_protocol::protocol::GuardianRiskLevel::High),
-            user_authorization: Some(codex_protocol::protocol::GuardianUserAuthorization::Low),
+            risk_level: Some(omc_protocol::protocol::GuardianRiskLevel::High),
+            user_authorization: Some(omc_protocol::protocol::GuardianUserAuthorization::Low),
             rationale: Some("Would delete user data.".into()),
             decision_source: Some(
-                codex_protocol::protocol::GuardianAssessmentDecisionSource::Agent,
+                omc_protocol::protocol::GuardianAssessmentDecisionSource::Agent,
             ),
             action: serde_json::from_value(serde_json::json!({
                 "type": "command",
@@ -1888,9 +1888,9 @@ fn reconstructs_in_progress_guardian_execve_item() {
 
 #[test]
 fn assigns_late_legacy_mcp_completion_to_original_turn() {
-    use codex_protocol::items::McpToolCallItem;
-    use codex_protocol::items::McpToolCallStatus as CoreMcpToolCallStatus;
-    use codex_protocol::protocol::HasLegacyEvent;
+    use omc_protocol::items::McpToolCallItem;
+    use omc_protocol::items::McpToolCallStatus as CoreMcpToolCallStatus;
+    use omc_protocol::protocol::HasLegacyEvent;
 
     let completion = ItemCompletedEvent {
         content_token_count: None,
@@ -2144,7 +2144,7 @@ fn patch_apply_begin_records_file_change() {
         turn_started(turn_id),
         user_message("apply patch"),
         EventMsg::PatchApplyBegin(PatchApplyBeginEvent {
-            environment_cwd: Some(codex_utils_path_uri::RegisteredPath::new(
+            environment_cwd: Some(omc_utils_path_uri::RegisteredPath::new(
                 "build".into(),
                 "file:///work".parse().unwrap(),
             )),
@@ -2153,7 +2153,7 @@ fn patch_apply_begin_records_file_change() {
             auto_approved: false,
             changes: [(
                 "README.md".into(),
-                codex_protocol::protocol::FileChange::Add {
+                omc_protocol::protocol::FileChange::Add {
                     content: "hello\n".into(),
                 },
             )]
@@ -2208,7 +2208,7 @@ fn apply_patch_approval_request_records_file_change() {
             started_at_ms: 1_250,
             changes: [(
                 "README.md".into(),
-                codex_protocol::protocol::FileChange::Add {
+                omc_protocol::protocol::FileChange::Add {
                     content: "hello\n".into(),
                 },
             )]
@@ -2467,7 +2467,7 @@ fn preserves_compaction_only_turn() {
 fn reconstructs_collab_resume_end_item() {
     let events = vec![
         user_message("resume agent"),
-        EventMsg::CollabResumeEnd(codex_protocol::protocol::CollabResumeEndEvent {
+        EventMsg::CollabResumeEnd(omc_protocol::protocol::CollabResumeEndEvent {
             call_id: "resume-1".into(),
             completed_at_ms: 2_000,
             sender_thread_id: ThreadId::try_from("00000000-0000-0000-0000-000000000001")
@@ -2524,7 +2524,7 @@ fn reconstructs_collab_spawn_end_item_with_model_metadata() {
         .expect("valid receiver thread id");
     let events = vec![
         user_message("spawn agent"),
-        EventMsg::CollabAgentSpawnEnd(codex_protocol::protocol::CollabAgentSpawnEndEvent {
+        EventMsg::CollabAgentSpawnEnd(omc_protocol::protocol::CollabAgentSpawnEndEvent {
             call_id: "spawn-1".into(),
             completed_at_ms: 0,
             sender_thread_id,
@@ -2533,7 +2533,7 @@ fn reconstructs_collab_spawn_end_item_with_model_metadata() {
             new_agent_role: Some("explorer".into()),
             prompt: "inspect the repo".into(),
             model: "gpt-5.4-mini".into(),
-            reasoning_effort: codex_protocol::openai_models::ReasoningEffort::Medium,
+            reasoning_effort: omc_protocol::openai_models::ReasoningEffort::Medium,
             status: AgentStatus::Running,
         }),
     ];
@@ -2555,7 +2555,7 @@ fn reconstructs_collab_spawn_end_item_with_model_metadata() {
             receiver_thread_ids: vec!["00000000-0000-0000-0000-000000000002".into()],
             prompt: Some("inspect the repo".into()),
             model: Some("gpt-5.4-mini".into()),
-            reasoning_effort: Some(codex_protocol::openai_models::ReasoningEffort::Medium),
+            reasoning_effort: Some(omc_protocol::openai_models::ReasoningEffort::Medium),
             agents_states: [(
                 "00000000-0000-0000-0000-000000000002".into(),
                 CollabAgentState {
@@ -2581,7 +2581,7 @@ fn reconstructs_interrupted_send_input_as_completed_collab_call() {
     let events = vec![
         user_message("redirect"),
         EventMsg::CollabAgentInteractionBegin(
-            codex_protocol::protocol::CollabAgentInteractionBeginEvent {
+            omc_protocol::protocol::CollabAgentInteractionBeginEvent {
                 call_id: "send-1".into(),
                 started_at_ms: 0,
                 sender_thread_id: sender,
@@ -2590,7 +2590,7 @@ fn reconstructs_interrupted_send_input_as_completed_collab_call() {
             },
         ),
         EventMsg::CollabAgentInteractionEnd(
-            codex_protocol::protocol::CollabAgentInteractionEndEvent {
+            omc_protocol::protocol::CollabAgentInteractionEndEvent {
                 call_id: "send-1".into(),
                 completed_at_ms: 0,
                 sender_thread_id: sender,
@@ -2817,7 +2817,7 @@ fn rebuilds_hook_prompt_items_from_rollout_response_items() {
         CoreHookPromptFragment::from_single_hook("Then summarize cleanly.", "hook-run-2"),
     ])
     .expect("hook prompt message");
-    hook_prompt.set_id(Some(codex_protocol::ResponseItemId::from_server(
+    hook_prompt.set_id(Some(omc_protocol::ResponseItemId::from_server(
         "msg_hook".to_owned(),
     )));
     let items = vec![
@@ -2851,10 +2851,10 @@ fn rebuilds_hook_prompt_items_from_rollout_response_items() {
 
 #[test]
 fn legacy_wait_end_preserves_canonical_failure() {
-    use codex_protocol::items::CollabAgentTool as CoreCollabAgentTool;
-    use codex_protocol::items::CollabAgentToolCallItem;
-    use codex_protocol::items::CollabAgentToolCallStatus as CoreCollabAgentToolCallStatus;
-    use codex_protocol::protocol::HasLegacyEvent;
+    use omc_protocol::items::CollabAgentTool as CoreCollabAgentTool;
+    use omc_protocol::items::CollabAgentToolCallItem;
+    use omc_protocol::items::CollabAgentToolCallStatus as CoreCollabAgentToolCallStatus;
+    use omc_protocol::protocol::HasLegacyEvent;
 
     let mut builder = ThreadHistoryBuilder::new();
     let thread_id = ThreadId::new();
@@ -2890,7 +2890,7 @@ fn legacy_wait_end_preserves_canonical_failure() {
 
 #[test]
 fn canonical_hook_prompt_completion_updates_turn_history() {
-    let hook_prompt = CoreTurnItem::HookPrompt(codex_protocol::items::HookPromptItem {
+    let hook_prompt = CoreTurnItem::HookPrompt(omc_protocol::items::HookPromptItem {
         id: "hook-prompt-1".into(),
         fragments: vec![CoreHookPromptFragment::from_single_hook(
             "Retry with tests.",
@@ -2920,10 +2920,10 @@ fn canonical_hook_prompt_completion_updates_turn_history() {
 
 #[test]
 fn completed_sub_agent_activity_updates_completed_parent_turn() {
-    use codex_protocol::protocol::HasLegacyEvent;
+    use omc_protocol::protocol::HasLegacyEvent;
 
     let child_thread_id = ThreadId::new();
-    let child_path = codex_protocol::AgentPath::root()
+    let child_path = omc_protocol::AgentPath::root()
         .join("worker")
         .expect("worker path");
     let spawn = ItemCompletedEvent {
@@ -2932,7 +2932,7 @@ fn completed_sub_agent_activity_updates_completed_parent_turn() {
         turn_id: "turn-a".into(),
         item: CoreTurnItem::SubAgentActivity(CoreSubAgentActivityItem {
             model: Some("gpt-5".into()),
-            reasoning_effort: Some(codex_protocol::openai_models::ReasoningEffort::High),
+            reasoning_effort: Some(omc_protocol::openai_models::ReasoningEffort::High),
             id: "spawn-child".into(),
             kind: CoreSubAgentActivityKind::Started,
             agent_thread_id: child_thread_id,
@@ -3002,12 +3002,12 @@ fn ignores_plain_user_response_items_in_rollout_replay() {
     let items = vec![
         RolloutItem::EventMsg(turn_started("turn-a")),
         RolloutItem::ResponseItem(
-            codex_protocol::models::ResponseItem::Message {
+            omc_protocol::models::ResponseItem::Message {
                 status: None,
                 encrypted_content: None,
-                id: Some(codex_protocol::ResponseItemId::with_suffix("msg", "1")),
+                id: Some(omc_protocol::ResponseItemId::with_suffix("msg", "1")),
                 role: "user".into(),
-                content: vec![codex_protocol::models::ContentItem::InputText {
+                content: vec![omc_protocol::models::ContentItem::InputText {
                     text: "plain text".into(),
                 }],
                 phase: None,
@@ -3322,9 +3322,9 @@ fn changed_rollout_items_drop_prior_changes_for_removed_turns() {
 
 #[test]
 fn viewed_image_never_substitutes_a_different_native_filename() {
-    use codex_protocol::items::ImageViewItem;
-    use codex_utils_path_uri::EnvironmentPathUri;
-    use codex_utils_path_uri::PathUri;
+    use omc_protocol::items::ImageViewItem;
+    use omc_utils_path_uri::EnvironmentPathUri;
+    use omc_utils_path_uri::PathUri;
 
     for (id, file, expected) in [
         ("build", "file:///D:/repo/chart.png", r"D:\repo\chart.png"),

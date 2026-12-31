@@ -88,7 +88,7 @@ impl RealtimeWebrtcSession {
             target_os = "macos",
             target_os = "linux",
             all(windows, target_env = "msvc")
-        )) && codex_install_context::InstallContext::current()
+        )) && omc_install_context::InstallContext::current()
             .package_layout
             .as_ref()
             .is_some_and(|package| package_has_runtime(package.package_dir.as_path()))
@@ -100,11 +100,11 @@ impl RealtimeWebrtcSession {
         selection: AudioDeviceSelection,
         call: VoiceCall,
     ) -> Result<StartedRealtimeWebrtcSession> {
-        let package = codex_install_context::InstallContext::current()
+        let package = omc_install_context::InstallContext::current()
             .package_layout
             .clone()
             .ok_or_else(|| anyhow::anyhow!("voice package unavailable"))?;
-        let build_commit = codex_build_info::BuildInfo::get().build_commit().to_owned();
+        let build_commit = omc_build_info::BuildInfo::get().build_commit().to_owned();
         let (sender, receiver) = mpsc::channel(/*buffer*/ 8);
         let (offer, result) = blocking::sync_channel(/*bound*/ 1);
         let (stop, stopped) = AbortHandle::new_pair();

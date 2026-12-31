@@ -5,7 +5,7 @@
 use super::App;
 use crate::app_server_session::AppServerSession;
 use crate::tui::Tui;
-use codex_protocol::ThreadId;
+use omc_protocol::ThreadId;
 use std::collections::HashSet;
 
 pub(in crate::app) struct DockedSelection {

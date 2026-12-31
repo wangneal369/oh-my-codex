@@ -4,16 +4,16 @@ use super::*;
 use crate::suite::abort_lifecycle::AbortGate;
 use crate::suite::settings_commits::COMMITTED_MODEL;
 use crate::suite::settings_commits::PauseAfterCommit;
-use codex_core::config::Config;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::MessageLifecycleContributor;
-use codex_extension_api::MessageLifecycleInput;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::AgentStatus;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::TurnAbortReason;
+use omc_core::config::Config;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::MessageLifecycleContributor;
+use omc_extension_api::MessageLifecycleInput;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::AgentStatus;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::TurnAbortReason;
 use core_test_support::ThreadIdle;
 use core_test_support::streaming_sse::StreamingSseChunk;
 use core_test_support::streaming_sse::start_streaming_sse_server;
@@ -127,8 +127,8 @@ async fn interrupt_retains_one_sampled_item(mut done: serde_json::Value) -> Resu
         .update_thread_settings(ThreadSettingsOverrides::default())
         .await?;
     wait_for_event(&child, |event| matches!(event, EventMsg::TurnStarted(_))).await;
-    let resumed = child.start_or_steer_turn(codex_core::TurnInputRequest::user_input(vec![
-        codex_protocol::user_input::UserInput::Text {
+    let resumed = child.start_or_steer_turn(omc_core::TurnInputRequest::user_input(vec![
+        omc_protocol::user_input::UserInput::Text {
             text: "Resume.".into(),
             text_elements: vec![],
         },
@@ -152,7 +152,7 @@ async fn interrupt_retains_one_sampled_item(mut done: serde_json::Value) -> Resu
     ));
     assert!(matches!(
         resumed.await?,
-        codex_core::TurnInputSubmission::Started { .. }
+        omc_core::TurnInputSubmission::Started { .. }
     ));
     wait_for_event(&child, |event| matches!(event, EventMsg::TurnStarted(_))).await;
     wait_for_event(&child, |event| matches!(event, EventMsg::TurnComplete(_))).await;
@@ -198,7 +198,7 @@ fn one_worker_slot(
         .with_extensions(Arc::new(extensions.build()))
         .with_model_info_override("gpt-5.6-sol", |model| {
             model.multi_agent_version = Some(MultiAgentVersion::V3);
-            model.tool_mode = Some(codex_protocol::openai_models::ToolMode::Direct);
+            model.tool_mode = Some(omc_protocol::openai_models::ToolMode::Direct);
         })
         .with_config(|config| {
             config

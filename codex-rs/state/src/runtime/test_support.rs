@@ -3,15 +3,15 @@ use chrono::DateTime;
 #[cfg(test)]
 use chrono::Utc;
 #[cfg(test)]
-use codex_protocol::ThreadId;
+use omc_protocol::ThreadId;
 #[cfg(test)]
-use codex_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfile;
 #[cfg(test)]
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::ReasoningEffort;
 #[cfg(test)]
-use codex_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::AskForApproval;
 #[cfg(test)]
-use codex_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadHistoryMode;
 #[cfg(test)]
 use std::path::Path;
 #[cfg(test)]

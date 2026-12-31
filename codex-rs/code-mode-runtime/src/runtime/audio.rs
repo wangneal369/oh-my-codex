@@ -3,7 +3,7 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use codex_protocol::models::MAX_PROMPT_AUDIO_INPUT_BYTES;
+use omc_protocol::models::MAX_PROMPT_AUDIO_INPUT_BYTES;
 
 pub(super) fn wav_duration_seconds(audio_url: &str) -> Option<f64> {
     let (metadata, payload) = audio_url.split_once(',')?;
@@ -16,5 +16,5 @@ pub(super) fn wav_duration_seconds(audio_url: &str) -> Option<f64> {
         return None;
     }
     let bytes = BASE64_STANDARD.decode(payload).ok()?;
-    codex_utils_audio::wav_duration_seconds(&bytes)
+    omc_utils_audio::wav_duration_seconds(&bytes)
 }

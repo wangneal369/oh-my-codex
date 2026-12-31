@@ -4,29 +4,29 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::items::FunctionCallOutputItem;
-use codex_protocol::items::FunctionCallOutputKind;
-use codex_protocol::items::TurnItem;
-use codex_protocol::items::UserMessageItem;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::HistoryPosition;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_protocol::protocol::TurnContextItem;
-use codex_protocol::protocol::TurnStartedEvent;
-use codex_protocol::protocol::WorldStateItem;
-use codex_protocol::user_input::UserInput;
-use codex_rollout::CompactedItem;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutLine;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::items::FunctionCallOutputItem;
+use omc_protocol::items::FunctionCallOutputKind;
+use omc_protocol::items::TurnItem;
+use omc_protocol::items::UserMessageItem;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::HistoryPosition;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_protocol::protocol::TurnContextItem;
+use omc_protocol::protocol::TurnStartedEvent;
+use omc_protocol::protocol::WorldStateItem;
+use omc_protocol::user_input::UserInput;
+use omc_rollout::CompactedItem;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutLine;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 use uuid::Uuid;
@@ -122,7 +122,7 @@ async fn stops_at_newest_usable_compaction_and_keeps_companions() {
             turn_context.clone(),
         ],
     );
-    let session_meta = codex_rollout::read_session_meta_line(path.as_path())
+    let session_meta = omc_rollout::read_session_meta_line(path.as_path())
         .await
         .expect("read session metadata");
     let store = LocalThreadStore::new(test_config(home.path()), /*state_db*/ None);
@@ -187,7 +187,7 @@ async fn loads_recent_context_after_many_empty_wake_turns() {
             expected_suffix.extend(items);
         }
     }
-    let session_meta = codex_rollout::read_session_meta_line(&path)
+    let session_meta = omc_rollout::read_session_meta_line(&path)
         .await
         .expect("read session metadata");
     let store = LocalThreadStore::new(test_config(home.path()), /*state_db*/ None);
@@ -241,7 +241,7 @@ async fn fork_context_keeps_tool_output_but_omits_display_data()
         .await?;
     let prefix = history_position(&path, thread_id, /*end_ordinal_exclusive*/ 3);
     let context = load_for_fork(home.path(), lineage, Some(prefix)).await?;
-    let projected = codex_rollout::parse_model_context_item(&serde_json::to_string(&completion)?)?;
+    let projected = omc_rollout::parse_model_context_item(&serde_json::to_string(&completion)?)?;
     assert_eq!(
         serde_json::to_value(&context[1..])?,
         serde_json::to_value([projected, output.clone()])?
@@ -293,7 +293,7 @@ async fn fork_context_excludes_items_after_frozen_cutoff() -> Result<(), Box<dyn
     // Only the post-cutoff image is corrupt. Scanning settings must never fetch its bytes.
     let pool = test_config(home.path())
         .sqlite
-        .open_read_write_pool(&codex_rollout::image_db_path(home.path()))
+        .open_read_write_pool(&omc_rollout::image_db_path(home.path()))
         .await?;
     let damaged = sqlx::query("UPDATE images SET bytes = X'00' WHERE bytes = X'62'")
         .execute(&pool)
@@ -306,7 +306,7 @@ async fn fork_context_excludes_items_after_frozen_cutoff() -> Result<(), Box<dyn
         .await?;
     let prefix = history_position(&path, thread_id, /*end_ordinal_exclusive*/ 3);
     let context = load_for_fork(destination_home.path(), lineage.clone(), Some(prefix)).await?;
-    let mut meta = codex_rollout::read_session_meta_line(&path).await?;
+    let mut meta = omc_rollout::read_session_meta_line(&path).await?;
     meta.meta.multi_agent_version = Some(MultiAgentVersion::V2);
     let meta = RolloutItem::SessionMeta(Box::new(meta));
     assert_eq!(
@@ -361,7 +361,7 @@ async fn assert_compacted_fork_preview(
 ) {
     let home = TempDir::new().expect("temp dir");
     let config = test_config(home.path());
-    let state = codex_state::StateRuntime::init(
+    let state = omc_state::StateRuntime::init(
         config.sqlite.clone(),
         config.default_model_provider_id.clone(),
     )
@@ -451,7 +451,7 @@ async fn fork_version_stops_before_older_segments_once_resolved() {
         let child_id = ThreadId::from_string(&child_uuid.to_string()).expect("child id");
         let child_path =
             write_ordinaled_paginated_rollout(home.path(), "2025-01-03T13-02-01", child_uuid, []);
-        let mut source_meta = codex_rollout::read_session_meta_line(&child_path)
+        let mut source_meta = omc_rollout::read_session_meta_line(&child_path)
             .await
             .expect("read child metadata");
         source_meta.meta.multi_agent_version = stored_version;
@@ -476,7 +476,7 @@ async fn fork_version_stops_before_older_segments_once_resolved() {
         else {
             unreachable!();
         };
-        compacted.resume_metadata = Some(codex_rollout::CompactionResumeMetadata {
+        compacted.resume_metadata = Some(omc_rollout::CompactionResumeMetadata {
             next_item_ordinal: None,
             rejected_audio_file_ids: Default::default(),
             spawn_environment_grant: None,
@@ -551,7 +551,7 @@ async fn fork_version_respects_inherited_segment_cutoffs() {
         .resolve_rollout_lineage(child_id, /*initial_path*/ None)
         .await
         .expect("resolve source lineage");
-    let mut source_meta = codex_rollout::read_session_meta_line(&child_path)
+    let mut source_meta = omc_rollout::read_session_meta_line(&child_path)
         .await
         .expect("read child metadata");
 
@@ -707,7 +707,7 @@ async fn replays_nested_archived_lineage_from_frozen_prefix() {
         context.items.first(),
         Some(RolloutItem::SessionMeta(meta)) if meta.meta.id == child_id
     ));
-    let child_meta = codex_rollout::read_session_meta_line(child_path.as_path())
+    let child_meta = omc_rollout::read_session_meta_line(child_path.as_path())
         .await
         .expect("read child metadata");
     let expected = vec![
@@ -770,9 +770,9 @@ fn write_paginated_rollout<const N: usize>(
 
 async fn store_image(home: &Path, thread_id: ThreadId, message: &RolloutItem) -> RolloutItem {
     let mut stored = message.clone();
-    codex_rollout::externalize_rollout_images(
+    omc_rollout::externalize_rollout_images(
         home,
-        codex_rollout::RolloutImageOwner::new(thread_id.into(), thread_id),
+        omc_rollout::RolloutImageOwner::new(thread_id.into(), thread_id),
         std::slice::from_mut(&mut stored),
     )
     .await
@@ -802,7 +802,7 @@ fn write_ordinaled_paginated_rollout<const N: usize>(
         writeln!(
             file,
             "{}",
-            codex_rollout::encode_rollout_line(&line).expect("serialize line")
+            omc_rollout::encode_rollout_line(&line).expect("serialize line")
         )
         .expect("append rollout line");
     }
@@ -841,7 +841,7 @@ fn rollout_end_byte_offset(path: &Path, end_ordinal_exclusive: u64) -> u64 {
     let contents = std::fs::read(path).expect("read rollout");
     let mut byte_offset = 0_u64;
     for line in contents.split_inclusive(|byte| *byte == b'\n') {
-        let parsed = codex_rollout::parse_rollout_line_bytes(line)
+        let parsed = omc_rollout::parse_rollout_line_bytes(line)
             .expect("parse rollout line for byte offset");
         if parsed.ordinal == Some(end_ordinal_exclusive) {
             return byte_offset;
@@ -852,7 +852,7 @@ fn rollout_end_byte_offset(path: &Path, end_ordinal_exclusive: u64) -> u64 {
 }
 
 async fn assert_reverse_scan_matches_full_history(home: &Path, path: &Path) {
-    let session_meta = codex_rollout::read_session_meta_line(path)
+    let session_meta = omc_rollout::read_session_meta_line(path)
         .await
         .expect("read session metadata");
     let store = LocalThreadStore::new(test_config(home), /*state_db*/ None);
@@ -888,7 +888,7 @@ fn append_items(path: &Path, items: impl IntoIterator<Item = RolloutItem>) {
         writeln!(
             file,
             "{}",
-            codex_rollout::encode_rollout_line(&line).expect("serialize line")
+            omc_rollout::encode_rollout_line(&line).expect("serialize line")
         )
         .expect("append rollout line");
     }
@@ -944,7 +944,7 @@ fn image_message(message: &str, image_url: &str) -> RolloutItem {
         && let ResponseItem::Message { content, .. } = &mut response_item.item
     {
         content.push(ContentItem::InputImage {
-            image: codex_protocol::models::ImageReference::Inline {
+            image: omc_protocol::models::ImageReference::Inline {
                 image_url: Arc::from(image_url),
             },
             detail: None,
@@ -960,7 +960,7 @@ fn contextual_user_message() -> RolloutItem {
 fn completed_user_message(turn_id: &str, message: &str) -> RolloutItem {
     RolloutItem::EventMsg(EventMsg::ItemCompleted(ItemCompletedEvent {
         content_token_count: None,
-        thread_id: codex_protocol::ThreadId::from_string("00000000-0000-0000-0000-000000000000")
+        thread_id: omc_protocol::ThreadId::from_string("00000000-0000-0000-0000-000000000000")
             .expect("fixture thread id"),
         turn_id: turn_id.to_string(),
         item: TurnItem::UserMessage(UserMessageItem {
@@ -985,7 +985,7 @@ fn turn_context(root: &Path, turn_id: &str) -> RolloutItem {
         cwd: serde_json::from_value(serde_json::json!(root)).expect("absolute cwd"),
         approval_policy: AskForApproval::Never,
         approvals_reviewer: None,
-        permission_profile: codex_protocol::models::PermissionProfile::read_only(),
+        permission_profile: omc_protocol::models::PermissionProfile::read_only(),
         active_permission_profile: None,
         model: "test-model".to_string(),
         comp_hash: None,

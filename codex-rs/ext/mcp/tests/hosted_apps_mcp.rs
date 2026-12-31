@@ -1,20 +1,20 @@
 use std::sync::Arc;
 
-use codex_config::McpServerTransportConfig;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::McpManager;
-use codex_core::config::Config;
-use codex_core::config::ConfigBuilder;
-use codex_core::plugins_manager_for_config;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::McpServerContribution;
-use codex_extension_api::McpServerContributionContext;
-use codex_extension_api::McpServerContributor;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::test_support::auth_manager_from_optional_auth;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_mcp::McpServerKey;
+use omc_config::McpServerTransportConfig;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::McpManager;
+use omc_core::config::Config;
+use omc_core::config::ConfigBuilder;
+use omc_core::plugins_manager_for_config;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::McpServerContribution;
+use omc_extension_api::McpServerContributionContext;
+use omc_extension_api::McpServerContributor;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::test_support::auth_manager_from_optional_auth;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_mcp::McpServerKey;
 use pretty_assertions::assert_eq;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -71,11 +71,11 @@ async fn runtime_overlay_preserves_disabled_server() -> TestResult {
 
     let configured = manager.configured_servers(&config).await;
     // Standalone login must still reject requirements-denied, explicitly disabled entries.
-    let login_client = Arc::new(codex_exec_server::RouteAwareHttpClient::new(
+    let login_client = Arc::new(omc_exec_server::RouteAwareHttpClient::new(
         config.http_client_factory(),
     ));
     assert_eq!(
-        codex_mcp::apply_http_headers_helper(
+        omc_mcp::apply_http_headers_helper(
             login_client,
             &configured[CODEX_APPS_MCP_SERVER_NAME],
             codex_home.path().to_path_buf(),
@@ -137,7 +137,7 @@ async fn later_extension_can_remove_same_name_registration() -> TestResult {
         .await?;
     let auth = CodexAuth::create_dummy_chatgpt_auth_for_testing();
     let mut builder = ExtensionRegistryBuilder::new();
-    codex_mcp_extension::install(&mut builder);
+    omc_mcp_extension::install(&mut builder);
     builder.mcp_server_contributor(Arc::new(RemoveCodexApps));
     let manager = McpManager::new_with_extensions(
         Arc::new(plugins_manager_for_config(
@@ -202,7 +202,7 @@ async fn disabled_apps_remove_reserved_server_config_for_all_hosts() -> TestResu
 
 fn installed_manager(config: &Config, auth: Option<CodexAuth>) -> McpManager {
     let mut builder = ExtensionRegistryBuilder::new();
-    codex_mcp_extension::install(&mut builder);
+    omc_mcp_extension::install(&mut builder);
     McpManager::new_with_extensions(
         Arc::new(plugins_manager_for_config(
             config,
@@ -222,7 +222,7 @@ impl McpServerContributor<Config> for RemoveCodexApps {
     fn contribute<'a>(
         &'a self,
         _context: McpServerContributionContext<'a, Config>,
-    ) -> codex_extension_api::ExtensionFuture<'a, Vec<McpServerContribution>> {
+    ) -> omc_extension_api::ExtensionFuture<'a, Vec<McpServerContribution>> {
         Box::pin(async move {
             vec![McpServerContribution::Remove {
                 name: CODEX_APPS_MCP_SERVER_NAME.to_string(),

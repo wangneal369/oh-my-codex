@@ -4,25 +4,25 @@
 //! and emit a warning; a disabled factory does not open storage.
 //! Tool namespaces follow the host's configuration at runtime startup.
 
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionEventSink;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ExtensionWarning;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ThreadStartInput;
-use codex_extension_api::ToolContributor;
-use codex_message_board::AgentMessageBoard;
-use codex_message_board::LocalBoardConnection;
-use codex_message_board::MessageBoardTool;
-use codex_message_board::message_board_tools;
-use codex_protocol::AgentPath;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result;
-use codex_protocol::openai_models::MultiAgentToolMessages;
-use codex_tools::ToolExecutor;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionEventSink;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ExtensionWarning;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ThreadStartInput;
+use omc_extension_api::ToolContributor;
+use omc_message_board::AgentMessageBoard;
+use omc_message_board::LocalBoardConnection;
+use omc_message_board::MessageBoardTool;
+use omc_message_board::message_board_tools;
+use omc_protocol::AgentPath;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result;
+use omc_protocol::openai_models::MultiAgentToolMessages;
+use omc_tools::ToolExecutor;
 use futures::future::BoxFuture;
 use std::sync::Arc;
 

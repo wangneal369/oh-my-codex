@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use codex_protocol::ThreadId;
+use omc_protocol::ThreadId;
 use sqlx::QueryBuilder;
 use sqlx::Sqlite;
 

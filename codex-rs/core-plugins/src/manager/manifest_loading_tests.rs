@@ -5,9 +5,9 @@
 use super::*;
 use crate::LoadedPlugin;
 use crate::loader::load_plugin_skill_inventory;
-use codex_config::McpServerOAuthConfig;
-use codex_plugin::PluginId;
-use codex_utils_plugins::SkillDiscoveryMode;
+use omc_config::McpServerOAuthConfig;
+use omc_plugin::PluginId;
+use omc_utils_plugins::SkillDiscoveryMode;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]

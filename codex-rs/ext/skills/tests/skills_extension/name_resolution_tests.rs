@@ -1,9 +1,9 @@
 //! Cloud prompt labels and policy-checked lookups by listed name or package.
 
 use super::*;
-use codex_config::SkillCatalogLayout::Descriptions;
-use codex_config::SkillCatalogLayout::DescriptionsAndNames;
-use codex_config::SkillCatalogLayout::Legacy;
+use omc_config::SkillCatalogLayout::Descriptions;
+use omc_config::SkillCatalogLayout::DescriptionsAndNames;
+use omc_config::SkillCatalogLayout::Legacy;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -44,7 +44,7 @@ async fn pathless_catalogs_read_cloud_and_executor_skills_by_the_advertised_name
             // Core sets this marker only after skills.read survives tool filtering.
             harness
                 .step_store
-                .insert(codex_skills_extension::PathlessHostSkills);
+                .insert(omc_skills_extension::PathlessHostSkills);
             let body = harness.render().await?;
             let mut rows = body
                 .lines()
@@ -101,7 +101,7 @@ async fn pathless_catalogs_keep_packages_for_names_that_resolve_to_another_skill
         let tools = harness.tools(&harness.step_store).await;
         harness
             .step_store
-            .insert(codex_skills_extension::PathlessHostSkills);
+            .insert(omc_skills_extension::PathlessHostSkills);
         let body = harness.render().await?;
         for (entry, other) in [(&cloud, &executor), (&executor, &cloud)] {
             let kind = &entry.authority.kind;
@@ -144,7 +144,7 @@ async fn pathless_collisions_use_existing_discovery_and_source_selection() -> Te
         let tools = harness.tools(&harness.step_store).await;
         harness
             .step_store
-            .insert(codex_skills_extension::PathlessHostSkills);
+            .insert(omc_skills_extension::PathlessHostSkills);
         let body = harness.render().await?;
         let mut rows = body
             .lines()
@@ -208,7 +208,7 @@ async fn pathless_cloud_labels_must_be_readable_with_the_active_tool() -> TestRe
         let tools = harness.tools(&harness.step_store).await;
         harness
             .step_store
-            .insert(codex_skills_extension::PathlessHostSkills);
+            .insert(omc_skills_extension::PathlessHostSkills);
         let body = harness.render().await?;
         let name = if discovery_v2 {
             "team-tools:work"
@@ -398,7 +398,7 @@ async fn executor_name_collision_changes_the_cloud_label_but_preserves_the_alloc
         .hosted_plugin_display_names
         .insert("Plugin_123".into(), "Deploy".into());
     let mut previous = serde_json::Map::new();
-    let thread_id = codex_protocol::ThreadId::new();
+    let thread_id = omc_protocol::ThreadId::new();
     for (step, roots, label) in [
         ("connected", harness.roots.as_slice(), cloud.name.as_str()),
         ("disconnected", &[][..], "deploy:work"),

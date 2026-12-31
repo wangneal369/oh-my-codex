@@ -1,17 +1,17 @@
 //! Follow-ups use native agent-mail sampling and final-answer boundaries.
 
-use codex_core::StartThreadOptions;
-use codex_core::TurnInput;
-use codex_core::TurnInputRequest;
-use codex_core::TurnInputSubmission;
-use codex_core::TurnStartOptions;
-use codex_features::Feature;
-use codex_protocol::AgentPath;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInput;
+use omc_core::TurnInputRequest;
+use omc_core::TurnInputSubmission;
+use omc_core::TurnStartOptions;
+use omc_features::Feature;
+use omc_protocol::AgentPath;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
 use core_test_support::context_snapshot::SnapshotEntry;

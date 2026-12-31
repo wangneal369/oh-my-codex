@@ -6,35 +6,35 @@ use std::time::Duration;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_app_server_protocol::ThreadHistoryBuilder;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::TurnStatus;
-use codex_config::Constrained;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::TurnInputRequest;
-use codex_core::config::Config;
-use codex_extension_api::CommandStartInput;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ToolCallOutcome;
-use codex_extension_api::ToolFinishInput;
-use codex_extension_api::ToolLifecycleContributor;
-use codex_extension_api::ToolLifecycleFuture;
-use codex_extension_api::TurnLifecycleContributor;
-use codex_features::Feature;
-use codex_history::RolloutItem;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::items::CommandExecutionStatus;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::user_input::UserInput;
-use codex_rollout::RolloutRecorder;
+use omc_app_server_protocol::ThreadHistoryBuilder;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::TurnStatus;
+use omc_config::Constrained;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::TurnInputRequest;
+use omc_core::config::Config;
+use omc_extension_api::CommandStartInput;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ToolCallOutcome;
+use omc_extension_api::ToolFinishInput;
+use omc_extension_api::ToolLifecycleContributor;
+use omc_extension_api::ToolLifecycleFuture;
+use omc_extension_api::TurnLifecycleContributor;
+use omc_features::Feature;
+use omc_history::RolloutItem;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::items::CommandExecutionStatus;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::user_input::UserInput;
+use omc_rollout::RolloutRecorder;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::test_codex::TestCodexHarness;
@@ -169,7 +169,7 @@ decision = "prompt"
                 text_elements: Vec::new(),
             }])
             .with_thread_settings(
-                codex_protocol::protocol::ThreadSettingsOverrides {
+                omc_protocol::protocol::ThreadSettingsOverrides {
                     approval_policy: Some(AskForApproval::OnRequest),
                     permission_profile: Some(PermissionProfile::Disabled),
                     ..Default::default()
@@ -481,7 +481,7 @@ async fn shutdown_during_launch_failure_preserves_the_failed_command() -> Result
         commands,
         vec![(
             CALL_ID,
-            &codex_app_server_protocol::CommandExecutionStatus::Failed
+            &omc_app_server_protocol::CommandExecutionStatus::Failed
         )]
     );
     assert!(

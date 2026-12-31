@@ -7,17 +7,17 @@ use std::sync::Mutex;
 use std::sync::MutexGuard;
 use std::sync::PoisonError;
 
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::ApprovalsReviewer;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::CodexErrorInfo as AppServerCodexErrorInfo;
-use codex_app_server_protocol::TurnError as AppServerTurnError;
-use codex_app_server_protocol::TurnStartParams;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
-use codex_protocol::openai_models::ModelPreset;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::turn_input::CyberAccessProgram;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::ApprovalsReviewer;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::CodexErrorInfo as AppServerCodexErrorInfo;
+use omc_app_server_protocol::TurnError as AppServerTurnError;
+use omc_app_server_protocol::TurnStartParams;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
+use omc_protocol::openai_models::ModelPreset;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::turn_input::CyberAccessProgram;
 use color_eyre::eyre::Report;
 
 use crate::app_command::AppCommand;
@@ -276,8 +276,8 @@ impl AppServerSession {
             .map_or(model.as_str(), |selection| selection.model.as_str());
         let program = preflight(selected_model).map_err(UserMessageSubmissionFailure::Preflight)?;
         // Navigation can run before the event loop consumes the start notification.
-        let mut admitted_id = |turn: codex_app_server_protocol::Turn| {
-            if turn.status == codex_app_server_protocol::TurnStatus::InProgress
+        let mut admitted_id = |turn: omc_app_server_protocol::Turn| {
+            if turn.status == omc_app_server_protocol::TurnStatus::InProgress
                 && !turn.id.is_empty()
             {
                 *active_turn = Some(turn.id.clone());

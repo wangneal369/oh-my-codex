@@ -5,19 +5,19 @@ use super::*;
 
 pub(super) struct ForkNetwork {
     pub cloud_config_bundle: CloudConfigBundleLoader,
-    pub policy: codex_app_server_client::EmbeddedNetworkPolicy,
+    pub policy: omc_app_server_client::EmbeddedNetworkPolicy,
 }
 
 pub(super) async fn fork_source(
     args: &mut crate::cli::ForkArgs,
     config: &Config,
     arg0_paths: &Arg0DispatchPaths,
-    cli_overrides: &[(String, codex_config::TomlValue)],
+    cli_overrides: &[(String, omc_config::TomlValue)],
     loader_overrides: &LoaderOverrides,
     network: ForkNetwork,
     strict_config: bool,
 ) -> anyhow::Result<std::path::PathBuf> {
-    let state_db = codex_core::init_state_db(config).await;
+    let state_db = omc_core::init_state_db(config).await;
     let environment_manager = EnvironmentManager::from_codex_home(
         config.codex_home.clone(),
         Some(ExecServerRuntimeOptions::from_optional_paths(

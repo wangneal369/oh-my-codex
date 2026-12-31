@@ -2,7 +2,7 @@
 //! must be valid; optional catalog identities never block legacy calls.
 
 use super::MCP_TOOL_LINK_ID_META_KEY;
-use codex_mcp::ToolInfo;
+use omc_mcp::ToolInfo;
 use serde_json::Value as JsonValue;
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]

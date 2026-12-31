@@ -19,8 +19,8 @@ use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
 
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use ratatui::buffer::Buffer;
 use ratatui::buffer::CellDiffOption;
 use ratatui::buffer::CellWidth;
@@ -50,7 +50,7 @@ const MAX_HYPERLINK_DESTINATION_BYTES: usize = 8 * 1024;
 /// A Cloud reply can receive its computer after a link has scrolled into history.
 /// Every copy of the link reads the same binding, which cannot be redirected.
 pub(crate) type FileEnvironment =
-    Arc<std::sync::OnceLock<codex_protocol::items::MessageFileEnvironment>>;
+    Arc<std::sync::OnceLock<omc_protocol::items::MessageFileEnvironment>>;
 
 /// A link's spans and wrapped fragments share an occurrence. Bare URLs also
 /// need a source byte during streaming, but keep their original Tab behavior.
@@ -129,7 +129,7 @@ impl std::fmt::Debug for TerminalHyperlink {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum DestinationKind {
-    Agent(codex_protocol::ThreadId),
+    Agent(omc_protocol::ThreadId),
     DotExchange,
     Web,
     /// A generated visualization, validated workspace artifact, or locally viewed image.
@@ -140,7 +140,7 @@ enum DestinationKind {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum ReaderLink {
-    Agent(codex_protocol::ThreadId),
+    Agent(omc_protocol::ThreadId),
     External(String),
     Document(FileLink),
 }
@@ -306,7 +306,7 @@ impl TerminalHyperlink {
         }
     }
 
-    pub(crate) fn agent(columns: Range<usize>, id: codex_protocol::ThreadId) -> Self {
+    pub(crate) fn agent(columns: Range<usize>, id: omc_protocol::ThreadId) -> Self {
         Self {
             columns,
             destination: id.to_string(),
@@ -315,7 +315,7 @@ impl TerminalHyperlink {
         }
     }
 
-    pub(crate) fn agent_id(&self) -> Option<codex_protocol::ThreadId> {
+    pub(crate) fn agent_id(&self) -> Option<omc_protocol::ThreadId> {
         match self.destination_kind {
             DestinationKind::Agent(id) => Some(id),
             _ => None,

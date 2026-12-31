@@ -1,8 +1,8 @@
 //! Measures published cloud and V2 executor plugin catalogs, excluding cached reads.
 
-use codex_core_plugins::PluginCatalog;
-use codex_extension_api::ExtensionMetrics;
-use codex_extension_api::record_catalog_entries;
+use omc_core_plugins::PluginCatalog;
+use omc_extension_api::ExtensionMetrics;
+use omc_extension_api::record_catalog_entries;
 
 pub(crate) fn record_catalog(
     metrics: Option<&dyn ExtensionMetrics>,

@@ -3,7 +3,7 @@
 use crate::suite::compact::REMOTE_V2_SUMMARY;
 use crate::suite::compact::remote_v2_compaction_response;
 use anyhow::Result;
-use codex_protocol::protocol::Op;
+use omc_protocol::protocol::Op;
 use core_test_support::responses;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_response_created;

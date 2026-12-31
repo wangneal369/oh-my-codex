@@ -1,6 +1,6 @@
-use codex_login::CodexAuth;
-use codex_model_provider_info::ModelProviderAwsAuthInfo;
-use codex_protocol::error::Result;
+use omc_login::CodexAuth;
+use omc_model_provider_info::ModelProviderAwsAuthInfo;
+use omc_protocol::error::Result;
 
 use super::BedrockEndpoint;
 use super::auth::BedrockAuthSource;
@@ -14,7 +14,7 @@ pub(super) async fn bedrock_runtime_base_url(
     source: BedrockAuthSource,
     managed_auth: Option<&CodexAuth>,
     aws: &ModelProviderAwsAuthInfo,
-    http_client_factory: &codex_http_client::HttpClientFactory,
+    http_client_factory: &omc_http_client::HttpClientFactory,
 ) -> Result<String> {
     let region = resolve_region(
         source,

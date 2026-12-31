@@ -1,7 +1,7 @@
 //! Persist only TUI events and spans, even when an embedded server shares the subscriber.
 //! File I/O runs on a bounded worker so a stalled shared mount cannot block the UI.
 
-use codex_state::log_db;
+use omc_state::log_db;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -41,7 +41,7 @@ where
         .with_target(false)
         .with_filter(filter_fn(move |meta| {
             // A custom target alone does not establish where the event originated.
-            let is_tui = |path: &str| path == "codex_tui" || path.starts_with("codex_tui::");
+            let is_tui = |path: &str| path == "codex_tui" || path.starts_with("omc_tui::");
             meta.module_path().is_some_and(is_tui)
                 && is_tui(meta.target())
                 && targets.would_enable(meta.target(), meta.level())

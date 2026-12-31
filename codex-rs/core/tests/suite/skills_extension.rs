@@ -4,98 +4,98 @@ use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 
 use anyhow::Result;
-use codex_config::ConfigLayerEntry;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLayerStack;
-use codex_config::ConfigRequirements;
-use codex_config::ConfigRequirementsToml;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_core::WaitForEnvironmentToolConfig;
-use codex_core::config::Config;
-use codex_core::config::Constrained;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_exec_server::ExecParams;
-use codex_exec_server::ExecProcessEvent;
-use codex_exec_server::FileSystemEnvironmentAccessor;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-use codex_exec_server::ProcessId;
-use codex_exec_server::RemoveOptions;
-use codex_extension_api::ExtensionDataInit;
-use codex_extension_api::ExtensionEventSink;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ExtensionWarning;
-use codex_extension_api::SkillInvocationContributor;
-use codex_extension_api::SkillInvocationInput;
-use codex_extension_api::SkillInvocationKind;
-use codex_features::Feature;
-use codex_history::InitialHistory;
-use codex_history::ResumedHistory;
-use codex_history::RolloutItem;
-use codex_login::CodexAuth;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_models_manager::bundled_models_response;
-use codex_otel::OtelExporter;
-use codex_otel::OtelHttpProtocol;
-use codex_otel::OtelProvider;
-use codex_otel::OtelSettings;
-use codex_otel::THREAD_SKILLS_KEPT_TOTAL_METRIC;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::mcp_policy::EnvironmentMcpPolicy;
-use codex_protocol::models::FileSystemPermissions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::ToolMode;
-use codex_protocol::openai_models::TruncationPolicyConfig;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TurnEnvironmentRequests;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_protocol::protocol::TurnSettingsUpdate;
-use codex_protocol::protocol::TurnSettingsUpdateOutcome;
-use codex_protocol::request_permissions::PermissionGrantScope;
-use codex_protocol::request_permissions::RequestPermissionProfile;
-use codex_protocol::request_permissions::RequestPermissionsResponse;
-use codex_protocol::user_input::UserInput;
-use codex_skills_extension::ExecutorSkillProvider;
-use codex_skills_extension::HostSkillProvider;
-use codex_skills_extension::HostSkillsLoadInput;
-use codex_skills_extension::SkillProvider;
-use codex_skills_extension::SkillProviderSource;
-use codex_skills_extension::SkillProviders;
-use codex_skills_extension::SkillsExtensionConfig;
-use codex_skills_extension::catalog::SkillAuthority;
-use codex_skills_extension::catalog::SkillCatalog;
-use codex_skills_extension::catalog::SkillCatalogEntry;
-use codex_skills_extension::catalog::SkillPackageId;
-use codex_skills_extension::catalog::SkillProviderError;
-use codex_skills_extension::catalog::SkillReadResult;
-use codex_skills_extension::catalog::SkillResourceId;
-use codex_skills_extension::catalog::SkillSearchResult;
-use codex_skills_extension::catalog::SkillSourceKind;
-use codex_skills_extension::install;
-use codex_skills_extension::install_with_providers;
-use codex_skills_extension::provider::SkillListQuery;
-use codex_skills_extension::provider::SkillProviderFuture;
-use codex_skills_extension::provider::SkillReadRequest;
-use codex_skills_extension::provider::SkillSearchRequest;
-use codex_thread_store::LoadThreadHistoryParams;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
-use codex_utils_string::approx_token_count;
+use omc_config::ConfigLayerEntry;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLayerStack;
+use omc_config::ConfigRequirements;
+use omc_config::ConfigRequirementsToml;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_core::WaitForEnvironmentToolConfig;
+use omc_core::config::Config;
+use omc_core::config::Constrained;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_exec_server::ExecParams;
+use omc_exec_server::ExecProcessEvent;
+use omc_exec_server::FileSystemEnvironmentAccessor;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+use omc_exec_server::ProcessId;
+use omc_exec_server::RemoveOptions;
+use omc_extension_api::ExtensionDataInit;
+use omc_extension_api::ExtensionEventSink;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ExtensionWarning;
+use omc_extension_api::SkillInvocationContributor;
+use omc_extension_api::SkillInvocationInput;
+use omc_extension_api::SkillInvocationKind;
+use omc_features::Feature;
+use omc_history::InitialHistory;
+use omc_history::ResumedHistory;
+use omc_history::RolloutItem;
+use omc_login::CodexAuth;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_models_manager::bundled_models_response;
+use omc_otel::OtelExporter;
+use omc_otel::OtelHttpProtocol;
+use omc_otel::OtelProvider;
+use omc_otel::OtelSettings;
+use omc_otel::THREAD_SKILLS_KEPT_TOTAL_METRIC;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::mcp_policy::EnvironmentMcpPolicy;
+use omc_protocol::models::FileSystemPermissions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::ToolMode;
+use omc_protocol::openai_models::TruncationPolicyConfig;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TurnEnvironmentRequests;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::protocol::TurnSettingsUpdate;
+use omc_protocol::protocol::TurnSettingsUpdateOutcome;
+use omc_protocol::request_permissions::PermissionGrantScope;
+use omc_protocol::request_permissions::RequestPermissionProfile;
+use omc_protocol::request_permissions::RequestPermissionsResponse;
+use omc_protocol::user_input::UserInput;
+use omc_skills_extension::ExecutorSkillProvider;
+use omc_skills_extension::HostSkillProvider;
+use omc_skills_extension::HostSkillsLoadInput;
+use omc_skills_extension::SkillProvider;
+use omc_skills_extension::SkillProviderSource;
+use omc_skills_extension::SkillProviders;
+use omc_skills_extension::SkillsExtensionConfig;
+use omc_skills_extension::catalog::SkillAuthority;
+use omc_skills_extension::catalog::SkillCatalog;
+use omc_skills_extension::catalog::SkillCatalogEntry;
+use omc_skills_extension::catalog::SkillPackageId;
+use omc_skills_extension::catalog::SkillProviderError;
+use omc_skills_extension::catalog::SkillReadResult;
+use omc_skills_extension::catalog::SkillResourceId;
+use omc_skills_extension::catalog::SkillSearchResult;
+use omc_skills_extension::catalog::SkillSourceKind;
+use omc_skills_extension::install;
+use omc_skills_extension::install_with_providers;
+use omc_skills_extension::provider::SkillListQuery;
+use omc_skills_extension::provider::SkillProviderFuture;
+use omc_skills_extension::provider::SkillReadRequest;
+use omc_skills_extension::provider::SkillSearchRequest;
+use omc_thread_store::LoadThreadHistoryParams;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
+use omc_utils_string::approx_token_count;
 use core_test_support::AnswerPrompt;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::apps_test_server::apps_enabled_builder;
@@ -369,7 +369,7 @@ fn catalog_extensions(
     executor_catalog: SkillCatalog,
     include_host_provider: bool,
 ) -> (
-    Arc<codex_extension_api::ExtensionRegistry<Config>>,
+    Arc<omc_extension_api::ExtensionRegistry<Config>>,
     std::sync::mpsc::Receiver<CapturedExtensionEvent>,
 ) {
     let (event_tx, event_rx) = std::sync::mpsc::channel();
@@ -1165,7 +1165,7 @@ async fn repository_skill_grant_excludes_a_parent_after_a_nested_repository_is_c
 
 pub(super) async fn repository_skill_grant_history(
     case: RepositoryGrant,
-    layout: codex_config::SkillCatalogLayout,
+    layout: omc_config::SkillCatalogLayout,
 ) -> Result<Option<(Vec<responses::ResponsesRequest>, PathUri)>> {
     skip_if_no_network!(Ok(None));
     skip_if_target_windows!(
@@ -1188,7 +1188,7 @@ pub(super) async fn repository_skill_grant_history(
             .with_config(move |config| {
                 configure_catalog_test(config);
                 if scope == PermissionGrantScope::Turn
-                    && layout == codex_config::SkillCatalogLayout::Legacy
+                    && layout == omc_config::SkillCatalogLayout::Legacy
                 {
                     config
                         .features
@@ -1320,7 +1320,7 @@ pub(super) async fn repository_skill_grant_history(
             request
                 .message_input_texts("developer")
                 .join("\n")
-                .contains(if layout == codex_config::SkillCatalogLayout::Legacy {
+                .contains(if layout == omc_config::SkillCatalogLayout::Legacy {
                     "- approved-skill:"
                 } else {
                     "- approved-skill ["
@@ -1688,7 +1688,7 @@ async fn opted_in_executor_provider_skips_host_discovery_but_injects_discovered_
         .start_thread(StartThreadOptions {
             // Keep the trace fixture's legacy mode: paginated SQLite workers can close
             // spans through a different subscriber than this test's scoped collector.
-            history_mode: Some(codex_protocol::protocol::ThreadHistoryMode::Legacy),
+            history_mode: Some(omc_protocol::protocol::ThreadHistoryMode::Legacy),
             environments: Some(vec![environment.clone().into_request()]),
             thread_extension_init,
             ..StartThreadOptions::new(executor_config)
@@ -2748,7 +2748,7 @@ async fn assert_catalog_model_switch(max_context_tokens: Option<usize>) -> Resul
     // Use the normal metrics sink to verify core's model attribution.
     let telemetry = OtelProvider::try_new(&OtelSettings {
         headers_helper: None,
-        http_client_factory: codex_core::test_support::default_http_client_factory(),
+        http_client_factory: omc_core::test_support::default_http_client_factory(),
         environment: "test".to_string(),
         service_name: "skills-model-switch".to_string(),
         service_version: env!("CARGO_PKG_VERSION").to_string(),
@@ -3181,12 +3181,12 @@ async fn production_turn_host_paths_follow_code_mode_exposure(
 #[test_case(false, None, false; "control")]
 #[test_case(true, None, false; "pathless")]
 #[test_case(true, None, true; "deferred pathless host read")]
-#[test_case(true, Some(codex_config::SkillCatalogLayout::Descriptions), false; "pathless descriptions")]
-#[test_case(true, Some(codex_config::SkillCatalogLayout::DescriptionsAndNames), false; "pathless descriptions and names")]
+#[test_case(true, Some(omc_config::SkillCatalogLayout::Descriptions), false; "pathless descriptions")]
+#[test_case(true, Some(omc_config::SkillCatalogLayout::DescriptionsAndNames), false; "pathless descriptions and names")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn production_turn_reads_host_skill_by_name(
     pathless: bool,
-    layout: Option<codex_config::SkillCatalogLayout>,
+    layout: Option<omc_config::SkillCatalogLayout>,
     deferred: bool,
 ) -> Result<()> {
     let server = responses::start_mock_server().await;
@@ -3831,12 +3831,12 @@ async fn production_turn_warns_and_omits_unreadable_host_skill() -> Result<()> {
     Ok(())
 }
 
-#[test_case(codex_config::SkillCatalogLayout::Legacy; "legacy")]
-#[test_case(codex_config::SkillCatalogLayout::Descriptions; "descriptions")]
-#[test_case(codex_config::SkillCatalogLayout::DescriptionsAndNames; "descriptions and names")]
+#[test_case(omc_config::SkillCatalogLayout::Legacy; "legacy")]
+#[test_case(omc_config::SkillCatalogLayout::Descriptions; "descriptions")]
+#[test_case(omc_config::SkillCatalogLayout::DescriptionsAndNames; "descriptions and names")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn production_turn_keeps_full_snapshot_host_skill_prompt(
-    layout: codex_config::SkillCatalogLayout,
+    layout: omc_config::SkillCatalogLayout,
 ) -> Result<()> {
     let server = responses::start_mock_server().await;
     let response = mount_sse_once(
@@ -4014,14 +4014,14 @@ async fn production_turn_keeps_rebalanced_catalogs_stable_after_compaction_and_r
     let executor_address = listener.local_addr()?;
     let executor_url = format!("ws://{executor_address}");
     drop(listener);
-    let runtime_paths = codex_exec_server::ExecServerRuntimeOptions::new(
+    let runtime_paths = omc_exec_server::ExecServerRuntimeOptions::new(
         core_test_support::exec_server_helper_exe()?,
         /*codex_linux_sandbox_exe*/ None,
     )?;
     let http_client_factory = test.config.http_client_factory();
     let server_url = executor_url.clone();
     let executor = tokio::spawn(async move {
-        codex_exec_server::run_main(&server_url, runtime_paths, http_client_factory).await
+        omc_exec_server::run_main(&server_url, runtime_paths, http_client_factory).await
     });
     tokio::time::timeout(Duration::from_secs(5), async {
         while tokio::net::TcpStream::connect(executor_address)
@@ -4451,12 +4451,12 @@ async fn production_turn_omits_host_skills_before_executor_skills_under_extreme_
     Ok(())
 }
 
-#[test_case(codex_config::SkillCatalogLayout::Legacy; "legacy")]
-#[test_case(codex_config::SkillCatalogLayout::Descriptions; "descriptions")]
-#[test_case(codex_config::SkillCatalogLayout::DescriptionsAndNames; "descriptions and names")]
+#[test_case(omc_config::SkillCatalogLayout::Legacy; "legacy")]
+#[test_case(omc_config::SkillCatalogLayout::Descriptions; "descriptions")]
+#[test_case(omc_config::SkillCatalogLayout::DescriptionsAndNames; "descriptions and names")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn production_turn_fairly_shortens_extension_catalog_descriptions(
-    layout: codex_config::SkillCatalogLayout,
+    layout: omc_config::SkillCatalogLayout,
 ) -> Result<()> {
     let server = responses::start_mock_server().await;
     let response = mount_sse_once(
@@ -4508,7 +4508,7 @@ async fn production_turn_fairly_shortens_extension_catalog_descriptions(
         .with_extensions(Arc::new(extensions.build()))
         .with_model("gpt-5.5")
         .with_model_info_override("gpt-5.5", |model_info| {
-            model_info.skill_catalog_layout = Some(codex_config::SkillCatalogLayout::Descriptions);
+            model_info.skill_catalog_layout = Some(omc_config::SkillCatalogLayout::Descriptions);
             model_info.context_window = Some(100_000);
             model_info.max_context_window = None;
         })
@@ -4538,7 +4538,7 @@ async fn production_turn_fairly_shortens_extension_catalog_descriptions(
     let description_lengths = catalog_text
         .lines()
         .filter_map(|line| {
-            if layout != codex_config::SkillCatalogLayout::Legacy {
+            if layout != omc_config::SkillCatalogLayout::Legacy {
                 let (_, text) = line
                     .strip_prefix("- skill-")?
                     .split_once(" [custom resource skill://test/")?;

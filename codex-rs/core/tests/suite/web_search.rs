@@ -1,19 +1,19 @@
 #![allow(clippy::unwrap_used)]
 
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::ConfigRefreshOutcome;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_login::auth::BedrockApiKeyAuth;
-use codex_model_provider_info::AMAZON_BEDROCK_GPT_5_5_MODEL_ID;
-use codex_model_provider_info::AMAZON_BEDROCK_GPT_5_6_SOL_MODEL_ID;
-use codex_model_provider_info::AMAZON_BEDROCK_PROVIDER_ID;
-use codex_model_provider_info::AMAZON_BEDROCK_RUNTIME_PROVIDER_ID;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::config_types::WebSearchMode;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::WebSearchToolType;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::ConfigRefreshOutcome;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_login::auth::BedrockApiKeyAuth;
+use omc_model_provider_info::AMAZON_BEDROCK_GPT_5_5_MODEL_ID;
+use omc_model_provider_info::AMAZON_BEDROCK_GPT_5_6_SOL_MODEL_ID;
+use omc_model_provider_info::AMAZON_BEDROCK_PROVIDER_ID;
+use omc_model_provider_info::AMAZON_BEDROCK_RUNTIME_PROVIDER_ID;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::config_types::WebSearchMode;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::WebSearchToolType;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use core_test_support::responses;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;

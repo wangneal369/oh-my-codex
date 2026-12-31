@@ -1,12 +1,12 @@
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
 use crate::tools::sandboxing::ToolCtx;
-use codex_analytics::PluginMeasurementsInput;
-use codex_core_plugins::PluginMetricsRegistry;
-use codex_core_plugins::PluginMetricsSidecar;
-use codex_exec_server::Environment;
-use codex_protocol::items::ModelInvocationContext;
-use codex_utils_path_uri::PathUri;
+use omc_analytics::PluginMeasurementsInput;
+use omc_core_plugins::PluginMetricsRegistry;
+use omc_core_plugins::PluginMetricsSidecar;
+use omc_exec_server::Environment;
+use omc_protocol::items::ModelInvocationContext;
+use omc_utils_path_uri::PathUri;
 
 /// Creates a metrics sidecar for one plugin command.
 pub(crate) async fn sidecar_for_command(

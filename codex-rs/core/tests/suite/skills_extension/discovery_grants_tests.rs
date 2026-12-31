@@ -2,8 +2,8 @@
 //! Exercises skill and plugin discovery before approval, after approval, and next turn.
 
 use super::*;
-use codex_mcp::McpServerKey;
-use codex_protocol::protocol::SKILLS_INSTRUCTIONS_OPEN_TAG;
+use omc_mcp::McpServerKey;
+use omc_protocol::protocol::SKILLS_INSTRUCTIONS_OPEN_TAG;
 use core_test_support::AnswerPrompt;
 use core_test_support::exec_server::ExecServerProcess;
 use core_test_support::test_codex::TestEnv;
@@ -63,14 +63,14 @@ async fn executor_discovery_uses_current_environment_grants(
         let sandbox_exe = Some(core_test_support::find_codex_linux_sandbox_exe()?);
         #[cfg(not(target_os = "linux"))]
         let sandbox_exe = None;
-        let runtime_paths = codex_exec_server::ExecServerRuntimeOptions::new(
+        let runtime_paths = omc_exec_server::ExecServerRuntimeOptions::new(
             core_test_support::exec_server_helper_exe()?,
             sandbox_exe,
         )?;
-        codex_mcp_extension::install_plugins(
+        omc_mcp_extension::install_plugins(
             &mut extensions,
             Arc::new(
-                codex_exec_server::EnvironmentManager::create_for_tests(
+                omc_exec_server::EnvironmentManager::create_for_tests(
                     environment.exec_server_url().map(str::to_owned),
                     Some(runtime_paths),
                 )
@@ -336,7 +336,7 @@ async fn executor_discovery_uses_current_environment_grants(
             .mcp_server_status_snapshot(
                 server_key.name(),
                 server_key.scoped_environment_id(),
-                codex_mcp::McpSnapshotDetail::ToolsAndAuthOnly,
+                omc_mcp::McpSnapshotDetail::ToolsAndAuthOnly,
                 /*expected_registration*/ None,
             )
             .await?;

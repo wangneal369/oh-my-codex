@@ -7,8 +7,8 @@
 
 use std::env;
 
-use codex_install_context::InstallContext;
-use codex_install_context::InstallMethod;
+use omc_install_context::InstallContext;
+use omc_install_context::InstallMethod;
 
 use super::CheckStatus;
 use super::DoctorCheck;

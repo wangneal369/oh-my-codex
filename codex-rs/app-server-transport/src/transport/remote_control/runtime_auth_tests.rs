@@ -9,24 +9,24 @@ use super::protocol::normalize_remote_control_url;
 use super::server_api::enroll_remote_control_server;
 use super::server_api::refresh_remote_control_server;
 use base64::Engine;
-use codex_app_server_protocol::RemoteControlClientsListParams;
-use codex_app_server_protocol::RemoteControlClientsRevokeParams;
-use codex_features::RuntimeAuthMode;
-use codex_http_client::DestinationPolicy;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::NetworkPolicyController;
-use codex_http_client::OutboundProxyPolicy;
-use codex_login::AuthCredentialsStoreMode;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::AuthManager;
-use codex_login::AuthRouteConfig;
-use codex_login::default_client::ResidencyRequirement;
-use codex_login::default_client::set_default_client_residency_requirement;
-use codex_runtime_agent_instance::AgentHostAuthorization;
-use codex_runtime_agent_instance::RuntimeAuthManager;
-use codex_runtime_agent_instance::RuntimeAuthSlot;
-use codex_runtime_agent_instance::RuntimeRegistrationMetadata;
-use codex_runtime_agent_instance::RuntimeRole;
+use omc_app_server_protocol::RemoteControlClientsListParams;
+use omc_app_server_protocol::RemoteControlClientsRevokeParams;
+use omc_features::RuntimeAuthMode;
+use omc_http_client::DestinationPolicy;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::NetworkPolicyController;
+use omc_http_client::OutboundProxyPolicy;
+use omc_login::AuthCredentialsStoreMode;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::AuthManager;
+use omc_login::AuthRouteConfig;
+use omc_login::default_client::ResidencyRequirement;
+use omc_login::default_client::set_default_client_residency_requirement;
+use omc_runtime_agent_instance::AgentHostAuthorization;
+use omc_runtime_agent_instance::RuntimeAuthManager;
+use omc_runtime_agent_instance::RuntimeAuthSlot;
+use omc_runtime_agent_instance::RuntimeRegistrationMetadata;
+use omc_runtime_agent_instance::RuntimeRole;
 use core_test_support::runtime_auth::PROBE_SERVER;
 use core_test_support::runtime_auth::run_harness_through_proxy;
 use pretty_assertions::assert_eq;
@@ -53,7 +53,7 @@ async fn actor_requests_share_runtime_and_pairing_keeps_its_server_token() -> an
     if let Ok(server) = std::env::var(PROBE_SERVER) {
         set_default_client_residency_requirement(Some(ResidencyRequirement::Us));
         let home = tempfile::tempdir()?;
-        codex_login::auth::login_with_chatgpt_auth_tokens(
+        omc_login::auth::login_with_chatgpt_auth_tokens(
             home.path(),
             &token,
             "account_id",

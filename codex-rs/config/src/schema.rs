@@ -1,8 +1,8 @@
 use crate::config_toml::ConfigToml;
 use crate::types::RawMcpServerConfig;
-use codex_features::FEATURES;
-use codex_features::legacy_feature_keys;
-use codex_protocol::protocol::GranularApprovalConfig;
+use omc_features::FEATURES;
+use omc_features::legacy_feature_keys;
+use omc_protocol::protocol::GranularApprovalConfig;
 use schemars::JsonSchema;
 use schemars::r#gen::SchemaGenerator;
 use schemars::r#gen::SchemaSettings;
@@ -47,155 +47,155 @@ pub fn features_schema(schema_gen: &mut SchemaGenerator) -> Schema {
 
     let mut validation = ObjectValidation::default();
     for feature in FEATURES {
-        if feature.id == codex_features::Feature::Artifact {
+        if feature.id == omc_features::Feature::Artifact {
             continue;
         }
-        if feature.id == codex_features::Feature::CodeMode {
+        if feature.id == omc_features::Feature::CodeMode {
             validation.properties.insert(
                 feature.key.to_string(),
-                schema_gen.subschema_for::<codex_features::FeatureToml<
-                    codex_features::CodeModeConfigToml,
+                schema_gen.subschema_for::<omc_features::FeatureToml<
+                    omc_features::CodeModeConfigToml,
                 >>(),
             );
             continue;
         }
-        if feature.id == codex_features::Feature::CodeModeHost {
+        if feature.id == omc_features::Feature::CodeModeHost {
             validation.properties.insert(
                 feature.key.to_string(),
-                schema_gen.subschema_for::<codex_features::FeatureToml<
-                    codex_features::CodeModeHostConfigToml,
+                schema_gen.subschema_for::<omc_features::FeatureToml<
+                    omc_features::CodeModeHostConfigToml,
                 >>(),
             );
             continue;
         }
-        if feature.id == codex_features::Feature::NonPrefixedMcpToolNames {
+        if feature.id == omc_features::Feature::NonPrefixedMcpToolNames {
             validation.properties.insert(
                 feature.key.to_string(),
-                schema_gen.subschema_for::<codex_features::FeatureToml<
-                    codex_features::NonPrefixedMcpToolNamesConfigToml,
+                schema_gen.subschema_for::<omc_features::FeatureToml<
+                    omc_features::NonPrefixedMcpToolNamesConfigToml,
                 >>(),
             );
             continue;
         }
         if matches!(
             feature.id,
-            codex_features::Feature::GuardianThreadContext
-                | codex_features::Feature::GuardianV3Shadow
+            omc_features::Feature::GuardianThreadContext
+                | omc_features::Feature::GuardianV3Shadow
         ) {
             // These settings already belong to their respective Guardian feature tables.
             continue;
         }
-        if feature.id == codex_features::Feature::GuardianV2 {
+        if feature.id == omc_features::Feature::GuardianV2 {
             validation.properties.insert(
                 feature.key.to_string(),
-                schema_gen.subschema_for::<codex_features::FeatureToml<
-                    codex_features::GuardianV2ConfigToml,
+                schema_gen.subschema_for::<omc_features::FeatureToml<
+                    omc_features::GuardianV2ConfigToml,
                 >>(),
             );
             continue;
         }
-        if feature.id == codex_features::Feature::GuardianV3 {
+        if feature.id == omc_features::Feature::GuardianV3 {
             validation.properties.insert(
                 feature.key.to_string(),
-                schema_gen.subschema_for::<codex_features::FeatureToml<
-                    codex_features::GuardianV3ConfigToml,
+                schema_gen.subschema_for::<omc_features::FeatureToml<
+                    omc_features::GuardianV3ConfigToml,
                 >>(),
             );
             continue;
         }
-        if feature.id == codex_features::Feature::MultiAgentV2 {
+        if feature.id == omc_features::Feature::MultiAgentV2 {
             validation.properties.insert(
                 feature.key.to_string(),
-                schema_gen.subschema_for::<codex_features::FeatureToml<
-                    codex_features::MultiAgentV2ConfigToml,
+                schema_gen.subschema_for::<omc_features::FeatureToml<
+                    omc_features::MultiAgentV2ConfigToml,
                 >>(),
             );
             continue;
         }
-        if feature.id == codex_features::Feature::AsyncCompaction {
+        if feature.id == omc_features::Feature::AsyncCompaction {
             validation.properties.insert(
                 feature.key.to_string(),
-                schema_gen.subschema_for::<codex_features::FeatureToml<
-                    codex_features::AsyncCompactionConfigToml,
+                schema_gen.subschema_for::<omc_features::FeatureToml<
+                    omc_features::AsyncCompactionConfigToml,
                 >>(),
             );
             continue;
         }
-        if feature.id == codex_features::Feature::TokenBudget {
+        if feature.id == omc_features::Feature::TokenBudget {
             validation.properties.insert(
                 feature.key.to_string(),
-                schema_gen.subschema_for::<codex_features::FeatureToml<
-                    codex_features::TokenBudgetConfigToml,
+                schema_gen.subschema_for::<omc_features::FeatureToml<
+                    omc_features::TokenBudgetConfigToml,
                 >>(),
             );
             continue;
         }
-        if feature.id == codex_features::Feature::ContextManagement {
+        if feature.id == omc_features::Feature::ContextManagement {
             validation.properties.insert(
                 feature.key.to_string(),
-                schema_gen.subschema_for::<codex_features::FeatureToml<
-                    codex_features::ContextManagementConfigToml,
+                schema_gen.subschema_for::<omc_features::FeatureToml<
+                    omc_features::ContextManagementConfigToml,
                 >>(),
             );
             continue;
         }
-        if feature.id == codex_features::Feature::RolloutBudget {
+        if feature.id == omc_features::Feature::RolloutBudget {
             validation.properties.insert(
                 feature.key.to_string(),
-                schema_gen.subschema_for::<codex_features::FeatureToml<
-                    codex_features::RolloutBudgetConfigToml,
+                schema_gen.subschema_for::<omc_features::FeatureToml<
+                    omc_features::RolloutBudgetConfigToml,
                 >>(),
             );
             continue;
         }
-        if feature.id == codex_features::Feature::CurrentTimeReminder {
+        if feature.id == omc_features::Feature::CurrentTimeReminder {
             validation.properties.insert(
                 feature.key.to_string(),
-                schema_gen.subschema_for::<codex_features::FeatureToml<
-                    codex_features::CurrentTimeReminderConfigToml,
+                schema_gen.subschema_for::<omc_features::FeatureToml<
+                    omc_features::CurrentTimeReminderConfigToml,
                 >>(),
             );
             continue;
         }
-        if feature.id == codex_features::Feature::SleepTool {
+        if feature.id == omc_features::Feature::SleepTool {
             validation.properties.insert(
                 feature.key.to_string(),
-                schema_gen.subschema_for::<codex_features::FeatureToml<
-                    codex_features::SleepToolConfigToml,
+                schema_gen.subschema_for::<omc_features::FeatureToml<
+                    omc_features::SleepToolConfigToml,
                 >>(),
             );
             continue;
         }
-        if feature.id == codex_features::Feature::SendMessageToUserAsync {
+        if feature.id == omc_features::Feature::SendMessageToUserAsync {
             validation.properties.insert(
                 feature.key.to_string(),
-                schema_gen.subschema_for::<codex_features::FeatureToml<
-                    codex_features::SendMessageToUserAsyncConfigToml,
+                schema_gen.subschema_for::<omc_features::FeatureToml<
+                    omc_features::SendMessageToUserAsyncConfigToml,
                 >>(),
             );
             continue;
         }
-        if feature.id == codex_features::Feature::RuntimeAgentInstances {
+        if feature.id == omc_features::Feature::RuntimeAgentInstances {
             validation.properties.insert(
                 feature.key.to_string(),
-                schema_gen.subschema_for::<codex_features::FeatureToml<
-                    codex_features::RuntimeAgentInstancesConfigToml,
+                schema_gen.subschema_for::<omc_features::FeatureToml<
+                    omc_features::RuntimeAgentInstancesConfigToml,
                 >>(),
             );
             continue;
         }
-        if feature.id == codex_features::Feature::AppsMcpPathOverride {
+        if feature.id == omc_features::Feature::AppsMcpPathOverride {
             validation.properties.insert(
                 feature.key.to_string(),
                 removed_apps_mcp_path_override_schema(schema_gen),
             );
             continue;
         }
-        if feature.id == codex_features::Feature::NetworkProxy {
+        if feature.id == omc_features::Feature::NetworkProxy {
             validation.properties.insert(
                 feature.key.to_string(),
-                schema_gen.subschema_for::<codex_features::FeatureToml<
-                    codex_features::NetworkProxyConfigToml,
+                schema_gen.subschema_for::<omc_features::FeatureToml<
+                    omc_features::NetworkProxyConfigToml,
                 >>(),
             );
             continue;
@@ -211,7 +211,7 @@ pub fn features_schema(schema_gen: &mut SchemaGenerator) -> Schema {
     }
     validation.properties.insert(
         "tool_registry".to_string(),
-        schema_gen.subschema_for::<codex_features::ToolRegistryConfigToml>(),
+        schema_gen.subschema_for::<omc_features::ToolRegistryConfigToml>(),
     );
     validation.additional_properties = Some(Box::new(Schema::Bool(false)));
     object.object = Some(Box::new(validation));

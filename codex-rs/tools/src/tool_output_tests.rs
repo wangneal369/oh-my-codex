@@ -1,7 +1,7 @@
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ResponseInputItem;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ResponseInputItem;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 

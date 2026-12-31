@@ -8,19 +8,19 @@ use super::SandboxType;
 use super::SandboxablePreference;
 use super::get_platform_sandbox;
 use super::with_managed_mitm_ca_readable_root;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::AdditionalPermissionProfile;
-use codex_protocol::models::FileSystemPermissions;
-use codex_protocol::models::NetworkPermissions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::AdditionalPermissionProfile;
+use omc_protocol::models::FileSystemPermissions;
+use omc_protocol::models::NetworkPermissions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use dunce::canonicalize;
 use pretty_assertions::assert_eq;
 use std::collections::HashMap;
@@ -588,7 +588,7 @@ async fn inherited_terminal_preserves_native_linux_helper_and_uses_its_dispatch_
             .spawn(crate::SpawnOptions {
                 tty: true,
                 stdin_open: true,
-                inherited_fds: codex_utils_pty::ChildFds::Inherited(&[]),
+                inherited_fds: omc_utils_pty::ChildFds::Inherited(&[]),
             })
             .await?;
         let mut output = Vec::new();
@@ -605,9 +605,9 @@ async fn inherited_terminal_preserves_native_linux_helper_and_uses_its_dispatch_
 
 #[tokio::test]
 async fn native_launch_preserves_borrowed_proxy_credentials() -> anyhow::Result<()> {
-    use codex_network_proxy::CREDENTIAL_BROKER_ACTIVE_ENV_KEY;
-    use codex_network_proxy::ManagedProxyRouting;
-    use codex_utils_path_uri::Platform;
+    use omc_network_proxy::CREDENTIAL_BROKER_ACTIVE_ENV_KEY;
+    use omc_network_proxy::ManagedProxyRouting;
+    use omc_utils_path_uri::Platform;
 
     let proxy = test_network_proxy(
         ManagedProxyRouting::SharedIngress,
@@ -631,7 +631,7 @@ async fn native_launch_preserves_borrowed_proxy_credentials() -> anyhow::Result<
         }}
     }]))?;
     proxy
-        .replace_config_state(codex_network_proxy::ConfigState::new(
+        .replace_config_state(omc_network_proxy::ConfigState::new(
             config,
             Default::default(),
             Platform::native(),
@@ -744,14 +744,14 @@ async fn linux_helper_uses_effective_managed_policy() -> anyhow::Result<()> {
 }
 
 #[cfg(unix)]
-async fn proxy_allowing_all_unix_sockets() -> anyhow::Result<codex_network_proxy::NetworkProxy> {
-    use codex_network_proxy::ConfigReloader;
-    use codex_network_proxy::ConfigReloaderFuture;
-    use codex_network_proxy::ConfigState;
-    use codex_network_proxy::NetworkProxy;
-    use codex_network_proxy::NetworkProxyConfig;
-    use codex_network_proxy::NetworkProxyConstraints;
-    use codex_network_proxy::NetworkProxyState;
+async fn proxy_allowing_all_unix_sockets() -> anyhow::Result<omc_network_proxy::NetworkProxy> {
+    use omc_network_proxy::ConfigReloader;
+    use omc_network_proxy::ConfigReloaderFuture;
+    use omc_network_proxy::ConfigState;
+    use omc_network_proxy::NetworkProxy;
+    use omc_network_proxy::NetworkProxyConfig;
+    use omc_network_proxy::NetworkProxyConstraints;
+    use omc_network_proxy::NetworkProxyState;
     use std::sync::Arc;
 
     struct TestConfigReloader;
@@ -776,7 +776,7 @@ async fn proxy_allowing_all_unix_sockets() -> anyhow::Result<codex_network_proxy
             ..Default::default()
         },
         NetworkProxyConstraints::default(),
-        codex_utils_path_uri::Platform::native(),
+        omc_utils_path_uri::Platform::native(),
     )?;
     NetworkProxy::builder()
         .state(Arc::new(NetworkProxyState::with_reloader(
@@ -790,7 +790,7 @@ async fn proxy_allowing_all_unix_sockets() -> anyhow::Result<codex_network_proxy
 #[cfg(target_os = "macos")]
 #[tokio::test]
 async fn seatbelt_uses_prepared_route_over_live_proxy() -> anyhow::Result<()> {
-    use codex_network_proxy::ManagedNetworkSandboxContext;
+    use omc_network_proxy::ManagedNetworkSandboxContext;
     use std::net::TcpListener;
     use std::os::unix::net::UnixListener;
 
@@ -859,7 +859,7 @@ socket.create_connection(("127.0.0.1", int(sys.argv[3]))).close()
 
 #[cfg(unix)]
 async fn check_linux_managed_policy(transparent_tcp: bool) -> anyhow::Result<()> {
-    use codex_network_proxy::ManagedNetworkSandboxContext;
+    use omc_network_proxy::ManagedNetworkSandboxContext;
 
     let network = proxy_allowing_all_unix_sockets().await?;
     let prepared =
@@ -953,15 +953,15 @@ async fn check_linux_managed_policy(transparent_tcp: bool) -> anyhow::Result<()>
 }
 
 async fn test_network_proxy(
-    managed_proxy_routing: codex_network_proxy::ManagedProxyRouting,
+    managed_proxy_routing: omc_network_proxy::ManagedProxyRouting,
     credential_masking: bool,
-) -> anyhow::Result<codex_network_proxy::NetworkProxy> {
-    use codex_network_proxy::NetworkProxy;
-    use codex_network_proxy::NetworkProxyConfig;
-    use codex_network_proxy::NetworkProxyState;
-    use codex_network_proxy::RemoteNetworkProxyConfig;
-    use codex_network_proxy::RemoteNetworkProxyLaunchConfig;
-    use codex_utils_path_uri::Platform;
+) -> anyhow::Result<omc_network_proxy::NetworkProxy> {
+    use omc_network_proxy::NetworkProxy;
+    use omc_network_proxy::NetworkProxyConfig;
+    use omc_network_proxy::NetworkProxyState;
+    use omc_network_proxy::RemoteNetworkProxyConfig;
+    use omc_network_proxy::RemoteNetworkProxyLaunchConfig;
+    use omc_utils_path_uri::Platform;
 
     let mut config = RemoteNetworkProxyConfig::from_effective_config(&NetworkProxyConfig {
         enabled: true,
@@ -998,9 +998,9 @@ fn borrowed_proxy_prepares_matching_child_and_sandbox_routes() -> anyhow::Result
 #[tokio::test]
 #[ignore = "run with an isolated CODEX_HOME by borrowed_proxy_prepares_matching_child_and_sandbox_routes"]
 async fn borrowed_proxy_child() -> anyhow::Result<()> {
-    use codex_network_proxy::ManagedNetworkSandboxContext;
-    use codex_network_proxy::ManagedProxyRouting;
-    use codex_network_proxy::PROXY_ATTRIBUTION_TOKEN_ENV_KEY;
+    use omc_network_proxy::ManagedNetworkSandboxContext;
+    use omc_network_proxy::ManagedProxyRouting;
+    use omc_network_proxy::PROXY_ATTRIBUTION_TOKEN_ENV_KEY;
     use std::path::Path;
     let proxy = test_network_proxy(
         ManagedProxyRouting::DedicatedListeners,
@@ -1078,10 +1078,10 @@ async fn borrowed_proxy_child() -> anyhow::Result<()> {
     config.set_credential_broker_enabled(/*enabled*/ false);
     config.mitm = false;
     proxy
-        .replace_config_state(codex_network_proxy::ConfigState::new(
+        .replace_config_state(omc_network_proxy::ConfigState::new(
             config,
             Default::default(),
-            codex_utils_path_uri::Platform::native(),
+            omc_utils_path_uri::Platform::native(),
         )?)
         .await?;
     let without_ca = transform(env, None)?;
@@ -1367,8 +1367,8 @@ fn restricted_token_preserves_read_only_carveouts_at_a_volume_root() -> anyhow::
 fn linux_snapshot_environment_cannot_move_a_tmpdir_grant_or_a_home_denial() -> anyhow::Result<()> {
     use FileSystemAccessMode::Read;
     use FileSystemAccessMode::Write;
-    use codex_protocol::permissions::FileSystemSandboxPolicyContext;
-    use codex_protocol::permissions::ReadDenyMatcher;
+    use omc_protocol::permissions::FileSystemSandboxPolicyContext;
+    use omc_protocol::permissions::ReadDenyMatcher;
 
     let dir = tempfile::tempdir()?;
     let home = PathUri::from_host_native_path(dir.path().canonicalize()?)?;

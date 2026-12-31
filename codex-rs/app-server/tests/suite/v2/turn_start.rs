@@ -17,86 +17,86 @@ use app_test_support::write_chatgpt_auth;
 use app_test_support::write_mock_responses_config_toml_with_chatgpt_base_url;
 use app_test_support::write_models_cache;
 use app_test_support::write_models_cache_with_models;
-use codex_app_server::INPUT_TOO_LARGE_ERROR_CODE;
-use codex_app_server::INVALID_PARAMS_ERROR_CODE;
-use codex_app_server_protocol::AdditionalContextEntry;
-use codex_app_server_protocol::AdditionalContextKind;
-use codex_app_server_protocol::ByteRange;
-use codex_app_server_protocol::ClientInfo;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::CollabAgentStatus;
-use codex_app_server_protocol::CollabAgentTool;
-use codex_app_server_protocol::CollabAgentToolCallStatus;
-use codex_app_server_protocol::CommandExecutionApprovalDecision;
-use codex_app_server_protocol::CommandExecutionRequestApprovalResponse;
-use codex_app_server_protocol::CommandExecutionStatus;
-use codex_app_server_protocol::CyberAccessProgram;
-use codex_app_server_protocol::FileChangeApprovalDecision;
-use codex_app_server_protocol::FileChangePatchUpdatedNotification;
-use codex_app_server_protocol::FileChangeRequestApprovalResponse;
-use codex_app_server_protocol::FunctionCallOutputKind;
-use codex_app_server_protocol::ImageReference as V2ImageReference;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::ItemStartedNotification;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::PatchApplyStatus;
-use codex_app_server_protocol::PatchChangeKind;
-use codex_app_server_protocol::RawResponseCompletedNotification;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::ServerRequestResolvedNotification;
-use codex_app_server_protocol::SubAgentActivityKind;
-use codex_app_server_protocol::TextElement;
-use codex_app_server_protocol::ThreadDeleteParams;
-use codex_app_server_protocol::ThreadDeleteResponse;
-use codex_app_server_protocol::ThreadDeletedNotification;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadInjectItemsParams;
-use codex_app_server_protocol::ThreadInjectItemsResponse;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadLoadedListParams;
-use codex_app_server_protocol::ThreadLoadedListResponse;
-use codex_app_server_protocol::ThreadMetadataUpdateParams;
-use codex_app_server_protocol::ThreadMetadataUpdateResponse;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadSettingsUpdateParams;
-use codex_app_server_protocol::ThreadSettingsUpdatedNotification;
-use codex_app_server_protocol::ThreadShellCommandParams;
-use codex_app_server_protocol::ThreadSource;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::ThreadTurnsListParams;
-use codex_app_server_protocol::ThreadTurnsListResponse;
-use codex_app_server_protocol::TokenUsageBreakdown;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnEnvironmentParams;
-use codex_app_server_protocol::TurnItemsView;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnStartedNotification;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::TurnSteerParams;
-use codex_app_server_protocol::UserInput as V2UserInput;
-use codex_app_server_protocol::WarningNotification;
-use codex_core::test_support::all_model_presets;
-use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-use codex_features::Feature;
-use codex_login::AuthCredentialsStoreMode;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::MultiAgentMode;
-use codex_protocol::config_types::Personality;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::config_types::Settings;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::MULTI_AGENT_MODE_OPEN_TAG;
-use codex_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_app_server::INPUT_TOO_LARGE_ERROR_CODE;
+use omc_app_server::INVALID_PARAMS_ERROR_CODE;
+use omc_app_server_protocol::AdditionalContextEntry;
+use omc_app_server_protocol::AdditionalContextKind;
+use omc_app_server_protocol::ByteRange;
+use omc_app_server_protocol::ClientInfo;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::CollabAgentStatus;
+use omc_app_server_protocol::CollabAgentTool;
+use omc_app_server_protocol::CollabAgentToolCallStatus;
+use omc_app_server_protocol::CommandExecutionApprovalDecision;
+use omc_app_server_protocol::CommandExecutionRequestApprovalResponse;
+use omc_app_server_protocol::CommandExecutionStatus;
+use omc_app_server_protocol::CyberAccessProgram;
+use omc_app_server_protocol::FileChangeApprovalDecision;
+use omc_app_server_protocol::FileChangePatchUpdatedNotification;
+use omc_app_server_protocol::FileChangeRequestApprovalResponse;
+use omc_app_server_protocol::FunctionCallOutputKind;
+use omc_app_server_protocol::ImageReference as V2ImageReference;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::ItemStartedNotification;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::PatchApplyStatus;
+use omc_app_server_protocol::PatchChangeKind;
+use omc_app_server_protocol::RawResponseCompletedNotification;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::ServerRequestResolvedNotification;
+use omc_app_server_protocol::SubAgentActivityKind;
+use omc_app_server_protocol::TextElement;
+use omc_app_server_protocol::ThreadDeleteParams;
+use omc_app_server_protocol::ThreadDeleteResponse;
+use omc_app_server_protocol::ThreadDeletedNotification;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadInjectItemsParams;
+use omc_app_server_protocol::ThreadInjectItemsResponse;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadLoadedListParams;
+use omc_app_server_protocol::ThreadLoadedListResponse;
+use omc_app_server_protocol::ThreadMetadataUpdateParams;
+use omc_app_server_protocol::ThreadMetadataUpdateResponse;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadSettingsUpdateParams;
+use omc_app_server_protocol::ThreadSettingsUpdatedNotification;
+use omc_app_server_protocol::ThreadShellCommandParams;
+use omc_app_server_protocol::ThreadSource;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::ThreadTurnsListParams;
+use omc_app_server_protocol::ThreadTurnsListResponse;
+use omc_app_server_protocol::TokenUsageBreakdown;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnEnvironmentParams;
+use omc_app_server_protocol::TurnItemsView;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnStartedNotification;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::TurnSteerParams;
+use omc_app_server_protocol::UserInput as V2UserInput;
+use omc_app_server_protocol::WarningNotification;
+use omc_core::test_support::all_model_presets;
+use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+use omc_features::Feature;
+use omc_login::AuthCredentialsStoreMode;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::MultiAgentMode;
+use omc_protocol::config_types::Personality;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::config_types::Settings;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::MULTI_AGENT_MODE_OPEN_TAG;
+use omc_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS;
+use omc_utils_absolute_path::test_support::PathExt;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::apps_test_server::SEARCH_CALENDAR_LIST_TOOL;
 use core_test_support::apps_test_server::SEARCH_CALENDAR_NAMESPACE;
@@ -614,7 +614,7 @@ async fn turn_start_with_empty_input_runs_model_request() -> Result<()> {
     assert_eq!(completed.turn.items_view, TurnItemsView::Summary);
     assert!(matches!(
         &completed.turn.items[..],
-        [codex_app_server_protocol::ThreadItem { payload: ThreadItemPayload::AgentMessage { text, .. }, .. }] if text == "Done"
+        [omc_app_server_protocol::ThreadItem { payload: ThreadItemPayload::AgentMessage { text, .. }, .. }] if text == "Done"
     ));
 
     let event = wait_for_analytics_event(&server, DEFAULT_READ_TIMEOUT, "codex_turn_event").await?;
@@ -814,7 +814,7 @@ async fn additional_context_selection_applies_to_scheduled_prompts(
     .await;
     let home = TempDir::new()?;
     let catalog = home.path().join("models.json");
-    let mut model = codex_models_manager::model_info::model_info_from_slug("mock-model");
+    let mut model = omc_models_manager::model_info::model_info_from_slug("mock-model");
     model.supports_search_tool = true;
     let mut model = serde_json::to_value(model)?;
     if let Some(keys) = keys {
@@ -970,7 +970,7 @@ async fn each_scheduled_run_has_its_own_prompt_after_restart(view: TurnItemsView
                 id: record.id().to_owned(),
                 name: "automation_run".to_owned(),
                 namespace: Some("agent".to_owned()),
-                output: codex_protocol::models::FunctionCallOutputBody::Text(text.to_owned()),
+                output: omc_protocol::models::FunctionCallOutputBody::Text(text.to_owned()),
                 kind: Some(FunctionCallOutputKind::Automation),
                 is_steer: false,
             }
@@ -1078,7 +1078,7 @@ async fn turn_start_additional_context_flows_to_model_input(
     .await??;
     assert_eq!(
         error.error,
-        codex_app_server_protocol::JSONRPCErrorError {
+        omc_app_server_protocol::JSONRPCErrorError {
             code: INVALID_REQUEST_ERROR_CODE,
             message: "additional context name must match [a-z][a-z0-9_]{0,63}".to_owned(),
             data: None,
@@ -1580,8 +1580,8 @@ async fn turn_start_emits_raw_response_completed_with_upstream_usage(
             .and_then(|params| params.get("usageMetadata")),
         Some(&expected_metadata),
     );
-    let notification: codex_app_server_protocol::ServerNotification = notification.try_into()?;
-    let codex_app_server_protocol::ServerNotification::RawResponseCompleted(notification) =
+    let notification: omc_app_server_protocol::ServerNotification = notification.try_into()?;
+    let omc_app_server_protocol::ServerNotification::RawResponseCompleted(notification) =
         notification
     else {
         anyhow::bail!("expected rawResponse/completed notification");
@@ -2811,7 +2811,7 @@ async fn turn_start_rejects_unknown_environment_before_starting_turn() -> Result
             }],
             environments: Some(vec![TurnEnvironmentParams {
                 environment_id: "missing".to_string(),
-                cwd: codex_utils_absolute_path::AbsolutePathBuf::try_from(
+                cwd: omc_utils_absolute_path::AbsolutePathBuf::try_from(
                     codex_home.path().to_path_buf(),
                 )?
                 .into(),
@@ -2885,7 +2885,7 @@ async fn turn_start_emits_notifications_and_accepts_model_override() -> Result<(
     assert_eq!(started.thread_id, thread.id);
     assert_eq!(
         started.turn.status,
-        codex_app_server_protocol::TurnStatus::InProgress
+        omc_app_server_protocol::TurnStatus::InProgress
     );
     assert_eq!(started.turn.id, turn.id);
     assert_eq!(started.turn.items_view, TurnItemsView::NotLoaded);
@@ -3559,8 +3559,8 @@ async fn turn_start_exec_approval_toggle_v2() -> Result<()> {
                     text: "run python again".to_string(),
                     text_elements: Vec::new(),
                 }],
-                approval_policy: Some(codex_app_server_protocol::AskForApproval::Never),
-                sandbox_policy: Some(codex_app_server_protocol::SandboxPolicy::DangerFullAccess),
+                approval_policy: Some(omc_app_server_protocol::AskForApproval::Never),
+                sandbox_policy: Some(omc_app_server_protocol::SandboxPolicy::DangerFullAccess),
                 model: Some("mock-model".to_string()),
                 effort: Some(ReasoningEffort::Medium),
                 summary: Some(ReasoningSummary::Auto),
@@ -3875,7 +3875,7 @@ async fn turn_start_explicit_local_environment_updates_legacy_cwd_between_turns(
 
     // first turn with workspace-write sandbox and first_cwd
     let first_writable_root =
-        codex_utils_absolute_path::AbsolutePathBuf::try_from(first_cwd.clone())?;
+        omc_utils_absolute_path::AbsolutePathBuf::try_from(first_cwd.clone())?;
     let _: TurnStartResponse = mcp
         .request(|request_id| ClientRequest::TurnStart {
             request_id,
@@ -3897,9 +3897,9 @@ async fn turn_start_explicit_local_environment_updates_legacy_cwd_between_turns(
                 additional_context: None,
                 cwd: Some(first_cwd.clone()),
                 runtime_workspace_roots: None,
-                approval_policy: Some(codex_app_server_protocol::AskForApproval::Never),
+                approval_policy: Some(omc_app_server_protocol::AskForApproval::Never),
                 approvals_reviewer: None,
-                sandbox_policy: Some(codex_app_server_protocol::SandboxPolicy::WorkspaceWrite {
+                sandbox_policy: Some(omc_app_server_protocol::SandboxPolicy::WorkspaceWrite {
                     writable_roots: vec![first_writable_root.into()],
                     network_access: false,
                     exclude_tmpdir_env_var: true,
@@ -3953,7 +3953,7 @@ async fn turn_start_explicit_local_environment_updates_legacy_cwd_between_turns(
                 additional_context: None,
                 cwd: None,
                 runtime_workspace_roots: None,
-                approval_policy: Some(codex_app_server_protocol::AskForApproval::Never),
+                approval_policy: Some(omc_app_server_protocol::AskForApproval::Never),
                 approvals_reviewer: None,
                 sandbox_policy: None,
                 permissions: None,
@@ -4031,8 +4031,8 @@ async fn turn_start_permission_profile_rebinds_runtime_workspace_roots_between_t
     std::fs::create_dir(&new_root)?;
     let old_root_text = old_root.to_string_lossy().into_owned();
     let new_root_text = new_root.to_string_lossy().into_owned();
-    let old_root = codex_utils_absolute_path::AbsolutePathBuf::from_absolute_path(old_root)?;
-    let new_root = codex_utils_absolute_path::AbsolutePathBuf::from_absolute_path(new_root)?;
+    let old_root = omc_utils_absolute_path::AbsolutePathBuf::from_absolute_path(old_root)?;
+    let new_root = omc_utils_absolute_path::AbsolutePathBuf::from_absolute_path(new_root)?;
 
     let server = responses::start_mock_server().await;
     let response_mock = responses::mount_sse_sequence(
@@ -4394,7 +4394,7 @@ async fn turn_start_file_change_approval_v2() -> Result<()> {
     let expected_readme_path = workspace.join("README.md");
     pretty_assertions::assert_eq!(
         started_changes,
-        vec![codex_app_server_protocol::FileUpdateChange {
+        vec![omc_app_server_protocol::FileUpdateChange {
             path_uri: Some(super::local_file(&expected_readme_path)),
             path: expected_readme_path.to_string_lossy().into_owned(),
             kind: PatchChangeKind::Add,
@@ -5136,10 +5136,10 @@ async fn direct_input_to_multi_agent_v2_subagent_is_rejected(
         );
     }
 
-    let listed: codex_app_server_protocol::ThreadListResponse = mcp
+    let listed: omc_app_server_protocol::ThreadListResponse = mcp
         .request(|request_id| ClientRequest::ThreadList {
             request_id,
-            params: codex_app_server_protocol::ThreadListParams {
+            params: omc_app_server_protocol::ThreadListParams {
                 include_attached_threads: false,
                 current_account_only: false,
                 included_thread_ids: None,
@@ -5152,7 +5152,7 @@ async fn direct_input_to_multi_agent_v2_subagent_is_rejected(
                 sort_direction: None,
                 model_providers: None,
                 source_kinds: Some(vec![
-                    codex_app_server_protocol::ThreadSourceKind::SubAgentThreadSpawn,
+                    omc_app_server_protocol::ThreadSourceKind::SubAgentThreadSpawn,
                 ]),
                 archived: None,
                 section_id: None,
@@ -5172,8 +5172,8 @@ async fn direct_input_to_multi_agent_v2_subagent_is_rejected(
         .context("spawned child is missing from thread/list")?;
     assert!(matches!(
         &listed_child.source,
-        codex_app_server_protocol::SessionSource::SubAgent(
-            codex_protocol::protocol::SubAgentSource::ThreadSpawn {
+        omc_app_server_protocol::SessionSource::SubAgent(
+            omc_protocol::protocol::SubAgentSource::ThreadSpawn {
                 agent_path: Some(_),
                 ..
             }
@@ -5362,7 +5362,7 @@ async fn direct_input_to_multi_agent_v2_subagent_is_rejected(
         .await??;
         assert_eq!(
             error.error,
-            codex_app_server_protocol::JSONRPCErrorError {
+            omc_app_server_protocol::JSONRPCErrorError {
                 code: INVALID_REQUEST_ERROR_CODE,
                 message: ERROR_MESSAGE.to_string(),
                 data: None,
@@ -6007,7 +6007,7 @@ async fn run_turn_start_file_change_approval_rejection_v2(
     let expected_readme_path = workspace.join("README.md");
     pretty_assertions::assert_eq!(
         started_changes,
-        vec![codex_app_server_protocol::FileUpdateChange {
+        vec![omc_app_server_protocol::FileUpdateChange {
             path_uri: Some(super::local_file(&expected_readme_path)),
             path: expected_readme_path.to_string_lossy().into_owned(),
             kind: PatchChangeKind::Add,
@@ -6116,7 +6116,7 @@ async fn command_execution_notifications_include_process_id(
                     text: "run a command".to_string(),
                     text_elements: Vec::new(),
                 }],
-                sandbox_policy: Some(codex_app_server_protocol::SandboxPolicy::DangerFullAccess),
+                sandbox_policy: Some(omc_app_server_protocol::SandboxPolicy::DangerFullAccess),
                 ..Default::default()
             },
         })
@@ -6298,7 +6298,7 @@ async fn command_execution_notifications_include_trusted_plugin_id(
                     text: "run a plugin command".to_string(),
                     text_elements: Vec::new(),
                 }],
-                sandbox_policy: Some(codex_app_server_protocol::SandboxPolicy::DangerFullAccess),
+                sandbox_policy: Some(omc_app_server_protocol::SandboxPolicy::DangerFullAccess),
                 ..Default::default()
             },
         })
@@ -6377,7 +6377,7 @@ async fn turn_start_with_elevated_override_does_not_persist_project_trust() -> R
             params: TurnStartParams {
                 thread_id: thread.id,
                 cwd: Some(workspace.path().to_path_buf()),
-                sandbox_policy: Some(codex_app_server_protocol::SandboxPolicy::DangerFullAccess),
+                sandbox_policy: Some(omc_app_server_protocol::SandboxPolicy::DangerFullAccess),
                 input: vec![V2UserInput::Text {
                     text: "Hello".to_string(),
                     text_elements: Vec::new(),

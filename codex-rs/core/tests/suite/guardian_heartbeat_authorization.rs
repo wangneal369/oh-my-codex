@@ -1,9 +1,9 @@
 //! Delegated review keeps user handoff context and current-turn skills across heartbeats.
 
 use super::*;
-use codex_core::context::GuardianReviewEvidence;
-use codex_protocol::turn_input::TurnInputSubmission;
-use codex_protocol::turn_input::TurnStartOptions;
+use omc_core::context::GuardianReviewEvidence;
+use omc_protocol::turn_input::TurnInputSubmission;
+use omc_protocol::turn_input::TurnStartOptions;
 use core_test_support::responses::mount_sse_once;
 use pretty_assertions::assert_eq;
 

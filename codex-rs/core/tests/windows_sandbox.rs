@@ -11,42 +11,42 @@
 mod repository_skills_tests;
 
 use anyhow::Context;
-use codex_config::types::ApprovalsReviewer;
-use codex_core::TurnInputRequest;
-use codex_core::config::Constrained;
-use codex_core::exec::ExecCapturePolicy;
-use codex_core::exec::ExecParams;
-use codex_core::exec::process_exec_tool_call;
-use codex_core::sandboxing::SandboxPermissions;
-use codex_core::windows_sandbox::WindowsSandboxSetupMode;
-use codex_core::windows_sandbox::WindowsSandboxSetupRequest;
-use codex_core::windows_sandbox::run_windows_sandbox_setup;
-use codex_core::windows_sandbox::sandbox_setup_is_complete;
-use codex_features::Feature;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::SandboxErr;
-use codex_protocol::exec_output::ExecToolCallOutput;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::user_input::UserInput;
-use codex_sandboxing::SandboxCommand;
-use codex_sandboxing::SandboxExecutables;
-use codex_sandboxing::SandboxManager;
-use codex_sandboxing::SandboxSelection;
-use codex_sandboxing::SandboxTransformRequest;
-use codex_sandboxing::SandboxType;
-use codex_utils_path_uri::PathUri;
-use codex_windows_sandbox_test_support::WindowsSandboxAccountTestGuard;
+use omc_config::types::ApprovalsReviewer;
+use omc_core::TurnInputRequest;
+use omc_core::config::Constrained;
+use omc_core::exec::ExecCapturePolicy;
+use omc_core::exec::ExecParams;
+use omc_core::exec::process_exec_tool_call;
+use omc_core::sandboxing::SandboxPermissions;
+use omc_core::windows_sandbox::WindowsSandboxSetupMode;
+use omc_core::windows_sandbox::WindowsSandboxSetupRequest;
+use omc_core::windows_sandbox::run_windows_sandbox_setup;
+use omc_core::windows_sandbox::sandbox_setup_is_complete;
+use omc_features::Feature;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::SandboxErr;
+use omc_protocol::exec_output::ExecToolCallOutput;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::user_input::UserInput;
+use omc_sandboxing::SandboxCommand;
+use omc_sandboxing::SandboxExecutables;
+use omc_sandboxing::SandboxManager;
+use omc_sandboxing::SandboxSelection;
+use omc_sandboxing::SandboxTransformRequest;
+use omc_sandboxing::SandboxType;
+use omc_utils_path_uri::PathUri;
+use omc_windows_sandbox_test_support::WindowsSandboxAccountTestGuard;
 use core_test_support::PathExt;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;
@@ -131,8 +131,8 @@ fn run_elevated_test(
     let guard = WindowsSandboxAccountTestGuard::acquire()?;
     guard.stage_helpers(
         &std::env::current_exe()?.with_file_name("codex-resources"),
-        &codex_utils_cargo_bin::cargo_bin("codex-windows-sandbox-setup")?,
-        &codex_utils_cargo_bin::cargo_bin("codex-command-runner")?,
+        &omc_utils_cargo_bin::cargo_bin("codex-windows-sandbox-setup")?,
+        &omc_utils_cargo_bin::cargo_bin("codex-command-runner")?,
     )?;
     let runtime = builder.enable_all().build()?;
     runtime.block_on(scenario)
@@ -147,20 +147,20 @@ fn stage_windows_sandbox_cli(fixture_bin: &Path) -> anyhow::Result<(PathBuf, Pat
     let resources_dir = fixture_bin.join("codex-resources");
     std::fs::create_dir_all(&resources_dir)?;
 
-    let codex_source = codex_utils_cargo_bin::cargo_bin("omc")?;
+    let codex_source = omc_utils_cargo_bin::cargo_bin("omc")?;
     let codex = fixture_bin.join("codex.exe");
-    codex_utils_cargo_bin::copy_executable(&codex_source, &codex)
+    omc_utils_cargo_bin::copy_executable(&codex_source, &codex)
         .with_context(|| format!("copy {} to {}", codex_source.display(), codex.display()))?;
     for helper_name in ["codex-windows-sandbox-setup", "codex-command-runner"] {
-        let helper = codex_utils_cargo_bin::cargo_bin(helper_name)?;
+        let helper = omc_utils_cargo_bin::cargo_bin(helper_name)?;
         let destination = resources_dir.join(Path::new(helper_name).with_extension("exe"));
-        codex_utils_cargo_bin::copy_executable(&helper, &destination)
+        omc_utils_cargo_bin::copy_executable(&helper, &destination)
             .with_context(|| format!("copy {} to {}", helper.display(), destination.display()))?;
     }
 
-    let probe_source = codex_utils_cargo_bin::cargo_bin("codex-windows-managed-deny-probe")?;
+    let probe_source = omc_utils_cargo_bin::cargo_bin("codex-windows-managed-deny-probe")?;
     let probe = fixture_bin.join("managed-deny-probe.exe");
-    codex_utils_cargo_bin::copy_executable(&probe_source, &probe)
+    omc_utils_cargo_bin::copy_executable(&probe_source, &probe)
         .with_context(|| format!("copy {} to {}", probe_source.display(), probe.display()))?;
     Ok((codex, probe))
 }
@@ -718,7 +718,7 @@ async fn check_missing_metadata() -> anyhow::Result<()> {
 
     assert_eq!(output.exit_code, 0, "sandboxed command should complete");
     assert!(!target.try_exists()?, "setup created the junction target");
-    for name in codex_protocol::permissions::PROTECTED_METADATA_PATH_NAMES {
+    for name in omc_protocol::permissions::PROTECTED_METADATA_PATH_NAMES {
         let path = cwd.join(name);
         assert!(
             !path.exists(),
@@ -956,7 +956,7 @@ async fn check_relative_paths() -> anyhow::Result<()> {
     )?;
     let _codex_home_guard = EnvVarGuard::set("CODEX_HOME", codex_home.path().as_os_str());
     // The refresh caller must own the helper directory after provisioning protects its DACL.
-    std::fs::create_dir_all(codex_windows_sandbox::sandbox_bin_dir(codex_home.path()))?;
+    std::fs::create_dir_all(omc_windows_sandbox::sandbox_bin_dir(codex_home.path()))?;
 
     let profile_dir = TempDir::new()?;
     let fake_profile = dunce::canonicalize(profile_dir.path())?;
@@ -1008,7 +1008,7 @@ $security.SetSecurityDescriptorSddlForm("D:P(A;OICI;FA;;;${owner})(A;OICI;FA;;;S
     // Provision and refresh synchronously so USERPROFILE is restored before any await.
     {
         let _user_profile_guard = EnvVarGuard::set("USERPROFILE", fake_profile.as_os_str());
-        codex_core::windows_sandbox::prepare_elevated_sandbox(
+        omc_core::windows_sandbox::prepare_elevated_sandbox(
             &permission_profile,
             std::slice::from_ref(&cwd),
             cwd.as_path(),
@@ -1181,7 +1181,7 @@ async fn check_recursive_denials() -> anyhow::Result<()> {
     let harness = TestCodexHarness::with_builder(builder).await?;
 
     let config = &harness.test().config;
-    let paths = codex_windows_sandbox::resolve_windows_deny_read_paths(
+    let paths = omc_windows_sandbox::resolve_windows_deny_read_paths(
         &config.permissions.file_system_sandbox_policy(),
         &config.cwd,
     )
@@ -1461,7 +1461,7 @@ async fn check_approved_git_pull() -> anyhow::Result<()> {
     // is delivered to the mock model as a tool result without any process to wait for.
     let config = &harness.test().config;
     eprintln!("approved Git pull: provisioning the elevated sandbox");
-    codex_core::windows_sandbox::prepare_elevated_sandbox(
+    omc_core::windows_sandbox::prepare_elevated_sandbox(
         &config.permissions.effective_permission_profile(),
         &config.workspace_roots,
         cwd,

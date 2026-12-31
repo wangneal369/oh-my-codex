@@ -8,12 +8,12 @@ use crate::tools::context::boxed_tool_output;
 use crate::tools::handlers::get_context_remaining_spec::GET_CONTEXT_REMAINING_TOOL_NAME;
 use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::ToolExecutor;
-use codex_code_mode::CodeModeToolResult;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseInputItem;
-use codex_protocol::openai_models::ToolMessage;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
+use omc_code_mode::CodeModeToolResult;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseInputItem;
+use omc_protocol::openai_models::ToolMessage;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
 use serde_json::json;
 
 #[derive(Debug, Clone)]
@@ -82,7 +82,7 @@ impl ToolExecutor<ToolInvocation> for GetContextRemainingHandler {
         self.spec.clone()
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(async move {
             if !matches!(invocation.payload, ToolPayload::Function { .. }) {
                 return Err(FunctionCallError::RespondToModel(

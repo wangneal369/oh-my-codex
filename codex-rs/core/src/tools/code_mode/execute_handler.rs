@@ -4,12 +4,12 @@ use crate::tools::context::ToolPayload;
 use crate::tools::context::boxed_tool_output;
 use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::ToolExecutor;
-use codex_code_mode::ExecuteRequest;
-use codex_prompts::ResolvedModelMessages;
-use codex_tools::CodeModeSchemaOptions;
-use codex_tools::IndirectNamespacePrefixes;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
+use omc_code_mode::ExecuteRequest;
+use omc_prompts::ResolvedModelMessages;
+use omc_tools::CodeModeSchemaOptions;
+use omc_tools::IndirectNamespacePrefixes;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -28,7 +28,7 @@ type CodeModeNestedTool = (Arc<ToolSpec>, Option<Arc<dyn CoreToolRuntime>>);
 
 pub struct CodeModeExecuteHandler {
     spec: ToolSpec,
-    catalog_format: codex_code_mode::ToolCatalogFormat,
+    catalog_format: omc_code_mode::ToolCatalogFormat,
     nested_tool_specs: Vec<CodeModeNestedTool>,
     namespace_instructions: HashMap<String, String>,
 }
@@ -37,7 +37,7 @@ impl CodeModeExecuteHandler {
     pub(crate) fn new(
         spec: ToolSpec,
         nested_tool_specs: Vec<CodeModeNestedTool>,
-        catalog_format: codex_code_mode::ToolCatalogFormat,
+        catalog_format: omc_code_mode::ToolCatalogFormat,
     ) -> Self {
         // A connector can supply different guidance per tool, and long server
         // names can share a truncated namespace. Only share identical text.
@@ -74,7 +74,7 @@ impl CodeModeExecuteHandler {
         prefixes: &IndirectNamespacePrefixes<'_>,
     ) -> Result<ExecuteRequest, FunctionCallError> {
         let args =
-            codex_code_mode::parse_exec_source(code).map_err(FunctionCallError::RespondToModel)?;
+            omc_code_mode::parse_exec_source(code).map_err(FunctionCallError::RespondToModel)?;
         let mut enabled_tools = Vec::with_capacity(self.nested_tool_specs.len());
         for (spec, cached_runtime) in &self.nested_tool_specs {
             let definitions = prepare_code_mode_tool_definitions(
@@ -93,7 +93,7 @@ impl CodeModeExecuteHandler {
                 && !namespace.description.trim().is_empty()
             {
                 for tool in &mut enabled_tools[start..] {
-                    tool.description = codex_code_mode::description_with_instructions(
+                    tool.description = omc_code_mode::description_with_instructions(
                         &tool.description,
                         tool.signature.as_deref(),
                         namespace.description.trim(),
@@ -152,7 +152,7 @@ impl CodeModeExecuteHandler {
         exec.session
             .services
             .analytics_events_client
-            .track_code_mode_tool_call(codex_analytics::CodeModeToolCallFact::CellStarted {
+            .track_code_mode_tool_call(omc_analytics::CodeModeToolCallFact::CellStarted {
                 thread_id: exec.session.thread_id.to_string(),
                 turn_id: exec.turn.sub_id.clone(),
                 call_id: call_id.clone(),
@@ -189,7 +189,7 @@ impl CodeModeExecuteHandler {
         code_cell_trace.record_initial_response(&response);
         // Yielded cells keep running, so terminal lifecycle is only emitted
         // here when the first response also ended the runtime.
-        if matches!(response, codex_code_mode::RuntimeResponse::Yielded { .. }) {
+        if matches!(response, omc_code_mode::RuntimeResponse::Yielded { .. }) {
             starting.record_yield(&exec.session, &call_id);
         } else {
             code_cell_trace.record_ended(&response);
@@ -197,7 +197,7 @@ impl CodeModeExecuteHandler {
             exec.session
                 .services
                 .analytics_events_client
-                .track_code_mode_tool_call(codex_analytics::CodeModeToolCallFact::CellClosed {
+                .track_code_mode_tool_call(omc_analytics::CodeModeToolCallFact::CellClosed {
                     thread_id: exec.session.thread_id.to_string(),
                     turn_id: exec.turn.sub_id.clone(),
                     cell_id: cell_id.to_string(),
@@ -227,7 +227,7 @@ impl ToolExecutor<ToolInvocation> for CodeModeExecuteHandler {
         self.spec.clone()
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(self.handle_call(invocation))
     }
 }

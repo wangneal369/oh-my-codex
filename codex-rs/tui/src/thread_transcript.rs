@@ -16,11 +16,11 @@ use crate::history_cell::ReasoningSummaryCell;
 use crate::history_cell::split_reasoning_summary_parts;
 use crate::inline_visualization::MessageVisualizations;
 use crate::legacy_core::config::Config;
-use codex_app_server_protocol::Thread;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::UserInput;
-use codex_protocol::ThreadId;
-use codex_protocol::items::UserMessageItem;
+use omc_app_server_protocol::Thread;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::UserInput;
+use omc_protocol::ThreadId;
+use omc_protocol::items::UserMessageItem;
 use ratatui::style::Stylize as _;
 use std::path::Path;
 
@@ -279,7 +279,7 @@ fn item_to_cells(
                 client_id,
                 content: content
                     .into_iter()
-                    .map(codex_app_server_protocol::UserInput::into_core)
+                    .map(omc_app_server_protocol::UserInput::into_core)
                     .collect(),
             };
             let message = item.message();

@@ -11,9 +11,9 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use codex_async_utils::pending_completion;
-use codex_otel::SessionTelemetry;
-use codex_utils_path_uri::PathUri;
+use omc_async_utils::pending_completion;
+use omc_otel::SessionTelemetry;
+use omc_utils_path_uri::PathUri;
 use tokio::sync::OnceCell;
 use tokio::sync::watch;
 use tokio::time::Instant;

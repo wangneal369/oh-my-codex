@@ -4,10 +4,10 @@
 
 use super::automation_instructions;
 use super::delivered_prompt_preview;
-use codex_protocol::items::FunctionCallOutputItem;
-use codex_protocol::items::FunctionCallOutputKind;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::items::FunctionCallOutputItem;
+use omc_protocol::items::FunctionCallOutputKind;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::FunctionCallOutputContentItem;
 use pretty_assertions::assert_eq;
 
 #[test]

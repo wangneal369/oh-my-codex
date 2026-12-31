@@ -2,36 +2,36 @@ use anyhow::Context;
 use anyhow::Result;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::TurnInputRequest;
-use codex_exec_server::ExecParams;
-use codex_features::Feature;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSandboxPolicyContext;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::permissions::ReadDenyMatcher;
-use codex_protocol::permissions::project_roots_glob_pattern;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ExecCommandStatus;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TurnEnvironmentRequest;
-use codex_protocol::protocol::TurnEnvironmentRequests;
-use codex_protocol::user_input::UserInput;
-use codex_utils_path_uri::PathUri;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::TurnInputRequest;
+use omc_exec_server::ExecParams;
+use omc_features::Feature;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSandboxPolicyContext;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::permissions::ReadDenyMatcher;
+use omc_protocol::permissions::project_roots_glob_pattern;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ExecCommandStatus;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TurnEnvironmentRequest;
+use omc_protocol::protocol::TurnEnvironmentRequests;
+use omc_protocol::user_input::UserInput;
+use omc_utils_path_uri::PathUri;
 use core_test_support::managed_network_requirements_loader;
 use core_test_support::responses::ev_apply_patch_custom_tool_call;
 use core_test_support::responses::ev_assistant_message;
@@ -1409,7 +1409,7 @@ timeout = 900
                     TurnEnvironmentRequests::new(
                         test.config.cwd.clone(),
                         vec![TurnEnvironmentRequest {
-                            environment_id: codex_exec_server::REMOTE_ENVIRONMENT_ID.to_string(),
+                            environment_id: omc_exec_server::REMOTE_ENVIRONMENT_ID.to_string(),
                             cwd,
                             workspace_roots,
                             config: EnvironmentConfigState::FromThread,

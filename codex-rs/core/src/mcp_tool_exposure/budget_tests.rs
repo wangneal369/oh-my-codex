@@ -6,12 +6,12 @@ use crate::tools::handlers::DynamicToolHandler;
 use crate::tools::handlers::McpHandler;
 use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::ToolRegistry;
-use codex_protocol::dynamic_tools::DynamicToolFunctionSpec;
-use codex_protocol::dynamic_tools::DynamicToolNamespaceSpec;
-use codex_protocol::openai_models::IndirectDescriptionPrefixes;
-use codex_protocol::openai_models::ToolMode;
-use codex_tools::ToolExposure;
-use codex_tools::coalesce_loadable_tool_specs;
+use omc_protocol::dynamic_tools::DynamicToolFunctionSpec;
+use omc_protocol::dynamic_tools::DynamicToolNamespaceSpec;
+use omc_protocol::openai_models::IndirectDescriptionPrefixes;
+use omc_protocol::openai_models::ToolMode;
+use omc_tools::ToolExposure;
+use omc_tools::coalesce_loadable_tool_specs;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 

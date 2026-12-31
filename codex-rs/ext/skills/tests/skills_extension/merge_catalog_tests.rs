@@ -1,14 +1,14 @@
 //! Exercises V2 catalog merging, retained read routes, and unchanged legacy rendering.
 
 use super::*;
-use codex_core_plugin_common::PluginIdentity;
-use codex_exec_server::DiscoverV2CapabilitiesResponse;
-use codex_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
-use codex_extension_api::SelectedPluginIdentity;
-use codex_extension_api::SelectedPluginSnapshot;
-use codex_extension_api::ToolEnvironment;
-use codex_extension_api::ToolExecutor;
-use codex_skills_extension::detect_implicit_skill_invocation;
+use omc_core_plugin_common::PluginIdentity;
+use omc_exec_server::DiscoverV2CapabilitiesResponse;
+use omc_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
+use omc_extension_api::SelectedPluginIdentity;
+use omc_extension_api::SelectedPluginSnapshot;
+use omc_extension_api::ToolEnvironment;
+use omc_extension_api::ToolExecutor;
+use omc_skills_extension::detect_implicit_skill_invocation;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use serde_json::json;
@@ -25,11 +25,11 @@ mod host_read_tests;
 #[path = "name_resolution_tests.rs"]
 mod name_resolution_tests;
 
-fn host_skills_read() -> std::io::Result<codex_skills_extension::HostSkillsRead> {
-    Ok(codex_skills_extension::HostSkillsRead {
+fn host_skills_read() -> std::io::Result<omc_skills_extension::HostSkillsRead> {
+    Ok(omc_skills_extension::HostSkillsRead {
         file_system: Arc::clone(&LOCAL_FS),
-        sandbox: codex_exec_server::FileSystemSandboxContext::from_permission_profile(
-            codex_protocol::models::PermissionProfile::read_only(),
+        sandbox: omc_exec_server::FileSystemSandboxContext::from_permission_profile(
+            omc_protocol::models::PermissionProfile::read_only(),
             PathUri::from_host_native_path(std::env::temp_dir())?,
         ),
         on_invocation: Box::new(|_| Box::pin(std::future::ready(()))),
@@ -83,7 +83,7 @@ fn provider(entries: Vec<SkillCatalogEntry>) -> StaticSkillProvider {
 }
 
 struct MergeHarness {
-    registry: codex_extension_api::ExtensionRegistry<TestConfig>,
+    registry: omc_extension_api::ExtensionRegistry<TestConfig>,
     catalog_metrics: Arc<RecordingMetrics>,
     session_store: ExtensionData,
     thread_store: ExtensionData,
@@ -107,7 +107,7 @@ impl MergeHarness {
         // Grouped catalogs include custom providers. Listing must exclude their warnings.
         let mut custom = provider(vec![]);
         custom.catalog.warnings.push("Custom warning".into());
-        let providers = providers.with_provider(codex_skills_extension::SkillProviderSource::new(
+        let providers = providers.with_provider(omc_skills_extension::SkillProviderSource::new(
             SkillSourceKind::Custom("test".into()),
             "test",
             Arc::new(custom),
@@ -171,7 +171,7 @@ impl MergeHarness {
         let access = FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS);
         prepare_step(
             &self.registry,
-            codex_extension_api::StepPreparationInput {
+            omc_extension_api::StepPreparationInput {
                 selected_plugins: &selected_plugins,
                 turn_id: self.turn_store.level_id(),
                 ready_selected_capability_roots: &self
@@ -204,7 +204,7 @@ impl MergeHarness {
         step_store: &ExtensionData,
     ) -> Result<String, Box<dyn std::error::Error>> {
         let turn_store = &self.turn_store;
-        if let Some(plugins) = turn_store.get::<codex_extension_api::SelectedPluginSnapshot>() {
+        if let Some(plugins) = turn_store.get::<omc_extension_api::SelectedPluginSnapshot>() {
             step_store.insert(plugins.as_ref().clone());
         }
         if let Some(snapshots) = &self.snapshots {
@@ -220,7 +220,7 @@ impl MergeHarness {
                 previous_world_state: None,
                 step_store,
                 model_info: &catalog_model_info(),
-                thread_id: codex_protocol::ThreadId::new(),
+                thread_id: omc_protocol::ThreadId::new(),
                 turn_id: turn_store.level_id(),
                 environments: &[],
                 extension_metrics: None,
@@ -332,7 +332,7 @@ fn selected_plugins(roots: &[Option<&str>], disabled: &[&str]) -> SelectedPlugin
 #[tokio::test]
 async fn grouped_v2_catalog_routes_through_the_cloud_package_to_an_executor() -> TestResult {
     let mut config = default_config();
-    config.catalog_layout = Some(codex_config::SkillCatalogLayout::DescriptionsAndNames);
+    config.catalog_layout = Some(omc_config::SkillCatalogLayout::DescriptionsAndNames);
     let cloud = cloud_skill("work");
     let installed = installed_skill("matching", "work")?;
     let harness = MergeHarness::new(
@@ -1293,7 +1293,7 @@ async fn v2_implicit_and_explicit_invocations_retain_their_step_catalog() -> Tes
     let original = detect(&harness.step_store).expect("prepared step skill");
     assert_eq!(original.remote_plugin_id, cloud.remote_plugin_id);
     assert_eq!(original.plugin_id.as_deref(), Some("matching"));
-    assert_matches!(&original.location, codex_analytics::SkillInvocationLocation::Resource { id, .. } if id == cloud.main_prompt.as_str());
+    assert_matches!(&original.location, omc_analytics::SkillInvocationLocation::Resource { id, .. } if id == cloud.main_prompt.as_str());
 
     let next_step = ExtensionData::new("step-2");
     harness.turn_store.insert(SelectedPluginSnapshot::default());
@@ -1332,7 +1332,7 @@ async fn v2_implicit_and_explicit_invocations_retain_their_step_catalog() -> Tes
                 step_store,
                 turn_id: "turn-1".to_string(),
                 user_input,
-                environments: vec![codex_extension_api::TurnInputEnvironment {
+                environments: vec![omc_extension_api::TurnInputEnvironment {
                     environment_id: "env-1".to_string(),
                     cwd: workdir.clone(),
                     fs: &FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS),

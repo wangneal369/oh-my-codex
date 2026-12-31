@@ -14,21 +14,21 @@ use super::started_thread_from_resume_response;
 use super::thread_resume_params_from_config;
 use super::thread_session_state_from_thread_response;
 use crate::legacy_core::config::Config;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::SortDirection;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadStatus;
-use codex_app_server_protocol::ThreadTurnsListParams;
-use codex_app_server_protocol::TurnItemsView;
-use codex_app_server_protocol::TurnsPage;
-use codex_config::ConfigLayerSource;
-use codex_protocol::ThreadId;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::SortDirection;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadStatus;
+use omc_app_server_protocol::ThreadTurnsListParams;
+use omc_app_server_protocol::TurnItemsView;
+use omc_app_server_protocol::TurnsPage;
+use omc_config::ConfigLayerSource;
+use omc_protocol::ThreadId;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::LegacyAppPathString;
 use color_eyre::eyre::Result;
 
 // Bound recovery to recent messages when item paging is unavailable.
@@ -316,7 +316,7 @@ impl AppServerSession {
                 .is_some_and(|state| state.history_mode == ThreadHistoryMode::Legacy);
         // Hold the maintenance lock through a full legacy resume to prevent migration.
         let mut rollout_maintenance_guard = if cached_legacy && self.uses_embedded_app_server() {
-            codex_rollout::try_acquire_rollout_maintenance_lock(config.codex_home.as_path())
+            omc_rollout::try_acquire_rollout_maintenance_lock(config.codex_home.as_path())
                 .ok()
                 .flatten()
         } else {
@@ -366,7 +366,7 @@ impl AppServerSession {
                 // Account for metadata protections on fixed writable roots.
                 let policy = profile.to_legacy_sandbox_policy(config.cwd.as_path())?;
                 if profile.file_system_sandbox_policy()
-                    != codex_protocol::permissions::FileSystemSandboxPolicy::from(&policy)
+                    != omc_protocol::permissions::FileSystemSandboxPolicy::from(&policy)
                 {
                     color_eyre::eyre::bail!(
                         "Cannot verify sandbox restrictions for --approve-for-me."

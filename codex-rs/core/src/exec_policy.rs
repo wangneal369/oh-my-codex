@@ -5,31 +5,31 @@ use std::sync::Arc;
 
 use arc_swap::ArcSwap;
 
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLayerStack;
-use codex_execpolicy::AmendError;
-use codex_execpolicy::Decision;
-use codex_execpolicy::Evaluation;
-use codex_execpolicy::MatchOptions;
-use codex_execpolicy::Policy;
-use codex_execpolicy::PolicyParser;
-use codex_execpolicy::RequirementsExecPolicy;
-use codex_execpolicy::RuleError as ExecPolicyRuleError;
-use codex_execpolicy::RuleMatch;
-use codex_execpolicy::blocking_append_allow_prefix_rule;
-use codex_execpolicy::blocking_append_network_rule;
-use codex_network_proxy::NetworkProxy;
-use codex_protocol::approvals::ExecPolicyAmendment;
-use codex_protocol::approvals::NetworkApprovalContext;
-use codex_protocol::approvals::NetworkPolicyAmendment;
-use codex_protocol::approvals::NetworkPolicyRuleAction;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemSandboxKind;
-use codex_protocol::protocol::AskForApproval;
-use codex_shell_command::is_dangerous_command::DangerousCommandMatch;
-use codex_shell_command::is_dangerous_command::DangerousCommandPlatform;
-use codex_shell_command::is_dangerous_command::dangerous_command_match_for_platform;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLayerStack;
+use omc_execpolicy::AmendError;
+use omc_execpolicy::Decision;
+use omc_execpolicy::Evaluation;
+use omc_execpolicy::MatchOptions;
+use omc_execpolicy::Policy;
+use omc_execpolicy::PolicyParser;
+use omc_execpolicy::RequirementsExecPolicy;
+use omc_execpolicy::RuleError as ExecPolicyRuleError;
+use omc_execpolicy::RuleMatch;
+use omc_execpolicy::blocking_append_allow_prefix_rule;
+use omc_execpolicy::blocking_append_network_rule;
+use omc_network_proxy::NetworkProxy;
+use omc_protocol::approvals::ExecPolicyAmendment;
+use omc_protocol::approvals::NetworkApprovalContext;
+use omc_protocol::approvals::NetworkPolicyAmendment;
+use omc_protocol::approvals::NetworkPolicyRuleAction;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemSandboxKind;
+use omc_protocol::protocol::AskForApproval;
+use omc_shell_command::is_dangerous_command::DangerousCommandMatch;
+use omc_shell_command::is_dangerous_command::DangerousCommandPlatform;
+use omc_shell_command::is_dangerous_command::dangerous_command_match_for_platform;
 use thiserror::Error;
 use tokio::fs;
 use tokio::sync::Semaphore;
@@ -41,8 +41,8 @@ use crate::network_policy_decision::ExecPolicyNetworkRuleAmendment;
 use crate::network_policy_decision::execpolicy_network_rule_amendment;
 use crate::sandboxing::SandboxPermissions;
 use crate::tools::sandboxing::ExecApprovalRequirement;
-use codex_shell_command::bash::parse_shell_lc_plain_commands;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_shell_command::bash::parse_shell_lc_plain_commands;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use shlex::try_join as shlex_try_join;
 
 mod executable_identity;
@@ -194,7 +194,7 @@ pub(crate) fn child_uses_parent_exec_policy(parent_config: &Config, child_config
         config
             .config_layer_stack
             .layers_low_to_high()
-            .filter_map(codex_config::ConfigLayerEntry::config_folder)
+            .filter_map(omc_config::ConfigLayerEntry::config_folder)
             .collect()
     }
 
@@ -263,7 +263,7 @@ pub enum ExecPolicyError {
     #[error("failed to parse rules file {path}: {source}")]
     ParsePolicy {
         path: String,
-        source: codex_execpolicy::Error,
+        source: omc_execpolicy::Error,
     },
 }
 
@@ -658,7 +658,7 @@ pub async fn check_execpolicy_for_warnings(
     Ok(warning)
 }
 
-fn exec_policy_message_for_display(source: &codex_execpolicy::Error) -> String {
+fn exec_policy_message_for_display(source: &omc_execpolicy::Error) -> String {
     let message = source.to_string();
     if let Some(line) = message
         .lines()
@@ -818,13 +818,13 @@ fn dangerous_command_match_for_origin(
             dangerous_command_match_for_platform(command, command_platform)
         }
         ExecPolicyCommandOrigin::PowerShell => {
-            codex_shell_command::is_dangerous_command::dangerous_powershell_words_match(
+            omc_shell_command::is_dangerous_command::dangerous_powershell_words_match(
                 command,
                 command_platform,
             )
         }
         ExecPolicyCommandOrigin::PowerShellLiteral => {
-            codex_shell_command::is_dangerous_command::dangerous_powershell_literal_words_match(
+            omc_shell_command::is_dangerous_command::dangerous_powershell_literal_words_match(
                 command,
             )
         }
@@ -986,9 +986,9 @@ fn commands_for_exec_policy_for_platform(
 
     if command_platform == DangerousCommandPlatform::Windows
         && let Some((_, script)) =
-            codex_shell_command::powershell::extract_powershell_command(command)
+            omc_shell_command::powershell::extract_powershell_command(command)
         && let Some(commands) =
-            codex_shell_command::powershell::parse_powershell_script_into_plain_commands(script)
+            omc_shell_command::powershell::parse_powershell_script_into_plain_commands(script)
         && !commands.is_empty()
     {
         return ExecPolicyCommands {
@@ -1004,7 +1004,7 @@ fn commands_for_exec_policy_for_platform(
 }
 
 fn powershell_command_origin(script: &str, commands: &[Vec<String>]) -> ExecPolicyCommandOrigin {
-    if codex_shell_command::is_dangerous_command::powershell_commands_are_independent(
+    if omc_shell_command::is_dangerous_command::powershell_commands_are_independent(
         script, commands,
     ) {
         ExecPolicyCommandOrigin::PowerShellLiteral

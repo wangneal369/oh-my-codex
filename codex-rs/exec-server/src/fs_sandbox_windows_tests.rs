@@ -5,18 +5,18 @@ use std::path::Path;
 use std::time::Duration;
 
 #[cfg(windows)]
-use codex_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::config_types::WindowsSandboxLevel;
 #[cfg(windows)]
-use codex_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfile;
 #[cfg(windows)]
-use codex_protocol::sandbox::SandboxOverride;
+use omc_protocol::sandbox::SandboxOverride;
 #[cfg(windows)]
-use codex_sandboxing::SandboxExecRequest;
+use omc_sandboxing::SandboxExecRequest;
 #[cfg(windows)]
-use codex_sandboxing::SandboxType;
+use omc_sandboxing::SandboxType;
 #[cfg(windows)]
-use codex_utils_path_uri::PathUri;
-use codex_utils_pty::Command;
+use omc_utils_path_uri::PathUri;
+use omc_utils_pty::Command;
 use pretty_assertions::assert_eq;
 use tokio::io::AsyncReadExt;
 use tokio::io::AsyncWriteExt;

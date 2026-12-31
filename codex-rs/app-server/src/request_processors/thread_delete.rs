@@ -2,10 +2,10 @@
 
 use super::thread_processor::unsupported_thread_store_operation;
 use super::*;
-use codex_protocol::protocol::ThreadSource;
+use omc_protocol::protocol::ThreadSource;
 
 fn record_delete_metrics(started: Instant, tags: &[(&str, &str)]) {
-    let _ = codex_otel::record_global_operation(
+    let _ = omc_otel::record_global_operation(
         "codex.app_server.thread_delete",
         "codex.app_server.thread_delete.duration",
         started.elapsed(),

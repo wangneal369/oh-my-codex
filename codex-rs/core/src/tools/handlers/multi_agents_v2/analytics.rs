@@ -1,8 +1,8 @@
-use codex_analytics::AnalyticsEventsClient;
-use codex_protocol::ThreadId;
-use codex_protocol::items::CollabAgentTool;
-use codex_protocol::items::CollabAgentToolCallItem;
-use codex_protocol::items::CollabAgentToolCallStatus;
+use omc_analytics::AnalyticsEventsClient;
+use omc_protocol::ThreadId;
+use omc_protocol::items::CollabAgentTool;
+use omc_protocol::items::CollabAgentToolCallItem;
+use omc_protocol::items::CollabAgentToolCallStatus;
 
 use crate::tools::context::ToolInvocation;
 use crate::turn_timing::now_unix_timestamp_ms;

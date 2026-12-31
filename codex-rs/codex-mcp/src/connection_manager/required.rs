@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use anyhow::Result;
 use anyhow::anyhow;
-use codex_protocol::protocol::McpStartupFailure;
+use omc_protocol::protocol::McpStartupFailure;
 use tracing::Instrument;
 use tracing::info_span;
 

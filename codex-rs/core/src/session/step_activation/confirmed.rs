@@ -9,9 +9,9 @@ use crate::session::new_submission_id;
 use crate::session::session::Session;
 use crate::session::thread_settings;
 use crate::session::turn_context::publish_next_step_settings;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::openai_models::ensure_reasoning_effort_supported;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::ensure_reasoning_effort_supported;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use futures::future::BoxFuture;
 use serde::Deserialize;
 use serde::Deserializer;
@@ -25,7 +25,7 @@ use toml_edit::value;
 /// The detached commit keeps the manager's settings permit and a shutdown
 /// publication until it finishes. A dropped host request may still take effect.
 pub(crate) async fn await_settings_host<T>(
-    request: BoxFuture<'_, codex_protocol::error::Result<T>>,
+    request: BoxFuture<'_, omc_protocol::error::Result<T>>,
 ) -> Result<T, String> {
     tokio::time::timeout(Duration::from_secs(10), request)
         .await
@@ -50,7 +50,7 @@ pub trait ThreadSettingsPersistence: Send + Sync {
         &self,
         reasoning_effort: Option<ReasoningEffort>,
         max_concurrent_subagents: Option<NonZeroUsize>,
-    ) -> BoxFuture<'_, codex_protocol::error::Result<()>>;
+    ) -> BoxFuture<'_, omc_protocol::error::Result<()>>;
 }
 
 pub(crate) enum SettingsDestination {

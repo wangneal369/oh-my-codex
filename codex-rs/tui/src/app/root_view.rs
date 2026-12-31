@@ -10,8 +10,8 @@ use super::thread_events::ThreadEventStore;
 use super::*;
 use crate::app_server_session::source_agent_path;
 use crate::backend_id::ThreadKey;
-use codex_app_server_protocol::ThreadStatus;
-use codex_config::types::ResumeCwdMode;
+use omc_app_server_protocol::ThreadStatus;
+use omc_config::types::ResumeCwdMode;
 
 pub(super) struct RootContext {
     settings: BackendSettings,
@@ -499,7 +499,7 @@ impl App {
     pub(super) fn observe_parked_subagent(
         &mut self,
         key: ThreadKey,
-        thread: &codex_app_server_protocol::Thread,
+        thread: &omc_app_server_protocol::Thread,
     ) -> Option<&mut Vec<BufferedServerRequest>> {
         let id = key.thread_id;
         let parent = super::loaded_threads::thread_spawn_parent_thread_id(&thread.source)?;

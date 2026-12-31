@@ -4,12 +4,12 @@ use crate::app::app_server_requests::ResolvedAppServerRequest;
 use crate::app::app_server_requests::ResolvedThreadAppServerRequest;
 use crate::app_command::AppCommand;
 use crate::app_command::UserVerificationResponse;
-use codex_app_server_protocol::McpServerElicitationRequest;
-use codex_app_server_protocol::McpServerElicitationRequestParams;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::UserVerificationProof;
-use codex_protocol::ThreadId;
+use omc_app_server_protocol::McpServerElicitationRequest;
+use omc_app_server_protocol::McpServerElicitationRequestParams;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::UserVerificationProof;
+use omc_protocol::ThreadId;
 use pretty_assertions::assert_eq;
 
 fn verification_request() -> ServerRequest {

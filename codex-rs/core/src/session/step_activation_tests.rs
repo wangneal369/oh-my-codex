@@ -15,47 +15,47 @@ use crate::session::tests::update_selected_settings_for_test;
 use crate::session::tests::update_turn_settings_for_test;
 use crate::session::turn_context::TurnEnvironment;
 use crate::state::TurnKind;
-use codex_config::AutoReviewRequirementsToml;
-use codex_config::ConfigLayerStack;
-use codex_config::ConfigRequirements;
-use codex_config::ConfigRequirementsToml;
-use codex_config::ConfigRequirementsWithSources;
-use codex_config::RequirementSource;
-use codex_config::Sourced;
-use codex_extension_api::Instructions;
-use codex_extension_api::LoadInstructionsFuture;
-use codex_extension_api::LoadedUserInstructions;
-use codex_extension_api::ThreadInstructionsProvider;
-use codex_extension_api::UserInstructionsProvider;
-use codex_http_client::HttpClientFactory;
-use codex_login::AuthManager;
-use codex_models_manager::ModelsManagerConfig;
-use codex_models_manager::bundled_models_response;
-use codex_models_manager::manager::ModelsManager;
-use codex_models_manager::manager::ModelsManagerFuture;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_models_manager::manager::StaticModelsManager;
-use codex_models_manager::model_info::with_config_overrides;
-use codex_protocol::RequestCountry;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::CollaborationModeMask;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::openai_models::AsyncClassifierMode;
-use codex_protocol::openai_models::AutoReviewMessages;
-use codex_protocol::openai_models::CatalogModel;
-use codex_protocol::openai_models::GuardianV2ModelConfig;
-use codex_protocol::openai_models::GuardianV2TranscriptModelConfig;
-use codex_protocol::openai_models::ModelOrigin;
-use codex_protocol::openai_models::ModelTokenBudgetConfig;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_protocol::protocol::TurnEnvironmentSelections;
+use omc_config::AutoReviewRequirementsToml;
+use omc_config::ConfigLayerStack;
+use omc_config::ConfigRequirements;
+use omc_config::ConfigRequirementsToml;
+use omc_config::ConfigRequirementsWithSources;
+use omc_config::RequirementSource;
+use omc_config::Sourced;
+use omc_extension_api::Instructions;
+use omc_extension_api::LoadInstructionsFuture;
+use omc_extension_api::LoadedUserInstructions;
+use omc_extension_api::ThreadInstructionsProvider;
+use omc_extension_api::UserInstructionsProvider;
+use omc_http_client::HttpClientFactory;
+use omc_login::AuthManager;
+use omc_models_manager::ModelsManagerConfig;
+use omc_models_manager::bundled_models_response;
+use omc_models_manager::manager::ModelsManager;
+use omc_models_manager::manager::ModelsManagerFuture;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_models_manager::manager::StaticModelsManager;
+use omc_models_manager::model_info::with_config_overrides;
+use omc_protocol::RequestCountry;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::CollaborationModeMask;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::openai_models::AsyncClassifierMode;
+use omc_protocol::openai_models::AutoReviewMessages;
+use omc_protocol::openai_models::CatalogModel;
+use omc_protocol::openai_models::GuardianV2ModelConfig;
+use omc_protocol::openai_models::GuardianV2TranscriptModelConfig;
+use omc_protocol::openai_models::ModelOrigin;
+use omc_protocol::openai_models::ModelTokenBudgetConfig;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_protocol::protocol::TurnEnvironmentSelections;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeSet;
 use std::sync::Mutex as StdMutex;
@@ -178,7 +178,7 @@ async fn next_step_waits_for_environment_publication_before_capturing() {
     let ActivationFixture { session, turn, .. } = activation_fixture(activation_models()).await;
     let next_cwd = turn.config.cwd.join("next-step-environment");
     std::fs::create_dir_all(&next_cwd).expect("create next workspace");
-    let next_cwd = codex_utils_path_uri::PathUri::from_abs_path(&next_cwd);
+    let next_cwd = omc_utils_path_uri::PathUri::from_abs_path(&next_cwd);
     let mut selections = session.services.turn_environments.selections();
     let primary = selections.first_mut().expect("initial environment");
     assert_ne!(primary.cwd, next_cwd);
@@ -477,7 +477,7 @@ impl GatedModelsManager {
                 inner: StaticModelsManager::new(
                     /*auth_manager*/ None,
                     ModelsResponse { models },
-                    codex_models_manager::ModelOrigin::ExplicitConfig,
+                    omc_models_manager::ModelOrigin::ExplicitConfig,
                 ),
                 first_b_lookup: StdMutex::new(Some(Arc::clone(&lookup))),
             }),
@@ -495,7 +495,7 @@ impl ModelsManager for GatedModelsManager {
         &self,
         strategy: RefreshStrategy,
         factory: HttpClientFactory,
-    ) -> ModelsManagerFuture<'_, Vec<codex_models_manager::CatalogModel>> {
+    ) -> ModelsManagerFuture<'_, Vec<omc_models_manager::CatalogModel>> {
         self.inner.model_catalog_with_origins(strategy, factory)
     }
 
@@ -517,7 +517,7 @@ impl ModelsManager for GatedModelsManager {
 
     fn refresh_if_new_etag(
         &self,
-        hint: codex_models_manager::EtagHint,
+        hint: omc_models_manager::EtagHint,
         factory: HttpClientFactory,
     ) -> ModelsManagerFuture<'_, ()> {
         self.inner.refresh_if_new_etag(hint, factory)

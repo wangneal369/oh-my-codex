@@ -1,7 +1,7 @@
 //! Exercises persistent shadow approvals and worker context while GV2 controls execution.
 use super::*;
 use anyhow::Context;
-use codex_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadHistoryMode;
 use core_test_support::responses::ResponsesRequest;
 use core_test_support::responses::ev_exec_command_call_with_args;
 use core_test_support::responses::mount_response_handler;
@@ -54,7 +54,7 @@ shadow_variant_split = { dedicated_turn = 0, persistent = 100 }
         .with_model_info_override("gpt-5.5", |model| {
             model.context_window = Some(32_000);
             model.truncation_policy =
-                codex_protocol::openai_models::TruncationPolicyConfig::bytes(/*limit*/ 40_000);
+                omc_protocol::openai_models::TruncationPolicyConfig::bytes(/*limit*/ 40_000);
             model.guardian = None;
             if let Some(review) = model
                 .model_messages

@@ -18,9 +18,9 @@ use crate::SectionScope;
 use crate::TruncationObservation;
 use crate::developer::DeveloperMessage;
 use crate::truncate_text as truncate_entry;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::ResponseItemId;
-use codex_protocol::protocol::TruncationPolicy;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::ResponseItemId;
+use omc_protocol::protocol::TruncationPolicy;
 
 /// Maximum number of prior reviews retained and sent under fixed budgeting.
 pub const MAX_PREVIOUS_REVIEWS: usize = 8;

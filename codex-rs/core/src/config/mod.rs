@@ -7,160 +7,160 @@ use crate::unified_exec::MIN_EMPTY_YIELD_TIME_MS;
 use crate::windows_sandbox::WindowsSandboxLevelExt;
 use crate::windows_sandbox::resolve_windows_sandbox_mode;
 use crate::windows_sandbox::windows_sandbox_level_for_legacy_checks;
-use codex_agent_roles::load_agent_roles;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLayerStack;
-use codex_config::ConfigPathContext;
-use codex_config::ConfigRequirements;
-use codex_config::ConfigRequirementsToml;
-use codex_config::ConstrainedWithSource;
-use codex_config::FeatureRequirementsToml;
-use codex_config::ManagedAuthPolicy;
-use codex_config::McpEnterpriseManagedAuthConfig;
-use codex_config::McpServerDisabledReason;
-use codex_config::McpServerRequirement;
-use codex_config::PermissionConfig;
-use codex_config::PluginRequirementsToml;
-use codex_config::ProfileV2Name;
-use codex_config::ResidencyRequirement;
-use codex_config::SandboxModeRequirement;
-use codex_config::Sourced;
-use codex_config::ThreadConfigLoader;
-use codex_config::apply_default_gcp_auth;
-use codex_config::config_toml::CircuitBreakAction;
-use codex_config::config_toml::ConfigToml;
-use codex_config::config_toml::DEFAULT_PROJECT_DOC_MAX_BYTES;
-use codex_config::config_toml::ImageGenerationStorage;
-use codex_config::config_toml::ProjectConfig;
-use codex_config::config_toml::RealtimeAudioConfig;
-use codex_config::config_toml::RealtimeConfig;
-use codex_config::config_toml::ResponseProcessMode;
-use codex_config::config_toml::ThreadStoreToml;
-use codex_config::config_toml::validate_model_providers;
-use codex_config::loader::load_config_layers_state;
-use codex_config::loader::project_trust_key;
-use codex_config::permissions_toml::CredentialFileRule;
-use codex_config::permissions_toml::PermissionProfileToml;
-use codex_config::permissions_toml::PermissionsToml;
-use codex_config::resolve_permission_config;
-use codex_config::sandbox_mode_requirement_for_permission_profile;
-use codex_config::translate_legacy_permissions;
-use codex_config::types::ApprovalsReviewer;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::History;
-use codex_config::types::ImageGenerationPromptGuidance;
-use codex_config::types::ImageGenerationSettings;
-use codex_config::types::McpServerConfig;
-use codex_config::types::McpServerTransportConfig;
-use codex_config::types::MemoriesConfig;
-use codex_config::types::ModelAvailabilityNuxConfig;
-use codex_config::types::Notice;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_config::types::QuickDial;
-use codex_config::types::ResumeCwdMode;
-use codex_config::types::SessionPickerViewMode;
-use codex_config::types::StatusLineSelection;
-use codex_config::types::ToolSuggestConfig;
-use codex_config::types::ToolSuggestDisabledTool;
-use codex_config::types::ToolSuggestDiscoverable;
-use codex_config::types::TuiKeymap;
-use codex_config::types::TuiNotificationSettings;
-use codex_config::types::TuiPetAnchor;
-use codex_config::types::UriBasedFileOpener;
-use codex_config::types::WindowsSandboxModeToml;
-use codex_core_plugins::PluginLoadOutcome;
-use codex_core_plugins::PluginsConfigInput;
-use codex_exec_server::ExecutorFileSystem;
-use codex_exec_server::LOCAL_FS;
-use codex_exec_server::ReadFileOptions;
-use codex_features::CodeModeConfigToml;
-use codex_features::CurrentTimeReminderConfigToml;
-use codex_features::CurrentTimeReminderDeliveryMode;
-use codex_features::CurrentTimeSource;
-use codex_features::Feature;
-use codex_features::FeatureConfigSource;
-use codex_features::FeatureOverrides;
-use codex_features::FeaturePolicy;
-use codex_features::FeatureToml;
-use codex_features::Features;
-use codex_features::FeaturesToml;
-use codex_features::GuardianV3ConfigToml;
-use codex_features::MultiAgentV2ConfigToml;
-use codex_features::NetworkProxyConfigToml;
-use codex_features::RuntimeAuthMode;
-use codex_features::SleepToolMode;
-use codex_features::TokenBudgetConfigToml;
-use codex_git_utils::resolve_root_git_project_for_trust;
-use codex_guardian_context::ElasticBudgetConfig;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_login::AuthManagerConfig;
-use codex_login::AuthRouteConfig;
-use codex_mcp::DEFAULT_OPTIONAL_MCP_STARTUP_GRACE;
-use codex_mcp::McpClientConfig;
-use codex_mcp::McpConfig;
-use codex_mcp::McpPluginAttribution;
-use codex_mcp::McpProtocolMode;
-use codex_mcp::McpServerRegistration;
-use codex_mcp::ResolvedMcpCatalog;
-use codex_model_provider::ChatgptBaseUrl;
-use codex_model_provider::DEFAULT_CHATGPT_BASE_URL;
-use codex_model_provider::ProviderCapabilities;
-use codex_model_provider_info::GCP_PROVIDER_ID;
-use codex_model_provider_info::GatewayOAuthConfig;
-use codex_model_provider_info::LEGACY_OLLAMA_CHAT_PROVIDER_ID;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::OLLAMA_CHAT_PROVIDER_REMOVED_ERROR;
-use codex_model_provider_info::OPENAI_PROVIDER_ID;
-use codex_model_provider_info::built_in_model_providers;
-use codex_model_provider_info::merge_configured_model_providers;
-use codex_models_manager::ModelsManagerConfig;
-use codex_prompts::ResolvedModelMessages;
-use codex_protocol::MemoryVersion;
-use codex_protocol::config_types::AltScreenMode;
-use codex_protocol::config_types::AutoCompactTokenLimitScope;
-use codex_protocol::config_types::ForcedLoginMethod;
-use codex_protocol::config_types::Personality;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
-use codex_protocol::config_types::SandboxMode;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::config_types::ShellEnvironmentPolicy;
-use codex_protocol::config_types::TrustLevel;
-use codex_protocol::config_types::Verbosity;
-use codex_protocol::config_types::WebSearchConfig;
-use codex_protocol::config_types::WebSearchMode;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::BaseInstructionsProvenance;
-use codex_protocol::models::PermissionProfile;
-pub use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::models::ProfileWorkspaceRoot;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::permissions::DenyReadValidator;
-use codex_protocol::permissions::DenyReadViolation;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSandboxPolicyContext;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::SandboxPolicy;
-use codex_rmcp_client::McpOAuthRefreshMode;
-use codex_rollout_trace::TraceCaptureLimits;
-use codex_sandboxing::SandboxType;
-pub use codex_thread_store::ExtraConfig;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_absolute_path::AbsolutePathBufGuard;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
-use codex_utils_path_uri::Platform;
+use omc_agent_roles::load_agent_roles;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLayerStack;
+use omc_config::ConfigPathContext;
+use omc_config::ConfigRequirements;
+use omc_config::ConfigRequirementsToml;
+use omc_config::ConstrainedWithSource;
+use omc_config::FeatureRequirementsToml;
+use omc_config::ManagedAuthPolicy;
+use omc_config::McpEnterpriseManagedAuthConfig;
+use omc_config::McpServerDisabledReason;
+use omc_config::McpServerRequirement;
+use omc_config::PermissionConfig;
+use omc_config::PluginRequirementsToml;
+use omc_config::ProfileV2Name;
+use omc_config::ResidencyRequirement;
+use omc_config::SandboxModeRequirement;
+use omc_config::Sourced;
+use omc_config::ThreadConfigLoader;
+use omc_config::apply_default_gcp_auth;
+use omc_config::config_toml::CircuitBreakAction;
+use omc_config::config_toml::ConfigToml;
+use omc_config::config_toml::DEFAULT_PROJECT_DOC_MAX_BYTES;
+use omc_config::config_toml::ImageGenerationStorage;
+use omc_config::config_toml::ProjectConfig;
+use omc_config::config_toml::RealtimeAudioConfig;
+use omc_config::config_toml::RealtimeConfig;
+use omc_config::config_toml::ResponseProcessMode;
+use omc_config::config_toml::ThreadStoreToml;
+use omc_config::config_toml::validate_model_providers;
+use omc_config::loader::load_config_layers_state;
+use omc_config::loader::project_trust_key;
+use omc_config::permissions_toml::CredentialFileRule;
+use omc_config::permissions_toml::PermissionProfileToml;
+use omc_config::permissions_toml::PermissionsToml;
+use omc_config::resolve_permission_config;
+use omc_config::sandbox_mode_requirement_for_permission_profile;
+use omc_config::translate_legacy_permissions;
+use omc_config::types::ApprovalsReviewer;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::History;
+use omc_config::types::ImageGenerationPromptGuidance;
+use omc_config::types::ImageGenerationSettings;
+use omc_config::types::McpServerConfig;
+use omc_config::types::McpServerTransportConfig;
+use omc_config::types::MemoriesConfig;
+use omc_config::types::ModelAvailabilityNuxConfig;
+use omc_config::types::Notice;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_config::types::QuickDial;
+use omc_config::types::ResumeCwdMode;
+use omc_config::types::SessionPickerViewMode;
+use omc_config::types::StatusLineSelection;
+use omc_config::types::ToolSuggestConfig;
+use omc_config::types::ToolSuggestDisabledTool;
+use omc_config::types::ToolSuggestDiscoverable;
+use omc_config::types::TuiKeymap;
+use omc_config::types::TuiNotificationSettings;
+use omc_config::types::TuiPetAnchor;
+use omc_config::types::UriBasedFileOpener;
+use omc_config::types::WindowsSandboxModeToml;
+use omc_core_plugins::PluginLoadOutcome;
+use omc_core_plugins::PluginsConfigInput;
+use omc_exec_server::ExecutorFileSystem;
+use omc_exec_server::LOCAL_FS;
+use omc_exec_server::ReadFileOptions;
+use omc_features::CodeModeConfigToml;
+use omc_features::CurrentTimeReminderConfigToml;
+use omc_features::CurrentTimeReminderDeliveryMode;
+use omc_features::CurrentTimeSource;
+use omc_features::Feature;
+use omc_features::FeatureConfigSource;
+use omc_features::FeatureOverrides;
+use omc_features::FeaturePolicy;
+use omc_features::FeatureToml;
+use omc_features::Features;
+use omc_features::FeaturesToml;
+use omc_features::GuardianV3ConfigToml;
+use omc_features::MultiAgentV2ConfigToml;
+use omc_features::NetworkProxyConfigToml;
+use omc_features::RuntimeAuthMode;
+use omc_features::SleepToolMode;
+use omc_features::TokenBudgetConfigToml;
+use omc_git_utils::resolve_root_git_project_for_trust;
+use omc_guardian_context::ElasticBudgetConfig;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_login::AuthManagerConfig;
+use omc_login::AuthRouteConfig;
+use omc_mcp::DEFAULT_OPTIONAL_MCP_STARTUP_GRACE;
+use omc_mcp::McpClientConfig;
+use omc_mcp::McpConfig;
+use omc_mcp::McpPluginAttribution;
+use omc_mcp::McpProtocolMode;
+use omc_mcp::McpServerRegistration;
+use omc_mcp::ResolvedMcpCatalog;
+use omc_model_provider::ChatgptBaseUrl;
+use omc_model_provider::DEFAULT_CHATGPT_BASE_URL;
+use omc_model_provider::ProviderCapabilities;
+use omc_model_provider_info::GCP_PROVIDER_ID;
+use omc_model_provider_info::GatewayOAuthConfig;
+use omc_model_provider_info::LEGACY_OLLAMA_CHAT_PROVIDER_ID;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::OLLAMA_CHAT_PROVIDER_REMOVED_ERROR;
+use omc_model_provider_info::OPENAI_PROVIDER_ID;
+use omc_model_provider_info::built_in_model_providers;
+use omc_model_provider_info::merge_configured_model_providers;
+use omc_models_manager::ModelsManagerConfig;
+use omc_prompts::ResolvedModelMessages;
+use omc_protocol::MemoryVersion;
+use omc_protocol::config_types::AltScreenMode;
+use omc_protocol::config_types::AutoCompactTokenLimitScope;
+use omc_protocol::config_types::ForcedLoginMethod;
+use omc_protocol::config_types::Personality;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
+use omc_protocol::config_types::SandboxMode;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::config_types::ShellEnvironmentPolicy;
+use omc_protocol::config_types::TrustLevel;
+use omc_protocol::config_types::Verbosity;
+use omc_protocol::config_types::WebSearchConfig;
+use omc_protocol::config_types::WebSearchMode;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::BaseInstructionsProvenance;
+use omc_protocol::models::PermissionProfile;
+pub use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::models::ProfileWorkspaceRoot;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::permissions::DenyReadValidator;
+use omc_protocol::permissions::DenyReadViolation;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSandboxPolicyContext;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::SandboxPolicy;
+use omc_rmcp_client::McpOAuthRefreshMode;
+use omc_rollout_trace::TraceCaptureLimits;
+use omc_sandboxing::SandboxType;
+pub use omc_thread_store::ExtraConfig;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::AbsolutePathBufGuard;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
+use omc_utils_path_uri::Platform;
 use futures::FutureExt;
 use futures::future::BoxFuture;
 use http::HeaderValue;
@@ -186,7 +186,7 @@ use crate::config::permissions::default_builtin_permission_profile_name;
 use crate::config::permissions::network_proxy_config_for_profile_selection;
 use crate::config::permissions::validate_user_permission_profile_names;
 use crate::responses_metadata::validate_extra_metadata;
-use codex_network_proxy::NetworkProxyConfig;
+use omc_network_proxy::NetworkProxyConfig;
 use toml::Value as TomlValue;
 use toml_edit::DocumentMut;
 
@@ -214,17 +214,17 @@ mod token_budget_startup;
 mod windows_sandbox_config;
 pub use auth_keyring::bootstrap_auth_config;
 pub use auth_keyring::resolve_bootstrap_auth_keyring_backend_kind;
-pub use codex_agent_roles::AgentRoleConfig;
-pub use codex_config::ConfigLoadOptions;
-pub use codex_config::Constrained;
-pub use codex_config::ConstraintError;
-pub use codex_config::ConstraintResult;
-pub use codex_config::LoaderOverrides;
-pub use codex_config::ProjectLayers;
-pub use codex_config::config_toml::NotesToolConfig;
-pub use codex_config::config_toml::RecentNotes;
-pub use codex_network_proxy::NetworkProxyAuditMetadata;
-pub use codex_sandboxing::system_bwrap_warning;
+pub use omc_agent_roles::AgentRoleConfig;
+pub use omc_config::ConfigLoadOptions;
+pub use omc_config::Constrained;
+pub use omc_config::ConstraintError;
+pub use omc_config::ConstraintResult;
+pub use omc_config::LoaderOverrides;
+pub use omc_config::ProjectLayers;
+pub use omc_config::config_toml::NotesToolConfig;
+pub use omc_config::config_toml::RecentNotes;
+pub use omc_network_proxy::NetworkProxyAuditMetadata;
+pub use omc_sandboxing::system_bwrap_warning;
 pub use managed_features::ManagedFeatures;
 pub(crate) use metrics::emit_session_start_metrics;
 pub(crate) use metrics::legacy_multi_agent_disabled_sources;
@@ -308,7 +308,7 @@ pub const CONFIG_TOML_FILE: &str = "config.toml";
 const CONFIG_PROFILE_V2_SUFFIX: &str = ".config.toml";
 
 fn resolve_sqlite_home_env(resolved_cwd: &Path) -> Option<AbsolutePathBuf> {
-    let raw = std::env::var(codex_state::SQLITE_HOME_ENV).ok()?;
+    let raw = std::env::var(omc_state::SQLITE_HOME_ENV).ok()?;
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return None;
@@ -398,7 +398,7 @@ impl PluginMcpLaunch {
         if use_launch_cwds && let Some(path) = &self.cwd {
             *cwd = Some(LegacyAppPathString::from_abs_path(path));
         }
-        if server.auth != codex_config::McpServerAuth::OAuth {
+        if server.auth != omc_config::McpServerAuth::OAuth {
             return;
         }
         if let Some(executable) = &self.executable {
@@ -671,7 +671,7 @@ fn profile_allows_configured_network_proxy(permission_profile: &PermissionProfil
 
 fn build_network_proxy_spec(
     mut configured_network_proxy_config: NetworkProxyConfig,
-    network_requirements: Option<Sourced<codex_config::NetworkConstraints>>,
+    network_requirements: Option<Sourced<omc_config::NetworkConstraints>>,
     permission_profile: &PermissionProfile,
     environment_overrides: &HashMap<String, String>,
     features: &ManagedFeatures,
@@ -715,7 +715,7 @@ pub struct GuardianInferenceProvider {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
     /// App-server-owned destination policy; other runtimes remain unmanaged.
-    pub application_network_policy: codex_http_client::NetworkPolicy,
+    pub application_network_policy: omc_http_client::NetworkPolicy,
     /// Auth bootstrap routing installed by the app-server configuration owner.
     pub application_auth_route_config: Option<AuthRouteConfig>,
     /// Provenance for how this [`Config`] was derived (merged layers + enforced
@@ -723,7 +723,7 @@ pub struct Config {
     pub config_layer_stack: ConfigLayerStack,
 
     /// Plugin settings resolved with this snapshot, before capability admission.
-    pub plugins: codex_config::types::PluginsConfigToml,
+    pub plugins: omc_config::types::PluginsConfigToml,
 
     /// Warnings collected during config load that should be shown on startup.
     pub startup_warnings: Vec<String>,
@@ -830,13 +830,13 @@ pub struct Config {
     /// placeholder when a review session is built.
     pub guardian_policy_template: Option<String>,
     /// Transcript encoding shared by Guardian review and scoring.
-    pub guardian_transcript_mode: codex_protocol::TranscriptFormat,
+    pub guardian_transcript_mode: omc_protocol::TranscriptFormat,
     /// GV3 settings captured when the app-server installs the extension.
     pub guardian_v3: Option<Arc<GuardianV3ConfigToml>>,
     /// Shared section limits when synchronous Guardian uses elastic budgeting.
-    pub guardian_sync_elastic_budget: Option<codex_guardian_context::ElasticBudgetConfig>,
+    pub guardian_sync_elastic_budget: Option<omc_guardian_context::ElasticBudgetConfig>,
     /// The same limits when asynchronous scoring uses elastic budgeting.
-    pub guardian_async_elastic_budget: Option<codex_guardian_context::ElasticBudgetConfig>,
+    pub guardian_async_elastic_budget: Option<omc_guardian_context::ElasticBudgetConfig>,
 
     /// Optional replacement for the gated history-retrieval instructions.
     /// Blank config values are treated as unset, like other Guardian policy overrides.
@@ -867,7 +867,7 @@ pub struct Config {
     /// Optional token budget override for the available-skills catalog.
     pub skill_max_context_tokens: Option<NonZeroUsize>,
     /// Explicit override for the model's skills catalog layout.
-    pub skill_catalog_layout: Option<codex_config::SkillCatalogLayout>,
+    pub skill_catalog_layout: Option<omc_config::SkillCatalogLayout>,
 
     /// Whether cloud skills are discovered and exposed to the model.
     pub cloud_skill_enabled: bool,
@@ -913,10 +913,10 @@ pub struct Config {
     pub animations: bool,
 
     /// Individual TUI effects, subordinate to the animation master switch.
-    pub tui_effects: codex_config::types::TuiEffects,
+    pub tui_effects: omc_config::types::TuiEffects,
 
     /// Rich content rendering preferences, independent of animations.
-    pub tui_rendering: codex_config::types::TuiRendering,
+    pub tui_rendering: omc_config::types::TuiRendering,
 
     /// Show startup tooltips in the TUI welcome screen.
     pub show_tooltips: bool,
@@ -948,13 +948,13 @@ pub struct Config {
     pub tui_mouse_scroll_speed: Option<f64>,
 
     /// Override the terminal default for copying transcript, footer, and composer selections.
-    pub tui_copy_on_select: codex_config::types::CopyOnSelect,
+    pub tui_copy_on_select: omc_config::types::CopyOnSelect,
 
     /// Whether to deselect read-only transcript or footer text after confirmed automatic copy.
     pub tui_copy_on_select_clear_selection: bool,
 
     /// Right-click text paste fallback for the fullscreen TUI.
-    pub tui_right_click_paste: codex_config::types::RightClickPaste,
+    pub tui_right_click_paste: omc_config::types::RightClickPaste,
 
     /// Start the TUI in the specified collaboration mode (plan/default).
 
@@ -997,7 +997,7 @@ pub struct Config {
     pub tui_session_picker_view: SessionPickerViewMode,
 
     /// Last selected grouping in Agent Command Center.
-    pub tui_agents_overview_grouping: codex_config::types::AgentsOverviewGrouping,
+    pub tui_agents_overview_grouping: omc_config::types::AgentsOverviewGrouping,
 
     /// Working directory to use when resuming or forking a session.
     /// When unset, prompt if the current and session directories differ.
@@ -1116,7 +1116,7 @@ pub struct Config {
     pub codex_home: AbsolutePathBuf,
 
     /// Resolved configuration shared by all Codex SQLite databases.
-    pub sqlite: codex_state::SqliteConfig,
+    pub sqlite: omc_state::SqliteConfig,
 
     /// Directory for log files (defaults to `$CODEX_HOME/log`).
     /// SQLite logs use this directory only when `log_dir` is explicitly configured
@@ -1156,7 +1156,7 @@ pub struct Config {
     pub codex_self_exe: Option<PathBuf>,
 
     /// Path to the `codex-linux-sandbox` executable. This must be set if
-    /// [`codex_sandboxing::SandboxType::LinuxSeccomp`] is used. Note that this
+    /// [`omc_sandboxing::SandboxType::LinuxSeccomp`] is used. Note that this
     /// cannot be set in the config file: it must be set in code via
     /// [`ConfigOverrides`].
     ///
@@ -1349,7 +1349,7 @@ pub struct Config {
     pub tool_suggest: ToolSuggestConfig,
 
     /// OTEL configuration (exporter type, endpoint, headers, etc.).
-    pub otel: codex_config::types::OtelConfig,
+    pub otel: omc_config::types::OtelConfig,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -1567,7 +1567,7 @@ pub struct MultiAgentV2Config {
     pub disable_native_tools: bool,
     pub disable_direct_message: bool,
     pub message_board_in_memory: bool,
-    pub message_board_remote: Option<codex_features::RemoteMessageBoardConfigToml>,
+    pub message_board_remote: Option<omc_features::RemoteMessageBoardConfigToml>,
     pub non_code_mode_only: bool,
 }
 
@@ -1806,7 +1806,7 @@ impl ConfigBuilder {
             },
             thread_config_loader
                 .as_deref()
-                .unwrap_or(&codex_config::NoopThreadConfigLoader),
+                .unwrap_or(&omc_config::NoopThreadConfigLoader),
         )
         .await?;
         let config_toml = config_toml_from_layers(&config_layer_stack).await?;
@@ -1832,8 +1832,8 @@ async fn config_toml_from_layers(layers: &ConfigLayerStack) -> std::io::Result<C
     match ConfigToml::try_from(layers.effective_config()) {
         Ok(config_toml) => Ok(config_toml),
         Err(err) => {
-            if let Some(config_error) = codex_config::first_layer_config_error(layers).await {
-                return Err(codex_config::io_error_from_config_error(
+            if let Some(config_error) = omc_config::first_layer_config_error(layers).await {
+                return Err(omc_config::io_error_from_config_error(
                     std::io::ErrorKind::InvalidData,
                     config_error,
                     Some(err),
@@ -1847,9 +1847,9 @@ async fn config_toml_from_layers(layers: &ConfigLayerStack) -> std::io::Result<C
 impl Config {
     pub(crate) fn thread_persistence_metadata(
         &self,
-    ) -> codex_thread_store::ThreadPersistenceMetadata {
-        use codex_protocol::protocol::ThreadMemoryMode;
-        codex_thread_store::ThreadPersistenceMetadata {
+    ) -> omc_thread_store::ThreadPersistenceMetadata {
+        use omc_protocol::protocol::ThreadMemoryMode;
+        omc_thread_store::ThreadPersistenceMetadata {
             cwd: Some(self.cwd.to_path_buf()),
             model_provider: self.model_provider_id.clone(),
             memory_mode: if self.memories.generate_memories {
@@ -1858,9 +1858,9 @@ impl Config {
                 ThreadMemoryMode::Disabled
             },
             rollout_image_mode: if self.features.enabled(Feature::RolloutImageBlobs) {
-                codex_rollout::RolloutImageMode::BlobReferences
+                omc_rollout::RolloutImageMode::BlobReferences
             } else {
-                codex_rollout::RolloutImageMode::Inline
+                omc_rollout::RolloutImageMode::Inline
             },
         }
     }
@@ -1874,11 +1874,11 @@ impl Config {
     }
 
     /// Capture storage and sync preparation use one session-static rollout choice.
-    pub(crate) fn guardian_context_budgeting(&self) -> codex_guardian_context::ContextBudgeting {
+    pub(crate) fn guardian_context_budgeting(&self) -> omc_guardian_context::ContextBudgeting {
         if self.guardian_sync_elastic_budget.is_some() {
-            codex_guardian_context::ContextBudgeting::Elastic
+            omc_guardian_context::ContextBudgeting::Elastic
         } else {
-            codex_guardian_context::ContextBudgeting::Fixed
+            omc_guardian_context::ContextBudgeting::Fixed
         }
     }
 
@@ -1892,20 +1892,20 @@ impl Config {
     /// Resolves recorder limits from the Sync Elastic retained-instruction entry budget.
     pub(crate) fn guardian_retention_policy(
         &self,
-    ) -> Option<codex_protocol::protocol::GuardianRetentionPolicy> {
+    ) -> Option<omc_protocol::protocol::GuardianRetentionPolicy> {
         let entry_tokens = self
             .guardian_sync_elastic_budget
             .as_ref()?
-            .section_limits(codex_guardian_context::ElasticSection::RetainedUserInstructions)
+            .section_limits(omc_guardian_context::ElasticSection::RetainedUserInstructions)
             .max_section_entry_tokens();
-        let record_bytes = codex_utils_output_truncation::approx_bytes_for_tokens(entry_tokens);
-        Some(codex_protocol::protocol::GuardianRetentionPolicy {
+        let record_bytes = omc_utils_output_truncation::approx_bytes_for_tokens(entry_tokens);
+        Some(omc_protocol::protocol::GuardianRetentionPolicy {
             assistant_record_bytes: Some(record_bytes),
             user_record_bytes: Some(record_bytes),
         })
     }
 
-    pub fn sqlite_config(&self) -> &codex_state::SqliteConfig {
+    pub fn sqlite_config(&self) -> &omc_state::SqliteConfig {
         &self.sqlite
     }
 
@@ -2126,7 +2126,7 @@ impl Config {
         .with_plugin_recommendations_enabled(self.features.plugin_recommendations_enabled())
         .with_runtime_auth_mode(
             (self.features.enabled(Feature::RuntimeAgentInstances)
-                && codex_runtime_agent_instance::is_openai_api_url(&self.chatgpt_base_url))
+                && omc_runtime_agent_instance::is_openai_api_url(&self.chatgpt_base_url))
             .then_some(self.runtime_auth_mode),
         )
     }
@@ -2153,7 +2153,7 @@ impl Config {
 
     pub async fn to_mcp_config(
         &self,
-        plugins_manager: &codex_core_plugins::PluginsManager,
+        plugins_manager: &omc_core_plugins::PluginsManager,
     ) -> McpConfig {
         self.to_mcp_config_with_plugin_registrations(
             plugins_manager,
@@ -2164,7 +2164,7 @@ impl Config {
 
     pub(crate) async fn to_mcp_config_with_plugin_registrations(
         &self,
-        plugins_manager: &codex_core_plugins::PluginsManager,
+        plugins_manager: &omc_core_plugins::PluginsManager,
         additional_plugin_registrations: impl IntoIterator<Item = McpServerRegistration>,
     ) -> McpConfig {
         let plugins_input = self.plugins_config_input();
@@ -2179,9 +2179,9 @@ impl Config {
     ) -> McpConfig {
         let mut catalog = ResolvedMcpCatalog::builder();
         catalog.set_exposure(if self.features.enabled(Feature::MultiEnvironmentMcp) {
-            codex_mcp::McpServerExposure::EnvironmentQualified
+            omc_mcp::McpServerExposure::EnvironmentQualified
         } else {
-            codex_mcp::McpServerExposure::Legacy
+            omc_mcp::McpServerExposure::Legacy
         });
         if self.features.enabled(Feature::UseXaa)
             && let Some(auth) = &self.mcp_enterprise_managed_auth
@@ -2335,14 +2335,14 @@ impl Config {
         }
     }
 
-    pub fn workspace_routing_context(&self) -> codex_model_provider::WorkspaceRoutingContext {
-        codex_model_provider::WorkspaceRoutingContext::new(self.chatgpt_base_url.clone())
+    pub fn workspace_routing_context(&self) -> omc_model_provider::WorkspaceRoutingContext {
+        omc_model_provider::WorkspaceRoutingContext::new(self.chatgpt_base_url.clone())
             .with_session(self.workspace_routing_session())
     }
 
     /// The validated inputs needed to check an existing workspace route.
-    pub fn workspace_routing_session(&self) -> codex_login::WorkspaceRoutingSession {
-        codex_login::WorkspaceRoutingSession {
+    pub fn workspace_routing_session(&self) -> omc_login::WorkspaceRoutingSession {
+        omc_login::WorkspaceRoutingSession {
             cwd: self.cwd.to_path_buf(),
             model_provider_id: self.model_provider_id.clone(),
             model_provider: self.model_provider.clone(),
@@ -2408,11 +2408,11 @@ impl Config {
                 format!("failed to serialize default config: {e}"),
             )
         })?;
-        let cli_layer = codex_config::build_cli_overrides_layer(&cli_overrides);
-        codex_config::merge_toml_values(&mut merged, &cli_layer);
+        let cli_layer = omc_config::build_cli_overrides_layer(&cli_overrides);
+        omc_config::merge_toml_values(&mut merged, &cli_layer);
         let codex_home = AbsolutePathBuf::from_absolute_path_checked(codex_home)?;
         let stack = ConfigLayerStack::default();
-        let ignored = codex_config::filter_feature_settings(&mut merged, stack.feature_policy());
+        let ignored = omc_config::filter_feature_settings(&mut merged, stack.feature_policy());
         let config_toml = deserialize_config_toml_with_base(merged, &codex_home)?;
         let mut config = Self::load_config_with_layer_stack(
             LOCAL_FS.as_ref(),
@@ -2425,7 +2425,7 @@ impl Config {
         for key in ignored {
             config
                 .startup_warnings
-                .push(codex_config::ignored_feature_warning(&key));
+                .push(omc_config::ignored_feature_warning(&key));
         }
         Ok(config)
     }
@@ -2523,7 +2523,7 @@ pub async fn load_config_toml_with_layer_stack(
         cwd.cloned(),
         &cli_overrides,
         options,
-        &codex_config::NoopThreadConfigLoader,
+        &omc_config::NoopThreadConfigLoader,
     )
     .await?;
 
@@ -2736,7 +2736,7 @@ pub async fn load_global_mcp_servers(
         cwd,
         &cli_overrides,
         LoaderOverrides::default(),
-        &codex_config::NoopThreadConfigLoader,
+        &omc_config::NoopThreadConfigLoader,
     )
     .await?;
     let merged_toml = config_layer_stack.effective_config();
@@ -2751,7 +2751,7 @@ pub async fn load_global_mcp_servers(
         .try_into()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
     for (name, server) in &mut servers {
-        codex_config::resolve_http_headers_helper_env(&config_layer_stack, name, server);
+        omc_config::resolve_http_headers_helper_env(&config_layer_stack, name, server);
     }
     Ok(servers)
 }
@@ -2862,7 +2862,7 @@ pub fn set_project_trust_level(
 
 /// Save the default OSS provider preference to config.toml
 pub fn set_default_oss_provider(codex_home: &Path, provider: &str) -> std::io::Result<()> {
-    codex_config::config_toml::validate_oss_provider(provider)?;
+    omc_config::config_toml::validate_oss_provider(provider)?;
     use toml_edit::value;
 
     let edits = [ConfigEdit::SetPath {
@@ -3107,7 +3107,7 @@ fn resolve_update_plan_enabled(config_toml: &ConfigToml) -> bool {
         .is_some_and(|config| config.enabled)
 }
 
-fn resolve_feature_enabled(feature: Option<&codex_config::config_toml::FeatureToggleToml>) -> bool {
+fn resolve_feature_enabled(feature: Option<&omc_config::config_toml::FeatureToggleToml>) -> bool {
     feature.and_then(|feature| feature.enabled).unwrap_or(true)
 }
 
@@ -3440,7 +3440,7 @@ fn resolve_guardian_v3_config(
             ),
         ] {
             let Some(prompt) = prompt else { continue };
-            let tokens = codex_utils_string::approx_token_count(prompt.trim());
+            let tokens = omc_utils_string::approx_token_count(prompt.trim());
             if tokens > limit {
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::InvalidData,
@@ -4093,7 +4093,7 @@ impl Config {
                 &cfg,
                 enable_network_proxy,
             )?
-            && codex_sandboxing::windows_mxc_available();
+            && omc_sandboxing::windows_mxc_available();
         let local_windows_sandbox_type =
             resolve_windows_sandbox_type(windows_sandbox_type, prefer_mxc);
         let legacy_windows_sandbox_level = windows_sandbox_level_for_legacy_checks(
@@ -4591,7 +4591,7 @@ impl Config {
         let forced_chatgpt_workspace_id = cfg
             .forced_chatgpt_workspace_id
             .clone()
-            .map(codex_config::config_toml::ForcedChatgptWorkspaceIds::into_vec)
+            .map(omc_config::config_toml::ForcedChatgptWorkspaceIds::into_vec)
             .map(|values| {
                 values
                     .into_iter()
@@ -4691,17 +4691,17 @@ impl Config {
         let budget = match (sync_elastic, sections) {
             (Some(false), _) if !async_elastic => None,
             (None, _) | (Some(false), None) => Some(
-                codex_guardian_context::ElasticBudgetConfig::synchronous().map_err(std::io::Error::other)?,
+                omc_guardian_context::ElasticBudgetConfig::synchronous().map_err(std::io::Error::other)?,
             ),
             (Some(true), _) | (Some(false), Some(_)) => {
                 let sections = sections.filter(|sections| !sections.is_empty())
                     .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData,
                         "custom elastic budgeting requires a nonempty sync_elastic_sections table"))?;
-                let mut policy = codex_guardian_context::ElasticBudgetConfig::default();
+                let mut policy = omc_guardian_context::ElasticBudgetConfig::default();
                 for (name, limits) in sections {
-                    let section = codex_guardian_context::ElasticSection::deserialize(name.as_str().into_deserializer())
+                    let section = omc_guardian_context::ElasticSection::deserialize(name.as_str().into_deserializer())
                         .map_err(|error: serde::de::value::Error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
-                    if section == codex_guardian_context::ElasticSection::TranscriptSelectedExecResults {
+                    if section == omc_guardian_context::ElasticSection::TranscriptSelectedExecResults {
                         if limits.nested_tool_names.is_empty() || limits.nested_tool_names.iter().any(|name| name.trim().is_empty()) {
                             return Err(std::io::Error::new(std::io::ErrorKind::InvalidData,
                                 "transcript_selected_exec_results requires nonempty nested_tool_names"));
@@ -4711,7 +4711,7 @@ impl Config {
                         return Err(std::io::Error::new(std::io::ErrorKind::InvalidData,
                             format!("nested_tool_names is only supported for transcript_selected_exec_results, found in {name}")));
                     }
-                    let mut section_limits = codex_guardian_context::ElasticSectionLimits::new(
+                    let mut section_limits = omc_guardian_context::ElasticSectionLimits::new(
                         limits.min_total_section_tokens,
                         limits.max_section_entry_tokens,
                     ).map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
@@ -4774,7 +4774,7 @@ impl Config {
             .unwrap_or_else(|| codex_home.clone());
         let enforce_delete_on_nfs =
             unsafe_enforce_sqlite_journal_mode.is_some_and(|required| required.value);
-        let mut sqlite = codex_state::SqliteConfig::from_sqlite_home_with_nfs_enforcement(
+        let mut sqlite = omc_state::SqliteConfig::from_sqlite_home_with_nfs_enforcement(
             sqlite_home,
             enforce_delete_on_nfs,
         );
@@ -4843,7 +4843,7 @@ impl Config {
             )?;
         } else {
             let use_guardian = model_provider_id == OPENAI_PROVIDER_ID
-                && model_provider.base_url.as_deref().is_none_or(codex_http_client::is_openai_api_url)
+                && model_provider.base_url.as_deref().is_none_or(omc_http_client::is_openai_api_url)
                 && features.enabled(Feature::GuardianApproval)
                 && crate::guardian::routes_approval_policy_to_guardian(
                     constrained_approval_policy.value(),
@@ -4881,7 +4881,7 @@ impl Config {
 
         let mut configured_servers = cfg.mcp_servers.clone();
         for (name, server) in &mut configured_servers {
-            codex_config::resolve_http_headers_helper_env(&config_layer_stack, name, server);
+            omc_config::resolve_http_headers_helper_env(&config_layer_stack, name, server);
         }
         let mcp_servers = constrain_mcp_servers(configured_servers, mcp_servers.as_ref())
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, format!("{e}")))?;
@@ -4915,7 +4915,7 @@ impl Config {
             .filter(|Sourced { value, .. }| !value.deny_read.is_empty())
             .map(|Sourced { value, .. }| -> std::io::Result<_> {
                 let mut policy = FileSystemSandboxPolicy::restricted(Vec::new());
-                value.apply_to_policy(&mut policy, codex_utils_path_uri::PathConvention::native())?;
+                value.apply_to_policy(&mut policy, omc_utils_path_uri::PathConvention::native())?;
                 Ok(Arc::new(policy))
             })
             .transpose()?;
@@ -5164,7 +5164,7 @@ impl Config {
                 .auto_review
                 .as_ref()
                 .and_then(|auto_review| auto_review.timeout_ms)
-                .map_or(Some(codex_guardian_reviewer::REVIEW_TIMEOUT), |timeout_ms| {
+                .map_or(Some(omc_guardian_reviewer::REVIEW_TIMEOUT), |timeout_ms| {
                     (timeout_ms != 0).then(|| Duration::from_millis(u64::from(timeout_ms)))
                 }),
             guardian_circuit_break_action: cfg
@@ -5575,7 +5575,7 @@ impl Config {
     }
 
     pub fn bundled_skills_enabled(&self) -> bool {
-        codex_config::bundled_skills_enabled_from_stack(&self.config_layer_stack)
+        omc_config::bundled_skills_enabled_from_stack(&self.config_layer_stack)
     }
 
     /// Returns whether effective requirements allow selecting a concrete profile.
@@ -5808,7 +5808,7 @@ fn normalize_guardian_policy_config(value: Option<&str>) -> Option<String> {
 /// - If `CODEX_HOME` is not set, this function does not verify that the
 ///   directory exists.
 pub fn find_codex_home() -> std::io::Result<AbsolutePathBuf> {
-    codex_utils_home_dir::find_codex_home()
+    omc_utils_home_dir::find_codex_home()
 }
 
 /// Returns the path to the folder where Codex logs are stored. Does not verify

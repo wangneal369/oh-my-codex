@@ -1,12 +1,12 @@
 use crate::JsonSchema;
 use crate::TS;
-use codex_experimental_api_macros::ExperimentalApi;
-use codex_protocol::config_types::ApprovalsReviewer as CoreApprovalsReviewer;
-use codex_protocol::config_types::SandboxMode as CoreSandboxMode;
-use codex_protocol::protocol::AskForApproval as CoreAskForApproval;
-use codex_protocol::protocol::CodexErrorInfo as CoreCodexErrorInfo;
-use codex_protocol::protocol::GranularApprovalConfig as CoreGranularApprovalConfig;
-use codex_protocol::protocol::NonSteerableTurnKind as CoreNonSteerableTurnKind;
+use omc_experimental_api_macros::ExperimentalApi;
+use omc_protocol::config_types::ApprovalsReviewer as CoreApprovalsReviewer;
+use omc_protocol::config_types::SandboxMode as CoreSandboxMode;
+use omc_protocol::protocol::AskForApproval as CoreAskForApproval;
+use omc_protocol::protocol::CodexErrorInfo as CoreCodexErrorInfo;
+use omc_protocol::protocol::GranularApprovalConfig as CoreGranularApprovalConfig;
+use omc_protocol::protocol::NonSteerableTurnKind as CoreNonSteerableTurnKind;
 #[cfg(test)]
 use schemars::r#gen::SchemaGenerator;
 #[cfg(test)]

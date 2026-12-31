@@ -1,8 +1,8 @@
 //! Exercises the MCP adapter against the existing board and host fixtures.
 
 use super::*;
-use codex_message_board_mcp::MessageBoardMcpServer;
-use codex_tools::ToolSpec;
+use omc_message_board_mcp::MessageBoardMcpServer;
+use omc_tools::ToolSpec;
 use pretty_assertions::assert_eq;
 use rmcp::ServerHandler;
 use rmcp::ServiceExt;

@@ -11,18 +11,18 @@ use crate::legacy_core::config::ConfigTomlLoadResult;
 use crate::legacy_core::config::TerminalResizeReflowConfig;
 use crate::legacy_core::config::TerminalResizeReflowMaxRows;
 use crate::transcript_mode::TranscriptMode;
-use codex_config::ConfigLayerStack;
-use codex_config::types::CopyOnSelect;
-use codex_config::types::History;
-use codex_config::types::Notice;
-use codex_config::types::Tui;
-use codex_features::Feature;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::ConfigLayerStack;
+use omc_config::types::CopyOnSelect;
+use omc_config::types::History;
+use omc_config::types::Notice;
+use omc_config::types::Tui;
+use omc_features::Feature;
+use omc_utils_absolute_path::AbsolutePathBuf;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct LocalSettings {
     pub(crate) prefer_search_mcp: bool,
-    pub(crate) audio: Result<codex_config::config_toml::RealtimeAudioToml, String>,
+    pub(crate) audio: Result<omc_config::config_toml::RealtimeAudioToml, String>,
     pub(crate) tui: Tui,
     pub(crate) transcript_mode: TranscriptMode,
     pub(crate) history: History,
@@ -44,7 +44,7 @@ pub(crate) fn client_features(bootstrap: &ConfigTomlLoadResult) -> impl Fn(Featu
         .config_toml
         .features
         .as_ref()
-        .map(codex_features::FeaturesToml::entries)
+        .map(omc_features::FeaturesToml::entries)
         .unwrap_or_default();
     let required = layers.requirements().feature_requirements.as_ref();
     move |feature| {
@@ -60,16 +60,16 @@ pub(crate) fn client_features(bootstrap: &ConfigTomlLoadResult) -> impl Fn(Featu
 impl LocalSettings {
     pub(crate) fn http_client_factory(
         &self,
-        policy: &codex_http_client::NetworkPolicy,
-    ) -> codex_http_client::HttpClientFactory {
-        use codex_http_client::OutboundProxyPolicy;
+        policy: &omc_http_client::NetworkPolicy,
+    ) -> omc_http_client::HttpClientFactory {
+        use omc_http_client::OutboundProxyPolicy;
         let proxy = if self.respect_system_proxy {
             OutboundProxyPolicy::RespectSystemProxy
         } else {
             OutboundProxyPolicy::ReqwestDefault
         };
         let mut http =
-            codex_http_client::HttpClientFactory::new(proxy).with_network_policy(policy.clone());
+            omc_http_client::HttpClientFactory::new(proxy).with_network_policy(policy.clone());
         if !self.respect_system_proxy && self.system_proxy_fallback {
             http = http.with_system_proxy_fallback();
         }
@@ -96,7 +96,7 @@ impl LocalSettings {
         self.transcript_mode.is_owned()
             && config
                 .features
-                .enabled(codex_features::Feature::TuiWorkspace)
+                .enabled(omc_features::Feature::TuiWorkspace)
     }
 
     /// Read client preferences without resolving model providers or execution permissions.
@@ -127,7 +127,7 @@ impl LocalSettings {
             audio: Ok(Default::default()),
             transcript_mode: TranscriptMode::resolve(
                 tui.fullscreen_transcript,
-                tui.alternate_screen != codex_config::types::AltScreenMode::Never,
+                tui.alternate_screen != omc_config::types::AltScreenMode::Never,
             ),
             tui,
             history: config.history.clone().unwrap_or_default(),
@@ -219,10 +219,10 @@ impl LocalSettings {
 fn host_settings(layers: &ConfigLayerStack, key: &str) -> toml::Value {
     let mut settings = toml::Value::Table(Default::default());
     for layer in layers.layers_low_to_high() {
-        if !matches!(layer.name, codex_config::ConfigLayerSource::Project { .. })
+        if !matches!(layer.name, omc_config::ConfigLayerSource::Project { .. })
             && let Some(value) = layer.config.get(key)
         {
-            codex_config::merge_toml_values(&mut settings, value);
+            omc_config::merge_toml_values(&mut settings, value);
         }
     }
     settings
@@ -230,7 +230,7 @@ fn host_settings(layers: &ConfigLayerStack, key: &str) -> toml::Value {
 
 /// TUI consent lasts for the process. A repository cannot opt the user in or out.
 pub(crate) fn launch_analytics_enabled(layers: &ConfigLayerStack) -> std::io::Result<Option<bool>> {
-    let settings: codex_config::types::AnalyticsConfigToml = host_settings(layers, "analytics")
+    let settings: omc_config::types::AnalyticsConfigToml = host_settings(layers, "analytics")
         .try_into()
         .map_err(std::io::Error::other)?;
     Ok(settings.enabled)
@@ -250,9 +250,9 @@ impl LocalSettings {
     pub(crate) fn for_tui(mut self, tui: &crate::tui::Tui) -> Self {
         self.transcript_mode = tui.transcript_mode();
         if !tui.is_alt_screen_enabled() {
-            self.tui.alternate_screen = codex_config::types::AltScreenMode::Never;
-        } else if self.tui.alternate_screen == codex_config::types::AltScreenMode::Never {
-            self.tui.alternate_screen = codex_config::types::AltScreenMode::Auto;
+            self.tui.alternate_screen = omc_config::types::AltScreenMode::Never;
+        } else if self.tui.alternate_screen == omc_config::types::AltScreenMode::Never {
+            self.tui.alternate_screen = omc_config::types::AltScreenMode::Auto;
         }
         self
     }

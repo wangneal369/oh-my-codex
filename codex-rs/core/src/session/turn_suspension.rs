@@ -5,12 +5,12 @@ use crate::state::ActiveTurn;
 use crate::state::RunningTurn;
 use crate::state::TurnKind;
 use crate::thread_manager::AgentTreeShutdownFailure;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::turn_input::SuspendTurnOutcome;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::turn_input::SuspendTurnOutcome;
 use std::sync::Arc;
 use tracing::warn;
 

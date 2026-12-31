@@ -1,7 +1,7 @@
 use crate::ToolDefinition;
 use crate::json_schema::parse_external_tool_input_schema;
 use crate::mcp_call_tool_result_output_schema;
-use codex_protocol::dynamic_tools::DynamicToolFunctionSpec;
+use omc_protocol::dynamic_tools::DynamicToolFunctionSpec;
 
 pub fn parse_dynamic_tool(
     tool: &DynamicToolFunctionSpec,

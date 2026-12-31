@@ -9,56 +9,56 @@ use std::time::Duration;
 use crate::suite::agent_control::HostRuntime;
 use crate::suite::scenarios::host_turn_admission::HostAdmission;
 use assert_matches::assert_matches;
-use codex_core::AgentExecutionGuard;
-use codex_core::AgentRuntimeOwnership;
-use codex_core::AgentTurnAdmission;
-use codex_core::InheritedSessionId;
-use codex_core::SuspendTurnOutcome;
-use codex_core::TurnInput;
-use codex_core::TurnInputRequest;
-use codex_core::TurnInputSubmission;
-use codex_features::Feature;
-use codex_history::InitialHistory;
-use codex_history::ResumedHistory;
-use codex_protocol::AgentPath;
-use codex_protocol::ResponseItemId;
-use codex_protocol::ThreadId;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::models::AgentMessageInputContent;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SandboxPolicy;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::protocol::TurnSettingsUpdate;
-use codex_protocol::protocol::TurnSettingsUpdateOutcome;
-use codex_protocol::user_input::UserInput;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutRecorder;
-use codex_state::DirectionalThreadSpawnEdgeStatus;
-use codex_thread_store::AppendThreadItemsParams;
-use codex_thread_store::ArchiveThreadParams;
-use codex_thread_store::CreateThreadParams;
-use codex_thread_store::DeleteThreadParams;
-use codex_thread_store::InMemoryThreadStore;
-use codex_thread_store::ListThreadsParams;
-use codex_thread_store::LoadThreadHistoryParams;
-use codex_thread_store::PersistContext;
-use codex_thread_store::ReadThreadByRolloutPathParams;
-use codex_thread_store::ReadThreadParams;
-use codex_thread_store::ResumeThreadParams;
-use codex_thread_store::StoredThread;
-use codex_thread_store::StoredThreadHistory;
-use codex_thread_store::ThreadPage;
-use codex_thread_store::ThreadStore;
-use codex_thread_store::ThreadStoreFuture;
-use codex_thread_store::ThreadStoreResult;
-use codex_thread_store::UpdateThreadMetadataParams;
+use omc_core::AgentExecutionGuard;
+use omc_core::AgentRuntimeOwnership;
+use omc_core::AgentTurnAdmission;
+use omc_core::InheritedSessionId;
+use omc_core::SuspendTurnOutcome;
+use omc_core::TurnInput;
+use omc_core::TurnInputRequest;
+use omc_core::TurnInputSubmission;
+use omc_features::Feature;
+use omc_history::InitialHistory;
+use omc_history::ResumedHistory;
+use omc_protocol::AgentPath;
+use omc_protocol::ResponseItemId;
+use omc_protocol::ThreadId;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::models::AgentMessageInputContent;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SandboxPolicy;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::protocol::TurnSettingsUpdate;
+use omc_protocol::protocol::TurnSettingsUpdateOutcome;
+use omc_protocol::user_input::UserInput;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutRecorder;
+use omc_state::DirectionalThreadSpawnEdgeStatus;
+use omc_thread_store::AppendThreadItemsParams;
+use omc_thread_store::ArchiveThreadParams;
+use omc_thread_store::CreateThreadParams;
+use omc_thread_store::DeleteThreadParams;
+use omc_thread_store::InMemoryThreadStore;
+use omc_thread_store::ListThreadsParams;
+use omc_thread_store::LoadThreadHistoryParams;
+use omc_thread_store::PersistContext;
+use omc_thread_store::ReadThreadByRolloutPathParams;
+use omc_thread_store::ReadThreadParams;
+use omc_thread_store::ResumeThreadParams;
+use omc_thread_store::StoredThread;
+use omc_thread_store::StoredThreadHistory;
+use omc_thread_store::ThreadPage;
+use omc_thread_store::ThreadStore;
+use omc_thread_store::ThreadStoreFuture;
+use omc_thread_store::ThreadStoreResult;
+use omc_thread_store::UpdateThreadMetadataParams;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::is_remote_test_environment;
 use core_test_support::responses;
@@ -128,7 +128,7 @@ macro_rules! delegate_store_methods {
 }
 
 impl ThreadStore for GatedCheckpointStore {
-    fn model_ids(&self) -> ThreadStoreResult<Arc<dyn codex_state::SessionModelIdStore>> {
+    fn model_ids(&self) -> ThreadStoreResult<Arc<dyn omc_state::SessionModelIdStore>> {
         self.inner.model_ids()
     }
 
@@ -581,7 +581,7 @@ async fn hosted_suspension_preserves_pending_agent_mail_once() -> anyhow::Result
     let resumed = test.thread_manager.start_thread(options).await?.thread;
     assert_eq!(
         resumed
-            .recover_turn_if_idle(codex_core::RecoverTurnRequest {
+            .recover_turn_if_idle(omc_core::RecoverTurnRequest {
                 turn_id: turn_id.clone(),
                 thread_settings: Default::default(),
                 trace: None,
@@ -589,7 +589,7 @@ async fn hosted_suspension_preserves_pending_agent_mail_once() -> anyhow::Result
                 cyber_access_program: None,
             })
             .await?,
-        codex_core::StartIfIdleSubmission::Started {
+        omc_core::StartIfIdleSubmission::Started {
             user_item_uuid: None,
             root_turn_id: turn_id.clone(),
             turn_id,
@@ -834,7 +834,7 @@ async fn trigger_during_final_flush_keeps_its_own_lineage() -> anyhow::Result<()
         /*trigger_turn*/ true,
     );
     let request = TurnInputRequest::new(TurnInput::InterAgentCommunication(mail)).on_start(
-        codex_protocol::turn_input::TurnStartOptions {
+        omc_protocol::turn_input::TurnStartOptions {
             parent_turn_id: Some("sending-turn".into()),
             root_turn_id: Some("sender-root".into()),
             ..Default::default()
@@ -864,8 +864,8 @@ async fn trigger_during_final_flush_keeps_its_own_lineage() -> anyhow::Result<()
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn additional_context_is_replaced_when_a_steer_reopens_the_turn() -> anyhow::Result<()> {
-    use codex_protocol::protocol::AdditionalContextEntry;
-    use codex_protocol::protocol::AdditionalContextKind;
+    use omc_protocol::protocol::AdditionalContextEntry;
+    use omc_protocol::protocol::AdditionalContextKind;
     use std::collections::BTreeMap;
 
     let server = responses::start_mock_server().await;
@@ -1334,9 +1334,9 @@ async fn local_preparation_is_durable_before_first_input_and_survives_restart(
     let thread_id = initial.session_configured.thread_id;
     initial.thread_manager.remove_thread(&thread_id).await;
     // Reopen persisted context by ID, which supports both local history modes.
-    let store = codex_core::ThreadStoreBuilder::from_config(
+    let store = omc_core::ThreadStoreBuilder::from_config(
         &initial.config,
-        codex_core::init_state_db(&initial.config).await,
+        omc_core::init_state_db(&initial.config).await,
     )
     .build();
     let context = store
@@ -1468,7 +1468,7 @@ async fn cancelled_spawn_discards_provisional_child(caller: SpawnCaller) -> anyh
         .await?
         .expect("child history should reach its durability barrier");
     let child = test.thread_manager.get_thread(checkpoint.thread_id).await?;
-    let state_db = codex_core::init_state_db(&test.config)
+    let state_db = omc_core::init_state_db(&test.config)
         .await
         .expect("state db should be enabled");
 

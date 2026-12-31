@@ -4,13 +4,13 @@
 use crate::app_server_session::AppServerSession;
 use crate::legacy_core::config::Config;
 use crate::legacy_core::config::ConfigOverrides;
-use codex_exec_server::EnvironmentManager;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::GranularApprovalConfig;
+use omc_exec_server::EnvironmentManager;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::GranularApprovalConfig;
 
 #[derive(Default)]
 pub(crate) struct AppliedDefaults {
@@ -91,7 +91,7 @@ pub(crate) fn apply_defaults(
         let _ = config.permissions.approval_policy.set(granular);
     }
     #[cfg(target_os = "windows")]
-    if config.effective_local_windows_sandbox_type() == codex_sandboxing::SandboxType::None {
+    if config.effective_local_windows_sandbox_type() == omc_sandboxing::SandboxType::None {
         applied.prompt_windows_sandbox = true;
         return applied;
     }

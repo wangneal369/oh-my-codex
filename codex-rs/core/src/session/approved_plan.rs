@@ -2,16 +2,16 @@
 
 use std::time::Duration;
 
-use codex_file_system::EnvironmentAccess;
-use codex_file_system::GetMetadataOptions;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ResponseItem;
-use codex_utils_output_truncation::TruncationPolicy;
-use codex_utils_output_truncation::approx_bytes_for_tokens;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_file_system::EnvironmentAccess;
+use omc_file_system::GetMetadataOptions;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ResponseItem;
+use omc_utils_output_truncation::TruncationPolicy;
+use omc_utils_output_truncation::approx_bytes_for_tokens;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use futures::StreamExt;
 
 use super::session::Session;

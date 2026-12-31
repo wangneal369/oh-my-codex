@@ -1,46 +1,46 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-core-plugins"
+name = "omc-core-plugins"
 version.workspace = true
 
 [lib]
 doctest = false
-name = "codex_core_plugins"
+name = "omc_core_plugins"
 path = "src/lib.rs"
 
 [lints]
 workspace = true
 
 [dependencies]
-codex-utils-process = { workspace = true }
+omc-utils-process = { workspace = true }
 anyhow = { workspace = true }
 chrono = { workspace = true }
-codex-analytics = { workspace = true }
-codex-app-server-protocol = { workspace = true }
-codex-config = { workspace = true }
-codex-core-plugin-common = { workspace = true }
-codex-exec-server = { workspace = true }
-codex-features = { workspace = true }
-codex-git-utils = { workspace = true }
-codex-hooks = { workspace = true }
-codex-http-client = { workspace = true }
-codex-login = { workspace = true }
-codex-mcp = { workspace = true }
-codex-model-provider = { workspace = true }
-codex-otel = { workspace = true }
-codex-plugin = { workspace = true }
-codex-plugin-archive-verification = { workspace = true }
-codex-plugin-materialization = { workspace = true }
-codex-protocol = { workspace = true }
-codex-runtime-agent-instance = { workspace = true }
-codex-shell-command = { workspace = true }
-codex-skills = { workspace = true }
-codex-tools = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-path = { workspace = true }
-codex-utils-path-uri = { workspace = true }
-codex-utils-plugins = { workspace = true }
+omc-analytics = { workspace = true }
+omc-app-server-protocol = { workspace = true }
+omc-config = { workspace = true }
+omc-core-plugin-common = { workspace = true }
+omc-exec-server = { workspace = true }
+omc-features = { workspace = true }
+omc-git-utils = { workspace = true }
+omc-hooks = { workspace = true }
+omc-http-client = { workspace = true }
+omc-login = { workspace = true }
+omc-mcp = { workspace = true }
+omc-model-provider = { workspace = true }
+omc-otel = { workspace = true }
+omc-plugin = { workspace = true }
+omc-plugin-archive-verification = { workspace = true }
+omc-plugin-materialization = { workspace = true }
+omc-protocol = { workspace = true }
+omc-runtime-agent-instance = { workspace = true }
+omc-shell-command = { workspace = true }
+omc-skills = { workspace = true }
+omc-tools = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-path = { workspace = true }
+omc-utils-path-uri = { workspace = true }
+omc-utils-plugins = { workspace = true }
 dirs = { workspace = true }
 flate2 = { workspace = true }
 futures = { workspace = true }
@@ -63,8 +63,8 @@ zip = { workspace = true }
 
 [dev-dependencies]
 base64 = { workspace = true }
-codex-exec-server-test-support = { workspace = true }
-codex-utils-cargo-bin = { workspace = true }
+omc-exec-server-test-support = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
 libc = { workspace = true }
 pretty_assertions = { workspace = true }
 tempfile = { workspace = true }

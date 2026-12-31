@@ -1,9 +1,9 @@
 //! Map provider spend to account rate limits.
 
 use super::*;
-use codex_app_server_protocol::RateLimitSnapshot;
-use codex_app_server_protocol::SpendControlLimitSnapshot;
-use codex_app_server_protocol::SpendControlUnit;
+use omc_app_server_protocol::RateLimitSnapshot;
+use omc_app_server_protocol::SpendControlLimitSnapshot;
+use omc_app_server_protocol::SpendControlUnit;
 
 pub(super) fn unavailable(provider_id: &str) -> JSONRPCErrorError {
     let mut error = invalid_request(format!(
@@ -17,7 +17,7 @@ pub(super) async fn read(
     config: &Config,
     auth_manager: Arc<AuthManager>,
 ) -> Result<GetAccountRateLimitsResponse, JSONRPCErrorError> {
-    let Some(spend) = codex_model_provider::read_provider_usage(
+    let Some(spend) = omc_model_provider::read_provider_usage(
         &config.model_provider,
         auth_manager,
         config.http_client_factory(),

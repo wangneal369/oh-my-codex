@@ -5,10 +5,10 @@ use crate::SandboxExecRequest;
 use crate::SandboxTransformError;
 use crate::manager::SandboxBackend;
 use crate::manager::launch::LinuxBinding;
-use codex_network_proxy::ManagedNetworkSandboxContext;
+use omc_network_proxy::ManagedNetworkSandboxContext;
 #[cfg(any(target_os = "linux", test))]
-use codex_protocol::models::PermissionProfile;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::models::PermissionProfile;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use std::ffi::OsStr;
 use std::path::Path;
 
@@ -65,7 +65,7 @@ pub(crate) mod pinned {
                 Err(_) => Some("error"),
             };
             if let Some(outcome) = outcome {
-                let _ = codex_otel::record_global_duration(
+                let _ = omc_otel::record_global_duration(
                     "codex.linux_sandbox.bwrap_seal.duration",
                     started.elapsed(),
                     &[("outcome", outcome)],
@@ -131,7 +131,7 @@ pub(crate) mod pinned {
             }
             SealedBwrap::Pending(_) | SealedBwrap::Ready(None) => {}
         }
-        if codex_otel::global().is_some()
+        if omc_otel::global().is_some()
             && let Ok(sender) = helper
                 .route_reports
                 .get_or_try_init(super::route_reports::open)
@@ -218,7 +218,7 @@ impl SandboxBackend for Linux<'_> {
             .and_then(|binding| binding.command_cwd.take());
         #[cfg(unix)]
         let cwd = if let Some(bound) = &bound_cwd {
-            exec.cwd = codex_utils_path_uri::PathUri::from_abs_path(&bound.path);
+            exec.cwd = omc_utils_path_uri::PathUri::from_abs_path(&bound.path);
             &bound.path
         } else {
             cwd

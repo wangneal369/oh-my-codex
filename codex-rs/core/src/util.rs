@@ -1,4 +1,4 @@
-pub use codex_async_utils::backoff;
+pub use omc_async_utils::backoff;
 use tracing::error;
 
 /// No-op feedback tag macro retained after removing `codex-feedback`.

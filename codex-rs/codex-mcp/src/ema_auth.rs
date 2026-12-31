@@ -10,29 +10,29 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::anyhow;
 use anyhow::bail;
-use codex_config::McpEmaAuthScope;
-use codex_config::McpServerIdpOAuthConfig;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_exec_server::ExecServerError;
-use codex_exec_server::HttpClient;
-use codex_exec_server::HttpRequestParams;
-use codex_exec_server::HttpRequestResponse;
-use codex_exec_server::HttpResponseBodyStream;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_rmcp_client::EmaAuthFailure;
-use codex_rmcp_client::EmaAuthenticatedHttpClient;
-use codex_rmcp_client::EmaCredentialSnapshot;
-use codex_rmcp_client::EmaErrorDetail;
-use codex_rmcp_client::EmaRequestAuthority;
-use codex_rmcp_client::McpOAuthRefreshMode;
-use codex_rmcp_client::McpProtocolMode;
-use codex_rmcp_client::RmcpClient;
-use codex_rmcp_client::StoredOAuthCredentialSnapshot;
-use codex_rmcp_client::StreamableHttpBearerToken;
-use codex_rmcp_client::StreamableHttpRedirectMode;
-use codex_rmcp_client::stored_oauth_credential_snapshot;
+use omc_config::McpEmaAuthScope;
+use omc_config::McpServerIdpOAuthConfig;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_exec_server::ExecServerError;
+use omc_exec_server::HttpClient;
+use omc_exec_server::HttpRequestParams;
+use omc_exec_server::HttpRequestResponse;
+use omc_exec_server::HttpResponseBodyStream;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_rmcp_client::EmaAuthFailure;
+use omc_rmcp_client::EmaAuthenticatedHttpClient;
+use omc_rmcp_client::EmaCredentialSnapshot;
+use omc_rmcp_client::EmaErrorDetail;
+use omc_rmcp_client::EmaRequestAuthority;
+use omc_rmcp_client::McpOAuthRefreshMode;
+use omc_rmcp_client::McpProtocolMode;
+use omc_rmcp_client::RmcpClient;
+use omc_rmcp_client::StoredOAuthCredentialSnapshot;
+use omc_rmcp_client::StreamableHttpBearerToken;
+use omc_rmcp_client::StreamableHttpRedirectMode;
+use omc_rmcp_client::stored_oauth_credential_snapshot;
 use futures::future::BoxFuture;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::AbortOnDropHandle;
@@ -141,8 +141,8 @@ impl EmaAuth {
             ))?
         {
             self.authority.revoke();
-            bail!(codex_rmcp_client::EmaTokenSourceError::new(
-                codex_rmcp_client::EmaCredentialKind::Account,
+            bail!(omc_rmcp_client::EmaTokenSourceError::new(
+                omc_rmcp_client::EmaCredentialKind::Account,
                 EmaAuthFailure::ReauthenticationRequired,
             ));
         }
@@ -282,7 +282,7 @@ pub(crate) async fn stored_ema_credentials(
     }
     let name = idp.credential_name(scope);
     let idp = idp.clone();
-    let originator = codex_otel::auth_storage::AuthStorageOriginator::current();
+    let originator = omc_otel::auth_storage::AuthStorageOriginator::current();
     tokio::task::spawn_blocking(move || {
         originator.sync_scope(|| {
             tracing::subscriber::with_default(tracing::subscriber::NoSubscriber::default(), || {

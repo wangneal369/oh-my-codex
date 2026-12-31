@@ -1,9 +1,9 @@
-use codex_app_server_protocol::Model;
-use codex_app_server_protocol::ModelServiceTier;
-use codex_app_server_protocol::ModelUpgradeInfo;
-use codex_app_server_protocol::ReasoningEffortOption;
-use codex_protocol::openai_models::ModelPreset;
-use codex_protocol::openai_models::ReasoningEffortPreset;
+use omc_app_server_protocol::Model;
+use omc_app_server_protocol::ModelServiceTier;
+use omc_app_server_protocol::ModelUpgradeInfo;
+use omc_app_server_protocol::ReasoningEffortOption;
+use omc_protocol::openai_models::ModelPreset;
+use omc_protocol::openai_models::ReasoningEffortPreset;
 
 pub fn supported_models(models: Vec<ModelPreset>) -> Vec<Model> {
     models.into_iter().map(model_from_preset).collect()

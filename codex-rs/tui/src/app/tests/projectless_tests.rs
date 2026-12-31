@@ -5,7 +5,7 @@ use super::session_lifecycle_requests::recorded_params;
 use super::session_lifecycle_requests::start_recording_app_server_with_history;
 use super::*;
 use crate::app::session_lifecycle::FreshSessionStart;
-use codex_context_fragments::side_conversation_boundary;
+use omc_context_fragments::side_conversation_boundary;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -78,7 +78,7 @@ async fn projectless_permissions_survive_session_transitions_without_trust() -> 
     let (mut app, mut events, _) = make_test_app_with_channels().await;
     let home = tempfile::tempdir()?;
     app.config.codex_home = home.path().to_path_buf().abs();
-    app.config.sqlite = codex_state::SqliteConfig::new_for_testing(home.path().abs());
+    app.config.sqlite = omc_state::SqliteConfig::new_for_testing(home.path().abs());
     let source = tempfile::tempdir()?;
     let destination = tempfile::tempdir()?;
     let model = core_test_support::responses::start_mock_server().await;
@@ -132,7 +132,7 @@ sandbox = "unelevated"
     );
     assert!(matches!(
         app.config.permissions.approval_policy.value(),
-        codex_protocol::protocol::AskForApproval::Granular(_)
+        omc_protocol::protocol::AskForApproval::Granular(_)
     ));
     // Saving history must not turn implicit writable defaults into read-only on /cd.
     server
@@ -158,7 +158,7 @@ sandbox = "unelevated"
         );
         assert!(matches!(
             app.config.permissions.approval_policy.value(),
-            codex_protocol::protocol::AskForApproval::Granular(_)
+            omc_protocol::protocol::AskForApproval::Granular(_)
         ));
     }
     let mut readonly = app.config.clone();
@@ -220,7 +220,7 @@ sandbox = "unelevated"
             if page
                 .data
                 .first()
-                .is_some_and(|turn| turn.status == codex_app_server_protocol::TurnStatus::Completed)
+                .is_some_and(|turn| turn.status == omc_app_server_protocol::TurnStatus::Completed)
             {
                 return Ok::<_, color_eyre::Report>(());
             }
@@ -266,7 +266,7 @@ sandbox = "unelevated"
     assert_eq!(app.config.cwd.as_path(), untrusted.path());
     assert_eq!(
         app.config.permissions.approval_policy.value(),
-        codex_protocol::protocol::AskForApproval::UnlessTrusted
+        omc_protocol::protocol::AskForApproval::UnlessTrusted
     );
     assert_eq!(
         app.config.permissions.active_permission_profile(),
@@ -302,7 +302,7 @@ sandbox = "unelevated"
 
 #[tokio::test]
 async fn local_projectless_defaults_respect_trust_scope_and_explicit_settings() -> Result<()> {
-    use codex_protocol::protocol::AskForApproval as Approval;
+    use omc_protocol::protocol::AskForApproval as Approval;
     for (settings, project_marker, expected_profile, expected_approval, sandbox_ready) in [
         ("", false, ":workspace", None, true),
         #[cfg(target_os = "windows")]
@@ -368,7 +368,7 @@ async fn local_projectless_defaults_respect_trust_scope_and_explicit_settings() 
             std::fs::write(home.path().join("config.toml"), shared_settings)?;
         }
         let original_approval = if settings.is_empty() && !project_marker {
-            Approval::Granular(codex_protocol::protocol::GranularApprovalConfig {
+            Approval::Granular(omc_protocol::protocol::GranularApprovalConfig {
                 sandbox_approval: false,
                 rules: false,
                 skill_approval: false,

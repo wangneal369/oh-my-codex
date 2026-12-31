@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
-use codex_exec_server::HttpClient;
+use omc_exec_server::HttpClient;
 use oauth2::RefreshToken;
 use rmcp::transport::auth::enterprise::EmaAuthorizationServer;
 use rmcp::transport::auth::enterprise::EmaClientAuthentication;

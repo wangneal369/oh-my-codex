@@ -1,8 +1,8 @@
 use super::*;
 use crate::collaboration_modes;
-use codex_app_server_client::AppServerClient;
-use codex_config::LoaderOverrides;
-use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
+use omc_app_server_client::AppServerClient;
+use omc_config::LoaderOverrides;
+use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
 use crossterm::event::KeyCode;
 use pretty_assertions::assert_eq;
 
@@ -244,15 +244,15 @@ async fn model_default_saves_report_server_outcomes_and_target_server_profile() 
             .build()
             .await?;
         let client = crate::start_embedded_app_server(
-            codex_arg0::Arg0DispatchPaths::default(),
+            omc_arg0::Arg0DispatchPaths::default(),
             config,
             overrides,
             loader_overrides,
             /*strict_config*/ false,
-            codex_config::CloudConfigBundleLoader::default(),
-            Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+            omc_config::CloudConfigBundleLoader::default(),
+            Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
             Default::default(),
-            &mut codex_app_server_client::EmbeddedStorage::default(),
+            &mut omc_app_server_client::EmbeddedStorage::default(),
         )
         .await?;
         let mut server = AppServerSession::new(

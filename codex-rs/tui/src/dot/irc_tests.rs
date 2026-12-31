@@ -69,7 +69,7 @@ fn reply_cell_shows_parent_and_reply_count() {
 
 #[test]
 fn dot_task_label_preserves_source_text_and_shows_status() {
-    let id = codex_protocol::ThreadId::new();
+    let id = omc_protocol::ThreadId::new();
     let body = "Take a look at the release notes before the team meeting.";
     let message = serde_json::from_value(json!({
         "id": "one",

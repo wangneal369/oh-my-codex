@@ -2,13 +2,13 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::HistoryPosition;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::SessionMetaLine;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutLine;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::HistoryPosition;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::SessionMetaLine;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutLine;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 
@@ -271,7 +271,7 @@ async fn unreadable_ancestor_recovers_from_another_copy_of_the_same_rollout() {
 
 async fn store_with_state(home: &Path) -> LocalThreadStore {
     let config = test_config(home);
-    let state = codex_state::StateRuntime::init(
+    let state = omc_state::StateRuntime::init(
         config.sqlite.clone(),
         config.default_model_provider_id.clone(),
     )
@@ -317,11 +317,11 @@ async fn indexed_ancestor_must_be_managed_and_owned_by_the_indexed_thread() {
     let end = history_position(&active, root, /*end_ordinal_exclusive*/ 3);
     write_rollout(&home, child, Some(end), /*next_ordinal*/ 2);
     let assert_lookup = async |indexed: &Path, expected: &Path| {
-        let metadata = codex_state::ThreadMetadataBuilder::new(
+        let metadata = omc_state::ThreadMetadataBuilder::new(
             root,
             indexed.to_owned(),
             chrono::Utc::now(),
-            codex_protocol::protocol::SessionSource::Cli,
+            omc_protocol::protocol::SessionSource::Cli,
         )
         .with_history_mode(ThreadHistoryMode::Paginated);
         state
@@ -597,7 +597,7 @@ fn write_rollout_under(
             .expect("fixture ordinal");
         lines.push(rollout_line(
             ordinal,
-            RolloutItem::EventMsg(codex_protocol::protocol::EventMsg::ShutdownComplete),
+            RolloutItem::EventMsg(omc_protocol::protocol::EventMsg::ShutdownComplete),
         ));
     }
     fs::write(path.as_path(), format!("{}\n", lines.join("\n"))).expect("write rollout");
@@ -630,7 +630,7 @@ fn rollout_end_byte_offset(path: &Path, end_ordinal_exclusive: u64) -> u64 {
     let end_byte_offset = bytes
         .split_inclusive(|byte| *byte == b'\n')
         .take_while(|line| {
-            codex_rollout::parse_rollout_line_bytes(line)
+            omc_rollout::parse_rollout_line_bytes(line)
                 .expect("parse rollout fixture")
                 .ordinal
                 .expect("paginated rollout ordinal")

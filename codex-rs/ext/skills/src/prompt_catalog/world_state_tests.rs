@@ -2,9 +2,9 @@
 
 use super::*;
 use crate::prompt_catalog::entries_tests::fixture;
-use codex_extension_api::PreviousWorldStateSection::Absent;
-use codex_extension_api::PreviousWorldStateSection::Known;
-use codex_extension_api::PreviousWorldStateSection::Unknown;
+use omc_extension_api::PreviousWorldStateSection::Absent;
+use omc_extension_api::PreviousWorldStateSection::Known;
+use omc_extension_api::PreviousWorldStateSection::Unknown;
 use pretty_assertions::assert_eq;
 
 #[test]

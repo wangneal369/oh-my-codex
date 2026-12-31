@@ -18,7 +18,7 @@ fn main() -> Result<()> {
         Some(path) => path,
         None => default_out_path()?,
     };
-    codex_config::schema::write_config_schema(&out_path)?;
+    omc_config::schema::write_config_schema(&out_path)?;
     Ok(())
 }
 

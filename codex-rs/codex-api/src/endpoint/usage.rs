@@ -4,7 +4,7 @@ use crate::auth::SharedAuthProvider;
 use crate::endpoint::session::EndpointSession;
 use crate::error::ApiError;
 use crate::provider::Provider;
-use codex_client::HttpTransport;
+use omc_client::HttpTransport;
 use http::HeaderMap;
 use http::Method;
 use serde::Deserialize;

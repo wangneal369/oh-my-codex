@@ -5,25 +5,25 @@
 //! Both review paths use the host's Guardian catalog when the host selects a provider.
 
 use crate::guardian_review::ReviewRetrieval;
-use codex_protocol::openai_models::CatalogModel;
+use omc_protocol::openai_models::CatalogModel;
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use codex_features::Feature;
-use codex_guardian_reviewer::reviewer_instructions;
-use codex_http_client::HttpClientFactory;
-use codex_login::AuthManager;
-use codex_model_provider::ProviderAuthContext;
-use codex_models_manager::ModelsManagerConfig;
-use codex_models_manager::manager::ModelsManager;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_models_manager::model_info::with_config_overrides;
-use codex_prompts::EXTRA_POLICY_PLACEHOLDER;
-use codex_prompts::ResolvedModelMessages;
-use codex_prompts::TENANT_POLICY_CONFIG_PLACEHOLDER;
-use codex_protocol::models::BaseInstructionsProvenance;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_features::Feature;
+use omc_guardian_reviewer::reviewer_instructions;
+use omc_http_client::HttpClientFactory;
+use omc_login::AuthManager;
+use omc_model_provider::ProviderAuthContext;
+use omc_models_manager::ModelsManagerConfig;
+use omc_models_manager::manager::ModelsManager;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_models_manager::model_info::with_config_overrides;
+use omc_prompts::EXTRA_POLICY_PLACEHOLDER;
+use omc_prompts::ResolvedModelMessages;
+use omc_prompts::TENANT_POLICY_CONFIG_PLACEHOLDER;
+use omc_protocol::models::BaseInstructionsProvenance;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ReasoningEffort;
 use futures::FutureExt;
 use futures::future::BoxFuture;
 use futures::future::Shared;
@@ -47,11 +47,11 @@ enum GuardianCatalogLookup {
 #[allow(clippy::too_many_arguments)]
 pub fn build_guardian_review_session_config(
     mut guardian_config: Config,
-    live_network_config: Option<codex_network_proxy::NetworkProxyConfig>,
+    live_network_config: Option<omc_network_proxy::NetworkProxyConfig>,
     active_model: &str,
-    reasoning_effort: Option<codex_protocol::openai_models::ReasoningEffort>,
-    reasoning_summary: codex_protocol::config_types::ReasoningSummary,
-    personality: Option<codex_protocol::config_types::Personality>,
+    reasoning_effort: Option<omc_protocol::openai_models::ReasoningEffort>,
+    reasoning_summary: omc_protocol::config_types::ReasoningSummary,
+    personality: Option<omc_protocol::config_types::Personality>,
     model_messages: ResolvedModelMessages<'_>,
     deny_threshold_basis_points: Option<u16>,
     retrieval: ReviewRetrieval,
@@ -112,10 +112,10 @@ pub fn build_guardian_review_session_config(
     };
     let output_contract = match &retrieval {
         ReviewRetrieval::PersistentShadow(_) => {
-            codex_guardian_reviewer::tool_assessment_prompt(deny_threshold_basis_points)
+            omc_guardian_reviewer::tool_assessment_prompt(deny_threshold_basis_points)
         }
         ReviewRetrieval::ConversationHistory | ReviewRetrieval::Extension(_) => {
-            codex_guardian_reviewer::guardian_output_contract_prompt(deny_threshold_basis_points)
+            omc_guardian_reviewer::guardian_output_contract_prompt(deny_threshold_basis_points)
         }
     };
     let instructions = reviewer_instructions(
@@ -162,10 +162,10 @@ pub(super) fn managed_reviewer(
     manager: &dyn ModelsManager,
     selected: &CatalogModel,
 ) -> Option<ModelInfo> {
-    use codex_config::RequirementSource;
-    use codex_model_provider::provider_uses_first_party_auth_path;
-    use codex_model_provider_info::OPENAI_PROVIDER_ID;
-    use codex_protocol::openai_models::ModelOrigin;
+    use omc_config::RequirementSource;
+    use omc_model_provider::provider_uses_first_party_auth_path;
+    use omc_model_provider_info::OPENAI_PROVIDER_ID;
+    use omc_protocol::openai_models::ModelOrigin;
 
     let turn = context.turn();
     let config = &turn.config;
@@ -225,7 +225,7 @@ mod tests;
 pub(crate) async fn resolve_review_model(
     session: &crate::session::session::Session,
     context: &super::GuardianReviewContext,
-) -> anyhow::Result<(codex_guardian_reviewer::ReviewModel, Arc<CatalogModel>)> {
+) -> anyhow::Result<(omc_guardian_reviewer::ReviewModel, Arc<CatalogModel>)> {
     let turn = context.turn();
     if let Some(inference) = super::GuardianInferenceContext::for_config(
         &turn.config,
@@ -291,7 +291,7 @@ pub(crate) async fn resolve_review_model(
 async fn resolve_review_model_from_catalog(
     session: &crate::session::session::Session,
     context: &super::GuardianReviewContext,
-) -> (codex_guardian_reviewer::ReviewModel, Arc<CatalogModel>) {
+) -> (omc_guardian_reviewer::ReviewModel, Arc<CatalogModel>) {
     let turn = context.turn();
     let (review_model, model_info) = resolve_catalog_review_model(
         session.services.models_manager.as_ref(),
@@ -339,7 +339,7 @@ pub async fn guardian_policy_model(
 async fn resolve_explicit_guardian_reviewer(
     inference: &super::GuardianInferenceContext,
     lookup: GuardianCatalogLookup,
-) -> (codex_guardian_reviewer::ReviewModel, Arc<CatalogModel>) {
+) -> (omc_guardian_reviewer::ReviewModel, Arc<CatalogModel>) {
     let catalog = &inference.models_manager;
     let preferred = inference.provider.approval_review_preferred_model();
     let http_client_factory = inference.http_client_factory.clone();
@@ -356,7 +356,7 @@ async fn resolve_explicit_guardian_reviewer(
         /*model_override*/ None,
     )
     .await;
-    let reviewer = codex_guardian_reviewer::select_catalog_reviewer(eligible, preferred);
+    let reviewer = omc_guardian_reviewer::select_catalog_reviewer(eligible, preferred);
     let catalog_contains_auto_review = reviewer.is_some();
     let model_info = match reviewer {
         Some(entry) => with_reviewer_config_overrides(entry, &model_config),
@@ -368,8 +368,8 @@ async fn resolve_explicit_guardian_reviewer(
         .clone()
         .or_else(|| catalog_contains_auto_review.then_some(ReasoningEffort::None));
     let reasoning_effort =
-        codex_guardian_reviewer::preferred_reasoning_effort(&model_info, fallback_effort);
-    let review_model = codex_guardian_reviewer::ReviewModel {
+        omc_guardian_reviewer::preferred_reasoning_effort(&model_info, fallback_effort);
+    let review_model = omc_guardian_reviewer::ReviewModel {
         model: preferred.to_owned(),
         reasoning_effort,
         default_review_model_id: preferred.to_owned(),
@@ -386,14 +386,14 @@ async fn resolve_catalog_review_model(
     parent_model: &ModelInfo,
     reasoning_effort: Option<&ReasoningEffort>,
     default_review_model_id: &str,
-) -> (codex_guardian_reviewer::ReviewModel, Option<CatalogModel>) {
+) -> (omc_guardian_reviewer::ReviewModel, Option<CatalogModel>) {
     let catalog = eligible_review_models(
         models_manager,
         config.http_client_factory(),
         parent_model.auto_review_model_override.as_deref(),
     )
     .await;
-    let (review_model, reviewer) = codex_guardian_reviewer::select_review_model(
+    let (review_model, reviewer) = omc_guardian_reviewer::select_review_model(
         parent_model,
         reasoning_effort,
         default_review_model_id,
@@ -441,8 +441,8 @@ async fn eligible_review_models(
             && (model_override.is_some()
                 || matches!(
                     entry.origin,
-                    codex_models_manager::ModelOrigin::Provider
-                        | codex_models_manager::ModelOrigin::ExplicitConfig
+                    omc_models_manager::ModelOrigin::Provider
+                        | omc_models_manager::ModelOrigin::ExplicitConfig
                 ))
     });
     catalog

@@ -1,6 +1,6 @@
 use super::*;
-use codex_app_server_client::InProcessAppServerClient;
-use codex_app_server_client::InProcessCommand;
+use omc_app_server_client::InProcessAppServerClient;
+use omc_app_server_client::InProcessCommand;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -43,7 +43,7 @@ async fn experimental_features_rpc_paginates_thread_config_and_bounds_bad_server
                 }
                 if scenario == "error" {
                     let _ = response_tx.send(Ok(Err(
-                        codex_app_server_protocol::JSONRPCErrorError {
+                        omc_app_server_protocol::JSONRPCErrorError {
                             code: -32601,
                             message: "method not found".into(),
                             data: Some(json!("private wire content")),
@@ -83,7 +83,7 @@ async fn experimental_features_rpc_paginates_thread_config_and_bounds_bad_server
                     .into_iter()
                     .map(|name| ExperimentalFeature {
                         name: name.to_string(),
-                        stage: codex_app_server_protocol::ExperimentalFeatureStage::Beta,
+                        stage: omc_app_server_protocol::ExperimentalFeatureStage::Beta,
                         display_name: Some("Server experiment".to_string()),
                         description: Some("Server description".to_string()),
                         announcement: None,
@@ -167,7 +167,7 @@ async fn experimental_feature_writes_use_server_defaults_and_refresh_configured_
                         && scenario == "readback_error");
                 if fail {
                     let _ = response_tx.send(Ok(Err(
-                        codex_app_server_protocol::JSONRPCErrorError {
+                        omc_app_server_protocol::JSONRPCErrorError {
                             code: -32600,
                             message: "rejected".into(),
                             data: Some(json!("private diagnostic")),

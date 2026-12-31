@@ -16,22 +16,22 @@ use crate::session::turn_context::NewTurnContextOptions;
 use crate::session::turn_context::TurnContext;
 use crate::tools::handlers::multi_agents_common::thread_spawn_source;
 use base64::Engine;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::TurnLifecycleContributor;
-use codex_extension_api::TurnStartInput;
-use codex_extension_api::TurnStartPhase;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_protocol::openai_models::SavedDaybreakChoice;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_protocol::turn_input::CyberAccessProgram;
-use codex_protocol::turn_input::TurnInputRequest;
-use codex_protocol::turn_input::TurnStartOptions;
-use codex_protocol::user_input::UserInput;
-use codex_thread_store::ThreadMetadataPatch;
-use codex_user_input::ResolvedUserInput;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::TurnLifecycleContributor;
+use omc_extension_api::TurnStartInput;
+use omc_extension_api::TurnStartPhase;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_protocol::openai_models::SavedDaybreakChoice;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_protocol::turn_input::CyberAccessProgram;
+use omc_protocol::turn_input::TurnInputRequest;
+use omc_protocol::turn_input::TurnStartOptions;
+use omc_protocol::user_input::UserInput;
+use omc_thread_store::ThreadMetadataPatch;
+use omc_user_input::ResolvedUserInput;
 use core_test_support::PathExt;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
@@ -83,7 +83,7 @@ async fn spawn_child(
     parent: &CodexThread,
     spawning_turn: &TurnContext,
     program_source: SpawnProgramSource,
-) -> codex_protocol::error::Result<Arc<CodexThread>> {
+) -> omc_protocol::error::Result<Arc<CodexThread>> {
     let parent_id = parent.session.thread_id();
     let source = thread_spawn_source(
         parent_id,
@@ -147,16 +147,16 @@ async fn paused_helpers(
     let mut config = test_config().await;
     config.codex_home = home.abs();
     config.cwd = home.abs();
-    config.sqlite = codex_state::SqliteConfig::new_for_testing(home.abs());
+    config.sqlite = omc_state::SqliteConfig::new_for_testing(home.abs());
     config.agent_max_depth = 2;
     config.model_provider.supports_websockets = false;
     config.model_provider.base_url = Some("http://127.0.0.1:9/v1".to_owned());
     config.chatgpt_base_url = "http://127.0.0.1:9".to_owned();
-    let mut catalog = codex_models_manager::bundled_models_response().expect("local catalog");
+    let mut catalog = omc_models_manager::bundled_models_response().expect("local catalog");
     if let Some(programs) = programs {
         for model in &mut catalog.models {
             model.available_access_programs =
-                Some(codex_protocol::openai_models::ModelAccessPrograms {
+                Some(omc_protocol::openai_models::ModelAccessPrograms {
                     cyber: programs.clone(),
                     daybreak_availability: Default::default(),
                     has_unknown_cyber_programs: false,
@@ -172,7 +172,7 @@ async fn paused_helpers(
         CodexAuth::create_dummy_chatgpt_auth_for_testing(),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         crate::init_state_db(&config).await,
     );
     let (tx, turns) = mpsc::unbounded_channel();
@@ -428,7 +428,7 @@ async fn queue_checks_model_support_and_preserves_child_intent() -> anyhow::Resu
     let claims = serde_json::json!({"https://api.openai.com/auth": {"chatgpt_user_id": "user"}});
     let payload = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(claims.to_string());
     Arc::get_mut(&mut manager.state).unwrap().auth_manager =
-        codex_login::AuthManager::from_auth_for_testing(CodexAuth::from_external_chatgpt_tokens(
+        omc_login::AuthManager::from_auth_for_testing(CodexAuth::from_external_chatgpt_tokens(
             &format!("header.{payload}.signature"),
             "workspace",
             /*chatgpt_plan_type*/ None,
@@ -502,7 +502,7 @@ async fn queued_choices_without_a_user_id_follow_the_live_owner(
         /*chatgpt_plan_type*/ None,
     )?;
     Arc::get_mut(&mut manager.state).unwrap().auth_manager =
-        codex_login::AuthManager::from_auth_for_testing_with_home(auth, home.path().to_owned());
+        omc_login::AuthManager::from_auth_for_testing_with_home(auth, home.path().to_owned());
     let root = manager
         .start_thread(StartThreadOptions::new(config.clone()))
         .await?;
@@ -546,7 +546,7 @@ async fn queued_choices_without_a_user_id_follow_the_live_owner(
             .abort_turn(TurnAbortReason::Interrupted)
             .await;
         // A replacement token for the same workspace is insufficient to identify the user.
-        codex_login::auth::login_with_chatgpt_auth_tokens(
+        omc_login::auth::login_with_chatgpt_auth_tokens(
             home.path(),
             "header.e30.replacement",
             "workspace",
@@ -573,7 +573,7 @@ async fn copied_program_rechecks_the_spawning_turn_owner(program: Option<CyberAc
         paused_helpers(home.path(), Some(vec![blue, CyberAccessProgram::Standard])).await;
     Arc::get_mut(&mut manager.state)
         .expect("unshared manager")
-        .auth_manager = codex_login::AuthManager::from_auth_for_testing_with_home(
+        .auth_manager = omc_login::AuthManager::from_auth_for_testing_with_home(
         CodexAuth::create_dummy_chatgpt_auth_for_testing(),
         home.path().to_owned(),
     );
@@ -605,7 +605,7 @@ async fn copied_program_rechecks_the_spawning_turn_owner(program: Option<CyberAc
 
     let auth = manager.auth_manager();
     let previous = auth.auth_owner();
-    codex_login::auth::login_with_chatgpt_auth_tokens(
+    omc_login::auth::login_with_chatgpt_auth_tokens(
         home.path(),
         "header.e30.changed",
         "other-account",
@@ -702,7 +702,7 @@ async fn goal_daybreak_follows_saved_choice_without_leaking_to_foreground() {
         paused_helpers(home.path(), Some(vec![blue, red, standard])).await;
     Arc::get_mut(&mut manager.state)
         .expect("unshared manager")
-        .auth_manager = codex_login::AuthManager::from_auth_for_testing_with_home(
+        .auth_manager = omc_login::AuthManager::from_auth_for_testing_with_home(
         CodexAuth::create_dummy_chatgpt_auth_for_testing(),
         home.path().to_owned(),
     );
@@ -779,7 +779,7 @@ async fn goal_daybreak_follows_saved_choice_without_leaking_to_foreground() {
     assert_eq!(continuation.cyber_access_program, Some(standard));
 
     let auth = manager.auth_manager();
-    codex_login::auth::login_with_chatgpt_auth_tokens(
+    omc_login::auth::login_with_chatgpt_auth_tokens(
         home.path(),
         "header.e30.changed",
         "other-account",

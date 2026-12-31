@@ -2,16 +2,16 @@ use super::*;
 use crate::token_data::IdTokenInfo;
 use anyhow::Context;
 use base64::Engine;
-use codex_secrets::LocalSecretsNamespace;
-use codex_secrets::SecretScope;
-use codex_secrets::SecretsBackendKind;
-use codex_secrets::SecretsManager;
-use codex_secrets::compute_keyring_account;
+use omc_secrets::LocalSecretsNamespace;
+use omc_secrets::SecretScope;
+use omc_secrets::SecretsBackendKind;
+use omc_secrets::SecretsManager;
+use omc_secrets::compute_keyring_account;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use tempfile::tempdir;
 
-use codex_keyring_store::tests::MockKeyringStore;
+use omc_keyring_store::tests::MockKeyringStore;
 use keyring::Error as KeyringError;
 
 #[cfg(unix)]

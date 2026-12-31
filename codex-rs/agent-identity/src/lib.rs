@@ -10,10 +10,10 @@ use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chrono::SecondsFormat;
 use chrono::Utc;
-use codex_http_client::HttpClient;
-use codex_http_client::HttpError;
-use codex_protocol::auth::PlanType as AuthPlanType;
-use codex_protocol::protocol::SessionSource;
+use omc_http_client::HttpClient;
+use omc_http_client::HttpError;
+use omc_protocol::auth::PlanType as AuthPlanType;
+use omc_protocol::protocol::SessionSource;
 use crypto_box::SecretKey as Curve25519SecretKey;
 use ed25519_dalek::Signer as _;
 use ed25519_dalek::SigningKey;
@@ -54,11 +54,11 @@ pub enum ChatGptEnvironment {
 
 impl ChatGptEnvironment {
     pub fn from_chatgpt_base_url(chatgpt_base_url: &str) -> Result<Self> {
-        let url = codex_http_client::validate_endpoint_url(chatgpt_base_url, "chatgpt_base_url")
+        let url = omc_http_client::validate_endpoint_url(chatgpt_base_url, "chatgpt_base_url")
             .map_err(anyhow::Error::msg)?;
         let host = url.host_str().unwrap_or_default();
         anyhow::ensure!(
-            codex_http_client::is_allowed_chatgpt_host(host)
+            omc_http_client::is_allowed_chatgpt_host(host)
                 && url.port_or_known_default() == Some(443)
                 && url.query().is_none()
                 && matches!(
@@ -571,7 +571,7 @@ mod tests {
     use jsonwebtoken::Header;
     use pretty_assertions::assert_eq;
 
-    use codex_protocol::auth::KnownPlan;
+    use omc_protocol::auth::KnownPlan;
 
     use super::*;
 

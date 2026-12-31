@@ -15,7 +15,7 @@ use crate::discover_v2::capability_locations::tests::MANIFEST;
 use crate::discover_v2::capability_locations::tests::request;
 use crate::discover_v2::capability_locations::tests::write;
 use crate::discover_v2::capability_manager::CapabilityManager;
-use codex_utils_path_uri::PathUri;
+use omc_utils_path_uri::PathUri;
 
 const SKILL: &str =
     "---\nname: deploy\ndescription: Deploy the service.\n---\nPRIVATE_INSTRUCTION_BODY_SENTINEL\n";
@@ -239,9 +239,9 @@ fn expected_skill(path: PathUri, name: &str) -> ExecutorSkill {
 
 #[tokio::test]
 async fn discovery_reports_location_failures_without_paths() -> anyhow::Result<()> {
-    use codex_protocol::models::PermissionProfile;
-    use codex_protocol::permissions::FileSystemSandboxPolicy;
-    use codex_protocol::permissions::NetworkSandboxPolicy;
+    use omc_protocol::models::PermissionProfile;
+    use omc_protocol::permissions::FileSystemSandboxPolicy;
+    use omc_protocol::permissions::NetworkSandboxPolicy;
 
     let temp = tempfile::tempdir()?;
     request(temp.path())?;
@@ -279,10 +279,10 @@ async fn discovery_reports_location_failures_without_paths() -> anyhow::Result<(
 
 #[tokio::test]
 async fn discovery_resolves_optional_skill_metadata() -> anyhow::Result<()> {
-    use codex_protocol::protocol::Product;
-    use codex_skills::SkillDependencies;
-    use codex_skills::SkillPolicy;
-    use codex_skills::SkillToolDependency;
+    use omc_protocol::protocol::Product;
+    use omc_skills::SkillDependencies;
+    use omc_skills::SkillPolicy;
+    use omc_skills::SkillToolDependency;
 
     let dependencies = Some(SkillDependencies {
         tools: vec![SkillToolDependency {

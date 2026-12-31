@@ -1,7 +1,7 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-guardian-v3"
+name = "omc-guardian-v3"
 version.workspace = true
 
 [lib]
@@ -12,25 +12,25 @@ workspace = true
 
 [dependencies]
 anyhow = { workspace = true }
-codex-analytics = { workspace = true }
-codex-api = { workspace = true }
-codex-context-fragments = { workspace = true }
-codex-core = { workspace = true }
-codex-extension-api = { workspace = true }
-codex-features = { workspace = true }
-codex-guardian-context = { workspace = true }
-codex-guardian-reviewer = { workspace = true }
-codex-history = { workspace = true }
-codex-http-client = { workspace = true }
-codex-login = { workspace = true }
-codex-message-board = { workspace = true }
-codex-model-provider = { workspace = true }
-codex-protocol = { workspace = true }
-codex-state = { workspace = true }
-codex-thread-store = { workspace = true }
-codex-tools = { workspace = true }
-codex-utils-string = { workspace = true }
-codex-websocket-client = { workspace = true }
+omc-analytics = { workspace = true }
+omc-api = { workspace = true }
+omc-context-fragments = { workspace = true }
+omc-core = { workspace = true }
+omc-extension-api = { workspace = true }
+omc-features = { workspace = true }
+omc-guardian-context = { workspace = true }
+omc-guardian-reviewer = { workspace = true }
+omc-history = { workspace = true }
+omc-http-client = { workspace = true }
+omc-login = { workspace = true }
+omc-message-board = { workspace = true }
+omc-model-provider = { workspace = true }
+omc-protocol = { workspace = true }
+omc-state = { workspace = true }
+omc-thread-store = { workspace = true }
+omc-tools = { workspace = true }
+omc-utils-string = { workspace = true }
+omc-websocket-client = { workspace = true }
 futures = { workspace = true }
 http = { workspace = true }
 serde = { workspace = true }
@@ -43,7 +43,7 @@ uuid = { workspace = true }
 
 [dev-dependencies]
 chrono = { workspace = true }
-codex-attachment-store = { workspace = true }
+omc-attachment-store = { workspace = true }
 core_test_support = { workspace = true }
 insta = { workspace = true }
 pretty_assertions = { workspace = true }

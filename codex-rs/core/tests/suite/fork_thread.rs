@@ -1,29 +1,29 @@
 use std::sync::Arc;
 
-use codex_core::ForkSnapshot;
-use codex_core::NewThread;
-use codex_core::TurnInputRequest;
-use codex_core::parse_turn_item;
-use codex_features::Feature;
-use codex_history::InitialHistory;
-use codex_history::ResumedHistory;
-use codex_history::RolloutEventMetadata;
-use codex_history::RolloutItem;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::items::TurnItem;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSettingsAppliedEvent;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::ThreadSettingsSnapshot;
-use codex_protocol::user_input::UserInput;
-use codex_thread_store::InMemoryThreadStore;
-use codex_thread_store::InheritedHistoryVisibility;
-use codex_thread_store::PreparedFork;
-use codex_thread_store::ThreadStoreCreatePreparation;
+use omc_core::ForkSnapshot;
+use omc_core::NewThread;
+use omc_core::TurnInputRequest;
+use omc_core::parse_turn_item;
+use omc_features::Feature;
+use omc_history::InitialHistory;
+use omc_history::ResumedHistory;
+use omc_history::RolloutEventMetadata;
+use omc_history::RolloutItem;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::items::TurnItem;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSettingsAppliedEvent;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::ThreadSettingsSnapshot;
+use omc_protocol::user_input::UserInput;
+use omc_thread_store::InMemoryThreadStore;
+use omc_thread_store::InheritedHistoryVisibility;
+use omc_thread_store::PreparedFork;
+use omc_thread_store::ThreadStoreCreatePreparation;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_response_created;
 use core_test_support::responses::sse;
@@ -251,7 +251,7 @@ async fn fork_thread_twice_drops_to_first_message() {
     } = thread_manager
         .fork_legacy_thread(
             ForkSnapshot::TruncateBeforeNthUserMessage(1),
-            codex_core::StartThreadOptions::new(config_for_fork.clone()),
+            omc_core::StartThreadOptions::new(config_for_fork.clone()),
             base_path.clone(),
         )
         .await
@@ -278,7 +278,7 @@ async fn fork_thread_twice_drops_to_first_message() {
     } = thread_manager
         .fork_legacy_thread(
             ForkSnapshot::TruncateBeforeNthUserMessage(0),
-            codex_core::StartThreadOptions::new(config_for_fork.clone()),
+            omc_core::StartThreadOptions::new(config_for_fork.clone()),
             fork1_path.clone(),
         )
         .await
@@ -355,7 +355,7 @@ async fn fork_thread_restores_history_selection_and_preserves_explicit_clear() -
         .thread_manager
         .fork_thread_from_history(
             ForkSnapshot::Interrupted,
-            codex_core::StartThreadOptions::new(test.config.clone()),
+            omc_core::StartThreadOptions::new(test.config.clone()),
             history.clone(),
         )
         .await?;
@@ -372,9 +372,9 @@ async fn fork_thread_restores_history_selection_and_preserves_explicit_clear() -
         .thread_manager
         .fork_thread_from_history(
             ForkSnapshot::Interrupted,
-            codex_core::StartThreadOptions {
+            omc_core::StartThreadOptions {
                 disabled_plugin_ids: Some(Vec::new()),
-                ..codex_core::StartThreadOptions::new(test.config.clone())
+                ..omc_core::StartThreadOptions::new(test.config.clone())
             },
             history,
         )
@@ -431,7 +431,7 @@ async fn copied_paginated_fork_uses_child_mcp_argument_policy() -> anyhow::Resul
         .await?;
     test.codex.flush_rollout().await?;
     let path = test.codex.rollout_path().expect("parent rollout");
-    let saved = codex_rollout::RolloutRecorder::get_rollout_history(&path).await?;
+    let saved = omc_rollout::RolloutRecorder::get_rollout_history(&path).await?;
     let in_memory = InitialHistory::Forked(vec![completion]);
 
     // The disk copy has lost the parent's opt-out. The in-memory copy still carries it.
@@ -499,7 +499,7 @@ async fn assert_copied_fork_persists_inherited_history(history_mode: ThreadHisto
 
     let source_path = codex.rollout_path().expect("source rollout path");
     let source_items = read_rollout_items(&source_path);
-    let source_meta = codex_rollout::read_session_meta_line(source_path.as_path())
+    let source_meta = omc_rollout::read_session_meta_line(source_path.as_path())
         .await
         .expect("read source session metadata");
     let mut supplied_history = vec![RolloutItem::SessionMeta(Box::new(source_meta))];
@@ -510,7 +510,7 @@ async fn assert_copied_fork_persists_inherited_history(history_mode: ThreadHisto
     } = thread_manager
         .fork_thread_from_history(
             ForkSnapshot::Interrupted,
-            codex_core::StartThreadOptions::new(test.config.clone()),
+            omc_core::StartThreadOptions::new(test.config.clone()),
             InitialHistory::Resumed(ResumedHistory {
                 history_revision: None,
                 conversation_id: test.session_configured.thread_id,
@@ -541,15 +541,15 @@ async fn assert_copied_fork_persists_inherited_history(history_mode: ThreadHisto
             .shutdown_and_wait()
             .await
             .expect("shutdown copied paginated fork");
-        let resumed_history = codex_rollout::RolloutRecorder::get_rollout_history(&forked_path)
+        let resumed_history = omc_rollout::RolloutRecorder::get_rollout_history(&forked_path)
             .await
             .expect("load copied paginated fork history");
         let resumed = thread_manager
             .resume_thread_with_history(
                 test.config.clone(),
                 resumed_history,
-                codex_core::test_support::auth_manager_from_auth(
-                    codex_login::CodexAuth::from_api_key("dummy"),
+                omc_core::test_support::auth_manager_from_auth(
+                    omc_login::CodexAuth::from_api_key("dummy"),
                 ),
                 /*parent_trace*/ None,
                 ClientMcpExtensions::default(),
@@ -590,7 +590,7 @@ fn read_rollout_items(path: &std::path::Path) -> Vec<RolloutItem> {
         let parse_json_message = format!("failed to parse rollout JSON line `{line}`");
         let v: serde_json::Value = serde_json::from_str(line).expect(&parse_json_message);
         let parse_line_message = format!("failed to parse rollout line `{line}`");
-        let rl = codex_rollout::decode_rollout_line(v).expect(&parse_line_message);
+        let rl = omc_rollout::decode_rollout_line(v).expect(&parse_line_message);
         match rl.item {
             RolloutItem::SessionMeta(_) => {}
             other => items.push(other),

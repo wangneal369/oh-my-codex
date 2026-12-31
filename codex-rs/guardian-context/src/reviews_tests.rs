@@ -1,9 +1,9 @@
 //! Constructor boundaries preserve valid evidence and reject oversize sections.
 
 use super::*;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_thread_context_ids_test_support::thread_context_ids;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_thread_context_ids_test_support::thread_context_ids;
 use pretty_assertions::assert_eq;
 
 #[test]

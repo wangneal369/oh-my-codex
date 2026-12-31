@@ -3,7 +3,7 @@
 //! Exercise the consumer queue with next_event paused, as when stdout is blocked.
 
 use super::*;
-use codex_app_server_protocol::McpToolCallProgressNotification;
+use omc_app_server_protocol::McpToolCallProgressNotification;
 use pretty_assertions::assert_eq;
 
 fn progress(

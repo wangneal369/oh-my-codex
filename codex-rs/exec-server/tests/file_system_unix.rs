@@ -29,29 +29,29 @@ use std::time::UNIX_EPOCH;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_exec_server::CopyOptions;
-use codex_exec_server::CreateDirectoryOptions;
+use omc_exec_server::CopyOptions;
+use omc_exec_server::CreateDirectoryOptions;
 #[cfg(target_os = "linux")]
-use codex_exec_server::Environment;
-use codex_exec_server::FileMetadata;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_exec_server::GetMetadataOptions;
-use codex_exec_server::ReadDirectoryEntry;
-use codex_exec_server::ReadFileOptions;
-use codex_exec_server::RemoveOptions;
-use codex_exec_server::WalkEntry;
-use codex_exec_server::WalkEntryKind;
-use codex_exec_server::WalkOptions;
-use codex_exec_server::WalkOutcome;
-use codex_exec_server::WriteFileOptions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server::Environment;
+use omc_exec_server::FileMetadata;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_exec_server::GetMetadataOptions;
+use omc_exec_server::ReadDirectoryEntry;
+use omc_exec_server::ReadFileOptions;
+use omc_exec_server::RemoveOptions;
+use omc_exec_server::WalkEntry;
+use omc_exec_server::WalkEntryKind;
+use omc_exec_server::WalkOptions;
+use omc_exec_server::WalkOutcome;
+use omc_exec_server::WriteFileOptions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 use test_case::test_case;
@@ -152,7 +152,7 @@ async fn file_system_operations_can_reject_symlinks_in_any_path_component(
     symlink(&real, &directory_link)?;
     let file_link = tmp_path.join("file-link");
     symlink(&existing, &file_link)?;
-    assert!(codex_exec_server::BoundOutput::open(&directory_link.join("existing.txt")).is_err());
+    assert!(omc_exec_server::BoundOutput::open(&directory_link.join("existing.txt")).is_err());
 
     let no_follow_read = ReadFileOptions {
         follow_symlinks: false,
@@ -597,7 +597,7 @@ async fn sandboxed_file_system_helper_resolves_relative_tmpdir_from_executor_cwd
 
     // The test binary normally puts its dispatch alias inside TMPDIR, which we deny below.
     let helper_paths = crate::common::exec_server::test_codex_helper_paths()?;
-    let linux_sandbox = workspace_path.join(codex_sandboxing::linux::CODEX_LINUX_SANDBOX_ARG0);
+    let linux_sandbox = workspace_path.join(omc_sandboxing::linux::CODEX_LINUX_SANDBOX_ARG0);
     symlink(&helper_paths.codex_exe, &linux_sandbox)?;
     let mut command = tokio::process::Command::new(helper_paths.codex_exe);
     command
@@ -1014,7 +1014,7 @@ async fn file_system_walk_reports_non_utf8_names(
     use std::ffi::OsString;
     use std::os::unix::ffi::OsStringExt;
 
-    use codex_exec_server::WalkError;
+    use omc_exec_server::WalkError;
 
     let context = create_file_system_context(implementation).await?;
     let tmp = TempDir::new()?;

@@ -1,8 +1,8 @@
-use codex_protocol::openai_models::ToolMessage;
-use codex_tools::JsonSchema;
-use codex_tools::ResponsesApiTool;
-use codex_tools::ToolSpec;
-use codex_tools::with_catalog_tool_message;
+use omc_protocol::openai_models::ToolMessage;
+use omc_tools::JsonSchema;
+use omc_tools::ResponsesApiTool;
+use omc_tools::ToolSpec;
+use omc_tools::with_catalog_tool_message;
 use serde_json::Value;
 use serde_json::json;
 use std::collections::BTreeMap;

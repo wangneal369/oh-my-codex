@@ -9,10 +9,10 @@ use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::PostToolUsePayload;
 use crate::tools::registry::PreToolUsePayload;
 use crate::tools::registry::ToolExecutor;
-use codex_code_mode::RuntimeResponse;
-use codex_extension_api::CodeModeCellTiming;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
+use omc_code_mode::RuntimeResponse;
+use omc_extension_api::CodeModeCellTiming;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
 
 use super::DEFAULT_WAIT_YIELD_TIME_MS;
 use super::ExecContext;
@@ -59,7 +59,7 @@ impl ToolExecutor<ToolInvocation> for CodeModeWaitHandler {
         self.spec.clone()
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(self.handle_call(invocation))
     }
 }
@@ -122,12 +122,12 @@ impl CodeModeWaitHandler {
                 let exec = ExecContext { session, turn };
                 let started_at = std::time::Instant::now();
                 telemetry.cell_id = Some(args.cell_id.clone());
-                let cell_id = codex_code_mode::CellId::new(args.cell_id);
+                let cell_id = omc_code_mode::CellId::new(args.cell_id);
                 let code_mode = &exec.session.services.code_mode_service;
                 let yielded = code_mode.dispatch_broker.yielded_cell(&cell_id);
                 let wait_response = if args.terminate {
                     code_mode
-                        .terminate(codex_code_mode::TerminateRequest {
+                        .terminate(omc_code_mode::TerminateRequest {
                             cell_id: cell_id.clone(),
                             max_output_tokens: args.max_tokens,
                         })
@@ -135,7 +135,7 @@ impl CodeModeWaitHandler {
                 } else {
                     code_mode
                         .wait(
-                            codex_code_mode::WaitRequest {
+                            omc_code_mode::WaitRequest {
                                 cell_id: cell_id.clone(),
                                 yield_time_ms: args.yield_time_ms,
                                 max_output_tokens: args.max_tokens,
@@ -148,7 +148,7 @@ impl CodeModeWaitHandler {
                     telemetry.finish(/*success*/ false);
                     FunctionCallError::RespondToModel(error)
                 })?;
-                if let codex_code_mode::WaitOutcome::LiveCell(response) = &wait_response {
+                if let omc_code_mode::WaitOutcome::LiveCell(response) = &wait_response {
                     // Dispatch already records failed waits. Re-parsing {"cell_id": 5} during
                     // replay used to abort the whole trace, and even a valid string can name
                     // a closed cell. Only the host can confirm which cell this wait reached.
@@ -187,7 +187,7 @@ impl CodeModeWaitHandler {
                             .services
                             .analytics_events_client
                             .track_code_mode_tool_call(
-                                codex_analytics::CodeModeToolCallFact::CellClosed {
+                                omc_analytics::CodeModeToolCallFact::CellClosed {
                                     thread_id: exec.session.thread_id.to_string(),
                                     turn_id: exec.turn.sub_id.clone(),
                                     cell_id: runtime_cell_id.to_string(),
@@ -200,7 +200,7 @@ impl CodeModeWaitHandler {
                 if let Some(cell) = yielded
                     && !matches!(
                         &wait_response,
-                        codex_code_mode::WaitOutcome::LiveCell(RuntimeResponse::Yielded { .. })
+                        omc_code_mode::WaitOutcome::LiveCell(RuntimeResponse::Yielded { .. })
                     )
                 {
                     cell.collected
@@ -229,7 +229,7 @@ impl CodeModeWaitHandler {
         telemetry.finish(
             result
                 .as_ref()
-                .is_ok_and(codex_tools::ToolOutput::success_for_logging),
+                .is_ok_and(omc_tools::ToolOutput::success_for_logging),
         );
         result
     }

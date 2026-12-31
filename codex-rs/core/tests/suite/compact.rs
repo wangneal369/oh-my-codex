@@ -1,53 +1,53 @@
 use anyhow::Result;
 use anyhow::anyhow;
-use codex_config::LoaderOverrides;
-use codex_config::loader::load_guardian_policy_snapshot;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::ConfigRefreshOutcome;
-use codex_core::TurnInputRequest;
-use codex_core::TurnStartOptions;
-use codex_core::compact::SUMMARIZATION_PROMPT;
-use codex_core::compact::SUMMARY_PREFIX;
-use codex_core::config::Config;
-use codex_exec_server::LOCAL_FS;
-use codex_features::Feature;
-use codex_history::RolloutItem;
-use codex_login::CodexAuth;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::built_in_model_providers;
-use codex_models_manager::bundled_models_response;
-use codex_protocol::config_types::AutoCompactTokenLimitScope;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::config_types::Settings;
-use codex_protocol::error::CodexErr;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelServiceTier;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::AdditionalContextEntry;
-use codex_protocol::protocol::AdditionalContextKind;
-use codex_protocol::protocol::AgentStatus;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookRunStatus;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::ItemStartedEvent;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::request_user_input::RequestUserInputAnswer;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_protocol::user_input::UserInput;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_config::LoaderOverrides;
+use omc_config::loader::load_guardian_policy_snapshot;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::ConfigRefreshOutcome;
+use omc_core::TurnInputRequest;
+use omc_core::TurnStartOptions;
+use omc_core::compact::SUMMARIZATION_PROMPT;
+use omc_core::compact::SUMMARY_PREFIX;
+use omc_core::config::Config;
+use omc_exec_server::LOCAL_FS;
+use omc_features::Feature;
+use omc_history::RolloutItem;
+use omc_login::CodexAuth;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::built_in_model_providers;
+use omc_models_manager::bundled_models_response;
+use omc_protocol::config_types::AutoCompactTokenLimitScope;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::config_types::Settings;
+use omc_protocol::error::CodexErr;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelServiceTier;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::AdditionalContextEntry;
+use omc_protocol::protocol::AdditionalContextKind;
+use omc_protocol::protocol::AgentStatus;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookRunStatus;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::ItemStartedEvent;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::request_user_input::RequestUserInputAnswer;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_protocol::user_input::UserInput;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use core_test_support::AnswerPrompt;
 use core_test_support::PathBufExt;
 use core_test_support::context_snapshot;
@@ -380,7 +380,7 @@ fn replacement_history_from_rollout(path: &Path) -> Result<Vec<Value>> {
         .map(str::trim)
         .filter(|line| !line.is_empty())
     {
-        let entry = codex_rollout::parse_rollout_line(line)?;
+        let entry = omc_rollout::parse_rollout_line(line)?;
         if let RolloutItem::Compacted(compacted) = entry.item
             && let Some(items) = compacted.replacement_history
         {
@@ -463,7 +463,7 @@ fn assert_pre_sampling_switch_compaction_requests(
     );
 }
 
-async fn assert_compaction_uses_turn_lifecycle_id(codex: &std::sync::Arc<codex_core::CodexThread>) {
+async fn assert_compaction_uses_turn_lifecycle_id(codex: &std::sync::Arc<omc_core::CodexThread>) {
     let mut turn_started_id = None;
     let mut turn_completed_id = None;
     let mut compact_started_id = None;
@@ -752,7 +752,7 @@ async fn summarize_context_three_requests_and_instructions(
         if trimmed.is_empty() {
             continue;
         }
-        let Ok(entry) = codex_rollout::parse_rollout_line(trimmed) else {
+        let Ok(entry) = omc_rollout::parse_rollout_line(trimmed) else {
             continue;
         };
         match entry.item {
@@ -1362,7 +1362,7 @@ async fn additional_context_survives_compaction(remote: bool, getter: bool) -> R
 async fn reasoning_effort_override_remote_v2_compaction_resets_pinned_effort(
     fail_compaction: bool,
 ) -> Result<()> {
-    use codex_protocol::openai_models::ReasoningEffort;
+    use omc_protocol::openai_models::ReasoningEffort;
 
     skip_if_no_network!(Ok(()));
 
@@ -1902,7 +1902,7 @@ async fn foreground_compaction_only_installs_and_bills_after_its_post_hook() -> 
     let url = format!("{}/repl", hook_server.uri());
     let provider = non_openai_model_provider(&server);
     let accounting = Arc::new(super::rollout_budget::HostAccounting::default());
-    let mut extensions = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut extensions = omc_extension_api::ExtensionRegistryBuilder::new();
     extensions.thread_lifecycle_contributor(accounting.clone());
     let test = test_codex()
         .with_pre_build_hook(move |home| {
@@ -1931,7 +1931,7 @@ async fn foreground_compaction_only_installs_and_bills_after_its_post_hook() -> 
         })
         .with_config(move |config| {
             config.response_process_mode =
-                codex_config::config_toml::ResponseProcessMode::AfterCompleteResponse;
+                omc_config::config_toml::ResponseProcessMode::AfterCompleteResponse;
             config.model_provider = provider;
             set_test_compact_prompt(config);
             trust_discovered_hooks(config);
@@ -2081,7 +2081,7 @@ async fn manual_compact_records_durable_and_local_token_usage() {
     let rollout_items = fs::read_to_string(rollout_path)
         .expect("read rollout")
         .lines()
-        .filter_map(|line| codex_rollout::parse_rollout_line(line).ok())
+        .filter_map(|line| omc_rollout::parse_rollout_line(line).ok())
         .map(|line| line.item)
         .collect::<Vec<_>>();
     let records = rollout_items
@@ -2206,7 +2206,7 @@ async fn manual_compact_emits_context_compaction_items() {
     let persisted_output = rollout
         .lines()
         .map(|line| {
-            codex_rollout::parse_rollout_line(line)
+            omc_rollout::parse_rollout_line(line)
                 .expect("rollout item")
                 .item
         })
@@ -4923,7 +4923,7 @@ async fn pre_sampling_compact_recovers_comp_hash_after_resume() {
     let rollout = fs::read_to_string(&rollout_path).expect("read rollout");
     let persisted_comp_hash = rollout
         .lines()
-        .filter_map(|line| codex_rollout::parse_rollout_line(line).ok())
+        .filter_map(|line| omc_rollout::parse_rollout_line(line).ok())
         .find_map(|line| match line.item {
             RolloutItem::TurnContext(context) => context.comp_hash,
             _ => None,
@@ -5206,7 +5206,7 @@ async fn auto_compact_persists_rollout_entries() {
         if trimmed.is_empty() {
             continue;
         }
-        let Ok(entry) = codex_rollout::parse_rollout_line(trimmed) else {
+        let Ok(entry) = omc_rollout::parse_rollout_line(trimmed) else {
             continue;
         };
         match entry.item {
@@ -5792,9 +5792,9 @@ async fn paginated_compaction_cold_resume_from_bounded_suffix() -> Result<()> {
     let provider = non_openai_model_provider(&server);
     let test = test_codex()
         .with_model_info_override("gpt-5.4", |model| {
-            model.multi_agent_version = Some(codex_protocol::protocol::MultiAgentVersion::V2);
+            model.multi_agent_version = Some(omc_protocol::protocol::MultiAgentVersion::V2);
         })
-        .with_history_mode(codex_protocol::protocol::ThreadHistoryMode::Paginated)
+        .with_history_mode(omc_protocol::protocol::ThreadHistoryMode::Paginated)
         .with_config(move |config| {
             config
                 .features
@@ -5828,7 +5828,7 @@ async fn paginated_compaction_cold_resume_from_bounded_suffix() -> Result<()> {
     .await?;
     // The resumed turn retains its frozen settings, even after an in-flight update.
     let expected_settings = test.codex.thread_settings_snapshot().await;
-    let codex_core::TurnInputSubmission::Started { turn_id, .. } = test
+    let omc_core::TurnInputSubmission::Started { turn_id, .. } = test
         .codex
         .start_or_steer_turn(TurnInputRequest::user_input(vec![UserInput::Text {
             text: FUNCTION_CALL_LIMIT_MSG.into(),
@@ -5879,7 +5879,7 @@ async fn paginated_compaction_cold_resume_from_bounded_suffix() -> Result<()> {
 
     let context = test
         .thread_store
-        .load_latest_model_context(codex_thread_store::LoadThreadHistoryParams {
+        .load_latest_model_context(omc_thread_store::LoadThreadHistoryParams {
             thread_id: test.session_configured.thread_id,
             include_archived: false,
         })
@@ -5900,7 +5900,7 @@ async fn paginated_compaction_cold_resume_from_bounded_suffix() -> Result<()> {
         .expect("replacement history")
         .len();
 
-    let auth_manager = codex_core::test_support::auth_manager_from_auth_with_home(
+    let auth_manager = omc_core::test_support::auth_manager_from_auth_with_home(
         CodexAuth::from_api_key("test"),
         test.config.codex_home.to_path_buf(),
     );
@@ -5908,7 +5908,7 @@ async fn paginated_compaction_cold_resume_from_bounded_suffix() -> Result<()> {
         .thread_manager
         .resume_thread_with_history(
             test.config.clone(),
-            codex_history::InitialHistory::Resumed(codex_history::ResumedHistory {
+            omc_history::InitialHistory::Resumed(omc_history::ResumedHistory {
                 history_revision: None,
                 conversation_id: context.thread_id,
                 history: Arc::new(context.items),
@@ -5916,7 +5916,7 @@ async fn paginated_compaction_cold_resume_from_bounded_suffix() -> Result<()> {
             }),
             auth_manager,
             /*parent_trace*/ None,
-            codex_protocol::mcp::ClientMcpExtensions::default(),
+            omc_protocol::mcp::ClientMcpExtensions::default(),
         )
         .await?;
     assert_eq!(
@@ -5925,12 +5925,12 @@ async fn paginated_compaction_cold_resume_from_bounded_suffix() -> Result<()> {
     );
     assert_eq!(
         resumed.thread.multi_agent_version(),
-        Some(codex_protocol::protocol::MultiAgentVersion::V2)
+        Some(omc_protocol::protocol::MultiAgentVersion::V2)
     );
     let submission = resumed
         .thread
         .continue_turn_if_idle(
-            TurnInputRequest::new(codex_core::TurnInput::ResponseItem(
+            TurnInputRequest::new(omc_core::TurnInput::ResponseItem(
                 core_test_support::responses::user_message_item("continue after cold resume"),
             )),
             turn_id,
@@ -5938,7 +5938,7 @@ async fn paginated_compaction_cold_resume_from_bounded_suffix() -> Result<()> {
         .await?;
     assert!(matches!(
         submission,
-        codex_core::TurnInputSubmission::Started { .. }
+        omc_core::TurnInputSubmission::Started { .. }
     ));
     wait_for_event(&resumed.thread, |event| {
         matches!(event, EventMsg::TurnComplete(_))

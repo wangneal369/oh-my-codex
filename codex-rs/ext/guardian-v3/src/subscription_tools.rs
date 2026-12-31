@@ -1,21 +1,21 @@
 //! Reviewer tools for listing and changing the caller's channel subscriptions.
 
 use crate::LiveRetrievalBinding;
-use codex_message_board::MAX_TOOL_ARGUMENT_KIB;
-use codex_message_board::MAX_TOOL_RESPONSE_BYTES;
-use codex_message_board::MessageBoardTool;
-use codex_message_board::Page;
-use codex_message_board::PageRequest;
-use codex_message_board::SubscriptionChange;
-use codex_tools::FunctionCallError;
-use codex_tools::JsonToolOutput;
-use codex_tools::ResponsesApiNamespace;
-use codex_tools::ResponsesApiNamespaceTool;
-use codex_tools::ToolCall;
-use codex_tools::ToolExecutor;
-use codex_tools::ToolExecutorFuture;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
+use omc_message_board::MAX_TOOL_ARGUMENT_KIB;
+use omc_message_board::MAX_TOOL_RESPONSE_BYTES;
+use omc_message_board::MessageBoardTool;
+use omc_message_board::Page;
+use omc_message_board::PageRequest;
+use omc_message_board::SubscriptionChange;
+use omc_tools::FunctionCallError;
+use omc_tools::JsonToolOutput;
+use omc_tools::ResponsesApiNamespace;
+use omc_tools::ResponsesApiNamespaceTool;
+use omc_tools::ToolCall;
+use omc_tools::ToolExecutor;
+use omc_tools::ToolExecutorFuture;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::json;
@@ -140,7 +140,7 @@ impl ToolExecutor for SubscriptionTool {
             };
             Ok(
                 Box::new(JsonToolOutput::new(response).with_external_context())
-                    as Box<dyn codex_tools::ToolOutput>,
+                    as Box<dyn omc_tools::ToolOutput>,
             )
         })
     }

@@ -2,9 +2,9 @@
 
 use crate::app::test_support::make_test_app;
 use crate::chatwidget::tests::render_bottom_popup;
-use codex_config::types::BuiltinStatusLine;
-use codex_config::types::StatusLineProviderId;
-use codex_config::types::StatusLineSelection;
+use omc_config::types::BuiltinStatusLine;
+use omc_config::types::StatusLineProviderId;
+use omc_config::types::StatusLineSelection;
 use pretty_assertions::assert_eq;
 
 

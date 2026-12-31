@@ -5,22 +5,22 @@
 use crate::app_server_session::SIDE_CHAT_SOURCE;
 use crate::legacy_core::config::Config;
 use crate::worktree_startup::WorktreeSourceConfig;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::DynamicToolCallOutputContentItem;
-use codex_app_server_protocol::DynamicToolCallResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadAttachmentAddParams;
-use codex_app_server_protocol::ThreadAttachmentAddResponse;
-use codex_app_server_protocol::ThreadAttachmentListParams;
-use codex_app_server_protocol::ThreadAttachmentListResponse;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadSource;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_worktree::CreateWorktree;
-use codex_worktree::WorktreeManager;
-use codex_worktree::WorktreeSettings;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::DynamicToolCallOutputContentItem;
+use omc_app_server_protocol::DynamicToolCallResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadAttachmentAddParams;
+use omc_app_server_protocol::ThreadAttachmentAddResponse;
+use omc_app_server_protocol::ThreadAttachmentListParams;
+use omc_app_server_protocol::ThreadAttachmentListResponse;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadSource;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_worktree::CreateWorktree;
+use omc_worktree::WorktreeManager;
+use omc_worktree::WorktreeSettings;
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::json;
@@ -80,7 +80,7 @@ impl ManagedWorktreeTools {
             &config.codex_home,
             /*cwd*/ None,
             Vec::new(),
-            codex_config::ConfigLoadOptions::default(),
+            omc_config::ConfigLoadOptions::default(),
         )
         .await?;
         Ok(Self {
@@ -204,7 +204,7 @@ impl ManagedWorktreeTools {
                     .ok_or("Server cannot verify the task's execution environment")?;
                 if environments.is_empty()
                     || environments.iter().any(|environment| {
-                        environment.environment_id != codex_exec_server::LOCAL_ENVIRONMENT_ID
+                        environment.environment_id != omc_exec_server::LOCAL_ENVIRONMENT_ID
                     })
                 {
                     return Err(
@@ -256,7 +256,7 @@ impl ManagedWorktreeTools {
                         let created = tokio::task::spawn_blocking(move || {
                             let base = match args.revision {
                                 Some(base) => base,
-                                None => codex_worktree::default_worktree_base(&source_cwd)?,
+                                None => omc_worktree::default_worktree_base(&source_cwd)?,
                             };
                             let checkout = manager.create(&CreateWorktree {
                                 source_cwd,

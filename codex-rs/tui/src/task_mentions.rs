@@ -4,16 +4,16 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SortDirection;
-use codex_app_server_protocol::ThreadListParams;
-use codex_app_server_protocol::ThreadListResponse;
-use codex_app_server_protocol::ThreadSortKey;
-use codex_app_server_protocol::ThreadSource;
-use codex_app_server_protocol::UserInput;
-use codex_protocol::ThreadId;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SortDirection;
+use omc_app_server_protocol::ThreadListParams;
+use omc_app_server_protocol::ThreadListResponse;
+use omc_app_server_protocol::ThreadSortKey;
+use omc_app_server_protocol::ThreadSource;
+use omc_app_server_protocol::UserInput;
+use omc_protocol::ThreadId;
 use serde_json::json;
 use tokio_util::task::AbortOnDropHandle;
 use uuid::Uuid;
@@ -163,7 +163,7 @@ impl TaskSearch {
     }
 
     fn task_matches(
-        threads: Vec<codex_app_server_protocol::Thread>,
+        threads: Vec<omc_app_server_protocol::Thread>,
         current: &str,
         cwd: &std::path::Path,
         label_style: ThreadLabelStyle,
@@ -351,8 +351,8 @@ pub(crate) fn apply_task_references(
 
 pub(crate) fn decode_mention_links(
     text: &str,
-    elements: Vec<codex_protocol::user_input::TextElement>,
-) -> (String, Vec<codex_protocol::user_input::TextElement>) {
+    elements: Vec<omc_protocol::user_input::TextElement>,
+) -> (String, Vec<omc_protocol::user_input::TextElement>) {
     decode_mention_links_omitting_spans(text, elements, &HashSet::new())
 }
 
@@ -360,9 +360,9 @@ pub(crate) fn decode_mention_links(
 /// Otherwise a later same-name binding can attach to the wrong label on edit.
 pub(crate) fn decode_mention_links_omitting_spans(
     text: &str,
-    elements: Vec<codex_protocol::user_input::TextElement>,
+    elements: Vec<omc_protocol::user_input::TextElement>,
     unassigned: &HashSet<usize>,
-) -> (String, Vec<codex_protocol::user_input::TextElement>) {
+) -> (String, Vec<omc_protocol::user_input::TextElement>) {
     if elements.is_empty() || (unassigned.is_empty() && !text.contains("](")) {
         return (text.to_string(), elements);
     }

@@ -3,15 +3,15 @@
 #![cfg(test)]
 
 use super::*;
-use codex_core::config::Constrained;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ApprovalMessages;
-use codex_protocol::openai_models::ModelMessages;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::ThreadSettingsOverrides;
+use omc_core::config::Constrained;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ApprovalMessages;
+use omc_protocol::openai_models::ModelMessages;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::ThreadSettingsOverrides;
 use pretty_assertions::assert_eq;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

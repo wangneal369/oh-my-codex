@@ -3,9 +3,9 @@
 use std::future::Future;
 use std::io;
 
-use codex_login::AuthChangeState;
-use codex_login::RequestAuthChange;
-use codex_protocol::error::Result;
+use omc_login::AuthChangeState;
+use omc_login::RequestAuthChange;
+use omc_protocol::error::Result;
 
 use crate::ModelProvider;
 

@@ -3,8 +3,8 @@ use std::collections::hash_map::Entry;
 use std::sync::Arc;
 use std::time::Duration;
 
-use codex_exec_server_protocol::JSONRPCMessage;
-use codex_protocol::protocol::W3cTraceContext;
+use omc_exec_server_protocol::JSONRPCMessage;
+use omc_protocol::protocol::W3cTraceContext;
 use futures::Sink;
 use futures::SinkExt;
 use futures::Stream;
@@ -1105,7 +1105,7 @@ fn classify_harness_key_validation_error(error: &ExecServerError) -> (&'static s
     match error {
         ExecServerError::ApplicationNetworkPolicy(_)
         | ExecServerError::EnvironmentRegistryRequest(
-            codex_http_client::RouteAwareRequestError::Policy(_),
+            omc_http_client::RouteAwareRequestError::Policy(_),
         ) => ("network_policy", None),
         ExecServerError::EnvironmentRegistryAuth(_) => ("registry_auth", None),
         ExecServerError::EnvironmentRegistryHttp { status, .. } => {
@@ -1143,9 +1143,9 @@ mod tests {
     use std::task::Poll;
     use std::time::Duration;
 
-    use codex_exec_server_protocol::JSONRPCRequest;
-    use codex_exec_server_protocol::JSONRPCResponse;
-    use codex_exec_server_protocol::RequestId;
+    use omc_exec_server_protocol::JSONRPCRequest;
+    use omc_exec_server_protocol::JSONRPCResponse;
+    use omc_exec_server_protocol::RequestId;
     use futures::Sink;
     use futures::Stream;
     use futures::channel::mpsc as futures_mpsc;

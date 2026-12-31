@@ -2,35 +2,35 @@
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_core::TurnInputRequest;
-use codex_core::config::Constrained;
-use codex_core::sandboxing::SandboxPermissions;
-use codex_features::Feature;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::models::AdditionalPermissionProfile as PermissionProfile;
-use codex_protocol::models::FileSystemPermissions;
-use codex_protocol::models::PermissionProfile as CorePermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ExecApprovalRequestEvent;
-use codex_protocol::protocol::GranularApprovalConfig;
-use codex_protocol::protocol::GuardianAssessmentStatus;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::request_permissions::PermissionGrantScope;
-use codex_protocol::request_permissions::RequestPermissionProfile;
-use codex_protocol::request_permissions::RequestPermissionsEvent;
-use codex_protocol::request_permissions::RequestPermissionsResponse;
-use codex_protocol::user_input::UserInput;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_core::TurnInputRequest;
+use omc_core::config::Constrained;
+use omc_core::sandboxing::SandboxPermissions;
+use omc_features::Feature;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::models::AdditionalPermissionProfile as PermissionProfile;
+use omc_protocol::models::FileSystemPermissions;
+use omc_protocol::models::PermissionProfile as CorePermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ExecApprovalRequestEvent;
+use omc_protocol::protocol::GranularApprovalConfig;
+use omc_protocol::protocol::GuardianAssessmentStatus;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::request_permissions::PermissionGrantScope;
+use omc_protocol::request_permissions::RequestPermissionProfile;
+use omc_protocol::request_permissions::RequestPermissionsEvent;
+use omc_protocol::request_permissions::RequestPermissionsResponse;
+use omc_protocol::user_input::UserInput;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use core_test_support::AnswerPrompt;
 use core_test_support::responses::ev_apply_patch_custom_tool_call;
 use core_test_support::responses::ev_assistant_message;
@@ -1807,7 +1807,7 @@ async fn partial_request_permissions_grants_do_not_preapprove_new_permissions() 
     let approval_file_system = approval_permissions
         .file_system
         .expect("expected filesystem permissions");
-    let codex_protocol::models::LegacyReadWriteRoots {
+    let omc_protocol::models::LegacyReadWriteRoots {
         read: approval_reads,
         write: approval_writes,
     } = approval_file_system
@@ -1818,7 +1818,7 @@ async fn partial_request_permissions_grants_do_not_preapprove_new_permissions() 
     let mut approval_writes = approval_writes.unwrap_or_default();
     approval_writes.sort_by_key(|path| path.display().to_string());
 
-    let codex_protocol::models::LegacyReadWriteRoots {
+    let omc_protocol::models::LegacyReadWriteRoots {
         write: expected_writes,
         ..
     } = merged_permissions

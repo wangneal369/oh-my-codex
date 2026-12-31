@@ -11,12 +11,12 @@ use super::session::Session;
 use super::step_context::StepContext;
 use super::step_settings::ResolvedStepSettings;
 use crate::state::ReasoningEffortPin;
-use codex_history::CodexHarnessMetadata;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::models::ConfigurationReasoning;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ModelOrigin;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_history::CodexHarnessMetadata;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::models::ConfigurationReasoning;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ModelOrigin;
+use omc_protocol::openai_models::ReasoningEffort;
 
 /// Sampling can establish a pin; compaction must not change live state before it succeeds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

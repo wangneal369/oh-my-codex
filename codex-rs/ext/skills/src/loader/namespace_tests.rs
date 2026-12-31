@@ -1,10 +1,10 @@
-use codex_exec_server::FileSystemEnvironmentAccessor;
-use codex_exec_server::LOCAL_FS;
+use omc_exec_server::FileSystemEnvironmentAccessor;
+use omc_exec_server::LOCAL_FS;
 #[cfg(unix)]
-use codex_protocol::protocol::SkillScope;
+use omc_protocol::protocol::SkillScope;
 #[cfg(unix)]
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use std::collections::HashSet;
 use std::fs;

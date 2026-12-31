@@ -4,13 +4,13 @@ use super::normalize_executor_plugin_mcp_declarations;
 use super::parse_agent_plugin_mcp_config;
 use super::parse_executor_plugin_mcp_config;
 use super::parse_plugin_mcp_config;
-use codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
-use codex_config::McpServerConfig;
-use codex_config::McpServerEnvVar;
-use codex_config::McpServerOAuthConfig;
-use codex_config::McpServerTransportConfig;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
+use omc_config::McpServerConfig;
+use omc_config::McpServerEnvVar;
+use omc_config::McpServerOAuthConfig;
+use omc_config::McpServerTransportConfig;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
@@ -609,7 +609,7 @@ fn declared_placement_preserves_local_plugin_normalization() {
     else {
         unreachable!("expected HTTP transport");
     };
-    *http_headers_helper = Some(codex_config::McpHttpHeadersHelper::new("./auth.sh"));
+    *http_headers_helper = Some(omc_config::McpHttpHeadersHelper::new("./auth.sh"));
 
     let outcome = parse_plugin_mcp_config(
         &plugin_root,

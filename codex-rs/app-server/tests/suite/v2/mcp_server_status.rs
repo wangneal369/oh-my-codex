@@ -19,28 +19,28 @@ use axum::body::Bytes;
 use axum::http::HeaderMap;
 use axum::routing::get;
 use axum::routing::post;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::ListMcpServerStatusParams;
-use codex_app_server_protocol::ListMcpServerStatusResponse;
-use codex_app_server_protocol::McpAuthStatus;
-use codex_app_server_protocol::McpServerConnectionStatus;
-use codex_app_server_protocol::McpServerOauthLoginCompletedNotification;
-use codex_app_server_protocol::McpServerOauthLoginResponse;
-use codex_app_server_protocol::McpServerStatusDetail;
-use codex_app_server_protocol::PluginInstallParams;
-use codex_app_server_protocol::PluginInstallResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::TurnEnvironmentParams;
-use codex_core::config::set_project_trust_level;
-use codex_features::Feature;
-use codex_http_client::HttpClientBuilder;
-use codex_protocol::config_types::TrustLevel;
-use codex_rmcp_client::McpOAuthCallbackMode;
-use codex_rmcp_client::resolve_mcp_oauth_callback_url;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::ListMcpServerStatusParams;
+use omc_app_server_protocol::ListMcpServerStatusResponse;
+use omc_app_server_protocol::McpAuthStatus;
+use omc_app_server_protocol::McpServerConnectionStatus;
+use omc_app_server_protocol::McpServerOauthLoginCompletedNotification;
+use omc_app_server_protocol::McpServerOauthLoginResponse;
+use omc_app_server_protocol::McpServerStatusDetail;
+use omc_app_server_protocol::PluginInstallParams;
+use omc_app_server_protocol::PluginInstallResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::TurnEnvironmentParams;
+use omc_core::config::set_project_trust_level;
+use omc_features::Feature;
+use omc_http_client::HttpClientBuilder;
+use omc_protocol::config_types::TrustLevel;
+use omc_rmcp_client::McpOAuthCallbackMode;
+use omc_rmcp_client::resolve_mcp_oauth_callback_url;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::skip_if_remote;
 use core_test_support::stdio_server_bin;
@@ -98,7 +98,7 @@ async fn desktop_socket_mcp_startup(
 ) -> Result<()> {
     let id = uuid::Uuid::now_v7();
     let path =
-        codex_uds::prepare_shared_daemon_socket_directory()?.join(format!("desktop-{id}.sock"));
+        omc_uds::prepare_shared_daemon_socket_directory()?.join(format!("desktop-{id}.sock"));
     let listener = tokio::net::UnixListener::bind(&path)?;
     let _socket = tempfile::TempPath::try_from_path(path)?;
     let (seen, mut requests) = mpsc::unbounded_channel();
@@ -2046,7 +2046,7 @@ async fn mcp_server_status_keeps_same_named_environment_inventory_separate() -> 
         ("env-b", TempDir::new()?, &second_url),
     ];
     let program = toml::Value::String(
-        codex_utils_cargo_bin::cargo_bin("omc")?
+        omc_utils_cargo_bin::cargo_bin("omc")?
             .to_string_lossy()
             .into_owned(),
     );

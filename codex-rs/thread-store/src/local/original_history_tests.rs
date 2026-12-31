@@ -4,9 +4,9 @@
 use std::fs::OpenOptions;
 use std::io::Write;
 
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::HistoryPosition;
-use codex_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::HistoryPosition;
+use omc_protocol::protocol::ThreadHistoryMode;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 

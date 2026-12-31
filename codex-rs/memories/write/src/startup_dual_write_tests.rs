@@ -1,7 +1,7 @@
 //! Exercises dual-write and v2 cutover through model requests and committed versioned state.
 
 use super::*;
-use codex_protocol::MemoryVersion;
+use omc_protocol::MemoryVersion;
 use core_test_support::responses::sse_response;
 use pretty_assertions::assert_eq;
 use wiremock::Mock;

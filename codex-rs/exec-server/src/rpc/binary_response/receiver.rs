@@ -7,9 +7,9 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use bytes::Bytes;
-use codex_exec_server_protocol::JSONRPCMessage;
-use codex_exec_server_protocol::JSONRPCNotification;
-use codex_exec_server_protocol::RequestId;
+use omc_exec_server_protocol::JSONRPCMessage;
+use omc_exec_server_protocol::JSONRPCNotification;
+use omc_exec_server_protocol::RequestId;
 use futures::Stream;
 use serde::Serialize;
 use tokio::sync::OwnedSemaphorePermit;

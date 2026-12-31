@@ -3,14 +3,14 @@
 use std::path::Path;
 
 use crate::app_server_session::AppServerSession;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::SessionSource;
-use codex_app_server_protocol::Thread;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadListParams;
-use codex_app_server_protocol::ThreadSortKey;
-use codex_app_server_protocol::ThreadSourceKind;
-use codex_protocol::ThreadId;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::SessionSource;
+use omc_app_server_protocol::Thread;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadListParams;
+use omc_app_server_protocol::ThreadSortKey;
+use omc_app_server_protocol::ThreadSourceKind;
+use omc_protocol::ThreadId;
 use color_eyre::eyre::Result;
 use color_eyre::eyre::WrapErr;
 
@@ -108,7 +108,7 @@ pub(super) async fn lookup(
                     .await
                     .wrap_err("failed to list sessions while resolving session label")?;
                 unverified_pagination |= response.next_cursor.as_deref().is_some_and(|cursor| {
-                    !cursor.contains('|') || codex_rollout::parse_cursor(cursor).is_none()
+                    !cursor.contains('|') || omc_rollout::parse_cursor(cursor).is_none()
                 });
                 // A derived title can hide an explicit exec name or survive migration
                 // as the displayed name. Check the page against the local rename index.
@@ -123,7 +123,7 @@ pub(super) async fn lookup(
                     })
                     .map(|thread| ThreadId::from_string(&thread.id))
                     .collect::<Result<_, _>>()?;
-                let exec_names = codex_rollout::find_thread_names_by_ids(codex_home, &ids)
+                let exec_names = omc_rollout::find_thread_names_by_ids(codex_home, &ids)
                     .await
                     .wrap_err("failed to verify exec session names")?;
                 for thread in response.data {
@@ -142,12 +142,12 @@ pub(super) async fn lookup(
                     }
                     if !remote && let Some(path) = thread.path.as_ref() {
                         let expected_root = codex_home.join(match collection {
-                            SessionCollection::Active => codex_rollout::SESSIONS_SUBDIR,
-                            SessionCollection::Archived => codex_rollout::ARCHIVED_SESSIONS_SUBDIR,
+                            SessionCollection::Active => omc_rollout::SESSIONS_SUBDIR,
+                            SessionCollection::Archived => omc_rollout::ARCHIVED_SESSIONS_SUBDIR,
                         });
                         if !path.starts_with(expected_root)
                             || (thread.history_mode == ThreadHistoryMode::Legacy
-                                && codex_rollout::existing_rollout_path(path).await.is_none())
+                                && omc_rollout::existing_rollout_path(path).await.is_none())
                         {
                             continue;
                         }
@@ -190,7 +190,7 @@ pub(super) async fn lookup(
                     }
                     if needs_index(&current) {
                         // Recheck the latest entry, including a rename or clear since listing.
-                        let indexed = codex_rollout::find_thread_name_by_id(codex_home, &thread_id)
+                        let indexed = omc_rollout::find_thread_name_by_id(codex_home, &thread_id)
                             .await
                             .wrap_err("failed to verify exec session name")?;
                         let indexed_matches = indexed.as_deref().map(str::trim) == Some(name);

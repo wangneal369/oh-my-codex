@@ -1,6 +1,6 @@
 use super::*;
-use codex_tools::JsonSchemaPrimitiveType;
-use codex_tools::JsonSchemaType;
+use omc_tools::JsonSchemaPrimitiveType;
+use omc_tools::JsonSchemaType;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 

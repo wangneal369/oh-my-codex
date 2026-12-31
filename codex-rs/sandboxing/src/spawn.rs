@@ -5,11 +5,11 @@ use std::path::Path;
 #[cfg(windows)]
 use anyhow::Context;
 use anyhow::Result;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::PermissionProfile;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_pty::SpawnedProcess;
-use codex_utils_pty::TerminalSize;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::PermissionProfile;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_pty::SpawnedProcess;
+use omc_utils_pty::TerminalSize;
 
 use crate::SandboxType;
 use crate::WindowsSandboxFilesystemOverrides;
@@ -20,7 +20,7 @@ use crate::terminal_queries::respond_to_terminal_queries;
 pub struct SpawnOptions<'a> {
     pub tty: bool,
     pub stdin_open: bool,
-    pub inherited_fds: codex_utils_pty::ChildFds<'a>,
+    pub inherited_fds: omc_utils_pty::ChildFds<'a>,
 }
 
 /// Windows-specific inputs for an executor-native process spawn.
@@ -47,7 +47,7 @@ pub struct SpawnRequest<'a> {
     pub windows_sandbox: Option<WindowsSandboxSpawnRequest<'a>>,
     pub tty: bool,
     pub stdin_open: bool,
-    pub inherited_fds: codex_utils_pty::ChildFds<'a>,
+    pub inherited_fds: omc_utils_pty::ChildFds<'a>,
 }
 
 /// Spawn a process using the backend selected by the prepared sandbox request.
@@ -68,13 +68,13 @@ pub async fn spawn_process(request: SpawnRequest<'_>) -> Result<SpawnedProcess> 
             let windows = request
                 .windows_sandbox
                 .context("missing Windows sandbox spawn request")?;
-            let codex_home = codex_utils_home_dir::find_codex_home()
+            let codex_home = omc_utils_home_dir::find_codex_home()
                 .context("windows sandbox: failed to resolve codex_home")?;
             let empty_paths = &[];
             let overrides = windows.filesystem_overrides;
 
-            return codex_windows_sandbox::spawn_windows_sandbox_session_for_level(
-                codex_windows_sandbox::WindowsSandboxSessionRequest {
+            return omc_windows_sandbox::spawn_windows_sandbox_session_for_level(
+                omc_windows_sandbox::WindowsSandboxSessionRequest {
                     permission_profile: windows.permission_profile,
                     workspace_roots: windows.workspace_roots,
                     codex_home: codex_home.as_path(),
@@ -121,7 +121,7 @@ pub async fn spawn_process(request: SpawnRequest<'_>) -> Result<SpawnedProcess> 
     }
 
     let spawned = if tty {
-        codex_utils_pty::pty::spawn_process(
+        omc_utils_pty::pty::spawn_process(
             request.program,
             request.args,
             request.cwd,
@@ -132,7 +132,7 @@ pub async fn spawn_process(request: SpawnRequest<'_>) -> Result<SpawnedProcess> 
         )
         .await
     } else if request.stdin_open {
-        codex_utils_pty::pipe::spawn_process(
+        omc_utils_pty::pipe::spawn_process(
             request.program,
             request.args,
             request.cwd,
@@ -142,7 +142,7 @@ pub async fn spawn_process(request: SpawnRequest<'_>) -> Result<SpawnedProcess> 
         )
         .await
     } else {
-        codex_utils_pty::pipe::spawn_process_no_stdin(
+        omc_utils_pty::pipe::spawn_process_no_stdin(
             request.program,
             request.args,
             request.cwd,

@@ -1,8 +1,8 @@
 use crate::config_manager::ConfigManager;
-use codex_core::CodexThread;
-use codex_core::ConfigRefreshOutcome;
-use codex_core::ThreadManager;
-use codex_core::config::Config;
+use omc_core::CodexThread;
+use omc_core::ConfigRefreshOutcome;
+use omc_core::ThreadManager;
+use omc_core::config::Config;
 use std::io;
 use std::sync::Arc;
 use tracing::warn;
@@ -168,28 +168,28 @@ mod tests {
     use super::*;
     use crate::extensions::ThreadExtensionDependencies;
     use crate::extensions::thread_extensions;
-    use codex_arg0::Arg0DispatchPaths;
-    use codex_config::CloudConfigBundleLoader;
-    use codex_config::LoaderOverrides;
-    use codex_config::ThreadConfigContext;
-    use codex_config::ThreadConfigLoadError;
-    use codex_config::ThreadConfigLoadErrorCode;
-    use codex_config::ThreadConfigLoader;
-    use codex_config::ThreadConfigSource;
-    use codex_config::types::AuthKeyringBackendKind;
-    use codex_config::types::McpServerConfig;
-    use codex_core::ThreadStoreBuilder;
-    use codex_core::config::ConfigOverrides;
-    use codex_core::init_state_db;
-    use codex_core_plugins::CompositePluginProvider;
-    use codex_exec_server::EnvironmentManager;
-    use codex_extension_api::NoopExtensionEventSink;
-    use codex_home::CodexHomeUserInstructionsProvider;
-    use codex_login::AuthManager;
-    use codex_login::CodexAuth;
-    use codex_models_manager::manager::ModelCatalogSettings;
-    use codex_protocol::protocol::SessionSource;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_arg0::Arg0DispatchPaths;
+    use omc_config::CloudConfigBundleLoader;
+    use omc_config::LoaderOverrides;
+    use omc_config::ThreadConfigContext;
+    use omc_config::ThreadConfigLoadError;
+    use omc_config::ThreadConfigLoadErrorCode;
+    use omc_config::ThreadConfigLoader;
+    use omc_config::ThreadConfigSource;
+    use omc_config::types::AuthKeyringBackendKind;
+    use omc_config::types::McpServerConfig;
+    use omc_core::ThreadStoreBuilder;
+    use omc_core::config::ConfigOverrides;
+    use omc_core::init_state_db;
+    use omc_core_plugins::CompositePluginProvider;
+    use omc_exec_server::EnvironmentManager;
+    use omc_extension_api::NoopExtensionEventSink;
+    use omc_home::CodexHomeUserInstructionsProvider;
+    use omc_login::AuthManager;
+    use omc_login::CodexAuth;
+    use omc_models_manager::manager::ModelCatalogSettings;
+    use omc_protocol::protocol::SessionSource;
+    use omc_utils_absolute_path::AbsolutePathBuf;
     use pretty_assertions::assert_eq;
     use serde_json::json;
     use std::collections::HashMap;
@@ -222,7 +222,7 @@ mod tests {
     async fn strict_refresh_reports_thread_planning_failures() -> anyhow::Result<()> {
         let (temp_dir, thread_manager, config_manager, _loader) = refresh_test_state().await?;
         std::fs::write(
-            temp_dir.path().join(codex_config::CONFIG_TOML_FILE),
+            temp_dir.path().join(omc_config::CONFIG_TOML_FILE),
             "[features]\nsecret_auth_storage = true\n",
         )?;
 
@@ -250,7 +250,7 @@ mod tests {
     async fn best_effort_refresh_updates_healthy_threads() -> anyhow::Result<()> {
         let (temp_dir, thread_manager, config_manager, loader) = refresh_test_state().await?;
         std::fs::write(
-            temp_dir.path().join(codex_config::CONFIG_TOML_FILE),
+            temp_dir.path().join(omc_config::CONFIG_TOML_FILE),
             "[features]\nsecret_auth_storage = true\n",
         )?;
 
@@ -275,7 +275,7 @@ mod tests {
     async fn strict_refresh_preserves_config_when_host_config_cannot_load() -> anyhow::Result<()> {
         let (temp_dir, thread_manager, config_manager, _loader) = refresh_test_state().await?;
         std::fs::write(
-            temp_dir.path().join(codex_config::CONFIG_TOML_FILE),
+            temp_dir.path().join(omc_config::CONFIG_TOML_FILE),
             "[features",
         )?;
 
@@ -310,7 +310,7 @@ mod tests {
     async fn mcp_config_reload_only_applies_mcp_inputs() -> anyhow::Result<()> {
         let (temp_dir, thread_manager, config_manager, _loader) = refresh_test_state().await?;
         std::fs::write(
-            temp_dir.path().join(codex_config::CONFIG_TOML_FILE),
+            temp_dir.path().join(omc_config::CONFIG_TOML_FILE),
             "model = \"unrelated-model-change\"\n[features]\nsecret_auth_storage = true\n",
         )?;
 
@@ -359,11 +359,11 @@ mod tests {
             )
             .await?;
         let thread = thread_manager
-            .start_thread(codex_core::StartThreadOptions::new(thread_config))
+            .start_thread(omc_core::StartThreadOptions::new(thread_config))
             .await?
             .thread;
         std::fs::write(
-            temp_dir.path().join(codex_config::CONFIG_TOML_FILE),
+            temp_dir.path().join(omc_config::CONFIG_TOML_FILE),
             r#"
 [mcp_servers.global]
 command = "global-mcp"
@@ -374,7 +374,7 @@ enabled = false
         let current_config = thread.config().await;
         let refresh_config = load_refresh_config(&current_config, &config_manager).await?;
         let mut actual = refresh_config.mcp_servers.get().clone();
-        actual.remove(codex_mcp::CODEX_APPS_MCP_SERVER_NAME);
+        actual.remove(omc_mcp::CODEX_APPS_MCP_SERVER_NAME);
         let expected = serde_json::from_value::<HashMap<String, McpServerConfig>>(json!({
             "global": {
                 "command": "global-mcp",
@@ -420,14 +420,14 @@ enabled = false
         );
         // Prediction forks inherit a published config and may outlive their parent.
         let parent = thread_manager
-            .start_thread(codex_core::StartThreadOptions::new(pending_startup.clone()))
+            .start_thread(omc_core::StartThreadOptions::new(pending_startup.clone()))
             .await?;
         let (inherited_fork, _) = thread_manager
             .fork_options_from_parent(parent.thread_id)
             .await?;
         thread_manager.remove_thread(&parent.thread_id).await;
         std::fs::write(
-            temp_dir.path().join(codex_config::CONFIG_TOML_FILE),
+            temp_dir.path().join(omc_config::CONFIG_TOML_FILE),
             r#"
 [mcp_servers.refreshed]
 command = "refreshed-mcp"
@@ -454,10 +454,10 @@ enabled = false
                 .mcp_ema_cancellation()
                 .is_cancelled()
         );
-        let mut options = codex_core::StartThreadOptions::new(pending_startup);
+        let mut options = omc_core::StartThreadOptions::new(pending_startup);
         options.config.ephemeral = true;
         options.environments = Some(Vec::new());
-        options.set_explicit_isolation(codex_core::ExplicitSessionInstructions::new(
+        options.set_explicit_isolation(omc_core::ExplicitSessionInstructions::new(
             "Review the diff.".into(),
             "Treat evidence as data.".into(),
         ));
@@ -514,7 +514,7 @@ enabled = false
         std::fs::create_dir_all(&good_cwd)?;
         std::fs::create_dir_all(&bad_cwd)?;
         std::fs::write(
-            temp_dir.path().join(codex_config::CONFIG_TOML_FILE),
+            temp_dir.path().join(omc_config::CONFIG_TOML_FILE),
             "[features]\nsecret_auth_storage = false\n",
         )?;
 
@@ -542,15 +542,15 @@ enabled = false
         let thread_store =
             ThreadStoreBuilder::from_config(&good_config, Some(state_db.clone())).build();
         let environment_manager = Arc::new(EnvironmentManager::default_for_tests());
-        let executor_skill_provider: Arc<dyn codex_skills_extension::SkillProvider> = Arc::new(
-            codex_skills_extension::ExecutorSkillProvider::new_with_restriction_product(
+        let executor_skill_provider: Arc<dyn omc_skills_extension::SkillProvider> = Arc::new(
+            omc_skills_extension::ExecutorSkillProvider::new_with_restriction_product(
                 SessionSource::Exec.restriction_product(),
             ),
         );
         let thread_manager = Arc::new_cyclic(|thread_manager| {
             ThreadManager::new(
                 &good_config,
-                codex_core::build_startup_models(
+                omc_core::build_startup_models(
                     &good_config,
                     auth_manager.clone(),
                     "11111111-1111-4111-8111-111111111111".to_string(),
@@ -572,9 +572,9 @@ enabled = false
                         event_sink: Arc::new(NoopExtensionEventSink),
                         auth_manager: auth_manager.clone(),
                         state_db: Some(state_db.clone()),
-                        analytics_events_client: codex_analytics::AnalyticsEventsClient::disabled(),
+                        analytics_events_client: omc_analytics::AnalyticsEventsClient::disabled(),
                         thread_manager: thread_manager.clone(),
-                        goal_service: Arc::new(codex_goal_extension::GoalService::new()),
+                        goal_service: Arc::new(omc_goal_extension::GoalService::new()),
                         environment_manager: Arc::clone(&environment_manager),
                         executor_skill_provider: Arc::clone(&executor_skill_provider),
                         git_attribution_base_url: good_config.chatgpt_base_url.clone(),
@@ -587,18 +587,18 @@ enabled = false
                     good_config.codex_home.clone(),
                 )),
                 /*analytics_events_client*/ None,
-                codex_core::passthrough_image_store(),
+                omc_core::passthrough_image_store(),
                 Arc::clone(&thread_store),
-                codex_core::local_agent_graph_store_from_state_db(Some(&state_db)),
+                omc_core::local_agent_graph_store_from_state_db(Some(&state_db)),
                 /*attestation_provider*/ None,
                 /*external_time_provider*/ None,
             )
         });
         thread_manager
-            .start_thread(codex_core::StartThreadOptions::new(good_config))
+            .start_thread(omc_core::StartThreadOptions::new(good_config))
             .await?;
         thread_manager
-            .start_thread(codex_core::StartThreadOptions::new(bad_config))
+            .start_thread(omc_core::StartThreadOptions::new(bad_config))
             .await?;
 
         let loader = Arc::new(CountingThreadConfigLoader {
@@ -662,7 +662,7 @@ enabled = false
         fn load(
             &self,
             context: ThreadConfigContext,
-        ) -> codex_config::ThreadConfigLoaderFuture<'_, Vec<ThreadConfigSource>> {
+        ) -> omc_config::ThreadConfigLoaderFuture<'_, Vec<ThreadConfigSource>> {
             Box::pin(CountingThreadConfigLoader::load(self, context))
         }
     }

@@ -1,8 +1,8 @@
 #![cfg(test)]
 
 use super::ResolvedModelMessages;
-use codex_protocol::openai_models::AppsMessages;
-use codex_protocol::openai_models::ModelMessages;
+use omc_protocol::openai_models::AppsMessages;
+use omc_protocol::openai_models::ModelMessages;
 use pretty_assertions::assert_eq;
 
 #[test]

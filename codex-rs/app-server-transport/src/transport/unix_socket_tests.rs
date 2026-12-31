@@ -10,11 +10,11 @@ use super::unix_socket::acquire_removable_app_server_startup_lock;
 #[cfg(unix)]
 use super::unix_socket::try_acquire_removable_app_server_startup_lock;
 use crate::websocket_compression::WebSocketCompression;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::JSONRPCNotification;
-use codex_uds::UnixStream;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_home_dir::find_codex_home;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::JSONRPCNotification;
+use omc_uds::UnixStream;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_home_dir::find_codex_home;
 use futures::SinkExt;
 use futures::StreamExt;
 use pretty_assertions::assert_eq;
@@ -425,7 +425,7 @@ async fn control_socket_file_is_private_after_bind() {
     assert_eq!(
         physical_path.parent(),
         Some(
-            codex_uds::shared_daemon_socket_directory()
+            omc_uds::shared_daemon_socket_directory()
                 .unwrap()
                 .as_path()
         )

@@ -5,15 +5,15 @@ use futures::stream::FuturesUnordered;
 use serde_json::Map;
 use serde_json::Value;
 
-use codex_protocol::hooks::HOOK_TIMING_TARGET;
-use codex_protocol::protocol::HookCompletedEvent;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookExecutionMode;
-use codex_protocol::protocol::HookHandlerType;
-use codex_protocol::protocol::HookOutputEntryKind;
-use codex_protocol::protocol::HookRunStatus;
-use codex_protocol::protocol::HookRunSummary;
-use codex_protocol::protocol::HookScope;
+use omc_protocol::hooks::HOOK_TIMING_TARGET;
+use omc_protocol::protocol::HookCompletedEvent;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookExecutionMode;
+use omc_protocol::protocol::HookHandlerType;
+use omc_protocol::protocol::HookOutputEntryKind;
+use omc_protocol::protocol::HookRunStatus;
+use omc_protocol::protocol::HookRunSummary;
+use omc_protocol::protocol::HookScope;
 
 use super::ClaudeHooksEngine;
 use super::ConfiguredHandler;
@@ -289,7 +289,7 @@ fn record_timing(
 }
 
 pub(super) fn timing_plugin(entry: &super::HookListEntry) -> Option<String> {
-    let id = codex_plugin::PluginId::parse(entry.plugin_id.as_deref()?).ok()?;
+    let id = omc_plugin::PluginId::parse(entry.plugin_id.as_deref()?).ok()?;
     (id.plugin_name.len() <= 64).then_some(id.plugin_name)
 }
 
@@ -336,7 +336,7 @@ pub(crate) fn completed_summary(
     handler: &ConfiguredHandler,
     run_result: &HandlerRunResult,
     status: HookRunStatus,
-    entries: Vec<codex_protocol::protocol::HookOutputEntry>,
+    entries: Vec<omc_protocol::protocol::HookOutputEntry>,
 ) -> HookRunSummary {
     let source_path = match &handler.source_path {
         HandlerSourcePath::Local(path) => path.clone().into(),
@@ -429,30 +429,30 @@ pub(crate) fn hook_scope_label(scope: HookScope) -> &'static str {
     }
 }
 
-pub(crate) fn hook_source_label(source: codex_protocol::protocol::HookSource) -> &'static str {
+pub(crate) fn hook_source_label(source: omc_protocol::protocol::HookSource) -> &'static str {
     match source {
-        codex_protocol::protocol::HookSource::System => "system",
-        codex_protocol::protocol::HookSource::User => "user",
-        codex_protocol::protocol::HookSource::Project => "project",
-        codex_protocol::protocol::HookSource::Mdm => "mdm",
-        codex_protocol::protocol::HookSource::SessionFlags => "session_flags",
-        codex_protocol::protocol::HookSource::Plugin => "plugin",
-        codex_protocol::protocol::HookSource::CloudRequirements => "cloud_requirements",
-        codex_protocol::protocol::HookSource::CloudManagedConfig => "cloud_managed_config",
-        codex_protocol::protocol::HookSource::LegacyManagedConfigFile => {
+        omc_protocol::protocol::HookSource::System => "system",
+        omc_protocol::protocol::HookSource::User => "user",
+        omc_protocol::protocol::HookSource::Project => "project",
+        omc_protocol::protocol::HookSource::Mdm => "mdm",
+        omc_protocol::protocol::HookSource::SessionFlags => "session_flags",
+        omc_protocol::protocol::HookSource::Plugin => "plugin",
+        omc_protocol::protocol::HookSource::CloudRequirements => "cloud_requirements",
+        omc_protocol::protocol::HookSource::CloudManagedConfig => "cloud_managed_config",
+        omc_protocol::protocol::HookSource::LegacyManagedConfigFile => {
             "legacy_managed_config_file"
         }
-        codex_protocol::protocol::HookSource::LegacyManagedConfigMdm => "legacy_managed_config_mdm",
-        codex_protocol::protocol::HookSource::Unknown => "unknown",
+        omc_protocol::protocol::HookSource::LegacyManagedConfigMdm => "legacy_managed_config_mdm",
+        omc_protocol::protocol::HookSource::Unknown => "unknown",
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use codex_protocol::protocol::HookEventName;
-    use codex_protocol::protocol::HookSource;
-    use codex_utils_absolute_path::test_support::PathBufExt;
-    use codex_utils_absolute_path::test_support::test_path_buf;
+    use omc_protocol::protocol::HookEventName;
+    use omc_protocol::protocol::HookSource;
+    use omc_utils_absolute_path::test_support::PathBufExt;
+    use omc_utils_absolute_path::test_support::test_path_buf;
     use pretty_assertions::assert_eq;
 
     use super::ConfiguredHandler;

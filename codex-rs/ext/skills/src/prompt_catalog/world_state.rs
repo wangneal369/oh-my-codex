@@ -13,15 +13,15 @@ use crate::render::SkillMetadataBudget;
 use crate::render_observability::CatalogSurface;
 use crate::render_observability::record_catalog_render;
 use crate::step_state::SkillsStepState;
-use codex_extension_api::ExtensionMetrics;
-use codex_extension_api::PreviousWorldStateSection;
-use codex_extension_api::RenderedWorldStateFragment;
-use codex_extension_api::WorldStateSectionContribution;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::input_text;
-use codex_protocol::protocol::SKILLS_INSTRUCTIONS_CLOSE_TAG;
-use codex_protocol::protocol::SKILLS_INSTRUCTIONS_OPEN_TAG;
-use codex_utils_plugins::PluginIndex;
+use omc_extension_api::ExtensionMetrics;
+use omc_extension_api::PreviousWorldStateSection;
+use omc_extension_api::RenderedWorldStateFragment;
+use omc_extension_api::WorldStateSectionContribution;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::input_text;
+use omc_protocol::protocol::SKILLS_INSTRUCTIONS_CLOSE_TAG;
+use omc_protocol::protocol::SKILLS_INSTRUCTIONS_OPEN_TAG;
+use omc_utils_plugins::PluginIndex;
 use serde::Deserialize;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -255,7 +255,7 @@ impl CatalogSnapshot {
             let render = |cap| (row.line(layout, cap), cap);
             let overhead = size(&body[start..]);
             let fits = |(line, _): &(String, usize)| {
-                line.len() <= codex_utils_string::approx_bytes_for_tokens(super::ENTRY_TOKENS)
+                line.len() <= omc_utils_string::approx_bytes_for_tokens(super::ENTRY_TOKENS)
                     && used + overhead + size(line) <= capacity
             };
             // Existing allocations stay stable even when other skills disappear.

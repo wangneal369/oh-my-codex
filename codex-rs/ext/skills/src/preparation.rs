@@ -15,10 +15,10 @@ use crate::step_state::CatalogStatus;
 use crate::step_state::HostReads;
 use crate::step_state::SkillsStepState;
 use crate::tools::listed_name;
-use codex_config::SkillCatalogLayout;
-use codex_extension_api::StepPreparationInput;
-use codex_protocol::openai_models::ModelInfo;
-use codex_utils_plugins::mcp_connector::sanitize_slug;
+use omc_config::SkillCatalogLayout;
+use omc_extension_api::StepPreparationInput;
+use omc_protocol::openai_models::ModelInfo;
+use omc_utils_plugins::mcp_connector::sanitize_slug;
 use std::collections::HashMap;
 use std::collections::HashSet;
 

@@ -18,9 +18,9 @@ use crate::sidebar_chooser::Discovery;
 use crate::sidebar_tab_strip::SidebarTab;
 use crate::transcript_view::TranscriptView;
 use crate::tui::Tui;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_protocol::ThreadId;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_protocol::ThreadId;
 use ratatui::layout::Rect;
 use std::collections::HashMap;
 use tokio::task::JoinHandle;
@@ -105,7 +105,7 @@ pub(super) struct SidebarPane {
     pub(super) creation: Option<SideCreation>,
     pub(super) close: Option<super::sidebar_close::Confirmation>,
     pub(super) files: Option<super::sidebar_files::Files>,
-    pub(super) opened_files: Vec<codex_utils_path_uri::PathUri>,
+    pub(super) opened_files: Vec<omc_utils_path_uri::PathUri>,
     pub(super) documents: HashMap<uuid::Uuid, super::sidebar_document::Document>,
     pub(super) pending_documents: HashMap<
         crate::backend_id::BackendId,
@@ -819,8 +819,8 @@ impl App {
         &self,
         event: &crate::app_server_session::AppServerSessionEvent,
     ) -> bool {
-        use codex_app_server_client::AppServerEvent;
-        use codex_app_server_protocol::ServerNotification;
+        use omc_app_server_client::AppServerEvent;
+        use omc_app_server_protocol::ServerNotification;
         let AppServerEvent::ServerNotification(notification) = &event.event else {
             return false;
         };

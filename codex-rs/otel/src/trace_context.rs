@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use codex_protocol::protocol::W3cTraceContext;
+use omc_protocol::protocol::W3cTraceContext;
 use tracing::Span;
 
 /// Opaque no-op trace context type (replaces `opentelemetry::Context`).

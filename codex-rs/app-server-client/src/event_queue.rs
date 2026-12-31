@@ -4,7 +4,7 @@
 
 use crate::AppServerEvent;
 use crate::InProcessServerEvent;
-use codex_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ServerNotification;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::Mutex;

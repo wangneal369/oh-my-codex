@@ -2,11 +2,11 @@
 
 use super::*;
 use crate::session::tests::make_session_and_context_with_rx;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::items::AgentMessageItem;
-use codex_protocol::protocol::ItemStartedEvent;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::items::AgentMessageItem;
+use omc_protocol::protocol::ItemStartedEvent;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_utils_path_uri::LegacyAppPathString;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]

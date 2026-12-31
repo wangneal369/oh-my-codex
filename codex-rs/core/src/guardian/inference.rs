@@ -5,11 +5,11 @@
 
 use std::sync::Arc;
 
-use codex_extension_api::ExtensionData;
-use codex_http_client::HttpClientFactory;
-use codex_model_provider::ProviderAuthContext;
-use codex_model_provider::SharedModelProvider;
-use codex_models_manager::manager::SharedModelsManager;
+use omc_extension_api::ExtensionData;
+use omc_http_client::HttpClientFactory;
+use omc_model_provider::ProviderAuthContext;
+use omc_model_provider::SharedModelProvider;
+use omc_models_manager::manager::SharedModelsManager;
 
 use crate::config::Config;
 use crate::config::GuardianInferenceProvider;

@@ -31,10 +31,10 @@ async fn daybreak_status_surfaces_follow_the_model_and_thread_preference() {
     chat.set_feature_enabled(Feature::CliDaybreak, /*enabled*/ true);
     let mut required = crate::test_support::TEST_MODEL_PRESETS[0].clone();
     required.model = "daybreak-only".into();
-    required.available_access_programs = Some(codex_protocol::openai_models::ModelAccessPrograms {
+    required.available_access_programs = Some(omc_protocol::openai_models::ModelAccessPrograms {
         daybreak_availability: Default::default(),
         has_unknown_cyber_programs: false,
-        cyber: vec![codex_protocol::turn_input::CyberAccessProgram::DaybreakBlue],
+        cyber: vec![omc_protocol::turn_input::CyberAccessProgram::DaybreakBlue],
     });
     set_test_model_catalog(&mut chat, vec![required]);
     for model in ["daybreak-only", "unlisted-model"] {

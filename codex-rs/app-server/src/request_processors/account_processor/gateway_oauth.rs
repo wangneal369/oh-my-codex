@@ -5,12 +5,12 @@ use super::*;
 use crate::gateway_oauth_notifications::provider_status;
 use crate::gateway_oauth_notifications::status_fields;
 use crate::transport::ConnectionId;
-use codex_app_server_protocol::GatewayOAuthCancelResponse;
-use codex_app_server_protocol::GatewayOAuthLoginResponse;
-use codex_app_server_protocol::GatewayOAuthReadResponse;
-use codex_login::GatewayAuthStatus;
-use codex_login::OAuthSessionManager;
-use codex_model_provider::GatewayAuthManager;
+use omc_app_server_protocol::GatewayOAuthCancelResponse;
+use omc_app_server_protocol::GatewayOAuthLoginResponse;
+use omc_app_server_protocol::GatewayOAuthReadResponse;
+use omc_login::GatewayAuthStatus;
+use omc_login::OAuthSessionManager;
+use omc_model_provider::GatewayAuthManager;
 use std::collections::hash_map::Entry;
 use std::sync::PoisonError;
 
@@ -128,7 +128,7 @@ impl AccountRequestProcessor {
                 .await
                 .map_err(|err| config_load_error(&err))?;
         }
-        let manager = codex_model_provider::create_model_provider(
+        let manager = omc_model_provider::create_model_provider(
             config.model_provider.clone(),
             Some(Arc::clone(&self.auth_manager)),
         )
@@ -182,7 +182,7 @@ impl AccountRequestProcessor {
 
     pub(crate) async fn gateway_oauth_read(
         &self,
-        params: codex_app_server_protocol::GatewayOAuthReadParams,
+        params: omc_app_server_protocol::GatewayOAuthReadParams,
     ) -> Result<GatewayOAuthReadResponse, JSONRPCErrorError> {
         let (config, manager) = self.gateway_client(params.model_provider).await?;
         let sessions: Vec<_> = manager
@@ -220,7 +220,7 @@ impl AccountRequestProcessor {
 
     pub(crate) async fn gateway_oauth_login(
         &self,
-        params: codex_app_server_protocol::GatewayOAuthLoginParams,
+        params: omc_app_server_protocol::GatewayOAuthLoginParams,
         owner: ConnectionId,
         connection_gate: &crate::connection_rpc_gate::ConnectionRpcGate,
     ) -> Result<GatewayOAuthLoginResponse, JSONRPCErrorError> {
@@ -309,7 +309,7 @@ impl AccountRequestProcessor {
         let login = tokio::spawn(async move {
             let result = session
                 .login_with_device_code(cancel.cancelled(), |prompt| {
-                    let _ = prompt_tx.send(codex_app_server_protocol::GatewayOAuthPrompt {
+                    let _ = prompt_tx.send(omc_app_server_protocol::GatewayOAuthPrompt {
                         login_id: login_id.clone(),
                         verification_url: prompt.verification_uri.to_string(),
                         user_code: prompt.user_code.clone(),
@@ -319,15 +319,15 @@ impl AccountRequestProcessor {
                 .and_then(|()| finish_login(&sessions));
             drop(guard);
             let status = if result.is_ok() {
-                codex_app_server_protocol::GatewayOAuthStatus::Succeeded
+                omc_app_server_protocol::GatewayOAuthStatus::Succeeded
             } else {
-                codex_app_server_protocol::GatewayOAuthStatus::Failed
+                omc_app_server_protocol::GatewayOAuthStatus::Failed
             };
             outgoing
                 .send_server_notification_to_connections(
                     &[owner],
                     ServerNotification::GatewayOAuthChanged(
-                        codex_app_server_protocol::GatewayOAuthChangedNotification {
+                        omc_app_server_protocol::GatewayOAuthChangedNotification {
                             login_id: Some(login_id),
                             auth_url: None,
                             provider_id,
@@ -366,11 +366,11 @@ impl AccountRequestProcessor {
             result = &mut login => result,
             url = url_rx => {
                 if let Ok(url) = url {
-                    let notification = codex_app_server_protocol::GatewayOAuthChangedNotification {
+                    let notification = omc_app_server_protocol::GatewayOAuthChangedNotification {
                         login_id: None,
                         auth_url: Some(url),
                         provider_id: provider_id.to_owned(),
-                        status: codex_app_server_protocol::GatewayOAuthStatus::Started,
+                        status: omc_app_server_protocol::GatewayOAuthStatus::Started,
                         error: None,
                     };
                     self.outgoing.send_server_notification_to_connections(

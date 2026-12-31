@@ -3,17 +3,17 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Context as _;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_exec_server::Environment;
-use codex_exec_server::HttpClient;
-use codex_rmcp_client::McpOAuthCallbackMode;
-use codex_rmcp_client::McpOAuthClientRegistration;
-use codex_rmcp_client::OAuthDiscoveryTimeout;
-use codex_rmcp_client::StreamableHttpOAuthDiscovery;
-use codex_rmcp_client::StreamableHttpRedirectMode;
-use codex_rmcp_client::discover_streamable_http_oauth;
-use codex_rmcp_client::perform_oauth_login_return_url;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_exec_server::Environment;
+use omc_exec_server::HttpClient;
+use omc_rmcp_client::McpOAuthCallbackMode;
+use omc_rmcp_client::McpOAuthClientRegistration;
+use omc_rmcp_client::OAuthDiscoveryTimeout;
+use omc_rmcp_client::StreamableHttpOAuthDiscovery;
+use omc_rmcp_client::StreamableHttpRedirectMode;
+use omc_rmcp_client::discover_streamable_http_oauth;
+use omc_rmcp_client::perform_oauth_login_return_url;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use tokio::time::timeout;
@@ -631,7 +631,7 @@ async fn interactive_oauth_rejects_untrusted_authorization_metadata() -> anyhow:
 
         for oauth_client_id in [None, Some("preregistered-client")] {
             let oauth_config =
-                oauth_client_id.map(|client_id| codex_config::McpServerOAuthConfig {
+                oauth_client_id.map(|client_id| omc_config::McpServerOAuthConfig {
                     client_id: Some(client_id.to_string()),
                     ..Default::default()
                 });

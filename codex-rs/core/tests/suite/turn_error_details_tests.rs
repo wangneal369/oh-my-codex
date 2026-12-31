@@ -1,16 +1,16 @@
 //! Verify error hooks retain backend details without changing compaction outcomes.
 
-use codex_core::TurnInputRequest;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::TurnErrorInput;
-use codex_extension_api::TurnLifecycleContributor;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::RateLimitReachedType;
-use codex_protocol::user_input::UserInput;
+use omc_core::TurnInputRequest;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::TurnErrorInput;
+use omc_extension_api::TurnLifecycleContributor;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::RateLimitReachedType;
+use omc_protocol::user_input::UserInput;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::test_codex::test_codex;

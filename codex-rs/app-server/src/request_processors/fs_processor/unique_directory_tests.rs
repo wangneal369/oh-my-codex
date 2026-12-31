@@ -2,7 +2,7 @@
 //! Exercise recovery when a child name is taken after the parent claim.
 
 use super::create_children;
-use codex_exec_server::LOCAL_FS;
+use omc_exec_server::LOCAL_FS;
 use pretty_assertions::assert_eq;
 use std::fs;
 use std::io;

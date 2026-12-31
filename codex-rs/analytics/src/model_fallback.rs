@@ -1,4 +1,4 @@
-use codex_protocol::turn_input::CyberAccessProgram;
+use omc_protocol::turn_input::CyberAccessProgram;
 use serde::Serialize;
 
 #[derive(Clone, Serialize)]

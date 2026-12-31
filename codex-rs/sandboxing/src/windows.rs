@@ -6,7 +6,7 @@ use crate::WindowsSandboxProxySettingsMode;
 #[cfg(windows)]
 use crate::manager::SandboxBackend;
 #[cfg(windows)]
-use codex_network_proxy::NetworkProxy;
+use omc_network_proxy::NetworkProxy;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 #[cfg(windows)]
@@ -14,15 +14,15 @@ use std::io;
 use std::path::Path;
 use std::path::PathBuf;
 
-use codex_network_proxy::ManagedProxyRouting;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemPolicyProjection;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::ResolvedFileSystemPermissions;
-use codex_protocol::permissions::compatibility_writable_roots_for_permission_profile;
-use codex_protocol::protocol::WritableRoot;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_network_proxy::ManagedProxyRouting;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemPolicyProjection;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::ResolvedFileSystemPermissions;
+use omc_protocol::permissions::compatibility_writable_roots_for_permission_profile;
+use omc_protocol::protocol::WritableRoot;
+use omc_utils_absolute_path::AbsolutePathBuf;
 
 use crate::SandboxType;
 
@@ -56,7 +56,7 @@ impl SandboxBackend for WindowsToken<'_> {
         policy_cwd: &AbsolutePathBuf,
     ) -> Result<(), SandboxTransformError> {
         if self.file_system_helper {
-            let codex_home = codex_utils_home_dir::find_codex_home()
+            let codex_home = omc_utils_home_dir::find_codex_home()
                 .map_err(|err| SandboxTransformError::WindowsSandboxPreparation(err.to_string()))?;
             crate::manager::wrap_windows_file_system_helper(
                 exec,
@@ -143,7 +143,7 @@ impl WindowsSandboxFilesystemOverrides {
         file_system.remove_skip_missing_path_entries();
         if use_elevated {
             #[cfg(windows)]
-            codex_windows_sandbox::resolve_workload_temp_paths(&mut file_system, workload_env);
+            omc_windows_sandbox::resolve_workload_temp_paths(&mut file_system, workload_env);
             #[cfg(not(windows))]
             let _ = workload_env;
         } else if !windows_policy_has_root_read_access(&file_system, sandbox_policy_cwd) {
@@ -157,7 +157,7 @@ impl WindowsSandboxFilesystemOverrides {
             .resolve_for_enforcement(sandbox_policy_cwd, FileSystemPolicyProjection::Native)
             .map_err(|err| err.to_string())?;
         let additional_deny_read_paths =
-            codex_windows_sandbox::expand_windows_deny_read_paths(&resolved, sandbox_policy_cwd)?;
+            omc_windows_sandbox::expand_windows_deny_read_paths(&resolved, sandbox_policy_cwd)?;
         if use_elevated {
             return elevated_overrides(
                 permission_profile,

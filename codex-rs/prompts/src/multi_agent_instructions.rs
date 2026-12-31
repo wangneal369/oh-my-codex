@@ -2,10 +2,10 @@
 //! The segment owns rendering and attribution; consumers select and capture its inputs.
 
 use crate::without_update_plan_instructions;
-use codex_context_fragments::ContextualUserFragment;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::input_text;
+use omc_context_fragments::ContextualUserFragment;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::input_text;
 
 const DEFAULT_MULTI_AGENT_V2_MODEL_OVERRIDE_USAGE_HINT_TEXT: &str = "Full-history forks (`fork_turns` omitted or `\"all\"`) inherit the parent model and reasoning effort and do not accept overrides. Only set `model` or `reasoning_effort` when explicitly requested by the user, applicable `AGENTS.md` instructions, or skill instructions; when doing so, set `fork_turns` to `\"none\"`.";
 const DEFAULT_MULTI_AGENT_V2_WAIT_AGENT_USAGE_HINT_TEXT: &str =
@@ -26,7 +26,7 @@ pub enum MultiAgentRoleInstructions {
     Configured(String),
     /// Selected catalog or bundled text, composed with captured runtime guidance.
     Composed {
-        version: codex_protocol::protocol::MultiAgentVersion,
+        version: omc_protocol::protocol::MultiAgentVersion,
         base: String,
         omit_update_plan_instructions: bool,
         max_concurrency: usize,
@@ -89,14 +89,14 @@ impl ContextualUserFragment for MultiAgentRoleInstructions {
                 } else {
                     String::new()
                 };
-                let direct_only = if *version == codex_protocol::protocol::MultiAgentVersion::V2
+                let direct_only = if *version == omc_protocol::protocol::MultiAgentVersion::V2
                     && !tools_in_code_mode
                 {
                     DIRECT_ONLY_USAGE_HINT
                 } else {
                     ""
                 };
-                let shared = if *version == codex_protocol::protocol::MultiAgentVersion::V3 {
+                let shared = if *version == omc_protocol::protocol::MultiAgentVersion::V3 {
                     "Agents share the working directory and can see each other's edits.\n"
                 } else {
                     DEFAULT_MULTI_AGENT_V2_SHARED_USAGE_HINT_TEXT

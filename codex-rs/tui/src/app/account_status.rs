@@ -4,8 +4,8 @@
 use super::App;
 use crate::app_event::AppEvent;
 use crate::app_server_session::AppServerSession;
-use codex_app_server_protocol::Account;
-use codex_app_server_protocol::RequestId;
+use omc_app_server_protocol::Account;
+use omc_app_server_protocol::RequestId;
 use std::time::Duration;
 use uuid::Uuid;
 
@@ -13,7 +13,7 @@ pub(super) struct AccountEmailRequestId {
     pub(super) id: Uuid,
     pub(super) backend_id: crate::backend_id::BackendId,
     pub(super) provider_id: String,
-    pub(super) provider: Option<codex_model_provider_info::ModelProviderInfo>,
+    pub(super) provider: Option<omc_model_provider_info::ModelProviderInfo>,
     pub(super) uses_openai_auth: bool,
 }
 

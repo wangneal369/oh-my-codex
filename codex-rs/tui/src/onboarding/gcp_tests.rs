@@ -3,11 +3,11 @@
 //! Exercises Google Cloud onboarding through the widget and embedded app-server.
 
 use super::*;
-use codex_app_server_protocol::ConfigBatchWriteParams;
-use codex_app_server_protocol::ConfigEdit;
-use codex_app_server_protocol::ConfigWriteResponse;
-use codex_app_server_protocol::MergeStrategy;
-use codex_features::Feature;
+use omc_app_server_protocol::ConfigBatchWriteParams;
+use omc_app_server_protocol::ConfigEdit;
+use omc_app_server_protocol::ConfigWriteResponse;
+use omc_app_server_protocol::MergeStrategy;
+use omc_features::Feature;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyModifiers;
 use pretty_assertions::assert_eq;

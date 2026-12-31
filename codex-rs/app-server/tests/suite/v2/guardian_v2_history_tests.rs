@@ -14,25 +14,25 @@ use axum::Router;
 use axum::extract::State;
 use axum::http::header;
 use axum::routing::get;
-use codex_app_server_protocol::ApprovalsReviewer;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::GuardianApprovalReview;
-use codex_app_server_protocol::GuardianApprovalReviewStatus;
-use codex_app_server_protocol::ItemGuardianApprovalReviewCompletedNotification;
-use codex_app_server_protocol::ThreadCompactStartParams;
-use codex_app_server_protocol::ThreadCompactStartResponse;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::UserInput;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_features::Feature;
-use codex_rollout::RolloutItem;
+use omc_app_server_protocol::ApprovalsReviewer;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::GuardianApprovalReview;
+use omc_app_server_protocol::GuardianApprovalReviewStatus;
+use omc_app_server_protocol::ItemGuardianApprovalReviewCompletedNotification;
+use omc_app_server_protocol::ThreadCompactStartParams;
+use omc_app_server_protocol::ThreadCompactStartResponse;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::UserInput;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_features::Feature;
+use omc_rollout::RolloutItem;
 use core_test_support::load_default_config_for_test;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
@@ -287,7 +287,7 @@ async fn guardians_retain_evidence_after_compaction_and_resume(
     ]
     .into_iter()
     .map(|(model, hash)| {
-        let mut info = codex_core::test_support::construct_model_info_offline(model, &config);
+        let mut info = omc_core::test_support::construct_model_info_offline(model, &config);
         info.comp_hash = hash.map(str::to_owned);
         if model == MODEL || model == "resumed-parent" {
             info.auto_review_model_override = Some("codex-auto-review".to_owned());
@@ -710,7 +710,7 @@ async fn guardians_retain_evidence_after_compaction_and_resume(
     }
     let items = rollout
         .lines()
-        .map(codex_rollout::parse_rollout_line)
+        .map(omc_rollout::parse_rollout_line)
         .collect::<std::result::Result<Vec<_>, _>>()?;
     assert_eq!(
         items
@@ -725,7 +725,7 @@ async fn guardians_retain_evidence_after_compaction_and_resume(
             for envelope in checkpoint.replacement_history.iter().flatten() {
                 if matches!(
                     envelope.item,
-                    codex_protocol::models::ResponseItem::Compaction { .. }
+                    omc_protocol::models::ResponseItem::Compaction { .. }
                 ) {
                     assert_eq!(
                         envelope

@@ -2,16 +2,16 @@
 
 use crate::app_event::FeedbackDestination;
 use crate::app_event::FeedbackReceipt;
-use codex_app_server_client::AppServerPath;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_protocol::FeedbackParams;
+use omc_app_server_client::AppServerPath;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_protocol::FeedbackParams;
 use color_eyre::eyre::Result;
 use color_eyre::eyre::eyre;
 
 pub(super) async fn upload_feedback(
     _handle: &AppServerRequestHandle,
     _feedback: FeedbackParams,
-    _share: Option<codex_app_server_protocol::FeedbackModelRequestShare>,
+    _share: Option<omc_app_server_protocol::FeedbackModelRequestShare>,
 ) -> Result<String> {
     Err(eyre!("Feedback uploads are disabled in this build"))
 }

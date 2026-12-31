@@ -4,13 +4,13 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use codex_config::ConfigRequirements;
-use codex_config::types::ApprovalsReviewer;
-use codex_exec_server::EnvironmentManager;
-use codex_login::CodexAuth;
-use codex_mcp::ToolInfo;
-use codex_mcp::ToolPluginContext;
-use codex_tools::DiscoverableTool;
+use omc_config::ConfigRequirements;
+use omc_config::types::ApprovalsReviewer;
+use omc_exec_server::EnvironmentManager;
+use omc_login::CodexAuth;
+use omc_mcp::ToolInfo;
+use omc_mcp::ToolPluginContext;
+use omc_tools::DiscoverableTool;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -117,7 +117,7 @@ pub(crate) fn connector_mention_slug(connector: &AppInfo) -> String {
 
 pub(crate) async fn list_tool_suggest_discoverable_tools_with_auth(
     config: &Config,
-    plugins_manager: &codex_core_plugins::PluginsManager,
+    plugins_manager: &omc_core_plugins::PluginsManager,
     auth: Option<&CodexAuth>,
     _accessible_connectors: &[AppInfo],
     loaded_plugin_app_connector_ids: &[String],
@@ -182,7 +182,7 @@ pub fn with_app_plugin_sources(
 
 #[expect(clippy::too_many_arguments)]
 pub(crate) fn mcp_approvals_reviewer_from_layers(
-    _config_layer_stack: &codex_config::ConfigLayerStack,
+    _config_layer_stack: &omc_config::ConfigLayerStack,
     requirements: &ConfigRequirements,
     default_reviewer: ApprovalsReviewer,
     model: Option<&str>,

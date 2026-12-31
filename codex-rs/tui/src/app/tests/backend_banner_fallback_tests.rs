@@ -2,8 +2,8 @@ use super::*;
 use crate::chatwidget::UserMessage;
 use crate::chatwidget::tests::helpers::normalize_snapshot_paths;
 use crate::chatwidget::tests::helpers::set_fast_mode_test_catalog_for_models;
-use codex_app_server_protocol::GetAccountRateLimitsResponse;
-use codex_app_server_protocol::ThreadSettingsUpdateParams;
+use omc_app_server_protocol::GetAccountRateLimitsResponse;
+use omc_app_server_protocol::ThreadSettingsUpdateParams;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -330,23 +330,23 @@ async fn backend_banner_fallback_handles_settings_failure_and_queued_manual_sele
             configure_fallback_model(&mut app);
         }
         let (client, mut commands, _events) =
-            codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+            omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
         let manual_selection_tx = app.app_event_tx.clone();
         let fake = tokio::spawn(async move {
             let mut settings_requests = 0;
             while let Some(command) = commands.recv().await {
                 match command {
-                    codex_app_server_client::InProcessCommand::Request {
+                    omc_app_server_client::InProcessCommand::Request {
                         request,
                         response_tx,
                     } => {
                         assert!(matches!(
                             *request,
-                            codex_app_server_protocol::ClientRequest::ThreadSettingsUpdate { .. }
+                            omc_app_server_protocol::ClientRequest::ThreadSettingsUpdate { .. }
                         ));
                         settings_requests += 1;
                         let reply = if let Some(error_code) = error_code {
-                            Err(codex_app_server_protocol::JSONRPCErrorError {
+                            Err(omc_app_server_protocol::JSONRPCErrorError {
                                 code: error_code,
                                 message: "settings unavailable".to_string(),
                                 data: None,
@@ -360,7 +360,7 @@ async fn backend_banner_fallback_handles_settings_failure_and_queued_manual_sele
                         };
                         let _ = response_tx.send(Ok(reply));
                     }
-                    codex_app_server_client::InProcessCommand::Shutdown { response_tx } => {
+                    omc_app_server_client::InProcessCommand::Shutdown { response_tx } => {
                         let _ = response_tx.send(Ok(()));
                         break;
                     }
@@ -371,7 +371,7 @@ async fn backend_banner_fallback_handles_settings_failure_and_queued_manual_sele
         });
         let mut server = AppServerSession::new(
             crate::backend_id::BackendId::new(),
-            codex_app_server_client::AppServerClient::InProcess(client),
+            omc_app_server_client::AppServerClient::InProcess(client),
             crate::app_server_session::ThreadParamsMode::Embedded,
         );
         assert!(!crate::app::safety_recourse::supports_server(&server));
@@ -476,7 +476,7 @@ async fn backend_banner_fallback_preserves_permissions_for_first_eligible_cyber_
     let mut app = make_test_app().await;
     assert!(
         app.apply_permission_profile_selection(PermissionProfileSelection {
-            profile_id: codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY.into(),
+            profile_id: omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY.into(),
             approval_policy: Some(AskForApproval::UnlessTrusted),
             approvals_reviewer: Some(ApprovalsReviewer::User),
             display_label: "Read Only".into(),
@@ -542,7 +542,7 @@ async fn backend_banner_fallback_preserves_permissions_for_first_eligible_cyber_
             Some(ReasoningEffortConfig::Medium),
             AskForApproval::UnlessTrusted,
             ApprovalsReviewer::User,
-            codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY.to_string()
+            omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY.to_string()
         ),
     );
     server.shutdown().await?;

@@ -9,10 +9,10 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use chrono::DateTime;
-use codex_app_server_protocol::ThreadHistoryChangeSet;
-use codex_app_server_protocol::project_rollout_line;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::EventMsg;
+use omc_app_server_protocol::ThreadHistoryChangeSet;
+use omc_app_server_protocol::project_rollout_line;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::EventMsg;
 use tracing::warn;
 
 use super::LocalThreadStore;
@@ -56,12 +56,12 @@ pub(super) async fn materialize_missing(
         if store.live_recorders.lock().await.contains_key(&id) {
             return Ok(());
         }
-        if let Ok(file) = tokio::fs::metadata(codex_rollout::plain_rollout_path(path)).await
+        if let Ok(file) = tokio::fs::metadata(omc_rollout::plain_rollout_path(path)).await
             && state.next_byte_offset == file.len()
         {
             return Ok(());
         }
-    } else if !codex_rollout::read_rollout_lines(path, |lines| {
+    } else if !omc_rollout::read_rollout_lines(path, |lines| {
         Ok(lines.nth(1).transpose()?.is_some())
     })
     .await
@@ -159,13 +159,13 @@ async fn materialize_to_sqlite_with_state_db(
     }
     if projection_state.is_none()
         && !rollout.reads.tracks(&rollout.path)
-        && codex_rollout::existing_rollout_path(&rollout.path)
+        && omc_rollout::existing_rollout_path(&rollout.path)
             .await
             .is_none()
     {
         return Ok(());
     }
-    let session_meta = codex_rollout::read_session_meta_line(&rollout.path)
+    let session_meta = omc_rollout::read_session_meta_line(&rollout.path)
         .await
         .map_err(|err| {
             rollout.reads.record_failure(&rollout.path);
@@ -299,7 +299,7 @@ fn read_projection_batches(
             }
         };
         let raw_ordinal = value.get("ordinal").and_then(serde_json::Value::as_u64);
-        let line = match codex_rollout::decode_rollout_line(value) {
+        let line = match omc_rollout::decode_rollout_line(value) {
             Ok(line) => line,
             Err(err) => {
                 warn!(
@@ -480,7 +480,7 @@ impl ProjectionAnomaly {
 }
 
 fn record_projection_outcome(result: &ThreadStoreResult<()>) {
-    let Some(metrics) = codex_otel::global() else {
+    let Some(metrics) = omc_otel::global() else {
         return;
     };
     let outcome = if result.is_ok() { "success" } else { "error" };
@@ -492,7 +492,7 @@ fn record_projection_outcome(result: &ThreadStoreResult<()>) {
 }
 
 fn record_projection_anomaly(anomaly: ProjectionAnomaly) {
-    let Some(metrics) = codex_otel::global() else {
+    let Some(metrics) = omc_otel::global() else {
         return;
     };
     let _ = metrics.counter(

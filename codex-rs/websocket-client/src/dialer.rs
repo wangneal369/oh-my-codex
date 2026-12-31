@@ -5,12 +5,12 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use codex_http_client::OutboundProxyRoute;
+use omc_http_client::OutboundProxyRoute;
 #[cfg(windows)]
-use codex_http_client::WindowsProxyTls;
-use codex_http_client::build_rustls_client_config_with_custom_ca;
+use omc_http_client::WindowsProxyTls;
+use omc_http_client::build_rustls_client_config_with_custom_ca;
 #[cfg(windows)]
-use codex_http_client::connect_windows_proxy;
+use omc_http_client::connect_windows_proxy;
 use futures::StreamExt;
 use futures::stream::FuturesUnordered;
 use rustls::ClientConfig;

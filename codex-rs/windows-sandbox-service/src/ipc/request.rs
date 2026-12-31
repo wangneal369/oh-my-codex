@@ -3,11 +3,11 @@
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::bail;
-use codex_windows_sandbox::PROVISIONING_PROTOCOL_VERSION;
-use codex_windows_sandbox::ProvisioningMessage;
-use codex_windows_sandbox::WindowsSandboxProvisioningSettings;
-use codex_windows_sandbox::WindowsSandboxProxyListeners;
-use codex_windows_sandbox::read_provisioning_frame;
+use omc_windows_sandbox::PROVISIONING_PROTOCOL_VERSION;
+use omc_windows_sandbox::ProvisioningMessage;
+use omc_windows_sandbox::WindowsSandboxProvisioningSettings;
+use omc_windows_sandbox::WindowsSandboxProxyListeners;
+use omc_windows_sandbox::read_provisioning_frame;
 use std::path::PathBuf;
 
 use super::MAX_REQUEST_BYTES;

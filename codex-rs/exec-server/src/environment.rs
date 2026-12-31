@@ -13,12 +13,12 @@ use std::sync::RwLock;
 use std::time::Duration;
 
 use arc_swap::ArcSwapOption;
-use codex_config::ScopedSkillsConfig;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::shell_environment::CODEX_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR;
+use omc_config::ScopedSkillsConfig;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::shell_environment::CODEX_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR;
 
 use crate::CapabilityRootsDiscoverParams;
 use crate::CapabilityRootsDiscoverResponse;
@@ -673,7 +673,7 @@ fn validate_environment_id(environment_id: &str) -> Result<(), ExecServerError> 
             "environment id `{LOCAL_ENVIRONMENT_ID}` is reserved for EnvironmentManager"
         )));
     }
-    if !codex_utils_path_uri::EnvironmentPathUri::supports_remote_owner(environment_id) {
+    if !omc_utils_path_uri::EnvironmentPathUri::supports_remote_owner(environment_id) {
         tracing::warn!(
             "This environment ID cannot be used in env:// file links. Use a lowercase UUID or a lowercase name outside the reserved namespaces."
         );
@@ -1307,10 +1307,10 @@ mod tests {
     use crate::environment_provider::EnvironmentDefault;
     use crate::environment_provider::EnvironmentProviderEntry;
     use crate::environment_provider::EnvironmentProviderSnapshot;
-    use codex_config::ScopedSkillsConfig;
-    use codex_http_client::HttpClientFactory;
-    use codex_http_client::OutboundProxyPolicy;
-    use codex_utils_path_uri::PathUri;
+    use omc_config::ScopedSkillsConfig;
+    use omc_http_client::HttpClientFactory;
+    use omc_http_client::OutboundProxyPolicy;
+    use omc_utils_path_uri::PathUri;
     use pretty_assertions::assert_eq;
     use tokio::net::TcpListener;
     use tokio::time::timeout;
@@ -1861,8 +1861,8 @@ mod tests {
 
     #[tokio::test]
     async fn selected_capability_inspection_keeps_stdio_environment_lazy() {
-        use codex_protocol::capabilities::CapabilityRootLocation;
-        use codex_protocol::capabilities::SelectedCapabilityRoot;
+        use omc_protocol::capabilities::CapabilityRootLocation;
+        use omc_protocol::capabilities::SelectedCapabilityRoot;
 
         let transport = ExecServerTransportParams::StdioCommand {
             command: StdioExecServerCommand {
@@ -2059,7 +2059,7 @@ mod tests {
             .to_abs_path()
             .expect_err("sandbox cwd should not be native to this host");
         let sandbox = crate::FileSystemSandboxContext::from_permission_profile(
-            codex_protocol::models::PermissionProfile::workspace_write(),
+            omc_protocol::models::PermissionProfile::workspace_write(),
             sandbox_cwd.clone(),
         );
 
@@ -2100,15 +2100,15 @@ mod tests {
     #[tokio::test]
     async fn test_environment_rejects_sandboxed_filesystem_without_runtime_paths() {
         let environment = Environment::default_for_tests();
-        let path = codex_utils_absolute_path::AbsolutePathBuf::from_absolute_path(
+        let path = omc_utils_absolute_path::AbsolutePathBuf::from_absolute_path(
             std::env::current_exe().expect("current exe").as_path(),
         )
         .expect("absolute current exe");
-        let path = codex_utils_path_uri::PathUri::from_abs_path(&path);
+        let path = omc_utils_path_uri::PathUri::from_abs_path(&path);
         let sandbox = crate::FileSystemSandboxContext::from_permission_profile(
-            codex_protocol::models::PermissionProfile::from_runtime_permissions(
-                &codex_protocol::permissions::FileSystemSandboxPolicy::restricted(Vec::new()),
-                codex_protocol::permissions::NetworkSandboxPolicy::Restricted,
+            omc_protocol::models::PermissionProfile::from_runtime_permissions(
+                &omc_protocol::permissions::FileSystemSandboxPolicy::restricted(Vec::new()),
+                omc_protocol::permissions::NetworkSandboxPolicy::Restricted,
             ),
             PathUri::from_host_native_path(std::env::current_dir().expect("read current dir"))
                 .expect("cwd URI"),

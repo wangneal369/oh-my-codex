@@ -1,15 +1,15 @@
 use super::*;
 use crate::model_catalog::ModelCatalog;
-use codex_app_server_protocol::ExperimentalFeatureState;
-use codex_app_server_protocol::Model;
-use codex_config::ConfigPathContext;
-use codex_core::config::permission_profile_catalog;
-use codex_hooks::HookListEntryHandler;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_protocol::protocol::HookTrustStatus;
-use codex_utils_absolute_path::AbsolutePathBufGuard;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_app_server_protocol::ExperimentalFeatureState;
+use omc_app_server_protocol::Model;
+use omc_config::ConfigPathContext;
+use omc_core::config::permission_profile_catalog;
+use omc_hooks::HookListEntryHandler;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_protocol::protocol::HookTrustStatus;
+use omc_utils_absolute_path::AbsolutePathBufGuard;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 use futures::StreamExt;
 
 #[derive(Clone)]
@@ -25,19 +25,19 @@ pub(crate) struct CatalogRequestProcessor {
 const SKILLS_LIST_CWD_CONCURRENCY: usize = 5;
 
 fn skills_to_info(
-    skills: &[codex_skills::SkillMetadata],
+    skills: &[omc_skills::SkillMetadata],
     disabled_paths: &HashSet<PathUri>,
-) -> Vec<codex_app_server_protocol::SkillMetadata> {
+) -> Vec<omc_app_server_protocol::SkillMetadata> {
     skills
         .iter()
         .map(|skill| {
             let enabled = !disabled_paths.contains(&skill.path_to_skills_md);
-            codex_app_server_protocol::SkillMetadata {
+            omc_app_server_protocol::SkillMetadata {
                 name: skill.name.clone(),
                 description: skill.description.clone(),
                 short_description: skill.short_description.clone(),
                 interface: skill.interface.clone().map(|interface| {
-                    codex_app_server_protocol::SkillInterface {
+                    omc_app_server_protocol::SkillInterface {
                         display_name: interface.display_name,
                         short_description: interface.short_description,
                         icon_small: interface.icon_small,
@@ -49,11 +49,11 @@ fn skills_to_info(
                     }
                 }),
                 dependencies: skill.dependencies.clone().map(|dependencies| {
-                    codex_app_server_protocol::SkillDependencies {
+                    omc_app_server_protocol::SkillDependencies {
                         tools: dependencies
                             .tools
                             .into_iter()
-                            .map(|tool| codex_app_server_protocol::SkillToolDependency {
+                            .map(|tool| omc_app_server_protocol::SkillToolDependency {
                                 r#type: tool.r#type,
                                 value: tool.value,
                                 description: tool.description,
@@ -76,11 +76,11 @@ fn skills_to_info(
 async fn hooks_list_entry(
     cwd: PathBuf,
     plugins: Option<Arc<PluginsManager>>,
-    list: impl FnOnce() -> codex_hooks::HookListOutcome + Send + 'static,
-) -> Result<codex_app_server_protocol::HooksListEntry, JSONRPCErrorError> {
+    list: impl FnOnce() -> omc_hooks::HookListOutcome + Send + 'static,
+) -> Result<omc_app_server_protocol::HooksListEntry, JSONRPCErrorError> {
     tokio::task::spawn_blocking(move || {
         let hooks = list();
-        codex_app_server_protocol::HooksListEntry {
+        omc_app_server_protocol::HooksListEntry {
             cwd,
             hooks: hooks_to_info(&hooks.hooks, plugins.as_deref()),
             warnings: hooks.warnings,
@@ -92,7 +92,7 @@ async fn hooks_list_entry(
 }
 
 fn hooks_to_info(
-    hooks: &[codex_hooks::HookListEntry],
+    hooks: &[omc_hooks::HookListEntry],
     plugins: Option<&PluginsManager>,
 ) -> Vec<HookMetadata> {
     let mut pending = HashMap::new();
@@ -152,11 +152,11 @@ fn hooks_to_info(
 }
 
 fn errors_to_info(
-    errors: &[codex_skills::SkillError],
-) -> Vec<codex_app_server_protocol::SkillErrorInfo> {
+    errors: &[omc_skills::SkillError],
+) -> Vec<omc_app_server_protocol::SkillErrorInfo> {
     errors
         .iter()
-        .map(|err| codex_app_server_protocol::SkillErrorInfo {
+        .map(|err| omc_app_server_protocol::SkillErrorInfo {
             path: err.path.to_path_buf(),
             message: err.message.clone(),
         })
@@ -249,7 +249,7 @@ impl CatalogRequestProcessor {
                     // A named catalog must not replace the default provider's disk cache.
                     let manager = self.thread_manager.temporary_models_manager_for_config(
                         &config,
-                        &codex_models_manager::manager::ModelCatalogSettings::default(),
+                        &omc_models_manager::manager::ModelCatalogSettings::default(),
                     );
                     (config, manager)
                 }
@@ -257,7 +257,7 @@ impl CatalogRequestProcessor {
         };
         // Gate the same provider used by the catalog, including when its model cache is warm.
         // Resolving credentials may refresh them, but explicit host policy prevents browser login.
-        if let Some(gateway) = codex_model_provider::create_model_provider(
+        if let Some(gateway) = omc_model_provider::create_model_provider(
             config.model_provider.clone(),
             Some(self.thread_manager.auth_manager()),
         )
@@ -657,10 +657,10 @@ impl CatalogRequestProcessor {
                             let error_path = cwd.clone();
                             return (
                                 index,
-                                codex_app_server_protocol::SkillsListEntry {
+                                omc_app_server_protocol::SkillsListEntry {
                                     cwd,
                                     skills: Vec::new(),
-                                    errors: vec![codex_app_server_protocol::SkillErrorInfo {
+                                    errors: vec![omc_app_server_protocol::SkillErrorInfo {
                                         path: error_path,
                                         message: error.message,
                                     }],
@@ -672,7 +672,7 @@ impl CatalogRequestProcessor {
                     let plugins = plugins_manager.plugins_for_config(&plugins_input).await;
                     let plugin_skill_snapshots =
                         plugins_manager.plugin_skill_snapshots_for_config(&plugins_input);
-                    let skills_input = codex_skills_extension::HostSkillsLoadInput::new(
+                    let skills_input = omc_skills_extension::HostSkillsLoadInput::new(
                         config.cwd.clone(),
                         plugins.effective_plugin_skill_roots(),
                         config.config_layer_stack,
@@ -695,13 +695,13 @@ impl CatalogRequestProcessor {
                     // The bundled directory is shared by projects with different features.
                     if !config.features.enabled(Feature::ConfigTools) {
                         skills.retain(|skill| {
-                            skill.scope != codex_app_server_protocol::SkillScope::System
-                                || skill.name != codex_skills::SETTINGS_SKILL_NAME
+                            skill.scope != omc_app_server_protocol::SkillScope::System
+                                || skill.name != omc_skills::SETTINGS_SKILL_NAME
                         });
                     }
                     (
                         index,
-                        codex_app_server_protocol::SkillsListEntry {
+                        omc_app_server_protocol::SkillsListEntry {
                             cwd,
                             skills,
                             errors,
@@ -729,7 +729,7 @@ impl CatalogRequestProcessor {
             .set_extra_roots(extra_roots);
         self.outgoing
             .send_server_notification(ServerNotification::SkillsChanged(
-                codex_app_server_protocol::SkillsChangedNotification {},
+                omc_app_server_protocol::SkillsChangedNotification {},
             ))
             .await;
         Ok(SkillsExtraRootsSetResponse {})
@@ -780,11 +780,11 @@ impl CatalogRequestProcessor {
                 Ok(config) => config,
                 Err(err) => {
                     let error_path = cwd.clone();
-                    data.push(codex_app_server_protocol::HooksListEntry {
+                    data.push(omc_app_server_protocol::HooksListEntry {
                         cwd,
                         hooks: Vec::new(),
                         warnings: Vec::new(),
-                        errors: vec![codex_app_server_protocol::HookErrorInfo {
+                        errors: vec![omc_app_server_protocol::HookErrorInfo {
                             path: error_path,
                             message: err.to_string(),
                         }],
@@ -796,14 +796,14 @@ impl CatalogRequestProcessor {
             let plugin_hooks = if hooks_enabled && config.features.enabled(Feature::Plugins) {
                 let plugins_input = config.plugins_config_input();
                 let plugin_outcome = plugins_manager.plugins_for_config(&plugins_input).await;
-                codex_core_plugins::PluginHookLoadOutcome {
+                omc_core_plugins::PluginHookLoadOutcome {
                     hook_sources: plugin_outcome.effective_plugin_hook_sources(),
                     hook_load_warnings: plugin_outcome.effective_plugin_hook_warnings(),
                 }
             } else {
-                codex_core_plugins::PluginHookLoadOutcome::default()
+                omc_core_plugins::PluginHookLoadOutcome::default()
             };
-            let hooks_config = codex_hooks::HooksConfig {
+            let hooks_config = omc_hooks::HooksConfig {
                 feature_enabled: hooks_enabled,
                 bypass_hook_trust: config.bypass_hook_trust,
                 config_layer_stack: Some(config.config_layer_stack),
@@ -813,7 +813,7 @@ impl CatalogRequestProcessor {
             };
             data.push(
                 hooks_list_entry(cwd, Some(Arc::clone(&plugins_manager)), move || {
-                    codex_hooks::list_hooks(hooks_config)
+                    omc_hooks::list_hooks(hooks_config)
                 })
                 .await?,
             );

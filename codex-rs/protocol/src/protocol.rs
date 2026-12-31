@@ -68,12 +68,12 @@ use crate::turn_input::CyberAccessProgram;
 use crate::turn_input::SuspendTurnOutcome;
 use crate::turn_input::TurnInputSubmission;
 use crate::turn_input::TurnStartOptions;
-use codex_extension_items::image_generation::GeneratedImageRef;
-use codex_extension_items::image_generation::ImageGenerationFailure;
-use codex_extension_items::image_generation::ImageGenerationInputImage;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_extension_items::image_generation::GeneratedImageRef;
+use omc_extension_items::image_generation::ImageGenerationFailure;
+use omc_extension_items::image_generation::ImageGenerationInputImage;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Deserializer;
@@ -3297,7 +3297,7 @@ pub struct ImageGenerationBeginEvent {
 pub struct ImageGenerationEndEvent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub saved_path_uri: Option<Box<codex_utils_path_uri::EnvironmentPathUri>>,
+    pub saved_path_uri: Option<Box<omc_utils_path_uri::EnvironmentPathUri>>,
     pub call_id: String,
     pub status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -3313,7 +3313,7 @@ pub struct ImageGenerationEndEvent {
     pub failure: Option<ImageGenerationFailure>,
     #[serde(
         default,
-        deserialize_with = "codex_extension_items::image_generation::deserialize_saved_image_path",
+        deserialize_with = "omc_extension_items::image_generation::deserialize_saved_image_path",
         skip_serializing_if = "Option::is_none"
     )]
     #[schemars(with = "Option<AbsolutePathBuf>")]
@@ -3985,7 +3985,7 @@ impl TruncationPolicy {
     pub fn token_budget(&self) -> usize {
         match self {
             TruncationPolicy::Bytes(bytes) => {
-                usize::try_from(codex_utils_string::approx_tokens_from_byte_count(*bytes))
+                usize::try_from(omc_utils_string::approx_tokens_from_byte_count(*bytes))
                     .unwrap_or(usize::MAX)
             }
             TruncationPolicy::Tokens(tokens) => *tokens,
@@ -3996,7 +3996,7 @@ impl TruncationPolicy {
         match self {
             TruncationPolicy::Bytes(bytes) => *bytes,
             TruncationPolicy::Tokens(tokens) => {
-                codex_utils_string::approx_bytes_for_tokens(*tokens)
+                omc_utils_string::approx_bytes_for_tokens(*tokens)
             }
         }
     }
@@ -4296,7 +4296,7 @@ pub struct StreamInfoEvent {
 pub struct PatchApplyBeginEvent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub environment_cwd: Option<codex_utils_path_uri::RegisteredPath>,
+    pub environment_cwd: Option<omc_utils_path_uri::RegisteredPath>,
     /// Identifier so this can be paired with the PatchApplyEnd event.
     pub call_id: String,
     /// Turn ID that this patch belongs to.
@@ -4313,7 +4313,7 @@ pub struct PatchApplyBeginEvent {
 pub struct PatchApplyUpdatedEvent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub environment_cwd: Option<codex_utils_path_uri::RegisteredPath>,
+    pub environment_cwd: Option<omc_utils_path_uri::RegisteredPath>,
     /// Identifier for the originating `apply_patch` tool call.
     pub call_id: String,
     /// Structured file changes parsed from the model-generated patch input so far.
@@ -4324,7 +4324,7 @@ pub struct PatchApplyUpdatedEvent {
 pub struct PatchApplyEndEvent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub environment_cwd: Option<codex_utils_path_uri::RegisteredPath>,
+    pub environment_cwd: Option<omc_utils_path_uri::RegisteredPath>,
     /// Identifier for the PatchApplyBegin that finished.
     pub call_id: String,
     /// Turn ID that this patch belongs to.
@@ -5139,9 +5139,9 @@ mod tests {
     use crate::permissions::FileSystemSpecialPath;
     use crate::permissions::NetworkSandboxPolicy;
     use anyhow::Result;
-    use codex_utils_absolute_path::AbsolutePathBuf;
-    use codex_utils_absolute_path::test_support::PathBufExt;
-    use codex_utils_absolute_path::test_support::test_path_buf;
+    use omc_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_absolute_path::test_support::PathBufExt;
+    use omc_utils_absolute_path::test_support::test_path_buf;
     use pretty_assertions::assert_eq;
     use serde_json::json;
     use std::path::PathBuf;
@@ -5666,7 +5666,7 @@ mod tests {
     #[test]
     fn restricted_file_system_policy_treats_root_with_carveouts_as_scoped_access() {
         let cwd = TempDir::new().expect("tempdir");
-        let canonical_cwd = codex_utils_absolute_path::canonicalize_preserving_symlinks(cwd.path())
+        let canonical_cwd = omc_utils_absolute_path::canonicalize_preserving_symlinks(cwd.path())
             .expect("canonicalize cwd");
         let root = AbsolutePathBuf::from_absolute_path(&canonical_cwd)
             .expect("absolute canonical tempdir")
@@ -5677,7 +5677,7 @@ mod tests {
             .expect("filesystem root");
         let blocked = AbsolutePathBuf::resolve_path_against_base("blocked", cwd.path());
         let expected_blocked = AbsolutePathBuf::from_absolute_path(
-            codex_utils_absolute_path::canonicalize_preserving_symlinks(cwd.path())
+            omc_utils_absolute_path::canonicalize_preserving_symlinks(cwd.path())
                 .expect("canonicalize cwd")
                 .join("blocked"),
         )
@@ -5724,7 +5724,7 @@ mod tests {
         let cwd = TempDir::new().expect("tempdir");
         std::fs::create_dir_all(cwd.path().join(".agents")).expect("create .agents");
         std::fs::create_dir_all(cwd.path().join(".codex")).expect("create .codex");
-        let canonical_cwd = codex_utils_absolute_path::canonicalize_preserving_symlinks(cwd.path())
+        let canonical_cwd = omc_utils_absolute_path::canonicalize_preserving_symlinks(cwd.path())
             .expect("canonicalize cwd");
         let cwd_absolute =
             AbsolutePathBuf::from_absolute_path(&canonical_cwd).expect("absolute tempdir");
@@ -5795,7 +5795,7 @@ mod tests {
     #[test]
     fn restricted_file_system_policy_treats_read_entries_as_read_only_subpaths() {
         let cwd = TempDir::new().expect("tempdir");
-        let canonical_cwd = codex_utils_absolute_path::canonicalize_preserving_symlinks(cwd.path())
+        let canonical_cwd = omc_utils_absolute_path::canonicalize_preserving_symlinks(cwd.path())
             .expect("canonicalize cwd");
         let docs = AbsolutePathBuf::resolve_path_against_base("docs", cwd.path());
         let docs_public = AbsolutePathBuf::resolve_path_against_base("docs/public", cwd.path());

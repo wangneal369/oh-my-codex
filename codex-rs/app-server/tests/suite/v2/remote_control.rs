@@ -1,4 +1,4 @@
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_utils_absolute_path::test_support::PathExt;
 use std::ffi::OsStr;
 use std::ffi::OsString;
 use std::io::ErrorKind;
@@ -13,41 +13,41 @@ use app_test_support::TestAppServer;
 use app_test_support::create_fake_paginated_rollout;
 use app_test_support::to_response;
 use app_test_support::write_chatgpt_auth;
-use codex_app_server::AppServerRuntimeOptions;
-use codex_app_server::AppServerTransport;
-use codex_app_server::PluginStartupTasks;
-use codex_app_server::RemoteControlStartupMode;
-use codex_app_server::run_main_with_transport_options;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::InitializeCapabilities;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::RemoteControlClient;
-use codex_app_server_protocol::RemoteControlClientsListOrder;
-use codex_app_server_protocol::RemoteControlClientsListParams;
-use codex_app_server_protocol::RemoteControlClientsListResponse;
-use codex_app_server_protocol::RemoteControlClientsRevokeParams;
-use codex_app_server_protocol::RemoteControlClientsRevokeResponse;
-use codex_app_server_protocol::RemoteControlConnectionStatus;
-use codex_app_server_protocol::RemoteControlDisableResponse;
-use codex_app_server_protocol::RemoteControlEnableResponse;
-use codex_app_server_protocol::RemoteControlPairingStartParams;
-use codex_app_server_protocol::RemoteControlPairingStartResponse;
-use codex_app_server_protocol::RemoteControlPairingStatusParams;
-use codex_app_server_protocol::RemoteControlPairingStatusResponse;
-use codex_app_server_protocol::RemoteControlStatusChangedNotification;
-use codex_app_server_protocol::RemoteControlStatusReadResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_arg0::Arg0DispatchPaths;
-use codex_config::LoaderOverrides;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_protocol::protocol::SessionSource;
-use codex_state::RemoteControlEnrollmentRecord;
-use codex_state::StateRuntime;
-use codex_utils_cli::CliConfigOverrides;
-use codex_websocket_auth::WebsocketAuthSettings;
+use omc_app_server::AppServerRuntimeOptions;
+use omc_app_server::AppServerTransport;
+use omc_app_server::PluginStartupTasks;
+use omc_app_server::RemoteControlStartupMode;
+use omc_app_server::run_main_with_transport_options;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::InitializeCapabilities;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::RemoteControlClient;
+use omc_app_server_protocol::RemoteControlClientsListOrder;
+use omc_app_server_protocol::RemoteControlClientsListParams;
+use omc_app_server_protocol::RemoteControlClientsListResponse;
+use omc_app_server_protocol::RemoteControlClientsRevokeParams;
+use omc_app_server_protocol::RemoteControlClientsRevokeResponse;
+use omc_app_server_protocol::RemoteControlConnectionStatus;
+use omc_app_server_protocol::RemoteControlDisableResponse;
+use omc_app_server_protocol::RemoteControlEnableResponse;
+use omc_app_server_protocol::RemoteControlPairingStartParams;
+use omc_app_server_protocol::RemoteControlPairingStartResponse;
+use omc_app_server_protocol::RemoteControlPairingStatusParams;
+use omc_app_server_protocol::RemoteControlPairingStatusResponse;
+use omc_app_server_protocol::RemoteControlStatusChangedNotification;
+use omc_app_server_protocol::RemoteControlStatusReadResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_arg0::Arg0DispatchPaths;
+use omc_config::LoaderOverrides;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_protocol::protocol::SessionSource;
+use omc_state::RemoteControlEnrollmentRecord;
+use omc_state::StateRuntime;
+use omc_utils_cli::CliConfigOverrides;
+use omc_websocket_auth::WebsocketAuthSettings;
 use futures::SinkExt;
 use futures::StreamExt;
 use pretty_assertions::assert_eq;
@@ -271,7 +271,7 @@ async fn listen_off_honors_persisted_remote_control_enable() -> Result<()> {
         listener.local_addr()?
     );
     let state_db = StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "test-provider".to_string(),
     )
     .await?;
@@ -318,7 +318,7 @@ async fn listen_off_ignores_persisted_enable_when_disabled_by_requirements() -> 
         listener.local_addr()?
     );
     let state_db = StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "test-provider".to_string(),
     )
     .await?;
@@ -371,7 +371,7 @@ async fn listen_off_exits_without_persisted_remote_control_enable() -> Result<()
                 listener.local_addr()?
             );
             let state_db = StateRuntime::init(
-                codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+                omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
                 "test-provider".to_string(),
             )
             .await?;
@@ -584,7 +584,7 @@ async fn stdio_eof_releases_thread_writer_with_pending_remote_control_enable() -
     assert!(status.success());
 
     let state_db = StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "test-provider".to_string(),
     )
     .await?;
@@ -619,7 +619,7 @@ async fn disable_waits_for_in_flight_durable_enable() -> Result<()> {
     let mut backend = BlockingRemoteControlBackend::start(codex_home.path()).await?;
     let websocket_url = backend.websocket_url().to_string();
     let state_db = StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "test-provider".to_string(),
     )
     .await?;
@@ -656,7 +656,7 @@ async fn rpc_updates_durable_preference_but_ephemeral_does_not() -> Result<()> {
     let mut backend = BlockingRemoteControlBackend::start(codex_home.path()).await?;
     let websocket_url = backend.websocket_url().to_string();
     let state_db = StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "test-provider".to_string(),
     )
     .await?;
@@ -1439,7 +1439,7 @@ async fn configured_remote_control_listener(codex_home: &std::path::Path) -> Res
     let catalog_path = codex_home.join("models.json");
     std::fs::write(
         &catalog_path,
-        serde_json::to_vec(&codex_models_manager::bundled_models_response()?)?,
+        serde_json::to_vec(&omc_models_manager::bundled_models_response()?)?,
     )?;
     MockResponsesConfig::new(&remote_control_url)
         .with_root_config(&format!("chatgpt_base_url = \"{remote_control_url}\""))
@@ -1447,7 +1447,7 @@ async fn configured_remote_control_listener(codex_home: &std::path::Path) -> Res
             "model_catalog_json = {}",
             serde_json::to_string(&catalog_path)?
         ))
-        .disable_feature(codex_features::Feature::Plugins)
+        .disable_feature(omc_features::Feature::Plugins)
         .write(codex_home)?;
     write_chatgpt_auth(
         codex_home,

@@ -17,7 +17,7 @@ pub(crate) struct SavedEnvironment {
 pub(crate) struct BackendPreferenceContext {
     pub(crate) local_cwd: Option<PathBuf>,
     pub(crate) cli_cloud_environment: Option<String>,
-    auth: codex_login::AuthConfig,
+    auth: omc_login::AuthConfig,
     project_root_markers: Vec<String>,
     #[cfg(test)]
     pub(super) test_cloud_environments: Option<Vec<SavedEnvironment>>,
@@ -28,13 +28,13 @@ impl BackendPreferenceContext {
         let project_root_markers = config
             .config_layer_stack
             .layers_high_to_low()
-            .filter(|layer| !matches!(layer.name, codex_config::ConfigLayerSource::Project { .. }))
+            .filter(|layer| !matches!(layer.name, omc_config::ConfigLayerSource::Project { .. }))
             .find_map(|layer| {
-                codex_config::project_root_markers_from_config(&layer.config)
+                omc_config::project_root_markers_from_config(&layer.config)
                     .ok()
                     .flatten()
             })
-            .unwrap_or_else(codex_config::default_project_root_markers);
+            .unwrap_or_else(omc_config::default_project_root_markers);
         Self {
             local_cwd,
             cli_cloud_environment: None,
@@ -55,8 +55,8 @@ impl BackendPreferenceContext {
 
     pub(super) async fn scope(&self) -> Option<(String, String)> {
         let cwd = AbsolutePathBuf::from_absolute_path(self.local_cwd.as_deref()?).ok()?;
-        let project = codex_config::loader::find_project_root(
-            codex_exec_server::LOCAL_FS.as_ref(),
+        let project = omc_config::loader::find_project_root(
+            omc_exec_server::LOCAL_FS.as_ref(),
             &cwd,
             &self.project_root_markers,
         )
@@ -69,12 +69,12 @@ impl BackendPreferenceContext {
             .ok()?;
         let user = if let Some(id) = auth
             .as_ref()
-            .and_then(codex_login::CodexAuth::get_chatgpt_user_id)
+            .and_then(omc_login::CodexAuth::get_chatgpt_user_id)
         {
             format!("chatgpt:{id}")
         } else if auth
             .as_ref()
-            .is_some_and(codex_login::CodexAuth::is_chatgpt_auth)
+            .is_some_and(omc_login::CodexAuth::is_chatgpt_auth)
         {
             return None;
         } else {
@@ -82,7 +82,7 @@ impl BackendPreferenceContext {
             "local".to_string()
         };
         Some((
-            codex_config::loader::project_trust_key(project.as_path()),
+            omc_config::loader::project_trust_key(project.as_path()),
             user,
         ))
     }

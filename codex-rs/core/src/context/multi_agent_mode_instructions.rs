@@ -1,11 +1,11 @@
 use super::ContextualUserFragment;
-use codex_prompts::ResolvedModelMessages;
-use codex_protocol::config_types::MultiAgentMode;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::input_text;
-use codex_protocol::protocol::MULTI_AGENT_MODE_CLOSE_TAG;
-use codex_protocol::protocol::MULTI_AGENT_MODE_OPEN_TAG;
+use omc_prompts::ResolvedModelMessages;
+use omc_protocol::config_types::MultiAgentMode;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::input_text;
+use omc_protocol::protocol::MULTI_AGENT_MODE_CLOSE_TAG;
+use omc_protocol::protocol::MULTI_AGENT_MODE_OPEN_TAG;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct MultiAgentModeInstructions {

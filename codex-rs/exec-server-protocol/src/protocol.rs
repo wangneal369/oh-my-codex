@@ -2,20 +2,20 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use codex_file_system::FileSystemSandboxContext;
-pub use codex_file_system::WalkOptions;
-pub use codex_file_system::WalkOutcome;
-use codex_file_system::WireFileSystemSandboxContext;
-use codex_install_context::InstallContext;
-use codex_network_proxy::ManagedNetworkSandboxContext;
-use codex_network_proxy::RemoteCredentialMasking;
-use codex_network_proxy::RemoteNetworkProxyLaunchConfig;
-use codex_protocol::ThreadId;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::config_types::ShellEnvironmentPolicyInherit;
-use codex_shell_command::shell_detect::DetectedShell;
-use codex_shell_command::shell_detect::ShellType;
-use codex_utils_path_uri::PathUri;
+use omc_file_system::FileSystemSandboxContext;
+pub use omc_file_system::WalkOptions;
+pub use omc_file_system::WalkOutcome;
+use omc_file_system::WireFileSystemSandboxContext;
+use omc_install_context::InstallContext;
+use omc_network_proxy::ManagedNetworkSandboxContext;
+use omc_network_proxy::RemoteCredentialMasking;
+use omc_network_proxy::RemoteNetworkProxyLaunchConfig;
+use omc_protocol::ThreadId;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::config_types::ShellEnvironmentPolicyInherit;
+use omc_shell_command::shell_detect::DetectedShell;
+use omc_shell_command::shell_detect::ShellType;
+use omc_utils_path_uri::PathUri;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -315,7 +315,7 @@ impl EnvironmentInfo {
     /// Returns information about the current local exec-server process.
     pub fn local() -> Self {
         #[cfg(windows)]
-        let windows_mxc = codex_mxc_sandbox::is_available();
+        let windows_mxc = omc_mxc_sandbox::is_available();
         #[cfg(not(windows))]
         let windows_mxc = false;
         let cwd = std::env::current_dir().ok();
@@ -331,7 +331,7 @@ impl EnvironmentInfo {
         };
         let temp_dir = normalize_temp_path(std::env::temp_dir().into_os_string());
 
-        let shell = codex_shell_command::shell_detect::default_user_shell();
+        let shell = omc_shell_command::shell_detect::default_user_shell();
         let credential_masking = cfg!(any(target_os = "linux", target_os = "macos"))
             && matches!(shell.shell_type, ShellType::Bash | ShellType::Zsh);
         Self {
@@ -760,7 +760,7 @@ pub struct FsReadBlockResponse {
     pub eof: bool,
 }
 
-/// Writes a nonempty block of at most [`codex_file_system::FILE_WRITE_CHUNK_SIZE`] decoded bytes at `offset`.
+/// Writes a nonempty block of at most [`omc_file_system::FILE_WRITE_CHUNK_SIZE`] decoded bytes at `offset`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FsWriteBlockParams {
@@ -861,7 +861,7 @@ pub struct FsGetMetadataBatchParams {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FsGetMetadataBatchResponse {
-    pub results: Vec<Result<codex_file_system::FileMetadata, JSONRPCErrorError>>,
+    pub results: Vec<Result<omc_file_system::FileMetadata, JSONRPCErrorError>>,
 }
 
 /// One unsandboxed metadata observation per connection. A newer id supersedes the prior watch.
@@ -1435,25 +1435,25 @@ mod tests {
     use super::ShellInfo;
     use super::WireFsOpenParams;
     use super::WireFsReadFileParams;
-    use codex_file_system::FileSystemSandboxContext;
-    use codex_file_system::WindowsSandboxSelection;
-    use codex_network_proxy::ManagedNetworkSandboxContext;
-    use codex_network_proxy::NetworkProxyAuditMetadata;
-    use codex_network_proxy::NetworkProxyConfig;
-    use codex_network_proxy::RemoteCredentialMasking;
-    use codex_network_proxy::RemoteNetworkProxyConfig;
-    use codex_network_proxy::RemoteNetworkProxyLaunchConfig;
-    use codex_protocol::config_types::WindowsSandboxProxySettingsMode;
-    use codex_protocol::models::ManagedFileSystemPermissions;
-    use codex_protocol::models::PermissionProfile;
-    use codex_protocol::permissions::FileSystemAccessMode;
-    use codex_protocol::permissions::FileSystemPath;
-    use codex_protocol::permissions::FileSystemSandboxEntry;
-    use codex_protocol::permissions::FileSystemSandboxPolicy;
-    use codex_protocol::permissions::FileSystemSpecialPath;
-    use codex_protocol::permissions::NetworkSandboxPolicy;
-    use codex_protocol::sandbox::SandboxOverride;
-    use codex_utils_path_uri::PathUri;
+    use omc_file_system::FileSystemSandboxContext;
+    use omc_file_system::WindowsSandboxSelection;
+    use omc_network_proxy::ManagedNetworkSandboxContext;
+    use omc_network_proxy::NetworkProxyAuditMetadata;
+    use omc_network_proxy::NetworkProxyConfig;
+    use omc_network_proxy::RemoteCredentialMasking;
+    use omc_network_proxy::RemoteNetworkProxyConfig;
+    use omc_network_proxy::RemoteNetworkProxyLaunchConfig;
+    use omc_protocol::config_types::WindowsSandboxProxySettingsMode;
+    use omc_protocol::models::ManagedFileSystemPermissions;
+    use omc_protocol::models::PermissionProfile;
+    use omc_protocol::permissions::FileSystemAccessMode;
+    use omc_protocol::permissions::FileSystemPath;
+    use omc_protocol::permissions::FileSystemSandboxEntry;
+    use omc_protocol::permissions::FileSystemSandboxPolicy;
+    use omc_protocol::permissions::FileSystemSpecialPath;
+    use omc_protocol::permissions::NetworkSandboxPolicy;
+    use omc_protocol::sandbox::SandboxOverride;
+    use omc_utils_path_uri::PathUri;
     use pretty_assertions::assert_eq;
     use std::collections::HashMap;
 
@@ -1483,7 +1483,7 @@ mod tests {
         let params = ExecParams {
             process_id: ProcessId::from("managed-network"),
             metadata: Some(ExecMetadata {
-                thread_id: Some(codex_protocol::ThreadId::new()),
+                thread_id: Some(omc_protocol::ThreadId::new()),
                 tool_call_id: Some("call-1".to_string()),
             }),
             argv: vec!["true".to_string()],

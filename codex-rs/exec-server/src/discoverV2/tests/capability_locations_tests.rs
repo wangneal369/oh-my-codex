@@ -3,7 +3,7 @@
 use pretty_assertions::assert_eq;
 use std::path::Path;
 
-use codex_utils_path_uri::PathUri;
+use omc_utils_path_uri::PathUri;
 
 use super::CapabilityLocation;
 use super::CapabilityLocationRequest;
@@ -97,12 +97,12 @@ async fn prewarming_resolves_global_locations_without_cwd_or_config() -> anyhow:
     let oversized_receipt = format!(
         "{valid_receipt}{}",
         " ".repeat(
-            codex_core_plugin_common::installed::MAX_REMOTE_INSTALL_METADATA_BYTES as usize + 1
+            omc_core_plugin_common::installed::MAX_REMOTE_INSTALL_METADATA_BYTES as usize + 1
                 - valid_receipt.len()
         ),
     );
     let oversized_id =
-        "x".repeat(codex_core_plugin_common::installed::MAX_REMOTE_PLUGIN_ID_BYTES + 1);
+        "x".repeat(omc_core_plugin_common::installed::MAX_REMOTE_PLUGIN_ID_BYTES + 1);
     let long_id_receipt = valid_receipt.replace("plugins~demo", &oversized_id);
     for contents in ["invalid JSON", &oversized_receipt, &long_id_receipt] {
         write(temp.path(), metadata, contents)?;

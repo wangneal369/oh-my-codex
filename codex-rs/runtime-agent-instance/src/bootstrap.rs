@@ -1,6 +1,6 @@
 //! Wire types for one-call runtime registration. Credentials are inputs, not identity claims.
 
-use codex_utils_redacted_string::RedactedString;
+use omc_utils_redacted_string::RedactedString;
 use serde::Deserialize;
 use serde::Serialize;
 use uuid::Uuid;

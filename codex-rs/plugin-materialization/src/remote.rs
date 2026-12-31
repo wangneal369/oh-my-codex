@@ -3,25 +3,25 @@ use crate::error_subtype::http_status_sub_error_type;
 use crate::http_client_selector::HttpClientSelector;
 use chrono::DateTime;
 use chrono::Utc;
-use codex_app_server_protocol::PluginAuthPolicy;
-use codex_app_server_protocol::PluginAvailability;
-use codex_app_server_protocol::PluginDisabledReason;
-use codex_app_server_protocol::PluginInstallPolicy;
-use codex_app_server_protocol::PluginInstallPolicySource;
-use codex_app_server_protocol::ScheduledTaskSummary;
-use codex_core_plugin_common::plugin_id::PluginId;
-use codex_features::RuntimeAuthMode;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::RequestBuilder;
-use codex_http_client::RouteAwareClientPool;
-use codex_http_client::RouteAwareRequestError;
-use codex_login::CodexAuth;
-use codex_login::default_client::default_headers;
-use codex_plugin_archive_verification::ArchiveVerificationFailure;
-use codex_plugin_archive_verification::RemotePluginArchiveDownload;
-use codex_plugin_archive_verification::SigningKeyCache;
-use codex_runtime_agent_instance::RuntimeAuthSlot;
+use omc_app_server_protocol::PluginAuthPolicy;
+use omc_app_server_protocol::PluginAvailability;
+use omc_app_server_protocol::PluginDisabledReason;
+use omc_app_server_protocol::PluginInstallPolicy;
+use omc_app_server_protocol::PluginInstallPolicySource;
+use omc_app_server_protocol::ScheduledTaskSummary;
+use omc_core_plugin_common::plugin_id::PluginId;
+use omc_features::RuntimeAuthMode;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::RequestBuilder;
+use omc_http_client::RouteAwareClientPool;
+use omc_http_client::RouteAwareRequestError;
+use omc_login::CodexAuth;
+use omc_login::default_client::default_headers;
+use omc_plugin_archive_verification::ArchiveVerificationFailure;
+use omc_plugin_archive_verification::RemotePluginArchiveDownload;
+use omc_plugin_archive_verification::SigningKeyCache;
+use omc_runtime_agent_instance::RuntimeAuthSlot;
 use futures::future::BoxFuture;
 use http::HeaderMap;
 use http::Method;
@@ -174,9 +174,9 @@ impl RemotePluginServiceConfig {
         method: Method,
         url: &str,
         auth: &CodexAuth,
-    ) -> Result<RequestBuilder, codex_api::AuthError> {
+    ) -> Result<RequestBuilder, omc_api::AuthError> {
         let auth = ensure_chatgpt_auth(Some(auth))
-            .map_err(|err| codex_api::AuthError::Build(err.to_string()))?;
+            .map_err(|err| omc_api::AuthError::Build(err.to_string()))?;
         let (request, headers) = self
             .prepare_authenticated_request(method, url, auth)
             .await?;
@@ -189,7 +189,7 @@ impl RemotePluginServiceConfig {
         method: Method,
         url: &'a str,
         auth: &'a CodexAuth,
-    ) -> BoxFuture<'a, Result<(RequestBuilder, HeaderMap), codex_api::AuthError>> {
+    ) -> BoxFuture<'a, Result<(RequestBuilder, HeaderMap), omc_api::AuthError>> {
         Box::pin(async move {
             // Check the actual destination before resolving credentials or registering a runtime.
             let same_origin = matches!(
@@ -200,13 +200,13 @@ impl RemotePluginServiceConfig {
                         && target.origin() == base.origin()
             );
             if !same_origin {
-                return Err(codex_api::AuthError::Build(
+                return Err(omc_api::AuthError::Build(
                     "authenticated plugin request must use the configured service origin".into(),
                 ));
             }
             if self.runtime_auth.is_some() {
-                codex_model_provider::validate_runtime_destination(Some(&self.chatgpt_base_url))
-                    .map_err(|error| codex_api::AuthError::Build(error.to_string()))?;
+                omc_model_provider::validate_runtime_destination(Some(&self.chatgpt_base_url))
+                    .map_err(|error| omc_api::AuthError::Build(error.to_string()))?;
             }
             let runtime = self
                 .runtime_auth
@@ -215,13 +215,13 @@ impl RemotePluginServiceConfig {
                     slot.get()
                         .map(|manager| (Arc::clone(manager), *mode))
                         .ok_or_else(|| {
-                            codex_api::AuthError::Build(
+                            omc_api::AuthError::Build(
                                 "runtime authentication has not been initialized".to_string(),
                             )
                         })
                 })
                 .transpose()?;
-            let resolved = codex_model_provider::auth_provider_for_request(
+            let resolved = omc_model_provider::auth_provider_for_request(
                 auth,
                 runtime.as_ref(),
                 &HeaderMap::new(),
@@ -236,7 +236,7 @@ impl RemotePluginServiceConfig {
                         runtime.http_client_factory().network_policy(),
                     )
                     .ok_or_else(|| {
-                        codex_api::AuthError::Build(
+                        omc_api::AuthError::Build(
                             "plugin credentials and transport must share the application network policy"
                                 .to_string(),
                         )

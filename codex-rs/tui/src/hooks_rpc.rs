@@ -1,15 +1,15 @@
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ConfigBatchWriteParams;
-use codex_app_server_protocol::ConfigWriteResponse;
-use codex_app_server_protocol::HookMetadata;
-use codex_app_server_protocol::HookTrustStatus;
-use codex_app_server_protocol::HooksListEntry;
-use codex_app_server_protocol::HooksListParams;
-use codex_app_server_protocol::HooksListResponse;
-use codex_app_server_protocol::MergeStrategy;
-use codex_app_server_protocol::RequestId;
-use codex_protocol::ThreadId;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ConfigBatchWriteParams;
+use omc_app_server_protocol::ConfigWriteResponse;
+use omc_app_server_protocol::HookMetadata;
+use omc_app_server_protocol::HookTrustStatus;
+use omc_app_server_protocol::HooksListEntry;
+use omc_app_server_protocol::HooksListParams;
+use omc_app_server_protocol::HooksListResponse;
+use omc_app_server_protocol::MergeStrategy;
+use omc_app_server_protocol::RequestId;
+use omc_protocol::ThreadId;
 use color_eyre::eyre::Result;
 use color_eyre::eyre::WrapErr;
 use std::path::PathBuf;
@@ -83,7 +83,7 @@ pub(crate) async fn write_hook_trusts(
         .request_typed(ClientRequest::ConfigBatchWrite {
             request_id,
             params: ConfigBatchWriteParams {
-                edits: vec![codex_app_server_protocol::ConfigEdit {
+                edits: vec![omc_app_server_protocol::ConfigEdit {
                     key_path: "hooks.state".to_string(),
                     value,
                     merge_strategy: MergeStrategy::Upsert,

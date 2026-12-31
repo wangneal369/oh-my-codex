@@ -4,9 +4,9 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::HistoryPosition;
-use codex_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::HistoryPosition;
+use omc_protocol::protocol::ThreadHistoryMode;
 
 use super::AncestorReads;
 use super::FailedAncestor;
@@ -185,7 +185,7 @@ impl<'a> LineageWalk<'a> {
                     }
                     LineageResolutionMode::PlainForReference if bounds.parent.is_none() => {
                         // A newly shared standalone source must remain readable by older binaries.
-                        path = codex_rollout::materialize_rollout_for_reference(&path)
+                        path = omc_rollout::materialize_rollout_for_reference(&path)
                             .await
                             .map_err(|err| ThreadStoreError::Internal {
                                 message: format!(
@@ -203,7 +203,7 @@ impl<'a> LineageWalk<'a> {
                 if matches!(self.mode, LineageResolutionMode::HistoryPage)
                     && let [child] = self.segments.as_slice()
                 {
-                    self.prefetched_paths = codex_rollout::prefetch_sibling_rollout_paths(
+                    self.prefetched_paths = omc_rollout::prefetch_sibling_rollout_paths(
                         &store.config.codex_home,
                         &child.rollout_path,
                         end.thread_id,

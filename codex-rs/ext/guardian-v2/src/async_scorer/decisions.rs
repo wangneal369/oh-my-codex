@@ -7,18 +7,18 @@
 //! Evidence preserves message roles, content order, and boundaries.
 //! The caller records measurements after baseline publication; dropping its task aborts Decisions work.
 
-use codex_features::RuntimeAuthMode;
-use codex_history::ResponseItemEnvelope;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::RouteAwareClientPool;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_model_provider::ResolvedProviderAuth;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ResponseItem;
-use codex_runtime_agent_instance::RuntimeAuthBinding;
+use omc_features::RuntimeAuthMode;
+use omc_history::ResponseItemEnvelope;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::RouteAwareClientPool;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_model_provider::ResolvedProviderAuth;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ResponseItem;
+use omc_runtime_agent_instance::RuntimeAuthBinding;
 use serde_json::Value;
 use serde_json::json;
 use std::collections::VecDeque;
@@ -152,16 +152,16 @@ impl DecisionsSampler {
         factory: HttpClientFactory,
         credential: DecisionsCredential,
         url: String,
-        auth_context: Option<&codex_model_provider::ProviderAuthContext>,
+        auth_context: Option<&omc_model_provider::ProviderAuthContext>,
     ) -> Result<Self, DecisionsError> {
         if matches!(&credential, DecisionsCredential::ApiKey(key) if key.trim().is_empty()) {
             return Err(DecisionsError::Credentials);
         }
         let runtime_auth = if let Some(context) = auth_context
-            && codex_runtime_agent_instance::is_openai_api_url(&url)
+            && omc_runtime_agent_instance::is_openai_api_url(&url)
             && let Some((runtime, mode)) = context.runtime_auth.as_ref()
         {
-            codex_model_provider::validate_runtime_environment(runtime, Some(&url))
+            omc_model_provider::validate_runtime_environment(runtime, Some(&url))
                 .map_err(|_| DecisionsError::ClientSetup)?;
             let binding = match &credential {
                 DecisionsCredential::ApiKey(key) => {
@@ -280,12 +280,12 @@ impl DecisionsSampler {
         let resolved = match &self.runtime_auth {
             Some((binding, mode)) => {
                 let selected =
-                    codex_model_provider::select_runtime_auth_for(binding, &auth, &headers)
+                    omc_model_provider::select_runtime_auth_for(binding, &auth, &headers)
                         .await
                         .map_err(|_| DecisionsError::Credentials)?;
                 ResolvedProviderAuth::for_runtime(selected, *mode)
             }
-            None => codex_model_provider::auth_provider_for_request(
+            None => omc_model_provider::auth_provider_for_request(
                 &auth, /*runtime*/ None, &headers,
             )
             .await

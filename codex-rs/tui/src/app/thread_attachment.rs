@@ -7,8 +7,8 @@ use crate::app_server_session::ResumeModelSettings;
 use crate::backend_id::BackendId;
 use crate::backend_id::ThreadKey;
 use crate::chatwidget::ReadOnlyThread;
-use codex_app_server_protocol::Thread;
-use codex_app_server_protocol::ThreadStatus;
+use omc_app_server_protocol::Thread;
+use omc_app_server_protocol::ThreadStatus;
 use futures::future::BoxFuture;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,7 +29,7 @@ pub(crate) enum PreparedAttachment {
     Live(Box<AppServerStartedThread>),
     ReplayOnly {
         thread: Box<Thread>,
-        cwd: Option<codex_utils_path_uri::PathUri>,
+        cwd: Option<omc_utils_path_uri::PathUri>,
         read_only: Option<ReadOnlyThread>,
     },
 }
@@ -67,7 +67,7 @@ pub(super) enum CloseState {
 /// over the earlier thread snapshot when the subscription is installed.
 #[derive(Default)]
 pub(super) struct SubscriptionUpdates {
-    pub(super) settings: Option<codex_app_server_protocol::ThreadSettings>,
+    pub(super) settings: Option<omc_app_server_protocol::ThreadSettings>,
     pub(super) name: Option<Option<String>>,
     pub(super) turn_changed: bool,
     pub(super) read_state_changed: bool,
@@ -220,8 +220,8 @@ pub(super) async fn prepare_saved(
     }
     .await
     .map_err(
-        |err| match err.downcast_ref::<codex_app_server_client::TypedRequestError>() {
-            Some(codex_app_server_client::TypedRequestError::Server { source, .. }) => {
+        |err| match err.downcast_ref::<omc_app_server_client::TypedRequestError>() {
+            Some(omc_app_server_client::TypedRequestError::Server { source, .. }) => {
                 source.message.clone()
             }
             _ => err.to_string(),
@@ -245,7 +245,7 @@ pub(super) async fn prepare(
     let mut resume_config = config.clone();
     if resume_settings == ResumeModelSettings::PreserveSideConversation {
         resume_config.developer_instructions = Some(
-            codex_context_fragments::SideConversationPolicy::Attached
+            omc_context_fragments::SideConversationPolicy::Attached
                 .instructions(resume_config.developer_instructions.as_deref()),
         );
     }

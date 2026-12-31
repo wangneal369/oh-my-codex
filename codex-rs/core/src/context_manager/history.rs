@@ -35,55 +35,55 @@ use crate::session::FileAudioDurations;
 use crate::session::turn_context::TurnContext;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use codex_attachment_store::AttachmentStore;
-use codex_context_fragments::set_annotated_content;
-use codex_context_fragments::to_annotated_content;
-use codex_extension_api::ConversationHistorySnapshot;
-use codex_guardian_context::AudioTranscript;
-use codex_guardian_context::ContextBudgeting;
-use codex_guardian_context::SectionHistory;
-use codex_guardian_context::SectionHistoryItem;
-use codex_guardian_context::TranscriptHistory;
-use codex_history::CodexHarnessMetadata;
-use codex_history::GuardianHistoryCheckpoint;
-use codex_history::MessageRetention;
-use codex_history::ResponseItemEnvelope;
-use codex_history::RetainedContext;
-use codex_history::RetainedContextEntry;
-use codex_history::RetainedContextEvent;
-use codex_history::RetainedInputSource;
-use codex_prompts::render_model_instructions;
-use codex_protocol::DEFAULT_FUNCTION_NAMESPACE;
-use codex_protocol::ThreadId;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::AgentMessageInputContent;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::TokenUsage;
-use codex_protocol::protocol::TokenUsageInfo;
-use codex_protocol::protocol::TurnContextItem;
-use codex_protocol::protocol::WorldStateItem;
-use codex_thread_context_ids::ThreadContextIds;
-use codex_utils_audio::estimate_inline_audio_context_tokens;
-use codex_utils_audio::estimate_tool_audio_tokens;
-use codex_utils_cache::BlockingLruCache;
-use codex_utils_cache::sha1_digest;
-use codex_utils_image::parse_base64_image_data_url;
-use codex_utils_output_truncation::TruncationPolicy;
-use codex_utils_output_truncation::approx_bytes_for_tokens;
-use codex_utils_output_truncation::approx_token_count;
-use codex_utils_output_truncation::approx_tokens_from_byte_count_i64;
-use codex_utils_output_truncation::truncate_function_output_payload;
-use codex_utils_output_truncation::with_serialization_allowance;
-use codex_utils_string::serialized_json_bytes;
+use omc_attachment_store::AttachmentStore;
+use omc_context_fragments::set_annotated_content;
+use omc_context_fragments::to_annotated_content;
+use omc_extension_api::ConversationHistorySnapshot;
+use omc_guardian_context::AudioTranscript;
+use omc_guardian_context::ContextBudgeting;
+use omc_guardian_context::SectionHistory;
+use omc_guardian_context::SectionHistoryItem;
+use omc_guardian_context::TranscriptHistory;
+use omc_history::CodexHarnessMetadata;
+use omc_history::GuardianHistoryCheckpoint;
+use omc_history::MessageRetention;
+use omc_history::ResponseItemEnvelope;
+use omc_history::RetainedContext;
+use omc_history::RetainedContextEntry;
+use omc_history::RetainedContextEvent;
+use omc_history::RetainedInputSource;
+use omc_prompts::render_model_instructions;
+use omc_protocol::DEFAULT_FUNCTION_NAMESPACE;
+use omc_protocol::ThreadId;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::AgentMessageInputContent;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::TokenUsage;
+use omc_protocol::protocol::TokenUsageInfo;
+use omc_protocol::protocol::TurnContextItem;
+use omc_protocol::protocol::WorldStateItem;
+use omc_thread_context_ids::ThreadContextIds;
+use omc_utils_audio::estimate_inline_audio_context_tokens;
+use omc_utils_audio::estimate_tool_audio_tokens;
+use omc_utils_cache::BlockingLruCache;
+use omc_utils_cache::sha1_digest;
+use omc_utils_image::parse_base64_image_data_url;
+use omc_utils_output_truncation::TruncationPolicy;
+use omc_utils_output_truncation::approx_bytes_for_tokens;
+use omc_utils_output_truncation::approx_token_count;
+use omc_utils_output_truncation::approx_tokens_from_byte_count_i64;
+use omc_utils_output_truncation::truncate_function_output_payload;
+use omc_utils_output_truncation::with_serialization_allowance;
+use omc_utils_string::serialized_json_bytes;
 use image::ImageReader;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -99,7 +99,7 @@ use std::sync::atomic::Ordering;
 
 use crate::config::ManagedFeatures;
 use crate::context::GuardianContextMode;
-use codex_features::Feature;
+use omc_features::Feature;
 
 static GUARDIAN_REVIEW_CONTEXT_REVISION: AtomicU64 = AtomicU64::new(/*v*/ 1);
 
@@ -238,8 +238,8 @@ pub(crate) enum HistoryReplacement {
 }
 
 impl ConversationHistorySnapshot for SharedConversationHistory {
-    fn latest_compaction(&self) -> Option<codex_history::CompactionCheckpoint<'_>> {
-        codex_history::CompactionCheckpoint::latest(&self.items)
+    fn latest_compaction(&self) -> Option<omc_history::CompactionCheckpoint<'_>> {
+        omc_history::CompactionCheckpoint::latest(&self.items)
     }
 
     fn retained_context(&self) -> Option<&RetainedContext> {
@@ -411,7 +411,7 @@ impl SharedConversationHistory {
             .iter()
             .filter(|envelope| self.allows_additional_context(envelope))
             .filter(|envelope| !is_guardian_context_message(&envelope.item))
-            .filter(|envelope| !codex_guardian_context::is_inherited_manual_approval(envelope))
+            .filter(|envelope| !omc_guardian_context::is_inherited_manual_approval(envelope))
             .map(|envelope| {
                 (
                     &envelope.item,
@@ -429,7 +429,7 @@ impl SharedConversationHistory {
 impl Default for ContextManager {
     fn default() -> Self {
         Self::new(
-            codex_thread_context_ids_test_support::thread_context_ids(),
+            omc_thread_context_ids_test_support::thread_context_ids(),
             /*retention*/ None,
         )
     }
@@ -593,7 +593,7 @@ impl ContextManager {
                                     "assistant"
                                 };
                             !self.raw_items().any(|item| {
-                                if item.id().map(codex_protocol::ResponseItemId::as_str)
+                                if item.id().map(omc_protocol::ResponseItemId::as_str)
                                     != message.message_id.as_deref()
                                     || item.turn_id().unwrap_or_default() != message.turn_id
                                 {
@@ -661,7 +661,7 @@ impl ContextManager {
                 // A text checkpoint can predate both retained facts and Guardian backups.
                 // Preserve its surviving instructions without treating an opaque checkpoint's
                 // partial model window as a complete compatibility transcript.
-                || codex_history::CompactionCheckpoint::latest(&self.items).is_none());
+                || omc_history::CompactionCheckpoint::latest(&self.items).is_none());
         if self.guardian_review_mode == GuardianContextMode::ThreadOwned
             && !retain_legacy_authorization
         {
@@ -904,7 +904,7 @@ impl ContextManager {
         item: &ResponseItem,
         metadata: Option<&CodexHarnessMetadata>,
         policy: TruncationPolicy,
-    ) -> Option<codex_history::RetainedSource> {
+    ) -> Option<omc_history::RetainedSource> {
         if !is_api_message(item, metadata) {
             return None;
         }
@@ -1234,7 +1234,7 @@ impl ContextManager {
 
         let first_removed_message_id = snapshot[cut_idx]
             .id()
-            .map(codex_protocol::ResponseItemId::as_str);
+            .map(omc_protocol::ResponseItemId::as_str);
         let source = RetainedInputSource::from(snapshot[cut_idx].metadata.as_ref());
         let mut review_history = self.review_history.take();
         if let Some(history) = &mut review_history {
@@ -1338,7 +1338,7 @@ impl ContextManager {
             .unwrap_or(0)
             .max(input_item_count);
         tracing::debug!(
-            target: "codex_core::history_item_count",
+            target: "omc_core::history_item_count",
             history_items = self.items.len(),
             input_items = input_item_count,
             covered_items = covered_item_count,
@@ -1658,7 +1658,7 @@ fn estimate_response_item_model_visible_bytes(
             encrypted_content: Some(content),
             ..
         } => i64::try_from(
-            codex_protocol::protocol::estimate_compaction_content_length(content.len()),
+            omc_protocol::protocol::estimate_compaction_content_length(content.len()),
         )
         .unwrap_or(i64::MAX),
         ResponseItem::FunctionCall {

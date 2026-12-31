@@ -1,26 +1,26 @@
 use super::shared::v2_enum_from_core;
 use crate::JsonSchema;
 use crate::TS;
-use codex_protocol::approvals::ExecPolicyAmendment as CoreExecPolicyAmendment;
-use codex_protocol::approvals::NetworkApprovalContext as CoreNetworkApprovalContext;
-use codex_protocol::approvals::NetworkApprovalProtocol as CoreNetworkApprovalProtocol;
-use codex_protocol::approvals::NetworkPolicyAmendment as CoreNetworkPolicyAmendment;
-use codex_protocol::approvals::NetworkPolicyRuleAction as CoreNetworkPolicyRuleAction;
-use codex_protocol::models::ActivePermissionProfile as CoreActivePermissionProfile;
-use codex_protocol::models::AdditionalPermissionProfile as CoreAdditionalPermissionProfile;
-use codex_protocol::models::FileSystemPermissions as CoreFileSystemPermissions;
-use codex_protocol::models::LegacyReadWriteRoots;
-use codex_protocol::models::NetworkPermissions as CoreNetworkPermissions;
-use codex_protocol::permissions::FileSystemAccessMode as CoreFileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath as CoreFileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry as CoreFileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSpecialPath as CoreFileSystemSpecialPath;
-use codex_protocol::protocol::NetworkAccess as CoreNetworkAccess;
-use codex_protocol::request_permissions::PermissionGrantScope as CorePermissionGrantScope;
-use codex_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_protocol::approvals::ExecPolicyAmendment as CoreExecPolicyAmendment;
+use omc_protocol::approvals::NetworkApprovalContext as CoreNetworkApprovalContext;
+use omc_protocol::approvals::NetworkApprovalProtocol as CoreNetworkApprovalProtocol;
+use omc_protocol::approvals::NetworkPolicyAmendment as CoreNetworkPolicyAmendment;
+use omc_protocol::approvals::NetworkPolicyRuleAction as CoreNetworkPolicyRuleAction;
+use omc_protocol::models::ActivePermissionProfile as CoreActivePermissionProfile;
+use omc_protocol::models::AdditionalPermissionProfile as CoreAdditionalPermissionProfile;
+use omc_protocol::models::FileSystemPermissions as CoreFileSystemPermissions;
+use omc_protocol::models::LegacyReadWriteRoots;
+use omc_protocol::models::NetworkPermissions as CoreNetworkPermissions;
+use omc_protocol::permissions::FileSystemAccessMode as CoreFileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath as CoreFileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry as CoreFileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSpecialPath as CoreFileSystemSpecialPath;
+use omc_protocol::protocol::NetworkAccess as CoreNetworkAccess;
+use omc_protocol::request_permissions::PermissionGrantScope as CorePermissionGrantScope;
+use omc_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use serde::Deserialize;
 use serde::Serialize;
 use std::io;
@@ -668,7 +668,7 @@ impl SandboxPolicy {
     /// Projects a server policy without resolving cwd-dependent permissions on the client.
     pub fn permission_profile_template(
         &self,
-    ) -> io::Result<codex_protocol::models::PermissionProfile> {
+    ) -> io::Result<omc_protocol::models::PermissionProfile> {
         self.permission_profile(/*cwd*/ None)
     }
 
@@ -676,16 +676,16 @@ impl SandboxPolicy {
     pub fn permission_profile_for_cwd(
         &self,
         cwd: &PathUri,
-    ) -> io::Result<codex_protocol::models::PermissionProfile> {
+    ) -> io::Result<omc_protocol::models::PermissionProfile> {
         self.permission_profile(Some(cwd))
     }
 
     fn permission_profile(
         &self,
         cwd: Option<&PathUri>,
-    ) -> io::Result<codex_protocol::models::PermissionProfile> {
-        use codex_protocol::models::PermissionProfile;
-        use codex_protocol::permissions::NetworkSandboxPolicy;
+    ) -> io::Result<omc_protocol::models::PermissionProfile> {
+        use omc_protocol::models::PermissionProfile;
+        use omc_protocol::permissions::NetworkSandboxPolicy;
         if let Self::WorkspaceWrite {
             writable_roots,
             network_access,
@@ -724,18 +724,18 @@ impl SandboxPolicy {
     }
 
     /// Converts the policy for enforcement on this host, validating every writable root.
-    pub fn try_to_core(&self) -> io::Result<codex_protocol::protocol::SandboxPolicy> {
+    pub fn try_to_core(&self) -> io::Result<omc_protocol::protocol::SandboxPolicy> {
         Ok(match self {
             SandboxPolicy::DangerFullAccess => {
-                codex_protocol::protocol::SandboxPolicy::DangerFullAccess
+                omc_protocol::protocol::SandboxPolicy::DangerFullAccess
             }
             SandboxPolicy::ReadOnly { network_access } => {
-                codex_protocol::protocol::SandboxPolicy::ReadOnly {
+                omc_protocol::protocol::SandboxPolicy::ReadOnly {
                     network_access: *network_access,
                 }
             }
             SandboxPolicy::ExternalSandbox { network_access } => {
-                codex_protocol::protocol::SandboxPolicy::ExternalSandbox {
+                omc_protocol::protocol::SandboxPolicy::ExternalSandbox {
                     network_access: match network_access {
                         NetworkAccess::Restricted => CoreNetworkAccess::Restricted,
                         NetworkAccess::Enabled => CoreNetworkAccess::Enabled,
@@ -747,7 +747,7 @@ impl SandboxPolicy {
                 network_access,
                 exclude_tmpdir_env_var,
                 exclude_slash_tmp,
-            } => codex_protocol::protocol::SandboxPolicy::WorkspaceWrite {
+            } => omc_protocol::protocol::SandboxPolicy::WorkspaceWrite {
                 writable_roots: writable_roots
                     .iter()
                     .map(|root| {
@@ -769,16 +769,16 @@ impl SandboxPolicy {
     }
 }
 
-impl From<codex_protocol::protocol::SandboxPolicy> for SandboxPolicy {
-    fn from(value: codex_protocol::protocol::SandboxPolicy) -> Self {
+impl From<omc_protocol::protocol::SandboxPolicy> for SandboxPolicy {
+    fn from(value: omc_protocol::protocol::SandboxPolicy) -> Self {
         match value {
-            codex_protocol::protocol::SandboxPolicy::DangerFullAccess => {
+            omc_protocol::protocol::SandboxPolicy::DangerFullAccess => {
                 SandboxPolicy::DangerFullAccess
             }
-            codex_protocol::protocol::SandboxPolicy::ReadOnly { network_access } => {
+            omc_protocol::protocol::SandboxPolicy::ReadOnly { network_access } => {
                 SandboxPolicy::ReadOnly { network_access }
             }
-            codex_protocol::protocol::SandboxPolicy::ExternalSandbox { network_access } => {
+            omc_protocol::protocol::SandboxPolicy::ExternalSandbox { network_access } => {
                 SandboxPolicy::ExternalSandbox {
                     network_access: match network_access {
                         CoreNetworkAccess::Restricted => NetworkAccess::Restricted,
@@ -786,7 +786,7 @@ impl From<codex_protocol::protocol::SandboxPolicy> for SandboxPolicy {
                     },
                 }
             }
-            codex_protocol::protocol::SandboxPolicy::WorkspaceWrite {
+            omc_protocol::protocol::SandboxPolicy::WorkspaceWrite {
                 writable_roots,
                 network_access,
                 exclude_tmpdir_env_var,

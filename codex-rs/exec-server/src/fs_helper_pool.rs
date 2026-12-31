@@ -8,10 +8,10 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use codex_sandboxing::SandboxExecRequest;
-use codex_sandboxing::SandboxType;
-use codex_utils_pty::Child;
-use codex_utils_pty::ChildStdin;
+use omc_sandboxing::SandboxExecRequest;
+use omc_sandboxing::SandboxType;
+use omc_utils_pty::Child;
+use omc_utils_pty::ChildStdin;
 use lru::LruCache;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::Semaphore;
@@ -26,7 +26,7 @@ use crate::fs_sandbox::spawn_command;
 
 struct Entry {
     #[cfg(target_os = "linux")]
-    mounts: Arc<codex_linux_sandbox::HelperMounts>,
+    mounts: Arc<omc_linux_sandbox::HelperMounts>,
     // A failed mount handshake means this view needs one-shot launches.
     helper: Option<Child>,
 }
@@ -164,7 +164,7 @@ impl HelperPool {
             let cancelled = CancellationToken::new();
             let _cancel_on_drop = cancelled.clone().drop_guard();
             tokio::task::spawn_blocking(move || {
-                codex_linux_sandbox::HelperMounts::prepare(&args, previous.as_ref(), &|| {
+                omc_linux_sandbox::HelperMounts::prepare(&args, previous.as_ref(), &|| {
                     cancelled.is_cancelled()
                 })
             })
@@ -210,7 +210,7 @@ impl HelperPool {
 impl Entry {
     async fn spawn(
         command: SandboxExecRequest,
-        #[cfg(target_os = "linux")] mounts: Arc<codex_linux_sandbox::HelperMounts>,
+        #[cfg(target_os = "linux")] mounts: Arc<omc_linux_sandbox::HelperMounts>,
     ) -> Option<Self> {
         #[cfg(target_os = "linux")]
         let (command, checks) = {

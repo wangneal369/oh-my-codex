@@ -3,11 +3,11 @@
 //! Filesystem restrictions are enforced by bubblewrap in `linux_run_main`.
 use std::collections::BTreeMap;
 
-use codex_network_proxy::ManagedNetworkSandboxContext;
-use codex_protocol::error::Result;
-use codex_protocol::error::SandboxErr;
-use codex_protocol::protocol::FileSystemSandboxPolicy;
-use codex_protocol::protocol::NetworkSandboxPolicy;
+use omc_network_proxy::ManagedNetworkSandboxContext;
+use omc_protocol::error::Result;
+use omc_protocol::error::SandboxErr;
+use omc_protocol::protocol::FileSystemSandboxPolicy;
+use omc_protocol::protocol::NetworkSandboxPolicy;
 
 use seccompiler::BpfProgram;
 use seccompiler::SeccompAction;

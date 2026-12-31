@@ -3,12 +3,12 @@
 use std::sync::Arc;
 use std::sync::Mutex;
 
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::config::Constrained;
-use codex_features::Feature;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::config::Constrained;
+use omc_features::Feature;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::apps_test_server::apps_enabled_builder;
 use core_test_support::apps_test_server::recorded_apps_tool_calls;
@@ -204,7 +204,7 @@ async fn guardian_conversation_history(scenario: HistoryScenario) -> anyhow::Res
                 test.codex
                     .refresh_runtime_config(current_config, config)
                     .await,
-                codex_core::ConfigRefreshOutcome::Published
+                omc_core::ConfigRefreshOutcome::Published
             );
             let followup =
                 responses::mount_sse_sequence(&server, review_responses(label, &actions[1..]))

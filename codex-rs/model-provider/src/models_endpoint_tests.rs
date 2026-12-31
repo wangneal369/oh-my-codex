@@ -4,18 +4,18 @@ use std::num::NonZeroU64;
 use std::sync::Mutex;
 
 use super::*;
-use codex_http_client::OutboundProxyPolicy;
-use codex_login::default_client::RESIDENCY_HEADER_NAME;
-use codex_login::default_client::ResidencyRequirement;
-use codex_login::default_client::create_client;
-use codex_login::default_client::set_default_client_residency_requirement;
-use codex_models_manager::manager::ModelsManager;
-use codex_models_manager::manager::OpenAiModelsManager;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_protocol::config_types::ModelProviderAuthInfo;
-use codex_protocol::openai_models::ModelVisibility;
-use codex_protocol::openai_models::ModelsResponse;
+use omc_http_client::OutboundProxyPolicy;
+use omc_login::default_client::RESIDENCY_HEADER_NAME;
+use omc_login::default_client::ResidencyRequirement;
+use omc_login::default_client::create_client;
+use omc_login::default_client::set_default_client_residency_requirement;
+use omc_models_manager::manager::ModelsManager;
+use omc_models_manager::manager::OpenAiModelsManager;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_protocol::config_types::ModelProviderAuthInfo;
+use omc_protocol::openai_models::ModelVisibility;
+use omc_protocol::openai_models::ModelsResponse;
 use pretty_assertions::assert_eq;
 use wiremock::Mock;
 use wiremock::MockServer;
@@ -182,7 +182,7 @@ impl ModelsTransportBuilder for CaptureModelsUrl {
 
 #[tokio::test]
 async fn api_key_discovery_respects_provider_routing() {
-    let client_version = codex_models_manager::client_version_to_whole();
+    let client_version = omc_models_manager::client_version_to_whole();
     for (api_key, name, base_url, models_url, inference_url) in [
         (
             "test-api-key",
@@ -337,7 +337,7 @@ async fn provider_api_key_without_endpoint_overrides_uses_codex_backend() {
             *capture.0.lock().unwrap(),
             Some(format!(
                 "{models_base_url}/models?client_version={}",
-                codex_models_manager::client_version_to_whole(),
+                omc_models_manager::client_version_to_whole(),
             ))
         );
         assert_eq!(
@@ -487,8 +487,8 @@ async fn model_discovery_enforces_managed_residency_over_provider_headers() {
 #[derive(Debug)]
 struct RotatingAuth(std::sync::atomic::AtomicUsize);
 
-impl codex_login::ExternalAuth for RotatingAuth {
-    fn resolve(&self) -> codex_login::ExternalAuthFuture<'_, CodexAuth> {
+impl omc_login::ExternalAuth for RotatingAuth {
+    fn resolve(&self) -> omc_login::ExternalAuthFuture<'_, CodexAuth> {
         Box::pin(async move {
             let generation = self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             Ok(CodexAuth::from_api_key(&format!("token-{generation}")))
@@ -497,17 +497,17 @@ impl codex_login::ExternalAuth for RotatingAuth {
 
     fn refresh(
         &self,
-        _context: codex_login::ExternalAuthRefreshContext,
-    ) -> codex_login::ExternalAuthFuture<'_, CodexAuth> {
+        _context: omc_login::ExternalAuthRefreshContext,
+    ) -> omc_login::ExternalAuthFuture<'_, CodexAuth> {
         self.resolve()
     }
 }
 
 #[tokio::test]
 async fn command_auth_refresh_fetches_a_catalog_for_the_current_credentials() {
-    use codex_models_manager::manager::ModelsManager;
-    use codex_models_manager::manager::OpenAiModelsManager;
-    use codex_models_manager::manager::RefreshStrategy;
+    use omc_models_manager::manager::ModelsManager;
+    use omc_models_manager::manager::OpenAiModelsManager;
+    use omc_models_manager::manager::RefreshStrategy;
 
     let server = MockServer::start().await;
     let auth = AuthManager::from_auth_for_testing(CodexAuth::from_api_key("initial"));
@@ -561,16 +561,16 @@ async fn command_auth_refresh_fetches_a_catalog_for_the_current_credentials() {
         .await;
     assert_eq!(manager.get_remote_models().await, catalog.models);
     auth.auth().await;
-    let bundled = codex_models_manager::bundled_models_response().unwrap();
+    let bundled = omc_models_manager::bundled_models_response().unwrap();
     assert_eq!(manager.get_remote_models().await, bundled.models);
     assert_eq!(manager.try_get_remote_models().unwrap(), bundled.models);
     assert_eq!(
         manager
             .get_model_info(&model.slug, &Default::default())
             .await,
-        codex_models_manager::CatalogModel {
+        omc_models_manager::CatalogModel {
             model: model_info_from_slug(&model.slug).into(),
-            origin: codex_models_manager::ModelOrigin::Synthetic,
+            origin: omc_models_manager::ModelOrigin::Synthetic,
         }
     );
     assert_eq!(
@@ -647,7 +647,7 @@ async fn explicit_catalog_reuses_auth_headers_and_query_parameters() {
             http_headers: Some(std::collections::HashMap::from([
                 ("x-provider-header".to_string(), "preserved".into()),
                 (
-                    codex_login::default_client::RESIDENCY_HEADER_NAME.to_string(),
+                    omc_login::default_client::RESIDENCY_HEADER_NAME.to_string(),
                     "us".into(),
                 ),
             ])),
@@ -667,7 +667,7 @@ async fn explicit_catalog_reuses_auth_headers_and_query_parameters() {
         .with_provider_catalog();
         // SIWC does not require the API-key rollout flag.
         manager.set_api_key_model_discovery_enabled(
-            auth_manager.auth_mode() == Some(codex_protocol::auth::AuthMode::ApiKey),
+            auth_manager.auth_mode() == Some(omc_protocol::auth::AuthMode::ApiKey),
         );
         for _ in 0..2 {
             assert_eq!(

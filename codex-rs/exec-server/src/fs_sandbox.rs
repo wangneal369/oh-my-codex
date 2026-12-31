@@ -5,24 +5,24 @@ use std::sync::Arc;
 #[cfg(any(windows, test))]
 use std::time::Duration;
 
-use codex_exec_server_protocol::JSONRPCErrorError;
-use codex_protocol::models::ManagedFileSystemPermissions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_sandboxing::SandboxCommand;
-use codex_sandboxing::SandboxExecRequest;
-use codex_sandboxing::SandboxExecutables;
-use codex_sandboxing::SandboxManager;
-use codex_sandboxing::SandboxTransformRequest;
-use codex_utils_path_uri::PathUri;
-use codex_utils_pty::Child;
-use codex_utils_pty::ChildStdin;
-use codex_utils_pty::Command;
+use omc_exec_server_protocol::JSONRPCErrorError;
+use omc_protocol::models::ManagedFileSystemPermissions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_sandboxing::SandboxCommand;
+use omc_sandboxing::SandboxExecRequest;
+use omc_sandboxing::SandboxExecutables;
+use omc_sandboxing::SandboxManager;
+use omc_sandboxing::SandboxTransformRequest;
+use omc_utils_path_uri::PathUri;
+use omc_utils_pty::Child;
+use omc_utils_pty::ChildStdin;
+use omc_utils_pty::Command;
 #[cfg(target_os = "macos")]
-use codex_utils_pty::DescriptorPolicy;
-use codex_utils_pty::SpawnFallback;
+use omc_utils_pty::DescriptorPolicy;
+use omc_utils_pty::SpawnFallback;
 use tokio::io::AsyncBufReadExt;
 use tokio::io::AsyncReadExt;
 use tokio::io::AsyncWriteExt;
@@ -205,10 +205,10 @@ impl FileSystemSandboxRunner {
                 windows_sandbox_level,
             })
             .map_err(|err| match err {
-                codex_sandboxing::SandboxTransformError::SandboxUnavailable => invalid_request(
+                omc_sandboxing::SandboxTransformError::SandboxUnavailable => invalid_request(
                     "filesystem sandbox cannot be enforced on this executor".to_string(),
                 ),
-                codex_sandboxing::SandboxTransformError::InvalidPolicy(err) => {
+                omc_sandboxing::SandboxTransformError::InvalidPolicy(err) => {
                     invalid_request(err.to_string())
                 }
                 err => invalid_request(format!("failed to prepare fs sandbox: {err}")),
@@ -458,7 +458,7 @@ pub(crate) fn spawn_command(
     let cwd = request.cwd.to_abs_path().map_err(io_error)?;
     command.current_dir(cwd.as_path());
     let mut env = request.env;
-    env.retain(|name, _| !codex_protocol::shell_environment::is_non_inheritable_env_var(name));
+    env.retain(|name, _| !omc_protocol::shell_environment::is_non_inheritable_env_var(name));
     command.envs(env);
     command.stdin(stdin);
     // A helper is a known executable: native launch errors must not retry through fork.
@@ -485,19 +485,19 @@ mod windows_tests;
 
 #[cfg(test)]
 mod tests {
-    use codex_protocol::sandbox::SandboxOverride;
+    use omc_protocol::sandbox::SandboxOverride;
     use std::collections::HashMap;
     use std::ffi::OsString;
 
-    use codex_protocol::models::PermissionProfile;
-    use codex_protocol::permissions::FileSystemAccessMode;
-    use codex_protocol::permissions::FileSystemPath;
-    use codex_protocol::permissions::FileSystemSandboxEntry;
-    use codex_protocol::permissions::FileSystemSandboxPolicy;
-    use codex_protocol::permissions::FileSystemSpecialPath;
-    use codex_protocol::permissions::NetworkSandboxPolicy;
-    use codex_utils_absolute_path::AbsolutePathBuf;
-    use codex_utils_path_uri::PathUri;
+    use omc_protocol::models::PermissionProfile;
+    use omc_protocol::permissions::FileSystemAccessMode;
+    use omc_protocol::permissions::FileSystemPath;
+    use omc_protocol::permissions::FileSystemSandboxEntry;
+    use omc_protocol::permissions::FileSystemSandboxPolicy;
+    use omc_protocol::permissions::FileSystemSpecialPath;
+    use omc_protocol::permissions::NetworkSandboxPolicy;
+    use omc_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_path_uri::PathUri;
     use pretty_assertions::assert_eq;
 
     use crate::ExecServerRuntimeOptions;
@@ -631,7 +631,7 @@ mod tests {
             );
             crate::FileSystemSandboxContext {
                 windows_sandbox_selection:
-                    codex_file_system::WindowsSandboxSelection::RestrictedToken,
+                    omc_file_system::WindowsSandboxSelection::RestrictedToken,
                 ..sandbox_context
             }
         };
@@ -689,7 +689,7 @@ mod tests {
         sandbox_context.sandbox_override = SandboxOverride::EscalatedSandboxWithRestrictions;
         #[cfg(windows)]
         let sandbox_context = crate::FileSystemSandboxContext {
-            windows_sandbox_selection: codex_file_system::WindowsSandboxSelection::RestrictedToken,
+            windows_sandbox_selection: omc_file_system::WindowsSandboxSelection::RestrictedToken,
             ..sandbox_context
         };
         selected.close().expect("remove selected directory");
@@ -739,7 +739,7 @@ mod tests {
             ),
         ]);
         let sandbox_context = crate::FileSystemSandboxContext {
-            windows_sandbox_selection: codex_file_system::WindowsSandboxSelection::RestrictedToken,
+            windows_sandbox_selection: omc_file_system::WindowsSandboxSelection::RestrictedToken,
             ..sandbox_context_with_cwd(&policy, cwd_uri)
         };
         selected.close().expect("remove selected directory");
@@ -748,7 +748,7 @@ mod tests {
             .sandbox_command(&sandbox_context)
             .expect("sandbox command");
 
-        assert_eq!(request.sandbox, codex_sandboxing::SandboxType::None);
+        assert_eq!(request.sandbox, omc_sandboxing::SandboxType::None);
         assert_eq!(request.command[1], "--run-as-windows-sandbox");
         assert!(
             request
@@ -855,7 +855,7 @@ mod tests {
             let sandbox = crate::FileSystemSandboxContext {
                 workspace_roots: grants.iter().map(PathUri::from_abs_path).collect(),
                 windows_sandbox_selection:
-                    codex_file_system::WindowsSandboxSelection::RestrictedToken,
+                    omc_file_system::WindowsSandboxSelection::RestrictedToken,
                 ..sandbox_context_with_cwd(&policy, PathUri::from_abs_path(policy_cwd))
             };
             let request = runner
@@ -950,7 +950,7 @@ mod tests {
         policy: &FileSystemSandboxPolicy,
         cwd: PathUri,
     ) -> crate::FileSystemSandboxContext {
-        codex_file_system::FileSystemSandboxContext::from_permission_profile(
+        omc_file_system::FileSystemSandboxContext::from_permission_profile(
             PermissionProfile::from_runtime_permissions(policy, NetworkSandboxPolicy::Restricted),
             cwd,
         )

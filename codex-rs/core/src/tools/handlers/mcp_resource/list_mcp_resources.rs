@@ -6,10 +6,10 @@ use crate::tools::handlers::mcp_resource_spec::McpResourceToolNamespace;
 use crate::tools::handlers::mcp_resource_spec::create_list_mcp_resources_tool;
 use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::ToolExecutor;
-use codex_protocol::openai_models::ToolMessage;
-use codex_protocol::protocol::McpInvocation;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
+use omc_protocol::openai_models::ToolMessage;
+use omc_protocol::protocol::McpInvocation;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
 
 use super::ListResourceArgs;
 use super::ListResourcesPayload;
@@ -37,7 +37,7 @@ impl ToolExecutor<ToolInvocation> for ListMcpResourcesHandler {
         true
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(self.handle_call(invocation))
     }
 }

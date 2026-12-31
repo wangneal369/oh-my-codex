@@ -1,24 +1,24 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-plugin"
+name = "omc-plugin"
 version.workspace = true
 
 [lib]
 doctest = false
-name = "codex_plugin"
+name = "omc_plugin"
 path = "src/lib.rs"
 
 [lints]
 workspace = true
 
 [dependencies]
-codex-config = { workspace = true }
-codex-core-plugin-common = { workspace = true }
-codex-protocol = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-path-uri = { workspace = true }
-codex-utils-plugins = { workspace = true }
+omc-config = { workspace = true }
+omc-core-plugin-common = { workspace = true }
+omc-protocol = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-path-uri = { workspace = true }
+omc-utils-plugins = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 

@@ -3,33 +3,33 @@ use clap::CommandFactory;
 use clap::Parser;
 use clap_complete::Shell;
 use clap_complete::generate;
-use codex_arg0::Arg0DispatchPaths;
-use codex_arg0::arg0_dispatch_or_else;
-use codex_cli::cloud_config;
-use codex_cli::read_access_token_from_stdin;
-use codex_cli::read_api_key_from_stdin;
-use codex_cli::run_login_status;
-use codex_cli::run_login_with_access_token;
-use codex_cli::run_login_with_api_key;
-use codex_cli::run_login_with_browser;
-use codex_cli::run_login_with_device_code;
-use codex_cli::run_logout;
-use codex_exec::Cli as ExecCli;
-use codex_exec::Command as ExecCommand;
-use codex_exec::ReviewArgs;
-use codex_execpolicy::ExecPolicyCheckCommand;
-use codex_responses_api_proxy::Args as ResponsesApiProxyArgs;
-use codex_rollout_trace::REDUCED_STATE_FILE_NAME;
-use codex_rollout_trace::replay_bundle;
-use codex_state::StateRuntime;
-use codex_tui::AppExitInfo;
-use codex_tui::Cli as TuiCli;
-use codex_tui::ExitReason;
-use codex_tui::UpdateAction;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_cli::CliConfigOverrides;
-use codex_utils_cli::ProfileV2Name;
-use codex_utils_cli::SharedCliOptions;
+use omc_arg0::Arg0DispatchPaths;
+use omc_arg0::arg0_dispatch_or_else;
+use omc_cli::cloud_config;
+use omc_cli::read_access_token_from_stdin;
+use omc_cli::read_api_key_from_stdin;
+use omc_cli::run_login_status;
+use omc_cli::run_login_with_access_token;
+use omc_cli::run_login_with_api_key;
+use omc_cli::run_login_with_browser;
+use omc_cli::run_login_with_device_code;
+use omc_cli::run_logout;
+use omc_exec::Cli as ExecCli;
+use omc_exec::Command as ExecCommand;
+use omc_exec::ReviewArgs;
+use omc_execpolicy::ExecPolicyCheckCommand;
+use omc_responses_api_proxy::Args as ResponsesApiProxyArgs;
+use omc_rollout_trace::REDUCED_STATE_FILE_NAME;
+use omc_rollout_trace::replay_bundle;
+use omc_state::StateRuntime;
+use omc_tui::AppExitInfo;
+use omc_tui::Cli as TuiCli;
+use omc_tui::ExitReason;
+use omc_tui::UpdateAction;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_cli::CliConfigOverrides;
+use omc_utils_cli::ProfileV2Name;
+use omc_utils_cli::SharedCliOptions;
 use std::io::IsTerminal;
 use std::io::Write;
 use std::path::PathBuf;
@@ -74,28 +74,28 @@ use crate::mcp_cmd::McpCli;
 use crate::plugin_cmd::PluginCli;
 use crate::plugin_cmd::PluginSubcommand;
 use crate::queue_cmd::QueueCommand;
-use codex_exec_server_cli::ExecServerCommand;
+use omc_exec_server_cli::ExecServerCommand;
 use doctor::DoctorCommand;
 use state_db_recovery as local_state_db;
 
-use codex_config::LoaderOverrides;
-use codex_core::build_models_manager;
-use codex_core::config::Config;
-use codex_core::config::ConfigBuilder;
-use codex_core::config::ConfigOverrides;
-use codex_core::config::edit::ConfigEditsBuilder;
-use codex_core::config::find_codex_home;
-use codex_core::config::resolve_profile_v2_config_path;
-use codex_features::FEATURES;
-use codex_features::Stage;
-use codex_features::is_known_feature_key;
-use codex_home::CodexHomeUserInstructionsProvider;
-use codex_login::AuthManager;
-use codex_memories_write::clear_memory_roots_contents;
-use codex_models_manager::bundled_models_response;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::user_input::UserInput;
+use omc_config::LoaderOverrides;
+use omc_core::build_models_manager;
+use omc_core::config::Config;
+use omc_core::config::ConfigBuilder;
+use omc_core::config::ConfigOverrides;
+use omc_core::config::edit::ConfigEditsBuilder;
+use omc_core::config::find_codex_home;
+use omc_core::config::resolve_profile_v2_config_path;
+use omc_features::FEATURES;
+use omc_features::Stage;
+use omc_features::is_known_feature_key;
+use omc_home::CodexHomeUserInstructionsProvider;
+use omc_login::AuthManager;
+use omc_memories_write::clear_memory_roots_contents;
+use omc_models_manager::bundled_models_response;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::user_input::UserInput;
 
 /// Oh My Codex CLI
 ///
@@ -143,7 +143,7 @@ enum Subcommand {
 
     /// Supply the existing Codex login to Git's credential-helper protocol.
     #[clap(hide = true)]
-    GitCredential(codex_cli::GitCredentialArgs),
+    GitCredential(omc_cli::GitCredentialArgs),
 
     /// Remove stored authentication credentials.
     Logout(LogoutCommand),
@@ -266,7 +266,7 @@ struct DebugModelsCommand {
 #[derive(Debug, Parser)]
 struct ReviewCommand {
     #[clap(flatten)]
-    conversation: codex_exec::ConversationOptions,
+    conversation: omc_exec::ConversationOptions,
 
     /// Error out when config.toml contains fields that are not recognized by this version of Codex.
     #[arg(long = "strict-config", default_value_t = false)]
@@ -295,7 +295,7 @@ struct DebugTraceReduceCommand {
 #[derive(Debug, Parser)]
 struct AgentsCommand {
     #[clap(flatten)]
-    cloud: codex_utils_cli::CloudOptions,
+    cloud: omc_utils_cli::CloudOptions,
 
     /// Use this directory for new tasks.
     #[arg(long = "cd", short = 'C', value_name = "DIR")]
@@ -424,11 +424,11 @@ enum SandboxSubcommand {
 }
 
 #[cfg(target_os = "macos")]
-type HostSandboxArgs = codex_cli::SeatbeltCommand;
+type HostSandboxArgs = omc_cli::SeatbeltCommand;
 #[cfg(target_os = "linux")]
-type HostSandboxArgs = codex_cli::LinuxSandboxCommand;
+type HostSandboxArgs = omc_cli::LinuxSandboxCommand;
 #[cfg(target_os = "windows")]
-type HostSandboxArgs = codex_cli::WindowsCommand;
+type HostSandboxArgs = omc_cli::WindowsCommand;
 
 #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 type HostSandboxArgs = UnsupportedSandboxArgs;
@@ -519,10 +519,10 @@ struct LogoutCommand {
 #[derive(Debug, Parser)]
 struct AppServerCommand {
     #[command(flatten)]
-    server_startup: codex_utils_cli::ServerStartupOptions,
+    server_startup: omc_utils_cli::ServerStartupOptions,
 
     #[command(flatten)]
-    startup_config: codex_app_server::StartupConfigArgs,
+    startup_config: omc_app_server::StartupConfigArgs,
 
     /// Load frozen cloud skills from a JSON snapshot instead of a live skill service.
     #[arg(long, value_name = "PATH")]
@@ -532,7 +532,7 @@ struct AppServerCommand {
     subcommand: Option<AppServerSubcommand>,
 
     #[command(flatten)]
-    code_mode_host: codex_app_server::AppServerCodeModeHostArgs,
+    code_mode_host: omc_app_server::AppServerCodeModeHostArgs,
 
     /// Error out when config.toml contains fields that are not recognized by this version of Codex.
     #[arg(long = "strict-config", default_value_t = false)]
@@ -543,9 +543,9 @@ struct AppServerCommand {
     #[arg(
         long = "listen",
         value_name = "URL",
-        default_value = codex_app_server::AppServerTransport::DEFAULT_LISTEN_URL
+        default_value = omc_app_server::AppServerTransport::DEFAULT_LISTEN_URL
     )]
-    listen: codex_app_server::AppServerTransport,
+    listen: omc_app_server::AppServerTransport,
 
     /// Use stdio as the transport (equivalent to `--listen stdio://`).
     #[arg(long = "stdio", conflicts_with = "listen")]
@@ -560,7 +560,7 @@ struct AppServerCommand {
     managed_daemon: bool,
 
     #[command(flatten)]
-    plugin_mcp_launch: codex_app_server::PluginMcpLaunchArgs,
+    plugin_mcp_launch: omc_app_server::PluginMcpLaunchArgs,
 
     /// Controls whether analytics are enabled by default.
     ///
@@ -581,7 +581,7 @@ struct AppServerCommand {
     analytics_default_enabled: bool,
 
     #[command(flatten)]
-    auth: codex_websocket_auth::WebsocketAuthArgs,
+    auth: omc_websocket_auth::WebsocketAuthArgs,
 }
 
 #[derive(Debug, clap::Subcommand)]
@@ -754,7 +754,7 @@ async fn run_update_command(root_config_overrides: &CliConfigOverrides) -> anyho
 
     #[cfg(not(debug_assertions))]
     {
-        let Some(action) = codex_tui::get_update_action() else {
+        let Some(action) = omc_tui::get_update_action() else {
             anyhow::bail!(
                 "Could not detect the Codex installation method. Please update manually: https://developers.openai.com/codex/cli/"
             );
@@ -768,7 +768,7 @@ fn run_execpolicycheck(cmd: ExecPolicyCheckCommand) -> anyhow::Result<()> {
 }
 
 async fn run_session_archive_cli_command(
-    action: codex_tui::SessionArchiveAction,
+    action: omc_tui::SessionArchiveAction,
     cmd: SessionArchiveCommand,
     mut interactive: TuiCli,
     root_config_overrides: CliConfigOverrides,
@@ -780,10 +780,10 @@ async fn run_session_archive_cli_command(
     } = cmd;
     interactive =
         finalize_session_archive_interactive(interactive, root_config_overrides, config_overrides);
-    codex_tui::run_session_archive_command(
+    omc_tui::run_session_archive_command(
         action,
         target,
-        codex_tui::SessionArchiveCommandOptions {
+        omc_tui::SessionArchiveCommandOptions {
             cli: interactive,
             arg0_paths,
         },
@@ -792,15 +792,15 @@ async fn run_session_archive_cli_command(
     .map_err(|err| anyhow::anyhow!("{err}"))
 }
 
-fn delete_action(target: &str, force: bool) -> anyhow::Result<codex_tui::SessionArchiveAction> {
-    if force && codex_protocol::ThreadId::from_string(target).is_err() {
+fn delete_action(target: &str, force: bool) -> anyhow::Result<omc_tui::SessionArchiveAction> {
+    if force && omc_protocol::ThreadId::from_string(target).is_err() {
         anyhow::bail!("--force requires a session UUID; names must be confirmed interactively");
     }
     let confirmation = match force {
-        true => codex_tui::DeleteConfirmation::Skip,
-        false => codex_tui::DeleteConfirmation::Prompt,
+        true => omc_tui::DeleteConfirmation::Skip,
+        false => omc_tui::DeleteConfirmation::Prompt,
     };
-    Ok(codex_tui::SessionArchiveAction::Delete(confirmation))
+    Ok(omc_tui::SessionArchiveAction::Delete(confirmation))
 }
 
 #[derive(Debug, Default, Parser, Clone)]
@@ -870,10 +870,10 @@ fn stage_str(stage: Stage) -> &'static str {
 }
 
 fn main() -> anyhow::Result<()> {
-    codex_build_info::initialize!();
+    omc_build_info::initialize!();
     // arg0_dispatch strips the credential before any helpers or threads start.
-    let resume_token = std::env::var(codex_arg0::TERMINAL_RESUME_TOKEN_ENV).ok();
-    let remote_control_disabled = codex_app_server::take_remote_control_disabled_env();
+    let resume_token = std::env::var(omc_arg0::TERMINAL_RESUME_TOKEN_ENV).ok();
+    let remote_control_disabled = omc_app_server::take_remote_control_disabled_env();
     arg0_dispatch_or_else(move |arg0_paths: Arg0DispatchPaths| async move {
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         if std::env::args_os().nth(1).as_deref()
@@ -883,7 +883,7 @@ fn main() -> anyhow::Result<()> {
                 std::env::args_os().len() == 2,
                 "--codex-run-as-sandbox-launcher does not accept additional arguments"
             );
-            return codex_cli::shared_sandbox_launcher::run(arg0_paths.codex_linux_sandbox_exe)
+            return omc_cli::shared_sandbox_launcher::run(arg0_paths.codex_linux_sandbox_exe)
                 .await;
         }
         // Finish polling the large subcommand dispatcher before polling interactive TUI events.
@@ -920,7 +920,7 @@ async fn dispatch_cli(
         config_override_args::validate_server_overrides(server, &cli.config_overrides)
     } else {
         cli.interactive.shared.override_usage =
-            codex_utils_cli::OverrideUsage::capture(&cli.config_overrides)
+            omc_utils_cli::OverrideUsage::capture(&cli.config_overrides)
                 .map_err(anyhow::Error::msg)?;
         Ok(())
     };
@@ -984,7 +984,7 @@ async fn dispatch_cli(
                 root_config_overrides.clone(),
             );
             // Keep the exec future out of the shared dispatcher's stack frame.
-            if let Err(err) = Box::pin(codex_exec::run_main(exec_cli, arg0_paths.clone())).await {
+            if let Err(err) = Box::pin(omc_exec::run_main(exec_cli, arg0_paths.clone())).await {
                 // Dropping the runtime can wait forever for a timed-out filesystem read.
                 let _ = writeln!(std::io::stderr(), "Error: {err:?}");
                 std::process::exit(1);
@@ -1008,7 +1008,7 @@ async fn dispatch_cli(
                 &mut exec_cli.config_overrides,
                 root_config_overrides.clone(),
             );
-            Box::pin(codex_exec::run_main(exec_cli, arg0_paths.clone())).await?;
+            Box::pin(omc_exec::run_main(exec_cli, arg0_paths.clone())).await?;
         }
         Some(Subcommand::Mcp(mut mcp_cli)) => {
             // Propagate any root-level config overrides (e.g. `-c key=value`).
@@ -1059,7 +1059,7 @@ async fn dispatch_cli(
             let strict_config = app_server_strict_config || root_strict_config;
             if subcommand.is_some() {
                 anyhow::ensure!(
-                    server_startup == codex_utils_cli::ServerStartupOptions::default(),
+                    server_startup == omc_utils_cli::ServerStartupOptions::default(),
                     "server startup flags require a direct `codex app-server` launch. For a managed daemon, set these options in config.toml."
                 );
             }
@@ -1071,7 +1071,7 @@ async fn dispatch_cli(
                     subcommand.is_none(),
                     "startup configuration modes cannot run a subcommand"
                 );
-                codex_app_server::print_startup_config(
+                omc_app_server::print_startup_config(
                     arg0_paths,
                     server_validation.map(|()| root_config_overrides),
                     loader_overrides,
@@ -1085,12 +1085,12 @@ async fn dispatch_cli(
             match subcommand {
                 None => {
                     let transport = if stdio {
-                        codex_app_server::AppServerTransport::Stdio
+                        omc_app_server::AppServerTransport::Stdio
                     } else {
                         listen
                     };
                     let auth = auth.try_into_settings()?;
-                    let runtime_options = codex_app_server::AppServerRuntimeOptions {
+                    let runtime_options = omc_app_server::AppServerRuntimeOptions {
                         log_dir_requested,
                         legacy_option_warnings,
                         cloud_skills_snapshot,
@@ -1100,30 +1100,30 @@ async fn dispatch_cli(
                         remote_control_startup_mode: match (remote_control, remote_control_disabled)
                         {
                             (true, _) => {
-                                codex_app_server::RemoteControlStartupMode::EnabledEphemeral
+                                omc_app_server::RemoteControlStartupMode::EnabledEphemeral
                             }
                             (false, true) => {
-                                codex_app_server::RemoteControlStartupMode::DisabledEphemeral
+                                omc_app_server::RemoteControlStartupMode::DisabledEphemeral
                             }
                             (false, false) => {
-                                codex_app_server::RemoteControlStartupMode::ResolvePersisted
+                                omc_app_server::RemoteControlStartupMode::ResolvePersisted
                             }
                         },
                         ..Default::default()
                     };
-                    let exit = codex_app_server::run_main_with_transport_options(
+                    let exit = omc_app_server::run_main_with_transport_options(
                         arg0_paths.clone(),
                         root_config_overrides,
                         loader_overrides,
                         strict_config,
                         analytics_default_enabled,
                         transport,
-                        codex_protocol::protocol::SessionSource::VSCode,
+                        omc_protocol::protocol::SessionSource::VSCode,
                         auth,
                         runtime_options,
                     )
                     .await?;
-                    if exit == codex_app_server::AppServerExit::Forced {
+                    if exit == omc_app_server::AppServerExit::Forced {
                         // Runtime teardown can wait forever for blocked rollout I/O.
                         std::process::exit(0);
                     }
@@ -1133,30 +1133,30 @@ async fn dispatch_cli(
                         Some(socket_path) => socket_path,
                         None => {
                             let codex_home = find_codex_home()?;
-                            codex_app_server::app_server_control_socket_path(&codex_home)?
+                            omc_app_server::app_server_control_socket_path(&codex_home)?
                         }
                     };
                     app_server_proxy::run(socket_path.as_path()).await?;
                 }
                 Some(AppServerSubcommand::GenerateTs(gen_cli)) => {
-                    let options = codex_app_server_protocol::GenerateTsOptions {
+                    let options = omc_app_server_protocol::GenerateTsOptions {
                         experimental_api: gen_cli.experimental,
                         ..Default::default()
                     };
-                    codex_app_server_protocol::generate_ts_with_options(
+                    omc_app_server_protocol::generate_ts_with_options(
                         &gen_cli.out_dir,
                         gen_cli.prettier.as_deref(),
                         options,
                     )?;
                 }
                 Some(AppServerSubcommand::GenerateJsonSchema(gen_cli)) => {
-                    codex_app_server_protocol::generate_json_with_experimental(
+                    omc_app_server_protocol::generate_json_with_experimental(
                         &gen_cli.out_dir,
                         gen_cli.experimental,
                     )?;
                 }
                 Some(AppServerSubcommand::GenerateInternalJsonSchema(gen_cli)) => {
-                    codex_app_server_protocol::generate_internal_json_schema(&gen_cli.out_dir)?;
+                    omc_app_server_protocol::generate_internal_json_schema(&gen_cli.out_dir)?;
                 }
             }
         }
@@ -1185,7 +1185,7 @@ async fn dispatch_cli(
         }
         Some(Subcommand::Archive(cmd)) => {
             let output = run_session_archive_cli_command(
-                codex_tui::SessionArchiveAction::Archive,
+                omc_tui::SessionArchiveAction::Archive,
                 cmd,
                 interactive,
                 root_config_overrides.clone(),
@@ -1229,7 +1229,7 @@ async fn dispatch_cli(
         }
         Some(Subcommand::Unarchive(cmd)) => {
             let output = run_session_archive_cli_command(
-                codex_tui::SessionArchiveAction::Unarchive,
+                omc_tui::SessionArchiveAction::Unarchive,
                 cmd,
                 interactive,
                 root_config_overrides.clone(),
@@ -1258,7 +1258,7 @@ async fn dispatch_cli(
         Some(Subcommand::GitCredential(mut args)) => {
             prepend_config_flags(&mut args.config_overrides, root_config_overrides.clone());
             // Git falls back to prompting after helper errors; quitting must be explicit.
-            if let Err(error) = codex_cli::run_git_credential(args).await {
+            if let Err(error) = omc_cli::run_git_credential(args).await {
                 eprintln!("{error}");
                 println!("quit=true\n");
             }
@@ -1351,21 +1351,21 @@ async fn dispatch_cli(
             }
             let loader_overrides = loader_overrides_for_profile(config_profile)?;
             #[cfg(target_os = "macos")]
-            codex_cli::run_command_under_seatbelt(
+            omc_cli::run_command_under_seatbelt(
                 sandbox_cli,
                 arg0_paths.codex_linux_sandbox_exe.clone(),
                 loader_overrides,
             )
             .await?;
             #[cfg(target_os = "linux")]
-            codex_cli::run_command_under_linux_sandbox(
+            omc_cli::run_command_under_linux_sandbox(
                 sandbox_cli,
                 arg0_paths.codex_linux_sandbox_exe.clone(),
                 loader_overrides,
             )
             .await?;
             #[cfg(target_os = "windows")]
-            codex_cli::run_command_under_windows_sandbox(
+            omc_cli::run_command_under_windows_sandbox(
                 sandbox_cli,
                 arg0_paths.codex_linux_sandbox_exe.clone(),
                 loader_overrides,
@@ -1403,7 +1403,7 @@ async fn dispatch_cli(
             }
         },
         Some(Subcommand::ResponsesApiProxy(args)) => {
-            tokio::task::spawn_blocking(move || codex_responses_api_proxy::run_main(args))
+            tokio::task::spawn_blocking(move || omc_responses_api_proxy::run_main(args))
                 .await??;
         }
         Some(Subcommand::ExecServer(mut cmd)) => {
@@ -1487,8 +1487,8 @@ fn profile_v2_for_subcommand<'a>(
 
 async fn enable_feature_in_config(feature: &str) -> anyhow::Result<()> {
     FeatureToggles::validate_feature(feature)?;
-    if let Some(id) = codex_features::feature_for_key(feature)
-        && !codex_features::FeaturePolicy::default().allows(id)
+    if let Some(id) = omc_features::feature_for_key(feature)
+        && !omc_features::FeaturePolicy::default().allows(id)
     {
         anyhow::bail!("Cannot enable `features.{feature}` under the current feature policy.");
     }
@@ -1550,7 +1550,7 @@ fn maybe_print_under_development_feature_warning(codex_home: &std::path::Path, f
         return;
     }
 
-    let config_path = codex_home.join(codex_config::CONFIG_TOML_FILE);
+    let config_path = codex_home.join(omc_config::CONFIG_TOML_FILE);
     eprintln!(
         "Under-development features enabled: {feature}. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in {}.",
         config_path.display()
@@ -1594,7 +1594,7 @@ async fn run_debug_prompt_input_command(
         interactive.approval_policy.map(Into::into)
     };
     let sandbox_mode = if shared.dangerously_bypass_approvals_and_sandbox {
-        Some(codex_protocol::config_types::SandboxMode::DangerFullAccess)
+        Some(omc_protocol::config_types::SandboxMode::DangerFullAccess)
     } else {
         shared.sandbox_mode.map(Into::into)
     };
@@ -1636,36 +1636,36 @@ async fn run_debug_prompt_input_command(
     ));
     let auth_manager =
         AuthManager::shared_from_config(&config, /*enable_codex_api_key_env*/ false).await?;
-    let mut extensions = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut extensions = omc_extension_api::ExtensionRegistryBuilder::new();
     // Debug prompt construction bypasses app-server and needs its own extension registry.
     if config
         .features
-        .enabled(codex_features::Feature::MultiEnvCopyFile)
+        .enabled(omc_features::Feature::MultiEnvCopyFile)
     {
-        codex_multi_env_copy_file::install(&mut extensions);
+        omc_multi_env_copy_file::install(&mut extensions);
     }
-    codex_git_attribution::install(
+    omc_git_attribution::install(
         &mut extensions,
         auth_manager,
         config.chatgpt_base_url.clone(),
         config.http_client_factory(),
     );
-    codex_skills_extension::install(&mut extensions, |config: &Config| {
-        codex_skills_extension::SkillsExtensionConfig {
+    omc_skills_extension::install(&mut extensions, |config: &Config| {
+        omc_skills_extension::SkillsExtensionConfig {
             include_instructions: config.include_skill_instructions,
             catalog_layout: config.skill_catalog_layout,
             catalog_deltas_enabled: config
                 .features
-                .enabled(codex_features::Feature::SkillCatalogDeltas),
+                .enabled(omc_features::Feature::SkillCatalogDeltas),
             omit_descriptions: config
                 .features
-                .enabled(codex_features::Feature::OmitSkillDescriptions),
+                .enabled(omc_features::Feature::OmitSkillDescriptions),
             max_context_tokens: config.skill_max_context_tokens,
             bundled_skills_enabled: config.bundled_skills_enabled(),
             cloud_skill_enabled: config.cloud_skill_enabled,
         }
     });
-    let prompt_input = codex_core::build_prompt_input(
+    let prompt_input = omc_core::build_prompt_input(
         config,
         input,
         /*state_db*/ None,
@@ -1697,10 +1697,10 @@ async fn run_debug_models_command(
         let runtime_auth = if config.model_catalog.is_none()
             && config
                 .features
-                .enabled(codex_features::Feature::RuntimeAgentInstances)
+                .enabled(omc_features::Feature::RuntimeAgentInstances)
         {
-            let installation_id = codex_core::resolve_installation_id(&config.codex_home).await?;
-            codex_core::build_runtime_auth_manager(
+            let installation_id = omc_core::resolve_installation_id(&config.codex_home).await?;
+            omc_core::build_runtime_auth_manager(
                 &config,
                 Arc::clone(&auth_manager),
                 &installation_id,
@@ -1922,7 +1922,7 @@ async fn run_interactive_tui(
         interactive.prompt = Some(prompt.replace("\r\n", "\n").replace('\r', "\n"));
     }
 
-    if let Some(reason) = codex_tui::interactive_terminal_warning() {
+    if let Some(reason) = omc_tui::interactive_terminal_warning() {
         if !(std::io::stdin().is_terminal() && std::io::stderr().is_terminal()) {
             return Ok(AppExitInfo::fatal(format!(
                 "{reason}. Refusing to start the interactive TUI because no terminal is available for a confirmation prompt (stdin/stderr is not a TTY). Run in a supported terminal or unset TERM."
@@ -1946,10 +1946,10 @@ async fn run_interactive_tui(
         }
     }
     // Keep the large TUI future out of the CLI dispatcher's stack frame.
-    let result = Box::pin(codex_tui::run_main(
+    let result = Box::pin(omc_tui::run_main(
         interactive,
         arg0_paths,
-        codex_config::LoaderOverrides::default(),
+        omc_config::LoaderOverrides::default(),
     ))
     .await;
     finish_tui(result)
@@ -2089,7 +2089,7 @@ fn merge_interactive_cli_flags(interactive: &mut TuiCli, mut subcommand_cli: Tui
         subcommand_cli
             .shared
             .take_auto_review_config_overrides(&mut config);
-        interactive.initial_approval_preset = Some(codex_tui::InitialApprovalPreset {
+        interactive.initial_approval_preset = Some(omc_tui::InitialApprovalPreset {
             config,
             overrides_root_permissions,
         });
@@ -2142,8 +2142,8 @@ fn print_completion(cmd: CompletionCommand) {
 mod tests {
     use super::*;
     use assert_matches::assert_matches;
-    use codex_protocol::ThreadId;
-    use codex_tui::TokenUsage;
+    use omc_protocol::ThreadId;
+    use omc_tui::TokenUsage;
     use pretty_assertions::assert_eq;
 
     #[test]
@@ -2440,7 +2440,7 @@ mod tests {
         let Some(Subcommand::Exec(exec)) = cli.subcommand else {
             panic!("expected exec subcommand");
         };
-        let Some(codex_exec::Command::Resume(args)) = exec.command else {
+        let Some(omc_exec::Command::Resume(args)) = exec.command else {
             panic!("expected exec resume");
         };
 
@@ -2467,7 +2467,7 @@ mod tests {
         let Some(Subcommand::Exec(exec)) = cli.subcommand else {
             panic!("expected exec subcommand");
         };
-        let Some(codex_exec::Command::Resume(args)) = exec.command else {
+        let Some(omc_exec::Command::Resume(args)) = exec.command else {
             panic!("expected exec resume");
         };
 
@@ -2557,7 +2557,7 @@ mod tests {
 
         assert_matches!(
             exec.sandbox_mode,
-            Some(codex_utils_cli::SandboxModeCliArg::ReadOnly)
+            Some(omc_utils_cli::SandboxModeCliArg::ReadOnly)
         );
         assert_eq!(
             exec.config_overrides.raw_overrides,
@@ -2602,7 +2602,7 @@ mod tests {
 
         assert_matches!(
             interactive.approval_policy,
-            Some(codex_utils_cli::ApprovalModeCliArg::Never)
+            Some(omc_utils_cli::ApprovalModeCliArg::Never)
         );
         assert!(interactive.config_overrides.raw_overrides.is_empty());
         let preset = interactive.initial_approval_preset.unwrap();
@@ -2634,11 +2634,11 @@ mod tests {
             ]);
             assert_matches!(
                 interactive.approval_policy,
-                Some(codex_utils_cli::ApprovalModeCliArg::Never)
+                Some(omc_utils_cli::ApprovalModeCliArg::Never)
             );
             assert_matches!(
                 interactive.sandbox_mode,
-                Some(codex_utils_cli::SandboxModeCliArg::ReadOnly)
+                Some(omc_utils_cli::SandboxModeCliArg::ReadOnly)
             );
             assert!(interactive.config_overrides.raw_overrides.is_empty());
             assert!(
@@ -2676,7 +2676,7 @@ mod tests {
 
     fn default_app_server_socket_path() -> AbsolutePathBuf {
         let codex_home = find_codex_home().expect("codex home");
-        codex_app_server::app_server_control_socket_path(&codex_home)
+        omc_app_server::app_server_control_socket_path(&codex_home)
             .expect("default app-server socket path")
     }
 
@@ -3031,7 +3031,7 @@ mod tests {
         AppExitInfo {
             token_usage,
             thread_id,
-            resume_hint: thread_id.map(|thread_id| codex_tui::ResumableThread {
+            resume_hint: thread_id.map(|thread_id| omc_tui::ResumableThread {
                 thread_id,
                 thread_name: thread_name.map(str::to_string),
             }),
@@ -3290,11 +3290,11 @@ mod tests {
         assert_eq!(interactive.config_profile_v2.as_deref(), Some("my-config"));
         assert_matches!(
             interactive.sandbox_mode,
-            Some(codex_utils_cli::SandboxModeCliArg::WorkspaceWrite)
+            Some(omc_utils_cli::SandboxModeCliArg::WorkspaceWrite)
         );
         assert_matches!(
             interactive.approval_policy,
-            Some(codex_utils_cli::ApprovalModeCliArg::OnRequest)
+            Some(omc_utils_cli::ApprovalModeCliArg::OnRequest)
         );
         assert_eq!(
             interactive.cwd.as_deref(),
@@ -3418,7 +3418,7 @@ mod tests {
         assert!(!app_server.analytics_default_enabled);
         assert_eq!(
             app_server.listen,
-            codex_app_server::AppServerTransport::Stdio
+            omc_app_server::AppServerTransport::Stdio
         );
     }
 
@@ -3622,7 +3622,7 @@ mod tests {
         );
         assert_eq!(
             app_server.listen,
-            codex_app_server::AppServerTransport::WebSocket {
+            omc_app_server::AppServerTransport::WebSocket {
                 bind_address: "127.0.0.1:4500".parse().expect("valid socket address"),
             }
         );
@@ -3634,7 +3634,7 @@ mod tests {
             app_server_from_args(["codex", "app-server", "--listen", "stdio://"].as_ref());
         assert_eq!(
             app_server.listen,
-            codex_app_server::AppServerTransport::Stdio
+            omc_app_server::AppServerTransport::Stdio
         );
     }
 
@@ -3663,7 +3663,7 @@ mod tests {
             app_server_from_args(["codex", "app-server", "--listen", "unix://"].as_ref());
         assert_eq!(
             app_server.listen,
-            codex_app_server::AppServerTransport::UnixSocket {
+            omc_app_server::AppServerTransport::UnixSocket {
                 socket_path: default_app_server_socket_path()
             }
         );
@@ -3676,7 +3676,7 @@ mod tests {
         );
         assert_eq!(
             app_server.listen,
-            codex_app_server::AppServerTransport::UnixSocket {
+            omc_app_server::AppServerTransport::UnixSocket {
                 socket_path: AbsolutePathBuf::from_absolute_path("/tmp/codex.sock")
                     .expect("absolute path should parse")
             }
@@ -3686,7 +3686,7 @@ mod tests {
     #[test]
     fn app_server_listen_off_parses() {
         let app_server = app_server_from_args(["codex", "app-server", "--listen", "off"].as_ref());
-        assert_eq!(app_server.listen, codex_app_server::AppServerTransport::Off);
+        assert_eq!(app_server.listen, omc_app_server::AppServerTransport::Off);
     }
 
     #[test]
@@ -3741,7 +3741,7 @@ mod tests {
         );
         assert_eq!(
             app_server.auth.ws_auth,
-            Some(codex_websocket_auth::WebsocketAuthCliMode::CapabilityToken)
+            Some(omc_websocket_auth::WebsocketAuthCliMode::CapabilityToken)
         );
         assert_eq!(
             app_server.auth.ws_token_file,
@@ -3770,7 +3770,7 @@ mod tests {
         );
         assert_eq!(
             app_server.auth.ws_auth,
-            Some(codex_websocket_auth::WebsocketAuthCliMode::SignedBearerToken)
+            Some(omc_websocket_auth::WebsocketAuthCliMode::SignedBearerToken)
         );
         assert_eq!(
             app_server.auth.ws_shared_secret_file,

@@ -2,10 +2,10 @@
 
 use crate::error_code::invalid_request;
 use crate::transport::ConnectionOrigin;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::ThreadRealtimeStartParams;
-use codex_app_server_protocol::ThreadRealtimeStartTransport;
-use codex_protocol::protocol::RealtimeConversationVersion;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::ThreadRealtimeStartParams;
+use omc_app_server_protocol::ThreadRealtimeStartTransport;
+use omc_protocol::protocol::RealtimeConversationVersion;
 use url::Host;
 use url::Url;
 
@@ -78,7 +78,7 @@ fn live_voice_endpoints(
     let base = chatgpt_base_url.trim_end_matches('/');
     let root = base.strip_suffix("/backend-api").unwrap_or(base);
     let expected = format!("{root}/backend-api/codex-voice/live");
-    let sideband_url = if codex_core::is_voice_backend_url(&expected) {
+    let sideband_url = if omc_core::is_voice_backend_url(&expected) {
         if configured.is_some_and(|url| url != expected) {
             return Err("Voice Backend requires a matching ChatGPT gateway");
         }
@@ -110,7 +110,7 @@ fn validate_endpoint(
         return Err("Voice Backend requires a local app-server connection");
     }
     let configured = configured.ok_or("Voice Backend is not configured on this host")?;
-    if codex_core::is_voice_backend_url(configured) {
+    if omc_core::is_voice_backend_url(configured) {
         return Ok(configured.to_owned());
     }
     loopback_endpoint(configured).map(|url| url.to_string())

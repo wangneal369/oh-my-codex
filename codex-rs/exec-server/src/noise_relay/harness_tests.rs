@@ -8,10 +8,10 @@ use std::time::Duration;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_exec_server_protocol::JSONRPCMessage;
-use codex_exec_server_protocol::JSONRPCRequest;
-use codex_exec_server_protocol::RequestId;
-use codex_protocol::protocol::W3cTraceContext;
+use omc_exec_server_protocol::JSONRPCMessage;
+use omc_exec_server_protocol::JSONRPCRequest;
+use omc_exec_server_protocol::RequestId;
+use omc_protocol::protocol::W3cTraceContext;
 use futures::Sink;
 use futures::SinkExt;
 use futures::StreamExt;
@@ -854,7 +854,7 @@ async fn full_application_queue_reports_backpressure_with_pong_queued() -> Resul
         anyhow::bail!("expected Ping");
     };
     let framed = frame_jsonrpc_message(&JSONRPCMessage::Response(
-        codex_exec_server_protocol::JSONRPCResponse {
+        omc_exec_server_protocol::JSONRPCResponse {
             id: RequestId::Integer(1),
             result: serde_json::json!({"private": "SYNTHETIC_PRIVATE_RESPONSE"}),
         },

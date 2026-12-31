@@ -46,9 +46,9 @@ impl ChatWidget {
 
     pub(crate) fn accept_startup_approval_policy(
         &mut self,
-        app_policy: &mut Constrained<codex_protocol::protocol::AskForApproval>,
+        app_policy: &mut Constrained<omc_protocol::protocol::AskForApproval>,
         server_policy: AskForApproval,
-    ) -> codex_config::ConstraintResult<()> {
+    ) -> omc_config::ConstraintResult<()> {
         let server_policy = server_policy.to_core();
         if app_policy.can_set(&server_policy).is_err() {
             let local = app_policy.clone();
@@ -190,7 +190,7 @@ impl ChatWidget {
             });
         }
         self.realtime_conversation_available_for_thread =
-            codex_realtime_webrtc::RealtimeWebrtcSession::is_supported();
+            omc_realtime_webrtc::RealtimeWebrtcSession::is_supported();
         self.sync_bottom_pane_surface();
         self.bottom_pane
             .set_queue_submissions(/*queue_submissions*/ false);

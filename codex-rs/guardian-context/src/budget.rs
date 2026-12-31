@@ -3,15 +3,15 @@
 //! Text and image bytes stay separate. Hosts provide existing-context estimates;
 //! the shared wire estimate reserves image tokens without counting base64 as text.
 
-use codex_protocol::openai_models::CatalogModel;
-use codex_protocol::openai_models::ModelOrigin;
+use omc_protocol::openai_models::CatalogModel;
+use omc_protocol::openai_models::ModelOrigin;
 use std::io::Write;
 
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::TruncationPolicy;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::TruncationPolicy;
 
 use crate::ComposedContext;
 use crate::composition::SectionContent;
@@ -528,7 +528,7 @@ pub fn estimate_input_tokens_from_serialized_len(
             TruncationPolicy::Bytes(serialized_len.saturating_sub(encrypted_content.len()))
                 .token_budget();
         let content =
-            codex_protocol::protocol::estimate_compaction_content_length(encrypted_content.len());
+            omc_protocol::protocol::estimate_compaction_content_length(encrypted_content.len());
         return framing.saturating_add(TruncationPolicy::Bytes(content).token_budget());
     }
     let content = match item {

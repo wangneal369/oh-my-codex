@@ -4,9 +4,9 @@ use crate::MultitoolCli;
 use crate::Subcommand;
 use clap::CommandFactory;
 use clap::FromArgMatches;
-use codex_app_server::AppServerTransport;
-use codex_utils_cli::CliConfigOverrides;
-use codex_utils_cli::collect_config_overrides;
+use omc_app_server::AppServerTransport;
+use omc_utils_cli::CliConfigOverrides;
+use omc_utils_cli::collect_config_overrides;
 use std::ffi::OsString;
 
 pub(super) fn try_parse_from(

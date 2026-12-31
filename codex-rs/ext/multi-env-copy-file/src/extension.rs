@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ToolContributor;
-use codex_extension_api::ToolExecutor;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ToolContributor;
+use omc_extension_api::ToolExecutor;
 
 use crate::tool::CopyFileTool;
 

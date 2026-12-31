@@ -7,15 +7,15 @@ use crate::context::world_state::PreviousSectionState;
 use crate::context::world_state::WorldState;
 use crate::context::world_state::WorldStateSnapshot;
 use crate::context::world_state::test_support::render_section_cases;
-use codex_prompts::ResolvedGenericPluginMessages;
-use codex_prompts::ResolvedModelMessages;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
+use omc_prompts::ResolvedGenericPluginMessages;
+use omc_prompts::ResolvedModelMessages;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
 fn resolve(intro: Option<&str>, usage: Option<&str>) -> ResolvedGenericPluginMessages {
-    let mut model = codex_models_manager::model_info::model_info_from_slug("gpt-5.5");
+    let mut model = omc_models_manager::model_info::model_info_from_slug("gpt-5.5");
     model.model_messages = Some(
         serde_json::from_value(json!({"plugins": {"generic": {
             "intro": intro,

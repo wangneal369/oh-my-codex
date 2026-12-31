@@ -1,10 +1,10 @@
 use super::*;
 use crate::legacy_core::config::ConfigBuilder;
-use codex_config::ConfigLayerSource;
-use codex_config::LoaderOverrides;
-use codex_protocol::config_types::TrustLevel;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_utils_absolute_path::test_support::PathBufExt;
+use omc_config::ConfigLayerSource;
+use omc_config::LoaderOverrides;
+use omc_protocol::config_types::TrustLevel;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_utils_absolute_path::test_support::PathBufExt;
 use pretty_assertions::assert_eq;
 
 async fn test_config() -> (tempfile::TempDir, Config) {

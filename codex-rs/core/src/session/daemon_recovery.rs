@@ -5,8 +5,8 @@ use super::Session;
 use std::sync::Arc;
 use crate::state::RunningTurn;
 use crate::state::TurnKind;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::TurnEnvironmentSelection;
 
 /// The initial input and turn-start injections have entered the rollout writer.
 pub(super) struct RecordedTurnInput;
@@ -69,7 +69,7 @@ impl Session {
                 client_turn_id: context.client_turn_id.clone(),
                 final_output_json_schema: context.final_output_json_schema.clone(),
                 service_tier: Some(settings.service_tier.clone().unwrap_or_else(|| {
-                    codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE.to_string()
+                    omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE.to_string()
                 })),
                 prompt_cache_ttl: context.prompt_cache_ttl,
                 cyber_access_program: context.cyber_access_program,

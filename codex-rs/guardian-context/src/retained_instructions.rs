@@ -14,14 +14,14 @@ use crate::ComposedContext;
 use crate::HistoryScope;
 use crate::composition::SectionContent;
 use crate::composition::SectionDelivery;
-use codex_history::GuardianRetainedOmissions;
-use codex_history::ResponseItemEnvelope;
-use codex_history::RetainedContext;
-use codex_history::RetainedContextEntry;
-use codex_history::RetainedContextOrder;
-use codex_history::RetainedUserMessage;
-use codex_protocol::models::ContentItem;
-use codex_protocol::protocol::TruncationPolicy;
+use omc_history::GuardianRetainedOmissions;
+use omc_history::ResponseItemEnvelope;
+use omc_history::RetainedContext;
+use omc_history::RetainedContextEntry;
+use omc_history::RetainedContextOrder;
+use omc_history::RetainedUserMessage;
+use omc_protocol::models::ContentItem;
+use omc_protocol::protocol::TruncationPolicy;
 
 use crate::ContextSection;
 use crate::GuardianRootMessage;
@@ -36,7 +36,7 @@ pub struct RetainedInstructionItem {
     pub content: String,
     pub(crate) original_assistant_bytes: usize,
     pub(crate) kind: RetainedInstructionKind,
-    pub(crate) source: Option<codex_history::RetainedSource>,
+    pub(crate) source: Option<omc_history::RetainedSource>,
 }
 
 impl std::fmt::Debug for RetainedInstructionItem {
@@ -288,7 +288,7 @@ impl ComposedContext {
             reviewer_history
                 .iter()
                 .filter_map(|item| item.metadata.as_ref())
-                .flat_map(codex_history::CodexHarnessMetadata::guardian_delivery_sources)
+                .flat_map(omc_history::CodexHarnessMetadata::guardian_delivery_sources)
                 .chain(&transcript_sources),
             crate::ContextBudgeting::Fixed,
         );
@@ -349,7 +349,7 @@ impl ComposedContext {
     pub(crate) fn required_transcript_sources(
         &self,
         selected: impl Fn(usize, usize) -> bool,
-    ) -> Vec<codex_history::RetainedSource> {
+    ) -> Vec<omc_history::RetainedSource> {
         let mut sources = Vec::new();
         for (section_index, section) in self.sections.iter().enumerate() {
             if section.id != "conversation_transcript" {
@@ -377,7 +377,7 @@ impl ComposedContext {
     /// Sources must come from current reviewer history or required entries that survived selection.
     pub(crate) fn remove_delivered_instructions<'a>(
         &mut self,
-        delivered_sources: impl Iterator<Item = &'a codex_history::RetainedSource> + Clone,
+        delivered_sources: impl Iterator<Item = &'a omc_history::RetainedSource> + Clone,
         budgeting: crate::ContextBudgeting,
     ) -> bool {
         let mut removed = false;

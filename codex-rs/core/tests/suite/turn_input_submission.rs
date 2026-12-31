@@ -1,53 +1,53 @@
 use assert_matches::assert_matches;
-use codex_core::NotSubmittedReason;
-use codex_core::PromptCacheTtl;
-use codex_core::RecoverTurnRequest;
-use codex_core::StartIfIdleSubmission;
-use codex_core::StartThreadOptions;
-use codex_core::SteerSubmission;
-use codex_core::TurnInput;
-use codex_core::TurnInputRequest;
-use codex_core::TurnInputSubmission;
-use codex_core::TurnStartOptions;
-use codex_core::WithTurnExtensionData;
-use codex_core::config::Constrained;
-use codex_core::context::ContextualUserFragment;
-use codex_core::context::InternalContextSource;
-use codex_core::context::InternalModelContextFragment;
-use codex_core::turn_milestones::AssistantText;
-use codex_core::turn_milestones::MilestoneSourceId;
-use codex_core::turn_milestones::MilestoneWatches;
-use codex_core::turn_milestones::TurnMilestoneWatches;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionDataInit;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::TurnItemContributor;
-use codex_extension_api::TurnLifecycleContributor;
-use codex_extension_api::TurnStartAdmission;
-use codex_features::Feature;
-use codex_protocol::AgentPath;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::items::FunctionCallOutputKind;
-use codex_protocol::items::TurnItem;
-use codex_protocol::protocol::AdditionalContextEntry;
-use codex_protocol::protocol::AdditionalContextKind;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TurnEnvironmentRequests;
-use codex_protocol::protocol::TurnEnvironmentSelections;
-use codex_protocol::turn_input::AnnotatedResponseItem;
-use codex_protocol::turn_input::ResponseItemAnnotations;
-use codex_protocol::turn_input::TurnAttribution;
-use codex_protocol::user_input::UserInput;
+use omc_core::NotSubmittedReason;
+use omc_core::PromptCacheTtl;
+use omc_core::RecoverTurnRequest;
+use omc_core::StartIfIdleSubmission;
+use omc_core::StartThreadOptions;
+use omc_core::SteerSubmission;
+use omc_core::TurnInput;
+use omc_core::TurnInputRequest;
+use omc_core::TurnInputSubmission;
+use omc_core::TurnStartOptions;
+use omc_core::WithTurnExtensionData;
+use omc_core::config::Constrained;
+use omc_core::context::ContextualUserFragment;
+use omc_core::context::InternalContextSource;
+use omc_core::context::InternalModelContextFragment;
+use omc_core::turn_milestones::AssistantText;
+use omc_core::turn_milestones::MilestoneSourceId;
+use omc_core::turn_milestones::MilestoneWatches;
+use omc_core::turn_milestones::TurnMilestoneWatches;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionDataInit;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::TurnItemContributor;
+use omc_extension_api::TurnLifecycleContributor;
+use omc_extension_api::TurnStartAdmission;
+use omc_features::Feature;
+use omc_protocol::AgentPath;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::items::FunctionCallOutputKind;
+use omc_protocol::items::TurnItem;
+use omc_protocol::protocol::AdditionalContextEntry;
+use omc_protocol::protocol::AdditionalContextKind;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TurnEnvironmentRequests;
+use omc_protocol::protocol::TurnEnvironmentSelections;
+use omc_protocol::turn_input::AnnotatedResponseItem;
+use omc_protocol::turn_input::ResponseItemAnnotations;
+use omc_protocol::turn_input::TurnAttribution;
+use omc_protocol::user_input::UserInput;
 use core_test_support::ThreadIdle;
 use core_test_support::responses;
 use core_test_support::responses::ev_completed;
@@ -668,7 +668,7 @@ async fn host_drain_rejects_turn_start_paths_without_recording_input(
     let test = test_codex()
         .with_model("gpt-5.4")
         .with_model_info_override("gpt-5.4", |model| {
-            model.multi_agent_version = Some(codex_protocol::protocol::MultiAgentVersion::V2);
+            model.multi_agent_version = Some(omc_protocol::protocol::MultiAgentVersion::V2);
         })
         .with_extensions(Arc::new(extensions.build()))
         .with_config(|config| {
@@ -863,9 +863,9 @@ async fn host_drain_allows_spawned_agent_input_but_not_automatic_work() -> anyho
 
 #[tokio::test]
 async fn host_drain_allows_running_review_to_finish_its_delegate() -> anyhow::Result<()> {
-    use codex_protocol::protocol::ReviewOutputEvent;
-    use codex_protocol::protocol::ReviewRequest;
-    use codex_protocol::protocol::ReviewTarget;
+    use omc_protocol::protocol::ReviewOutputEvent;
+    use omc_protocol::protocol::ReviewRequest;
+    use omc_protocol::protocol::ReviewTarget;
 
     let server = responses::start_mock_server().await;
     let expected = ReviewOutputEvent {
@@ -915,12 +915,12 @@ async fn host_drain_allows_running_review_to_finish_its_delegate() -> anyhow::Re
 
 #[tokio::test]
 async fn host_drain_closes_realtime_after_handoff_error() -> anyhow::Result<()> {
-    use codex_protocol::protocol::ConversationStartParams;
-    use codex_protocol::protocol::RealtimeConversationClosedEvent;
-    use codex_protocol::protocol::RealtimeConversationRealtimeEvent;
-    use codex_protocol::protocol::RealtimeEvent;
-    use codex_protocol::protocol::RealtimeHandoffRequested;
-    use codex_protocol::protocol::RealtimeTranscriptEntry;
+    use omc_protocol::protocol::ConversationStartParams;
+    use omc_protocol::protocol::RealtimeConversationClosedEvent;
+    use omc_protocol::protocol::RealtimeConversationRealtimeEvent;
+    use omc_protocol::protocol::RealtimeEvent;
+    use omc_protocol::protocol::RealtimeHandoffRequested;
+    use omc_protocol::protocol::RealtimeTranscriptEntry;
 
     let server = responses::start_mock_server().await;
     let response = responses::mount_sse_once(&server, responses::sse_completed("unexpected")).await;
@@ -948,7 +948,7 @@ async fn host_drain_closes_realtime_after_handoff_error() -> anyhow::Result<()> 
             let realtime_url = realtime.uri().to_string();
             move |config| {
                 config.experimental_realtime_ws_base_url = Some(realtime_url);
-                config.realtime.version = codex_config::config_toml::RealtimeWsVersion::V1;
+                config.realtime.version = omc_config::config_toml::RealtimeWsVersion::V1;
             }
         })
         .build_with_auto_env(&server)
@@ -961,11 +961,11 @@ async fn host_drain_closes_realtime_after_handoff_error() -> anyhow::Result<()> 
             codex_responses_as_items: false,
             codex_response_item_prefix: None,
             codex_response_handoff_mode:
-                codex_protocol::protocol::CodexResponseHandoffMode::Thinking,
+                omc_protocol::protocol::CodexResponseHandoffMode::Thinking,
             backend_reasoning_status: false,
             codex_response_handoff_channel_prefixes: None,
             model: None,
-            output_modality: codex_protocol::protocol::RealtimeOutputModality::Audio,
+            output_modality: omc_protocol::protocol::RealtimeOutputModality::Audio,
             include_startup_context: false,
             initial_items: Vec::new(),
             realtime_start_instructions: None,
@@ -1063,9 +1063,9 @@ fn user_message_request(text: &str) -> TurnInputRequest {
 }
 
 async fn submit_user_message(
-    codex: &codex_core::CodexThread,
+    codex: &omc_core::CodexThread,
     text: &str,
-) -> codex_protocol::error::Result<TurnInputSubmission> {
+) -> omc_protocol::error::Result<TurnInputSubmission> {
     codex.start_or_steer_turn(user_message_request(text)).await
 }
 
@@ -1236,18 +1236,18 @@ pub(super) struct RecoveryLifecycleBarrier {
     release_stop: tokio::sync::Notify,
 }
 
-impl codex_extension_api::TurnLifecycleContributor for RecoveryLifecycleBarrier {
+impl omc_extension_api::TurnLifecycleContributor for RecoveryLifecycleBarrier {
     fn turn_start_phase(
         &self,
-        _thread_store: &codex_extension_api::ExtensionData,
-    ) -> codex_extension_api::TurnStartPhase {
-        codex_extension_api::TurnStartPhase::RegularTaskStart
+        _thread_store: &omc_extension_api::ExtensionData,
+    ) -> omc_extension_api::TurnStartPhase {
+        omc_extension_api::TurnStartPhase::RegularTaskStart
     }
 
     fn on_turn_start<'a>(
         &'a self,
-        _input: codex_extension_api::TurnStartInput<'a>,
-    ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+        _input: omc_extension_api::TurnStartInput<'a>,
+    ) -> omc_extension_api::ExtensionFuture<'a, ()> {
         Box::pin(async move {
             if self.block_next.swap(false, Ordering::SeqCst) {
                 self.entered.notify_one();
@@ -1258,8 +1258,8 @@ impl codex_extension_api::TurnLifecycleContributor for RecoveryLifecycleBarrier 
 
     fn on_turn_stop<'a>(
         &'a self,
-        _input: codex_extension_api::TurnStopInput<'a>,
-    ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+        _input: omc_extension_api::TurnStopInput<'a>,
+    ) -> omc_extension_api::ExtensionFuture<'a, ()> {
         Box::pin(async move {
             if self.block_stop.swap(false, Ordering::SeqCst) {
                 self.stop_entered.notify_one();
@@ -1389,7 +1389,7 @@ async fn recovery_preserves_durable_turn_attribution(
     for attempt in 0..2 {
         assert_eq!(
             test.codex.suspend_turn_and_shutdown().await?,
-            codex_core::SuspendTurnOutcome::Suspended {
+            omc_core::SuspendTurnOutcome::Suspended {
                 turn_id: turn_id.clone()
             },
         );
@@ -1557,7 +1557,7 @@ async fn continue_turn_if_idle_starts_new_turn_with_internal_input() {
             config.model_provider.include_internal_metadata = true;
             config
                 .features
-                .enable(codex_features::Feature::FastMode)
+                .enable(omc_features::Feature::FastMode)
                 .unwrap();
         })
         .build_with_auto_env(&server)
@@ -1631,7 +1631,7 @@ async fn continue_turn_if_idle_starts_new_turn_with_internal_input() {
         }
         assert!(!matches!(event, EventMsg::UserMessage(_)));
         assert!(!matches!(event, EventMsg::ItemCompleted(event)
-            if matches!(event.item, codex_protocol::items::TurnItem::UserMessage(_))));
+            if matches!(event.item, omc_protocol::items::TurnItem::UserMessage(_))));
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -2334,7 +2334,7 @@ async fn tool_output_retention_is_submission_metadata() -> anyhow::Result<()> {
     .await;
     test.codex.shutdown_and_wait().await?;
 
-    let history = codex_rollout::RolloutRecorder::get_rollout_history(
+    let history = omc_rollout::RolloutRecorder::get_rollout_history(
         &test.codex.rollout_path().expect("durable rollout"),
     )
     .await?;
@@ -2342,10 +2342,10 @@ async fn tool_output_retention_is_submission_metadata() -> anyhow::Result<()> {
         .get_rollout_items()
         .iter()
         .filter_map(|item| {
-            let codex_history::RolloutItem::ResponseItem(envelope) = item else {
+            let omc_history::RolloutItem::ResponseItem(envelope) = item else {
                 return None;
             };
-            let codex_protocol::models::ResponseItem::FunctionCallOutput { name, .. } =
+            let omc_protocol::models::ResponseItem::FunctionCallOutput { name, .. } =
                 &envelope.item
             else {
                 return None;

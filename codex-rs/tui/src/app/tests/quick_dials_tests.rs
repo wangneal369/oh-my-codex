@@ -1,8 +1,8 @@
 //! Preset persistence tests for file writes, layer ownership, and failure atomicity.
 
 use super::*;
-use codex_config::LoaderOverrides;
-use codex_config::types::QuickDial;
+use omc_config::LoaderOverrides;
+use omc_config::types::QuickDial;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]

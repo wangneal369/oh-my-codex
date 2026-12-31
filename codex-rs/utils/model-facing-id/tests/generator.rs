@@ -3,10 +3,10 @@
 use std::collections::BTreeSet;
 use std::error::Error;
 
-use codex_utils_model_facing_id::ModelFacingId;
-use codex_utils_model_facing_id::ModelFacingIdGenerator;
-use codex_utils_model_facing_id::ModelFacingIdGeneratorState;
-use codex_utils_model_facing_id::RestoreError;
+use omc_utils_model_facing_id::ModelFacingId;
+use omc_utils_model_facing_id::ModelFacingIdGenerator;
+use omc_utils_model_facing_id::ModelFacingIdGeneratorState;
+use omc_utils_model_facing_id::RestoreError;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 

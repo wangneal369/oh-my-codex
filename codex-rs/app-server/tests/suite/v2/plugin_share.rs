@@ -7,27 +7,27 @@ use super::plugin_test_support::write_chatgpt_test_auth;
 use super::plugin_test_support::write_plugin_share_local_path_mapping;
 use anyhow::Result;
 use app_test_support::TestAppServer;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::PluginAuthPolicy;
-use codex_app_server_protocol::PluginInstallPolicy;
-use codex_app_server_protocol::PluginInterface;
-use codex_app_server_protocol::PluginListParams;
-use codex_app_server_protocol::PluginListResponse;
-use codex_app_server_protocol::PluginShareCheckoutResponse;
-use codex_app_server_protocol::PluginShareContext;
-use codex_app_server_protocol::PluginShareDeleteResponse;
-use codex_app_server_protocol::PluginShareDiscoverability;
-use codex_app_server_protocol::PluginShareListItem;
-use codex_app_server_protocol::PluginShareListResponse;
-use codex_app_server_protocol::PluginSharePrincipal;
-use codex_app_server_protocol::PluginSharePrincipalRole;
-use codex_app_server_protocol::PluginSharePrincipalType;
-use codex_app_server_protocol::PluginShareSaveResponse;
-use codex_app_server_protocol::PluginShareUpdateTargetsResponse;
-use codex_app_server_protocol::PluginSource;
-use codex_app_server_protocol::PluginSummary;
-use codex_app_server_protocol::RequestId;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::PluginAuthPolicy;
+use omc_app_server_protocol::PluginInstallPolicy;
+use omc_app_server_protocol::PluginInterface;
+use omc_app_server_protocol::PluginListParams;
+use omc_app_server_protocol::PluginListResponse;
+use omc_app_server_protocol::PluginShareCheckoutResponse;
+use omc_app_server_protocol::PluginShareContext;
+use omc_app_server_protocol::PluginShareDeleteResponse;
+use omc_app_server_protocol::PluginShareDiscoverability;
+use omc_app_server_protocol::PluginShareListItem;
+use omc_app_server_protocol::PluginShareListResponse;
+use omc_app_server_protocol::PluginSharePrincipal;
+use omc_app_server_protocol::PluginSharePrincipalRole;
+use omc_app_server_protocol::PluginSharePrincipalType;
+use omc_app_server_protocol::PluginShareSaveResponse;
+use omc_app_server_protocol::PluginShareUpdateTargetsResponse;
+use omc_app_server_protocol::PluginSource;
+use omc_app_server_protocol::PluginSummary;
+use omc_app_server_protocol::RequestId;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use pretty_assertions::assert_eq;
@@ -171,7 +171,7 @@ async fn plugin_share_save_uploads_local_plugin() -> Result<()> {
                     install_policy_source: None,
                     must_show_installation_interstitial: Some(false),
                     auth_policy: PluginAuthPolicy::OnUse,
-                    availability: codex_app_server_protocol::PluginAvailability::Available,
+                    availability: omc_app_server_protocol::PluginAvailability::Available,
                     disabled_reason: None,
                     eligible_plan_types: None,
                     interface: Some(expected_plugin_interface()),
@@ -546,7 +546,7 @@ async fn plugin_share_list_returns_created_workspace_plugins() -> Result<()> {
                     install_policy_source: None,
                     must_show_installation_interstitial: Some(false),
                     auth_policy: PluginAuthPolicy::OnUse,
-                    availability: codex_app_server_protocol::PluginAvailability::Available,
+                    availability: omc_app_server_protocol::PluginAvailability::Available,
                     disabled_reason: None,
                     eligible_plan_types: None,
                     interface: Some(expected_plugin_interface()),
@@ -670,7 +670,7 @@ async fn plugin_share_checkout_adds_personal_marketplace_entry() -> Result<()> {
         .send_plugin_list_request(PluginListParams {
             cwds: None,
             marketplace_kinds: Some(vec![
-                codex_app_server_protocol::PluginListMarketplaceKind::Local,
+                omc_app_server_protocol::PluginListMarketplaceKind::Local,
             ]),
             force_refetch: false,
         })
@@ -953,7 +953,7 @@ async fn plugin_share_update_targets_updates_share_targets() -> Result<()> {
                     name: "Workspace".to_string(),
                 },
             ],
-            discoverability: codex_app_server_protocol::PluginShareDiscoverability::Unlisted,
+            discoverability: omc_app_server_protocol::PluginShareDiscoverability::Unlisted,
         }
     );
     Ok(())
@@ -1016,7 +1016,7 @@ async fn plugin_share_update_targets_publishes_workspace_plugin() -> Result<()> 
                 role: PluginSharePrincipalRole::Owner,
                 name: "Owner".to_string(),
             }],
-            discoverability: codex_app_server_protocol::PluginShareDiscoverability::Listed,
+            discoverability: omc_app_server_protocol::PluginShareDiscoverability::Listed,
         }
     );
     Ok(())
@@ -1155,7 +1155,7 @@ async fn plugin_share_delete_removes_created_workspace_plugin() -> Result<()> {
                     install_policy_source: None,
                     must_show_installation_interstitial: Some(false),
                     auth_policy: PluginAuthPolicy::OnUse,
-                    availability: codex_app_server_protocol::PluginAvailability::Available,
+                    availability: omc_app_server_protocol::PluginAvailability::Available,
                     disabled_reason: None,
                     eligible_plan_types: None,
                     interface: Some(expected_plugin_interface()),

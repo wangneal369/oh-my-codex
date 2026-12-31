@@ -1,18 +1,18 @@
 use super::*;
 use crate::context::world_state::test_support::FragmentSectionTestExt as _;
 use crate::context::world_state::test_support::render_section_cases;
-use codex_execpolicy::Decision;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_prompts::ResolvedModelMessages;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ApprovalMessages;
-use codex_protocol::openai_models::ModelMessages;
-use codex_protocol::openai_models::PermissionMessages;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol_test_support::ContentItemTestExt;
+use omc_execpolicy::Decision;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_prompts::ResolvedModelMessages;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ApprovalMessages;
+use omc_protocol::openai_models::ModelMessages;
+use omc_protocol::openai_models::PermissionMessages;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol_test_support::ContentItemTestExt;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::path::Path;
@@ -71,9 +71,9 @@ fn snapshots() {
 #[cfg(unix)]
 #[test]
 fn permission_description_survives_unresolvable_workspace_metadata() -> anyhow::Result<()> {
-    use codex_protocol::permissions::FileSystemPolicyProjection;
-    use codex_protocol::permissions::NetworkSandboxPolicy;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_protocol::permissions::FileSystemPolicyProjection;
+    use omc_protocol::permissions::NetworkSandboxPolicy;
+    use omc_utils_absolute_path::AbsolutePathBuf;
 
     let temp = tempfile::tempdir()?;
     let cwd = temp.path().canonicalize()?;

@@ -4,16 +4,16 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_exec_server::Environment;
-use codex_rmcp_client::ElicitationAction;
-use codex_rmcp_client::ElicitationResponse;
-use codex_rmcp_client::LocalStdioServerLauncher;
-use codex_rmcp_client::McpProtocolMode;
-use codex_rmcp_client::RmcpClient;
-use codex_rmcp_client::mcp_error;
-use codex_rmcp_client::request_error_code;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_exec_server::Environment;
+use omc_rmcp_client::ElicitationAction;
+use omc_rmcp_client::ElicitationResponse;
+use omc_rmcp_client::LocalStdioServerLauncher;
+use omc_rmcp_client::McpProtocolMode;
+use omc_rmcp_client::RmcpClient;
+use omc_rmcp_client::mcp_error;
+use omc_rmcp_client::request_error_code;
 use futures::FutureExt;
 use pretty_assertions::assert_eq;
 use rmcp::model::ClientCapabilities;
@@ -943,7 +943,7 @@ async fn failed_legacy_fallback_keeps_the_original_discovery_error() -> anyhow::
     let error = initialize_client(&client)
         .await
         .expect_err("both handshakes failed");
-    assert_eq!(codex_rmcp_client::startup_http_status(&error), Some(404));
+    assert_eq!(omc_rmcp_client::startup_http_status(&error), Some(404));
     let discovery =
         error.chain().find_map(
             |cause| match cause.downcast_ref::<ClientInitializeError>() {
@@ -995,7 +995,7 @@ async fn modern_legacy_fallback_preserves_authentication_required_error() -> any
         .await
         .expect_err("legacy fallback should surface the authentication challenge");
     assert!(
-        codex_rmcp_client::is_authentication_required_error(&error),
+        omc_rmcp_client::is_authentication_required_error(&error),
         "legacy fallback must preserve the authentication-required classification: {error:#}"
     );
     assert_eq!(

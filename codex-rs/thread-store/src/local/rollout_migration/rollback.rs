@@ -8,13 +8,13 @@
 //! It stays local to migration because core's live predicate also knows about dynamically
 //! registered contextual fragments that thread-store should not depend on.
 
-use codex_protocol::items::parse_hook_prompt_fragment;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::APPS_INSTRUCTIONS_OPEN_TAG;
-use codex_protocol::protocol::CATALOG_APPS_INSTRUCTIONS_OPEN_TAG;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_rollout::ResponseItemEnvelope;
+use omc_protocol::items::parse_hook_prompt_fragment;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::APPS_INSTRUCTIONS_OPEN_TAG;
+use omc_protocol::protocol::CATALOG_APPS_INSTRUCTIONS_OPEN_TAG;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_rollout::ResponseItemEnvelope;
 
 /// Match the rollback boundaries used by legacy history reconstruction without
 /// treating every persisted lifecycle as a user turn. This intentionally stays

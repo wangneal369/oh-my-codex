@@ -9,9 +9,9 @@ use crate::catalog::SkillPackageId;
 use crate::catalog::SkillResourceId;
 use crate::step_state::CatalogStatus;
 use crate::step_state::SkillStepCatalog;
-use codex_extension_api::PluginIdentity;
-use codex_utils_plugins::PluginMetadata;
-use codex_utils_plugins::PluginPriority;
+use omc_extension_api::PluginIdentity;
+use omc_utils_plugins::PluginMetadata;
+use omc_utils_plugins::PluginPriority;
 use pretty_assertions::assert_eq;
 
 pub(super) fn fixture(mask: u32) -> SkillsStepState {

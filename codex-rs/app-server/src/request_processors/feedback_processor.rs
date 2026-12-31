@@ -1,5 +1,5 @@
 use super::*;
-use codex_app_server_protocol::FeedbackSaveParams;
+use omc_app_server_protocol::FeedbackSaveParams;
 
 #[derive(Clone, Default)]
 pub(crate) struct FeedbackRequestProcessor;

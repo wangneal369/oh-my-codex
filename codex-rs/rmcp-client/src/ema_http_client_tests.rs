@@ -4,9 +4,9 @@ use std::sync::atomic::AtomicBool;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 
-use codex_exec_server::RouteAwareHttpClient;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
+use omc_exec_server::RouteAwareHttpClient;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
 use pretty_assertions::assert_eq;
 use wiremock::Mock;
 use wiremock::MockServer;

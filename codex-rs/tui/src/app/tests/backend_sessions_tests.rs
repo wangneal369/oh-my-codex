@@ -4,10 +4,10 @@ use super::*;
 use crate::app::backend_sessions::BackendSessions;
 use crate::app_server_session::ThreadParamsMode;
 use crate::backend_id::BackendId;
-use codex_app_server_client::AppServerClient;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadSettingsUpdateResponse;
+use omc_app_server_client::AppServerClient;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadSettingsUpdateResponse;
 use futures::FutureExt;
 use pretty_assertions::assert_eq;
 
@@ -181,7 +181,7 @@ async fn backend_sessions_poll_three_sources_and_isolate_closed_or_paused_stream
         )
         .await?;
         assert_eq!(owner, owners[0]);
-        if let codex_app_server_client::AppServerEvent::ServerNotification(notification) =
+        if let omc_app_server_client::AppServerEvent::ServerNotification(notification) =
             event.unwrap().event
             && let ServerNotification::ThreadStarted(started) = *notification
         {

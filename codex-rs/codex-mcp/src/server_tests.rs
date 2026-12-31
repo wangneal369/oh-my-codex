@@ -5,13 +5,13 @@ use super::referenced_environment_variables;
 use crate::McpProtocolMode;
 use crate::runtime::McpRuntimeContext;
 use crate::tool_catalog_cache::McpToolCatalogCache;
-use codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
-use codex_config::McpServerConfig;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_exec_server_test_support::environment_manager_without_environments;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_rmcp_client::McpOAuthRefreshMode;
+use omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
+use omc_config::McpServerConfig;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_exec_server_test_support::environment_manager_without_environments;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_rmcp_client::McpOAuthRefreshMode;
 use pretty_assertions::assert_eq;
 use rmcp::model::ElicitationCapability;
 use std::sync::Arc;
@@ -123,14 +123,14 @@ fn connection_identity_does_not_reuse_connections_across_credential_policies() {
 fn connection_identity_tracks_the_request_auth_provider() -> anyhow::Result<()> {
     struct TestAuth;
     impl crate::McpRequestAuth for TestAuth {
-        fn owner_key(&self) -> Result<String, codex_api::AuthError> {
+        fn owner_key(&self) -> Result<String, omc_api::AuthError> {
             Ok("test-owner".to_owned())
         }
 
         fn add_auth_headers(
             &self,
             _headers: &mut http::HeaderMap,
-        ) -> Result<String, codex_api::AuthError> {
+        ) -> Result<String, omc_api::AuthError> {
             self.owner_key()
         }
     }

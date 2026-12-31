@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use crate::config::OtelExporter;
-use codex_utils_string::sanitize_metric_tag_value;
+use omc_utils_string::sanitize_metric_tag_value;
 use thiserror::Error;
 
 pub type Result<T> = std::result::Result<T, MetricsError>;
@@ -40,14 +40,14 @@ pub enum MetricsExporter {
 
 #[derive(Clone, Debug)]
 pub struct MetricsConfig {
-    pub(crate) http_client_factory: codex_http_client::HttpClientFactory,
+    pub(crate) http_client_factory: omc_http_client::HttpClientFactory,
     pub(crate) resource_attributes: HashMap<String, String>,
 }
 
 impl MetricsConfig {
     pub fn with_http_client_factory(
         mut self,
-        factory: codex_http_client::HttpClientFactory,
+        factory: omc_http_client::HttpClientFactory,
     ) -> Self {
         self.http_client_factory = factory;
         self
@@ -60,8 +60,8 @@ impl MetricsConfig {
         _exporter: OtelExporter,
     ) -> Self {
         Self {
-            http_client_factory: codex_http_client::HttpClientFactory::new(
-                codex_http_client::OutboundProxyPolicy::ReqwestDefault,
+            http_client_factory: omc_http_client::HttpClientFactory::new(
+                omc_http_client::OutboundProxyPolicy::ReqwestDefault,
             ),
             resource_attributes: HashMap::new(),
         }

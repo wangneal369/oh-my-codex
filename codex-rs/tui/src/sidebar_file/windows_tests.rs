@@ -4,7 +4,7 @@ use super::Action;
 use super::LocalFile;
 use super::inspect;
 use cap_fs_ext::MetadataExt;
-use codex_utils_path_uri::PathUri;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 
 #[test]
@@ -81,7 +81,7 @@ async fn preview_holds_parents_and_file_until_the_server_read_finishes() -> std:
     drop(guard);
     std::fs::rename(&parent, &moved)?;
     // The file ID is unchanged when a junction points back to the moved folder.
-    let junction = codex_utils_process::background_command("cmd.exe")
+    let junction = omc_utils_process::background_command("cmd.exe")
         .current_dir(root.path())
         .args(["/D", "/C", "mklink", "/J", "docs", "moved"])
         .output()?;

@@ -2,18 +2,18 @@
 //! The host provisions and owns the board.
 
 use crate::RemoteAgentMessageBoard;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::TurnAbortInput;
-use codex_extension_api::TurnErrorInput;
-use codex_extension_api::TurnLifecycleContributor;
-use codex_extension_api::TurnStartInput;
-use codex_extension_api::TurnStartPhase;
-use codex_extension_api::TurnStopInput;
-use codex_message_board::MessageBoardHost;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErrKind;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::TurnAbortInput;
+use omc_extension_api::TurnErrorInput;
+use omc_extension_api::TurnLifecycleContributor;
+use omc_extension_api::TurnStartInput;
+use omc_extension_api::TurnStartPhase;
+use omc_extension_api::TurnStopInput;
+use omc_message_board::MessageBoardHost;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErrKind;
 use futures::channel::oneshot;
 use std::sync::Arc;
 use std::time::Duration;

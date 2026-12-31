@@ -8,8 +8,8 @@ use crate::config_update::format_config_error;
 use crate::legacy_core::config::ConfigTomlLoadResult;
 use crate::legacy_core::config::load_config_toml_with_layer_stack;
 use crate::local_settings::LocalSettings;
-use codex_app_server_protocol::RequestId;
-use codex_config::ConfigLayerStack;
+use omc_app_server_protocol::RequestId;
+use omc_config::ConfigLayerStack;
 use serde::de::IgnoredAny;
 
 impl App {
@@ -21,7 +21,7 @@ impl App {
             &self.local_settings.codex_home,
             cwd,
             self.cli_kv_overrides.clone(),
-            codex_config::ConfigLoadOptions {
+            omc_config::ConfigLoadOptions {
                 loader_overrides: self.loader_overrides.clone(),
                 cloud_config_bundle: self.cloud_config_bundle.clone(),
                 ..Default::default()
@@ -65,7 +65,7 @@ impl App {
     pub(super) async fn update_reasoning_summary(
         &mut self,
         server: &AppServerSession,
-        requested: Option<codex_protocol::config_types::ReasoningSummary>,
+        requested: Option<omc_protocol::config_types::ReasoningSummary>,
     ) {
         let result = tokio::time::timeout(std::time::Duration::from_secs(5), async {
             if self.reconnect.offline {

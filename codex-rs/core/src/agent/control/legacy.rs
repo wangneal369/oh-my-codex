@@ -1,8 +1,8 @@
 use super::*;
 use crate::agent::api::AgentInfo;
-use codex_protocol::error::CodexErrorDetails;
-use codex_thread_store::PersistContext;
-use codex_thread_store::ThreadStoreError;
+use omc_protocol::error::CodexErrorDetails;
+use omc_thread_store::PersistContext;
+use omc_thread_store::ThreadStoreError;
 
 impl LocalAgentControl {
     /// Submit a shutdown request for a live agent without marking it explicitly closed in
@@ -92,7 +92,7 @@ impl LocalAgentControl {
                     && let Err(err) = agent_graph_store
                         .set_thread_spawn_edge_status(
                             agent_id,
-                            codex_agent_graph_store::ThreadSpawnEdgeStatus::Closed,
+                            omc_agent_graph_store::ThreadSpawnEdgeStatus::Closed,
                         )
                         .await
                 {
@@ -107,7 +107,7 @@ impl LocalAgentControl {
                     && let Err(err) = agent_graph_store
                         .set_thread_spawn_edge_status(
                             agent_id,
-                            codex_agent_graph_store::ThreadSpawnEdgeStatus::Closed,
+                            omc_agent_graph_store::ThreadSpawnEdgeStatus::Closed,
                         )
                         .await
                 {

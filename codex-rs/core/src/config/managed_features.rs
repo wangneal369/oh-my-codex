@@ -1,25 +1,25 @@
 use std::collections::BTreeMap;
 
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLayerStack;
-use codex_config::Constrained;
-use codex_config::ConstrainedWithSource;
-use codex_config::ConstraintError;
-use codex_config::ConstraintResult;
-use codex_config::FeatureRequirementsToml;
-use codex_config::RequirementSource;
-use codex_config::Sourced;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLayerStack;
+use omc_config::Constrained;
+use omc_config::ConstrainedWithSource;
+use omc_config::ConstraintError;
+use omc_config::ConstraintResult;
+use omc_config::FeatureRequirementsToml;
+use omc_config::RequirementSource;
+use omc_config::Sourced;
 
-use codex_config::config_toml::ConfigToml;
-use codex_features::Feature;
-use codex_features::FeatureConfigSource;
-use codex_features::FeatureOverrides;
-use codex_features::FeaturePolicy;
-use codex_features::FeatureToml;
-use codex_features::Features;
-use codex_features::RuntimeAuthMode;
-use codex_features::canonical_feature_for_key;
-use codex_features::feature_for_key;
+use omc_config::config_toml::ConfigToml;
+use omc_features::Feature;
+use omc_features::FeatureConfigSource;
+use omc_features::FeatureOverrides;
+use omc_features::FeaturePolicy;
+use omc_features::FeatureToml;
+use omc_features::Features;
+use omc_features::RuntimeAuthMode;
+use omc_features::canonical_feature_for_key;
+use omc_features::feature_for_key;
 
 /// A project's explicit opt-in replaces only a strictly lower-priority V1 opt-out.
 pub(super) fn project_overrides_legacy_subagent_opt_out(layers: &ConfigLayerStack) -> bool {

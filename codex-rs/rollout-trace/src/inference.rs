@@ -10,8 +10,8 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::TokenUsage;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::TokenUsage;
 use http::HeaderMap;
 use http::HeaderValue;
 use serde::Serialize;
@@ -412,9 +412,9 @@ fn record_partial_response(
 mod tests {
     use std::sync::Arc;
 
-    use codex_protocol::ResponseItemId;
-    use codex_protocol::models::ReasoningItemContent;
-    use codex_protocol::models::ReasoningItemReasoningSummary;
+    use omc_protocol::ResponseItemId;
+    use omc_protocol::models::ReasoningItemContent;
+    use omc_protocol::models::ReasoningItemReasoningSummary;
     use pretty_assertions::assert_eq;
     use serde_json::json;
     use tempfile::TempDir;

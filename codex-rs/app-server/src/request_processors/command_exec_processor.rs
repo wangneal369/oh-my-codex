@@ -1,10 +1,10 @@
 use super::*;
-use codex_core::exec_env::inject_apply_patch_env;
-use codex_core::windows_sandbox::local_binding_policy_for_sandbox;
-use codex_protocol::shell_environment::is_non_inheritable_env_var;
-use codex_sandboxing::managed_proxy_routing_for_windows_sandbox;
-use codex_utils_absolute_path::AbsolutePathBufGuard;
-use codex_utils_path_uri::PathUri;
+use omc_core::exec_env::inject_apply_patch_env;
+use omc_core::windows_sandbox::local_binding_policy_for_sandbox;
+use omc_protocol::shell_environment::is_non_inheritable_env_var;
+use omc_sandboxing::managed_proxy_routing_for_windows_sandbox;
+use omc_utils_absolute_path::AbsolutePathBufGuard;
+use omc_utils_path_uri::PathUri;
 
 #[derive(Clone)]
 pub(crate) struct CommandExecRequestProcessor {
@@ -251,7 +251,7 @@ impl CommandExecRequestProcessor {
             let policy = policy
                 .try_to_core()
                 .map_err(|err| invalid_request(format!("invalid sandbox policy: {err}")))?;
-            if let codex_protocol::protocol::SandboxPolicy::WorkspaceWrite {
+            if let omc_protocol::protocol::SandboxPolicy::WorkspaceWrite {
                 writable_roots, ..
             } = &policy
             {
@@ -333,7 +333,7 @@ impl CommandExecRequestProcessor {
         let started_network_proxy = match network_proxy_spec.as_ref() {
             Some(spec) => match spec
                 .start_proxy(
-                    codex_core::NetworkProxyHosting::Local,
+                    omc_core::NetworkProxyHosting::Local,
                     &network_proxy_permission_profile,
                     managed_proxy_routing_for_windows_sandbox(
                         self.config.effective_local_windows_sandbox_type(),
@@ -366,7 +366,7 @@ impl CommandExecRequestProcessor {
             env,
             network: started_network_proxy
                 .as_ref()
-                .map(codex_core::config::StartedNetworkProxy::proxy),
+                .map(omc_core::config::StartedNetworkProxy::proxy),
             network_environment_id: None,
             sandbox_permissions: SandboxPermissions::UseDefault,
             windows_sandbox_level,
@@ -385,7 +385,7 @@ impl CommandExecRequestProcessor {
             None => None,
         };
 
-        let exec_request = codex_core::exec::build_exec_request(
+        let exec_request = omc_core::exec::build_exec_request(
             exec_params,
             &effective_permission_profile,
             &sandbox_cwd,

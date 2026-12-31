@@ -1,7 +1,7 @@
-use codex_protocol::config_types::EnvironmentVariablePattern;
-use codex_protocol::config_types::ShellEnvironmentPolicy;
-use codex_protocol::config_types::ShellEnvironmentPolicyFilter;
-use codex_protocol::config_types::ShellEnvironmentPolicyInherit;
+use omc_protocol::config_types::EnvironmentVariablePattern;
+use omc_protocol::config_types::ShellEnvironmentPolicy;
+use omc_protocol::config_types::ShellEnvironmentPolicyFilter;
+use omc_protocol::config_types::ShellEnvironmentPolicyInherit;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;

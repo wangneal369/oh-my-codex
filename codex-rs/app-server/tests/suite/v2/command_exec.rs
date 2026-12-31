@@ -4,23 +4,23 @@ use app_test_support::TestAppServer;
 use app_test_support::create_mock_responses_server_sequence_unchecked;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use codex_app_server_protocol::CommandExecOutputDeltaNotification;
-use codex_app_server_protocol::CommandExecOutputStream;
-use codex_app_server_protocol::CommandExecParams;
-use codex_app_server_protocol::CommandExecResizeParams;
-use codex_app_server_protocol::CommandExecResponse;
-use codex_app_server_protocol::CommandExecTerminalSize;
-use codex_app_server_protocol::CommandExecTerminateParams;
-use codex_app_server_protocol::CommandExecWriteParams;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::JSONRPCNotification;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SandboxPolicy;
-use codex_core::exec_env::CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS_ENV_VAR;
-use codex_exec_server::CODEX_EXEC_SERVER_URL_ENV_VAR;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY;
-use codex_protocol::shell_environment::OPENAI_FEDERATION_RULE_ID_ENV_VAR;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_app_server_protocol::CommandExecOutputDeltaNotification;
+use omc_app_server_protocol::CommandExecOutputStream;
+use omc_app_server_protocol::CommandExecParams;
+use omc_app_server_protocol::CommandExecResizeParams;
+use omc_app_server_protocol::CommandExecResponse;
+use omc_app_server_protocol::CommandExecTerminalSize;
+use omc_app_server_protocol::CommandExecTerminateParams;
+use omc_app_server_protocol::CommandExecWriteParams;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::JSONRPCNotification;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SandboxPolicy;
+use omc_core::exec_env::CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS_ENV_VAR;
+use omc_exec_server::CODEX_EXEC_SERVER_URL_ENV_VAR;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY;
+use omc_protocol::shell_environment::OPENAI_FEDERATION_RULE_ID_ENV_VAR;
+use omc_utils_path_uri::LegacyAppPathString;
 use pretty_assertions::assert_eq;
 use std::collections::HashMap;
 use std::path::Path;
@@ -660,15 +660,15 @@ async fn command_exec_permission_profile_project_roots_use_command_cwd(
     ];
     let (exit_code, output) = if exec_server {
         use app_test_support::LocalWebsocketExecServer;
-        use codex_core::config::ConfigBuilder;
-        use codex_core::config::ConfigOverrides;
-        use codex_core::config::LoaderOverrides;
-        use codex_core::exec_env::create_env;
-        use codex_exec_server::Environment;
-        use codex_exec_server::ExecParams;
-        use codex_exec_server::ExecProcessEvent;
-        use codex_exec_server::FileSystemSandboxContext;
-        use codex_utils_path_uri::PathUri;
+        use omc_core::config::ConfigBuilder;
+        use omc_core::config::ConfigOverrides;
+        use omc_core::config::LoaderOverrides;
+        use omc_core::exec_env::create_env;
+        use omc_exec_server::Environment;
+        use omc_exec_server::ExecParams;
+        use omc_exec_server::ExecProcessEvent;
+        use omc_exec_server::FileSystemSandboxContext;
+        use omc_utils_path_uri::PathUri;
 
         let config = ConfigBuilder::default()
             .codex_home(codex_home.path().to_path_buf())
@@ -682,7 +682,7 @@ async fn command_exec_permission_profile_project_roots_use_command_cwd(
             .await?;
         let server = LocalWebsocketExecServer::start(
             codex_home.path(),
-            &codex_utils_cargo_bin::cargo_bin("exec-server")?,
+            &omc_utils_cargo_bin::cargo_bin("exec-server")?,
         )
         .await?;
         let environment = Environment::create_for_tests(Some(server.websocket_url().to_owned()))?;

@@ -18,7 +18,7 @@ fn complete_subagent(chat: &mut ChatWidget, id: &str) {
         model: None,
         reasoning_effort: None,
         id: id.to_string(),
-        kind: codex_app_server_protocol::SubAgentActivityKind::Completed,
+        kind: omc_app_server_protocol::SubAgentActivityKind::Completed,
         agent_thread_id: ThreadId::new().to_string(),
         agent_path: "/root/stack_tip".to_string(),
     };
@@ -168,8 +168,8 @@ async fn terminal_turn_drains_subagents_without_opening_queued_questions() {
         handle_agent_message_delta(&mut chat, PREFIX);
         chat.run_commit_tick();
         chat.on_request_user_input(crate::bottom_pane::UserInputRequest {
-            request_id: codex_app_server_protocol::RequestId::String("question-1".to_string()),
-            thread_id: codex_protocol::ThreadId::new(),
+            request_id: omc_app_server_protocol::RequestId::String("question-1".to_string()),
+            thread_id: omc_protocol::ThreadId::new(),
             questions: vec![ToolRequestUserInputQuestion {
                 id: "scope".to_string(),
                 header: "Scope".to_string(),
@@ -222,7 +222,7 @@ async fn terminal_turn_drains_subagents_without_opening_queued_questions() {
         assert!(!chat.bottom_pane.has_active_view());
         assert!(chat.interrupts.remove_resolved_prompt(
             &crate::app::app_server_requests::ResolvedAppServerRequest::UserInput {
-                request_id: codex_app_server_protocol::RequestId::String("question-1".to_string()),
+                request_id: omc_app_server_protocol::RequestId::String("question-1".to_string()),
             },
         ));
         assert!(chat.interrupts.is_empty());

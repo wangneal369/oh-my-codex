@@ -5,35 +5,35 @@ use crate::context::ContextualUserFragment;
 use crate::environment_selection::EnvironmentConfigOrigin;
 use crate::environment_selection::TurnEnvironmentSnapshot;
 use crate::session::turn_context::TurnEnvironment;
-use codex_config::ConfigLayerEntry;
-use codex_config::ConfigLayerStack;
-use codex_config::ConfigRequirements;
-use codex_config::ConfigRequirementsToml;
-use codex_exec_server::CopyOptions;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_exec_server::Environment;
-use codex_exec_server::ExecutorFileSystemFuture;
-use codex_exec_server::FileMetadata;
-use codex_exec_server::FileSystemReadStream;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_exec_server::GetMetadataOptions;
-use codex_exec_server::LOCAL_FS;
-use codex_exec_server::ReadDirectoryEntry;
-use codex_exec_server::ReadFileOptions;
-use codex_exec_server::RemoveOptions;
-use codex_exec_server::WalkOptions;
-use codex_exec_server::WalkOutcome;
-use codex_exec_server::WriteFileOptions;
-use codex_extension_api::Instructions;
-use codex_features::Feature;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::EnvironmentConfig;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_protocol_test_support::ContentItemTestExt;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_config::ConfigLayerEntry;
+use omc_config::ConfigLayerStack;
+use omc_config::ConfigRequirements;
+use omc_config::ConfigRequirementsToml;
+use omc_exec_server::CopyOptions;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_exec_server::Environment;
+use omc_exec_server::ExecutorFileSystemFuture;
+use omc_exec_server::FileMetadata;
+use omc_exec_server::FileSystemReadStream;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_exec_server::GetMetadataOptions;
+use omc_exec_server::LOCAL_FS;
+use omc_exec_server::ReadDirectoryEntry;
+use omc_exec_server::ReadFileOptions;
+use omc_exec_server::RemoveOptions;
+use omc_exec_server::WalkOptions;
+use omc_exec_server::WalkOutcome;
+use omc_exec_server::WriteFileOptions;
+use omc_extension_api::Instructions;
+use omc_features::Feature;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::EnvironmentConfig;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol_test_support::ContentItemTestExt;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use core_test_support::PathBufExt;
 use core_test_support::TempDirExt;
 use core_test_support::create_directory_symlink;
@@ -286,7 +286,7 @@ impl ExecutorFileSystem for FailingFileSystem {
                 return Err(io::ErrorKind::Unsupported.into());
             };
             calls.fetch_add(1, Ordering::Relaxed);
-            codex_file_system::resolve_metadata_batch(self, paths, options, sandbox).await
+            omc_file_system::resolve_metadata_batch(self, paths, options, sandbox).await
         })
     }
 
@@ -410,7 +410,7 @@ fn resolved_local_environments<const N: usize>(
                     allow_login_shell: true,
                     workspace_roots: Vec::new(),
                     windows_sandbox_level: WindowsSandboxLevel::Disabled,
-                    windows_sandbox_type: codex_protocol::sandbox::SandboxType::None,
+                    windows_sandbox_type: omc_protocol::sandbox::SandboxType::None,
                     use_legacy_landlock: false,
                     permission_profile: PermissionProfileSnapshot::legacy(
                         PermissionProfile::read_only(),

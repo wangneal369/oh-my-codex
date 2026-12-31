@@ -2,9 +2,9 @@
 //! Exercise both discovery evidence and ranking with synthetic model identities.
 
 use super::*;
-use codex_models_manager::bundled_models_response;
-use codex_protocol::openai_models::ModelAccessPrograms;
-use codex_protocol::openai_models::ReasoningEffortPreset;
+use omc_models_manager::bundled_models_response;
+use omc_protocol::openai_models::ModelAccessPrograms;
+use omc_protocol::openai_models::ReasoningEffortPreset;
 use pretty_assertions::assert_eq;
 use test_case::test_case;
 

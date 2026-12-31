@@ -1,12 +1,12 @@
 [package]
-name = "codex-tui"
+name = "omc-tui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 autobins = false
 
 [[bin]]
-name = "codex-tui"
+name = "omc-tui"
 path = "src/main.rs"
 
 [[bin]]
@@ -14,7 +14,7 @@ name = "md-events"
 path = "src/bin/md-events.rs"
 
 [lib]
-name = "codex_tui"
+name = "omc_tui"
 path = "src/lib.rs"
 doctest = false
 
@@ -22,7 +22,7 @@ doctest = false
 workspace = true
 
 [dependencies]
-codex-build-info = { workspace = true }
+omc-build-info = { workspace = true }
 anyhow = { workspace = true }
 axum = { workspace = true, default-features = false, features = ["http1", "tokio"] }
 base64 = { workspace = true }
@@ -30,59 +30,59 @@ cap-fs-ext = "3.4.6"
 cap-std = "3.4.6"
 chrono = { workspace = true, features = ["serde"] }
 clap = { workspace = true, features = ["derive"] }
-codex-ansi-escape = { workspace = true }
-codex-api = { workspace = true }
-codex-prompts = { workspace = true }
-codex-app-server-client = { workspace = true }
-codex-app-server-protocol = { workspace = true }
-codex-arg0 = { workspace = true }
-codex-install-context = { workspace = true }
-codex-config = { workspace = true }
-codex-context-fragments = { workspace = true }
-codex-core-plugins = { workspace = true }
-codex-history = { workspace = true }
-codex-exec-server = { workspace = true }
-codex-extension-items = { workspace = true }
-codex-features = { workspace = true }
-codex-file-search = { workspace = true }
-codex-git-utils = { workspace = true }
-codex-http-client = { workspace = true }
-codex-websocket-client = { workspace = true }
+omc-ansi-escape = { workspace = true }
+omc-api = { workspace = true }
+omc-prompts = { workspace = true }
+omc-app-server-client = { workspace = true }
+omc-app-server-protocol = { workspace = true }
+omc-arg0 = { workspace = true }
+omc-install-context = { workspace = true }
+omc-config = { workspace = true }
+omc-context-fragments = { workspace = true }
+omc-core-plugins = { workspace = true }
+omc-history = { workspace = true }
+omc-exec-server = { workspace = true }
+omc-extension-items = { workspace = true }
+omc-features = { workspace = true }
+omc-file-search = { workspace = true }
+omc-git-utils = { workspace = true }
+omc-http-client = { workspace = true }
+omc-websocket-client = { workspace = true }
 tokio-tungstenite = { workspace = true }
-codex-login = { workspace = true }
-codex-message-history = { workspace = true }
-codex-model-provider = { workspace = true }
-codex-model-provider-info = { workspace = true }
-codex-models-manager = { workspace = true }
-codex-otel = { workspace = true }
-codex-plugin = { workspace = true }
-codex-protocol = { workspace = true }
-codex-realtime-webrtc = { workspace = true }
+omc-login = { workspace = true }
+omc-message-history = { workspace = true }
+omc-model-provider = { workspace = true }
+omc-model-provider-info = { workspace = true }
+omc-models-manager = { workspace = true }
+omc-otel = { workspace = true }
+omc-plugin = { workspace = true }
+omc-protocol = { workspace = true }
+omc-realtime-webrtc = { workspace = true }
 futures = { workspace = true }
-codex-rollout = { workspace = true }
-codex-sandboxing = { workspace = true }
-codex-shell-command = { workspace = true }
-codex-skills = { workspace = true }
-codex-state = { workspace = true }
-codex-terminal-detection = { workspace = true }
-codex-thread-store = { workspace = true }
-codex-worktree = { workspace = true }
-codex-utils-approval-presets = { workspace = true }
-codex-uds = { workspace = true }
-codex-user-input = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-cli = { workspace = true }
-codex-utils-elapsed = { workspace = true }
-codex-utils-fuzzy-match = { workspace = true }
-codex-utils-home-dir = { workspace = true }
-codex-utils-oss = { workspace = true }
-codex-utils-path = { workspace = true }
-codex-utils-path-uri = { workspace = true }
-codex-utils-process = { workspace = true }
-codex-utils-plugins = { workspace = true }
-codex-utils-sandbox-summary = { workspace = true }
-codex-utils-sleep-inhibitor = { workspace = true }
-codex-utils-string = { workspace = true }
+omc-rollout = { workspace = true }
+omc-sandboxing = { workspace = true }
+omc-shell-command = { workspace = true }
+omc-skills = { workspace = true }
+omc-state = { workspace = true }
+omc-terminal-detection = { workspace = true }
+omc-thread-store = { workspace = true }
+omc-worktree = { workspace = true }
+omc-utils-approval-presets = { workspace = true }
+omc-uds = { workspace = true }
+omc-user-input = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-cli = { workspace = true }
+omc-utils-elapsed = { workspace = true }
+omc-utils-fuzzy-match = { workspace = true }
+omc-utils-home-dir = { workspace = true }
+omc-utils-oss = { workspace = true }
+omc-utils-path = { workspace = true }
+omc-utils-path-uri = { workspace = true }
+omc-utils-process = { workspace = true }
+omc-utils-plugins = { workspace = true }
+omc-utils-sandbox-summary = { workspace = true }
+omc-utils-sleep-inhibitor = { workspace = true }
+omc-utils-string = { workspace = true }
 color-eyre = { workspace = true }
 crossterm = { workspace = true, features = ["base-layout-key", "bracketed-paste", "event-stream"] }
 derive_more = { workspace = true, features = ["debug", "is_variant"] }
@@ -144,7 +144,7 @@ urlencoding = { workspace = true }
 webbrowser = { workspace = true }
 uuid = { workspace = true }
 
-codex-windows-sandbox = { workspace = true }
+omc-windows-sandbox = { workspace = true }
 tokio-util = { workspace = true, features = ["time"] }
 
 # Keep the CLI independent of the Linux ALSA runtime.
@@ -194,10 +194,10 @@ arboard = { workspace = true }
 
 [dev-dependencies]
 app_test_support = { workspace = true }
-codex-app-server-client = { workspace = true, features = ["test-support"] }
-codex-protocol-test-support = { workspace = true }
+omc-app-server-client = { workspace = true, features = ["test-support"] }
+omc-protocol-test-support = { workspace = true }
 core_test_support = { workspace = true }
-codex-utils-cargo-bin = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
 assert_matches = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 futures = { workspace = true }

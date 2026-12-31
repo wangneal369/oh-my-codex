@@ -1,15 +1,15 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-utils-output-truncation"
+name = "omc-utils-output-truncation"
 version.workspace = true
 
 [lints]
 workspace = true
 
 [dependencies]
-codex-protocol = { workspace = true }
-codex-utils-string = { workspace = true }
+omc-protocol = { workspace = true }
+omc-utils-string = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]

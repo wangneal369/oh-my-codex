@@ -3,8 +3,8 @@
 use super::*;
 use app_test_support::ChatGptAuthFixture;
 use app_test_support::write_chatgpt_auth;
-use codex_config::LoaderOverrides;
-use codex_config::types::AuthCredentialsStoreMode;
+use omc_config::LoaderOverrides;
+use omc_config::types::AuthCredentialsStoreMode;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use std::sync::atomic::AtomicUsize;
@@ -37,9 +37,9 @@ async fn routing_processor(
     backend: &wiremock::MockServer,
     api_key: Option<&str>,
 ) -> anyhow::Result<(Arc<AccountRequestProcessor>, Arc<AtomicUsize>)> {
-    use codex_config::CloudConfigBundleLoader;
-    use codex_exec_server::EnvironmentManager;
-    use codex_login::AuthKeyringBackendKind;
+    use omc_config::CloudConfigBundleLoader;
+    use omc_exec_server::EnvironmentManager;
+    use omc_login::AuthKeyringBackendKind;
 
     app_test_support::mount_workspace_routing(backend).await;
     std::fs::write(
@@ -67,7 +67,7 @@ async fn routing_processor(
             .await?,
     );
     if let Some(api_key) = api_key {
-        codex_login::login_with_api_key(
+        omc_login::login_with_api_key(
             home.path(),
             api_key,
             AuthCredentialsStoreMode::File,
@@ -87,7 +87,7 @@ async fn routing_processor(
         .await,
     );
     let threads = Arc::new(
-        codex_core::test_support::thread_manager_with_models_provider_and_home(
+        omc_core::test_support::thread_manager_with_models_provider_and_home(
             CodexAuth::from_api_key("dummy"),
             config.model_provider.clone(),
             config.codex_home.to_path_buf(),
@@ -97,7 +97,7 @@ async fn routing_processor(
     let (sender, _receiver) = tokio::sync::mpsc::channel(16);
     let outgoing = Arc::new(OutgoingMessageSender::new(
         sender,
-        codex_analytics::AnalyticsEventsClient::disabled(),
+        omc_analytics::AnalyticsEventsClient::disabled(),
     ));
     let model_catalog = Arc::new(crate::model_catalog::ModelCatalog::new(
         manager.clone(),
@@ -204,7 +204,7 @@ async fn guardian_retry_overrides_survive_routing_rediscovery_after_refresh() ->
     session.model_provider.request_max_retries = Some(1);
     session.model_provider.stream_max_retries = Some(1);
     let request = WorkspaceRoutingRequest {
-        provider_base_url: codex_model_provider::CHATGPT_CODEX_BASE_URL.into(),
+        provider_base_url: omc_model_provider::CHATGPT_CODEX_BASE_URL.into(),
         chatgpt_base_url: session.chatgpt_base_url.clone(),
         previously_routed: true,
         session: Some(Arc::new(session)),
@@ -219,8 +219,8 @@ async fn guardian_retry_overrides_survive_routing_rediscovery_after_refresh() ->
 
 #[tokio::test]
 async fn project_reload_precedes_waiting_for_shared_discovery() -> anyhow::Result<()> {
-    use codex_core::config::set_project_trust_level;
-    use codex_protocol::config_types::TrustLevel;
+    use omc_core::config::set_project_trust_level;
+    use omc_protocol::config_types::TrustLevel;
 
     let home = tempfile::tempdir()?;
     let backend = wiremock::MockServer::start().await;
@@ -241,7 +241,7 @@ async fn project_reload_precedes_waiting_for_shared_discovery() -> anyhow::Resul
         .load_latest_config(Some(cwd.clone()))
         .await?;
     let request = WorkspaceRoutingRequest {
-        provider_base_url: codex_model_provider::CHATGPT_CODEX_BASE_URL.into(),
+        provider_base_url: omc_model_provider::CHATGPT_CODEX_BASE_URL.into(),
         chatgpt_base_url: config.chatgpt_base_url.clone(),
         previously_routed: true,
         session: Some(Arc::new(config.workspace_routing_session())),
@@ -280,8 +280,8 @@ async fn project_reload_precedes_waiting_for_shared_discovery() -> anyhow::Resul
 
 #[tokio::test]
 async fn workspace_routing_reuses_project_config_only_on_cache_hits() -> anyhow::Result<()> {
-    use codex_core::config::set_project_trust_level;
-    use codex_protocol::config_types::TrustLevel;
+    use omc_core::config::set_project_trust_level;
+    use omc_protocol::config_types::TrustLevel;
 
     let home = tempfile::tempdir()?;
     let backend = wiremock::MockServer::start().await;
@@ -317,7 +317,7 @@ features.runtime_agent_instances = { enabled = true, mode = "dual_header" }
     let manager = &processor.config_manager;
     let config = manager.load_latest_config(Some(cwd.clone())).await?;
     let request = WorkspaceRoutingRequest {
-        provider_base_url: codex_model_provider::CHATGPT_CODEX_BASE_URL.into(),
+        provider_base_url: omc_model_provider::CHATGPT_CODEX_BASE_URL.into(),
         chatgpt_base_url: config.chatgpt_base_url.clone(),
         previously_routed: true,
         session: Some(Arc::new(config.workspace_routing_session())),

@@ -1,8 +1,8 @@
 use crate::plugins::PluginCapabilitySummary;
-use codex_features::Feature;
-use codex_features::Features;
-use codex_prompts::ResolvedSelectedPluginMessages;
-use codex_utils_string::take_bytes_at_char_boundary;
+use omc_features::Feature;
+use omc_features::Features;
+use omc_prompts::ResolvedSelectedPluginMessages;
+use omc_utils_string::take_bytes_at_char_boundary;
 
 const MAX_EXPLICIT_PLUGIN_INSTRUCTIONS_BYTES: usize = 4 * 1024;
 

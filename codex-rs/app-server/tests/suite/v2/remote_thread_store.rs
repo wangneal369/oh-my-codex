@@ -13,7 +13,7 @@
 //! is a stop-gap that prevents additional local persistence writes from slipping
 //! in unnoticed.
 
-use codex_protocol::ContextWindowId;
+use omc_protocol::ContextWindowId;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
@@ -22,56 +22,56 @@ use anyhow::Result;
 use app_test_support::MockResponsesConfig;
 use app_test_support::TestAppServer;
 use app_test_support::create_mock_responses_server_repeating_assistant;
-use codex_app_server::in_process;
-use codex_app_server::in_process::InProcessClientHandle;
-use codex_app_server::in_process::InProcessServerEvent;
-use codex_app_server::in_process::InProcessStartArgs;
-use codex_app_server_protocol::ClientInfo;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::InitializeCapabilities;
-use codex_app_server_protocol::InitializeParams;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadAttachmentAddParams;
-use codex_app_server_protocol::ThreadAttachmentListParams;
-use codex_app_server_protocol::ThreadAttachmentRemoveParams;
-use codex_app_server_protocol::ThreadDeleteParams;
-use codex_app_server_protocol::ThreadDeleteResponse;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadListParams;
-use codex_app_server_protocol::ThreadListResponse;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadSectionCreateParams;
-use codex_app_server_protocol::ThreadSectionDeleteParams;
-use codex_app_server_protocol::ThreadSectionListParams;
-use codex_app_server_protocol::ThreadSectionUpdateParams;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::UserInput as V2UserInput;
-use codex_arg0::Arg0DispatchPaths;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::LoaderOverrides;
-use codex_config::NoopThreadConfigLoader;
-use codex_core::config::Config;
-use codex_core::config::ConfigBuilder;
-use codex_exec_server::EnvironmentManager;
-use codex_features::Feature;
+use omc_app_server::in_process;
+use omc_app_server::in_process::InProcessClientHandle;
+use omc_app_server::in_process::InProcessServerEvent;
+use omc_app_server::in_process::InProcessStartArgs;
+use omc_app_server_protocol::ClientInfo;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::InitializeCapabilities;
+use omc_app_server_protocol::InitializeParams;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadAttachmentAddParams;
+use omc_app_server_protocol::ThreadAttachmentListParams;
+use omc_app_server_protocol::ThreadAttachmentRemoveParams;
+use omc_app_server_protocol::ThreadDeleteParams;
+use omc_app_server_protocol::ThreadDeleteResponse;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadListParams;
+use omc_app_server_protocol::ThreadListResponse;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadSectionCreateParams;
+use omc_app_server_protocol::ThreadSectionDeleteParams;
+use omc_app_server_protocol::ThreadSectionListParams;
+use omc_app_server_protocol::ThreadSectionUpdateParams;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::UserInput as V2UserInput;
+use omc_arg0::Arg0DispatchPaths;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::LoaderOverrides;
+use omc_config::NoopThreadConfigLoader;
+use omc_core::config::Config;
+use omc_core::config::ConfigBuilder;
+use omc_exec_server::EnvironmentManager;
+use omc_features::Feature;
 use codex_feedback::CodexFeedback;
-use codex_protocol::ThreadId;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadMemoryMode;
-use codex_rollout::RolloutImageMode;
-use codex_state::PINNED_THREAD_SECTION_ID;
-use codex_thread_store::CreateThreadParams as StoreCreateThreadParams;
-use codex_thread_store::InMemoryThreadStore;
-use codex_thread_store::ThreadPersistenceMetadata;
-use codex_thread_store::ThreadStore;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_protocol::ThreadId;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadMemoryMode;
+use omc_rollout::RolloutImageMode;
+use omc_state::PINNED_THREAD_SECTION_ID;
+use omc_thread_store::CreateThreadParams as StoreCreateThreadParams;
+use omc_thread_store::InMemoryThreadStore;
+use omc_thread_store::ThreadPersistenceMetadata;
+use omc_thread_store::ThreadStore;
+use omc_utils_absolute_path::test_support::PathExt;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 use tokio::time::timeout;
@@ -254,7 +254,7 @@ async fn attached_threads_require_store_owned_persistence() -> Result<()> {
     for request in [
         ClientRequest::ThreadFork {
             request_id: RequestId::Integer(1),
-            params: codex_app_server_protocol::ThreadForkParams {
+            params: omc_app_server_protocol::ThreadForkParams {
                 thread_id: Uuid::new_v4().to_string(),
                 attach_to_source: true,
                 ..Default::default()
@@ -817,7 +817,7 @@ fn assert_no_local_persistence_artifacts(codex_home: &Path) -> Result<()> {
         "non-local thread persistence should not create archived rollout sessions"
     );
     assert!(
-        !codex_state::SqliteConfig::new_for_testing(codex_home.abs())
+        !omc_state::SqliteConfig::new_for_testing(codex_home.abs())
             .state_db_path()
             .exists(),
         "non-local thread persistence should not create local thread sqlite"

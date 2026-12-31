@@ -2,8 +2,8 @@
 
 use std::path::PathBuf;
 
-use codex_sandboxing::LinuxSandboxPidNamespace;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_sandboxing::LinuxSandboxPidNamespace;
+use omc_utils_absolute_path::AbsolutePathBuf;
 
 /// Paths and sandbox settings initialized when creating an executor.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -20,7 +20,7 @@ pub struct ExecServerRuntimeOptions {
     /// Trusted startup routing; request policy still controls destination access.
     pub proxy_private_ips_via_upstream: bool,
     /// Mandatory next hop for opaque SOCKS TCP when set by provisioning.
-    pub tcp_upstream_proxy: Option<codex_network_proxy::TcpUpstreamProxy>,
+    pub tcp_upstream_proxy: Option<omc_network_proxy::TcpUpstreamProxy>,
     /// Only the sandbox preference from CLI flags, never other startup config or secrets.
     pub prefer_mxc: Option<bool>,
     /// User-config opt-out of writable-root symlink checks beneath this host's home.

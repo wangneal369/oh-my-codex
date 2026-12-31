@@ -1,25 +1,25 @@
-use codex_core_plugins::CompositePluginProvider;
+use omc_core_plugins::CompositePluginProvider;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use codex_config::CloudConfigBundle;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::LoaderOverrides;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::config::ConfigBuilder;
-use codex_core::config::ConfigOverrides;
-use codex_http_client::HttpClientFactory;
-use codex_models_manager::manager::ModelCatalogSettings;
-use codex_models_manager::manager::ModelsEndpointClient;
-use codex_models_manager::manager::ModelsEndpointFuture;
-use codex_models_manager::manager::ModelsEndpointResponse;
-use codex_models_manager::manager::OpenAiModelsManager;
-use codex_models_manager::manager::SharedModelsManager;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CoreResult;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::CloudConfigBundle;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::LoaderOverrides;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::config::ConfigBuilder;
+use omc_core::config::ConfigOverrides;
+use omc_http_client::HttpClientFactory;
+use omc_models_manager::manager::ModelCatalogSettings;
+use omc_models_manager::manager::ModelsEndpointClient;
+use omc_models_manager::manager::ModelsEndpointFuture;
+use omc_models_manager::manager::ModelsEndpointResponse;
+use omc_models_manager::manager::OpenAiModelsManager;
+use omc_models_manager::manager::SharedModelsManager;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CoreResult;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use tempfile::tempdir;
 use tokio::sync::Notify;
@@ -30,31 +30,31 @@ use tracing_subscriber::layer::SubscriberExt;
 use super::*;
 
 fn test_thread_manager(
-    config: &codex_core::config::Config,
+    config: &omc_core::config::Config,
     models_manager: Option<SharedModelsManager>,
-    auth_manager: Arc<codex_login::AuthManager>,
-) -> Arc<codex_core::ThreadManager> {
+    auth_manager: Arc<omc_login::AuthManager>,
+) -> Arc<omc_core::ThreadManager> {
     let factory = match models_manager {
-        Some(models) => codex_core::test_support::fixed_model_catalog(models),
+        Some(models) => omc_core::test_support::fixed_model_catalog(models),
         None => Arc::new(ModelCatalogSettings::disk(config.codex_home.to_path_buf())),
     };
-    let startup = codex_core::build_startup_models(
+    let startup = omc_core::build_startup_models(
         config,
         auth_manager,
         uuid::Uuid::new_v4().to_string(),
         factory,
     );
-    Arc::new(codex_core::ThreadManager::new(
+    Arc::new(omc_core::ThreadManager::new(
         config,
         startup,
         Arc::new(CompositePluginProvider::local_and_remote()),
-        codex_protocol::protocol::SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
-        codex_extension_api::empty_extension_registry(),
-        Arc::new(codex_core::test_support::EmptyUserInstructionsProvider),
+        omc_protocol::protocol::SessionSource::Exec,
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
+        omc_extension_api::empty_extension_registry(),
+        Arc::new(omc_core::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,
-        codex_core::passthrough_image_store(),
-        codex_core::ThreadStoreBuilder::from_config(config, /*state_db*/ None).build(),
+        omc_core::passthrough_image_store(),
+        omc_core::ThreadStoreBuilder::from_config(config, /*state_db*/ None).build(),
         /*agent_graph_store*/ None,
         /*attestation_provider*/ None,
         /*external_time_provider*/ None,
@@ -93,7 +93,7 @@ impl TestModelsEndpoint {
 impl ModelsEndpointClient for TestModelsEndpoint {
     fn for_originator(
         &self,
-        _originator: codex_models_manager::ModelCatalogOriginator,
+        _originator: omc_models_manager::ModelCatalogOriginator,
     ) -> Option<Arc<dyn ModelsEndpointClient>> {
         self.originator_endpoint
             .clone()
@@ -176,7 +176,7 @@ async fn refreshes_immediately_periodically_and_stops_when_dropped() {
     ));
     let work_manager = models_manager.for_originator("codex_work_desktop").unwrap();
     let mut work_updates = work_manager.model_catalog_updates().unwrap();
-    let auth_manager = codex_login::AuthManager::shared_from_config(
+    let auth_manager = omc_login::AuthManager::shared_from_config(
         config.as_ref(),
         /*enable_codex_api_key_env*/ false,
     )
@@ -275,7 +275,7 @@ async fn background_refresh_blocks_invalid_requirements_then_recovers() -> anyho
         endpoint.clone(),
         /*auth_manager*/ None,
     ));
-    let auth_manager = codex_login::AuthManager::shared_from_config(
+    let auth_manager = omc_login::AuthManager::shared_from_config(
         config.as_ref(),
         /*enable_codex_api_key_env*/ false,
     )
@@ -355,8 +355,8 @@ async fn catalog_reload_recovers_after_cloud_failure() -> anyhow::Result<()> {
         let failed = Arc::clone(&loader_failed);
         async move {
             if failed.load(Ordering::SeqCst) {
-                Err(codex_config::CloudConfigBundleLoadError::new(
-                    codex_config::CloudConfigBundleLoadErrorCode::RequestFailed,
+                Err(omc_config::CloudConfigBundleLoadError::new(
+                    omc_config::CloudConfigBundleLoadErrorCode::RequestFailed,
                     /*status_code*/ None,
                     "test cloud timeout",
                 ))
@@ -375,7 +375,7 @@ async fn catalog_reload_recovers_after_cloud_failure() -> anyhow::Result<()> {
         loader,
     );
     let config = Arc::new(manager.load_non_project_config().await?);
-    let auth = codex_login::AuthManager::shared_from_config(
+    let auth = omc_login::AuthManager::shared_from_config(
         config.as_ref(),
         /*enable_codex_api_key_env*/ false,
     )
@@ -428,7 +428,7 @@ async fn catalog_reload_recovers_original_project_after_startup_fallback() -> an
         .await?;
     assert!(startup.used_defaults);
     let config = Arc::new(startup.config);
-    let auth = codex_login::AuthManager::shared_from_config(
+    let auth = omc_login::AuthManager::shared_from_config(
         config.as_ref(),
         /*enable_codex_api_key_env*/ false,
     )
@@ -439,7 +439,7 @@ async fn catalog_reload_recovers_original_project_after_startup_fallback() -> an
         Arc::clone(&config),
         test_thread_manager(&config, /*models_manager*/ None, auth),
     );
-    let mut model = codex_models_manager::bundled_models_response()?
+    let mut model = omc_models_manager::bundled_models_response()?
         .models
         .remove(0);
     model.slug = "project-model".into();

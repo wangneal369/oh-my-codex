@@ -9,7 +9,7 @@ use crate::app::tests::session_lifecycle_requests::start_recording_app_server_wi
 use crate::model_catalog::ModelCatalog;
 use crate::test_support::PathBufExt;
 use crate::tui::test_support::make_test_tui;
-use codex_state::SqliteConfig;
+use omc_state::SqliteConfig;
 use pretty_assertions::assert_eq;
 
 async fn confirm_permission_selection(
@@ -45,7 +45,7 @@ fn trust_launch_folder(app: &mut App) {
         crate::legacy_core::config::set_project_trust_level(
             &app.config.codex_home,
             cwd.as_path(),
-            codex_protocol::config_types::TrustLevel::Trusted,
+            omc_protocol::config_types::TrustLevel::Trusted,
         )
         .expect("persist trusted fixture folder");
     }
@@ -57,7 +57,7 @@ fn trust_launch_folder(app: &mut App) {
         "projects".into(),
         TomlValue::try_from(projects).expect("trust fixture"),
     ));
-    app.config.active_project.trust_level = Some(codex_protocol::config_types::TrustLevel::Trusted);
+    app.config.active_project.trust_level = Some(omc_protocol::config_types::TrustLevel::Trusted);
 }
 
 #[tokio::test]
@@ -269,7 +269,7 @@ async fn command_center_new_reads_server_defaults_for_actual_destination() -> Re
             crate::legacy_core::config::set_project_trust_level(
                 home,
                 destination.path(),
-                codex_protocol::config_types::TrustLevel::Trusted,
+                omc_protocol::config_types::TrustLevel::Trusted,
             )
             .map_err(|error| color_eyre::eyre::eyre!(error.to_string()))?;
         }
@@ -331,12 +331,12 @@ async fn command_center_new_reads_server_defaults_for_actual_destination() -> Re
             let mut restored = app.config.clone();
             restored
                 .permissions
-                .set_permission_profile(codex_protocol::models::PermissionProfile::Disabled)?;
+                .set_permission_profile(omc_protocol::models::PermissionProfile::Disabled)?;
             app.runtime_permission_profile_override = Some(
                 RuntimePermissionProfileOverride::from_restored_config(&restored),
             );
             app.runtime_approval_policy_override = Some(RuntimeApprovalPolicyOverride::Restored(
-                codex_app_server_protocol::AskForApproval::Never,
+                omc_app_server_protocol::AskForApproval::Never,
             ));
         }
         let bootstrap = server.bootstrap(&app.config).await?;
@@ -491,7 +491,7 @@ async fn command_center_new_preserves_explicit_choices_and_managed_defaults() ->
             crate::legacy_core::config::set_project_trust_level(
                 server_home.path(),
                 cwd,
-                codex_protocol::config_types::TrustLevel::Trusted,
+                omc_protocol::config_types::TrustLevel::Trusted,
             )
             .map_err(std::io::Error::other)?;
         }
@@ -681,8 +681,8 @@ async fn command_center_new_preserves_permissions_across_sessions() -> Result<()
                     .active_permission_profile(),
             ),
             (
-                &codex_protocol::models::PermissionProfile::read_only(),
-                codex_protocol::protocol::AskForApproval::UnlessTrusted,
+                &omc_protocol::models::PermissionProfile::read_only(),
+                omc_protocol::protocol::AskForApproval::UnlessTrusted,
                 Some(ActivePermissionProfile::new(":read-only")),
             ),
         );
@@ -714,20 +714,20 @@ async fn command_center_new_preserves_only_selected_server_profiles() -> Result<
         .await?;
     app.app_server_target = AppServerTarget::Embedded;
     let client = crate::start_embedded_app_server(
-        codex_arg0::Arg0DispatchPaths::default(),
+        omc_arg0::Arg0DispatchPaths::default(),
         server_config,
         Vec::new(),
         LoaderOverrides::default(),
         /*strict_config*/ false,
         CloudConfigBundleLoader::default(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         Default::default(),
-        &mut codex_app_server_client::EmbeddedStorage::default(),
+        &mut omc_app_server_client::EmbeddedStorage::default(),
     )
     .await?;
     let mut server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::InProcess(client),
+        omc_app_server_client::AppServerClient::InProcess(client),
         crate::app_server_session::ThreadParamsMode::Remote,
     );
     let selection = PermissionProfileSelection {
@@ -860,7 +860,7 @@ async fn command_center_new_preserves_only_selected_server_profiles() -> Result<
                     extends: Some(":read-only".into()),
                 }),
                 &PermissionProfile::read_only(),
-                codex_protocol::protocol::AskForApproval::OnRequest,
+                omc_protocol::protocol::AskForApproval::OnRequest,
             )
         );
         if attempt == 1 {
@@ -1032,10 +1032,10 @@ async fn command_center_new_restores_blank_drafts_and_builtin_permissions() -> R
         .await?;
     assert!(
         server
-            .thread_settings_update(codex_app_server_protocol::ThreadSettingsUpdateParams {
+            .thread_settings_update(omc_app_server_protocol::ThreadSettingsUpdateParams {
                 thread_id: startup.to_string(),
                 approval_policy: Some(AskForApproval::OnRequest),
-                approvals_reviewer: Some(codex_app_server_protocol::ApprovalsReviewer::User),
+                approvals_reviewer: Some(omc_app_server_protocol::ApprovalsReviewer::User),
                 permissions: Some(":read-only".into()),
                 model: Some("gpt-5.5".into()),
                 ..Default::default()
@@ -1045,7 +1045,7 @@ async fn command_center_new_restores_blank_drafts_and_builtin_permissions() -> R
     let settings = next_thread_settings_updated(&mut server, startup).await;
     app.handle_app_server_event(
         &server,
-        codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+        omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
             ServerNotification::ThreadSettingsUpdated(settings),
         )),
     )
@@ -1084,10 +1084,10 @@ async fn command_center_new_restores_blank_drafts_and_builtin_permissions() -> R
 #[tokio::test]
 async fn command_center_new_checkout_and_worktree_preserve_source_and_default_branch() -> Result<()>
 {
-    use codex_protocol::config_types::TrustLevel;
-    use codex_worktree::CreateWorktree;
-    use codex_worktree::WorktreeManager;
-    use codex_worktree::WorktreeSettings;
+    use omc_protocol::config_types::TrustLevel;
+    use omc_worktree::CreateWorktree;
+    use omc_worktree::WorktreeManager;
+    use omc_worktree::WorktreeSettings;
     for (remote_only, stale_local) in [(false, false), (true, false), (false, true)] {
         let directory = tempdir()?;
         let source = directory.path().join("project");
@@ -1142,7 +1142,7 @@ async fn command_center_new_checkout_and_worktree_preserve_source_and_default_br
             home.join("config.toml"),
             format!(
                 "approvals_reviewer = \"auto_review\"\nsandbox_mode = \"workspace-write\"\napproval_policy = \"on-request\"\nwindows.sandbox = \"unelevated\"\n[projects.{:?}]\ntrust_level = \"trusted\"\n",
-                codex_config::loader::project_trust_key(&source),
+                omc_config::loader::project_trust_key(&source),
             ),
         )?;
         let manager =

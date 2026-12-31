@@ -271,7 +271,7 @@ fn ssh_fallback_renders_inline_startup() {
     for prefer_inline_screen in [false, true] {
         let owned = crate::determine_alt_screen_mode(
             /*no_alt_screen*/ false,
-            codex_config::types::AltScreenMode::Auto,
+            omc_config::types::AltScreenMode::Auto,
             prefer_inline_screen,
         );
         let renderable = if owned {
@@ -882,8 +882,8 @@ async fn startup_draft_applies_super_editor_keymap_without_inserting_pending_new
         .expect("build startup configuration");
     let mut settings = crate::test_support::client_settings(&config);
     settings.tui.vim_mode_default = true;
-    settings.tui.keymap.editor.move_line_start = Some(codex_config::types::KeybindingsSpec::One(
-        codex_config::types::KeybindingSpec("super-z".to_string()),
+    settings.tui.keymap.editor.move_line_start = Some(omc_config::types::KeybindingsSpec::One(
+        omc_config::types::KeybindingSpec("super-z".to_string()),
     ));
     let mut pump = startup_test_pump(std::iter::empty());
     pump.bottom_pane.insert_str("draft");
@@ -907,11 +907,11 @@ async fn startup_draft_applies_super_editor_keymap_without_inserting_pending_new
     assert_eq!(pump.bottom_pane.composer_cursor(), 0);
     assert_eq!(pump.bottom_pane.composer_text(), "draftx");
     settings.tui.keymap.composer.history_search_previous =
-        Some(codex_config::types::KeybindingsSpec::One(
-            codex_config::types::KeybindingSpec("f12 h".into()),
+        Some(omc_config::types::KeybindingsSpec::One(
+            omc_config::types::KeybindingSpec("f12 h".into()),
         ));
-    settings.tui.keymap.editor.move_line_end = Some(codex_config::types::KeybindingsSpec::One(
-        codex_config::types::KeybindingSpec("f12 e".into()),
+    settings.tui.keymap.editor.move_line_end = Some(omc_config::types::KeybindingsSpec::One(
+        omc_config::types::KeybindingSpec("f12 e".into()),
     ));
     pump.apply_settings(&settings, config.cwd.as_path());
     tokio::time::pause();
@@ -946,7 +946,7 @@ async fn startup_draft_applies_super_editor_keymap_without_inserting_pending_new
     pump.apply_settings(&settings, config.cwd.as_path());
     assert!(pump.submission_pending);
     settings.tui.keymap.composer.submit =
-        Some(codex_config::types::KeybindingsSpec::Many(Vec::new()));
+        Some(omc_config::types::KeybindingsSpec::Many(Vec::new()));
     pump.apply_settings(&settings, config.cwd.as_path());
     assert!(!pump.submission_pending);
     assert_eq!(pump.bottom_pane.composer_text(), "draftx");
@@ -974,7 +974,7 @@ async fn startup_draft_waits_for_onboarding_before_accepting_input() {
     let codex_home = tempfile::tempdir().expect("create an existing custom Codex home");
     std::fs::write(codex_home.path().join("history.jsonl"), "")
         .expect("create existing startup history");
-    let system_config_path = codex_utils_absolute_path::AbsolutePathBuf::from_absolute_path(
+    let system_config_path = omc_utils_absolute_path::AbsolutePathBuf::from_absolute_path(
         codex_home.path().join("system.toml"),
     )
     .expect("resolve missing system configuration");

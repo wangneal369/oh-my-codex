@@ -1,18 +1,18 @@
 use super::*;
 use anyhow::Result;
 use axum::http::HeaderValue;
-use codex_app_server_protocol::AppConfig;
-use codex_app_server_protocol::AppToolApproval;
-use codex_app_server_protocol::AppsConfig;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::ConfigLayerSource as ApiConfigLayerSource;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::LoaderOverrides;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_config::types::OtelExporterKind;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::AppConfig;
+use omc_app_server_protocol::AppToolApproval;
+use omc_app_server_protocol::AppsConfig;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::ConfigLayerSource as ApiConfigLayerSource;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::LoaderOverrides;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_config::types::OtelExporterKind;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use tempfile::tempdir;
 
@@ -742,7 +742,7 @@ mcp_servers.codex_apps.url = "https://example.org/mcp"
         let config = manager
             .load_with_overrides(
                 Some([(setting.to_string(), value)].into_iter().collect()),
-                codex_core::config::ConfigOverrides {
+                omc_core::config::ConfigOverrides {
                     use_search_mcp: Some(true),
                     ..Default::default()
                 },
@@ -777,7 +777,7 @@ async fn psp_feature_configures_first_party_routing() -> Result<()> {
         )
         .await?;
 
-    assert!(config.features.enabled(codex_features::Feature::Psp));
+    assert!(config.features.enabled(omc_features::Feature::Psp));
     assert_eq!(
         config.http_client_factory(),
         HttpClientFactory::new(OutboundProxyPolicy::ReqwestDefault)
@@ -917,12 +917,12 @@ async fn batch_write_rejects_legacy_profile_selector() -> Result<()> {
     let error = service
         .batch_write(ConfigBatchWriteParams {
             edits: vec![
-                codex_app_server_protocol::ConfigEdit {
+                omc_app_server_protocol::ConfigEdit {
                     key_path: "model".to_string(),
                     value: serde_json::json!("gpt-work"),
                     merge_strategy: MergeStrategy::Replace,
                 },
-                codex_app_server_protocol::ConfigEdit {
+                omc_app_server_protocol::ConfigEdit {
                     key_path: "profile".to_string(),
                     value: serde_json::json!("work"),
                     merge_strategy: MergeStrategy::Replace,
@@ -1000,7 +1000,7 @@ async fn write_value_supports_nested_app_paths() -> Result<()> {
                 AppConfig {
                     enabled: false,
                     omit_tools_from: Some(vec![
-                        codex_protocol::config_types::ToolExposureSurface::Deferred
+                        omc_protocol::config_types::ToolExposureSurface::Deferred
                     ]),
                     approvals_reviewer: None,
                     destructive_enabled: None,
@@ -1243,7 +1243,7 @@ async fn provider_setup_checks_versions_and_provider_write_uses_last_write_wins(
     let layers = service.load_config_layers(/*cwd*/ None).await?;
     let (write, _) = service.prepare_provider_config(
         &layers,
-        codex_model_provider_info::AMAZON_BEDROCK_PROVIDER_ID,
+        omc_model_provider_info::AMAZON_BEDROCK_PROVIDER_ID,
         [("aws.region", Some("us-west-2"))],
     )?;
 
@@ -1350,12 +1350,12 @@ async fn write_value_defaults_to_user_config_path() {
 
 #[tokio::test]
 async fn model_provider_settings_use_the_active_profile_layer() -> Result<()> {
-    use codex_app_server_protocol::CustomGatewaySettingsParams;
-    use codex_app_server_protocol::GatewayAuth;
-    use codex_app_server_protocol::ModelProviderConfigWriteParams;
-    use codex_app_server_protocol::ModelProviderListParams;
-    use codex_app_server_protocol::ProviderSettings;
-    use codex_app_server_protocol::ProviderSettingsPatch;
+    use omc_app_server_protocol::CustomGatewaySettingsParams;
+    use omc_app_server_protocol::GatewayAuth;
+    use omc_app_server_protocol::ModelProviderConfigWriteParams;
+    use omc_app_server_protocol::ModelProviderListParams;
+    use omc_app_server_protocol::ProviderSettings;
+    use omc_app_server_protocol::ProviderSettingsPatch;
 
     let home = tempdir()?;
     let profile = home.path().join("work.config.toml");
@@ -1566,8 +1566,8 @@ async fn load_default_config_preserves_managed_requirements_and_selected_user_co
             .config_layer_stack
             .requirements()
             .managed_auth_policy(),
-        codex_config::ManagedAuthPolicy {
-            allowed_login_methods: Some(vec![codex_protocol::config_types::ForcedLoginMethod::Api]),
+        omc_config::ManagedAuthPolicy {
+            allowed_login_methods: Some(vec![omc_protocol::config_types::ForcedLoginMethod::Api]),
             allowed_chatgpt_workspaces: Some(vec!["managed-workspace".to_string()]),
         }
     );
@@ -1589,7 +1589,7 @@ async fn managed_auth_policy_survives_unusable_requirements_file_changes() -> Re
         CloudConfigBundleLoader::default(),
     );
     let startup = service.load_latest_config(/*fallback_cwd*/ None).await?;
-    let auth_manager = codex_login::AuthManager::shared_from_config(
+    let auth_manager = omc_login::AuthManager::shared_from_config(
         &startup, /*enable_codex_api_key_env*/ false,
     )
     .await?;
@@ -1607,11 +1607,11 @@ async fn managed_auth_policy_survives_unusable_requirements_file_changes() -> Re
         assert_eq!(refreshed.forced_chatgpt_workspace_id, None);
     }
     assert!(
-        auth_manager.is_login_method_allowed(codex_protocol::config_types::ForcedLoginMethod::Api)
+        auth_manager.is_login_method_allowed(omc_protocol::config_types::ForcedLoginMethod::Api)
     );
     assert!(
         !auth_manager
-            .is_login_method_allowed(codex_protocol::config_types::ForcedLoginMethod::Chatgpt)
+            .is_login_method_allowed(omc_protocol::config_types::ForcedLoginMethod::Chatgpt)
     );
     assert_eq!(
         auth_manager.effective_chatgpt_workspaces(),
@@ -1692,8 +1692,8 @@ url_prefix_from_env = "VENDOR_ENDPOINT"
 
 #[tokio::test]
 async fn thread_refresh_resolves_preserved_layers_before_materialization() -> Result<()> {
-    use codex_core::config::ConfigOverrides;
-    use codex_features::Feature;
+    use omc_core::config::ConfigOverrides;
+    use omc_features::Feature;
     use std::collections::HashMap;
     use std::sync::Arc;
 
@@ -1710,7 +1710,7 @@ async fn thread_refresh_resolves_preserved_layers_before_materialization() -> Re
         /*strict_config*/ true,
         CloudConfigBundleLoader::default(),
         Default::default(),
-        Arc::new(codex_config::NoopThreadConfigLoader),
+        Arc::new(omc_config::NoopThreadConfigLoader),
     );
     let thread = service
         .load_for_cwd(
@@ -1962,7 +1962,7 @@ view_image = true
             .load_latest_config(/*fallback_cwd*/ None)
             .await?
             .features
-            .enabled(codex_features::Feature::InAppUpdates)
+            .enabled(omc_features::Feature::InAppUpdates)
     );
 
     // Even a no-op rewrite of the stale value must reject the entire batch.
@@ -2576,7 +2576,7 @@ span_attributes = { "service.name" = "managed-service" }"#,
 
     let response = service
         .batch_write(ConfigBatchWriteParams {
-            edits: vec![codex_app_server_protocol::ConfigEdit {
+            edits: vec![omc_app_server_protocol::ConfigEdit {
                 key_path: "otel.exporter.otlp-http.headers.Authorization".to_string(),
                 value: serde_json::Value::Null,
                 merge_strategy: MergeStrategy::Replace,
@@ -2790,12 +2790,12 @@ async fn structured_feature_toggle_ignores_unrelated_managed_settings() -> Resul
     service
         .batch_write(ConfigBatchWriteParams {
             edits: vec![
-                codex_app_server_protocol::ConfigEdit {
+                omc_app_server_protocol::ConfigEdit {
                     key_path: "features.network_proxy.credential_broker".to_string(),
                     value: serde_json::Value::Null,
                     merge_strategy: MergeStrategy::Replace,
                 },
-                codex_app_server_protocol::ConfigEdit {
+                omc_app_server_protocol::ConfigEdit {
                     key_path: "features.network_proxy".to_string(),
                     value: serde_json::Value::Null,
                     merge_strategy: MergeStrategy::Replace,
@@ -3459,7 +3459,7 @@ exclude = ["AWS_*"]
 
 #[tokio::test]
 async fn allowed_login_methods_follow_current_forced_workspaces() -> Result<()> {
-    use codex_protocol::config_types::ForcedLoginMethod;
+    use omc_protocol::config_types::ForcedLoginMethod;
 
     let tmp = tempdir()?;
     std::fs::write(tmp.path().join(CONFIG_TOML_FILE), "")?;
@@ -3474,7 +3474,7 @@ async fn allowed_login_methods_follow_current_forced_workspaces() -> Result<()> 
         CloudConfigBundleLoader::default(),
     );
     let config = service.load_latest_config(/*fallback_cwd*/ None).await?;
-    let auth = codex_login::AuthManager::shared_from_config(
+    let auth = omc_login::AuthManager::shared_from_config(
         &config, /*enable_codex_api_key_env*/ false,
     )
     .await?;
@@ -3501,9 +3501,9 @@ async fn allowed_login_methods_follow_current_forced_workspaces() -> Result<()> 
 
 #[tokio::test]
 async fn permission_config_reload_merges_session_layers() -> Result<()> {
-    use codex_config::ConfigLayerEntry;
-    use codex_config::ConfigLayerSource;
-    use codex_config::ConfigLayerStack;
+    use omc_config::ConfigLayerEntry;
+    use omc_config::ConfigLayerSource;
+    use omc_config::ConfigLayerStack;
     let tmp = tempdir()?;
     let service = ConfigManager::new(
         tmp.path().to_path_buf(),
@@ -3511,14 +3511,14 @@ async fn permission_config_reload_merges_session_layers() -> Result<()> {
         LoaderOverrides::without_managed_config_for_tests(),
         /*strict_config*/ false,
         CloudConfigBundleLoader::default(),
-        codex_arg0::Arg0DispatchPaths::default(),
-        std::sync::Arc::new(codex_config::NoopThreadConfigLoader),
+        omc_arg0::Arg0DispatchPaths::default(),
+        std::sync::Arc::new(omc_config::NoopThreadConfigLoader),
     );
 
     let mut config = service
         .load_with_overrides(
             /*request_overrides*/ None,
-            codex_core::config::ConfigOverrides {
+            omc_core::config::ConfigOverrides {
                 cwd: Some(tmp.path().to_path_buf()),
                 ..Default::default()
             },
@@ -3636,7 +3636,7 @@ async fn model_provider_default_set_reports_a_cli_override() -> Result<()> {
         CloudConfigBundleLoader::default(),
     );
     let result = service
-        .model_provider_default_set(codex_app_server_protocol::ModelProviderDefaultSetParams {
+        .model_provider_default_set(omc_app_server_protocol::ModelProviderDefaultSetParams {
             provider_id: "amazon-bedrock".into(),
         })
         .await?;
@@ -3650,7 +3650,7 @@ async fn model_provider_default_set_reports_a_cli_override() -> Result<()> {
 
 #[tokio::test]
 async fn model_provider_list_allows_user_overrides_of_system_defaults() -> Result<()> {
-    use codex_app_server_protocol::ModelProviderListParams;
+    use omc_app_server_protocol::ModelProviderListParams;
 
     let tmp = tempdir()?;
     let system_path = tmp.path().join("system.toml");
@@ -3747,7 +3747,7 @@ async fn model_provider_list_allows_user_overrides_of_system_defaults() -> Resul
         if ignore_user_config {
             let error = service
                 .model_provider_default_set(
-                    codex_app_server_protocol::ModelProviderDefaultSetParams {
+                    omc_app_server_protocol::ModelProviderDefaultSetParams {
                         provider_id: "openai".into(),
                     },
                 )
@@ -3776,9 +3776,9 @@ async fn model_provider_list_allows_user_overrides_of_system_defaults() -> Resul
 
 #[tokio::test]
 async fn model_provider_list_checks_builtin_configuration_fields() -> Result<()> {
-    use codex_app_server_protocol::ModelProviderListParams;
-    use codex_app_server_protocol::ModelProviderSummary;
-    use codex_app_server_protocol::ProviderSettings;
+    use omc_app_server_protocol::ModelProviderListParams;
+    use omc_app_server_protocol::ModelProviderSummary;
+    use omc_app_server_protocol::ProviderSettings;
 
     let home = tempdir()?;
     std::fs::write(

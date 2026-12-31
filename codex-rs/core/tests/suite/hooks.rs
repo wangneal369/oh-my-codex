@@ -4,63 +4,63 @@ use std::path::Path;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_config::HookStateToml;
-use codex_config::McpServerConfig;
-use codex_config::config_toml::ResponseProcessMode;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::AgentRuntimeOwnership;
-use codex_core::AgentTurnAdmission;
-use codex_core::ConfigRefreshOutcome;
-use codex_core::ForkSnapshot;
-use codex_core::InheritedSessionId;
-use codex_core::RestrictRootCapabilities;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInput;
-use codex_core::TurnInputRequest;
-use codex_core::TurnStartOptions;
-use codex_core::config::Constrained;
-use codex_core::config::ThreadStoreConfig;
-use codex_features::Feature;
-use codex_history::InitialHistory;
-use codex_history::RolloutItem;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::built_in_model_providers;
-use codex_models_manager::bundled_models_response;
-use codex_protocol::items::parse_hook_prompt_fragment;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::NetworkPermissions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AdditionalContextEntry;
-use codex_protocol::protocol::AdditionalContextKind;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookOutputEntryKind;
-use codex_protocol::protocol::HookRunStatus;
-use codex_protocol::protocol::HookTrustStatus;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::protocol::TurnSettingsUpdate;
-use codex_protocol::protocol::TurnSettingsUpdateOutcome;
-use codex_protocol::request_permissions::PermissionGrantScope;
-use codex_protocol::request_permissions::RequestPermissionProfile;
-use codex_protocol::request_permissions::RequestPermissionsResponse;
-use codex_protocol::request_user_input::RequestUserInputAnswer;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_protocol::user_input::UserInput;
-use codex_thread_store::InMemoryThreadStore;
+use omc_config::HookStateToml;
+use omc_config::McpServerConfig;
+use omc_config::config_toml::ResponseProcessMode;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::AgentRuntimeOwnership;
+use omc_core::AgentTurnAdmission;
+use omc_core::ConfigRefreshOutcome;
+use omc_core::ForkSnapshot;
+use omc_core::InheritedSessionId;
+use omc_core::RestrictRootCapabilities;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInput;
+use omc_core::TurnInputRequest;
+use omc_core::TurnStartOptions;
+use omc_core::config::Constrained;
+use omc_core::config::ThreadStoreConfig;
+use omc_features::Feature;
+use omc_history::InitialHistory;
+use omc_history::RolloutItem;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::built_in_model_providers;
+use omc_models_manager::bundled_models_response;
+use omc_protocol::items::parse_hook_prompt_fragment;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::NetworkPermissions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AdditionalContextEntry;
+use omc_protocol::protocol::AdditionalContextKind;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookOutputEntryKind;
+use omc_protocol::protocol::HookRunStatus;
+use omc_protocol::protocol::HookTrustStatus;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::protocol::TurnSettingsUpdate;
+use omc_protocol::protocol::TurnSettingsUpdateOutcome;
+use omc_protocol::request_permissions::PermissionGrantScope;
+use omc_protocol::request_permissions::RequestPermissionProfile;
+use omc_protocol::request_permissions::RequestPermissionsResponse;
+use omc_protocol::request_user_input::RequestUserInputAnswer;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_protocol::user_input::UserInput;
+use omc_thread_store::InMemoryThreadStore;
 use core_test_support::AnswerPrompt;
 use core_test_support::TestTargetOs;
 use core_test_support::fs_wait;
@@ -1138,7 +1138,7 @@ fn rollout_hook_prompt_texts(text: &str) -> Result<Vec<String>> {
         if trimmed.is_empty() {
             continue;
         }
-        let rollout = codex_rollout::parse_rollout_line(trimmed).context("parse rollout line")?;
+        let rollout = omc_rollout::parse_rollout_line(trimmed).context("parse rollout line")?;
         if let RolloutItem::ResponseItem(envelope) = rollout.item
             && let ResponseItem::Message { role, content, .. } = envelope.item
             && role == "user"
@@ -1983,7 +1983,7 @@ async fn async_hook_context_is_injected_into_the_active_turn() -> Result<()> {
                 text_elements: Vec::new(),
             }])
             .with_thread_settings(
-                codex_protocol::protocol::ThreadSettingsOverrides {
+                omc_protocol::protocol::ThreadSettingsOverrides {
                     approval_policy: Some(AskForApproval::Never),
                     sandbox_policy: Some(sandbox_policy),
                     permission_profile,
@@ -3183,13 +3183,13 @@ async fn blocked_queued_prompt_does_not_strand_earlier_accepted_prompt() -> Resu
         release: tokio::sync::Notify,
     }
 
-    impl codex_extension_api::TurnLifecycleContributor for FirstMessageGate {
+    impl omc_extension_api::TurnLifecycleContributor for FirstMessageGate {
         fn on_item_completed<'a>(
             &'a self,
-            _thread_store: &'a codex_extension_api::ExtensionData,
-            _turn_store: &'a codex_extension_api::ExtensionData,
-            item: &'a codex_protocol::items::TurnItem,
-        ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+            _thread_store: &'a omc_extension_api::ExtensionData,
+            _turn_store: &'a omc_extension_api::ExtensionData,
+            item: &'a omc_protocol::items::TurnItem,
+        ) -> omc_extension_api::ExtensionFuture<'a, ()> {
             Box::pin(async move {
                 if item.id() == "msg-1" {
                     self.entered.notify_one();
@@ -3200,7 +3200,7 @@ async fn blocked_queued_prompt_does_not_strand_earlier_accepted_prompt() -> Resu
     }
 
     let gate = Arc::new(FirstMessageGate::default());
-    let mut extensions = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut extensions = omc_extension_api::ExtensionRegistryBuilder::new();
     extensions.turn_lifecycle_contributor(gate.clone());
     let server = start_mock_server().await;
     let responses = mount_sse_sequence(
@@ -3859,7 +3859,7 @@ review_domains = ["codex-network-test.invalid"]
         )
         .with_config(move |config| {
             trust_discovered_hooks(config);
-            config.approvals_reviewer = codex_config::types::ApprovalsReviewer::AutoReview;
+            config.approvals_reviewer = omc_config::types::ApprovalsReviewer::AutoReview;
             config.permissions.approval_policy = Constrained::allow_any(approval_policy);
             config
                 .permissions
@@ -4405,7 +4405,7 @@ Path(r"{hook_finished_path}").write_text("finished", encoding="utf-8")
                 text_elements: Vec::new(),
             }])
             .with_thread_settings(
-                codex_protocol::protocol::ThreadSettingsOverrides {
+                omc_protocol::protocol::ThreadSettingsOverrides {
                     approval_policy: Some(AskForApproval::Never),
                     sandbox_policy: Some(sandbox_policy),
                     permission_profile,
@@ -5127,7 +5127,7 @@ async fn local_bundled_cleanup_hook_runs_without_saved_trust(
             "hooks": manifest_hooks,
         }))?,
     )?;
-    let hook_key = codex_hooks::hook_key(
+    let hook_key = omc_hooks::hook_key(
         &format!("{plugin_name}@openai-bundled:{source_relative_path}"),
         HookEventName::Stop,
         /*group_index*/ 0,
@@ -5177,7 +5177,7 @@ async fn local_bundled_cleanup_hook_runs_without_saved_trust(
         },
     )]);
     if !hooks_enabled {
-        let regular_hooks = codex_hooks::list_hooks(codex_hooks::HooksConfig {
+        let regular_hooks = omc_hooks::list_hooks(omc_hooks::HooksConfig {
             feature_enabled: true,
             config_layer_stack: Some(test.config.config_layer_stack.clone()),
             ..Default::default()
@@ -5195,7 +5195,7 @@ async fn local_bundled_cleanup_hook_runs_without_saved_trust(
         }
     }
     assert_eq!(
-        codex_hooks::hook_states_from_stack(Some(&test.config.config_layer_stack)),
+        omc_hooks::hook_states_from_stack(Some(&test.config.config_layer_stack)),
         expected_hook_states
     );
     wait_for_mcp_server(&test.codex, mcp_server_name).await?;
@@ -5277,7 +5277,7 @@ async fn agent_plugin_hook_requires_approval_and_writes_to_isolated_data() -> Re
     fs::write(
         root.join("plugin.json"),
         serde_json::to_vec(&json!({
-            "$schema": codex_utils_plugins::AGENT_PLUGIN_SCHEMA_URI,
+            "$schema": omc_utils_plugins::AGENT_PLUGIN_SCHEMA_URI,
             "name": "sample",
             "extensions": {"com.openai": {"hooks": "./.codex-plugin/hooks.json"}},
         }))?,
@@ -5491,7 +5491,7 @@ if len(Path(r"{log_path}").read_text().splitlines()) == 2:
 
     test.submit_turn_with_policy(
         "run the shell command blocked by a plugin hook",
-        codex_protocol::protocol::SandboxPolicy::DangerFullAccess,
+        omc_protocol::protocol::SandboxPolicy::DangerFullAccess,
     )
     .await?;
 
@@ -6698,7 +6698,7 @@ async fn post_tool_use_records_apply_patch_context_with_edit_alias() -> Result<(
 }
 
 fn configure_hook_mcp(
-    config: &mut codex_core::config::Config,
+    config: &mut omc_core::config::Config,
     name: &str,
     url: &str,
     environment_id: &str,
@@ -6912,8 +6912,8 @@ async fn model_request_observer_reports_cancellation() -> Result<()> {
         .with_config(trust_discovered_hooks);
     let test = builder.build(&server).await?;
     test.codex
-        .start_or_steer_turn(codex_core::TurnInputRequest::user_input(vec![
-            codex_protocol::user_input::UserInput::Text {
+        .start_or_steer_turn(omc_core::TurnInputRequest::user_input(vec![
+            omc_protocol::user_input::UserInput::Text {
                 text: "respond".into(),
                 text_elements: vec![],
             },
@@ -6925,7 +6925,7 @@ async fn model_request_observer_reports_cancellation() -> Result<()> {
     )
     .await?;
     test.codex
-        .submit(codex_protocol::protocol::Op::Interrupt)
+        .submit(omc_protocol::protocol::Op::Interrupt)
         .await?;
     let post =
         wait_for_hook_inputs(test.codex_home_path(), "PostModelRequest", /*count*/ 1).await?;
@@ -7087,7 +7087,7 @@ async fn model_request_post_hook_orders_tool_dispatch(case: ToolDispatchCase) ->
         })
         .with_config(move |config| {
             if let Some(url) = &pricing_url {
-                configure_hook_mcp(config, "billing", url, codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID);
+                configure_hook_mcp(config, "billing", url, omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID);
             }
             if hook_async.is_some() {
                 trust_discovered_hooks(config);
@@ -7111,7 +7111,7 @@ async fn model_request_post_hook_orders_tool_dispatch(case: ToolDispatchCase) ->
         case,
         InterruptedHook | OverflowHook(AgentRuntimeOwnership::Host)
     ) {
-        let mut extensions = codex_extension_api::ExtensionRegistryBuilder::new();
+        let mut extensions = omc_extension_api::ExtensionRegistryBuilder::new();
         extensions.thread_lifecycle_contributor(accounting.clone());
         builder = builder.with_extensions(Arc::new(extensions.build()));
     }
@@ -7166,7 +7166,7 @@ async fn model_request_post_hook_orders_tool_dispatch(case: ToolDispatchCase) ->
             EventMsg::HookStarted(started)
                 if started.run.event_name == HookEventName::PostModelRequest
                     && started.run.handler_type
-                        == codex_protocol::protocol::HookHandlerType::Command =>
+                        == omc_protocol::protocol::HookHandlerType::Command =>
             {
                 Some(started.clone())
             }
@@ -7197,7 +7197,7 @@ async fn model_request_post_hook_orders_tool_dispatch(case: ToolDispatchCase) ->
         );
         // Start and finish B before releasing A's hook gate. A's unread
         // response must never publish its output or charge either turn.
-        let codex_core::TurnInputSubmission::Started { turn_id, .. } = test
+        let omc_core::TurnInputSubmission::Started { turn_id, .. } = test
             .codex
             .start_or_steer_turn(TurnInputRequest::user_input(vec![UserInput::Text {
                 text: "continue after interrupt".into(),
@@ -7272,7 +7272,7 @@ async fn model_request_post_hook_orders_tool_dispatch(case: ToolDispatchCase) ->
             AgentRuntimeOwnership::Host => assert!(done.error.is_none()),
             AgentRuntimeOwnership::Controller => assert_eq!(
                 done.error.and_then(|error| error.codex_error_info),
-                Some(codex_protocol::protocol::CodexErrorInfo::SessionBudgetExceeded),
+                Some(omc_protocol::protocol::CodexErrorInfo::SessionBudgetExceeded),
             ),
         }
         return Ok(());
@@ -7280,7 +7280,7 @@ async fn model_request_post_hook_orders_tool_dispatch(case: ToolDispatchCase) ->
     if case == ExhaustedHook {
         assert_eq!(
             done.error.and_then(|error| error.codex_error_info),
-            Some(codex_protocol::protocol::CodexErrorInfo::SessionBudgetExceeded)
+            Some(omc_protocol::protocol::CodexErrorInfo::SessionBudgetExceeded)
         );
         assert!(!marker.exists());
         test.codex.ensure_rollout_materialized().await;

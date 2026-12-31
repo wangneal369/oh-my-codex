@@ -3,16 +3,16 @@ use app_test_support::MockResponsesConfig;
 use app_test_support::TestAppServer;
 use app_test_support::create_fake_rollout;
 use app_test_support::create_mock_responses_server_repeating_assistant;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ThreadMemoryMode;
-use codex_app_server_protocol::ThreadMemoryModeSetParams;
-use codex_app_server_protocol::ThreadMemoryModeSetResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_features::Feature;
-use codex_protocol::ThreadId;
-use codex_state::StateRuntime;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ThreadMemoryMode;
+use omc_app_server_protocol::ThreadMemoryModeSetParams;
+use omc_app_server_protocol::ThreadMemoryModeSetResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_features::Feature;
+use omc_protocol::ThreadId;
+use omc_state::StateRuntime;
+use omc_utils_absolute_path::test_support::PathExt;
 use pretty_assertions::assert_eq;
 use std::path::Path;
 use std::sync::Arc;
@@ -101,7 +101,7 @@ async fn thread_memory_mode_set_updates_stored_thread_state() -> Result<()> {
 
 async fn init_state_db(codex_home: &Path) -> Result<Arc<StateRuntime>> {
     let state_db = StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.abs()),
+        omc_state::SqliteConfig::new_for_testing(codex_home.abs()),
         "mock_provider".into(),
     )
     .await?;

@@ -6,33 +6,33 @@ use super::*;
 use crate::config::config_fixture::ConfigFixture;
 use crate::config::config_fixture::load_base_config;
 use crate::config::config_fixture::load_base_toml;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::LoaderOverrides;
-use codex_config::RequirementSource;
-use codex_config::config_toml::ConfigToml;
-use codex_config::config_toml::ExperimentalRequestUserInput;
-use codex_config::config_toml::RealtimeConfig;
-use codex_config::config_toml::RealtimeToml;
-use codex_config::config_toml::RealtimeTransport;
-use codex_config::config_toml::RealtimeWsMode;
-use codex_config::config_toml::RealtimeWsVersion;
-use codex_config::config_toml::ToolsToml;
-use codex_config::types::FeedbackConfigToml;
-use codex_config::types::HistoryPersistence;
-use codex_config::types::MemoriesConfig;
-use codex_config::types::MemoriesToml;
-use codex_config::types::ModelAvailabilityNuxConfig;
-use codex_config::types::OtelExporterKind;
-use codex_config::types::ResumeCwdMode;
-use codex_config::types::SessionPickerViewMode;
-use codex_config::types::ToolSuggestDisabledTool;
-use codex_config::types::ToolSuggestDiscoverableType;
-use codex_config::types::Tui;
-use codex_features::Feature;
-use codex_features::FeaturesToml;
-use codex_model_provider::ProviderCapabilities;
-use codex_model_provider_info::WireApi;
-use codex_protocol::models::PermissionProfile;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::LoaderOverrides;
+use omc_config::RequirementSource;
+use omc_config::config_toml::ConfigToml;
+use omc_config::config_toml::ExperimentalRequestUserInput;
+use omc_config::config_toml::RealtimeConfig;
+use omc_config::config_toml::RealtimeToml;
+use omc_config::config_toml::RealtimeTransport;
+use omc_config::config_toml::RealtimeWsMode;
+use omc_config::config_toml::RealtimeWsVersion;
+use omc_config::config_toml::ToolsToml;
+use omc_config::types::FeedbackConfigToml;
+use omc_config::types::HistoryPersistence;
+use omc_config::types::MemoriesConfig;
+use omc_config::types::MemoriesToml;
+use omc_config::types::ModelAvailabilityNuxConfig;
+use omc_config::types::OtelExporterKind;
+use omc_config::types::ResumeCwdMode;
+use omc_config::types::SessionPickerViewMode;
+use omc_config::types::ToolSuggestDisabledTool;
+use omc_config::types::ToolSuggestDiscoverableType;
+use omc_config::types::Tui;
+use omc_features::Feature;
+use omc_features::FeaturesToml;
+use omc_model_provider::ProviderCapabilities;
+use omc_model_provider_info::WireApi;
+use omc_protocol::models::PermissionProfile;
 use core_test_support::PathBufExt;
 use core_test_support::TempDirExt;
 use pretty_assertions::assert_eq;
@@ -172,7 +172,7 @@ consolidation_service_tier = "fast"
         config.memories,
         MemoriesConfig {
             dual_write: false,
-            version: codex_protocol::MemoryVersion::V1,
+            version: omc_protocol::MemoryVersion::V1,
             disable_on_external_context: true,
             generate_memories: false,
             use_memories: false,
@@ -205,12 +205,12 @@ consolidation_service_tier = "fast"
 #[tokio::test]
 async fn fresh_memory_profiles_preserve_explicit_version_and_transition_opt_out() {
     for (settings, expected) in [
-        ("", codex_protocol::MemoryVersion::V2),
-        ("version = 'v1'", codex_protocol::MemoryVersion::V1),
-        ("dual_write = false", codex_protocol::MemoryVersion::V1),
+        ("", omc_protocol::MemoryVersion::V2),
+        ("version = 'v1'", omc_protocol::MemoryVersion::V1),
+        ("dual_write = false", omc_protocol::MemoryVersion::V1),
         (
             "version = 'v2'\ndual_write = false",
-            codex_protocol::MemoryVersion::V2,
+            omc_protocol::MemoryVersion::V2,
         ),
     ] {
         let home = tempdir().expect("tempdir");
@@ -1102,7 +1102,7 @@ fn web_search_mode_for_turn_with_permissions(
 fn constrained_web_search_mode(
     preferred: WebSearchMode,
     allowed: &'static [WebSearchMode],
-) -> codex_config::ConstraintResult<Constrained<WebSearchMode>> {
+) -> omc_config::ConstraintResult<Constrained<WebSearchMode>> {
     Constrained::new(preferred, move |candidate| {
         if allowed.contains(candidate) {
             Ok(())
@@ -1885,7 +1885,7 @@ async fn realtime_audio_loads_from_config_toml() -> std::io::Result<()> {
         let config = load_base_config(codex_home.abs(), cfg).await?;
         assert_eq!(
             config.realtime_audio,
-            codex_config::config_toml::RealtimeAudioConfig {
+            omc_config::config_toml::RealtimeAudioConfig {
                 microphone: Some("USB Mic".into()),
                 speaker: Some("Desk Speakers".into()),
                 microphone_channel: expected_audio.microphone_channel,

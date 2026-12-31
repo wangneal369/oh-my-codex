@@ -1,58 +1,58 @@
 use anyhow::Context;
 use anyhow::Result;
 use assert_matches::assert_matches;
-use codex_agent_graph_store::AgentGraphStore;
-use codex_agent_graph_store::AgentGraphStoreError;
-use codex_agent_graph_store::AgentGraphStoreFuture;
-use codex_agent_graph_store::ThreadSpawnEdgeStatus;
-use codex_config::ConfigLayerEntry;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLayerStack;
-use codex_core::AgentRuntimeOwnership;
-use codex_core::AgentTurnAdmission;
-use codex_core::InheritedSessionId;
-use codex_core::RestrictRootCapabilities;
-use codex_core::SleepFuture;
-use codex_core::SleepRequest;
-use codex_core::StartThreadOptions;
-use codex_core::ThreadConfigSnapshot;
-use codex_core::TurnInputRequest;
-use codex_core::TurnStartOptions;
-use codex_core::config::AgentRoleConfig;
-use codex_core::config::Config;
-use codex_core::config::CurrentTimeReminderConfig;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_features::Feature;
-use codex_history::RolloutItem;
-use codex_models_manager::bundled_models_response;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::items::SubAgentActivityItem;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::MultiAgentMessages;
-use codex_protocol::openai_models::MultiAgentRoleMessages;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::openai_models::ReasoningEffortPreset;
-use codex_protocol::protocol::AgentStatus;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::MULTI_AGENT_MODE_OPEN_TAG;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SKILLS_INSTRUCTIONS_OPEN_TAG;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentActivityKind;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::user_input::UserInput;
-use codex_skills_extension::SkillsExtensionConfig;
-use codex_thread_store::DeleteThreadsParams;
-use codex_thread_store::LoadThreadHistoryParams;
-use codex_thread_store::LocalThreadStore;
-use codex_thread_store::LocalThreadStoreConfig;
-use codex_thread_store::ThreadStoreError;
+use omc_agent_graph_store::AgentGraphStore;
+use omc_agent_graph_store::AgentGraphStoreError;
+use omc_agent_graph_store::AgentGraphStoreFuture;
+use omc_agent_graph_store::ThreadSpawnEdgeStatus;
+use omc_config::ConfigLayerEntry;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLayerStack;
+use omc_core::AgentRuntimeOwnership;
+use omc_core::AgentTurnAdmission;
+use omc_core::InheritedSessionId;
+use omc_core::RestrictRootCapabilities;
+use omc_core::SleepFuture;
+use omc_core::SleepRequest;
+use omc_core::StartThreadOptions;
+use omc_core::ThreadConfigSnapshot;
+use omc_core::TurnInputRequest;
+use omc_core::TurnStartOptions;
+use omc_core::config::AgentRoleConfig;
+use omc_core::config::Config;
+use omc_core::config::CurrentTimeReminderConfig;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_features::Feature;
+use omc_history::RolloutItem;
+use omc_models_manager::bundled_models_response;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::items::SubAgentActivityItem;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::MultiAgentMessages;
+use omc_protocol::openai_models::MultiAgentRoleMessages;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::ReasoningEffortPreset;
+use omc_protocol::protocol::AgentStatus;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::MULTI_AGENT_MODE_OPEN_TAG;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SKILLS_INSTRUCTIONS_OPEN_TAG;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentActivityKind;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::user_input::UserInput;
+use omc_skills_extension::SkillsExtensionConfig;
+use omc_thread_store::DeleteThreadsParams;
+use omc_thread_store::LoadThreadHistoryParams;
+use omc_thread_store::LocalThreadStore;
+use omc_thread_store::LocalThreadStoreConfig;
+use omc_thread_store::ThreadStoreError;
 use core_test_support::hooks::trust_discovered_hooks;
 use core_test_support::responses::ResponseMock;
 use core_test_support::responses::ResponsesRequest;
@@ -1160,7 +1160,7 @@ async fn spawned_child_receives_forked_parent_context(
     )?;
     // Read the acknowledged fork from storage without flushing the live child first.
     let reopened_store =
-        codex_core::ThreadStoreBuilder::from_config(&test.config, /*state_db*/ None).build();
+        omc_core::ThreadStoreBuilder::from_config(&test.config, /*state_db*/ None).build();
     let persisted = reopened_store
         .load_latest_model_context(LoadThreadHistoryParams {
             thread_id: child_thread_id,
@@ -1716,7 +1716,7 @@ async fn spawned_full_history_v2_child_uses_model_precedence_without_dropping_co
             config.include_environment_context = false;
             config.current_time_reminder = Some(CurrentTimeReminderConfig {
                 reminder_interval_seconds: 0,
-                clock_source: codex_features::CurrentTimeSource::External,
+                clock_source: omc_features::CurrentTimeSource::External,
                 ..CurrentTimeReminderConfig::default()
             });
         }
@@ -1748,7 +1748,7 @@ async fn spawned_full_history_v2_child_uses_model_precedence_without_dropping_co
         #[derive(Default)]
         struct FailFirstClockRead(std::sync::atomic::AtomicBool);
 
-        impl codex_core::TimeProvider for FailFirstClockRead {
+        impl omc_core::TimeProvider for FailFirstClockRead {
             fn current_time(
                 &self,
                 _thread_id: ThreadId,
@@ -1977,7 +1977,7 @@ async fn spawned_full_history_v2_child_uses_model_precedence_without_dropping_co
         )?;
         let child_thread = test.thread_manager.get_thread(child_thread_id).await?;
         child_thread.flush_rollout().await?;
-        let child_rollout = codex_rollout::RolloutRecorder::get_rollout_history(
+        let child_rollout = omc_rollout::RolloutRecorder::get_rollout_history(
             &child_thread
                 .rollout_path()
                 .expect("child rollout should exist"),
@@ -2035,7 +2035,7 @@ async fn spawned_full_history_v2_child_uses_model_precedence_without_dropping_co
                 .is_some_and(|history| !history.is_empty())
         );
         let expected_window =
-            codex_protocol::ContextWindowId::parse(window_ids[1]).expect("UUIDv7 child window");
+            omc_protocol::ContextWindowId::parse(window_ids[1]).expect("UUIDv7 child window");
         assert_eq!(
             (
                 checkpoint.window_number,
@@ -2390,7 +2390,7 @@ async fn persistent_child_receives_budget_only_through_history(
     fork_turns: &str,
     inherited_budgets: usize,
 ) -> Result<()> {
-    use codex_protocol::openai_models::PersistentTurnBudget;
+    use omc_protocol::openai_models::PersistentTurnBudget;
 
     skip_if_no_network!(Ok(()));
 
@@ -2604,7 +2604,7 @@ async fn multi_agent_v2_spawn_sends_agent_message_to_child(
     test.submit_text_turn(TURN_1_PROMPT).await?;
     test.codex.ensure_rollout_materialized().await;
     test.codex.flush_rollout().await?;
-    let rollout = codex_rollout::RolloutRecorder::get_rollout_history(
+    let rollout = omc_rollout::RolloutRecorder::get_rollout_history(
         &test.codex.rollout_path().expect("parent rollout path"),
     )
     .await?;
@@ -3057,7 +3057,7 @@ async fn plaintext_multi_agent_v2_completion_sends_agent_message(
 
         test.codex.ensure_rollout_materialized().await;
         test.codex.flush_rollout().await?;
-        let rollout = codex_rollout::RolloutRecorder::get_rollout_history(
+        let rollout = omc_rollout::RolloutRecorder::get_rollout_history(
             &test.codex.rollout_path().expect("parent rollout path"),
         )
         .await?;
@@ -3102,7 +3102,7 @@ async fn plaintext_multi_agent_v2_completion_sends_agent_message(
                 id: format!("subagent-completed-{child_turn_id}"),
                 kind: SubAgentActivityKind::Completed,
                 agent_thread_id: child_thread_id,
-                agent_path: codex_protocol::AgentPath::root()
+                agent_path: omc_protocol::AgentPath::root()
                     .join("worker")
                     .expect("worker path"),
             }
@@ -3348,7 +3348,7 @@ async fn multi_agent_v2_peer_followup_completion_notifies_initiating_turn(
         // queue-only wake and completion routing exercised below.
         worker_thread
             .thread_extension_data()
-            .insert(codex_extension_items::sleep::SleepItem {
+            .insert(omc_extension_items::sleep::SleepItem {
                 id: "peer-worker-sleep".to_string(),
                 duration_ms: 60_000,
             });
@@ -3364,9 +3364,9 @@ async fn multi_agent_v2_peer_followup_completion_notifies_initiating_turn(
         .await;
         worker_thread
             .submit(Op::InterAgentCommunication {
-                communication: codex_protocol::protocol::InterAgentCommunication::new(
-                    codex_protocol::AgentPath::root(),
-                    codex_protocol::AgentPath::try_from("/root/worker").expect("worker path"),
+                communication: omc_protocol::protocol::InterAgentCommunication::new(
+                    omc_protocol::AgentPath::root(),
+                    omc_protocol::AgentPath::try_from("/root/worker").expect("worker path"),
                     Vec::new(),
                     "wake sleeping peer work".to_string(),
                     /*trigger_turn*/ false,
@@ -3415,7 +3415,7 @@ async fn multi_agent_v2_peer_followup_completion_notifies_initiating_turn(
                 id: format!("subagent-completed-{worker_followup_turn_id}"),
                 kind: SubAgentActivityKind::Completed,
                 agent_thread_id: worker_thread_id,
-                agent_path: codex_protocol::AgentPath::root()
+                agent_path: omc_protocol::AgentPath::root()
                     .join("worker")
                     .expect("worker path"),
             },
@@ -3475,7 +3475,7 @@ async fn skill_instructions_in_parent_and_spawned_child(include_instructions: bo
     skip_if_no_network!(Ok(()));
 
     let mut extensions = ExtensionRegistryBuilder::new();
-    codex_skills_extension::install(&mut extensions, |config: &Config| SkillsExtensionConfig {
+    omc_skills_extension::install(&mut extensions, |config: &Config| SkillsExtensionConfig {
         include_instructions: config.include_skill_instructions,
         catalog_layout: config.skill_catalog_layout,
         catalog_deltas_enabled: config.features.enabled(Feature::SkillCatalogDeltas),
@@ -3695,7 +3695,7 @@ async fn failed_spawn_edge_leaves_no_child_history(fork_context: bool) -> Result
     let store = Arc::new(LocalThreadStore::new(
         LocalThreadStoreConfig {
             codex_home: home.path().to_path_buf(),
-            sqlite: codex_state::SqliteConfig::new_for_testing(home.path().try_into()?),
+            sqlite: omc_state::SqliteConfig::new_for_testing(home.path().try_into()?),
             default_model_provider_id: "openai".to_string(),
         },
         /*state_db*/ None,

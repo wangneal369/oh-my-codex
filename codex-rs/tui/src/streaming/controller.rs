@@ -1523,7 +1523,7 @@ mod tests {
             lines_to_plain_strings(&committed.transcript_lines(u16::MAX)),
         );
 
-        let context = InlineVisualizationContext::new(&test_cwd(), codex_protocol::ThreadId::new())
+        let context = InlineVisualizationContext::new(&test_cwd(), omc_protocol::ThreadId::new())
             .expect("visualization context");
         for (context, definition) in [
             (None, "[ref]: https://example.com\n"),

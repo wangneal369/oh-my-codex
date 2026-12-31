@@ -1,34 +1,34 @@
-use codex_extension_api::ConversationHistorySnapshot;
-use codex_extension_api::ResponseItem;
-pub(crate) use codex_features::GuardianV2TranscriptSource as TranscriptSource;
-use codex_guardian_context::CollectedContext;
-use codex_guardian_context::ComposedContext;
-use codex_guardian_context::ContextPresentation;
-use codex_guardian_context::ContextProfile;
-use codex_guardian_context::ContextTarget;
-use codex_guardian_context::ConversationTranscriptConfig;
-use codex_guardian_context::ConversationTranscriptOptions;
-use codex_guardian_context::ElasticBudgetConfig;
-use codex_guardian_context::GuardianRootMessage;
+use omc_extension_api::ConversationHistorySnapshot;
+use omc_extension_api::ResponseItem;
+pub(crate) use omc_features::GuardianV2TranscriptSource as TranscriptSource;
+use omc_guardian_context::CollectedContext;
+use omc_guardian_context::ComposedContext;
+use omc_guardian_context::ContextPresentation;
+use omc_guardian_context::ContextProfile;
+use omc_guardian_context::ContextTarget;
+use omc_guardian_context::ConversationTranscriptConfig;
+use omc_guardian_context::ConversationTranscriptOptions;
+use omc_guardian_context::ElasticBudgetConfig;
+use omc_guardian_context::GuardianRootMessage;
 #[cfg(test)]
-use codex_guardian_context::MANUAL_APPROVAL_DEVELOPER_PREFIX;
-use codex_guardian_context::PlannedAction;
-use codex_guardian_context::PreviousReviews;
-use codex_guardian_context::SectionError;
-use codex_guardian_context::SectionHistory;
-use codex_guardian_context::SectionHistoryItem;
-use codex_guardian_context::SectionInput;
-use codex_guardian_context::TranscriptCursor;
-use codex_guardian_context::TranscriptEntryLimits;
-use codex_guardian_context::TranscriptFormat;
-use codex_guardian_context::TranscriptImageInput;
-use codex_guardian_context::TranscriptMode;
-use codex_guardian_context::TranscriptRetentionConfig;
-use codex_guardian_context::TranscriptSelection;
-use codex_guardian_context::TrustedTool;
-use codex_guardian_context::default_registry;
-use codex_guardian_context::prepare_async_context;
-use codex_history::RetainedContext;
+use omc_guardian_context::MANUAL_APPROVAL_DEVELOPER_PREFIX;
+use omc_guardian_context::PlannedAction;
+use omc_guardian_context::PreviousReviews;
+use omc_guardian_context::SectionError;
+use omc_guardian_context::SectionHistory;
+use omc_guardian_context::SectionHistoryItem;
+use omc_guardian_context::SectionInput;
+use omc_guardian_context::TranscriptCursor;
+use omc_guardian_context::TranscriptEntryLimits;
+use omc_guardian_context::TranscriptFormat;
+use omc_guardian_context::TranscriptImageInput;
+use omc_guardian_context::TranscriptMode;
+use omc_guardian_context::TranscriptRetentionConfig;
+use omc_guardian_context::TranscriptSelection;
+use omc_guardian_context::TrustedTool;
+use omc_guardian_context::default_registry;
+use omc_guardian_context::prepare_async_context;
+use omc_history::RetainedContext;
 
 const DEFAULT_PROFILE: &ContextProfile = &ContextProfile::asynchronous();
 pub(crate) const MAX_MESSAGE_ENTRY_TOKENS: usize =
@@ -46,14 +46,14 @@ pub(crate) struct ContextInput<'a> {
     pub(crate) history: &'a dyn ConversationHistorySnapshot,
     pub(crate) root_conversation: &'a [GuardianRootMessage],
     pub(crate) root_conversation_candidates:
-        Option<&'a codex_guardian_context::RootConversationInput>,
-    pub(crate) trusted_user_answers: &'a [codex_guardian_context::TrustedUserAnswer],
+        Option<&'a omc_guardian_context::RootConversationInput>,
+    pub(crate) trusted_user_answers: &'a [omc_guardian_context::TrustedUserAnswer],
     pub(crate) planned_action: Option<&'a PlannedAction>,
-    pub(crate) permissions: Option<&'a codex_guardian_context::PermissionContext>,
+    pub(crate) permissions: Option<&'a omc_guardian_context::PermissionContext>,
     pub(crate) previous_reviews: Option<&'a PreviousReviews>,
     pub(crate) trusted_tool: Option<&'a TrustedTool>,
     pub(crate) trusted_skill_paths: &'a [String],
-    pub(crate) node_repl_images: Option<&'a [codex_protocol::models::ContentItem]>,
+    pub(crate) node_repl_images: Option<&'a [omc_protocol::models::ContentItem]>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -187,7 +187,7 @@ impl CollectedTranscript {
     pub(super) fn compose(
         &self,
         cursor: Option<TranscriptCursor>,
-        reviewer_history: &[codex_history::ResponseItemEnvelope],
+        reviewer_history: &[omc_history::ResponseItemEnvelope],
     ) -> Result<(ComposedContext, TranscriptCursor), SectionError> {
         let (selection, next) = self.select(cursor);
         let (offset, presentation) = match selection {
@@ -218,12 +218,12 @@ impl SectionHistory for SnapshotHistory<'_> {
     fn audio_transcripts_for<'a>(
         &'a self,
         item: &'a ResponseItem,
-        metadata: Option<&'a codex_history::CodexHarnessMetadata>,
-    ) -> Box<dyn Iterator<Item = codex_guardian_context::AudioTranscript<'a>> + Send + 'a> {
+        metadata: Option<&'a omc_history::CodexHarnessMetadata>,
+    ) -> Box<dyn Iterator<Item = omc_guardian_context::AudioTranscript<'a>> + Send + 'a> {
         self.0.audio_transcripts_for(item, metadata)
     }
 
-    fn retained_context(&self) -> Option<&codex_history::RetainedContext> {
+    fn retained_context(&self) -> Option<&omc_history::RetainedContext> {
         self.1
     }
 
@@ -237,9 +237,9 @@ impl SectionHistory for SnapshotHistory<'_> {
 
     fn render_original_assistant(
         &self,
-        message: &codex_history::RetainedUserMessage,
+        message: &omc_history::RetainedUserMessage,
     ) -> Option<GuardianRootMessage> {
-        codex_core::context::render_original_assistant_context(message)
+        omc_core::context::render_original_assistant_context(message)
             .map(GuardianRootMessage::Assistant)
     }
 }

@@ -1,14 +1,14 @@
 //! Applies the outer Code Mode response budget at an observation boundary.
 
-use codex_code_mode_protocol::DEFAULT_MAX_OUTPUT_TOKENS_PER_EXEC_CALL;
-use codex_code_mode_protocol::FunctionCallOutputContentItem as OutputItem;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::ImageReference;
-use codex_utils_audio::estimate_tool_audio_tokens_without_cache;
-use codex_utils_output_truncation::OutputBoundary;
-use codex_utils_output_truncation::formatted_output_at_token_boundaries;
-use codex_utils_output_truncation::mixed_output_at_token_boundaries;
+use omc_code_mode_protocol::DEFAULT_MAX_OUTPUT_TOKENS_PER_EXEC_CALL;
+use omc_code_mode_protocol::FunctionCallOutputContentItem as OutputItem;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::ImageReference;
+use omc_utils_audio::estimate_tool_audio_tokens_without_cache;
+use omc_utils_output_truncation::OutputBoundary;
+use omc_utils_output_truncation::formatted_output_at_token_boundaries;
+use omc_utils_output_truncation::mixed_output_at_token_boundaries;
 use std::sync::Arc;
 
 use crate::output::CollectedOutput;

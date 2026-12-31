@@ -7,15 +7,15 @@ use std::time::Duration;
 
 use anyhow::Result;
 use base64::Engine;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_http_client::HttpClientBuilder;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_http_client::cache_system_proxy_route_for_test;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::AuthRouteConfig;
-use codex_login::ServerOptions;
-use codex_login::run_login_server;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_http_client::HttpClientBuilder;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_http_client::cache_system_proxy_route_for_test;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::AuthRouteConfig;
+use omc_login::ServerOptions;
+use omc_login::run_login_server;
 use core_test_support::skip_if_no_network;
 use pretty_assertions::assert_eq;
 use tempfile::tempdir;
@@ -73,7 +73,7 @@ async fn exercise_callback(expected: CallbackOutcome) -> Result<()> {
     let tmp = tempdir()?;
     let mut opts = ServerOptions::new(
         tmp.path().to_path_buf(),
-        codex_login::CLIENT_ID.to_string(),
+        omc_login::CLIENT_ID.to_string(),
         /*forced_chatgpt_workspace_id*/ None,
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::Direct,

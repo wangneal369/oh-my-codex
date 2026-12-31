@@ -123,7 +123,7 @@ async fn cli_fork_omits_implicit_model_and_effort() -> Result<()> {
         .iter_mut()
         .find(|preset| preset.model == "gpt-5.5")
         .expect("client model in catalog");
-    client_preset.upgrade = Some(codex_protocol::openai_models::ModelUpgrade {
+    client_preset.upgrade = Some(omc_protocol::openai_models::ModelUpgrade {
         id: "server-model".into(),
         migration_config_key: "test-fork-migration".into(),
         model_link: None,
@@ -357,7 +357,7 @@ requires_openai_auth = false
             }
             "sandbox" => {
                 harness_overrides.sandbox_mode =
-                    Some(codex_protocol::config_types::SandboxMode::ReadOnly)
+                    Some(omc_protocol::config_types::SandboxMode::ReadOnly)
             }
             "tier_reset" => harness_overrides.service_tier = Some(None),
             "disabled_fast" => cli_kv_overrides.extend([
@@ -696,7 +696,7 @@ requires_openai_auth = false
             let (mut app, _events, mut ops) = make_test_app_with_channels().await;
             app.app_server_target = target;
             app.config.permissions.approval_policy =
-                codex_config::Constrained::allow_only(AskForApproval::Never.to_core());
+                omc_config::Constrained::allow_only(AskForApproval::Never.to_core());
             app.set_approvals_reviewer_in_app_and_widget(ApprovalsReviewer::AutoReview);
             let server_profile = started.session.active_permission_profile.clone();
             if choice == "embedded_saved" {
@@ -763,8 +763,8 @@ requires_openai_auth = false
 
 #[tokio::test]
 async fn first_prompt_uses_the_workspace_selected_after_startup() -> Result<()> {
-    use codex_app_server_protocol::ThreadSettingsUpdateParams;
-    use codex_app_server_protocol::TurnEnvironmentParams;
+    use omc_app_server_protocol::ThreadSettingsUpdateParams;
+    use omc_app_server_protocol::TurnEnvironmentParams;
     use core_test_support::responses;
 
     let (mut app, _events, mut ops) = make_test_app_with_channels().await;
@@ -789,7 +789,7 @@ async fn first_prompt_uses_the_workspace_selected_after_startup() -> Result<()> 
             .thread_settings_update(ThreadSettingsUpdateParams {
                 thread_id: thread_id.to_string(),
                 environments: Some(vec![TurnEnvironmentParams {
-                    environment_id: codex_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
+                    environment_id: omc_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
                     cwd: selected.clone().abs().into(),
                     runtime_workspace_roots: None,
                 }]),
@@ -827,7 +827,7 @@ async fn server_only_command_auth_startup() -> Result<()> {
             .build()
     };
     let client = build_config(client_home.path()).await?;
-    let mut catalog = codex_models_manager::bundled_models_response()?;
+    let mut catalog = omc_models_manager::bundled_models_response()?;
     for model in &mut catalog.models {
         model.available_access_programs = Some(crate::test_support::DAYBREAK_PROGRAMS.clone());
     }
@@ -985,7 +985,7 @@ async fn fresh_startup_reads_destination_and_cleared_model_uses_catalog() -> Res
         assert!(!defaults_read.prompt_windows_sandbox);
         assert_eq!(
             config.model_reasoning_summary,
-            Some(codex_protocol::config_types::ReasoningSummary::Concise)
+            Some(omc_protocol::config_types::ReasoningSummary::Concise)
         );
         assert!(config.model_providers["server-only"].is_openai());
         assert_eq!(config.model, None);
@@ -1168,8 +1168,8 @@ async fn startup_with_server_defaults() -> Result<()> {
     model.show_in_picker = true;
     model
         .supported_reasoning_efforts
-        .push(codex_protocol::openai_models::ReasoningEffortPreset {
-            effort: codex_protocol::openai_models::ReasoningEffort::Persistent,
+        .push(omc_protocol::openai_models::ReasoningEffortPreset {
+            effort: omc_protocol::openai_models::ReasoningEffort::Persistent,
             description: "Continue working".into(),
         });
     bootstrap.available_models = vec![model];

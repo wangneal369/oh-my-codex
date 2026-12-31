@@ -4,11 +4,11 @@
 use std::collections::BTreeMap;
 
 use super::WorldStateSnapshot;
-use codex_environment_id::EnvironmentIdPair;
-use codex_environment_id::ModelEnvironmentId;
-use codex_environment_id::RegisteredEnvironmentId;
-use codex_protocol::protocol::WorldStateItem;
-use codex_state::SessionModelIdMapping;
+use omc_environment_id::EnvironmentIdPair;
+use omc_environment_id::ModelEnvironmentId;
+use omc_environment_id::RegisteredEnvironmentId;
+use omc_protocol::protocol::WorldStateItem;
+use omc_state::SessionModelIdMapping;
 use serde::Deserialize;
 use serde::Serialize;
 

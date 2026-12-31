@@ -2,28 +2,28 @@
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_core::TurnInputRequest;
-use codex_core::config::Constrained;
-use codex_core::context::ContextualUserFragment;
-use codex_core::context::GuardianContextMode;
-use codex_core::context::InternalContextSource;
-use codex_core::context::InternalModelContextFragment;
-use codex_core::context::UserGoalUpdate;
-use codex_features::Feature;
-use codex_history::RolloutItem;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::GuardianAssessmentStatus;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SandboxPolicy;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::request_user_input::RequestUserInputAnswer;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_protocol::user_input::UserInput;
-use codex_protocol_test_support::ContentItemTestExt;
+use omc_core::TurnInputRequest;
+use omc_core::config::Constrained;
+use omc_core::context::ContextualUserFragment;
+use omc_core::context::GuardianContextMode;
+use omc_core::context::InternalContextSource;
+use omc_core::context::InternalModelContextFragment;
+use omc_core::context::UserGoalUpdate;
+use omc_features::Feature;
+use omc_history::RolloutItem;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::GuardianAssessmentStatus;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SandboxPolicy;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::request_user_input::RequestUserInputAnswer;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_protocol::user_input::UserInput;
+use omc_protocol_test_support::ContentItemTestExt;
 use core_test_support::AnswerPrompt;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
@@ -188,7 +188,7 @@ async fn guardian_revalidates_owning_session_before_allow(
                     .expect("enable test feature");
             }
         })
-        .with_code_mode_host_program(codex_utils_cargo_bin::cargo_bin("codex-code-mode-host")?)
+        .with_code_mode_host_program(omc_utils_cargo_bin::cargo_bin("codex-code-mode-host")?)
         .build_with_auto_env(&server)
         .await?;
     if review_mode == GuardianContextMode::Legacy {

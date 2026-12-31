@@ -2,11 +2,11 @@
 build = "build.rs"
 edition.workspace = true
 license.workspace = true
-name = "codex-windows-sandbox"
+name = "omc-windows-sandbox"
 version.workspace = true
 
 [lib]
-name = "codex_windows_sandbox"
+name = "omc_windows_sandbox"
 path = "src/lib.rs"
 doctest = false
 
@@ -26,16 +26,16 @@ path = "src/bin/managed_deny_probe/main.rs"
 workspace = true
 
 [dependencies]
-codex-utils-process = { workspace = true }
+omc-utils-process = { workspace = true }
 anyhow = "1.0"
 base64 = { workspace = true }
 chrono = { version = "0.4.42", default-features = false, features = [
     "clock",
     "std",
 ] }
-codex-utils-pty = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-string = { workspace = true }
+omc-utils-pty = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-string = { workspace = true }
 dunce = "1.0"
 glob = { workspace = true }
 ignore = { workspace = true }
@@ -51,8 +51,8 @@ windows = { version = "0.58", features = [
     "Win32_System_Variant",
 ] }
 
-[dependencies.codex-protocol]
-package = "codex-protocol"
+[dependencies.omc-protocol]
+package = "omc-protocol"
 path = "../protocol"
 
 [dependencies.rand]
@@ -64,7 +64,7 @@ version = "0.8"
 version = "2.0"
 
 [target.'cfg(windows)'.dependencies]
-codex-otel = { workspace = true }
+omc-otel = { workspace = true }
 
 [target.'cfg(windows)'.dependencies.windows-sys]
 features = [
@@ -103,6 +103,6 @@ features = [
 workspace = true
 
 [dev-dependencies]
-codex-utils-cargo-bin = { workspace = true }
-codex-windows-sandbox-test-support = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
+omc-windows-sandbox-test-support = { workspace = true }
 pretty_assertions = { workspace = true }

@@ -12,8 +12,8 @@ use std::sync::Mutex;
 use std::sync::MutexGuard;
 use std::sync::Weak;
 
-use codex_file_system::FILE_READ_CHUNK_SIZE;
-use codex_file_system::FILE_WRITE_CHUNK_SIZE;
+use omc_file_system::FILE_READ_CHUNK_SIZE;
+use omc_file_system::FILE_WRITE_CHUNK_SIZE;
 use tokio::sync::OwnedSemaphorePermit;
 use tokio::sync::Semaphore;
 

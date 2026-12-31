@@ -1,17 +1,17 @@
 //! Shared MCP transports preserve each chat's model-visible tools and input responses.
 
 use super::*;
-use codex_history::InitialHistory;
-use codex_history::ResumedHistory;
-use codex_protocol::approvals::ElicitationAction;
-use codex_protocol::approvals::ElicitationRequest;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadSettingsOverrides;
+use omc_history::InitialHistory;
+use omc_history::ResumedHistory;
+use omc_protocol::approvals::ElicitationAction;
+use omc_protocol::approvals::ElicitationRequest;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadSettingsOverrides;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 
@@ -94,13 +94,13 @@ async fn exercise_mcp_sharing(resume_with_replacement_auth: bool) -> Result<Stri
         .await;
         assert_eq!(initial.requests().len(), 1);
 
-        let parent_id = codex_protocol::ThreadId::from(test.session_configured.session_id);
+        let parent_id = omc_protocol::ThreadId::from(test.session_configured.session_id);
         let rollout = test.codex.rollout_path().expect("parent rollout");
         test.codex.shutdown_and_wait().await?;
         test.thread_manager.remove_thread(&parent_id).await;
         let context = test
             .thread_store
-            .load_latest_model_context(codex_thread_store::LoadThreadHistoryParams {
+            .load_latest_model_context(omc_thread_store::LoadThreadHistoryParams {
                 thread_id: parent_id,
                 include_archived: false,
             })
@@ -115,7 +115,7 @@ async fn exercise_mcp_sharing(resume_with_replacement_auth: bool) -> Result<Stri
                     history: Arc::new(context.items),
                     rollout_path: Some(rollout),
                 }),
-                codex_core::test_support::auth_manager_from_auth_with_home(
+                omc_core::test_support::auth_manager_from_auth_with_home(
                     CodexAuth::from_api_key("resumed-key"),
                     test.codex_home_path().to_path_buf(),
                 ),

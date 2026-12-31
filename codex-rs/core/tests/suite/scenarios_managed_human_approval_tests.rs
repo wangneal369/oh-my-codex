@@ -9,12 +9,12 @@ use super::super::hooks::read_permission_request_hook_inputs;
 use super::guardian_direct_review::assess_with_transcript_reviewer;
 use super::*;
 use anyhow::Context;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::config::Constrained;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::ReviewDecision;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::config::Constrained;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::ReviewDecision;
 #[cfg(not(target_os = "windows"))]
 use core_test_support::hooks::trust_discovered_hooks;
 use core_test_support::responses::ev_function_call;
@@ -141,7 +141,7 @@ justification = "A person must approve this command."
         requests.push(result);
     }
     // Direct Guardian review cannot substitute for the managed human checkpoint either.
-    let tool_call: codex_protocol::models::ResponseItem = serde_json::from_value(json!({
+    let tool_call: omc_protocol::models::ResponseItem = serde_json::from_value(json!({
         "type": "function_call", "name": "exec_command", "call_id": "direct-review",
         "arguments": r#"{"cmd":"echo checkpoint-ok","login":false}"#,
     }))?;
@@ -150,7 +150,7 @@ justification = "A person must approve this command."
         .expect_err("managed checkpoint requires a human");
     assert!(matches!(
         error.details(),
-        codex_protocol::error::CodexErrorDetails::InvalidRequest(message)
+        omc_protocol::error::CodexErrorDetails::InvalidRequest(message)
             if message == "Managed command policy requires human approval."
     ));
     let mut snapshot = context_snapshot::format_request_history_snapshot(

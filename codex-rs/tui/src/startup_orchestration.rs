@@ -8,13 +8,13 @@ use super::*;
 pub(super) fn build_tui_otel_provider(
     config: &Config,
     analytics_enabled: Option<bool>,
-) -> std::result::Result<Option<codex_otel::OtelProvider>, Box<dyn std::error::Error>> {
+) -> std::result::Result<Option<omc_otel::OtelProvider>, Box<dyn std::error::Error>> {
     // The shared initializer reads consent from Config. Keep the embedded server's copy intact.
     let mut config = std::borrow::Cow::Borrowed(config);
     if config.analytics_enabled != analytics_enabled {
         config.to_mut().analytics_enabled = analytics_enabled;
     }
-    codex_app_server_client::build_otel_provider(
+    omc_app_server_client::build_otel_provider(
         &config,
         env!("CARGO_PKG_VERSION"),
         /*service_name_override*/ None,
@@ -142,7 +142,7 @@ pub(super) async fn run_main_inner(
         launch_loader_overrides.user_config_profile = Some(profile_v2.clone());
     }
     let embedded_network_policy =
-        codex_app_server_client::EmbeddedNetworkPolicy::load(&launch_loader_overrides).await;
+        omc_app_server_client::EmbeddedNetworkPolicy::load(&launch_loader_overrides).await;
     let workload_identity_selected = false;
 
     let override_usage = std::mem::take(&mut cli.shared.override_usage);
@@ -268,7 +268,7 @@ pub(super) async fn run_main_inner(
         || !loader_overrides_are_default(&launch_loader_overrides)
         || strict_config
         || cli.bypass_hook_trust
-        || std::env::var_os(codex_exec_server::CODEX_EXEC_SERVER_URL_ENV_VAR).is_some()
+        || std::env::var_os(omc_exec_server::CODEX_EXEC_SERVER_URL_ENV_VAR).is_some()
     {
         cli.terminal_resume = None;
     }
@@ -281,8 +281,8 @@ pub(super) async fn run_main_inner(
         && launch_loader_overrides.packaged_defaults_path.is_none()
         && startup_preflight::should_delay_startup_composer_for_first_login(
             &codex_home,
-            codex_config::loader::system_config_toml_file(),
-            || codex_config::loader::has_local_managed_configuration(&codex_home),
+            omc_config::loader::system_config_toml_file(),
+            || omc_config::loader::has_local_managed_configuration(&codex_home),
             |name| std::env::var_os(name),
         )
     {
@@ -350,7 +350,7 @@ pub(super) async fn run_main_inner(
         finish_migration_hint();
     }
     let bootstrap_auth = bootstrap_auth_config(&codex_home, &presentation.bootstrap_config)?;
-    let resolution: Option<codex_config::ConfigServerResolution> = None;
+    let resolution: Option<omc_config::ConfigServerResolution> = None;
     // Keep normal terminal signals available until local configuration is ready. Once raw
     // mode begins, StartupDraft immediately takes ownership of input.
     let (initialized_terminal, terminal_restore_guard) = tokio::task::spawn_blocking(|| {
@@ -584,7 +584,7 @@ pub(super) async fn run_main_inner(
     let daemon_startup_warning: Option<String> = None;
     #[cfg(target_os = "macos")]
     let local_runtime_paths = local_runtime_paths.with_allowed_symlinked_codex_home(
-        codex_config::allowed_symlinked_codex_home(&config.config_layer_stack, &config.codex_home),
+        omc_config::allowed_symlinked_codex_home(&config.config_layer_stack, &config.codex_home),
     );
     let environment_manager = Arc::new(
         prepared_environment_manager
@@ -628,7 +628,7 @@ pub(super) async fn run_main_inner(
     };
     let metrics = otel
         .as_ref()
-        .and_then(codex_otel::OtelProvider::metrics)
+        .and_then(omc_otel::OtelProvider::metrics)
         .cloned();
     let statusline_metrics = crate::statusline_metrics::StatuslineMetrics::new(
         &config.otel,
@@ -637,10 +637,10 @@ pub(super) async fn run_main_inner(
         &otel_originator,
     );
     if let Some(metrics) = &metrics {
-        let _ = codex_otel::record_process_start_once(metrics, otel_originator.as_str());
+        let _ = omc_otel::record_process_start_once(metrics, otel_originator.as_str());
         let telemetry =
-            codex_rollout::sqlite_telemetry_recorder(metrics.clone(), otel_originator.as_str());
-        let _ = codex_state::install_process_db_telemetry(telemetry);
+            omc_rollout::sqlite_telemetry_recorder(metrics.clone(), otel_originator.as_str());
+        let _ = omc_state::install_process_db_telemetry(telemetry);
     }
     let _ = terminal_size_tags;
     let _ = session_action;
@@ -718,7 +718,7 @@ pub(super) async fn run_main_inner(
         let (non_blocking, guard) = non_blocking(log_file);
         let env_filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| {
             EnvFilter::new(
-                "codex_core=info,codex_plugin_materialization=info,codex_tui=info,codex_rmcp_client=info,codex_realtime_webrtc=warn",
+                "omc_core=info,omc_plugin_materialization=info,omc_tui=info,omc_rmcp_client=info,omc_realtime_webrtc=warn",
             )
         });
         let file_layer = tracing_subscriber::fmt::layer()

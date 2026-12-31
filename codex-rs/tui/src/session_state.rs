@@ -6,15 +6,15 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::ThreadEnvironment;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::PermissionProfile;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::ThreadEnvironment;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::PermissionProfile;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SessionNetworkProxyRuntime {
@@ -37,7 +37,7 @@ pub(crate) struct ConfirmedPermissions {
     pub(crate) profile: PermissionProfile,
     pub(crate) active: Option<ActivePermissionProfile>,
     pub(crate) policy: AskForApproval,
-    pub(crate) reviewer: codex_protocol::config_types::ApprovalsReviewer,
+    pub(crate) reviewer: omc_protocol::config_types::ApprovalsReviewer,
     pub(crate) cwd: PathUri,
     pub(crate) roots: Vec<PathUri>,
 }
@@ -54,7 +54,7 @@ impl ConfirmedPermissions {
     }
 
     pub(crate) fn from_update(
-        settings: &codex_app_server_protocol::ThreadSettings,
+        settings: &omc_app_server_protocol::ThreadSettings,
         profile: &PermissionProfile,
         cwd: &PathUri,
         previous: Option<&Self>,
@@ -64,12 +64,12 @@ impl ConfirmedPermissions {
             Some(envs) => envs
                 .iter()
                 .find(|env| {
-                    envs.len() == 1 || env.environment_id == codex_exec_server::LOCAL_ENVIRONMENT_ID
+                    envs.len() == 1 || env.environment_id == omc_exec_server::LOCAL_ENVIRONMENT_ID
                 })
                 .and_then(|env| {
                     crate::app_server_session::decode_workspace_roots(
                         &env.runtime_workspace_roots,
-                        env.environment_id == codex_exec_server::LOCAL_ENVIRONMENT_ID,
+                        env.environment_id == omc_exec_server::LOCAL_ENVIRONMENT_ID,
                     )
                     .ok()
                 })
@@ -111,7 +111,7 @@ pub(crate) struct ThreadSessionState {
     /// may include local overrides or defaults borrowed from another thread.
     pub(crate) confirmed_permissions: Option<Arc<ConfirmedPermissions>>,
     pub(crate) approval_policy: AskForApproval,
-    pub(crate) approvals_reviewer: codex_protocol::config_types::ApprovalsReviewer,
+    pub(crate) approvals_reviewer: omc_protocol::config_types::ApprovalsReviewer,
     /// Permission snapshot used to restore widget configuration. Legacy app-server
     /// responses are converted to a profile at ingestion time using the
     /// response cwd so cached sessions do not reinterpret cwd-bound grants.
@@ -127,7 +127,7 @@ pub(crate) struct ThreadSessionState {
     pub(crate) default_environment_cwd: Option<EnvironmentCwd>,
     pub(crate) runtime_workspace_roots: Vec<PathUri>,
     pub(crate) instruction_source_paths: Vec<PathUri>,
-    pub(crate) reasoning_effort: Option<codex_protocol::openai_models::ReasoningEffort>,
+    pub(crate) reasoning_effort: Option<omc_protocol::openai_models::ReasoningEffort>,
     pub(crate) collaboration_mode: Option<Box<CollaborationMode>>,
     pub(crate) message_history: Option<MessageHistoryMetadata>,
     pub(crate) network_proxy: Option<SessionNetworkProxyRuntime>,
@@ -150,7 +150,7 @@ pub(crate) fn default_environment_cwd(
     Some(EnvironmentCwd {
         path: only.cwd.clone(),
         cwd_is_only_root: only.runtime_workspace_roots == std::slice::from_ref(&only.cwd),
-        is_server_local: only.environment_id == codex_exec_server::LOCAL_ENVIRONMENT_ID,
+        is_server_local: only.environment_id == omc_exec_server::LOCAL_ENVIRONMENT_ID,
     })
 }
 

@@ -2,14 +2,14 @@
 //! Only explicit work starts clear an outcome; idle alone never implies completion.
 
 use super::Overview;
-use codex_app_server_protocol::CollabAgentStatus;
-use codex_app_server_protocol::CollabAgentTool;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::SubAgentActivityKind;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadStatus;
-use codex_app_server_protocol::TurnStatus;
-use codex_protocol::ThreadId;
+use omc_app_server_protocol::CollabAgentStatus;
+use omc_app_server_protocol::CollabAgentTool;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::SubAgentActivityKind;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadStatus;
+use omc_app_server_protocol::TurnStatus;
+use omc_protocol::ThreadId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum State {

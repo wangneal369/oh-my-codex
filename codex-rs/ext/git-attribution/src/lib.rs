@@ -3,18 +3,18 @@ mod world_state;
 
 use std::sync::Arc;
 
-use codex_extension_api::ContextContributor;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ThreadStartInput;
-use codex_extension_api::ThreadStopInput;
-use codex_extension_api::WorldStateContributionInput;
-use codex_extension_api::WorldStateSectionContribution;
-use codex_http_client::HttpClientFactory;
-use codex_login::AuthManager;
-use codex_model_provider::ProviderAuthContext;
+use omc_extension_api::ContextContributor;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ThreadStartInput;
+use omc_extension_api::ThreadStopInput;
+use omc_extension_api::WorldStateContributionInput;
+use omc_extension_api::WorldStateSectionContribution;
+use omc_http_client::HttpClientFactory;
+use omc_login::AuthManager;
+use omc_model_provider::ProviderAuthContext;
 use tokio_util::task::AbortOnDropHandle;
 
 use crate::policy::GitAttributionPolicy;

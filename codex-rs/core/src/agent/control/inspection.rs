@@ -4,9 +4,9 @@
 use super::LocalAgentControl;
 use crate::agent::api::AgentInfo;
 use crate::agent::types::LiveAgent;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::Result as CodexResult;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::Result as CodexResult;
 
 impl LocalAgentControl {
     pub(super) async fn inspect_agent(&self, thread_id: ThreadId) -> CodexResult<AgentInfo> {

@@ -1,10 +1,10 @@
 use super::unsupported_code_mode_warning;
-use codex_features::Feature;
-use codex_features::Features;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_protocol::openai_models::CatalogModel;
-use codex_protocol::openai_models::ModelOrigin;
-use codex_protocol::openai_models::ToolMode;
+use omc_features::Feature;
+use omc_features::Features;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_protocol::openai_models::CatalogModel;
+use omc_protocol::openai_models::ModelOrigin;
+use omc_protocol::openai_models::ToolMode;
 use pretty_assertions::assert_eq;
 
 const MODEL_SLUG: &str = "test-model";

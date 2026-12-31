@@ -36,11 +36,11 @@ use crate::bottom_pane::BottomPaneView;
 use crate::chatwidget::ThreadInputStateRestoreMode;
 use crate::local_settings::LocalSettings;
 use crate::startup_draft::StartupDraftPump;
-use codex_app_server_protocol::SessionSource;
-use codex_app_server_protocol::Thread;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadStatus as Status;
-use codex_protocol::protocol::SubAgentSource;
+use omc_app_server_protocol::SessionSource;
+use omc_app_server_protocol::Thread;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadStatus as Status;
+use omc_protocol::protocol::SubAgentSource;
 use futures::FutureExt;
 use std::collections::VecDeque;
 use tokio::sync::oneshot;
@@ -1339,7 +1339,7 @@ impl App {
             };
             let unloaded = matches!(
                 target_thread.status,
-                codex_app_server_protocol::ThreadStatus::NotLoaded
+                omc_app_server_protocol::ThreadStatus::NotLoaded
             );
             let (prepared, started) = started.unzip();
             let fresh_start = started
@@ -1666,7 +1666,7 @@ impl App {
         &mut self,
         thread_id: ThreadId,
         mut input: ThreadInputState,
-        pending_settings: Option<codex_app_server_protocol::ThreadSettingsUpdatedNotification>,
+        pending_settings: Option<omc_app_server_protocol::ThreadSettingsUpdatedNotification>,
     ) {
         let preserve_in_flight_turn = !self.thread_ledger.current_mut().chat_widget.is_read_only_view()
             && self.active_turn_id_for_thread(thread_id).await.is_some();

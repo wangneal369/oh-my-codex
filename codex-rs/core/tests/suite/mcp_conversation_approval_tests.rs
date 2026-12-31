@@ -1,13 +1,13 @@
 //! Exercise MCP approval and handoff against a host store that outlives Core.
 
 use super::*;
-use codex_core::ForkSnapshot;
-use codex_core::McpToolApprovalKey;
-use codex_core::McpToolApprovalStore;
-use codex_protocol::ThreadId;
-use codex_protocol::mcp_approval_meta::CONVERSATION_GRANT_KEY;
-use codex_protocol::openai_models::GuardianModelPolicy;
-use codex_protocol::openai_models::GuardianReviewMode;
+use omc_core::ForkSnapshot;
+use omc_core::McpToolApprovalKey;
+use omc_core::McpToolApprovalStore;
+use omc_protocol::ThreadId;
+use omc_protocol::mcp_approval_meta::CONVERSATION_GRANT_KEY;
+use omc_protocol::openai_models::GuardianModelPolicy;
+use omc_protocol::openai_models::GuardianReviewMode;
 use core_test_support::AnswerPrompt;
 use core_test_support::hooks::trust_discovered_hooks;
 use core_test_support::wait_for_successful_turn;
@@ -380,9 +380,9 @@ approvals_reviewer = "auto_review"
 #[test_case(true; "audio_on_a_manual_turn")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn link_auto_review_still_reviews_a_host_approved_tool(with_audio: bool) -> Result<()> {
-    use codex_core::context::AudioTranscriber;
-    use codex_core::context::AudioTranscriptProvider;
-    use codex_protocol::openai_models::InputModality;
+    use omc_core::context::AudioTranscriber;
+    use omc_core::context::AudioTranscriptProvider;
+    use omc_protocol::openai_models::InputModality;
 
     skip_if_no_network!(Ok(()));
     let server = start_mock_server().await;
@@ -541,7 +541,7 @@ async fn disabled_preapproval_prompts_and_routes_stale_always_to_the_host() -> R
         panic!("expected approval metadata");
     };
     assert_eq!(
-        meta.get(codex_protocol::mcp_approval_meta::PERSIST_KEY)
+        meta.get(omc_protocol::mcp_approval_meta::PERSIST_KEY)
             .and_then(serde_json::Value::as_str),
         Some("session")
     );
@@ -595,7 +595,7 @@ async fn restricted_thread_blocks_all_direct_apps_calls_and_user_reviewed_model_
 
     test.codex
         .thread_extension_data()
-        .insert(codex_core::DenyUserReviewedAppActions);
+        .insert(omc_core::DenyUserReviewedAppActions);
 
     for link in ["link_a", "link_b"] {
         assert_eq!(direct(link).await?.is_error, Some(true));

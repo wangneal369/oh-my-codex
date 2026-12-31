@@ -2,7 +2,7 @@ use super::*;
 use crate::agent::child_config::build_agent_resume_config;
 use crate::agent::next_thread_spawn_depth;
 use crate::tools::handlers::multi_agents_spec::create_resume_agent_tool;
-use codex_tools::ToolSpec;
+use omc_tools::ToolSpec;
 
 pub(crate) struct Handler;
 
@@ -22,7 +22,7 @@ impl ToolExecutor<ToolInvocation> for Handler {
         )
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(async move {
             let result = handle_resume_agent(invocation).await?;
             Ok(agent_tool_output("resume_agent", result))

@@ -1,5 +1,5 @@
-use codex_http_client::HttpClientFactory;
-use codex_http_client::NetworkPolicy;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::NetworkPolicy;
 
 /// Auth-layer adapter around client-owned proxy policy.
 ///

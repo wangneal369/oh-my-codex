@@ -19,54 +19,54 @@ use crate::session::tests::build_world_state_from_turn_context;
 use crate::tasks::InterruptedTurnHistoryMarker;
 use crate::tasks::interrupted_turn_history_marker;
 use crate::windows_sandbox::WindowsSandboxLevelExt;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::CloudConfigBundlePolicy;
-use codex_config::CloudConfigBundleSnapshot;
-use codex_config::ConfigLayerStack;
-use codex_config::LoaderOverrides;
-use codex_config::loader::load_guardian_policy_snapshot;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core_plugins::CompositePluginProvider;
-use codex_exec_server::LOCAL_FS;
-use codex_execpolicy::Decision;
-use codex_execpolicy::NetworkRuleProtocol;
-use codex_extension_api::SessionIsolation;
-use codex_extension_api::empty_extension_registry;
-use codex_history::InitialHistory;
-use codex_history::ResumedHistory;
-use codex_models_manager::manager::ModelCatalogSettings;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_protocol::approvals::ExecPolicyAmendment;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::error::CodexErrKind;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::mcp::MCP_APP_UI_EXTENSION_ID;
-use codex_protocol::mcp::OPENAI_FORM_EXTENSION_ID;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::InternalChatMessageMetadataPassthrough;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::protocol::AgentMessageEvent;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::SessionMetaLine;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::protocol::TokenUsage;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_protocol::protocol::TurnAbortedEvent;
-use codex_protocol::protocol::TurnStartedEvent;
-use codex_protocol::protocol::UserMessageEvent;
-use codex_thread_store::InMemoryThreadStore;
-use codex_user_input::ResolvedUserInput;
-use codex_utils_path_uri::PathUri;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::CloudConfigBundlePolicy;
+use omc_config::CloudConfigBundleSnapshot;
+use omc_config::ConfigLayerStack;
+use omc_config::LoaderOverrides;
+use omc_config::loader::load_guardian_policy_snapshot;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core_plugins::CompositePluginProvider;
+use omc_exec_server::LOCAL_FS;
+use omc_execpolicy::Decision;
+use omc_execpolicy::NetworkRuleProtocol;
+use omc_extension_api::SessionIsolation;
+use omc_extension_api::empty_extension_registry;
+use omc_history::InitialHistory;
+use omc_history::ResumedHistory;
+use omc_models_manager::manager::ModelCatalogSettings;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_protocol::approvals::ExecPolicyAmendment;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::error::CodexErrKind;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::mcp::MCP_APP_UI_EXTENSION_ID;
+use omc_protocol::mcp::OPENAI_FORM_EXTENSION_ID;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::InternalChatMessageMetadataPassthrough;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::protocol::AgentMessageEvent;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::SessionMetaLine;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::protocol::TokenUsage;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_protocol::protocol::TurnAbortedEvent;
+use omc_protocol::protocol::TurnStartedEvent;
+use omc_protocol::protocol::UserMessageEvent;
+use omc_thread_store::InMemoryThreadStore;
+use omc_user_input::ResolvedUserInput;
+use omc_utils_path_uri::PathUri;
 use core_test_support::PathBufExt;
 use core_test_support::PathExt;
 use core_test_support::responses::mount_models_once;
@@ -79,12 +79,12 @@ use wiremock::MockServer;
 
 const TEST_INSTALLATION_ID: &str = "11111111-1111-4111-8111-111111111111";
 
-struct ParentInstructionsProvider(codex_extension_api::Instructions);
+struct ParentInstructionsProvider(omc_extension_api::Instructions);
 
-impl codex_extension_api::UserInstructionsProvider for ParentInstructionsProvider {
-    fn load_user_instructions(&self) -> codex_extension_api::LoadInstructionsFuture<'_> {
+impl omc_extension_api::UserInstructionsProvider for ParentInstructionsProvider {
+    fn load_user_instructions(&self) -> omc_extension_api::LoadInstructionsFuture<'_> {
         Box::pin(async move {
-            codex_extension_api::LoadedUserInstructions {
+            omc_extension_api::LoadedUserInstructions {
                 instructions: Some(self.0.clone()),
                 warnings: Vec::new(),
             }
@@ -92,9 +92,9 @@ impl codex_extension_api::UserInstructionsProvider for ParentInstructionsProvide
     }
 }
 
-impl codex_extension_api::ThreadInstructionsProvider for ParentInstructionsProvider {
-    fn load_thread_instructions(&self) -> codex_extension_api::LoadInstructionsFuture<'_> {
-        codex_extension_api::UserInstructionsProvider::load_user_instructions(self)
+impl omc_extension_api::ThreadInstructionsProvider for ParentInstructionsProvider {
+    fn load_thread_instructions(&self) -> omc_extension_api::LoadInstructionsFuture<'_> {
+        omc_extension_api::UserInstructionsProvider::load_user_instructions(self)
     }
 }
 
@@ -105,11 +105,11 @@ async fn live_fork_keeps_instructions_and_environment_ids_when_source_is_unloade
     config.codex_home = temp_dir.path().join("codex-home").abs();
     config.cwd = config.codex_home.abs();
     std::fs::create_dir_all(&config.codex_home).expect("create codex home");
-    let global = codex_extension_api::Instructions {
+    let global = omc_extension_api::Instructions {
         text: "global instructions".to_string(),
         source: None,
     };
-    let thread = codex_extension_api::Instructions {
+    let thread = omc_extension_api::Instructions {
         text: "source thread instructions".to_string(),
         source: None,
     };
@@ -117,7 +117,7 @@ async fn live_fork_keeps_instructions_and_environment_ids_when_source_is_unloade
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         init_state_db(&config).await,
     );
     Arc::get_mut(&mut manager.state)
@@ -135,10 +135,10 @@ async fn live_fork_keeps_instructions_and_environment_ids_when_source_is_unloade
         })
         .await
         .expect("start source");
-    let registered = codex_environment_id::RegisteredEnvironmentId::new("ci");
+    let registered = omc_environment_id::RegisteredEnvironmentId::new("ci");
     let ids = &source.thread.session.services.model_id_mapping;
     let name = ids
-        .get_or_assign::<codex_environment_id::EnvironmentIdPair>(registered.clone())
+        .get_or_assign::<omc_environment_id::EnvironmentIdPair>(registered.clone())
         .await
         .expect("source alias");
     let history = InitialHistory::Resumed(ResumedHistory {
@@ -173,7 +173,7 @@ async fn live_fork_keeps_instructions_and_environment_ids_when_source_is_unloade
     let store = fork.thread.state_db().expect("durable fork store");
     let ids = SessionModelIdMapping::new(fork.session_configured.session_id, Ok(store));
     assert_eq!(
-        ids.get_or_assign::<codex_environment_id::EnvironmentIdPair>(registered)
+        ids.get_or_assign::<omc_environment_id::EnvironmentIdPair>(registered)
             .await
             .expect("fork alias"),
         name
@@ -236,7 +236,7 @@ async fn startup_fixture() -> (tempfile::TempDir, Config, ThreadManager) {
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     );
     (home, config, manager)
 }
@@ -245,7 +245,7 @@ async fn startup_fixture() -> (tempfile::TempDir, Config, ThreadManager) {
 #[tokio::test]
 async fn executor_only_masking_skips_local_shell_snapshots_across_profile_changes()
 -> anyhow::Result<()> {
-    use codex_protocol::models::PermissionProfile;
+    use omc_protocol::models::PermissionProfile;
 
     let (home, mut config, manager) = startup_fixture().await;
     config.features.enable(Feature::ShellSnapshot)?;
@@ -254,7 +254,7 @@ async fn executor_only_masking_skips_local_shell_snapshots_across_profile_change
     config
         .permissions
         .set_permission_profile(PermissionProfile::workspace_write())?;
-    let mut network = codex_network_proxy::NetworkProxyConfig {
+    let mut network = omc_network_proxy::NetworkProxyConfig {
         enabled: true,
         ..Default::default()
     };
@@ -299,7 +299,7 @@ async fn shared_service_tier_is_published_by_registered_startup() {
     config.ephemeral = true;
     let thread_id = ThreadId::new();
     let controller = Arc::new(LocalAgentControl::default().with_session_id(
-        codex_protocol::SessionId::from(thread_id),
+        omc_protocol::SessionId::from(thread_id),
         /*max_threads*/ usize::MAX,
     ));
     let manager = manager.with_agent_control_factory({
@@ -336,7 +336,7 @@ async fn shared_service_tier_is_published_by_registered_startup() {
         .await;
         let (reply, applied) = tokio::sync::oneshot::channel();
         io.submit(Op::ThreadSettings {
-            thread_settings: codex_protocol::protocol::ThreadSettingsOverrides {
+            thread_settings: omc_protocol::protocol::ThreadSettingsOverrides {
                 service_tier: Some(updated_tier),
                 ..Default::default()
             },
@@ -378,9 +378,9 @@ async fn shared_service_tier_is_published_by_registered_startup() {
 }
 
 fn managed_stack(requirements: Option<RequirementsExecPolicy>) -> ConfigLayerStack {
-    let config = codex_config::ConfigRequirements {
+    let config = omc_config::ConfigRequirements {
         exec_policy: requirements.map(|policy| {
-            codex_config::Sourced::new(policy, codex_config::RequirementSource::Unknown)
+            omc_config::Sourced::new(policy, omc_config::RequirementSource::Unknown)
         }),
         ..Default::default()
     };
@@ -540,13 +540,13 @@ async fn fixed_thread_text_supersedes_the_live_provider_and_isolated_helpers_rej
 }
 
 #[test_case::test_case(None, "chatgpt.com", 1; "ordinary_openai")]
-#[test_case::test_case(Some(codex_features::RuntimeAuthMode::DualHeader), "chatgpt.com", 0; "dual_header_openai")]
-#[test_case::test_case(Some(codex_features::RuntimeAuthMode::AssertionOnly), "chatgpt.com", 0; "assertion_only_openai")]
-#[test_case::test_case(Some(codex_features::RuntimeAuthMode::DualHeader), "example.test", 1; "dual_header_custom_backend")]
-#[test_case::test_case(Some(codex_features::RuntimeAuthMode::AssertionOnly), "example.test", 1; "assertion_only_custom_backend")]
+#[test_case::test_case(Some(omc_features::RuntimeAuthMode::DualHeader), "chatgpt.com", 0; "dual_header_openai")]
+#[test_case::test_case(Some(omc_features::RuntimeAuthMode::AssertionOnly), "chatgpt.com", 0; "assertion_only_openai")]
+#[test_case::test_case(Some(omc_features::RuntimeAuthMode::DualHeader), "example.test", 1; "dual_header_custom_backend")]
+#[test_case::test_case(Some(omc_features::RuntimeAuthMode::AssertionOnly), "example.test", 1; "assertion_only_custom_backend")]
 #[tokio::test]
 async fn resumed_analytics_validates_openai_destination(
-    mode: Option<codex_features::RuntimeAuthMode>,
+    mode: Option<omc_features::RuntimeAuthMode>,
     host: &str,
     expected_requests: usize,
 ) {
@@ -562,7 +562,7 @@ async fn resumed_analytics_validates_openai_destination(
     config.chatgpt_base_url = format!("http://{host}:{}", proxy.address().port());
     config.model_provider.base_url = Some(proxy.uri());
     config.respect_system_proxy = true;
-    config.cli_auth_credentials_store_mode = codex_login::AuthCredentialsStoreMode::File;
+    config.cli_auth_credentials_store_mode = omc_login::AuthCredentialsStoreMode::File;
     config.analytics_enabled = Some(true);
     if let Some(mode) = mode {
         config
@@ -576,15 +576,15 @@ async fn resumed_analytics_validates_openai_destination(
             .disable(Feature::RuntimeAgentInstances)
             .unwrap();
     }
-    codex_http_client::cache_system_proxy_route_for_test(
+    omc_http_client::cache_system_proxy_route_for_test(
         &format!("{}/codex/analytics-events/events", config.chatgpt_base_url),
         proxy.uri(),
     );
-    codex_login::login_with_api_key(
+    omc_login::login_with_api_key(
         &config.codex_home,
         "resumed-key",
-        codex_login::AuthCredentialsStoreMode::File,
-        codex_login::AuthKeyringBackendKind::default(),
+        omc_login::AuthCredentialsStoreMode::File,
+        omc_login::AuthKeyringBackendKind::default(),
     )
     .unwrap();
     let resumed_auth =
@@ -596,7 +596,7 @@ async fn resumed_analytics_validates_openai_destination(
         original_auth.clone(),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     );
     let startup_analytics = AnalyticsEventsClient::disabled();
     Arc::get_mut(&mut manager.state)
@@ -632,15 +632,15 @@ async fn resumed_analytics_validates_openai_destination(
         .expect("resume with another auth owner");
     let analytics = &resumed.thread.session.services.analytics_events_client;
     analytics.track_plugin_used(
-        codex_analytics::TrackEventsContext {
+        omc_analytics::TrackEventsContext {
             turn_metadata: None,
             model_slug: "test-model".to_string(),
             turn_id: "test-turn".to_string(),
             thread_id: resumed.thread_id.to_string(),
             product_client_id: "codex_work_cca".to_string(),
         },
-        codex_plugin::PluginTelemetryMetadata {
-            plugin_id: Some(codex_plugin::PluginId::parse("test@local").expect("valid plugin ID")),
+        omc_plugin::PluginTelemetryMetadata {
+            plugin_id: Some(omc_plugin::PluginId::parse("test@local").expect("valid plugin ID")),
             remote_plugin_id: None,
             capability_summary: None,
         },
@@ -700,7 +700,7 @@ async fn thread_analytics_opt_out_overrides_shared_client() {
             auth.clone(),
             config.model_provider.clone(),
             config.codex_home.to_path_buf(),
-            Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+            Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         );
         Arc::get_mut(&mut manager.state)
             .expect("unshared thread manager state")
@@ -732,14 +732,14 @@ async fn thread_analytics_opt_out_overrides_shared_client() {
                 opted_out_thread_ids.push(thread_id.clone());
             }
             services.analytics_events_client.track_app_used(
-                codex_analytics::TrackEventsContext {
+                omc_analytics::TrackEventsContext {
                     turn_metadata: None,
                     model_slug: "test-model".to_string(),
                     turn_id: format!("test-turn-{thread_id}"),
                     thread_id,
                     product_client_id: "codex_work_cca".to_string(),
                 },
-                codex_analytics::AppInvocation {
+                omc_analytics::AppInvocation {
                     connector_id: Some("test-connector".to_string()),
                     app_name: None,
                     invocation_type: None,
@@ -816,7 +816,7 @@ async fn reserved_thread_id_is_used_without_changing_normal_id_generation() {
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     )
     .with_thread_id_generator(move || generated_ids[next_id.fetch_add(1, Ordering::Relaxed)]);
 
@@ -849,7 +849,7 @@ async fn reserved_thread_id_is_used_without_changing_normal_id_generation() {
     assert_eq!(reserved.thread_id, generated_ids[0]);
     assert!(matches!(
         resume_error.details(),
-        codex_protocol::error::CodexErrorDetails::InvalidRequest(message)
+        omc_protocol::error::CodexErrorDetails::InvalidRequest(message)
             if message == "reserved thread ID cannot be used when resuming a thread"
     ));
     assert_eq!(generated.thread_id, generated_ids[2]);
@@ -874,7 +874,7 @@ async fn thread_id_generator_applies_to_roots_children_and_forks() {
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         init_state_db(&config).await,
     )
     .with_thread_id_generator(move || generated_ids[next_id.fetch_add(1, Ordering::Relaxed)]);
@@ -942,7 +942,7 @@ async fn thread_id_generator_does_not_replace_resumed_thread_id() {
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     )
     .with_thread_id_generator(move || original_thread_id);
     let original = original_manager
@@ -974,7 +974,7 @@ async fn thread_id_generator_does_not_replace_resumed_thread_id() {
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     )
     .with_thread_id_generator(|| panic!("resuming must not allocate a new thread ID"));
     let resumed = resumed_manager
@@ -1009,7 +1009,7 @@ async fn child_session_inherits_resumed_parent_auth(host_child: bool) {
         CodexAuth::from_api_key("key-a"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     );
     let original = manager
         .start_thread(StartThreadOptions {
@@ -1131,7 +1131,7 @@ async fn child_session_inherits_client_mcp_extensions() {
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     );
     let parent = manager
         .start_thread(StartThreadOptions {
@@ -1172,37 +1172,37 @@ struct FakeAgentGraphStore {
     descendant_thread_ids: Vec<ThreadId>,
 }
 
-impl codex_agent_graph_store::AgentGraphStore for FakeAgentGraphStore {
+impl omc_agent_graph_store::AgentGraphStore for FakeAgentGraphStore {
     fn upsert_thread_spawn_edge(
         &self,
         _parent_thread_id: ThreadId,
         _child_thread_id: ThreadId,
-        _status: codex_agent_graph_store::ThreadSpawnEdgeStatus,
-    ) -> codex_agent_graph_store::AgentGraphStoreFuture<'_, ()> {
+        _status: omc_agent_graph_store::ThreadSpawnEdgeStatus,
+    ) -> omc_agent_graph_store::AgentGraphStoreFuture<'_, ()> {
         Box::pin(async { panic!("unexpected graph upsert") })
     }
 
     fn set_thread_spawn_edge_status(
         &self,
         _child_thread_id: ThreadId,
-        _status: codex_agent_graph_store::ThreadSpawnEdgeStatus,
-    ) -> codex_agent_graph_store::AgentGraphStoreFuture<'_, ()> {
+        _status: omc_agent_graph_store::ThreadSpawnEdgeStatus,
+    ) -> omc_agent_graph_store::AgentGraphStoreFuture<'_, ()> {
         Box::pin(async { panic!("unexpected graph status update") })
     }
 
     fn list_thread_spawn_children(
         &self,
         _parent_thread_id: ThreadId,
-        _status_filter: Option<codex_agent_graph_store::ThreadSpawnEdgeStatus>,
-    ) -> codex_agent_graph_store::AgentGraphStoreFuture<'_, Vec<ThreadId>> {
+        _status_filter: Option<omc_agent_graph_store::ThreadSpawnEdgeStatus>,
+    ) -> omc_agent_graph_store::AgentGraphStoreFuture<'_, Vec<ThreadId>> {
         Box::pin(async { panic!("unexpected direct-child listing") })
     }
 
     fn list_thread_spawn_descendants(
         &self,
         root_thread_id: ThreadId,
-        status_filter: Option<codex_agent_graph_store::ThreadSpawnEdgeStatus>,
-    ) -> codex_agent_graph_store::AgentGraphStoreFuture<'_, Vec<ThreadId>> {
+        status_filter: Option<omc_agent_graph_store::ThreadSpawnEdgeStatus>,
+    ) -> omc_agent_graph_store::AgentGraphStoreFuture<'_, Vec<ThreadId>> {
         assert_eq!(root_thread_id, self.root_thread_id);
         assert_eq!(status_filter, None);
         let descendant_thread_ids = self.descendant_thread_ids.clone();
@@ -1408,7 +1408,7 @@ async fn shutdown_all_threads_bounded_submits_shutdown_to_every_thread() {
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     );
     let thread_1 = manager
         .start_thread(StartThreadOptions::new(config.clone()))
@@ -1450,7 +1450,7 @@ async fn code_mode_session_provider_is_shared_across_threads() {
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     )
     // Exercise the production factory with the startup flag before overriding
     // its lazy built-in provider. No host is started by this test.
@@ -1513,11 +1513,11 @@ async fn mcp_invalidation_refreshes_threads_that_are_still_starting() {
         projections: std::sync::atomic::AtomicUsize,
     }
 
-    impl codex_extension_api::ThreadLifecycleContributor<Config> for BlockingThreadStartup {
+    impl omc_extension_api::ThreadLifecycleContributor<Config> for BlockingThreadStartup {
         fn on_thread_start<'a>(
             &'a self,
-            _input: codex_extension_api::ThreadStartInput<'a, Config>,
-        ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+            _input: omc_extension_api::ThreadStartInput<'a, Config>,
+        ) -> omc_extension_api::ExtensionFuture<'a, ()> {
             Box::pin(async move {
                 self.entered.notify_one();
                 self.release.notified().await;
@@ -1525,15 +1525,15 @@ async fn mcp_invalidation_refreshes_threads_that_are_still_starting() {
         }
     }
 
-    impl codex_extension_api::McpServerContributor<Config> for BlockingThreadStartup {
+    impl omc_extension_api::McpServerContributor<Config> for BlockingThreadStartup {
         fn id(&self) -> &'static str {
             "starting_mcp_runtime_refresh_test"
         }
 
         fn contribute<'a>(
             &'a self,
-            _context: codex_extension_api::McpServerContributionContext<'a, Config>,
-        ) -> codex_extension_api::ExtensionFuture<'a, Vec<codex_extension_api::McpServerContribution>>
+            _context: omc_extension_api::McpServerContributionContext<'a, Config>,
+        ) -> omc_extension_api::ExtensionFuture<'a, Vec<omc_extension_api::McpServerContribution>>
         {
             Box::pin(async move {
                 if self.projections.fetch_add(1, Ordering::AcqRel) != 0 {
@@ -1549,7 +1549,7 @@ async fn mcp_invalidation_refreshes_threads_that_are_still_starting() {
     // Resolve the model locally before waiting for the MCP lifecycle hook.
     config.model = Some("gpt-5.5".to_owned());
     config.model_catalog = Some(
-        codex_models_manager::bundled_models_response().expect("bundled model catalog should load"),
+        omc_models_manager::bundled_models_response().expect("bundled model catalog should load"),
     );
     config.codex_home = temp_dir.path().join("codex-home").abs();
     config.cwd = config.codex_home.abs();
@@ -1576,7 +1576,7 @@ async fn mcp_invalidation_refreshes_threads_that_are_still_starting() {
         fn load_guardian_policy_snapshot(
             &self,
             revision: u64,
-        ) -> BoxFuture<'_, std::io::Result<codex_config::GuardianPolicySnapshot>> {
+        ) -> BoxFuture<'_, std::io::Result<omc_config::GuardianPolicySnapshot>> {
             Box::pin(async move {
                 let cloud = CloudConfigBundleLoader::from_snapshot(self.cloud.borrow().clone());
                 load_guardian_policy_snapshot(
@@ -1607,7 +1607,7 @@ async fn mcp_invalidation_refreshes_threads_that_are_still_starting() {
         refreshed: tokio::sync::Notify::new(),
         projections: std::sync::atomic::AtomicUsize::new(0),
     });
-    let mut extensions = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut extensions = omc_extension_api::ExtensionRegistryBuilder::new();
     extensions.thread_lifecycle_contributor(observer.clone());
     extensions.mcp_server_contributor(observer.clone());
     let auth_manager = AuthManager::from_auth_for_testing(CodexAuth::from_api_key("dummy"));
@@ -1621,7 +1621,7 @@ async fn mcp_invalidation_refreshes_threads_that_are_still_starting() {
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         Arc::new(extensions.build()),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,
@@ -1745,7 +1745,7 @@ async fn start_thread_keeps_internal_threads_hidden_from_normal_lookups() {
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     );
     let thread = manager
         .start_thread(StartThreadOptions {
@@ -1761,7 +1761,7 @@ async fn start_thread_keeps_internal_threads_hidden_from_normal_lookups() {
     assert_eq!(manager.list_thread_ids().await, Vec::new());
     assert!(manager.get_thread(thread.thread_id).await.is_err());
     assert!(
-        codex_diagnostics::snapshot()
+        omc_diagnostics::snapshot()
             .gauges
             .iter()
             .any(|gauge| gauge.name == "core.threads.live" && gauge.value > 0)
@@ -1788,7 +1788,7 @@ async fn spawn_internal_guardian_session_preserves_windows_sandbox_proxy_setting
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     );
     let parent = manager
         .start_thread(StartThreadOptions::new(config.clone()))
@@ -1811,8 +1811,8 @@ async fn spawn_internal_guardian_session_preserves_windows_sandbox_proxy_setting
             reviewer.thread.session.windows_sandbox_proxy_settings_mode,
         ),
         (
-            codex_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
-            codex_sandboxing::WindowsSandboxProxySettingsMode::Preserve,
+            omc_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
+            omc_sandboxing::WindowsSandboxProxySettingsMode::Preserve,
         )
     );
 
@@ -1836,7 +1836,7 @@ async fn fork_internal_session_uses_only_the_selected_history() {
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     );
     let parent = manager
         .start_thread(StartThreadOptions::new(config.clone()))
@@ -1914,17 +1914,17 @@ async fn spawn_internal_session_preserves_parent_lineage_without_forking_history
         observed_mcp_sources: Arc<std::sync::Mutex<Vec<SessionSource>>>,
     }
 
-    impl codex_extension_api::ThreadLifecycleContributor<Config> for ParentLifecycleContributor {}
+    impl omc_extension_api::ThreadLifecycleContributor<Config> for ParentLifecycleContributor {}
 
-    impl codex_extension_api::McpServerContributor<Config> for ParentLifecycleContributor {
+    impl omc_extension_api::McpServerContributor<Config> for ParentLifecycleContributor {
         fn id(&self) -> &'static str {
             "parent_mcp_contributor"
         }
 
         fn contribute<'a>(
             &'a self,
-            context: codex_extension_api::McpServerContributionContext<'a, Config>,
-        ) -> codex_extension_api::ExtensionFuture<'a, Vec<codex_extension_api::McpServerContribution>>
+            context: omc_extension_api::McpServerContributionContext<'a, Config>,
+        ) -> omc_extension_api::ExtensionFuture<'a, Vec<omc_extension_api::McpServerContribution>>
         {
             Box::pin(async move {
                 if let Some(session_source) = context.session_source() {
@@ -1952,23 +1952,23 @@ async fn spawn_internal_session_preserves_parent_lineage_without_forking_history
     config.cwd = config.codex_home.abs();
     std::fs::create_dir_all(&config.codex_home).expect("create codex home");
 
-    let mut managed_exec_policy = codex_execpolicy::Policy::empty();
+    let mut managed_exec_policy = omc_execpolicy::Policy::empty();
     managed_exec_policy
-        .add_prefix_rule(&["rm".to_string()], codex_execpolicy::Decision::Forbidden)
+        .add_prefix_rule(&["rm".to_string()], omc_execpolicy::Decision::Forbidden)
         .expect("add managed execution restriction");
     let mut requirements = config.config_layer_stack.requirements().clone();
-    requirements.exec_policy = Some(codex_config::Sourced::new(
-        codex_execpolicy::RequirementsExecPolicy::new(managed_exec_policy),
-        codex_config::RequirementSource::Unknown,
+    requirements.exec_policy = Some(omc_config::Sourced::new(
+        omc_execpolicy::RequirementsExecPolicy::new(managed_exec_policy),
+        omc_config::RequirementSource::Unknown,
     ));
-    requirements.additional_developer_instructions = Some(codex_config::Sourced::new(
+    requirements.additional_developer_instructions = Some(omc_config::Sourced::new(
         "managed instructions must not shape the reviewer".to_string(),
-        codex_config::RequirementSource::Unknown,
+        omc_config::RequirementSource::Unknown,
     ));
     let mut requirements_toml = config.config_layer_stack.requirements_toml().clone();
     requirements_toml.additional_developer_instructions =
         Some("managed instructions must not shape the reviewer".to_string());
-    config.config_layer_stack = codex_config::ConfigLayerStack::new(
+    config.config_layer_stack = omc_config::ConfigLayerStack::new(
         config
             .config_layer_stack
             .all_layers_low_to_high()
@@ -1979,7 +1979,7 @@ async fn spawn_internal_session_preserves_parent_lineage_without_forking_history
     )
     .expect("managed requirements stack");
 
-    let parent_instructions = codex_extension_api::Instructions {
+    let parent_instructions = omc_extension_api::Instructions {
         text: "parent user instructions must not be inherited".to_string(),
         source: Some(config.codex_home.join("AGENTS.md")),
     };
@@ -1987,13 +1987,13 @@ async fn spawn_internal_session_preserves_parent_lineage_without_forking_history
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     );
     let observed_mcp_sources = Arc::new(std::sync::Mutex::new(Vec::new()));
     let parent_contributor = Arc::new(ParentLifecycleContributor {
         observed_mcp_sources: Arc::clone(&observed_mcp_sources),
     });
-    let mut extensions = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut extensions = omc_extension_api::ExtensionRegistryBuilder::new();
     extensions.thread_lifecycle_contributor(parent_contributor.clone());
     extensions.mcp_server_contributor(parent_contributor);
     let manager_state = Arc::get_mut(&mut manager.state).expect("unshared thread manager state");
@@ -2041,7 +2041,7 @@ async fn spawn_internal_session_preserves_parent_lineage_without_forking_history
         .first_mut()
         .expect("parent should have an environment");
     reviewer_environment.config =
-        EnvironmentConfigState::Ready(codex_protocol::protocol::EnvironmentConfig {
+        EnvironmentConfigState::Ready(omc_protocol::protocol::EnvironmentConfig {
             environment_hooks: Default::default(),
             allow_login_shell: true,
             workspace_roots: reviewer_environment.workspace_roots.clone(),
@@ -2050,8 +2050,8 @@ async fn spawn_internal_session_preserves_parent_lineage_without_forking_history
             windows_sandbox_level: WindowsSandboxLevel::from_config(&config),
             windows_sandbox_type: config.permissions.windows_sandbox_type,
             use_legacy_landlock: config.features.use_legacy_landlock(),
-            exec_policy: Some(codex_execpolicy::RequirementsExecPolicy::new(
-                codex_execpolicy::Policy::empty(),
+            exec_policy: Some(omc_execpolicy::RequirementsExecPolicy::new(
+                omc_execpolicy::Policy::empty(),
             )),
             plugins: Default::default(),
             mcp_policy: None,
@@ -2255,11 +2255,11 @@ async fn start_thread_seeds_extension_data_for_mcp_and_lifecycle_contributors() 
         mcp_loaded: Arc<std::sync::atomic::AtomicUsize>,
     }
 
-    impl codex_extension_api::ThreadLifecycleContributor<Config> for InitialDataRecorder {
+    impl omc_extension_api::ThreadLifecycleContributor<Config> for InitialDataRecorder {
         fn on_thread_start<'a>(
             &'a self,
-            input: codex_extension_api::ThreadStartInput<'a, Config>,
-        ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+            input: omc_extension_api::ThreadStartInput<'a, Config>,
+        ) -> omc_extension_api::ExtensionFuture<'a, ()> {
             Box::pin(async move {
                 let selected_root = input
                     .thread_store
@@ -2277,24 +2277,24 @@ async fn start_thread_seeds_extension_data_for_mcp_and_lifecycle_contributors() 
         }
     }
 
-    impl codex_extension_api::McpServerContributor<Config> for InitialDataRecorder {
+    impl omc_extension_api::McpServerContributor<Config> for InitialDataRecorder {
         fn id(&self) -> &'static str {
             "selected_root_test"
         }
 
         fn contribute<'a>(
             &'a self,
-            _context: codex_extension_api::McpServerContributionContext<'a, Config>,
-        ) -> codex_extension_api::ExtensionFuture<'a, Vec<codex_extension_api::McpServerContribution>>
+            _context: omc_extension_api::McpServerContributionContext<'a, Config>,
+        ) -> omc_extension_api::ExtensionFuture<'a, Vec<omc_extension_api::McpServerContribution>>
         {
             Box::pin(async { Vec::new() })
         }
 
         fn selected_plugins<'a>(
             &'a self,
-            context: codex_extension_api::McpServerContributionContext<'a, Config>,
-            _plugins_config: &'a codex_config::types::PluginsConfigToml,
-        ) -> codex_extension_api::ExtensionFuture<'a, Vec<codex_extension_api::SelectedPlugin<'a>>>
+            context: omc_extension_api::McpServerContributionContext<'a, Config>,
+            _plugins_config: &'a omc_config::types::PluginsConfigToml,
+        ) -> omc_extension_api::ExtensionFuture<'a, Vec<omc_extension_api::SelectedPlugin<'a>>>
         {
             Box::pin(async move {
                 if context.thread_store().is_some() {
@@ -2322,7 +2322,7 @@ async fn start_thread_seeds_extension_data_for_mcp_and_lifecycle_contributors() 
                             .clone(),
                         context.thread_store().is_some(),
                     ));
-                let mut server = codex_mcp::codex_apps_mcp_server_config(
+                let mut server = omc_mcp::codex_apps_mcp_server_config(
                     "https://selected.invalid",
                     /*apps_mcp_product_sku*/ None,
                     /*originator*/ None,
@@ -2336,16 +2336,16 @@ async fn start_thread_seeds_extension_data_for_mcp_and_lifecycle_contributors() 
                 let selected_root_id = selected_root.id;
                 let plugin_id = format!("plugin-{selected_root_id}");
                 let mcp_loaded = Arc::clone(&self.mcp_loaded);
-                vec![codex_extension_api::SelectedPlugin {
+                vec![omc_extension_api::SelectedPlugin {
                     selected_root_id: selected_root_id.clone(),
                     plugin_id: plugin_id.clone(),
-                    identity: codex_core_plugins::PluginIdentity::Local {
+                    identity: omc_core_plugins::PluginIdentity::Local {
                         plugin_id: plugin_id.clone(),
                     },
-                    enabled: codex_extension_api::PluginEnablement::Enabled,
+                    enabled: omc_extension_api::PluginEnablement::Enabled,
                     mcp: Box::pin(async move {
                         mcp_loaded.fetch_add(1, Ordering::Relaxed);
-                        codex_extension_api::SelectedPluginContribution {
+                        omc_extension_api::SelectedPluginContribution {
                             plugin_display_name: plugin_id,
                             source_environment_id,
                             connector_ids: vec![format!("{selected_root_id}-connector")],
@@ -2381,7 +2381,7 @@ async fn start_thread_seeds_extension_data_for_mcp_and_lifecycle_contributors() 
         mcp_observed: Arc::clone(&mcp_observed),
         mcp_loaded: Arc::clone(&mcp_loaded),
     });
-    let mut extensions = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut extensions = omc_extension_api::ExtensionRegistryBuilder::new();
     extensions.thread_lifecycle_contributor(recorder.clone());
     extensions.mcp_server_contributor(recorder.clone());
     let auth_manager =
@@ -2396,7 +2396,7 @@ async fn start_thread_seeds_extension_data_for_mcp_and_lifecycle_contributors() 
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         Arc::new(extensions.build()),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,
@@ -2407,7 +2407,7 @@ async fn start_thread_seeds_extension_data_for_mcp_and_lifecycle_contributors() 
         /*external_time_provider*/ None,
     );
     let selected_root_init = |id: &str, environment_id: &str| {
-        let mut init = codex_extension_api::ExtensionDataInit::new();
+        let mut init = omc_extension_api::ExtensionDataInit::new();
         init.insert(vec![SelectedCapabilityRoot {
             id: id.to_string(),
             location: CapabilityRootLocation::Environment {
@@ -2439,7 +2439,7 @@ async fn start_thread_seeds_extension_data_for_mcp_and_lifecycle_contributors() 
         .expect("start second thread");
     let first_session = &first_thread.thread.session;
     let first_originator = first_session.originator().await;
-    let host_context = codex_extension_api::McpServerContributionContext::for_host(
+    let host_context = omc_extension_api::McpServerContributionContext::for_host(
         &config,
         Some(&first_session.services.mcp_thread_init),
         Some(&first_originator),
@@ -2502,8 +2502,8 @@ async fn start_thread_seeds_extension_data_for_mcp_and_lifecycle_contributors() 
             ("selected-b".to_string(), second_session_source, true),
         ]
     );
-    let selected_servers = |config: &codex_mcp::McpConfig| {
-        codex_mcp::configured_mcp_servers(config)
+    let selected_servers = |config: &omc_mcp::McpConfig| {
+        omc_mcp::configured_mcp_servers(config)
             .into_iter()
             .filter(|(name, _)| name.starts_with("selected-"))
             .map(|(name, server)| (name, server.environment_id))
@@ -2521,28 +2521,28 @@ async fn start_thread_seeds_extension_data_for_mcp_and_lifecycle_contributors() 
         (&first_resolved, "selected-a", "env-a"),
         (&second_resolved.config, "selected-b", "env-b"),
     ] {
-        let key = codex_mcp::McpServerKey::in_environment(source_environment_id, name);
+        let key = omc_mcp::McpServerKey::in_environment(source_environment_id, name);
         let server = config
             .mcp_server_catalog
             .server(&key)
             .expect("selected plugin server should be registered");
         let plugin_id = format!("plugin-{name}");
-        let mut expected = codex_mcp::ResolvedMcpCatalog::builder();
-        expected.register(codex_mcp::McpServerRegistration::from_selected_plugin(
+        let mut expected = omc_mcp::ResolvedMcpCatalog::builder();
+        expected.register(omc_mcp::McpServerRegistration::from_selected_plugin(
             name.to_string(),
-            codex_mcp::McpPluginAttribution::new(plugin_id.clone(), plugin_id),
+            omc_mcp::McpPluginAttribution::new(plugin_id.clone(), plugin_id),
             /*selection_order*/ 0,
             source_environment_id,
             server.config().clone(),
         ));
         assert_eq!(Some(server), expected.build().server(&key));
     }
-    let codex_apps_server = codex_mcp::configured_mcp_servers(&first_resolved)
-        .remove(codex_mcp::CODEX_APPS_MCP_SERVER_NAME)
+    let codex_apps_server = omc_mcp::configured_mcp_servers(&first_resolved)
+        .remove(omc_mcp::CODEX_APPS_MCP_SERVER_NAME)
         .expect("Codex Apps server should be configured");
     let codex_apps_headers = match codex_apps_server.transport {
-        codex_config::McpServerTransportConfig::StreamableHttp { http_headers, .. } => http_headers,
-        codex_config::McpServerTransportConfig::Stdio { .. } => {
+        omc_config::McpServerTransportConfig::StreamableHttp { http_headers, .. } => http_headers,
+        omc_config::McpServerTransportConfig::Stdio { .. } => {
             panic!("Codex Apps server should use streamable HTTP")
         }
     };
@@ -2554,7 +2554,7 @@ async fn start_thread_seeds_extension_data_for_mcp_and_lifecycle_contributors() 
     );
     // A supplied plugin denial or unavailable environment must also restrict host projections.
     let disabled_plugins = ["plugin-selected-a".to_string()];
-    let pending_environments = [codex_protocol::protocol::TurnEnvironmentSelection {
+    let pending_environments = [omc_protocol::protocol::TurnEnvironmentSelection {
         environment_id: "env-a".to_string(),
         cwd: PathUri::parse("file:///plugins").expect("environment cwd"),
         workspace_roots: vec![],
@@ -2578,7 +2578,7 @@ async fn start_thread_seeds_extension_data_for_mcp_and_lifecycle_contributors() 
             .runtime_config(context)
             .await;
         assert_eq!(
-            codex_mcp::configured_mcp_servers(&resolved)
+            omc_mcp::configured_mcp_servers(&resolved)
                 .get("selected-a")
                 .is_some_and(|server| server.enabled),
             enabled,
@@ -2603,7 +2603,7 @@ async fn start_thread_seeds_extension_data_for_mcp_and_lifecycle_contributors() 
                 toml::from_str(policy).expect("plugin policy"),
             )
             .expect("plugin policy layers");
-        config.plugins = toml::from_str::<codex_config::config_toml::ConfigToml>(policy)
+        config.plugins = toml::from_str::<omc_config::config_toml::ConfigToml>(policy)
             .unwrap()
             .plugins;
         let loaded_before = mcp_loaded.load(Ordering::Relaxed);
@@ -2661,7 +2661,7 @@ async fn start_thread_seeds_extension_data_for_mcp_and_lifecycle_contributors() 
             .services
             .mcp_manager
             .selected_plugins_for_step(
-                codex_extension_api::McpServerContributionContext::for_step(
+                omc_extension_api::McpServerContributionContext::for_step(
                     &config,
                     &first_session.services.mcp_thread_init,
                     &first_session.services.thread_extension_data,
@@ -2700,7 +2700,7 @@ async fn selected_capability_roots_round_trip_through_fork() {
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         init_state_db(&config).await,
     );
     let selected_roots = vec![SelectedCapabilityRoot {
@@ -2759,7 +2759,7 @@ async fn selected_capability_roots_respect_startup_precedence_and_isolation() {
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         init_state_db(&config).await,
     );
     let root = |id: &str| SelectedCapabilityRoot {
@@ -2869,7 +2869,7 @@ async fn resume_and_fork_do_not_restore_thread_environments_from_rollout() {
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,
@@ -3032,7 +3032,7 @@ async fn explicit_installation_id_skips_codex_home_file() {
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,
@@ -3079,7 +3079,7 @@ async fn resume_active_thread_from_rollout_returns_running_thread() {
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,
@@ -3148,7 +3148,7 @@ async fn resume_stopped_thread_from_rollout_spawns_new_thread() {
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,
@@ -3224,7 +3224,7 @@ async fn resume_stopped_thread_from_rollout_preserves_thread_source() {
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,
@@ -3314,7 +3314,7 @@ async fn subtree_listing_uses_injected_graph_store_without_state_db() {
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,
@@ -3365,7 +3365,7 @@ async fn rollout_path_resume_and_fork_read_history_through_thread_store() {
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,
@@ -3478,7 +3478,7 @@ async fn metadata_update_without_result_reads_only_when_the_caller_needs_the_thr
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,
@@ -3614,7 +3614,7 @@ async fn new_uses_active_provider_for_model_refresh(with_cache: bool) {
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,
@@ -3652,10 +3652,10 @@ async fn new_uses_active_provider_for_model_refresh(with_cache: bool) {
         "chatgpt_cca",
     ] {
         let mut model =
-            codex_models_manager::model_info::model_info_from_slug("remote-search-model");
+            omc_models_manager::model_info::model_info_from_slug("remote-search-model");
         model.description = Some(originator.to_string());
         model.supports_search_tool = true;
-        model.tool_mode = Some(codex_protocol::openai_models::ToolMode::CodeModeOnly);
+        model.tool_mode = Some(omc_protocol::openai_models::ToolMode::CodeModeOnly);
         model.use_responses_lite = true;
         wiremock::Mock::given(wiremock::matchers::method("GET"))
             .and(wiremock::matchers::path("/models"))
@@ -3771,7 +3771,7 @@ async fn startup_catalog_cache_policy_controls_refresh() {
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Custom("test-embedder".to_string()),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,
@@ -4027,7 +4027,7 @@ async fn interrupted_fork_snapshot_does_not_synthesize_turn_id_for_legacy_histor
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,
@@ -4135,7 +4135,7 @@ async fn interrupted_fork_snapshot_preserves_explicit_turn_metadata() {
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,
@@ -4231,7 +4231,7 @@ async fn interrupted_fork_snapshot_uses_persisted_mid_turn_history_without_live_
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,

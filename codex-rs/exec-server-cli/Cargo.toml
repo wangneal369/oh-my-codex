@@ -1,11 +1,11 @@
 [package]
-name = "codex-exec-server-cli"
+name = "omc-exec-server-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "codex-exec-server"
+name = "omc-exec-server"
 path = "src/main.rs"
 
 [lib]
@@ -17,21 +17,21 @@ workspace = true
 [dependencies]
 anyhow = { workspace = true }
 clap = { workspace = true, features = ["derive", "env"] }
-codex-api = { workspace = true }
-codex-app-server = { workspace = true }
-codex-arg0 = { workspace = true }
-codex-build-info = { workspace = true }
-codex-config = { workspace = true }
-codex-core = { workspace = true }
-codex-exec-server = { workspace = true }
-codex-http-client = { workspace = true }
-codex-login = { workspace = true }
-codex-model-provider = { workspace = true }
-codex-protocol = { workspace = true }
-codex-sandboxing = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-cli = { workspace = true }
-codex-websocket-auth = { workspace = true }
+omc-api = { workspace = true }
+omc-app-server = { workspace = true }
+omc-arg0 = { workspace = true }
+omc-build-info = { workspace = true }
+omc-config = { workspace = true }
+omc-core = { workspace = true }
+omc-exec-server = { workspace = true }
+omc-http-client = { workspace = true }
+omc-login = { workspace = true }
+omc-model-provider = { workspace = true }
+omc-protocol = { workspace = true }
+omc-sandboxing = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-cli = { workspace = true }
+omc-websocket-auth = { workspace = true }
 http = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
@@ -47,9 +47,9 @@ tikv-jemallocator = { workspace = true }
 [dev-dependencies]
 assert_matches = { workspace = true }
 chrono = { workspace = true }
-codex-exec-server-test-support = { workspace = true }
-codex-utils-cargo-bin = { workspace = true }
-codex-utils-process = { workspace = true }
+omc-exec-server-test-support = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
+omc-utils-process = { workspace = true }
 futures = { workspace = true }
 insta = { workspace = true }
 jsonwebtoken = { workspace = true }

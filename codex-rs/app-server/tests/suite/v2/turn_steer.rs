@@ -7,27 +7,27 @@ use app_test_support::create_command_execution_sse_response;
 use app_test_support::create_mock_responses_server_sequence;
 use app_test_support::create_mock_responses_server_sequence_unchecked;
 use app_test_support::write_mock_responses_config_toml_with_chatgpt_base_url;
-use codex_app_server::INPUT_TOO_LARGE_ERROR_CODE;
-use codex_app_server::INVALID_PARAMS_ERROR_CODE;
-use codex_app_server_protocol::AdditionalContextEntry;
-use codex_app_server_protocol::AdditionalContextKind;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ItemStartedNotification;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::JSONRPCNotification;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadListResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnSteerParams;
-use codex_app_server_protocol::TurnSteerResponse;
-use codex_app_server_protocol::UserInput as V2UserInput;
-use codex_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS;
-use codex_state::SqlitePoolWriteExt;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_app_server::INPUT_TOO_LARGE_ERROR_CODE;
+use omc_app_server::INVALID_PARAMS_ERROR_CODE;
+use omc_app_server_protocol::AdditionalContextEntry;
+use omc_app_server_protocol::AdditionalContextKind;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ItemStartedNotification;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::JSONRPCNotification;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadListResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnSteerParams;
+use omc_app_server_protocol::TurnSteerResponse;
+use omc_app_server_protocol::UserInput as V2UserInput;
+use omc_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS;
+use omc_state::SqlitePoolWriteExt;
+use omc_utils_absolute_path::test_support::PathExt;
 use core_test_support::skip_if_remote;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
@@ -132,7 +132,7 @@ async fn turn_steer_requires_active_turn() -> Result<()> {
     .await??;
     assert_eq!(
         error.error,
-        codex_app_server_protocol::JSONRPCErrorError {
+        omc_app_server_protocol::JSONRPCErrorError {
             code: -32600,
             message: "additional context name must match [a-z][a-z0-9_]{0,63}".to_owned(),
             data: None,
@@ -216,7 +216,7 @@ async fn turn_steer_rejects_oversized_text_input_without_advancing_recency() -> 
     )
     .await??;
 
-    let sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.abs());
+    let sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.abs());
     let pool = sqlite.open_read_write_pool(&sqlite.state_db_path()).await?;
     // Rollback mode can defer indexing a new thread until its first flush.
     let recency = || {

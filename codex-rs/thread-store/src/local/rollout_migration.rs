@@ -18,16 +18,16 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::DateTime;
-use codex_app_server_protocol::project_rollout_line;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSource;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutLine;
-use codex_rollout::RolloutMaintenanceGuard;
+use omc_app_server_protocol::project_rollout_line;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSource;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutLine;
+use omc_rollout::RolloutMaintenanceGuard;
 use serde::Serialize;
 use tokio::fs::File;
 use tokio::io::AsyncBufReadExt;
@@ -333,7 +333,7 @@ impl LocalThreadStore {
         let maintenance_guard = match options.mode {
             RolloutMigrationMode::DryRun => None,
             RolloutMigrationMode::Apply => Some(
-                codex_rollout::try_acquire_rollout_maintenance_lock(&self.config.codex_home)
+                omc_rollout::try_acquire_rollout_maintenance_lock(&self.config.codex_home)
                     .map_err(migration_error)?
                     .ok_or_else(|| ThreadStoreError::Conflict {
                         message: "rollout compression or another migration is already running"
@@ -349,23 +349,23 @@ impl LocalThreadStore {
             RolloutMigrationPaths::Known(paths) => paths,
         };
         if !options.thread_ids.is_empty()
-            && let Ok(rows) = codex_state::read_thread_rollout_paths(&self.config.sqlite).await
+            && let Ok(rows) = omc_state::read_thread_rollout_paths(&self.config.sqlite).await
         {
             let selected = options.thread_ids.iter().copied().collect::<HashSet<_>>();
             let mut needs_header = HashMap::with_capacity(rows.len());
             for (owner, path) in rows {
                 let inspect = selected.contains(&owner)
-                    || codex_rollout::thread_id_from_rollout_path(&path) != Some(owner);
+                    || omc_rollout::thread_id_from_rollout_path(&path) != Some(owner);
                 // Conflicting rows can name the same plain or compressed file.
                 needs_header
-                    .entry(codex_rollout::plain_rollout_path(&path))
+                    .entry(omc_rollout::plain_rollout_path(&path))
                     .and_modify(|inspect| *inspect = true)
                     .or_insert(inspect);
             }
             paths.retain(|path| {
                 // Unindexed files may have been renamed. Their header still decides ownership.
                 needs_header
-                    .get(&codex_rollout::plain_rollout_path(path))
+                    .get(&omc_rollout::plain_rollout_path(path))
                     .copied()
                     .unwrap_or(true)
             });
@@ -383,7 +383,7 @@ impl LocalThreadStore {
                 .iter()
                 .filter_map(|path| thread_id_from_rollout_filename(path))
                 .collect();
-            codex_rollout::find_thread_names_by_ids(&self.config.codex_home, &thread_ids)
+            omc_rollout::find_thread_names_by_ids(&self.config.codex_home, &thread_ids)
                 .await
                 .unwrap_or_default()
         } else {
@@ -426,7 +426,7 @@ impl LocalThreadStore {
     ) -> ThreadStoreResult<Option<RolloutMigrationOutcome>> {
         let mut retried_moved_path = false;
         let metadata = loop {
-            let error = match codex_rollout::read_session_meta_line(&path).await {
+            let error = match omc_rollout::read_session_meta_line(&path).await {
                 Ok(metadata) => break metadata,
                 Err(error) if !retried_moved_path && error.kind() == io::ErrorKind::NotFound => {
                     // A different Codex process can archive or compress this rollout after path
@@ -465,7 +465,7 @@ impl LocalThreadStore {
                     }
                     Err(error) => return Err(error),
                 };
-                match codex_rollout::read_session_meta_line(&path).await {
+                match omc_rollout::read_session_meta_line(&path).await {
                     Ok(metadata) => break metadata,
                     Err(error) => error,
                 }
@@ -1002,7 +1002,7 @@ impl LocalThreadStore {
                 && matches!(
                     &line.item,
                     RolloutItem::EventMsg {
-                        event: codex_protocol::protocol::EventMsg::ThreadRolledBack(_),
+                        event: omc_protocol::protocol::EventMsg::ThreadRolledBack(_),
                         ..
                     }
                 )
@@ -1105,7 +1105,7 @@ impl LocalThreadStore {
         rollout_path: &Path,
         journal_path: &Path,
     ) -> ThreadStoreResult<()> {
-        let Ok(metadata) = codex_rollout::read_session_meta_line(rollout_path).await else {
+        let Ok(metadata) = omc_rollout::read_session_meta_line(rollout_path).await else {
             return Ok(());
         };
         if metadata.meta.history_mode == ThreadHistoryMode::Paginated {
@@ -1183,7 +1183,7 @@ impl LocalThreadStore {
         rollout_path: &Path,
         limiter: &mut RolloutMigrationRateLimiter,
     ) -> ThreadStoreResult<()> {
-        let subagent_history_start_ordinal = codex_rollout::read_session_meta_line(rollout_path)
+        let subagent_history_start_ordinal = omc_rollout::read_session_meta_line(rollout_path)
             .await
             .map_err(migration_error)?
             .meta
@@ -1336,7 +1336,7 @@ async fn find_rollout_paths(root: &Path) -> ThreadStoreResult<Vec<PathBuf>> {
             {
                 let path = entry.path();
                 if name.ends_with(".jsonl.zst")
-                    && tokio::fs::try_exists(codex_rollout::plain_rollout_path(&path))
+                    && tokio::fs::try_exists(omc_rollout::plain_rollout_path(&path))
                         .await
                         .map_err(migration_error)?
                 {
@@ -1352,9 +1352,9 @@ async fn find_rollout_paths(root: &Path) -> ThreadStoreResult<Vec<PathBuf>> {
 }
 
 async fn find_all_rollout_paths(codex_home: &Path) -> ThreadStoreResult<Vec<PathBuf>> {
-    let mut paths = find_rollout_paths(&codex_home.join(codex_rollout::SESSIONS_SUBDIR)).await?;
+    let mut paths = find_rollout_paths(&codex_home.join(omc_rollout::SESSIONS_SUBDIR)).await?;
     paths.extend(
-        find_rollout_paths(&codex_home.join(codex_rollout::ARCHIVED_SESSIONS_SUBDIR)).await?,
+        find_rollout_paths(&codex_home.join(omc_rollout::ARCHIVED_SESSIONS_SUBDIR)).await?,
     );
     Ok(paths)
 }
@@ -1363,7 +1363,7 @@ async fn find_current_rollout_path(
     codex_home: &Path,
     stale_path: &Path,
 ) -> ThreadStoreResult<Option<PathBuf>> {
-    let plain_path = codex_rollout::plain_rollout_path(stale_path);
+    let plain_path = omc_rollout::plain_rollout_path(stale_path);
     let Some(file_name) = plain_path.file_name() else {
         return Ok(None);
     };
@@ -1371,7 +1371,7 @@ async fn find_current_rollout_path(
         .await?
         .into_iter()
         .find(|candidate| {
-            codex_rollout::plain_rollout_path(candidate).file_name() == Some(file_name)
+            omc_rollout::plain_rollout_path(candidate).file_name() == Some(file_name)
         }))
 }
 

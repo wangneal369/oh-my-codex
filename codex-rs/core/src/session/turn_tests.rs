@@ -6,16 +6,16 @@ use crate::session::UserInputMetadata;
 use crate::session::tests::attach_thread_persistence;
 use crate::session::tests::make_session_and_context;
 use crate::session::turn_recording::record_pending_input;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::NativeRealtimeOrigin;
-use codex_extension_api::TurnItemContributor;
-use codex_protocol::ResponseItemId;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::ItemStartedEvent;
-use codex_protocol::protocol::RealtimeConversationStartedEvent;
-use codex_protocol::protocol::RealtimeConversationVersion;
-use codex_protocol::protocol::RealtimeHandoffRequested;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::NativeRealtimeOrigin;
+use omc_extension_api::TurnItemContributor;
+use omc_protocol::ResponseItemId;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::ItemStartedEvent;
+use omc_protocol::protocol::RealtimeConversationStartedEvent;
+use omc_protocol::protocol::RealtimeConversationVersion;
+use omc_protocol::protocol::RealtimeHandoffRequested;
 use futures::FutureExt;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
@@ -136,8 +136,8 @@ async fn failed_realtime_receipt_preserves_sibling_input_before_sampling() {
 
 #[tokio::test]
 async fn agent_mail_clears_native_realtime_origin() {
-    use codex_protocol::AgentPath;
-    use codex_protocol::protocol::InterAgentCommunication;
+    use omc_protocol::AgentPath;
+    use omc_protocol::protocol::InterAgentCommunication;
 
     let (session, turn) = make_session_and_context().await;
     InputOrigin::Accepted(NativeRealtimeOrigin::Voice {
@@ -212,7 +212,7 @@ async fn realtime_sampling_pairs_history_with_confirmed_input() {
             .record_input_item(
                 &turn,
                 turn.model_info(),
-                codex_history::ResponseItemEnvelope::new(item),
+                omc_history::ResponseItemEnvelope::new(item),
                 InputOrigin::transcript(Some(call)),
             )
             .await
@@ -287,10 +287,10 @@ impl TurnItemContributor for RewriteAgentMessageContributor {
         _thread_store: &'a ExtensionData,
         _turn_store: &'a ExtensionData,
         item: &'a mut TurnItem,
-    ) -> codex_extension_api::ExtensionFuture<'a, Result<(), String>> {
+    ) -> omc_extension_api::ExtensionFuture<'a, Result<(), String>> {
         Box::pin(async move {
             if let TurnItem::AgentMessage(agent_message) = item {
-                agent_message.phase = Some(codex_protocol::models::MessagePhase::Commentary);
+                agent_message.phase = Some(omc_protocol::models::MessagePhase::Commentary);
                 agent_message.content = vec![AgentMessageContent::Text {
                     text: "<proposed_plan>\n- Verify the cache\n</proposed_plan>\nplan contributed assistant text".to_string(),
                 }];
@@ -319,7 +319,7 @@ fn assistant_output_text(text: &str) -> ResponseItem {
 #[test]
 fn post_sampling_token_estimate_is_disabled_by_always_on_sinks() {
     let subscriber = tracing_subscriber::registry()
-        .with(tracing_subscriber::fmt::layer().with_filter(codex_state::log_db::default_filter()));
+        .with(tracing_subscriber::fmt::layer().with_filter(omc_state::log_db::default_filter()));
 
     static METADATA: tracing::Metadata<'static> = tracing::metadata! {
         name: "post sampling token estimate filter probe",
@@ -343,7 +343,7 @@ async fn plan_mode_uses_contributed_turn_item_for_last_agent_message() {
             selected.collaboration_mode.mode = ModeKind::Plan;
         });
     });
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::new();
     builder.turn_item_contributor(Arc::new(RewriteAgentMessageContributor));
     session.services.extensions = Arc::new(builder.build());
     let mut state =
@@ -441,12 +441,12 @@ async fn plan_attempts_only_reuse_unfinished_item_ids() {
 
 #[test]
 fn realtime_user_verification_notice_excludes_request_payload() {
-    let event = EventMsg::ElicitationRequest(codex_protocol::approvals::ElicitationRequestEvent {
+    let event = EventMsg::ElicitationRequest(omc_protocol::approvals::ElicitationRequestEvent {
         turn_id: None,
         server_name: "private-server-name".to_string(),
         environment_id: None,
-        id: codex_protocol::mcp::RequestId::String("private-request-id".to_string()),
-        request: codex_protocol::approvals::ElicitationRequest::UserVerification {
+        id: omc_protocol::mcp::RequestId::String("private-request-id".to_string()),
+        request: omc_protocol::approvals::ElicitationRequest::UserVerification {
             meta: None,
             title: "private-title".to_string(),
             description: "private-description".to_string(),
@@ -464,13 +464,13 @@ fn realtime_user_verification_notice_excludes_request_payload() {
 
 #[tokio::test]
 async fn file_image_model_downshift_uses_the_incoming_turn_gate() {
-    use codex_history::CodexHarnessMetadata;
-    use codex_history::PreviousTurnSettings;
-    use codex_protocol::models::FunctionCallOutputContentItem;
-    use codex_protocol::models::FunctionCallOutputPayload;
-    use codex_protocol::models::ImageDetail;
-    use codex_protocol::models::ImageReference;
-    use codex_utils_output_truncation::TruncationPolicy;
+    use omc_history::CodexHarnessMetadata;
+    use omc_history::PreviousTurnSettings;
+    use omc_protocol::models::FunctionCallOutputContentItem;
+    use omc_protocol::models::FunctionCallOutputPayload;
+    use omc_protocol::models::ImageDetail;
+    use omc_protocol::models::ImageReference;
+    use omc_utils_output_truncation::TruncationPolicy;
 
     let (session, mut turn) = make_session_and_context().await;
     crate::session::tests::update_turn_settings_for_test(&mut turn, |settings| {

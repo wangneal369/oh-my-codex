@@ -2,17 +2,17 @@
 
 use super::*;
 use crate::session::tests::make_session_and_context;
-use codex_network_proxy::NetworkMode;
-use codex_network_proxy::NetworkProxyConfig;
-use codex_network_proxy::environment_policy_from_config;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_sandboxing::SandboxType;
-use codex_utils_path_uri::PathUri;
+use omc_network_proxy::NetworkMode;
+use omc_network_proxy::NetworkProxyConfig;
+use omc_network_proxy::environment_policy_from_config;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_sandboxing::SandboxType;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::sync::Arc;
@@ -277,9 +277,9 @@ async fn enabling_windows_sandbox_respects_the_launch_backend(
     assert_eq!(
         environment.windows_sandbox_selection_for_turn_metadata(),
         if sandbox_type == SandboxType::WindowsMxc {
-            codex_file_system::WindowsSandboxSelection::Mxc
+            omc_file_system::WindowsSandboxSelection::Mxc
         } else {
-            codex_file_system::WindowsSandboxSelection::Disabled
+            omc_file_system::WindowsSandboxSelection::Disabled
         }
     );
     let permissions = TerminalPermissions::for_launch(

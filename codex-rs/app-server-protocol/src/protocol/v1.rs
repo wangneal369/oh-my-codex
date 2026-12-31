@@ -3,21 +3,21 @@ use std::path::PathBuf;
 
 use crate::JsonSchema;
 use crate::TS;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::ForcedLoginMethod;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::config_types::SandboxMode;
-use codex_protocol::config_types::Verbosity;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::parse_command::ParsedCommand;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::FileChange;
-pub use codex_protocol::protocol::GitSha;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::protocol::SandboxPolicy;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::ForcedLoginMethod;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::config_types::SandboxMode;
+use omc_protocol::config_types::Verbosity;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::parse_command::ParsedCommand;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::FileChange;
+pub use omc_protocol::protocol::GitSha;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::protocol::SandboxPolicy;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -146,8 +146,8 @@ pub struct GitDiffToRemoteResponse {
 #[serde(rename_all = "camelCase")]
 pub struct ApplyPatchApprovalParams {
     pub conversation_id: ThreadId,
-    /// Use to correlate this with [codex_protocol::protocol::PatchApplyBeginEvent]
-    /// and [codex_protocol::protocol::PatchApplyEndEvent].
+    /// Use to correlate this with [omc_protocol::protocol::PatchApplyBeginEvent]
+    /// and [omc_protocol::protocol::PatchApplyEndEvent].
     pub call_id: String,
     pub file_changes: HashMap<String, FileChange>,
     /// Optional explanatory reason (e.g. request for extra write access).
@@ -167,8 +167,8 @@ pub struct ApplyPatchApprovalResponse {
 #[serde(rename_all = "camelCase")]
 pub struct ExecCommandApprovalParams {
     pub conversation_id: ThreadId,
-    /// Use to correlate this with [codex_protocol::protocol::ExecCommandBeginEvent]
-    /// and [codex_protocol::protocol::ExecCommandEndEvent].
+    /// Use to correlate this with [omc_protocol::protocol::ExecCommandBeginEvent]
+    /// and [omc_protocol::protocol::ExecCommandEndEvent].
     pub call_id: String,
     /// Identifier for this specific approval callback.
     pub approval_id: Option<String>,

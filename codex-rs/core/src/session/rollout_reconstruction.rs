@@ -1,12 +1,12 @@
 use super::*;
 use crate::context::world_state::WorldStateSnapshot;
 use crate::context_manager::is_instruction_turn_boundary;
-use codex_history::ResponseItemEnvelope;
-use codex_history::TurnAttribution;
-use codex_protocol::ContextWindowId;
-use codex_protocol::protocol::SessionContextWindow;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_utils_output_truncation::TruncationPolicy;
+use omc_history::ResponseItemEnvelope;
+use omc_history::TurnAttribution;
+use omc_protocol::ContextWindowId;
+use omc_protocol::protocol::SessionContextWindow;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_utils_output_truncation::TruncationPolicy;
 use std::collections::BTreeSet;
 
 // Return value of `Session::reconstruct_history_from_rollout`, bundling the rebuilt history with
@@ -15,8 +15,8 @@ use std::collections::BTreeSet;
 pub(crate) struct RolloutReconstruction {
     pub(super) history: Vec<ResponseItemEnvelope>,
     pub(super) rejected_audio_file_ids: BTreeSet<String>,
-    pub(crate) retained_context: codex_history::RetainedContext,
-    pub(super) guardian_history: Option<codex_history::GuardianHistoryCheckpoint>,
+    pub(crate) retained_context: omc_history::RetainedContext,
+    pub(super) guardian_history: Option<omc_history::GuardianHistoryCheckpoint>,
     pub(super) last_started_turn_id: Option<String>,
     pub(super) previous_turn_settings: Option<PreviousTurnSettings>,
     pub(super) reference_context_item: Option<TurnContextItem>,
@@ -199,7 +199,7 @@ impl Session {
             .await
             .session_configuration
             .guardian_retention;
-        let retention = policy.map(|policy| codex_history::MessageRetention {
+        let retention = policy.map(|policy| omc_history::MessageRetention {
             thread_id: self.thread_id(),
             policy,
         });
@@ -226,12 +226,12 @@ impl ContextManager {
     pub(crate) fn reconstruct_rollout(
         rollout_items: &[RolloutItem],
         history_mode: ThreadHistoryMode,
-        create_history: impl FnOnce(codex_thread_context_ids::ThreadContextIds) -> Self,
+        create_history: impl FnOnce(omc_thread_context_ids::ThreadContextIds) -> Self,
         truncation_policy: TruncationPolicy,
     ) -> RolloutReconstruction {
         // Reconstruction may mint temporary revisions before restoring durable ones.
         // Use an independent allocator for replay.
-        let ids = codex_history::context_ids_from_rollout(rollout_items);
+        let ids = omc_history::context_ids_from_rollout(rollout_items);
         let mut history = create_history(ids);
         // Rejection facts are durable across compaction boundaries. File IDs are immutable,
         // so retaining a fact after rollback is conservative and cannot suppress a different
@@ -581,8 +581,8 @@ impl ContextManager {
             .iter()
             .filter_map(|item| match item {
                 RolloutItem::RealtimeItem(item) => match &item.content {
-                    codex_protocol::realtime::RealtimeItemContent::SessionInputSaved {
-                        reason: codex_protocol::realtime::SessionInputReason::SessionEnd,
+                    omc_protocol::realtime::RealtimeItemContent::SessionInputSaved {
+                        reason: omc_protocol::realtime::SessionInputReason::SessionEnd,
                         input_item_id,
                         ..
                     } => Some(input_item_id.as_str()),

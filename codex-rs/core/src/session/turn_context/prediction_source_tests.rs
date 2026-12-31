@@ -4,9 +4,9 @@ use super::*;
 use crate::session::tests::make_session_and_context_with_auth_and_config_and_rx;
 use crate::session::turn_context::NewTurnContextOptions;
 use crate::state::TurnKind;
-use codex_login::CodexAuth;
-use codex_protocol::protocol::TurnSettingsUpdate;
-use codex_protocol::protocol::TurnSettingsUpdateOutcome;
+use omc_login::CodexAuth;
+use omc_protocol::protocol::TurnSettingsUpdate;
+use omc_protocol::protocol::TurnSettingsUpdateOutcome;
 use pretty_assertions::assert_eq;
 use tokio::sync::Notify;
 

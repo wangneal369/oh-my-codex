@@ -1,11 +1,11 @@
-use codex_config::ConfigLayerStack;
-use codex_config::ConfigPathContext;
-use codex_config::RequirementSource;
-use codex_config::SandboxModeRequirement;
-use codex_config::Sourced;
-use codex_config::permissions_toml::PermissionsToml;
-use codex_config::sandbox_mode_requirement_for_permission_profile;
-use codex_protocol::models::PermissionProfile;
+use omc_config::ConfigLayerStack;
+use omc_config::ConfigPathContext;
+use omc_config::RequirementSource;
+use omc_config::SandboxModeRequirement;
+use omc_config::Sourced;
+use omc_config::permissions_toml::PermissionsToml;
+use omc_config::sandbox_mode_requirement_for_permission_profile;
+use omc_protocol::models::PermissionProfile;
 
 use super::ConstraintError;
 use super::ConstraintResult;

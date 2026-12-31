@@ -1,11 +1,11 @@
-use codex_core::test_support::all_model_presets;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::openai_models::ConfigShellToolType;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelMessages;
-use codex_protocol::openai_models::ModelPreset;
-use codex_protocol::openai_models::ModelVisibility;
-use codex_protocol::openai_models::TruncationPolicyConfig;
+use omc_core::test_support::all_model_presets;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::openai_models::ConfigShellToolType;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelMessages;
+use omc_protocol::openai_models::ModelPreset;
+use omc_protocol::openai_models::ModelVisibility;
+use omc_protocol::openai_models::TruncationPolicyConfig;
 use std::path::Path;
 
 /// Convert a ModelPreset to ModelInfo for cache storage.
@@ -125,20 +125,20 @@ pub async fn write_models_cache_with_models(
     codex_home: &Path,
     models: Vec<ModelInfo>,
 ) -> std::io::Result<()> {
-    let config = codex_core::config::ConfigBuilder::default()
-        .loader_overrides(codex_config::LoaderOverrides::without_managed_config_for_tests())
+    let config = omc_core::config::ConfigBuilder::default()
+        .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
         .codex_home(codex_home.to_path_buf())
         .build()
         .await?;
-    let auth = codex_login::CodexAuth::from_auth_storage(
+    let auth = omc_login::CodexAuth::from_auth_storage(
         codex_home,
         config.cli_auth_credentials_store_mode,
         Some(&config.chatgpt_base_url),
         config.auth_keyring_backend_kind(),
-        &codex_login::test_support::transport_default_auth_route_config(),
+        &omc_login::test_support::transport_default_auth_route_config(),
     )
     .await?;
-    let cache = codex_model_provider::test_support::models_cache_entry(
+    let cache = omc_model_provider::test_support::models_cache_entry(
         &config.model_provider,
         auth.as_ref(),
         models,

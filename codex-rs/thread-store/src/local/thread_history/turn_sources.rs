@@ -2,8 +2,8 @@
 
 use std::ops::Range;
 
-use codex_app_server_protocol::ThreadHistoryChangeSet;
-use codex_protocol::ThreadId;
+use omc_app_server_protocol::ThreadHistoryChangeSet;
+use omc_protocol::ThreadId;
 
 use super::LocalThreadStore;
 use super::thread_history_error;
@@ -22,7 +22,7 @@ pub enum TurnChange {
     FileEdits {
         rollout: ThreadId,
         turn_id: String,
-        edits: Vec<codex_app_server_protocol::ThreadTurnMetadataFileEdit>,
+        edits: Vec<omc_app_server_protocol::ThreadTurnMetadataFileEdit>,
     },
 }
 

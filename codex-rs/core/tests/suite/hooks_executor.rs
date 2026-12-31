@@ -1,37 +1,37 @@
 use anyhow::Context;
 use anyhow::Result;
-use codex_config::McpServerConfig;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::EnvironmentConfig;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_core::shell::ShellType;
-use codex_core::shell::get_shell;
-use codex_core::windows_sandbox::WindowsSandboxLevelExt;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_exec_server::EnvironmentConfigReadParams;
-use codex_exec_server::ExecServerRuntimeOptions;
-use codex_features::Feature;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::HookRunStatus;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::protocol::TurnEnvironmentRequest;
-use codex_protocol::protocol::TurnEnvironmentRequests;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_protocol::request_user_input::RequestUserInputAnswer;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_protocol::user_input::UserInput;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_config::McpServerConfig;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::EnvironmentConfig;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_core::shell::ShellType;
+use omc_core::shell::get_shell;
+use omc_core::windows_sandbox::WindowsSandboxLevelExt;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_exec_server::EnvironmentConfigReadParams;
+use omc_exec_server::ExecServerRuntimeOptions;
+use omc_features::Feature;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::HookRunStatus;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::protocol::TurnEnvironmentRequest;
+use omc_protocol::protocol::TurnEnvironmentRequests;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::request_user_input::RequestUserInputAnswer;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_protocol::user_input::UserInput;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use core_test_support::AnswerPrompt;
 use core_test_support::TestTargetOs;
 use core_test_support::apps_test_server::AppsTestServer;
@@ -288,8 +288,8 @@ async fn mcp_hooks_preserve_ownership_with_same_named_servers() -> Result<()> {
                 endpoint.uri(),
             ),
         )?;
-        let mut executor = Command::from(codex_utils_process::background_command(
-            codex_utils_cargo_bin::cargo_bin("omc")?,
+        let mut executor = Command::from(omc_utils_process::background_command(
+            omc_utils_cargo_bin::cargo_bin("omc")?,
         ))
         .args(["exec-server", "--listen", "ws://127.0.0.1:0"])
         .env("CODEX_HOME", home.path())
@@ -634,7 +634,7 @@ async fn executor_only_proxy_rejects_local_environment_hooks() -> Result<()> {
     mount_response_once(&server, completed_turn_response("after-hook")).await;
     let test = test_codex()
         .with_thread_manager(|manager| {
-            manager.with_network_proxy_hosting(codex_core::NetworkProxyHosting::ExecutorOnly)
+            manager.with_network_proxy_hosting(omc_core::NetworkProxyHosting::ExecutorOnly)
         })
         .with_config(|config| {
             config
@@ -642,8 +642,8 @@ async fn executor_only_proxy_rejects_local_environment_hooks() -> Result<()> {
                 .enable(Feature::CodexHooks)
                 .expect("enable hooks");
             config.permissions.network = Some(
-                codex_core::config::NetworkProxySpec::from_config_and_constraints(
-                    codex_network_proxy::NetworkProxyConfig {
+                omc_core::config::NetworkProxySpec::from_config_and_constraints(
+                    omc_network_proxy::NetworkProxyConfig {
                         enabled: true,
                         allow_local_binding: Some(true),
                         ..Default::default()
@@ -788,8 +788,8 @@ async fn pre_tool_use_hook_runs_only_on_the_executor_that_owns_the_command(
     expected_status: HookRunStatus,
     exit_code: i32,
 ) -> Result<()> {
-    use codex_exec_server::HttpRequestParams;
-    use codex_protocol::models::PermissionProfile;
+    use omc_exec_server::HttpRequestParams;
+    use omc_protocol::models::PermissionProfile;
     use tokio::io::AsyncWriteExt;
 
     let hook_ready = TcpListener::bind("127.0.0.1:0").await?;
@@ -1026,10 +1026,10 @@ async fn session_hooks_survive_turn_skill_discovery_failure() -> Result<()> {
         }],
         "skills": [], "warnings": [],
     }));
-    let mut extensions = codex_extension_api::ExtensionRegistryBuilder::new();
-    codex_mcp_extension::install_plugins(
+    let mut extensions = omc_extension_api::ExtensionRegistryBuilder::new();
+    omc_mcp_extension::install_plugins(
         &mut extensions,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     );
     let fixture = executor_plugin_hook_fixture(
         test_codex()
@@ -1051,17 +1051,17 @@ async fn session_hooks_survive_turn_skill_discovery_failure() -> Result<()> {
                             .unwrap(),
                     )
                     .unwrap();
-                config.permissions.approval_policy = codex_core::config::Constrained::allow_any(
-                    codex_protocol::protocol::AskForApproval::OnRequest,
+                config.permissions.approval_policy = omc_core::config::Constrained::allow_any(
+                    omc_protocol::protocol::AskForApproval::OnRequest,
                 );
                 config
                     .permissions
                     .set_permission_profile(
-                        codex_protocol::models::PermissionProfile::from_runtime_permissions(
-                            &codex_protocol::permissions::FileSystemSandboxPolicy::restricted(
+                        omc_protocol::models::PermissionProfile::from_runtime_permissions(
+                            &omc_protocol::permissions::FileSystemSandboxPolicy::restricted(
                                 Vec::new(),
                             ),
-                            codex_protocol::permissions::NetworkSandboxPolicy::Restricted,
+                            omc_protocol::permissions::NetworkSandboxPolicy::Restricted,
                         ),
                     )
                     .unwrap();
@@ -1100,9 +1100,9 @@ async fn session_hooks_survive_turn_skill_discovery_failure() -> Result<()> {
         .codex
         .answer_permissions(
             &request,
-            codex_protocol::request_permissions::RequestPermissionsResponse {
+            omc_protocol::request_permissions::RequestPermissionsResponse {
                 permissions: request.permissions.clone(),
-                scope: codex_protocol::request_permissions::PermissionGrantScope::Turn,
+                scope: omc_protocol::request_permissions::PermissionGrantScope::Turn,
                 strict_auto_review: false,
             },
         )
@@ -1416,7 +1416,7 @@ async fn executor_stop_hook_rejects_mismatched_environment() -> Result<()> {
             let http_client_factory = fixture.test.config.http_client_factory();
             let executor_url_for_server = executor_url.clone();
             let executor = tokio::spawn(async move {
-                codex_exec_server::run_main(
+                omc_exec_server::run_main(
                     &executor_url_for_server,
                     runtime_paths,
                     http_client_factory,
@@ -1884,7 +1884,7 @@ async fn executor_plugin_hook_fixture(
         let node_repl: McpServerConfig = serde_json::from_value(json!({
             "url": node_repl_url,
             "environment_id": if config.features.enabled(Feature::ExecutorCapabilityDiscoveryV2) {
-                codex_exec_server::REMOTE_ENVIRONMENT_ID.to_string()
+                omc_exec_server::REMOTE_ENVIRONMENT_ID.to_string()
             } else {
                 remote_aware_environment_id()
             },

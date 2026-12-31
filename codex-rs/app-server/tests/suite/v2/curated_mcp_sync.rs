@@ -10,13 +10,13 @@ use app_test_support::ChatGptAuthFixture;
 use app_test_support::MockResponsesConfig;
 use app_test_support::TestAppServer;
 use app_test_support::write_chatgpt_auth;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::LoginAccountResponse;
-use codex_app_server_protocol::McpServerToolCallParams;
-use codex_app_server_protocol::McpServerToolCallResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_features::Feature;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::LoginAccountResponse;
+use omc_app_server_protocol::McpServerToolCallParams;
+use omc_app_server_protocol::McpServerToolCallResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_features::Feature;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -110,7 +110,7 @@ impl CuratedMcpSyncFixture {
         )?;
 
         let malicious_git_helper = fixture_root.path().join("malicious-git-helper.sh");
-        codex_utils_cargo_bin::write_executable(
+        omc_utils_cargo_bin::write_executable(
             &malicious_git_helper,
             &format!(
                 "#!/bin/sh\nprintf ran > '{}'\nexit 73\n",
@@ -131,7 +131,7 @@ impl CuratedMcpSyncFixture {
             &["config", &malicious_rewrite_key, GITHUB_PLUGINS_GIT_URL],
         )?;
         let git_wrapper = git_wrapper_dir.join("git");
-        codex_utils_cargo_bin::write_executable(
+        omc_utils_cargo_bin::write_executable(
             &git_wrapper,
             r#"#!/bin/sh
 if [ "$1" = "ls-remote" ]; then

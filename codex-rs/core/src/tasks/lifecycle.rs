@@ -2,17 +2,17 @@ use std::sync::Arc;
 
 use chrono::DateTime;
 use chrono::Utc;
-use codex_analytics::TurnAnalyticsMetadata;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionDataInit;
-use codex_extension_api::ThreadIdleCause;
-use codex_extension_api::TurnStartPhase;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::TokenUsage;
-use codex_protocol::protocol::TurnAbortReason;
+use omc_analytics::TurnAnalyticsMetadata;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionDataInit;
+use omc_extension_api::ThreadIdleCause;
+use omc_extension_api::TurnStartPhase;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::TokenUsage;
+use omc_protocol::protocol::TurnAbortReason;
 
 use crate::session::emit_subagent_session_started;
 use crate::session::session::AppServerClientMetadata;
@@ -38,7 +38,7 @@ impl Session {
                 continue;
             }
             contributor
-                .on_turn_start(codex_extension_api::TurnStartInput {
+                .on_turn_start(omc_extension_api::TurnStartInput {
                     turn_id: turn_context.sub_id.as_str(),
                     collaboration_mode: &collaboration_mode,
                     token_usage_at_turn_start,
@@ -54,7 +54,7 @@ impl Session {
     pub(super) async fn emit_turn_stop_lifecycle(&self, turn_store: &ExtensionData) {
         for contributor in self.services.extensions.turn_lifecycle_contributors() {
             contributor
-                .on_turn_stop(codex_extension_api::TurnStopInput {
+                .on_turn_stop(omc_extension_api::TurnStopInput {
                     session_store: &self.services.session_extension_data,
                     thread_store: &self.services.thread_extension_data,
                     turn_store,
@@ -80,7 +80,7 @@ impl Session {
 
         for contributor in self.services.extensions.thread_lifecycle_contributors() {
             contributor
-                .on_thread_idle(codex_extension_api::ThreadIdleInput {
+                .on_thread_idle(omc_extension_api::ThreadIdleInput {
                     cause,
                     session_store: &self.services.session_extension_data,
                     thread_store: &self.services.thread_extension_data,
@@ -92,7 +92,7 @@ impl Session {
     pub(crate) async fn emit_thread_reattach_lifecycle(&self, reattach_data: &ExtensionDataInit) {
         for contributor in self.services.extensions.thread_lifecycle_contributors() {
             contributor
-                .on_thread_reattach(codex_extension_api::ThreadReattachInput {
+                .on_thread_reattach(omc_extension_api::ThreadReattachInput {
                     session_store: &self.services.session_extension_data,
                     thread_store: &self.services.thread_extension_data,
                     reattach_data,
@@ -111,7 +111,7 @@ impl Session {
         let (config, history_initialization, history_mode) = self.thread_ready_config().await;
         for contributor in contributors {
             contributor
-                .on_thread_ready(codex_extension_api::ThreadReadyInput {
+                .on_thread_ready(omc_extension_api::ThreadReadyInput {
                     config: config.as_ref(),
                     session_source,
                     history_initialization,
@@ -126,7 +126,7 @@ impl Session {
     pub(crate) async fn emit_thread_resume_lifecycle(&self) {
         for contributor in self.services.extensions.thread_lifecycle_contributors() {
             contributor
-                .on_thread_resume(codex_extension_api::ThreadResumeInput {
+                .on_thread_resume(omc_extension_api::ThreadResumeInput {
                     session_store: &self.services.session_extension_data,
                     thread_store: &self.services.thread_extension_data,
                 })
@@ -164,7 +164,7 @@ impl Session {
     ) {
         for contributor in self.services.extensions.turn_lifecycle_contributors() {
             contributor
-                .on_turn_abort(codex_extension_api::TurnAbortInput {
+                .on_turn_abort(omc_extension_api::TurnAbortInput {
                     reason: reason.clone(),
                     session_store: &self.services.session_extension_data,
                     thread_store: &self.services.thread_extension_data,
@@ -182,7 +182,7 @@ impl Session {
     ) {
         for contributor in self.services.extensions.turn_lifecycle_contributors() {
             contributor
-                .on_turn_error(codex_extension_api::TurnErrorInput {
+                .on_turn_error(omc_extension_api::TurnErrorInput {
                     turn_id: turn_context.sub_id.as_str(),
                     error: error.clone(),
                     error_details,

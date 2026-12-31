@@ -11,33 +11,33 @@ use crate::tools::approvals::ApprovalContext;
 use crate::tools::approvals::ApprovalResolution;
 use crate::tools::events::truncate_rejection_message;
 use crate::tools::sandboxing::ToolError;
-use codex_features::Feature;
-use codex_network_proxy::BlockedRequest;
-use codex_network_proxy::BlockedRequestObserver;
-use codex_network_proxy::EnvironmentNetworkPolicy;
-use codex_network_proxy::NetworkDecision;
-use codex_network_proxy::NetworkPolicyDecider;
-use codex_network_proxy::NetworkPolicyRequest;
-use codex_network_proxy::NetworkProtocol;
-use codex_network_proxy::NetworkProxy;
-use codex_network_proxy::NetworkRequestCancellation;
-use codex_network_proxy::NetworkRequestCancellationReason;
-use codex_network_proxy::NetworkRequestDisconnect;
-use codex_network_proxy::RemoteCredentialMasking;
-use codex_network_proxy::RemoteNetworkProxyLaunchConfig;
-use codex_protocol::approvals::NetworkApprovalContext;
-use codex_protocol::approvals::NetworkApprovalProtocol;
-use codex_protocol::approvals::NetworkPolicyRuleAction;
-use codex_protocol::error::CodexErr;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::protocol::WarningEvent;
-use codex_sandboxing::record_network_sandbox_violation;
-use codex_tools::ToolName;
-use codex_utils_path_uri::Platform;
+use omc_features::Feature;
+use omc_network_proxy::BlockedRequest;
+use omc_network_proxy::BlockedRequestObserver;
+use omc_network_proxy::EnvironmentNetworkPolicy;
+use omc_network_proxy::NetworkDecision;
+use omc_network_proxy::NetworkPolicyDecider;
+use omc_network_proxy::NetworkPolicyRequest;
+use omc_network_proxy::NetworkProtocol;
+use omc_network_proxy::NetworkProxy;
+use omc_network_proxy::NetworkRequestCancellation;
+use omc_network_proxy::NetworkRequestCancellationReason;
+use omc_network_proxy::NetworkRequestDisconnect;
+use omc_network_proxy::RemoteCredentialMasking;
+use omc_network_proxy::RemoteNetworkProxyLaunchConfig;
+use omc_protocol::approvals::NetworkApprovalContext;
+use omc_protocol::approvals::NetworkApprovalProtocol;
+use omc_protocol::approvals::NetworkPolicyRuleAction;
+use omc_protocol::error::CodexErr;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::protocol::WarningEvent;
+use omc_sandboxing::record_network_sandbox_violation;
+use omc_tools::ToolName;
+use omc_utils_path_uri::Platform;
 use indexmap::IndexMap;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -985,7 +985,7 @@ impl NetworkApprovalService {
             Err(ToolError::Codex(err)) => {
                 let telemetry_decision = if matches!(
                     err.details(),
-                    codex_protocol::error::CodexErrorDetails::TurnAborted
+                    omc_protocol::error::CodexErrorDetails::TurnAborted
                 ) {
                     ReviewDecision::Abort
                 } else {
@@ -994,7 +994,7 @@ impl NetworkApprovalService {
                 if let Some(owner_call) = owner_call.as_ref() {
                     let rejection = if matches!(
                         err.details(),
-                        codex_protocol::error::CodexErrorDetails::TurnAborted
+                        omc_protocol::error::CodexErrorDetails::TurnAborted
                     ) {
                         "rejected by user".to_string()
                     } else {
@@ -1300,7 +1300,7 @@ pub(crate) fn execution_network_proxy(
                 permission_profile,
                 session.services.exec_policy.current().as_ref(),
                 environment.map_or(
-                    codex_network_proxy::LocalBindingPolicy::DefaultFalse,
+                    omc_network_proxy::LocalBindingPolicy::DefaultFalse,
                     |environment| {
                         crate::windows_sandbox::local_binding_policy_for_sandbox(
                             environment.config().windows_sandbox_type,

@@ -1,12 +1,12 @@
 //! Deduplicate tool, subagent, and image IDs across response items and completed events.
-use codex_extension_items::ExtensionItem;
-use codex_extension_items::image_generation::GeneratedImageRef;
-use codex_protocol::ThreadId;
-use codex_protocol::items::CollabAgentTool;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::ExecCommandSource;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_extension_items::ExtensionItem;
+use omc_extension_items::image_generation::GeneratedImageRef;
+use omc_protocol::ThreadId;
+use omc_protocol::items::CollabAgentTool;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::ExecCommandSource;
+use omc_utils_path_uri::LegacyAppPathString;
 use std::collections::HashSet;
 
 // Some older completions kept "generating" even after returning and saving the image.

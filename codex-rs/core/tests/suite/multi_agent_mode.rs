@@ -1,17 +1,17 @@
 use anyhow::Result;
-use codex_core::TurnInputRequest;
-use codex_core::config::Config;
-use codex_features::Feature;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::MultiAgentMessages;
-use codex_protocol::openai_models::MultiAgentModeMessages;
-use codex_protocol::openai_models::MultiAgentRoleMessages;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::openai_models::ReasoningEffortPreset;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::MULTI_AGENT_MODE_OPEN_TAG;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
+use omc_core::TurnInputRequest;
+use omc_core::config::Config;
+use omc_features::Feature;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::MultiAgentMessages;
+use omc_protocol::openai_models::MultiAgentModeMessages;
+use omc_protocol::openai_models::MultiAgentRoleMessages;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::ReasoningEffortPreset;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::MULTI_AGENT_MODE_OPEN_TAG;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_response_created;
 use core_test_support::responses::mount_sse_once;
@@ -108,7 +108,7 @@ fn count_containing(texts: &[&str], target: &str) -> usize {
 }
 
 async fn submit_turn(
-    codex: &codex_core::CodexThread,
+    codex: &omc_core::CodexThread,
     prompt: &str,
     effort: Option<ReasoningEffort>,
 ) -> Result<()> {

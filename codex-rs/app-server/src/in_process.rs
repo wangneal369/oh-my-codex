@@ -69,34 +69,34 @@ use crate::transport::MCP_INPUT_SLOTS;
 use crate::transport::OutboundConnectionState;
 use crate::transport::route_outgoing_envelope;
 pub use bootstrap::EmbeddedNetworkPolicy;
-use codex_analytics::AppServerRpcTransport;
-use codex_app_server_protocol::AgentMessageDelivery;
-use codex_app_server_protocol::ClientNotification;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ConfigWarningNotification;
-use codex_app_server_protocol::ErrorNotification;
-use codex_app_server_protocol::InitializeParams;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::Result;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_arg0::Arg0DispatchPaths;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::LoaderOverrides;
-use codex_config::ThreadConfigLoader;
-use codex_core::ThreadManager;
-use codex_core::check_execpolicy_for_warnings;
-use codex_core::config::Config;
-use codex_core::resolve_installation_id;
-use codex_exec_server::EnvironmentManager;
-use codex_protocol::ThreadId;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::SessionSource;
-pub use codex_rollout::StateDbHandle;
-pub use codex_state::log_db::LogDbLayer;
-use codex_utils_path_uri::PathUri;
+use omc_analytics::AppServerRpcTransport;
+use omc_app_server_protocol::AgentMessageDelivery;
+use omc_app_server_protocol::ClientNotification;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ConfigWarningNotification;
+use omc_app_server_protocol::ErrorNotification;
+use omc_app_server_protocol::InitializeParams;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::Result;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_arg0::Arg0DispatchPaths;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::LoaderOverrides;
+use omc_config::ThreadConfigLoader;
+use omc_core::ThreadManager;
+use omc_core::check_execpolicy_for_warnings;
+use omc_core::config::Config;
+use omc_core::resolve_installation_id;
+use omc_exec_server::EnvironmentManager;
+use omc_protocol::ThreadId;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::SessionSource;
+pub use omc_rollout::StateDbHandle;
+pub use omc_state::log_db::LogDbLayer;
+use omc_utils_path_uri::PathUri;
 pub use storage::EmbeddedStorage;
 use tokio::sync::mpsc;
 use tokio::sync::oneshot;
@@ -148,7 +148,7 @@ fn server_notification_requires_delivery(
                 will_retry: false,
                 ..
             }) | ServerNotification::ItemCompleted(ItemCompletedNotification {
-                item: codex_app_server_protocol::ThreadItem {
+                item: omc_app_server_protocol::ThreadItem {
                     payload: ThreadItemPayload::EnteredReviewMode { .. },
                     ..
                 },
@@ -170,7 +170,7 @@ fn server_notification_requires_delivery(
             | ServerNotification::ThreadAttachmentUpdated(_)
             | ServerNotification::ExternalAgentConfigImportCompleted(_)
             | ServerNotification::ItemCompleted(ItemCompletedNotification {
-                item: codex_app_server_protocol::ThreadItem {
+                item: omc_app_server_protocol::ThreadItem {
                     payload: ThreadItemPayload::AgentMessage {
                         delivery: Some(AgentMessageDelivery::Async),
                         ..
@@ -230,7 +230,7 @@ pub struct InProcessStartArgs {
 #[derive(Debug, Clone)]
 pub enum InProcessServerEvent {
     /// Server request that requires client response/rejection.
-    ServerRequest(Box<codex_app_server_protocol::ServerRequest>),
+    ServerRequest(Box<omc_app_server_protocol::ServerRequest>),
     /// App-server notification directed to the embedded client.
     ServerNotification(Box<ServerNotification>),
     /// Indicates one or more events were dropped due to backpressure.
@@ -589,8 +589,8 @@ async fn start_uninitialized(mut args: InProcessStartArgs) -> IoResult<InProcess
     let runtime_auth_slot = args
         .config
         .features
-        .enabled(codex_features::Feature::RuntimeAgentInstances)
-        .then(codex_runtime_agent_instance::RuntimeAuthSlot::default);
+        .enabled(omc_features::Feature::RuntimeAgentInstances)
+        .then(omc_runtime_agent_instance::RuntimeAuthSlot::default);
     let (client_tx, mut client_rx) = mpsc::channel::<InProcessClientMessage>(channel_capacity);
     let (event_tx, event_rx) = mpsc::channel::<InProcessServerEvent>(channel_capacity);
     let thread_permissions_reader = ThreadPermissionsReader::default();
@@ -930,7 +930,7 @@ async fn start_uninitialized(mut args: InProcessStartArgs) -> IoResult<InProcess
             }
         }
 
-        codex_rmcp_client::trace_mcp_oauth_shutdown("in_process");
+        omc_rmcp_client::trace_mcp_oauth_shutdown("in_process");
         drop(pending_event);
         drop(writer_rx);
         drop(process_reply_rx);
@@ -979,25 +979,25 @@ async fn start_uninitialized(mut args: InProcessStartArgs) -> IoResult<InProcess
 #[cfg(test)]
 mod tests {
     use super::*;
-    use codex_app_server_protocol::ClientInfo;
-    use codex_app_server_protocol::ConfigRequirementsReadResponse;
-    use codex_app_server_protocol::ExternalAgentConfigImportCompletedNotification;
-    use codex_app_server_protocol::SessionSource as ApiSessionSource;
-    use codex_app_server_protocol::ThreadAttachmentAddParams;
-    use codex_app_server_protocol::ThreadAttachmentOperation;
-    use codex_app_server_protocol::ThreadAttachmentRemoveParams;
-    use codex_app_server_protocol::ThreadAttachmentUpdatedNotification;
-    use codex_app_server_protocol::ThreadQueueChangedNotification;
-    use codex_app_server_protocol::ThreadSetNameParams;
-    use codex_app_server_protocol::ThreadStartParams;
-    use codex_app_server_protocol::ThreadStartResponse;
-    use codex_app_server_protocol::ThreadTokenUsageUpdatedNotification;
-    use codex_app_server_protocol::Turn;
-    use codex_app_server_protocol::TurnCompletedNotification;
-    use codex_app_server_protocol::TurnError;
-    use codex_app_server_protocol::TurnItemsView;
-    use codex_app_server_protocol::TurnStatus;
-    use codex_core::config::ConfigBuilder;
+    use omc_app_server_protocol::ClientInfo;
+    use omc_app_server_protocol::ConfigRequirementsReadResponse;
+    use omc_app_server_protocol::ExternalAgentConfigImportCompletedNotification;
+    use omc_app_server_protocol::SessionSource as ApiSessionSource;
+    use omc_app_server_protocol::ThreadAttachmentAddParams;
+    use omc_app_server_protocol::ThreadAttachmentOperation;
+    use omc_app_server_protocol::ThreadAttachmentRemoveParams;
+    use omc_app_server_protocol::ThreadAttachmentUpdatedNotification;
+    use omc_app_server_protocol::ThreadQueueChangedNotification;
+    use omc_app_server_protocol::ThreadSetNameParams;
+    use omc_app_server_protocol::ThreadStartParams;
+    use omc_app_server_protocol::ThreadStartResponse;
+    use omc_app_server_protocol::ThreadTokenUsageUpdatedNotification;
+    use omc_app_server_protocol::Turn;
+    use omc_app_server_protocol::TurnCompletedNotification;
+    use omc_app_server_protocol::TurnError;
+    use omc_app_server_protocol::TurnItemsView;
+    use omc_app_server_protocol::TurnStatus;
+    use omc_core::config::ConfigBuilder;
     use futures::FutureExt;
     use pretty_assertions::assert_eq;
     use std::path::Path;
@@ -1024,11 +1024,11 @@ mod tests {
     async fn start_test_client_with_options(
         session_source: SessionSource,
         channel_capacity: usize,
-        capabilities: Option<codex_app_server_protocol::InitializeCapabilities>,
+        capabilities: Option<omc_app_server_protocol::InitializeCapabilities>,
     ) -> InProcessClientHandle {
         let codex_home = TempDir::new().expect("temp dir");
         let config = Arc::new(build_test_config(codex_home.path()).await);
-        let state_db = codex_rollout::state_db::try_init(config.as_ref())
+        let state_db = omc_rollout::state_db::try_init(config.as_ref())
             .await
             .expect("state db should initialize for in-process test");
         let args = InProcessStartArgs {
@@ -1039,7 +1039,7 @@ mod tests {
             strict_config: false,
             cloud_config_bundle: CloudConfigBundleLoader::default(),
             embedded_network_policy: Default::default(),
-            thread_config_loader: Arc::new(codex_config::NoopThreadConfigLoader),
+            thread_config_loader: Arc::new(omc_config::NoopThreadConfigLoader),
             log_db: None,
             state_db: Some(state_db),
             environment_manager: Arc::new(EnvironmentManager::default_for_tests()),
@@ -1097,13 +1097,13 @@ mod tests {
         let mut client = start_test_client_with_options(
             SessionSource::Cli,
             DEFAULT_IN_PROCESS_CHANNEL_CAPACITY,
-            Some(codex_app_server_protocol::InitializeCapabilities {
+            Some(omc_app_server_protocol::InitializeCapabilities {
                 experimental_api: true,
                 ..Default::default()
             }),
         )
         .await;
-        let params = codex_app_server_protocol::ProjectImportParams {
+        let params = omc_app_server_protocol::ProjectImportParams {
             name: "Imported".into(),
             roots: Vec::new(),
             metadata: None,
@@ -1242,7 +1242,7 @@ mod tests {
 
     #[test]
     fn built_in_clients_keep_mcp_item_boundaries_when_the_queue_fills() {
-        use codex_app_server_protocol::ItemStartedNotification;
+        use omc_app_server_protocol::ItemStartedNotification;
 
         let item = |status: &str| {
             serde_json::from_value(serde_json::json!({
@@ -1307,7 +1307,7 @@ mod tests {
             ServerNotification::ThreadTokenUsageUpdated(ThreadTokenUsageUpdatedNotification {
                 thread_id: "thread-1".to_string(),
                 turn_id: "turn-1".to_string(),
-                token_usage: codex_protocol::protocol::TokenUsageInfo::full_context_window(
+                token_usage: omc_protocol::protocol::TokenUsageInfo::full_context_window(
                     /*context_window*/ 10,
                 )
                 .into(),
@@ -1393,8 +1393,8 @@ mod tests {
         handle: &str,
         script: &str,
     ) -> InProcessClientHandle {
-        use codex_app_server_protocol::InitializeCapabilities;
-        use codex_app_server_protocol::ProcessSpawnParams;
+        use omc_app_server_protocol::InitializeCapabilities;
+        use omc_app_server_protocol::ProcessSpawnParams;
 
         let client = start_test_client_with_options(
             SessionSource::Cli,
@@ -1434,7 +1434,7 @@ mod tests {
     async fn process_output_and_exit_survive_a_full_in_process_event_queue() {
         use base64::Engine;
         use base64::engine::general_purpose::STANDARD;
-        use codex_app_server_protocol::ProcessKillParams;
+        use omc_app_server_protocol::ProcessKillParams;
 
         let dir = TempDir::new().unwrap();
         let contents: Vec<u8> = (0..128 * 1024u32).flat_map(u32::to_le_bytes).collect();
@@ -1494,9 +1494,9 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn in_process_kill_completes_while_process_output_is_stalled() {
-        use codex_app_server_protocol::ProcessKillParams;
-        use codex_app_server_protocol::ProcessResizePtyParams;
-        use codex_app_server_protocol::ProcessTerminalSize;
+        use omc_app_server_protocol::ProcessKillParams;
+        use omc_app_server_protocol::ProcessResizePtyParams;
+        use omc_app_server_protocol::ProcessTerminalSize;
 
         let dir = TempDir::new().unwrap();
         let client = spawn_streaming_test_process(

@@ -10,21 +10,21 @@ use super::step_context::StepContext;
 use super::turn_context::TurnContext;
 use crate::agent::host::AgentRuntimeServices;
 use crate::state::ActiveTurn;
-use codex_features::Feature;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::AgentPath;
-use codex_protocol::SessionId;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::models::AgentMessageInputContent;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::protocol::AgentStatus;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::turn_input::InjectedResponseItem;
-use codex_protocol::turn_input::ItemRetention;
-use codex_thread_store::PersistContext;
+use omc_features::Feature;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::AgentPath;
+use omc_protocol::SessionId;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::models::AgentMessageInputContent;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::protocol::AgentStatus;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::turn_input::InjectedResponseItem;
+use omc_protocol::turn_input::ItemRetention;
+use omc_thread_store::PersistContext;
 use std::collections::HashSet;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
@@ -79,7 +79,7 @@ impl Session {
 
     pub(super) fn validate_item_for_injection(
         item: &ResponseItem,
-        tool_policy: &codex_extension_api::ToolPolicy,
+        tool_policy: &omc_extension_api::ToolPolicy,
     ) -> CodexResult<()> {
         if tool_policy.dynamic_tools_only
             && matches!(

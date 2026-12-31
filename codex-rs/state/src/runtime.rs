@@ -24,8 +24,8 @@ use crate::telemetry::DbKind;
 use crate::telemetry::DbTelemetry;
 use chrono::DateTime;
 use chrono::Utc;
-use codex_history::RolloutItem;
-use codex_protocol::ThreadId;
+use omc_history::RolloutItem;
+use omc_protocol::ThreadId;
 use serde_json::Value;
 use sqlx::QueryBuilder;
 use sqlx::Row;
@@ -295,7 +295,7 @@ impl StateRuntime {
         // Keep creation lazy for users who have never used v2.
         if has_memories_v2
             && let Err(err) = runtime
-                .memories_for_version(codex_protocol::MemoryVersion::V2)
+                .memories_for_version(omc_protocol::MemoryVersion::V2)
                 .await
         {
             runtime.close().await;
@@ -356,18 +356,18 @@ impl StateRuntime {
     pub async fn clear_memory_data_in_sqlite_home(sqlite: &SqliteConfig) -> anyhow::Result<bool> {
         let mut cleared = false;
         for version in [
-            codex_protocol::MemoryVersion::V1,
-            codex_protocol::MemoryVersion::V2,
+            omc_protocol::MemoryVersion::V1,
+            omc_protocol::MemoryVersion::V2,
         ] {
             let path = match version {
-                codex_protocol::MemoryVersion::V1 => sqlite.memories_db_path(),
-                codex_protocol::MemoryVersion::V2 => sqlite.memories_v2_db_path(),
+                omc_protocol::MemoryVersion::V1 => sqlite.memories_db_path(),
+                omc_protocol::MemoryVersion::V2 => sqlite.memories_v2_db_path(),
             };
             if !tokio::fs::try_exists(path).await? {
                 continue;
             }
             let pool = match version {
-                codex_protocol::MemoryVersion::V1 => {
+                omc_protocol::MemoryVersion::V1 => {
                     sqlite
                         .open_memories_db(
                             &runtime_memories_migrator(),
@@ -375,7 +375,7 @@ impl StateRuntime {
                         )
                         .await?
                 }
-                codex_protocol::MemoryVersion::V2 => sqlite.open_memories_v2_db().await?,
+                omc_protocol::MemoryVersion::V2 => sqlite.open_memories_v2_db().await?,
             };
             let result = memories::clear_memory_data_in_pool(&pool).await;
             pool.close().await;
@@ -572,8 +572,8 @@ mod tests {
     use crate::DB_INIT_METRIC;
     use crate::DbTelemetry;
     use crate::migrations::STATE_MIGRATOR;
-    use codex_protocol::ThreadId;
-    use codex_utils_absolute_path::test_support::PathExt;
+    use omc_protocol::ThreadId;
+    use omc_utils_absolute_path::test_support::PathExt;
     use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
     use sqlx::migrate::MigrateError;

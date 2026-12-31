@@ -2,9 +2,9 @@ use super::prepare_provider_request;
 use crate::create_model_provider;
 use crate::provider_uses_first_party_auth_path;
 use base64::Engine;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_model_provider_info::ModelProviderInfo;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_model_provider_info::ModelProviderInfo;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use tempfile::TempDir;
@@ -34,7 +34,7 @@ async fn explicit_provider_token_survives_a_workspace_switch_during_setup() {
             attempts += 1;
             async {
                 let (_, resolved) = provider.request_provider_and_auth(/*scope*/ None).await?;
-                codex_login::auth::login_with_chatgpt_auth_tokens(
+                omc_login::auth::login_with_chatgpt_auth_tokens(
                     home.path(),
                     &token,
                     "workspace-b",

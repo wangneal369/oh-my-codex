@@ -1,10 +1,10 @@
 #![allow(clippy::expect_used)]
 
-use codex_worktree::CreateWorktree;
-use codex_worktree::ManagedWorktree;
-use codex_worktree::WorktreeManager;
-use codex_worktree::WorktreeSettings;
-use codex_worktree::default_worktree_base;
+use omc_worktree::CreateWorktree;
+use omc_worktree::ManagedWorktree;
+use omc_worktree::WorktreeManager;
+use omc_worktree::WorktreeSettings;
+use omc_worktree::default_worktree_base;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use serde_json::json;

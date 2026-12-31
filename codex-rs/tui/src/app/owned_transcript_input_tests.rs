@@ -9,13 +9,13 @@ use crate::chatwidget::tests::helpers::render_bottom_popup;
 use crate::clipboard_copy::worker::PasteSource;
 use crate::history_cell::HistoryRenderMode;
 use crate::history_cell::PlainHistoryCell;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnItemsView;
-use codex_app_server_protocol::TurnStartedNotification;
-use codex_app_server_protocol::UserInput;
-use codex_protocol::config_types::ModeKind;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnItemsView;
+use omc_app_server_protocol::TurnStartedNotification;
+use omc_app_server_protocol::UserInput;
+use omc_protocol::config_types::ModeKind;
 use crossterm::event::MouseButton;
 use crossterm::event::MouseEvent;
 use crossterm::event::MouseEventKind;
@@ -108,7 +108,7 @@ async fn command_c_uses_the_base_key_for_selection_unless_the_layout_key_is_boun
 #[tokio::test]
 async fn kitty_command_c_repeat_does_not_copy_after_composer_chord() -> Result<()> {
     let (mut app, _events, _operations) = make_test_app_with_channels().await;
-    app.local_settings.tui.copy_on_select = codex_config::types::CopyOnSelect::Never;
+    app.local_settings.tui.copy_on_select = omc_config::types::CopyOnSelect::Never;
     let config = toml::from_str("global.toggle_raw_output = 'f6 cmd-ㅊ'")?;
     app.keymap = RuntimeKeymap::from_config(&config).expect("valid keymap");
     app.update_chat_keymap(config);
@@ -504,7 +504,7 @@ async fn plan_menu_allows_transcript_wheel_scrolling_and_keeps_keyboard_ownershi
 #[tokio::test]
 async fn plan_menu_allows_transcript_selection_and_copy_but_respects_popup_bounds() -> Result<()> {
     let (mut app, mut events, _operations) = make_test_app_with_channels().await;
-    app.local_settings.tui.copy_on_select = codex_config::types::CopyOnSelect::Never;
+    app.local_settings.tui.copy_on_select = omc_config::types::CopyOnSelect::Never;
     let mut server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;

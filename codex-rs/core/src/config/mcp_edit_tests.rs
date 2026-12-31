@@ -7,14 +7,14 @@ use crate::config::config_fixture::http_mcp;
 use crate::config::config_fixture::mcp_server;
 use crate::config::config_fixture::stdio_mcp;
 use crate::config::config_fixture::stdio_mcp_with_args;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::load_global_mcp_servers;
-use codex_config::types::AppToolApproval;
-use codex_config::types::McpServerEnvVar;
-use codex_config::types::McpServerOAuthConfig;
-use codex_config::types::McpServerToolConfig;
-use codex_config::types::McpServerTransportConfig;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::load_global_mcp_servers;
+use omc_config::types::AppToolApproval;
+use omc_config::types::McpServerEnvVar;
+use omc_config::types::McpServerOAuthConfig;
+use omc_config::types::McpServerToolConfig;
+use omc_config::types::McpServerTransportConfig;
+use omc_utils_path_uri::LegacyAppPathString;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
@@ -399,7 +399,7 @@ async fn blocking_replace_mcp_servers_round_trips() -> anyhow::Result<()> {
                 http_headers: Some(HashMap::from([("Z-Header".to_string(), "z".to_string())])),
                 env_http_headers: None,
                 http_headers_helper_env_vars: None,
-                http_headers_helper: Some(codex_config::McpHttpHeadersHelper::new(
+                http_headers_helper: Some(omc_config::McpHttpHeadersHelper::new(
                     "auth-cli headers",
                 )),
             })

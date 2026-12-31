@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use codex_exec_server::ExecServerClient;
-use codex_exec_server::NoiseChannelIdentity;
-use codex_exec_server::NoiseRendezvousConnectArgs;
+use omc_exec_server::ExecServerClient;
+use omc_exec_server::NoiseChannelIdentity;
+use omc_exec_server::NoiseRendezvousConnectArgs;
 use pretty_assertions::assert_eq;
 use tokio::sync::oneshot;
 use tokio_tungstenite::accept_hdr_async;
@@ -102,7 +102,7 @@ impl RegistryFixture {
         let runtime_paths = ExecServerRuntimeOptions::new(codex_exe, sandbox_exe)?;
         let (shutdown_tx, shutdown_rx) = oneshot::channel();
         let task = AbortOnDropHandle::new(tokio::spawn(
-            codex_exec_server::run_remote_environment_until_shutdown(
+            omc_exec_server::run_remote_environment_until_shutdown(
                 config,
                 runtime_paths,
                 async move {

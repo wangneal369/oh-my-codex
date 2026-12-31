@@ -3,40 +3,40 @@
 use super::*;
 use crate::PluginProviders;
 use crate::plugin_contributor::PluginContributor;
-use codex_core::config::ConfigBuilder;
-use codex_core_plugins::ExecutorPluginProvider;
-use codex_core_plugins::PluginCatalog;
-use codex_core_plugins::PluginCatalogEntry;
-use codex_core_plugins::PluginIdentity;
-use codex_core_plugins::PluginProvider;
-use codex_core_plugins::PluginSourceLocation;
-use codex_exec_server::CapabilityTextFile;
-use codex_exec_server::DiscoverV2CapabilitiesResponse;
-use codex_exec_server::DiscoveredPluginFiles;
-use codex_exec_server::EnvironmentManager;
-use codex_exec_server::ExecutorCapabilityDiscoveryCache;
-use codex_exec_server::ExecutorPlugin;
-use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionDataInit;
-use codex_extension_api::McpServerContribution;
-use codex_extension_api::McpServerContributionContext;
-use codex_extension_api::McpServerContributor;
-use codex_features::Feature;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_utils_path_uri::PathUri;
+use omc_core::config::ConfigBuilder;
+use omc_core_plugins::ExecutorPluginProvider;
+use omc_core_plugins::PluginCatalog;
+use omc_core_plugins::PluginCatalogEntry;
+use omc_core_plugins::PluginIdentity;
+use omc_core_plugins::PluginProvider;
+use omc_core_plugins::PluginSourceLocation;
+use omc_exec_server::CapabilityTextFile;
+use omc_exec_server::DiscoverV2CapabilitiesResponse;
+use omc_exec_server::DiscoveredPluginFiles;
+use omc_exec_server::EnvironmentManager;
+use omc_exec_server::ExecutorCapabilityDiscoveryCache;
+use omc_exec_server::ExecutorPlugin;
+use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionDataInit;
+use omc_extension_api::McpServerContribution;
+use omc_extension_api::McpServerContributionContext;
+use omc_extension_api::McpServerContributor;
+use omc_features::Feature;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 async fn contribution_labels(
     contributor: &PluginContributor,
-    context: McpServerContributionContext<'_, codex_core::config::Config>,
+    context: McpServerContributionContext<'_, omc_core::config::Config>,
 ) -> Vec<String> {
     let mut labels = Vec::new();
-    let policy = codex_config::types::PluginsConfigToml::default();
+    let policy = omc_config::types::PluginsConfigToml::default();
     for plugin in contributor.selected_plugins(context, &policy).await {
-        if plugin.enabled != codex_extension_api::PluginEnablement::Enabled {
+        if plugin.enabled != omc_extension_api::PluginEnablement::Enabled {
             labels.push(format!("disabled:{}", plugin.plugin_id));
             continue;
         }
@@ -135,7 +135,7 @@ fn partial_refresh_replaces_entries_and_merges_executor_plugins() -> anyhow::Res
 
     state.update_executor_catalog(&[executor_snapshot("executor-a")?]);
     let merged =
-        codex_core_plugins::merge_catalogs(state.executor_catalog.as_ref(), state.cloud_catalog());
+        omc_core_plugins::merge_catalogs(state.executor_catalog.as_ref(), state.cloud_catalog());
     assert!(
         merged
             .entries

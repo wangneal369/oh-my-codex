@@ -5,26 +5,26 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use anyhow::Result;
-use codex_core::NotSubmittedReason;
-use codex_core::StartIfIdleSubmission;
-use codex_core::TurnInputRequest;
-use codex_core::TurnInputSubmission;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_features::Feature;
-use codex_history::RolloutItem;
-use codex_login::CodexAuth;
-use codex_login::ExternalAuth;
-use codex_login::ExternalAuthFuture;
-use codex_login::ExternalAuthRefreshContext;
-use codex_protocol::AgentPath;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::protocol::AgentStatus;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
+use omc_core::NotSubmittedReason;
+use omc_core::StartIfIdleSubmission;
+use omc_core::TurnInputRequest;
+use omc_core::TurnInputSubmission;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_features::Feature;
+use omc_history::RolloutItem;
+use omc_login::CodexAuth;
+use omc_login::ExternalAuth;
+use omc_login::ExternalAuthFuture;
+use omc_login::ExternalAuthRefreshContext;
+use omc_protocol::AgentPath;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::protocol::AgentStatus;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
 use core_test_support::ThreadIdle;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
@@ -71,11 +71,11 @@ struct WakeBarriers {
     discovery: PauseOnce,
 }
 
-impl codex_extension_api::TurnLifecycleContributor for WakeBarriers {
+impl omc_extension_api::TurnLifecycleContributor for WakeBarriers {
     fn on_turn_stop<'a>(
         &'a self,
-        _input: codex_extension_api::TurnStopInput<'a>,
-    ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+        _input: omc_extension_api::TurnStopInput<'a>,
+    ) -> omc_extension_api::ExtensionFuture<'a, ()> {
         Box::pin(self.completion.pause())
     }
 }
@@ -453,7 +453,7 @@ async fn interrupt_during_completion_preserves_running_status(
     assert_eq!(status_while_finishing, AgentStatus::Running);
     let terminal_events = std::fs::read_to_string(rollout_path)?
         .lines()
-        .map(codex_rollout::parse_rollout_line)
+        .map(omc_rollout::parse_rollout_line)
         .collect::<std::result::Result<Vec<_>, _>>()?
         .into_iter()
         .filter_map(|line| match line.item {

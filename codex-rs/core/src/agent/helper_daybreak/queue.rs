@@ -11,12 +11,12 @@ use crate::TurnInputRequest;
 use crate::WithTurnExtensionData;
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
-use codex_login::AuthOwner;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result;
-use codex_protocol::openai_models::SavedDaybreakChoice;
-use codex_protocol::turn_input::CyberAccessProgram;
+use omc_login::AuthOwner;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result;
+use omc_protocol::openai_models::SavedDaybreakChoice;
+use omc_protocol::turn_input::CyberAccessProgram;
 use serde::Deserialize;
 use serde::Serialize;
 use uuid::Uuid;
@@ -51,14 +51,14 @@ impl QueuedDaybreak {
     pub async fn capture(thread: &CodexThread) -> Result<Option<Self>> {
         let session = &thread.session;
         if !super::supported_config(session.get_config().await.as_ref())
-            || !codex_model_provider::provider_uses_first_party_auth_path(&session.provider().await)
+            || !omc_model_provider::provider_uses_first_party_auth_path(&session.provider().await)
         {
             return Ok(None);
         }
         let manager = &session.services.auth_manager;
         let Some(owner) = manager
             .auth_cached()
-            .filter(codex_login::CodexAuth::is_chatgpt_auth)
+            .filter(omc_login::CodexAuth::is_chatgpt_auth)
             .and_then(|auth| manager.auth_owner_for(&auth))
         else {
             return Ok(None);
@@ -98,7 +98,7 @@ impl QueuedDaybreak {
         request: TurnInputRequest,
         choice: Option<Self>,
     ) -> WithTurnExtensionData<TurnInputRequest> {
-        let mut data = codex_extension_api::ExtensionDataInit::new();
+        let mut data = omc_extension_api::ExtensionDataInit::new();
         data.insert(DaybreakTurnAdmission::Queue(choice));
         WithTurnExtensionData::new(request, data)
     }

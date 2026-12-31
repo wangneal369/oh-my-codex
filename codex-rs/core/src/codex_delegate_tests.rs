@@ -1,22 +1,22 @@
 use super::*;
 use async_channel::bounded;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ThreadStartInput;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AgentStatus;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::McpStartupCompleteEvent;
-use codex_protocol::protocol::McpStartupStatus;
-use codex_protocol::protocol::McpStartupUpdateEvent;
-use codex_protocol::protocol::RawResponseItemEvent;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_protocol::protocol::TurnAbortedEvent;
-use codex_protocol::protocol::TurnEnvironmentSelection;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ThreadStartInput;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AgentStatus;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::McpStartupCompleteEvent;
+use omc_protocol::protocol::McpStartupStatus;
+use omc_protocol::protocol::McpStartupUpdateEvent;
+use omc_protocol::protocol::RawResponseItemEvent;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_protocol::protocol::TurnAbortedEvent;
+use omc_protocol::protocol::TurnEnvironmentSelection;
 use futures::FutureExt;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
@@ -159,7 +159,7 @@ async fn forward_ops_preserves_submission_trace_context() {
         id: "sub-1".to_string(),
         op: Op::Interrupt.into(),
         turn_extension_init: None,
-        trace: Some(codex_protocol::protocol::W3cTraceContext {
+        trace: Some(omc_protocol::protocol::W3cTraceContext {
             traceparent: Some(
                 "00-1234567890abcdef1234567890abcdef-1234567890abcdef-01".to_string(),
             ),
@@ -181,7 +181,7 @@ async fn forward_ops_preserves_submission_trace_context() {
     assert!(matches!(forwarded.op.as_protocol(), Some(Op::Interrupt)));
     assert_eq!(
         forwarded.trace,
-        Some(codex_protocol::protocol::W3cTraceContext {
+        Some(omc_protocol::protocol::W3cTraceContext {
             traceparent: Some(
                 "00-1234567890abcdef1234567890abcdef-1234567890abcdef-01".to_string(),
             ),
@@ -224,10 +224,10 @@ async fn run_codex_thread_interactive_respects_pre_cancelled_spawn() {
                 parent_environments,
                 cancel_token,
                 SubAgentSource::Review,
-                codex_extension_api::SessionIsolation::Inherit,
+                omc_extension_api::SessionIsolation::Inherit,
                 /*initial_history*/ None,
                 crate::session::GitEnrichmentPolicy::Fresh,
-                codex_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
+                omc_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
             ),
         )
         .await
@@ -243,8 +243,8 @@ async fn run_codex_thread_interactive_respects_pre_cancelled_spawn() {
 
 #[tokio::test]
 async fn delegate_start_analytics_honors_child_opt_out_with_enabled_parent() {
-    use codex_analytics::AnalyticsEventsClient;
-    use codex_login::CodexAuth;
+    use omc_analytics::AnalyticsEventsClient;
+    use omc_login::CodexAuth;
     use wiremock::Mock;
     use wiremock::MockServer;
     use wiremock::ResponseTemplate;
@@ -281,10 +281,10 @@ async fn delegate_start_analytics_honors_child_opt_out_with_enabled_parent() {
             parent_ctx.initial_environments.clone(),
             CancellationToken::new(),
             SubAgentSource::Review,
-            codex_extension_api::SessionIsolation::Inherit,
+            omc_extension_api::SessionIsolation::Inherit,
             /*initial_history*/ None,
             crate::session::GitEnrichmentPolicy::Fresh,
-            codex_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
+            omc_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
         )
         .await
         .expect("delegate session should start");
@@ -354,19 +354,19 @@ async fn delegate_isolation_does_not_depend_on_attribution() {
     for (subagent_source, isolation, expected_thread_starts, expected_thread_source) in [
         (
             SubAgentSource::Other(crate::guardian::GUARDIAN_REVIEWER_NAME.to_string()),
-            codex_extension_api::SessionIsolation::Isolated,
+            omc_extension_api::SessionIsolation::Isolated,
             0,
             ThreadSource::GuardianReview,
         ),
         (
             SubAgentSource::Review,
-            codex_extension_api::SessionIsolation::Isolated,
+            omc_extension_api::SessionIsolation::Isolated,
             0,
             ThreadSource::Subagent,
         ),
         (
             SubAgentSource::Review,
-            codex_extension_api::SessionIsolation::Inherit,
+            omc_extension_api::SessionIsolation::Inherit,
             1,
             ThreadSource::Subagent,
         ),
@@ -385,7 +385,7 @@ async fn delegate_isolation_does_not_depend_on_attribution() {
             isolation,
             /*initial_history*/ None,
             crate::session::GitEnrichmentPolicy::Fresh,
-            codex_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
+            omc_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
         )
         .await
         .expect("delegate session should start");
@@ -404,15 +404,15 @@ async fn delegate_isolation_does_not_depend_on_attribution() {
             Some(expected_thread_source)
         );
         let expected_roots = match isolation {
-            codex_extension_api::SessionIsolation::Inherit => vec![root.clone()],
-            codex_extension_api::SessionIsolation::Isolated
-            | codex_extension_api::SessionIsolation::Explicit => Vec::new(),
+            omc_extension_api::SessionIsolation::Inherit => vec![root.clone()],
+            omc_extension_api::SessionIsolation::Isolated
+            | omc_extension_api::SessionIsolation::Explicit => Vec::new(),
         };
         assert_eq!(session.services.selected_capability_roots, expected_roots);
         let expected_disabled_plugins = match isolation {
-            codex_extension_api::SessionIsolation::Inherit => vec!["parent-root".to_string()],
-            codex_extension_api::SessionIsolation::Isolated
-            | codex_extension_api::SessionIsolation::Explicit => Vec::new(),
+            omc_extension_api::SessionIsolation::Inherit => vec!["parent-root".to_string()],
+            omc_extension_api::SessionIsolation::Isolated
+            | omc_extension_api::SessionIsolation::Explicit => Vec::new(),
         };
         assert_eq!(
             session.thread_settings_snapshot().await.disabled_plugin_ids,
@@ -450,10 +450,10 @@ async fn run_codex_thread_interactive_rejects_approval_policy_that_can_prompt() 
         parent_environments,
         CancellationToken::new(),
         SubAgentSource::Review,
-        codex_extension_api::SessionIsolation::Inherit,
+        omc_extension_api::SessionIsolation::Inherit,
         /*initial_history*/ None,
         crate::session::GitEnrichmentPolicy::Fresh,
-        codex_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
+        omc_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
     )
     .await;
 
@@ -493,10 +493,10 @@ async fn delegate_inherits_remaining_websocket_cooldown() {
         context.initial_environments.clone(),
         CancellationToken::new(),
         SubAgentSource::Review,
-        codex_extension_api::SessionIsolation::Inherit,
+        omc_extension_api::SessionIsolation::Inherit,
         /*initial_history*/ None,
         crate::session::GitEnrichmentPolicy::Fresh,
-        codex_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
+        omc_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
     )
     .await
     .expect("start delegate during fallback");
@@ -528,10 +528,10 @@ async fn tree_shutdown_waits_for_private_delegate() {
         context.initial_environments.clone(),
         CancellationToken::new(),
         SubAgentSource::Review,
-        codex_extension_api::SessionIsolation::Isolated,
+        omc_extension_api::SessionIsolation::Isolated,
         /*initial_history*/ None,
         crate::session::GitEnrichmentPolicy::Fresh,
-        codex_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
+        omc_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
     )
     .await
     .expect("start private delegate");

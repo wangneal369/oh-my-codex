@@ -1,19 +1,19 @@
 //! Supplies measured clips and unavailable metadata for Core audio budgeting scenarios.
 
-use codex_attachment_store::AttachmentMetadata;
-use codex_attachment_store::AttachmentStore;
-use codex_attachment_store::AttachmentStoreError;
-use codex_attachment_store::AttachmentStoreErrorKind;
-use codex_attachment_store::AudioMetadata;
-use codex_attachment_store::FormatSpecificMetadata;
-use codex_attachment_store::ImageMetadata;
-use codex_attachment_store::InlineAttachmentStore;
-use codex_attachment_store::ResolveFuture;
-use codex_attachment_store::ResolveRequest;
-use codex_attachment_store::UploadContent;
-use codex_attachment_store::UploadFuture;
-use codex_attachment_store::UploadRequest;
-use codex_attachment_store::UploadResult;
+use omc_attachment_store::AttachmentMetadata;
+use omc_attachment_store::AttachmentStore;
+use omc_attachment_store::AttachmentStoreError;
+use omc_attachment_store::AttachmentStoreErrorKind;
+use omc_attachment_store::AudioMetadata;
+use omc_attachment_store::FormatSpecificMetadata;
+use omc_attachment_store::ImageMetadata;
+use omc_attachment_store::InlineAttachmentStore;
+use omc_attachment_store::ResolveFuture;
+use omc_attachment_store::ResolveRequest;
+use omc_attachment_store::UploadContent;
+use omc_attachment_store::UploadFuture;
+use omc_attachment_store::UploadRequest;
+use omc_attachment_store::UploadResult;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::AtomicUsize;
@@ -52,7 +52,7 @@ impl AttachmentStore for TestAudioDurationStore {
     fn is_resolvable<'a>(
         &'a self,
         file_id: &'a str,
-    ) -> codex_attachment_store::IsResolvableFuture<'a> {
+    ) -> omc_attachment_store::IsResolvableFuture<'a> {
         Box::pin(async move {
             file_id != "file_tool_audio" || !self.tool_file_expired.load(Ordering::SeqCst)
         })

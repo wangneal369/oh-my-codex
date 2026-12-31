@@ -21,7 +21,7 @@ async fn windows_text_preview_uses_the_workspace_and_existing_reader() -> Result
     let cwd = dunce::canonicalize(root.path())?.join("work");
     std::fs::create_dir(&cwd)?;
     let config = ConfigBuilder::default()
-        .loader_overrides(codex_config::LoaderOverrides::without_managed_config_for_tests())
+        .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
         .codex_home(home.path().into())
         .fallback_cwd(Some(cwd.clone()))
         .build()

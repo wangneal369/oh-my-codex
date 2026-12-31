@@ -8,13 +8,13 @@ use app_test_support::ChatGptAuthFixture;
 use app_test_support::MockResponsesConfig;
 use app_test_support::TestAppServer;
 use app_test_support::write_chatgpt_auth;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::UserInput;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_features::Feature;
-use codex_protocol::ThreadId;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::UserInput;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_features::Feature;
+use omc_protocol::ThreadId;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -160,7 +160,7 @@ async fn standalone_web_search_uses_workspace_routing(
         ("SSL_CERT_FILE", cert_path.to_str()),
     ];
     env_overrides.extend(
-        codex_network_proxy::PROXY_ENV_KEYS
+        omc_network_proxy::PROXY_ENV_KEYS
             .iter()
             .map(|key| (*key, None)),
     );

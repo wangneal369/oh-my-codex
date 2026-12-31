@@ -1,10 +1,10 @@
-use codex_config::Constrained;
-use codex_config::ConstraintResult;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::models::ProfileWorkspaceRoot;
-use codex_utils_path_uri::PathUri;
+use omc_config::Constrained;
+use omc_config::ConstraintResult;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::models::ProfileWorkspaceRoot;
+use omc_utils_path_uri::PathUri;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct PermissionProfileState {

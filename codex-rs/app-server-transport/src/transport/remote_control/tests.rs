@@ -18,28 +18,28 @@ use crate::transport::CHANNEL_CAPACITY;
 use crate::transport::ConnectionOrigin;
 use crate::transport::TransportEvent;
 use base64::Engine;
-use codex_app_server_protocol::ConfigWarningNotification;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::RemoteControlConnectionStatus;
-use codex_app_server_protocol::RemoteControlPairingStartParams;
-use codex_app_server_protocol::RemoteControlPairingStatusParams;
-use codex_app_server_protocol::RemoteControlStatusChangedNotification;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ServerNotificationEnvelope;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_core::test_support::auth_manager_from_auth;
-use codex_core::test_support::auth_manager_from_auth_with_home;
-use codex_login::AuthDotJson;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::save_auth;
-use codex_login::token_data::TokenData;
-use codex_login::token_data::parse_chatgpt_jwt_claims;
-use codex_protocol::auth::AuthMode;
-use codex_state::RemoteControlEnrollmentRecord;
-use codex_state::StateRuntime;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_app_server_protocol::ConfigWarningNotification;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::RemoteControlConnectionStatus;
+use omc_app_server_protocol::RemoteControlPairingStartParams;
+use omc_app_server_protocol::RemoteControlPairingStatusParams;
+use omc_app_server_protocol::RemoteControlStatusChangedNotification;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ServerNotificationEnvelope;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_core::test_support::auth_manager_from_auth;
+use omc_core::test_support::auth_manager_from_auth_with_home;
+use omc_login::AuthDotJson;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::save_auth;
+use omc_login::token_data::TokenData;
+use omc_login::token_data::parse_chatgpt_jwt_claims;
+use omc_protocol::auth::AuthMode;
+use omc_state::RemoteControlEnrollmentRecord;
+use omc_state::StateRuntime;
+use omc_utils_absolute_path::test_support::PathExt;
 use futures::SinkExt;
 use futures::StreamExt;
 use gethostname::gethostname;
@@ -133,7 +133,7 @@ fn remote_control_auth_dot_json(account_id: Option<&str>) -> AuthDotJson {
 
 async fn remote_control_state_runtime(codex_home: &TempDir) -> Arc<StateRuntime> {
     StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "test-provider".to_string(),
     )
     .await
@@ -876,7 +876,7 @@ async fn remote_control_transport_manages_virtual_clients_and_routes_messages() 
         ClientEnvelope {
             event: ClientEvent::ClientMessage {
                 message: JSONRPCMessage::Notification(
-                    codex_app_server_protocol::JSONRPCNotification {
+                    omc_app_server_protocol::JSONRPCNotification {
                         method: "initialized".to_string(),
                         params: None,
                     },
@@ -896,8 +896,8 @@ async fn remote_control_transport_manages_virtual_clients_and_routes_messages() 
         "non-initialize client messages should be ignored before connection creation"
     );
 
-    let initialize_message = JSONRPCMessage::Request(codex_app_server_protocol::JSONRPCRequest {
-        id: codex_app_server_protocol::RequestId::Integer(1),
+    let initialize_message = JSONRPCMessage::Request(omc_app_server_protocol::JSONRPCRequest {
+        id: omc_app_server_protocol::RequestId::Integer(1),
         method: "initialize".to_string(),
         params: Some(json!({
             "clientInfo": {
@@ -954,7 +954,7 @@ async fn remote_control_transport_manages_virtual_clients_and_routes_messages() 
     }
 
     let followup_message =
-        JSONRPCMessage::Notification(codex_app_server_protocol::JSONRPCNotification {
+        JSONRPCMessage::Notification(omc_app_server_protocol::JSONRPCNotification {
             method: "initialized".to_string(),
             params: None,
         });
@@ -1158,8 +1158,8 @@ async fn remote_control_transport_reconnects_after_disconnect() {
         &mut second_websocket,
         ClientEnvelope {
             event: ClientEvent::ClientMessage {
-                message: JSONRPCMessage::Request(codex_app_server_protocol::JSONRPCRequest {
-                    id: codex_app_server_protocol::RequestId::Integer(2),
+                message: JSONRPCMessage::Request(omc_app_server_protocol::JSONRPCRequest {
+                    id: omc_app_server_protocol::RequestId::Integer(2),
                     method: "initialize".to_string(),
                     params: Some(json!({
                         "clientInfo": {
@@ -1322,7 +1322,7 @@ async fn remote_control_start_allows_missing_auth_when_enabled() {
         /*forced_chatgpt_workspace_id*/ None,
         /*chatgpt_base_url*/ None,
         AuthKeyringBackendKind::default(),
-        codex_login::test_support::transport_default_auth_route_config(),
+        omc_login::test_support::transport_default_auth_route_config(),
     )
     .await;
     let (transport_event_tx, _transport_event_rx) =
@@ -1584,8 +1584,8 @@ async fn remote_control_transport_clears_outgoing_buffer_when_backend_acks() {
     .await;
 
     let client_id = ClientId("client-1".to_string());
-    let initialize_message = JSONRPCMessage::Request(codex_app_server_protocol::JSONRPCRequest {
-        id: codex_app_server_protocol::RequestId::Integer(1),
+    let initialize_message = JSONRPCMessage::Request(omc_app_server_protocol::JSONRPCRequest {
+        id: omc_app_server_protocol::RequestId::Integer(1),
         method: "initialize".to_string(),
         params: Some(json!({
             "clientInfo": {
@@ -1838,8 +1838,8 @@ async fn remote_control_http_mode_enrolls_before_connecting() {
     let backend_client_id = ClientId("backend-test-client".to_string());
     let writer = {
         let initialize_message =
-            JSONRPCMessage::Request(codex_app_server_protocol::JSONRPCRequest {
-                id: codex_app_server_protocol::RequestId::Integer(11),
+            JSONRPCMessage::Request(omc_app_server_protocol::JSONRPCRequest {
+                id: omc_app_server_protocol::RequestId::Integer(11),
                 method: "initialize".to_string(),
                 params: Some(json!({
                     "clientInfo": {
@@ -1897,10 +1897,10 @@ async fn remote_control_http_mode_enrolls_before_connecting() {
     writer
         .send(QueuedOutgoingMessage::new(OutgoingMessage::Response(
             crate::outgoing_message::OutgoingResponse {
-                id: codex_app_server_protocol::RequestId::Integer(11),
+                id: omc_app_server_protocol::RequestId::Integer(11),
                 result: Box::new(
-                    codex_app_server_protocol::ClientResponsePayload::Initialize(
-                        codex_app_server_protocol::InitializeResponse {
+                    omc_app_server_protocol::ClientResponsePayload::Initialize(
+                        omc_app_server_protocol::InitializeResponse {
                             user_agent: "codex-test-agent".to_string(),
                             codex_home: codex_home.path().abs(),
                             platform_family: "test-family".to_string(),
@@ -2190,7 +2190,7 @@ async fn remote_control_waits_for_account_id_before_enrolling() {
         /*forced_chatgpt_workspace_id*/ None,
         /*chatgpt_base_url*/ None,
         AuthKeyringBackendKind::default(),
-        codex_login::test_support::transport_default_auth_route_config(),
+        omc_login::test_support::transport_default_auth_route_config(),
     )
     .await;
     let expected_server_name = gethostname().to_string_lossy().trim().to_string();
@@ -2289,7 +2289,7 @@ async fn persisted_enable_does_not_follow_auth_to_an_account_without_a_preferenc
         /*forced_chatgpt_workspace_id*/ None,
         /*chatgpt_base_url*/ None,
         AuthKeyringBackendKind::default(),
-        codex_login::test_support::transport_default_auth_route_config(),
+        omc_login::test_support::transport_default_auth_route_config(),
     )
     .await;
     let remote_control_target =

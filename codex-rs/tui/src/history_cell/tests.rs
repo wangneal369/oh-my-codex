@@ -10,13 +10,13 @@ use crate::line_truncation::line_width;
 use crate::render::highlight::MAX_HIGHLIGHT_LINE_BYTES;
 use crate::session_state::ThreadSessionState;
 use crate::wrapping::word_wrap_lines;
-use codex_app_server_protocol::AskForApproval;
-use codex_otel::RuntimeMetricTotals;
-use codex_otel::RuntimeMetricsSummary;
-use codex_protocol::ThreadId;
-use codex_protocol::account::PlanType;
-use codex_protocol::error::UnexpectedResponseError;
-use codex_protocol::parse_command::ParsedCommand;
+use omc_app_server_protocol::AskForApproval;
+use omc_otel::RuntimeMetricTotals;
+use omc_otel::RuntimeMetricsSummary;
+use omc_protocol::ThreadId;
+use omc_protocol::account::PlanType;
+use omc_protocol::error::UnexpectedResponseError;
+use omc_protocol::parse_command::ParsedCommand;
 use dirs::home_dir;
 use http::StatusCode;
 use pretty_assertions::assert_eq;
@@ -27,9 +27,9 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use codex_app_server_protocol::CommandExecutionSource as ExecCommandSource;
-use codex_protocol::mcp::CallToolResult;
-use codex_protocol::mcp::Tool;
+use omc_app_server_protocol::CommandExecutionSource as ExecCommandSource;
+use omc_protocol::mcp::CallToolResult;
+use omc_protocol::mcp::Tool;
 use rmcp::model::ContentBlock;
 
 const SMALL_PNG_BASE64: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
@@ -503,10 +503,10 @@ fn session_configured_event(model: &str) -> ThreadSessionState {
         model_provider_id: "test-provider".to_string(),
         service_tier: None,
         approval_policy: AskForApproval::Never,
-        approvals_reviewer: codex_protocol::config_types::ApprovalsReviewer::User,
+        approvals_reviewer: omc_protocol::config_types::ApprovalsReviewer::User,
         permission_profile: PermissionProfile::read_only(),
         active_permission_profile: None,
-        cwd: codex_utils_path_uri::PathUri::parse("file:///tmp/project").unwrap(),
+        cwd: omc_utils_path_uri::PathUri::parse("file:///tmp/project").unwrap(),
         runtime_workspace_roots: Vec::new(),
         instruction_source_paths: Vec::new(),
         reasoning_effort: None,
@@ -878,7 +878,7 @@ fn error_event_oversized_input_snapshot() {
 
 #[test]
 fn error_event_gateway_device_login_snapshot() {
-    let cell = new_error_event(codex_login::OAuthSessionError::DeviceLoginRequired.to_string());
+    let cell = new_error_event(omc_login::OAuthSessionError::DeviceLoginRequired.to_string());
     let rendered = render_lines(&cell.display_lines(/*width*/ 80)).join("\n");
     insta::assert_snapshot!(rendered, @"
     ■ Gateway sign-in required. Start a new interactive session with `codex` to sign in, then retry.
@@ -940,7 +940,7 @@ fn mcp_tools_output_from_statuses_renders_status_only_servers() {
         )]),
         resources: Vec::new(),
         resource_templates: Vec::new(),
-        auth_status: codex_app_server_protocol::McpAuthStatus::Unknown,
+        auth_status: omc_app_server_protocol::McpAuthStatus::Unknown,
     }];
 
     let cell =
@@ -995,7 +995,7 @@ fn mcp_tools_output_from_statuses_renders_verbose_inventory() {
             description: None,
             mime_type: None,
         }],
-        auth_status: codex_app_server_protocol::McpAuthStatus::Unsupported,
+        auth_status: omc_app_server_protocol::McpAuthStatus::Unsupported,
     }];
 
     let cell = new_mcp_tools_output_from_statuses(&statuses, McpServerStatusDetail::Full);
@@ -2764,8 +2764,8 @@ fn deprecation_notice_renders_summary_with_details() {
 
 #[test]
 fn legacy_zsh_migration_notice_snapshot() {
-    let mut features = codex_features::Features::default();
-    features.record_legacy_usage_force("shell_zsh_fork", codex_features::Feature::ShellZshFork);
+    let mut features = omc_features::Features::default();
+    features.record_legacy_usage_force("shell_zsh_fork", omc_features::Feature::ShellZshFork);
     let usage = features
         .legacy_feature_usages()
         .next()

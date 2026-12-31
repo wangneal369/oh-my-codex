@@ -4,8 +4,8 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
@@ -31,7 +31,7 @@ impl ThreadManager {
     ) -> CodexResult<NewThread> {
         if matches!(
             options.initial_history,
-            codex_history::InitialHistory::Resumed(_)
+            omc_history::InitialHistory::Resumed(_)
         ) {
             return Err(CodexErr::InvalidRequest(
                 "owned thread startup requires new or forked history".to_owned(),
@@ -39,8 +39,8 @@ impl ThreadManager {
         }
         if options
             .thread_extension_init
-            .get::<codex_extension_api::SessionIsolation>()
-            .is_none_or(|isolation| *isolation == codex_extension_api::SessionIsolation::Inherit)
+            .get::<omc_extension_api::SessionIsolation>()
+            .is_none_or(|isolation| *isolation == omc_extension_api::SessionIsolation::Inherit)
         {
             return Err(CodexErr::InvalidRequest(
                 "owned thread startup requires explicit session isolation".to_owned(),

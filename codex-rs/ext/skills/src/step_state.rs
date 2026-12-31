@@ -8,7 +8,7 @@ use crate::catalog::SkillCatalogEntry;
 use crate::catalog::SkillPackageId;
 use crate::catalog::SkillSourceKind;
 use crate::catalog::merge_catalogs;
-use codex_extension_api::ExtensionData;
+use omc_extension_api::ExtensionData;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;
@@ -19,7 +19,7 @@ use std::sync::OnceLock;
 
 /// Step consumers share the same policy-checked catalogs.
 pub(crate) struct SkillsStepState {
-    pub(crate) catalog_layout: codex_config::SkillCatalogLayout,
+    pub(crate) catalog_layout: omc_config::SkillCatalogLayout,
     pub(crate) discovery_v2: bool,
     pub(crate) tools_enabled: bool,
     pub(crate) catalog: SkillStepCatalog,

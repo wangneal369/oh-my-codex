@@ -2,29 +2,29 @@ use std::sync::Arc;
 use std::sync::Weak;
 use std::time::Duration;
 
-use codex_analytics::AnalyticsEventsClient;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadGoal;
-use codex_app_server_protocol::ThreadGoalUpdatedNotification;
-use codex_app_server_protocol::ThreadQueueChangedNotification;
-use codex_app_server_protocol::WarningNotification;
-use codex_core::ThreadManager;
-use codex_core::config::Config;
-use codex_exec_server::EnvironmentManager;
-use codex_extension_api::ExtensionEventSink;
-use codex_extension_api::ExtensionRegistry;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ExtensionWarning;
-use codex_extension_api::TurnStartAdmission;
-use codex_goal_extension::GoalExtensionConfig;
-use codex_goal_extension::GoalService;
-use codex_http_client::HttpClientFactory;
-use codex_login::AuthManager;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_queue_extension::QueuedItemService;
-use codex_rollout::state_db::StateDbHandle;
+use omc_analytics::AnalyticsEventsClient;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadGoal;
+use omc_app_server_protocol::ThreadGoalUpdatedNotification;
+use omc_app_server_protocol::ThreadQueueChangedNotification;
+use omc_app_server_protocol::WarningNotification;
+use omc_core::ThreadManager;
+use omc_core::config::Config;
+use omc_exec_server::EnvironmentManager;
+use omc_extension_api::ExtensionEventSink;
+use omc_extension_api::ExtensionRegistry;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ExtensionWarning;
+use omc_extension_api::TurnStartAdmission;
+use omc_goal_extension::GoalExtensionConfig;
+use omc_goal_extension::GoalService;
+use omc_http_client::HttpClientFactory;
+use omc_login::AuthManager;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_queue_extension::QueuedItemService;
+use omc_rollout::state_db::StateDbHandle;
 
 use crate::outgoing_message::OutgoingMessageSender;
 use crate::outgoing_message::ThreadScopedOutgoingMessageSender;
@@ -43,8 +43,8 @@ pub(crate) struct ThreadExtensionDependencies {
     pub(crate) thread_manager: Weak<ThreadManager>,
     pub(crate) goal_service: Arc<GoalService>,
     pub(crate) environment_manager: Arc<EnvironmentManager>,
-    pub(crate) executor_skill_provider: Arc<dyn codex_skills_extension::SkillProvider>,
-    pub(crate) cloud_skill_provider: Option<Arc<dyn codex_skills_extension::SkillProvider>>,
+    pub(crate) executor_skill_provider: Arc<dyn omc_skills_extension::SkillProvider>,
+    pub(crate) cloud_skill_provider: Option<Arc<dyn omc_skills_extension::SkillProvider>>,
     pub(crate) git_attribution_base_url: String,
     pub(crate) http_client_factory: HttpClientFactory,
     /// Process-scoped queue shared by idle dispatch and app-server requests.
@@ -80,35 +80,35 @@ pub(crate) fn thread_extensions(
     builder.thread_lifecycle_contributor(Arc::new(audio_transcripts::LocalAudioTranscripts));
     if config
         .features
-        .enabled(codex_features::Feature::MultiEnvCopyFile)
+        .enabled(omc_features::Feature::MultiEnvCopyFile)
     {
-        codex_multi_env_copy_file::install(&mut builder);
+        omc_multi_env_copy_file::install(&mut builder);
     }
     if let Some(admission) = turn_start_admission {
         builder.turn_start_admission(admission);
     }
     if let Some(queue_service) = queue_service {
-        codex_queue_extension::install(&mut builder, queue_service);
+        omc_queue_extension::install(&mut builder, queue_service);
     }
     crate::install_agent_message_board(&mut builder, thread_manager.clone());
     if let Some(state_db) = state_db {
-        codex_goal_extension::install_with_backend(
+        omc_goal_extension::install_with_backend(
             &mut builder,
             state_db,
             analytics_events_client,
-            codex_otel::global(),
+            omc_otel::global(),
             thread_manager.clone(),
             goal_service,
             |config: &Config| GoalExtensionConfig {
-                enabled: config.features.enabled(codex_features::Feature::Goals),
+                enabled: config.features.enabled(omc_features::Feature::Goals),
                 deferred: config
                     .features
-                    .enabled(codex_features::Feature::DeferGoalTools),
+                    .enabled(omc_features::Feature::DeferGoalTools),
                 max_goal_token_budget: config.max_goal_token_budget,
             },
         );
     }
-    codex_git_attribution::install(
+    omc_git_attribution::install(
         &mut builder,
         auth_manager.clone(),
         git_attribution_base_url,
@@ -116,36 +116,36 @@ pub(crate) fn thread_extensions(
     );
     let board_manager = thread_manager.clone();
     let board_host =
-        move |root| codex_agent_message_board_host::local_board_host(board_manager.clone(), root);
-    if config.features.enabled(codex_features::Feature::GuardianV3) {
-        codex_guardian_v3::install(&mut builder, thread_manager.clone(), config, board_host);
+        move |root| omc_agent_message_board_host::local_board_host(board_manager.clone(), root);
+    if config.features.enabled(omc_features::Feature::GuardianV3) {
+        omc_guardian_v3::install(&mut builder, thread_manager.clone(), config, board_host);
     } else {
-        codex_guardian_v3::install_shadow(&mut builder, thread_manager.clone(), board_host);
+        omc_guardian_v3::install_shadow(&mut builder, thread_manager.clone(), board_host);
     }
-    codex_guardian_v2::install(&mut builder, auth_manager.clone(), thread_manager);
-    codex_guardian_v2::install_local_skill_trust(&mut builder);
-    codex_memories_extension::install(&mut builder, codex_otel::global());
-    codex_mcp_extension::install(&mut builder);
-    codex_mcp_extension::install_plugins(&mut builder, environment_manager);
-    codex_web_search_extension::install(&mut builder, auth_manager);
-    let mut skill_providers = codex_skills_extension::SkillProviders::new()
+    omc_guardian_v2::install(&mut builder, auth_manager.clone(), thread_manager);
+    omc_guardian_v2::install_local_skill_trust(&mut builder);
+    omc_memories_extension::install(&mut builder, omc_otel::global());
+    omc_mcp_extension::install(&mut builder);
+    omc_mcp_extension::install_plugins(&mut builder, environment_manager);
+    omc_web_search_extension::install(&mut builder, auth_manager);
+    let mut skill_providers = omc_skills_extension::SkillProviders::new()
         .with_executor_provider(executor_skill_provider)
-        .with_host_provider(Arc::new(codex_skills_extension::HostSkillProvider::new()));
+        .with_host_provider(Arc::new(omc_skills_extension::HostSkillProvider::new()));
     if let Some(provider) = cloud_skill_provider {
         skill_providers = skill_providers.with_cloud_provider(provider);
     }
-    codex_skills_extension::install_with_providers(
+    omc_skills_extension::install_with_providers(
         &mut builder,
         skill_providers,
-        |config: &Config| codex_skills_extension::SkillsExtensionConfig {
+        |config: &Config| omc_skills_extension::SkillsExtensionConfig {
             include_instructions: config.include_skill_instructions,
             catalog_layout: config.skill_catalog_layout,
             catalog_deltas_enabled: config
                 .features
-                .enabled(codex_features::Feature::SkillCatalogDeltas),
+                .enabled(omc_features::Feature::SkillCatalogDeltas),
             omit_descriptions: config
                 .features
-                .enabled(codex_features::Feature::OmitSkillDescriptions),
+                .enabled(omc_features::Feature::OmitSkillDescriptions),
             max_context_tokens: config.skill_max_context_tokens,
             bundled_skills_enabled: config.bundled_skills_enabled(),
             cloud_skill_enabled: config.cloud_skill_enabled,
@@ -329,9 +329,9 @@ impl ExtensionEventSink for AppServerExtensionEventSink {
 
 #[cfg(test)]
 mod tests {
-    use codex_protocol::protocol::ThreadGoal as CoreThreadGoal;
-    use codex_protocol::protocol::ThreadGoalStatus;
-    use codex_protocol::protocol::ThreadGoalUpdatedEvent;
+    use omc_protocol::protocol::ThreadGoal as CoreThreadGoal;
+    use omc_protocol::protocol::ThreadGoalStatus;
+    use omc_protocol::protocol::ThreadGoalUpdatedEvent;
     use pretty_assertions::assert_eq;
     use tokio::sync::mpsc;
     use tokio::time::timeout;

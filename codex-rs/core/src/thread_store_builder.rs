@@ -3,14 +3,14 @@
 
 use crate::config::Config;
 use crate::config::ThreadStoreConfig;
-use codex_features::Feature;
-use codex_protocol::ThreadId;
-use codex_rollout::state_db::StateDbHandle;
-use codex_thread_store::InMemoryThreadStore;
-use codex_thread_store::LocalThreadStore;
-use codex_thread_store::LocalThreadStoreConfig;
-use codex_thread_store::ThreadStore;
-use codex_thread_store::ThreadStoreFuture;
+use omc_features::Feature;
+use omc_protocol::ThreadId;
+use omc_rollout::state_db::StateDbHandle;
+use omc_thread_store::InMemoryThreadStore;
+use omc_thread_store::LocalThreadStore;
+use omc_thread_store::LocalThreadStoreConfig;
+use omc_thread_store::ThreadStore;
+use omc_thread_store::ThreadStoreFuture;
 use std::sync::Arc;
 use tracing::warn;
 
@@ -89,16 +89,16 @@ impl<'config> ThreadStoreBuilder<'config> {
                             warn!("failed to migrate legacy rollouts on startup: {err}");
                         }
                         if compression_enabled {
-                            codex_rollout::spawn_rollout_compression_worker(
+                            omc_rollout::spawn_rollout_compression_worker(
                                 codex_home,
-                                codex_rollout::RolloutCompressionTrigger::Startup,
+                                omc_rollout::RolloutCompressionTrigger::Startup,
                             );
                         }
                     });
                 } else if compression_enabled {
-                    codex_rollout::spawn_rollout_compression_worker(
+                    omc_rollout::spawn_rollout_compression_worker(
                         config.codex_home.to_path_buf(),
-                        codex_rollout::RolloutCompressionTrigger::Startup,
+                        omc_rollout::RolloutCompressionTrigger::Startup,
                     );
                 }
                 store

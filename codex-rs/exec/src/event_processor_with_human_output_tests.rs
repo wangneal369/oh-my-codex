@@ -1,26 +1,26 @@
-use codex_app_server_protocol::ItemStartedNotification;
-use codex_app_server_protocol::McpToolCallProgressNotification;
-use codex_app_server_protocol::McpToolCallStatus;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadItem;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnStatus;
-use codex_core::config::ConfigBuilder;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::SessionConfiguredEvent;
-use codex_utils_absolute_path::test_support::PathBufExt;
-use codex_utils_absolute_path::test_support::test_path_buf;
-use codex_utils_path_uri::PathUri;
-use codex_utils_sandbox_summary::summarize_permission_profile;
+use omc_app_server_protocol::ItemStartedNotification;
+use omc_app_server_protocol::McpToolCallProgressNotification;
+use omc_app_server_protocol::McpToolCallStatus;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnStatus;
+use omc_core::config::ConfigBuilder;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::SessionConfiguredEvent;
+use omc_utils_absolute_path::test_support::PathBufExt;
+use omc_utils_absolute_path::test_support::test_path_buf;
+use omc_utils_path_uri::PathUri;
+use omc_utils_sandbox_summary::summarize_permission_profile;
 use owo_colors::Style;
 use pretty_assertions::assert_eq;
 
@@ -179,13 +179,13 @@ fn turn_diff_notifications_render_only_changes() -> anyhow::Result<()> {
             processor.final_message = Some("Still working".to_string());
         }
         processor.process_server_notification(ServerNotification::TurnStarted(
-            codex_app_server_protocol::TurnStartedNotification {
+            omc_app_server_protocol::TurnStartedNotification {
                 thread_id: "thread-1".to_string(),
                 turn: Turn {
                     id: turn_id.to_string(),
                     client_turn_id: None,
                     root_turn_id: None,
-                    items_view: codex_app_server_protocol::TurnItemsView::Full,
+                    items_view: omc_app_server_protocol::TurnItemsView::Full,
                     items: Vec::new(),
                     status: TurnStatus::InProgress,
                     error: None,
@@ -199,7 +199,7 @@ fn turn_diff_notifications_render_only_changes() -> anyhow::Result<()> {
         for diff in diffs {
             assert_eq!(
                 processor.process_server_notification(ServerNotification::TurnDiffUpdated(
-                    codex_app_server_protocol::TurnDiffUpdatedNotification {
+                    omc_app_server_protocol::TurnDiffUpdatedNotification {
                         thread_id: "thread-1".to_string(),
                         turn_id: turn_id.to_string(),
                         diff: diff.to_string(),
@@ -510,13 +510,13 @@ fn turn_completed_recovers_final_message_from_turn_items() {
     };
 
     let status = processor.process_server_notification(ServerNotification::TurnCompleted(
-        codex_app_server_protocol::TurnCompletedNotification {
+        omc_app_server_protocol::TurnCompletedNotification {
             thread_id: "thread-1".to_string(),
             turn: Turn {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: vec![ThreadItem::untimed(ThreadItemPayload::AgentMessage {
                     file_environment: None,
                     moderation: None,
@@ -568,13 +568,13 @@ fn turn_completed_overwrites_stale_final_message_from_turn_items() {
     };
 
     let status = processor.process_server_notification(ServerNotification::TurnCompleted(
-        codex_app_server_protocol::TurnCompletedNotification {
+        omc_app_server_protocol::TurnCompletedNotification {
             thread_id: "thread-1".to_string(),
             turn: Turn {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: vec![ThreadItem::untimed(ThreadItemPayload::AgentMessage {
                     file_environment: None,
                     moderation: None,
@@ -627,13 +627,13 @@ fn turn_completed_preserves_streamed_final_message_when_turn_items_are_empty() {
     };
 
     let status = processor.process_server_notification(ServerNotification::TurnCompleted(
-        codex_app_server_protocol::TurnCompletedNotification {
+        omc_app_server_protocol::TurnCompletedNotification {
             thread_id: "thread-1".to_string(),
             turn: Turn {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: Vec::new(),
                 status: TurnStatus::Completed,
                 error: None,
@@ -676,13 +676,13 @@ fn turn_failed_clears_stale_final_message() {
     };
 
     let status = processor.process_server_notification(ServerNotification::TurnCompleted(
-        codex_app_server_protocol::TurnCompletedNotification {
+        omc_app_server_protocol::TurnCompletedNotification {
             thread_id: "thread-1".to_string(),
             turn: Turn {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: Vec::new(),
                 status: TurnStatus::Failed,
                 error: None,
@@ -726,13 +726,13 @@ fn turn_interrupted_clears_stale_final_message() {
     };
 
     let status = processor.process_server_notification(ServerNotification::TurnCompleted(
-        codex_app_server_protocol::TurnCompletedNotification {
+        omc_app_server_protocol::TurnCompletedNotification {
             thread_id: "thread-1".to_string(),
             turn: Turn {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: Vec::new(),
                 status: TurnStatus::Interrupted,
                 error: None,

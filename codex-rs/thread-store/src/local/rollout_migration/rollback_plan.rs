@@ -10,20 +10,20 @@
 use std::collections::HashMap;
 use std::collections::HashSet;
 
-use codex_protocol::ResponseItemId;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::UserMessageAudioKind;
-use codex_protocol::protocol::UserMessageEvent;
-use codex_protocol::protocol::UserMessageImageKind;
-use codex_rollout::CompactedItem;
-use codex_rollout::RetainedContextEntry;
-use codex_rollout::RetainedInputSource;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutLine;
+use omc_protocol::ResponseItemId;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::UserMessageAudioKind;
+use omc_protocol::protocol::UserMessageEvent;
+use omc_protocol::protocol::UserMessageImageKind;
+use omc_rollout::CompactedItem;
+use omc_rollout::RetainedContextEntry;
+use omc_rollout::RetainedInputSource;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutLine;
 
 use super::migration_error;
 use super::rollback;
@@ -314,7 +314,7 @@ impl RollbackPlanner {
                 }
             }
             RolloutItem::RetainedContext(
-                codex_rollout::RetainedContextEvent::AcceptedFileAudio { evidence },
+                omc_rollout::RetainedContextEvent::AcceptedFileAudio { evidence },
             ) => {
                 self.assign_targeted_record(index, Some(&evidence.turn_id));
             }
@@ -322,7 +322,7 @@ impl RollbackPlanner {
                 self.assign_targeted_record(index, Some(record.turn_id.as_str()));
             }
             RolloutItem::WorldState(_) | RolloutItem::RealtimeItem(_) => {}
-            RolloutItem::RetainedContext(codex_rollout::RetainedContextEvent::VerifiedAnswer {
+            RolloutItem::RetainedContext(omc_rollout::RetainedContextEvent::VerifiedAnswer {
                 answer,
                 acceptance_order,
             }) => {
@@ -343,7 +343,7 @@ impl RollbackPlanner {
                 });
             }
             RolloutItem::RetainedContext(
-                codex_rollout::RetainedContextEvent::DeliveredAssistantMessage {
+                omc_rollout::RetainedContextEvent::DeliveredAssistantMessage {
                     message,
                     acceptance_order,
                     ..

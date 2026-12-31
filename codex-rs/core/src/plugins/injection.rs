@@ -1,23 +1,23 @@
 use std::collections::BTreeSet;
 
 use crate::connectors::connector_display_label;
-use codex_features::Features;
-use codex_protocol::models::ResponseItem;
+use omc_features::Features;
+use omc_protocol::models::ResponseItem;
 
 use crate::connectors;
 use crate::context::ContextualUserFragment;
 use crate::context::PluginInstructions;
 use crate::plugins::PluginCapabilitySummary;
 use crate::plugins::render_explicit_plugin_instructions;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_mcp::ToolInfo;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_mcp::ToolInfo;
 
 pub(crate) fn build_plugin_injections(
     mentioned_plugins: &[PluginCapabilitySummary],
     mcp_tools: &[ToolInfo],
     available_connectors: &[connectors::AppInfo],
     features: &Features,
-    model_messages: codex_prompts::ResolvedModelMessages<'_>,
+    model_messages: omc_prompts::ResolvedModelMessages<'_>,
 ) -> Vec<ResponseItem> {
     if mentioned_plugins.is_empty() {
         return Vec::new();

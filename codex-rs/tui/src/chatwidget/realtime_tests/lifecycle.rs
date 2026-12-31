@@ -205,7 +205,7 @@ async fn canceled_offer_is_ignored_after_a_new_start_attempt() {
         /*attempt_id*/ 1,
         Err(RealtimeWebrtcStartupFailure {
             message: "superseded failure".into(),
-            cause: codex_realtime_webrtc::ConnectionError::Failed,
+            cause: omc_realtime_webrtc::ConnectionError::Failed,
         }),
     );
 
@@ -230,7 +230,7 @@ async fn voice_startup_failure_preserves_the_specific_error() {
         /*attempt_id*/ 1,
         Err(RealtimeWebrtcStartupFailure {
             message: "voice package unavailable".into(),
-            cause: codex_realtime_webrtc::ConnectionError::Failed,
+            cause: omc_realtime_webrtc::ConnectionError::Failed,
         }),
     );
 
@@ -258,7 +258,7 @@ async fn previous_terminals_close_on_shared_thread_does_not_cancel_local_offer()
     chat.thread_id = Some(thread_id);
     chat.start_realtime_conversation(thread_id, /*is_cloud_call*/ false);
     let close = ServerNotification::ThreadRealtimeClosed(
-        codex_app_server_protocol::ThreadRealtimeClosedNotification {
+        omc_app_server_protocol::ThreadRealtimeClosedNotification {
             thread_id: thread_id.to_string(),
             reason: Some("requested".into()),
         },
@@ -494,7 +494,7 @@ async fn realtime_error_observed_before_sleep_remains_visible_if_dispatched_afte
     activate_voice(&mut chat);
     while events.try_recv().is_ok() {}
     let error = ServerNotification::ThreadRealtimeError(
-        codex_app_server_protocol::ThreadRealtimeErrorNotification {
+        omc_app_server_protocol::ThreadRealtimeErrorNotification {
             thread_id: chat.thread_id().unwrap().to_string(),
             message: "Voice conversation failed before sleep".into(),
         },
@@ -543,7 +543,7 @@ async fn startup_retry_waits_for_closed_then_uses_a_fresh_attempt_and_preserves_
     chat.realtime_conversation.microphone_muted = true;
     chat.on_realtime_webrtc_connected(
         /*attempt_id*/ 0,
-        Err(codex_realtime_webrtc::ConnectionError::NegotiationTimedOut),
+        Err(omc_realtime_webrtc::ConnectionError::NegotiationTimedOut),
     );
     assert!(
         matches!(ops.try_recv().unwrap(), AppCommand::RealtimeConversationStop { thread_id: id } if id == thread_id)
@@ -597,7 +597,7 @@ async fn startup_retry_waits_for_closed_then_uses_a_fresh_attempt_and_preserves_
     // A completion from the first attempt cannot finish or fail the retry.
     chat.on_realtime_webrtc_connected(
         /*attempt_id*/ 0,
-        Err(codex_realtime_webrtc::ConnectionError::NegotiationTimedOut),
+        Err(omc_realtime_webrtc::ConnectionError::NegotiationTimedOut),
     );
     assert_eq!(
         chat.realtime_conversation.phase,
@@ -619,7 +619,7 @@ async fn startup_retry_is_cancelled_while_waiting_for_backend_close() {
     chat.realtime_conversation.phase = RealtimeConversationPhase::Starting;
     chat.on_realtime_webrtc_connected(
         /*attempt_id*/ 0,
-        Err(codex_realtime_webrtc::ConnectionError::NegotiationTimedOut),
+        Err(omc_realtime_webrtc::ConnectionError::NegotiationTimedOut),
     );
     chat.toggle_realtime_conversation();
     chat.on_realtime_conversation_closed(Some("transport_closed".into()));
@@ -722,7 +722,7 @@ async fn session_lock_during_retry_cleanup_keeps_the_microphone_off() {
     chat.realtime_conversation.phase = RealtimeConversationPhase::Starting;
     chat.on_realtime_webrtc_connected(
         first_attempt,
-        Err(codex_realtime_webrtc::ConnectionError::NegotiationTimedOut),
+        Err(omc_realtime_webrtc::ConnectionError::NegotiationTimedOut),
     );
     assert_eq!(
         ops.try_recv().unwrap(),
@@ -804,7 +804,7 @@ async fn startup_transport_close_before_peer_timeout_retries_once_and_ignores_ol
 
     chat.on_realtime_webrtc_connected(
         /*attempt_id*/ 0,
-        Err(codex_realtime_webrtc::ConnectionError::NegotiationTimedOut),
+        Err(omc_realtime_webrtc::ConnectionError::NegotiationTimedOut),
     );
     assert_eq!(
         (
@@ -833,17 +833,17 @@ async fn startup_retry_never_retries_twice_or_retries_other_errors_or_active_ses
         (
             RealtimeConversationPhase::Starting,
             super::super::StartupRetry::Used,
-            codex_realtime_webrtc::ConnectionError::NegotiationTimedOut,
+            omc_realtime_webrtc::ConnectionError::NegotiationTimedOut,
         ),
         (
             RealtimeConversationPhase::Starting,
             super::super::StartupRetry::Available,
-            codex_realtime_webrtc::ConnectionError::Failed,
+            omc_realtime_webrtc::ConnectionError::Failed,
         ),
         (
             RealtimeConversationPhase::Active,
             super::super::StartupRetry::Available,
-            codex_realtime_webrtc::ConnectionError::NegotiationTimedOut,
+            omc_realtime_webrtc::ConnectionError::NegotiationTimedOut,
         ),
     ] {
         let (mut chat, _sender, _events, mut ops) = make_chatwidget_manual_with_sender().await;
@@ -874,7 +874,7 @@ async fn failure_cleanup_does_not_attribute_stop_to_the_user() {
     chat.on_realtime_error(
         format!(
             "Failed to connect voice mode: {}",
-            codex_realtime_webrtc::ConnectionError::AudioDevices
+            omc_realtime_webrtc::ConnectionError::AudioDevices
         ),
         RealtimeFailureCause::AudioDevices,
     );
@@ -904,7 +904,7 @@ async fn failure_cleanup_does_not_attribute_stop_to_the_user() {
 async fn acknowledged_stop_releases_voice_even_without_a_close_notification() {
     let (mut chat, _, _, _) = make_chatwidget_manual_with_sender().await;
     activate_voice(&mut chat);
-    chat.realtime_conversation.call = Some(codex_realtime_webrtc::VoiceCall::new(
+    chat.realtime_conversation.call = Some(omc_realtime_webrtc::VoiceCall::new(
         std::env::temp_dir().join("voice.lock"),
     ));
     chat.realtime_conversation.phase = RealtimeConversationPhase::Stopping;
@@ -922,7 +922,7 @@ async fn local_live_stop_waits_for_attachment_rejection_in_either_order() {
         start_voice_attempt_for_test(&mut chat, thread_id, /*attempt_id*/ 1);
         chat.accept_realtime_call(
             String::from("v=answer").into(),
-            Some(codex_realtime_webrtc::CallBootstrap::new(
+            Some(omc_realtime_webrtc::CallBootstrap::new(
                 &thread_id.to_string(),
                 "model",
             )),
@@ -938,7 +938,7 @@ async fn local_live_stop_waits_for_attachment_rejection_in_either_order() {
         }
         chat.handle_server_notification(
             ServerNotification::ThreadRealtimeError(
-                codex_app_server_protocol::ThreadRealtimeErrorNotification {
+                omc_app_server_protocol::ThreadRealtimeErrorNotification {
                     thread_id: thread_id.to_string(),
                     message: "attachment rejected".into(),
                 },

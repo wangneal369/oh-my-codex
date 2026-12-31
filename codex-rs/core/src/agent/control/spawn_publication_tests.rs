@@ -4,12 +4,12 @@
 //! Publication must survive caller cancellation and finish before cleanup closes the edge.
 
 use super::*;
-use codex_agent_graph_store::AgentGraphStore;
-use codex_agent_graph_store::AgentGraphStoreError;
-use codex_agent_graph_store::AgentGraphStoreFuture;
-use codex_agent_graph_store::LocalAgentGraphStore;
-use codex_agent_graph_store::ThreadSpawnEdgeStatus;
-use codex_core_plugins::CompositePluginProvider;
+use omc_agent_graph_store::AgentGraphStore;
+use omc_agent_graph_store::AgentGraphStoreError;
+use omc_agent_graph_store::AgentGraphStoreFuture;
+use omc_agent_graph_store::LocalAgentGraphStore;
+use omc_agent_graph_store::ThreadSpawnEdgeStatus;
+use omc_core_plugins::CompositePluginProvider;
 use pretty_assertions::assert_eq;
 
 #[derive(Clone, Copy)]

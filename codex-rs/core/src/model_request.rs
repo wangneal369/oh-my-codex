@@ -1,11 +1,11 @@
 //! Check budgets and prepare response interceptors before sending model requests.
-use codex_extension_api::ModelRequestContributor;
-use codex_extension_api::ModelRequestInput;
-use codex_extension_api::ModelRequestKind;
-use codex_extension_api::ModelResponseInterceptor;
-use codex_extension_api::ModelResponseStream;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result;
+use omc_extension_api::ModelRequestContributor;
+use omc_extension_api::ModelRequestInput;
+use omc_extension_api::ModelRequestKind;
+use omc_extension_api::ModelResponseInterceptor;
+use omc_extension_api::ModelResponseStream;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result;
 use std::collections::HashMap;
 use std::sync::Arc;
 

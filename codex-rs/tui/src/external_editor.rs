@@ -5,11 +5,11 @@ use std::path::PathBuf;
 use std::process::Stdio;
 
 #[cfg(windows)]
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemPolicyProjection;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemPolicyProjection;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
 #[cfg(windows)]
-use codex_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::FileSystemSpecialPath;
 use color_eyre::eyre::Report;
 use color_eyre::eyre::Result;
 use tempfile::Builder;
@@ -299,7 +299,7 @@ mod tests {
     async fn run_editor_returns_updated_content() {
         let dir = tempdir().unwrap();
         let script_path = dir.path().join("edit.sh");
-        codex_utils_cargo_bin::write_executable(
+        omc_utils_cargo_bin::write_executable(
             &script_path,
             "#!/bin/sh\nprintf \"edited\" > \"$1\"\n",
         )

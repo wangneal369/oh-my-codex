@@ -3,10 +3,10 @@ use std::sync::Arc;
 use std::sync::PoisonError;
 use std::time::Duration;
 
-use codex_code_mode_protocol::CellId;
-use codex_code_mode_protocol::CodeModeSessionDelegate;
-use codex_code_mode_protocol::CodeModeToolResult;
-use codex_code_mode_protocol::grpc;
+use omc_code_mode_protocol::CellId;
+use omc_code_mode_protocol::CodeModeSessionDelegate;
+use omc_code_mode_protocol::CodeModeToolResult;
+use omc_code_mode_protocol::grpc;
 use futures::FutureExt;
 use tokio_util::sync::CancellationToken;
 use tracing::warn;

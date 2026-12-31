@@ -5,15 +5,15 @@
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use codex_analytics::GuardianReviewSessionKind;
-use codex_guardian_context::TranscriptCursor;
-use codex_guardian_context::TranscriptMode;
-use codex_history::InitialHistory;
-use codex_history::RolloutItem;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
+use omc_analytics::GuardianReviewSessionKind;
+use omc_guardian_context::TranscriptCursor;
+use omc_guardian_context::TranscriptMode;
+use omc_history::InitialHistory;
+use omc_history::RolloutItem;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
 use tokio::sync::Mutex;
 
 use crate::ConversationCheckpoint;

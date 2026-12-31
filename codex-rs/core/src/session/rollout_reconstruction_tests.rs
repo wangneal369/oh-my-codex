@@ -5,29 +5,29 @@ use super::tests::make_session_and_context;
 use super::tests::raw_history_items;
 use crate::context::CompactionSummary;
 use crate::context::ContextualUserFragment;
-use codex_history::CompactedItem;
-use codex_history::InitialHistory;
-use codex_history::ResponseItemEnvelope;
-use codex_history::ResumedHistory;
-use codex_protocol::AgentPath;
-use codex_protocol::ContextWindowId;
-use codex_protocol::ThreadId;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::SessionContextWindow;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::SessionMetaLine;
-use codex_protocol::protocol::ThreadRolledBackEvent;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_protocol::protocol::UserMessageEvent;
-use codex_protocol::protocol::WorldStateItem;
-use codex_protocol::security_risk::SecurityRiskScore;
-use codex_protocol::turn_input::CyberAccessProgram;
-use codex_rollout::ModelContextScan;
-use codex_rollout::ModelContextScanProgress;
-use codex_thread_context_ids_test_support::thread_context_ids;
+use omc_history::CompactedItem;
+use omc_history::InitialHistory;
+use omc_history::ResponseItemEnvelope;
+use omc_history::ResumedHistory;
+use omc_protocol::AgentPath;
+use omc_protocol::ContextWindowId;
+use omc_protocol::ThreadId;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::SessionContextWindow;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::SessionMetaLine;
+use omc_protocol::protocol::ThreadRolledBackEvent;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_protocol::protocol::UserMessageEvent;
+use omc_protocol::protocol::WorldStateItem;
+use omc_protocol::security_risk::SecurityRiskScore;
+use omc_protocol::turn_input::CyberAccessProgram;
+use omc_rollout::ModelContextScan;
+use omc_rollout::ModelContextScanProgress;
+use omc_thread_context_ids_test_support::thread_context_ids;
 use core_test_support::responses::strip_metadata_from_items;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -62,7 +62,7 @@ async fn recorded_questions_share_queued_input_order_across_resume() {
             vec![
                 ResponseItemEnvelope {
                     item: user_message("Yes."),
-                    metadata: Some(codex_history::CodexHarnessMetadata {
+                    metadata: Some(omc_history::CodexHarnessMetadata {
                         user_input_order: Some(reply_order),
                         ..Default::default()
                     }),
@@ -72,7 +72,7 @@ async fn recorded_questions_share_queued_input_order_across_resume() {
                         "type": "function_call_output", "call_id": "first", "output": "Sent."
                     }))
                     .unwrap(),
-                    metadata: Some(codex_history::CodexHarnessMetadata {
+                    metadata: Some(omc_history::CodexHarnessMetadata {
                         delivered_assistant_message: Some("Continue?".to_owned()),
                         ..Default::default()
                     }),
@@ -128,8 +128,8 @@ async fn recorded_questions_share_queued_input_order_across_resume() {
 fn message_retention(
     session: &Session,
     turn: &TurnContext,
-) -> Option<codex_history::MessageRetention> {
-    Some(codex_history::MessageRetention {
+) -> Option<omc_history::MessageRetention> {
+    Some(omc_history::MessageRetention {
         thread_id: session.thread_id(),
         policy: turn.config.guardian_retention_policy()?,
     })
@@ -152,7 +152,7 @@ async fn sender_context_follows_its_delivery_through_checkpoint_and_rollback() {
         // A and then B are accepted before either is consumed.
         let acceptance_order = Some(live.reserve_input_order());
         let steer_order = Some(live.reserve_input_order());
-        let snapshot = codex_history::SenderUserMessages {
+        let snapshot = omc_history::SenderUserMessages {
             receiver_turn_id: format!("turn-{index}"),
             receiver_message_id: format!("delivery-{index}"),
             text: format!("Sender context {index}"),
@@ -164,7 +164,7 @@ async fn sender_context_follows_its_delivery_through_checkpoint_and_rollback() {
                     "name": "send_message_to_thread", "namespace": "codex_app", "output": "Inspect."
                 }))
                 .unwrap(),
-                metadata: Some(codex_history::CodexHarnessMetadata {
+                metadata: Some(omc_history::CodexHarnessMetadata {
                     user_input_order: acceptance_order,
                     sender_user_messages: Some(Box::new(snapshot.clone())),
                     ..Default::default()
@@ -172,7 +172,7 @@ async fn sender_context_follows_its_delivery_through_checkpoint_and_rollback() {
             },
             ResponseItemEnvelope {
                 item: user_message("Later user steer B."),
-                metadata: Some(codex_history::CodexHarnessMetadata {
+                metadata: Some(omc_history::CodexHarnessMetadata {
                     user_input_order: steer_order,
                     ..Default::default()
                 }),
@@ -256,7 +256,7 @@ fn annotated(items: Vec<ResponseItem>) -> Vec<ResponseItemEnvelope> {
         .enumerate()
         .map(|(index, item)| ResponseItemEnvelope {
             item,
-            metadata: Some(codex_history::CodexHarnessMetadata {
+            metadata: Some(omc_history::CodexHarnessMetadata {
                 history_sequence: Some(index as u64 + 1),
                 sampled_through_sequence: Some(0),
                 ..Default::default()
@@ -358,7 +358,7 @@ fn rollout_context(turn_context: &TurnContext, model: &str) -> TurnContextItem {
         realtime_active: Some(turn_context.realtime_active),
         cyber_access_program: None,
         effort: turn_context.reasoning_effort().cloned(),
-        summary: Some(codex_protocol::config_types::ReasoningSummary::Auto),
+        summary: Some(omc_protocol::config_types::ReasoningSummary::Auto),
     }
 }
 
@@ -427,7 +427,7 @@ async fn projected_tool_completions_reconstruct_the_same_context() -> anyhow::Re
     );
     let projected = full
         .iter()
-        .map(|item| codex_rollout::parse_model_context_item(&serde_json::to_string(item)?))
+        .map(|item| omc_rollout::parse_model_context_item(&serde_json::to_string(item)?))
         .collect::<serde_json::Result<Vec<_>>>()?;
     assert_eq!(
         session
@@ -627,7 +627,7 @@ async fn reconstruct_history_rollback_keeps_history_and_metadata_in_sync_for_com
         .turn_id
         .clone()
         .expect("turn context should have turn_id");
-    let first_attribution: codex_history::TurnAttribution = object!({
+    let first_attribution: omc_history::TurnAttribution = object!({
         "turn_id": first_turn_id,
         "turn_trigger": "composer",
         "parent_turn_id": "parent-turn",
@@ -649,7 +649,7 @@ async fn reconstruct_history_rollback_keeps_history_and_metadata_in_sync_for_com
 
     let rollout_items = vec![
         RolloutItem::EventMsg(EventMsg::TurnStarted(
-            codex_protocol::protocol::TurnStartedEvent {
+            omc_protocol::protocol::TurnStartedEvent {
                 turn_attribution: Some(first_attribution.clone()),
                 turn_id: first_turn_id.clone(),
                 client_turn_id: None,
@@ -669,7 +669,7 @@ async fn reconstruct_history_rollback_keeps_history_and_metadata_in_sync_for_com
         RolloutItem::ResponseItem(turn_one_assistant.clone().into()),
         turn_completed(&first_turn_id),
         RolloutItem::EventMsg(EventMsg::TurnStarted(
-            codex_protocol::protocol::TurnStartedEvent {
+            omc_protocol::protocol::TurnStartedEvent {
                 turn_attribution: Some(object!({
                     "turn_id": rolled_back_turn_id,
                     "turn_trigger": "automation",
@@ -694,7 +694,7 @@ async fn reconstruct_history_rollback_keeps_history_and_metadata_in_sync_for_com
         RolloutItem::ResponseItem(turn_two_assistant.into()),
         turn_completed(&rolled_back_turn_id),
         RolloutItem::EventMsg(EventMsg::ThreadRolledBack(
-            codex_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
+            omc_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
         )),
     ];
 
@@ -752,7 +752,7 @@ async fn reconstruct_history_rollback_keeps_history_and_metadata_in_sync_for_inc
         user_message_event("turn 2 user"),
         RolloutItem::ResponseItem(turn_two_user.into()),
         RolloutItem::EventMsg(EventMsg::ThreadRolledBack(
-            codex_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
+            omc_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
         )),
     ];
 
@@ -817,7 +817,7 @@ async fn reconstruct_history_rollback_skips_non_user_turns_for_history_and_metad
         }),
         turn_completed(&standalone_turn_id),
         RolloutItem::EventMsg(EventMsg::ThreadRolledBack(
-            codex_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
+            omc_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
         )),
     ];
 
@@ -873,7 +873,7 @@ async fn reconstruct_history_rollback_counts_inter_agent_assistant_turns() {
         RolloutItem::ResponseItem(assistant_reply.into()),
         turn_completed(&assistant_turn_id),
         RolloutItem::EventMsg(EventMsg::ThreadRolledBack(
-            codex_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
+            omc_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
         )),
     ];
 
@@ -919,7 +919,7 @@ async fn reconstruct_history_rollback_clears_history_and_metadata_when_exceeding
         RolloutItem::ResponseItem(assistant_message("only assistant").into()),
         turn_completed(&only_turn_id),
         RolloutItem::EventMsg(EventMsg::ThreadRolledBack(
-            codex_protocol::protocol::ThreadRolledBackEvent { num_turns: 99 },
+            omc_protocol::protocol::ThreadRolledBackEvent { num_turns: 99 },
         )),
     ];
 
@@ -944,7 +944,7 @@ async fn record_initial_history_resumed_rollback_skips_only_user_turns() {
         turn_started(standalone_turn_id),
         turn_completed(standalone_turn_id),
         RolloutItem::EventMsg(EventMsg::ThreadRolledBack(
-            codex_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
+            omc_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
         )),
     ]);
 
@@ -967,7 +967,7 @@ async fn record_initial_history_resumed_rollback_drops_incomplete_user_turn_comp
         user_message_event("rolled back"),
         compaction_with_empty_history(),
         RolloutItem::EventMsg(EventMsg::ThreadRolledBack(
-            codex_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
+            omc_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
         )),
     ]);
 
@@ -1223,7 +1223,7 @@ async fn bounded_replay_matches_full_replay_after_empty_turn_compactions(
                         "encrypted_content": format!("summary-{window_number}"),
                     }))]),
                     retained_context: None,
-                    guardian_history: Some(codex_history::GuardianHistoryCheckpoint(vec![
+                    guardian_history: Some(omc_history::GuardianHistoryCheckpoint(vec![
                         user_message("original task").into(),
                     ])),
                     mcp_resource_origins: None,
@@ -1233,7 +1233,7 @@ async fn bounded_replay_matches_full_replay_after_empty_turn_compactions(
                     window_id: Some(window_ids[window_number].clone()),
                     compaction_response_id: None,
                     latest_token_usage_record: None,
-                    resume_metadata: current.then(|| codex_history::CompactionResumeMetadata {
+                    resume_metadata: current.then(|| omc_history::CompactionResumeMetadata {
                         next_item_ordinal: None,
                         rejected_audio_file_ids: Default::default(),
                         spawn_environment_grant: None,
@@ -1271,7 +1271,7 @@ async fn bounded_replay_matches_full_replay_after_empty_turn_compactions(
             )
         });
         wake_items.push(RolloutItem::EventMsg(EventMsg::TurnAborted(
-            codex_protocol::protocol::TurnAbortedEvent {
+            omc_protocol::protocol::TurnAbortedEvent {
                 root_turn_id: None,
                 turn_id: Some(format!("wake-{window_number}")),
                 client_turn_id: None,
@@ -1309,11 +1309,11 @@ async fn bounded_replay_matches_full_replay_after_empty_turn_compactions(
         .await;
     assert_eq!(
         bounded.guardian_history.as_ref(),
-        Some(&codex_history::GuardianHistoryCheckpoint(vec![
+        Some(&omc_history::GuardianHistoryCheckpoint(vec![
             user_message("original task").into(),
             ResponseItemEnvelope {
                 item: assistant_message("continued working"),
-                metadata: Some(codex_history::CodexHarnessMetadata {
+                metadata: Some(omc_history::CodexHarnessMetadata {
                     history_sequence: Some(2),
                     sampled_through_sequence: Some(0),
                     ..Default::default()
@@ -1377,7 +1377,7 @@ enum AttributionEvidence {
 async fn reconstruct_attribution_ignores_previous_turn_terminal(evidence: AttributionEvidence) {
     let (session, turn_context) = make_session_and_context().await;
     let older_attribution = turn_context.attribution();
-    let expected: codex_history::TurnAttribution = object!({
+    let expected: omc_history::TurnAttribution = object!({
         "turn_id": "current-turn",
         "turn_trigger": "automation",
         "parent_turn_id": "calling-turn",
@@ -1440,7 +1440,7 @@ async fn reconstruct_attribution_ignores_previous_terminal_after_checkpoint(
     last_started_turn_id: Option<&str>,
 ) {
     let (session, turn_context) = make_session_and_context().await;
-    let expected: codex_history::TurnAttribution = object!({
+    let expected: omc_history::TurnAttribution = object!({
         "turn_id": "current-turn",
         "turn_trigger": "automation",
         "parent_turn_id": "calling-turn",
@@ -1499,7 +1499,7 @@ async fn completed_turn_suffix_after_compaction_overrides_resume_metadata(
     newer_context.turn_id = Some(newer_turn_id.to_string());
     newer_context.model = "newer-model".to_string();
     newer_context.comp_hash = Some("newer-hash".to_string());
-    let checkpoint_attribution = (!legacy_checkpoint).then(|| codex_history::TurnAttribution {
+    let checkpoint_attribution = (!legacy_checkpoint).then(|| omc_history::TurnAttribution {
         turn_id: newer_turn_id.to_string(),
         client_turn_id: Some("caller-newer-turn".to_string()),
         turn_trigger: Some("automation".to_string()),
@@ -1531,7 +1531,7 @@ async fn completed_turn_suffix_after_compaction_overrides_resume_metadata(
         // The turn started before compaction. Its context and completion still override the checkpoint.
         RolloutItem::TurnContext(newer_context.clone()),
     ];
-    let next_attribution: Option<codex_history::TurnAttribution> =
+    let next_attribution: Option<omc_history::TurnAttribution> =
         late_completion.then(|| object!({"turn_id": "next-turn", "turn_trigger": "user"}));
     if let Some(attribution) = &next_attribution {
         rollout_items.push(RolloutItem::EventMsg(EventMsg::TurnStarted(object!({
@@ -1566,13 +1566,13 @@ async fn completed_turn_suffix_after_compaction_overrides_resume_metadata(
         .resume_metadata
         .as_mut()
         .expect("resume metadata");
-    let older_attribution: codex_history::TurnAttribution =
+    let older_attribution: omc_history::TurnAttribution =
         object!({"turn_id": "older-turn", "turn_trigger": "automation"});
     metadata.turn_attribution = Some(older_attribution.clone());
     rollout_items.truncate(1);
     rollout_items.extend(completed_user_turn_rollout(newer_context, Vec::new()));
     rollout_items.push(RolloutItem::EventMsg(EventMsg::ThreadRolledBack(
-        codex_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
+        omc_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
     )));
     let rolled_back = session
         .reconstruct_history_from_rollout(&turn_context, &rollout_items)
@@ -1627,11 +1627,11 @@ async fn reconstruct_history_preserves_legacy_compaction_count_with_session_meta
 async fn reconstruct_history_legacy_compaction_without_replacement_history_does_not_inject_current_initial_context()
  {
     let (session, turn_context) = make_session_and_context().await;
-    let answer = codex_history::RetainedContextEvent::VerifiedAnswer {
-        answer: codex_history::VerifiedAnswer {
+    let answer = omc_history::RetainedContextEvent::VerifiedAnswer {
+        answer: omc_history::VerifiedAnswer {
             turn_id: "legacy-turn".to_owned(),
             call_id: "ask-1".to_owned(),
-            questions: vec![codex_history::VerifiedQuestionAnswer {
+            questions: vec![omc_history::VerifiedQuestionAnswer {
                 question: "Upload?".to_owned(),
                 answer: "Only privately.".to_owned(),
             }],
@@ -1639,17 +1639,17 @@ async fn reconstruct_history_legacy_compaction_without_replacement_history_does_
         acceptance_order: None,
     };
     let mut retained =
-        codex_history::RetainedContext::new(message_retention(&session, &turn_context));
+        omc_history::RetainedContext::new(message_retention(&session, &turn_context));
     retained.record_user_message(
-        codex_history::RetainedUserMessage {
+        omc_history::RetainedUserMessage {
             phase: None,
-            origin: codex_history::UserInputOrigin::User,
+            origin: omc_history::UserInputOrigin::User,
             turn_id: String::new(),
             message_id: None,
             text: "before compact".to_owned(),
             complete: false,
         },
-        codex_history::RetainedInputSource::Local(None),
+        omc_history::RetainedInputSource::Local(None),
         &thread_context_ids(),
     );
     retained.record(&answer, &thread_context_ids());
@@ -1779,7 +1779,7 @@ async fn record_initial_history_resumed_aborted_turn_without_id_clears_active_tu
         turn_started("aborted-turn-without-id"),
         user_message_event("aborted"),
         RolloutItem::EventMsg(EventMsg::TurnAborted(
-            codex_protocol::protocol::TurnAbortedEvent {
+            omc_protocol::protocol::TurnAbortedEvent {
                 root_turn_id: None,
                 turn_id: None,
                 client_turn_id: None,
@@ -1827,7 +1827,7 @@ async fn record_initial_history_resumed_unmatched_abort_preserves_active_turn_fo
         turn_started(&current_turn_id),
         user_message_event("current"),
         RolloutItem::EventMsg(EventMsg::TurnAborted(
-            codex_protocol::protocol::TurnAbortedEvent {
+            omc_protocol::protocol::TurnAbortedEvent {
                 root_turn_id: None,
                 turn_id: Some(unmatched_abort_turn_id),
                 client_turn_id: None,
@@ -1960,11 +1960,11 @@ async fn record_initial_history_resumed_replaced_incomplete_compacted_turn_clear
 
 #[tokio::test]
 async fn annotated_realtime_input_replays_as_the_ordinary_input() {
-    use codex_history::CodexHarnessMetadata;
-    use codex_history::RealtimeHandoffMetadata;
-    use codex_protocol::ResponseItemId;
-    use codex_protocol::realtime::RealtimeHandoffMode;
-    use codex_protocol::realtime::RealtimeItemContent;
+    use omc_history::CodexHarnessMetadata;
+    use omc_history::RealtimeHandoffMetadata;
+    use omc_protocol::ResponseItemId;
+    use omc_protocol::realtime::RealtimeHandoffMode;
+    use omc_protocol::realtime::RealtimeItemContent;
 
     let (session, turn) = make_session_and_context().await;
     let mut item = user_message("accepted exactly");
@@ -2007,8 +2007,8 @@ async fn annotated_realtime_input_replays_as_the_ordinary_input() {
 
 #[tokio::test]
 async fn hangup_input_replays_once_and_does_not_create_a_rollback_boundary() {
-    use codex_protocol::realtime::RealtimeItem;
-    use codex_protocol::realtime::RealtimeItemContent;
+    use omc_protocol::realtime::RealtimeItem;
+    use omc_protocol::realtime::RealtimeItemContent;
 
     let (session, turn) = make_session_and_context().await;
     let receipt = RealtimeItem {
@@ -2016,7 +2016,7 @@ async fn hangup_input_replays_once_and_does_not_create_a_rollback_boundary() {
         realtime_session_id: "voice".into(),
         observed_at_ms: Some(42),
         content: RealtimeItemContent::SessionInputSaved {
-            reason: codex_protocol::realtime::SessionInputReason::SessionEnd,
+            reason: omc_protocol::realtime::SessionInputReason::SessionEnd,
             source_event_ids: vec!["speech".into()],
             input_item_id: "msg_tail".into(),
             input: "use the smaller logo".into(),

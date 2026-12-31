@@ -10,11 +10,11 @@ use crate::tools::context::ToolInvocation;
 use crate::tools::context::boxed_tool_output;
 use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::ToolExecutor;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_tools::JsonSchema;
-use codex_tools::ResponsesApiTool;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_tools::JsonSchema;
+use omc_tools::ResponsesApiTool;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
 use std::collections::BTreeMap;
 
 pub(crate) const LIST_AGENT_MODELS_TOOL_NAME: &str = "list_agent_models";
@@ -45,7 +45,7 @@ impl ToolExecutor<ToolInvocation> for ListAgentModelsHandler {
         })
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(async move {
             let _: ListAgentModelsArgs = parse_arguments(&function_arguments(invocation.payload)?)?;
             let listing = agent_model_listing(

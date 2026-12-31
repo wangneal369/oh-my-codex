@@ -2,8 +2,8 @@
 
 use super::PublishedMcpRuntime;
 use crate::EffectiveMcpServer;
-use codex_config::McpServerAuth;
-use codex_login::CodexAuth;
+use omc_config::McpServerAuth;
+use omc_login::CodexAuth;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::sync::Arc;

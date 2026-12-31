@@ -1,6 +1,6 @@
 use clap::Parser;
-use codex_network_proxy::NetworkMitmCaConfig;
-use codex_network_proxy::StaticNetworkProxyConfig;
+use omc_network_proxy::NetworkMitmCaConfig;
+use omc_network_proxy::StaticNetworkProxyConfig;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -131,11 +131,11 @@ fn strict_flag_controls_config_parsing() {
 #[cfg(unix)]
 #[tokio::test]
 async fn a_policy_socket_requires_a_complete_grant_for_the_selected_mode() {
-    use codex_network_proxy::NetworkDecision;
-    use codex_network_proxy::NetworkPolicyDecider as _;
-    use codex_network_proxy::NetworkPolicyRequest;
-    use codex_network_proxy::NetworkPolicyRequestArgs;
-    use codex_network_proxy::NetworkProtocol;
+    use omc_network_proxy::NetworkDecision;
+    use omc_network_proxy::NetworkPolicyDecider as _;
+    use omc_network_proxy::NetworkPolicyRequest;
+    use omc_network_proxy::NetworkPolicyRequestArgs;
+    use omc_network_proxy::NetworkProtocol;
     use tokio::io::AsyncBufReadExt as _;
     use tokio::io::AsyncWriteExt as _;
 
@@ -174,7 +174,7 @@ async fn a_policy_socket_requires_a_complete_grant_for_the_selected_mode() {
         policy.review_requests = requests;
         let mut expected = json!({"host":"example.org","port":443});
         let decision = if requests {
-            let transaction = codex_network_proxy::HttpTransaction {
+            let transaction = omc_network_proxy::HttpTransaction {
                 method: "GET".into(),
                 target_sha256: "1".repeat(64),
                 headers_sha256: "2".repeat(64),

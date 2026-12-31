@@ -5,7 +5,7 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use codex_api::AuthProvider;
+use omc_api::AuthProvider;
 use http::HeaderMap;
 use http::HeaderValue;
 use http::Method;
@@ -51,7 +51,7 @@ impl RotatingAuth {
 }
 
 impl AuthProvider for RotatingAuth {
-    fn add_auth_headers(&self, headers: &mut HeaderMap) -> Result<(), codex_api::AuthError> {
+    fn add_auth_headers(&self, headers: &mut HeaderMap) -> Result<(), omc_api::AuthError> {
         let token = if self.refreshes.load(Ordering::SeqCst) == 0 {
             OLD_AUTHORIZATION
         } else {
@@ -61,7 +61,7 @@ impl AuthProvider for RotatingAuth {
         Ok(())
     }
 
-    fn apply_auth_headers(&self, mut headers: HeaderMap) -> codex_api::AuthHeadersFuture<'_> {
+    fn apply_auth_headers(&self, mut headers: HeaderMap) -> omc_api::AuthHeadersFuture<'_> {
         Box::pin(async move {
             self.stall_at(if self.refreshes.load(Ordering::SeqCst) == 0 {
                 AuthStage::Initial
@@ -74,7 +74,7 @@ impl AuthProvider for RotatingAuth {
         })
     }
 
-    fn refresh_after_unauthorized(&self, rejected: HeaderMap) -> codex_api::AuthRefreshFuture<'_> {
+    fn refresh_after_unauthorized(&self, rejected: HeaderMap) -> omc_api::AuthRefreshFuture<'_> {
         assert!(rejected.contains_key(AUTHORIZATION));
         Box::pin(async {
             self.stall_at(AuthStage::Refresh).await;

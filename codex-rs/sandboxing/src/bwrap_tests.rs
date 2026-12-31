@@ -1,7 +1,7 @@
 use super::*;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use std::path::Path;
 use std::path::PathBuf;
@@ -356,8 +356,8 @@ fn read_only_bwrap_carveout_does_not_trust_a_replaceable_parent() {
 
 #[test]
 fn root_write_preserves_a_read_only_system_installation() {
-    use codex_protocol::permissions::FileSystemPath;
-    use codex_protocol::permissions::FileSystemSpecialPath;
+    use omc_protocol::permissions::FileSystemPath;
+    use omc_protocol::permissions::FileSystemSpecialPath;
 
     // Use a system executable as a discovery-only candidate. Never execute it.
     let system_binary = std::fs::canonicalize("/bin/true").unwrap();
@@ -427,7 +427,7 @@ fn write_fake_bwrap_in(dir: &Path, contents: &str) -> tempfile::TempPath {
     // A sibling spawn may retain the temporary file's writable descriptor.
     // Remove that inode before the helper creates the executable in its child.
     std::fs::remove_file(&path).expect("remove empty temporary file");
-    codex_utils_cargo_bin::write_executable(&path, contents).expect("write fake bwrap");
+    omc_utils_cargo_bin::write_executable(&path, contents).expect("write fake bwrap");
     path
 }
 
@@ -435,6 +435,6 @@ fn write_named_fake_bwrap_in(dir: &Path) -> PathBuf {
     use std::fs;
 
     let path = dir.join("bwrap");
-    codex_utils_cargo_bin::write_executable(&path, "#!/bin/sh\n").expect("write fake bwrap");
+    omc_utils_cargo_bin::write_executable(&path, "#!/bin/sh\n").expect("write fake bwrap");
     fs::canonicalize(path).expect("canonicalize fake bwrap")
 }

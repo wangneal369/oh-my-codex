@@ -1,10 +1,10 @@
 use super::ContextualUserFragment;
-use codex_prompts::END_INSTRUCTIONS;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::input_text;
-use codex_protocol::protocol::REALTIME_CONVERSATION_CLOSE_TAG;
-use codex_protocol::protocol::REALTIME_CONVERSATION_OPEN_TAG;
+use omc_prompts::END_INSTRUCTIONS;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::input_text;
+use omc_protocol::protocol::REALTIME_CONVERSATION_CLOSE_TAG;
+use omc_protocol::protocol::REALTIME_CONVERSATION_OPEN_TAG;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RealtimeEndInstructions {

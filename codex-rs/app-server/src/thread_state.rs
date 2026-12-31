@@ -3,35 +3,35 @@ use crate::outgoing_message::ConnectionId;
 use crate::outgoing_message::ConnectionRequestId;
 use crate::outgoing_message::ThreadScopedOutgoingMessageSender;
 use crate::thread_status::ThreadWatchActiveGuard;
-use codex_app_server_protocol::CompletedAgentMessageRetention;
-use codex_app_server_protocol::LiveThreadProjection;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadGoal;
-use codex_app_server_protocol::ThreadItemEntry;
-use codex_app_server_protocol::ThreadSettings;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnError;
-use codex_app_server_protocol::TurnItemsView;
-use codex_core::CodexThread;
-use codex_core::ThreadConfigSnapshot;
-use codex_core::UsageAttributionPolicy;
-use codex_core::config::Config;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ThreadStartInput;
-use codex_file_watcher::WatchRegistration;
-use codex_protocol::ThreadId;
+use omc_app_server_protocol::CompletedAgentMessageRetention;
+use omc_app_server_protocol::LiveThreadProjection;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadGoal;
+use omc_app_server_protocol::ThreadItemEntry;
+use omc_app_server_protocol::ThreadSettings;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnError;
+use omc_app_server_protocol::TurnItemsView;
+use omc_core::CodexThread;
+use omc_core::ThreadConfigSnapshot;
+use omc_core::UsageAttributionPolicy;
+use omc_core::config::Config;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ThreadStartInput;
+use omc_file_watcher::WatchRegistration;
+use omc_protocol::ThreadId;
 #[cfg(test)]
-use codex_protocol::config_types::MultiAgentMode;
-use codex_protocol::items::AgentMessageContent as CoreAgentMessageContent;
-use codex_protocol::items::TurnItem as CoreTurnItem;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_rollout::RolloutItem;
-use codex_rollout::state_db::StateDbHandle;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_protocol::config_types::MultiAgentMode;
+use omc_protocol::items::AgentMessageContent as CoreAgentMessageContent;
+use omc_protocol::items::TurnItem as CoreTurnItem;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_rollout::RolloutItem;
+use omc_rollout::state_db::StateDbHandle;
+use omc_utils_path_uri::LegacyAppPathString;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::hash_map::Entry;
@@ -58,17 +58,17 @@ pub(crate) struct PendingThreadResumeRequest {
     pub(crate) cold_resume_token_usage_turn_id: Option<String>,
     pub(crate) config_snapshot: ThreadConfigSnapshot,
     pub(crate) instruction_sources: Vec<LegacyAppPathString>,
-    pub(crate) thread_summary: codex_app_server_protocol::Thread,
+    pub(crate) thread_summary: omc_app_server_protocol::Thread,
     pub(crate) emit_thread_goal_update: bool,
     pub(crate) thread_goal_state_db: Option<StateDbHandle>,
     pub(crate) include_turns: bool,
     pub(crate) initial_turns_page:
-        Option<codex_app_server_protocol::ThreadResumeInitialTurnsPageParams>,
+        Option<omc_app_server_protocol::ThreadResumeInitialTurnsPageParams>,
     pub(crate) paginated_turns: Option<Vec<Turn>>,
-    pub(crate) paginated_initial_turns_page: Option<codex_app_server_protocol::TurnsPage>,
+    pub(crate) paginated_initial_turns_page: Option<omc_app_server_protocol::TurnsPage>,
     pub(crate) paginated_initial_turns_page_with_active_slot:
-        Option<codex_app_server_protocol::TurnsPage>,
-    pub(crate) resume_cursor_store: Option<Arc<dyn codex_thread_store::ThreadStore>>,
+        Option<omc_app_server_protocol::TurnsPage>,
+    pub(crate) resume_cursor_store: Option<Arc<dyn omc_thread_store::ThreadStore>>,
     pub(crate) redact_resume_payloads: bool,
 }
 
@@ -117,7 +117,7 @@ pub(crate) struct TurnSummary {
     pub(crate) started_at: Option<i64>,
     pub(crate) last_error: Option<TurnError>,
     // Keep the original control markup until we decide whether to notify.
-    pub(crate) last_agent_message: Option<codex_protocol::protocol::ItemCompletedEvent>,
+    pub(crate) last_agent_message: Option<omc_protocol::protocol::ItemCompletedEvent>,
 }
 
 pub(crate) struct ThreadState {
@@ -395,15 +395,15 @@ pub(crate) async fn resolve_server_request_on_thread_listener(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use codex_app_server_protocol::ApprovalsReviewer;
-    use codex_app_server_protocol::AskForApproval;
-    use codex_app_server_protocol::SandboxPolicy;
-    use codex_file_watcher::FileWatcher;
-    use codex_file_watcher::WatchPath;
-    use codex_protocol::config_types::CollaborationMode;
-    use codex_protocol::config_types::ModeKind;
-    use codex_protocol::config_types::Settings;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_app_server_protocol::ApprovalsReviewer;
+    use omc_app_server_protocol::AskForApproval;
+    use omc_app_server_protocol::SandboxPolicy;
+    use omc_file_watcher::FileWatcher;
+    use omc_file_watcher::WatchPath;
+    use omc_protocol::config_types::CollaborationMode;
+    use omc_protocol::config_types::ModeKind;
+    use omc_protocol::config_types::Settings;
+    use omc_utils_absolute_path::AbsolutePathBuf;
     use pretty_assertions::assert_eq;
 
     impl ThreadStateManager {
@@ -438,14 +438,14 @@ mod tests {
     async fn withdrawn_prompt_leaves_replay_before_listener_acknowledges() {
         use crate::outgoing_message::OutgoingMessageSender;
         use crate::thread_status::ThreadWatchManager;
-        use codex_app_server_protocol::ServerRequestPayload;
-        use codex_app_server_protocol::ToolRequestUserInputParams;
+        use omc_app_server_protocol::ServerRequestPayload;
+        use omc_app_server_protocol::ToolRequestUserInputParams;
 
         let thread_id = ThreadId::new();
         let (tx, mut wire) = mpsc::channel(4);
         let outgoing = Arc::new(OutgoingMessageSender::new(
             tx,
-            codex_analytics::AnalyticsEventsClient::disabled(),
+            omc_analytics::AnalyticsEventsClient::disabled(),
         ));
         let connection = ConnectionId(1);
         outgoing.enable_human_approval_connection(connection).await;

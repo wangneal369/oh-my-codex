@@ -1,8 +1,8 @@
 use super::*;
-use codex_config::McpServerTransportConfig;
-use codex_core::config::ConfigBuilder;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionDataInit;
+use omc_config::McpServerTransportConfig;
+use omc_core::config::ConfigBuilder;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionDataInit;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]

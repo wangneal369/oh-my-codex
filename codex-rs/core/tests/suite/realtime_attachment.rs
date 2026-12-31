@@ -2,19 +2,19 @@
 
 use anyhow::Result;
 use assert_matches::assert_matches;
-use codex_api::RealtimeEvent;
-use codex_features::Feature;
-use codex_protocol::protocol::ConversationStartParams;
-use codex_protocol::protocol::ConversationStartTransport;
-use codex_protocol::protocol::ConversationTextParams;
-use codex_protocol::protocol::ConversationTextRole;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::RealtimeAttachmentOptions;
-use codex_protocol::protocol::RealtimeConversationVersion;
-use codex_protocol::protocol::RealtimeOutputModality;
-use codex_protocol::protocol::RealtimeSidebandTransport;
-use codex_protocol::protocol::ThreadHistoryMode;
+use omc_api::RealtimeEvent;
+use omc_features::Feature;
+use omc_protocol::protocol::ConversationStartParams;
+use omc_protocol::protocol::ConversationStartTransport;
+use omc_protocol::protocol::ConversationTextParams;
+use omc_protocol::protocol::ConversationTextRole;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::RealtimeAttachmentOptions;
+use omc_protocol::protocol::RealtimeConversationVersion;
+use omc_protocol::protocol::RealtimeOutputModality;
+use omc_protocol::protocol::RealtimeSidebandTransport;
+use omc_protocol::protocol::ThreadHistoryMode;
 use core_test_support::responses::ResponsesRequest;
 use core_test_support::responses::start_mock_server;
 use core_test_support::test_codex::TestCodex;
@@ -125,18 +125,18 @@ async fn initiated_sideband_delegates_without_callback() -> Result<()> {
 
 #[derive(Default)]
 struct CaptureMcpOrigin {
-    calls: std::sync::Mutex<Vec<(String, String, codex_extension_api::NativeRealtimeOrigin)>>,
+    calls: std::sync::Mutex<Vec<(String, String, omc_extension_api::NativeRealtimeOrigin)>>,
     first_reply_received: tokio::sync::Notify,
     release_first_reply: tokio::sync::Notify,
 }
 
-impl codex_extension_api::ToolLifecycleContributor for CaptureMcpOrigin {
+impl omc_extension_api::ToolLifecycleContributor for CaptureMcpOrigin {
     fn mcp_tool_request_meta(
         &self,
-        _thread: &codex_extension_api::ExtensionData,
-        turn: &codex_extension_api::ExtensionData,
-        tool: &codex_extension_api::McpToolContext,
-        _history: &dyn codex_extension_api::ConversationHistorySnapshot,
+        _thread: &omc_extension_api::ExtensionData,
+        turn: &omc_extension_api::ExtensionData,
+        tool: &omc_extension_api::McpToolContext,
+        _history: &dyn omc_extension_api::ConversationHistorySnapshot,
     ) -> Option<(&'static str, Value)> {
         if let Some((id, origin)) = tool.native_realtime_origin() {
             self.calls
@@ -149,8 +149,8 @@ impl codex_extension_api::ToolLifecycleContributor for CaptureMcpOrigin {
 
     fn on_mcp_tool_result<'a>(
         &'a self,
-        input: codex_extension_api::McpToolResultInput<'a>,
-    ) -> codex_extension_api::ToolLifecycleFuture<'a> {
+        input: omc_extension_api::McpToolResultInput<'a>,
+    ) -> omc_extension_api::ToolLifecycleFuture<'a> {
         Box::pin(async move {
             if input.call_id == "first-tool-call" {
                 self.first_reply_received.notify_one();
@@ -204,11 +204,11 @@ async fn existing_call_exposes_native_realtime_origin_at_mcp_dispatch(
     steer: FollowUp,
     attest_realtime_origin: bool,
 ) -> Result<()> {
-    use codex_core::SteerSubmission;
-    use codex_core::TurnInputRequest;
-    use codex_core::TurnInputSubmission;
-    use codex_extension_api::NativeRealtimeOrigin;
-    use codex_protocol::user_input::UserInput;
+    use omc_core::SteerSubmission;
+    use omc_core::TurnInputRequest;
+    use omc_core::TurnInputSubmission;
+    use omc_extension_api::NativeRealtimeOrigin;
+    use omc_protocol::user_input::UserInput;
     use core_test_support::apps_test_server::AppsTestServer;
     use core_test_support::apps_test_server::SEARCH_CALENDAR_LIST_TOOL;
     use core_test_support::apps_test_server::SEARCH_CALENDAR_NAMESPACE;
@@ -254,7 +254,7 @@ async fn existing_call_exposes_native_realtime_origin_at_mcp_dispatch(
     )
     .await;
     let capture = Arc::new(CaptureMcpOrigin::default());
-    let mut extensions = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut extensions = omc_extension_api::ExtensionRegistryBuilder::new();
     extensions.tool_lifecycle_contributor(capture.clone());
     let builder = search_capable_apps_builder(apps.chatgpt_base_url);
     let builder = match steer {
@@ -365,11 +365,11 @@ async fn existing_call_exposes_native_realtime_origin_at_mcp_dispatch(
         FollowUp::InjectedUser | FollowUp::InjectedContext | FollowUp::MixedInjection => {
             let mut item = core_test_support::responses::user_message_item(steer_prompt);
             if matches!(steer, FollowUp::MixedInjection) {
-                let codex_protocol::models::ResponseItem::Message { content, .. } = &mut item
+                let omc_protocol::models::ResponseItem::Message { content, .. } = &mut item
                 else {
                     unreachable!("expected a user message");
                 };
-                content.push(codex_protocol::models::ContentItem::InputText {
+                content.push(omc_protocol::models::ContentItem::InputText {
                     text: "<environment_context>calendar context</environment_context>".into(),
                 });
             }
@@ -593,10 +593,10 @@ async fn initiated_sideband_end_preserves_queued_transcript_in_history() -> Resu
         let history = test.codex.load_history(/*include_archived*/ false).await?;
         let tails = history.items.iter().filter(|item| {
             matches!(item,
-                codex_history::RolloutItem::ResponseItem(codex_history::ResponseItemEnvelope {
-                    item: codex_protocol::models::ResponseItem::Message { role, content, .. }, ..
+                omc_history::RolloutItem::ResponseItem(omc_history::ResponseItemEnvelope {
+                    item: omc_protocol::models::ResponseItem::Message { role, content, .. }, ..
                 }) if role == "user" && content.iter().any(|item| matches!(item,
-                    codex_protocol::models::ContentItem::InputText { text: recorded }
+                    omc_protocol::models::ContentItem::InputText { text: recorded }
                         if recorded.contains(&text)
                 ))
             )
@@ -614,8 +614,8 @@ async fn initiated_sideband_end_preserves_queued_transcript_in_history() -> Resu
 #[tokio::test]
 async fn terminal_stop_routes_a_parsed_task_only_handoff() -> Result<()> {
     use super::realtime_conversation::realtime_history_store::HostedClockStore;
-    use codex_protocol::realtime::RealtimeItemContent;
-    use codex_thread_store::ThreadStore;
+    use omc_protocol::realtime::RealtimeItemContent;
+    use omc_thread_store::ThreadStore;
     use core_test_support::responses;
 
     let api = start_mock_server().await;
@@ -755,9 +755,9 @@ async fn sideband_loss_with_saturated_fanout_requires_recovery_without_end() -> 
 #[tokio::test]
 async fn frame_enrolled_v3_saves_input_even_when_legacy_flush_setting_is_false() -> Result<()> {
     use super::realtime_conversation::realtime_history_store::HostedClockStore;
-    use codex_protocol::realtime::RealtimeItemContent;
-    use codex_protocol::realtime::SessionInputReason;
-    use codex_thread_store::ThreadStore;
+    use omc_protocol::realtime::RealtimeItemContent;
+    use omc_protocol::realtime::SessionInputReason;
+    use omc_thread_store::ThreadStore;
 
     let api = start_mock_server().await;
     let store = Arc::new(HostedClockStore::default());
@@ -787,7 +787,7 @@ async fn frame_enrolled_v3_saves_input_even_when_legacy_flush_setting_is_false()
         .await?;
     wait_for_event(&test.codex, |event| {
         matches!(event, EventMsg::RealtimeConversationRealtime(event)
-            if matches!(event.payload, codex_protocol::protocol::RealtimeEvent::InputTranscriptDelta(_)))
+            if matches!(event.payload, omc_protocol::protocol::RealtimeEvent::InputTranscriptDelta(_)))
     }).await;
     end(&test, "no-flush").await?;
     let items = store
@@ -806,13 +806,13 @@ async fn frame_enrolled_v3_saves_input_even_when_legacy_flush_setting_is_false()
 #[tokio::test]
 async fn thread_stop_recovers_and_finishes_the_latest_persisted_session() -> Result<()> {
     use super::realtime_conversation::realtime_history_store::HostedClockStore;
-    use codex_protocol::realtime::RealtimeFrameChannels;
-    use codex_protocol::realtime::RealtimeItem;
-    use codex_protocol::realtime::RealtimeItemContent;
-    use codex_protocol::realtime::RealtimeTranscriptRole;
-    use codex_protocol::realtime::RealtimeVoiceTranscript;
-    use codex_protocol::realtime::SessionInputReason;
-    use codex_thread_store::ThreadStore;
+    use omc_protocol::realtime::RealtimeFrameChannels;
+    use omc_protocol::realtime::RealtimeItem;
+    use omc_protocol::realtime::RealtimeItemContent;
+    use omc_protocol::realtime::RealtimeTranscriptRole;
+    use omc_protocol::realtime::RealtimeVoiceTranscript;
+    use omc_protocol::realtime::SessionInputReason;
+    use omc_thread_store::ThreadStore;
     use core_test_support::responses;
 
     let api = start_mock_server().await;
@@ -893,12 +893,12 @@ async fn thread_stop_recovers_and_finishes_the_latest_persisted_session() -> Res
 #[tokio::test(flavor = "current_thread")]
 async fn hangup_timeout_aborts_a_turn_with_an_allowing_steer_hook() -> Result<()> {
     use super::realtime_conversation::realtime_history_store::HostedClockStore;
-    use codex_core::TurnInputRequest;
-    use codex_history::RolloutItem;
-    use codex_protocol::realtime::RealtimeItemContent;
-    use codex_protocol::user_input::UserInput;
-    use codex_thread_store::LoadThreadHistoryParams;
-    use codex_thread_store::ThreadStore;
+    use omc_core::TurnInputRequest;
+    use omc_history::RolloutItem;
+    use omc_protocol::realtime::RealtimeItemContent;
+    use omc_protocol::user_input::UserInput;
+    use omc_thread_store::LoadThreadHistoryParams;
+    use omc_thread_store::ThreadStore;
     use core_test_support::responses;
     use core_test_support::streaming_sse::StreamingSseChunk;
     use core_test_support::streaming_sse::start_streaming_sse_server;
@@ -944,7 +944,7 @@ async fn hangup_timeout_aborts_a_turn_with_an_allowing_steer_hook() -> Result<()
         }]))
         .await?;
     let turn_id = match started {
-        codex_core::TurnInputSubmission::Started { turn_id, .. } => turn_id,
+        omc_core::TurnInputSubmission::Started { turn_id, .. } => turn_id,
         other => anyhow::bail!("expected started turn, got {other:?}"),
     };
     timeout(
@@ -1028,9 +1028,9 @@ async fn hangup_timeout_aborts_a_turn_with_an_allowing_steer_hook() -> Result<()
 #[tokio::test]
 async fn reconnect_restores_sealed_pending_speech_and_rejects_closed_reuse() -> Result<()> {
     use super::realtime_conversation::realtime_history_store::HostedClockStore;
-    use codex_protocol::realtime::RealtimeItemContent;
-    use codex_protocol::realtime::SessionInputReason;
-    use codex_thread_store::ThreadStore;
+    use omc_protocol::realtime::RealtimeItemContent;
+    use omc_protocol::realtime::SessionInputReason;
+    use omc_thread_store::ThreadStore;
 
     let api = start_mock_server().await;
     let store = Arc::new(HostedClockStore::default());
@@ -1063,7 +1063,7 @@ async fn reconnect_restores_sealed_pending_speech_and_rejects_closed_reuse() -> 
                 matches!(event,
                     EventMsg::RealtimeConversationRealtime(event)
                         if matches!(&event.payload,
-                            codex_protocol::protocol::RealtimeEvent::HistoryItemCompleted(item)
+                            omc_protocol::protocol::RealtimeEvent::HistoryItemCompleted(item)
                                 if matches!(&item.content, RealtimeItemContent::Frame { .. })
                         )
                 )
@@ -1122,10 +1122,10 @@ async fn reconnect_restores_sealed_pending_speech_and_rejects_closed_reuse() -> 
 #[tokio::test]
 async fn committed_handoff_retry_preserves_live_and_recovery_input_order() -> Result<()> {
     use super::realtime_conversation::realtime_history_store::HostedClockStore;
-    use codex_history::RolloutItem;
-    use codex_protocol::models::ContentItem;
-    use codex_protocol::models::ResponseItem;
-    use codex_thread_store::LoadThreadHistoryParams;
+    use omc_history::RolloutItem;
+    use omc_protocol::models::ContentItem;
+    use omc_protocol::models::ResponseItem;
+    use omc_thread_store::LoadThreadHistoryParams;
     use core_test_support::responses;
 
     let api = start_mock_server().await;
@@ -1209,12 +1209,12 @@ async fn committed_handoff_retry_preserves_live_and_recovery_input_order() -> Re
 #[tokio::test]
 async fn failed_close_requires_history_recovery_before_another_call() -> Result<()> {
     use super::realtime_conversation::realtime_history_store::HostedClockStore;
-    use codex_core::TurnInputRequest;
-    use codex_history::RolloutItem;
-    use codex_protocol::error::CodexErrorDetails;
-    use codex_protocol::realtime::RealtimeItemContent;
-    use codex_protocol::user_input::UserInput;
-    use codex_thread_store::ThreadStore;
+    use omc_core::TurnInputRequest;
+    use omc_history::RolloutItem;
+    use omc_protocol::error::CodexErrorDetails;
+    use omc_protocol::realtime::RealtimeItemContent;
+    use omc_protocol::user_input::UserInput;
+    use omc_thread_store::ThreadStore;
     use core_test_support::wait_for_event_match;
 
     let api = start_mock_server().await;
@@ -1266,7 +1266,7 @@ async fn failed_close_requires_history_recovery_before_another_call() -> Result<
     assert_eq!(repeated, closed);
     assert_eq!(store.close_attempts(), 1);
     let history = store
-        .load_latest_model_context(codex_thread_store::LoadThreadHistoryParams {
+        .load_latest_model_context(omc_thread_store::LoadThreadHistoryParams {
             thread_id: test.session_configured.thread_id,
             include_archived: false,
         })
@@ -1421,7 +1421,7 @@ async fn start(
     test: &TestCodex,
     session: &str,
     url: &str,
-) -> Result<(String, oneshot::Receiver<codex_protocol::error::Result<()>>)> {
+) -> Result<(String, oneshot::Receiver<omc_protocol::error::Result<()>>)> {
     let params = params(session, url);
     let (reply, result) = oneshot::channel();
     let id = test
@@ -1470,8 +1470,8 @@ async fn end(test: &TestCodex, session: &str) -> Result<()> {
     Ok(())
 }
 
-fn is_realtime_busy(error: &codex_protocol::error::CodexErr) -> bool {
-    matches!(error.details(), codex_protocol::error::CodexErrorDetails::Io(error)
+fn is_realtime_busy(error: &omc_protocol::error::CodexErr) -> bool {
+    matches!(error.details(), omc_protocol::error::CodexErrorDetails::Io(error)
         if error.kind() == std::io::ErrorKind::WouldBlock)
 }
 
@@ -1808,7 +1808,7 @@ async fn completed_turns_reach_history_before_the_next_handoff(
     history_mode: ThreadHistoryMode,
     flush_tail: bool,
 ) -> Result<()> {
-    use codex_protocol::protocol::RealtimeEvent;
+    use omc_protocol::protocol::RealtimeEvent;
     use core_test_support::responses;
     use core_test_support::wait_for_event;
 

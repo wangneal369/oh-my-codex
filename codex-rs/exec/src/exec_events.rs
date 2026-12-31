@@ -1,6 +1,6 @@
-use codex_protocol::models::MessagePhase;
-use codex_protocol::models::WebSearchAction;
-use codex_utils_path_uri::EnvironmentPathUri;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::models::WebSearchAction;
+use omc_utils_path_uri::EnvironmentPathUri;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_json::Value as JsonValue;

@@ -3,28 +3,28 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::ConfigLayerEntry;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLayerStack;
-use codex_config::HookEventsToml;
-use codex_config::HookHandlerConfig;
-use codex_config::HookStateToml;
-use codex_config::HooksFile;
-use codex_config::ManagedHooksRequirementsToml;
-use codex_config::MatcherGroup;
-use codex_config::RequirementSource;
-use codex_config::TomlValue;
-use codex_config::version_for_toml;
-use codex_plugin::PluginHookSource;
-use codex_plugin::bundled_hook_app_connector_id;
-use codex_plugin::is_allowlisted_bundled_cleanup_hook;
-use codex_protocol::hooks::MAX_MCP_HOOK_CONTEXT_TOKENS;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookHandlerType;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::ConfigLayerEntry;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLayerStack;
+use omc_config::HookEventsToml;
+use omc_config::HookHandlerConfig;
+use omc_config::HookStateToml;
+use omc_config::HooksFile;
+use omc_config::ManagedHooksRequirementsToml;
+use omc_config::MatcherGroup;
+use omc_config::RequirementSource;
+use omc_config::TomlValue;
+use omc_config::version_for_toml;
+use omc_plugin::PluginHookSource;
+use omc_plugin::bundled_hook_app_connector_id;
+use omc_plugin::is_allowlisted_bundled_cleanup_hook;
+use omc_protocol::hooks::MAX_MCP_HOOK_CONTEXT_TOKENS;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookHandlerType;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -41,8 +41,8 @@ use crate::events::session_end::SESSION_END_DEFAULT_TIMEOUT_SEC;
 use crate::events::session_end::SESSION_END_MAX_TIMEOUT_SEC;
 use crate::output_spill::AdditionalContextLimit;
 use crate::output_spill::DEFAULT_HOOK_OUTPUT_TOKEN_LIMIT;
-use codex_protocol::protocol::HookSource;
-use codex_protocol::protocol::HookTrustStatus;
+use omc_protocol::protocol::HookSource;
+use omc_protocol::protocol::HookTrustStatus;
 
 #[derive(Default)]
 pub(crate) struct DiscoveryResult {
@@ -669,7 +669,7 @@ fn append_matcher_groups(
     warnings: &mut Vec<String>,
     display_order: &mut i64,
     source: &mut HookHandlerSource<'_>,
-    event_name: codex_protocol::protocol::HookEventName,
+    event_name: omc_protocol::protocol::HookEventName,
     groups: Vec<MatcherGroup>,
 ) {
     for (group_index, group) in groups.into_iter().enumerate() {
@@ -696,7 +696,7 @@ fn append_matcher_groups(
                 | HookHandlerConfig::McpTool { on_failure, .. } => *on_failure,
                 HookHandlerConfig::Prompt {} | HookHandlerConfig::Agent {} => None,
             };
-            if on_failure == Some(codex_config::HookFailurePolicy::Block)
+            if on_failure == Some(omc_config::HookFailurePolicy::Block)
                 && (matches!(
                     event_name,
                     HookEventName::SessionEnd
@@ -1106,7 +1106,7 @@ struct NormalizedHookIdentity {
 }
 
 fn hook_hash(
-    event_name: codex_protocol::protocol::HookEventName,
+    event_name: omc_protocol::protocol::HookEventName,
     matcher: Option<&str>,
     group: &MatcherGroup,
     normalized_handler: &HookHandlerConfig,
@@ -1196,16 +1196,16 @@ fn hook_source_for_requirement_source(source: Option<&RequirementSource>) -> Hoo
 #[cfg(test)]
 mod tests {
     use super::HookMatcher;
-    use codex_config::ConfigLayerEntry;
-    use codex_config::ConfigLayerSource;
-    use codex_config::HookEventsToml;
-    use codex_config::RequirementSource;
-    use codex_protocol::protocol::HookEventName;
-    use codex_protocol::protocol::HookExecutionMode;
-    use codex_protocol::protocol::HookSource;
-    use codex_utils_absolute_path::AbsolutePathBuf;
-    use codex_utils_absolute_path::test_support::PathBufExt;
-    use codex_utils_absolute_path::test_support::test_path_buf;
+    use omc_config::ConfigLayerEntry;
+    use omc_config::ConfigLayerSource;
+    use omc_config::HookEventsToml;
+    use omc_config::RequirementSource;
+    use omc_protocol::protocol::HookEventName;
+    use omc_protocol::protocol::HookExecutionMode;
+    use omc_protocol::protocol::HookSource;
+    use omc_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_absolute_path::test_support::PathBufExt;
+    use omc_utils_absolute_path::test_support::test_path_buf;
     use pretty_assertions::assert_eq;
 
     use super::ConfiguredHandler;
@@ -1216,11 +1216,11 @@ mod tests {
     use super::normalize_command_hook;
     use crate::output_spill::AdditionalContextLimit;
     use crate::output_spill::DEFAULT_HOOK_OUTPUT_TOKEN_LIMIT;
-    use codex_config::HookHandlerConfig;
-    use codex_config::HookStateToml;
-    use codex_config::MatcherGroup;
-    use codex_config::TomlValue;
-    use codex_protocol::protocol::HookTrustStatus;
+    use omc_config::HookHandlerConfig;
+    use omc_config::HookStateToml;
+    use omc_config::MatcherGroup;
+    use omc_config::TomlValue;
+    use omc_protocol::protocol::HookTrustStatus;
 
     fn source_path() -> AbsolutePathBuf {
         test_path_buf("/tmp/hooks.json").abs()
@@ -1563,9 +1563,9 @@ mod tests {
                     .map(|handler| handler.on_failure)
                     .collect::<Vec<_>>(),
                 vec![
-                    codex_config::HookFailurePolicy::Continue,
-                    codex_config::HookFailurePolicy::Continue,
-                    codex_config::HookFailurePolicy::Block,
+                    omc_config::HookFailurePolicy::Continue,
+                    omc_config::HookFailurePolicy::Continue,
+                    omc_config::HookFailurePolicy::Block,
                 ]
             );
             assert_ne!(entries[0].current_hash, entries[2].current_hash);

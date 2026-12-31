@@ -3,14 +3,14 @@
 
 use crate::legacy_core::config::Config;
 use crate::legacy_core::config::ConfigOverrides;
-use codex_app_server_protocol::SandboxPolicy;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadSettingsUpdateParams;
-use codex_config::ConfigLayerSource;
-use codex_protocol::config_types::SandboxMode;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
+use omc_app_server_protocol::SandboxPolicy;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadSettingsUpdateParams;
+use omc_config::ConfigLayerSource;
+use omc_protocol::config_types::SandboxMode;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -69,8 +69,8 @@ impl ResumePermissions {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct ForkPermissions {
-    pub approval_policy: Option<codex_protocol::protocol::AskForApproval>,
-    pub approvals_reviewer: Option<codex_protocol::config_types::ApprovalsReviewer>,
+    pub approval_policy: Option<omc_protocol::protocol::AskForApproval>,
+    pub approvals_reviewer: Option<omc_protocol::config_types::ApprovalsReviewer>,
     pub profile_id: Option<String>,
     pub workspace_write: Option<SandboxPolicy>,
 }
@@ -141,7 +141,7 @@ impl ForkPermissions {
         let profile_changed = match (profile_id, config.permissions.active_permission_profile()) {
             (Some(id), Some(active)) => active.id != id,
             (Some(_), None) => sandbox.is_none_or(|mode| {
-                codex_config::sandbox_mode_requirement_for_permission_profile(
+                omc_config::sandbox_mode_requirement_for_permission_profile(
                     config.permissions.permission_profile(),
                 ) != mode.into()
             }),
@@ -223,12 +223,12 @@ pub(crate) fn initial_resume_update(
     let requested: HashSet<_> = config
         .workspace_roots
         .iter()
-        .map(codex_utils_absolute_path::AbsolutePathBuf::as_path)
+        .map(omc_utils_absolute_path::AbsolutePathBuf::as_path)
         .collect();
     let active: HashSet<_> = response
         .runtime_workspace_roots
         .iter()
-        .map(codex_utils_path_uri::LegacyAppPathString::as_path)
+        .map(omc_utils_path_uri::LegacyAppPathString::as_path)
         .collect();
     if response.cwd.as_path() != config.cwd.as_path()
         || !active.is_subset(&requested)

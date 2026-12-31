@@ -4,11 +4,11 @@ use super::super::test_support::render_section_cases;
 use super::*;
 use crate::context::world_state::test_support::FragmentSectionTestExt as _;
 use anyhow::Result;
-use codex_environment_id::RegisteredEnvironmentId;
-use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol_test_support::ContentItemTestExt;
+use omc_environment_id::RegisteredEnvironmentId;
+use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol_test_support::ContentItemTestExt;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -300,8 +300,8 @@ async fn assigned_environment_ids_survive_detach_and_full_render() -> Result<()>
 
     let (_, turn) = crate::session::tests::make_session_and_context().await;
     let mapping = SessionModelIdMapping::new(
-        codex_protocol::SessionId::new(),
-        Ok(Arc::new(codex_state::MemoryModelIdStore::default())),
+        omc_protocol::SessionId::new(),
+        Ok(Arc::new(omc_state::MemoryModelIdStore::default())),
     )
     .start_short_environment_ids()
     .await?;
@@ -717,8 +717,8 @@ fn old_readiness_in_a_resumed_checkpoint_does_not_trigger_an_update() -> Result<
 
 #[test]
 fn inline_errors_share_a_budget_and_lookups_have_their_own() {
-    use codex_protocol::protocol::EnvironmentConfigState;
-    use codex_protocol::protocol::TurnEnvironmentSelection;
+    use omc_protocol::protocol::EnvironmentConfigState;
+    use omc_protocol::protocol::TurnEnvironmentSelection;
     let long_error = "界".repeat(300);
     let mut snapshot = TurnEnvironmentSnapshot::default();
     for (index, error) in [long_error.as_str(), &long_error, &long_error, "abc", "d"]

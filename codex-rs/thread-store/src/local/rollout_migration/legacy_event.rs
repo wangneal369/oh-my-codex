@@ -8,31 +8,31 @@
 //! It intentionally stays separate from live thread-history reduction because migration needs a
 //! frozen adapter for historical rollout payloads.
 
-use codex_extension_items::ExtensionItem;
-use codex_extension_items::image_generation::ImageGenerationItem;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::items::AgentMessageItem;
-use codex_protocol::items::CommandExecutionItem;
-use codex_protocol::items::ContextCompactionItem;
-use codex_protocol::items::DynamicToolCallItem;
-use codex_protocol::items::DynamicToolCallStatus;
-use codex_protocol::items::EnteredReviewModeItem;
-use codex_protocol::items::ExitedReviewModeItem;
-use codex_protocol::items::FileChangeItem;
-use codex_protocol::items::McpToolCallError;
-use codex_protocol::items::McpToolCallItem;
-use codex_protocol::items::McpToolCallStatus;
-use codex_protocol::items::SubAgentActivityItem;
-use codex_protocol::items::TurnItem;
-use codex_protocol::items::UserMessageItem;
-use codex_protocol::items::WebSearchItem;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ImageReference;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::UserMessageAudioKind;
-use codex_protocol::protocol::UserMessageEvent;
-use codex_protocol::protocol::UserMessageImageKind;
-use codex_protocol::user_input::UserInput;
+use omc_extension_items::ExtensionItem;
+use omc_extension_items::image_generation::ImageGenerationItem;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::items::AgentMessageItem;
+use omc_protocol::items::CommandExecutionItem;
+use omc_protocol::items::ContextCompactionItem;
+use omc_protocol::items::DynamicToolCallItem;
+use omc_protocol::items::DynamicToolCallStatus;
+use omc_protocol::items::EnteredReviewModeItem;
+use omc_protocol::items::ExitedReviewModeItem;
+use omc_protocol::items::FileChangeItem;
+use omc_protocol::items::McpToolCallError;
+use omc_protocol::items::McpToolCallItem;
+use omc_protocol::items::McpToolCallStatus;
+use omc_protocol::items::SubAgentActivityItem;
+use omc_protocol::items::TurnItem;
+use omc_protocol::items::UserMessageItem;
+use omc_protocol::items::WebSearchItem;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ImageReference;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::UserMessageAudioKind;
+use omc_protocol::protocol::UserMessageEvent;
+use omc_protocol::protocol::UserMessageImageKind;
+use omc_protocol::user_input::UserInput;
 
 use crate::ThreadStoreResult;
 
@@ -160,7 +160,7 @@ pub(super) fn completed_item(
             TurnItem::AgentMessage(AgentMessageItem {
                 file_environment: event.file_environment.clone(),
                 moderation: event.moderation.as_ref().map(|decision| {
-                    codex_protocol::items::AgentMessageModeration {
+                    omc_protocol::items::AgentMessageModeration {
                         prompt_wellbeing_results: decision.prompt_wellbeing_results.clone(),
                         moderated: decision.moderated,
                         display: decision.display.clone(),

@@ -78,17 +78,17 @@ use crate::strict_config::unknown_feature_toml_value_field;
 use crate::strict_config::unknown_tui_toml_value_path;
 use crate::thread_config::ThreadConfigContext;
 use crate::thread_config::ThreadConfigLoader;
-use codex_features::FeaturePolicy;
-use codex_file_system::ExecutorFileSystem;
-use codex_git_utils::discover_git_checkout;
-use codex_network_proxy::is_credential_broker_provider_env_key;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::SandboxMode;
-use codex_protocol::config_types::TrustLevel;
-use codex_protocol::protocol::AskForApproval;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_absolute_path::AbsolutePathBufGuard;
-use codex_utils_path_uri::PathUri;
+use omc_features::FeaturePolicy;
+use omc_file_system::ExecutorFileSystem;
+use omc_git_utils::discover_git_checkout;
+use omc_network_proxy::is_credential_broker_provider_env_key;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::SandboxMode;
+use omc_protocol::config_types::TrustLevel;
+use omc_protocol::protocol::AskForApproval;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::AbsolutePathBufGuard;
+use omc_utils_path_uri::PathUri;
 use dunce::canonicalize as normalize_path;
 use futures::StreamExt;
 use serde::Deserialize;
@@ -1918,7 +1918,7 @@ pub async fn discover_project_root(
 async fn find_git_checkout(
     fs: &dyn ExecutorFileSystem,
     cwd: &AbsolutePathBuf,
-) -> Option<(bool, Option<codex_git_utils::GitCheckout>)> {
+) -> Option<(bool, Option<omc_git_utils::GitCheckout>)> {
     let cwd_uri = PathUri::from_abs_path(cwd);
     let base = match fs
         .get_metadata(&cwd_uri, Default::default(), /*sandbox*/ None)

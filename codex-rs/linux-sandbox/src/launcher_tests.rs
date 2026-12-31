@@ -67,7 +67,7 @@ fn ignores_system_bwrap_when_system_bwrap_lacks_perms() {
 fn detects_fd_backed_mount_support_in_system_bwrap_help() {
     let temp_dir = tempfile::tempdir().expect("temp directory");
     let fake_bwrap_path = temp_dir.path().join("bwrap");
-    codex_utils_cargo_bin::write_executable(
+    omc_utils_cargo_bin::write_executable(
         &fake_bwrap_path,
         "#!/bin/sh\nprintf '%s\\n' '--as-pid-1' '--perms' '--argv0' '--bind-fd' '--ro-bind-fd'\n",
     )

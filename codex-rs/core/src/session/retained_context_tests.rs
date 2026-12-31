@@ -1,11 +1,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use codex_history::RetainedContextEntry;
-use codex_history::RetainedContextEvent;
-use codex_history::RetainedUserMessage;
-use codex_history::RolloutItem;
-use codex_protocol::protocol::EventMsg;
+use omc_history::RetainedContextEntry;
+use omc_history::RetainedContextEvent;
+use omc_history::RetainedUserMessage;
+use omc_history::RolloutItem;
+use omc_protocol::protocol::EventMsg;
 use futures::FutureExt;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -18,7 +18,7 @@ use crate::session::tests::make_session_and_context;
 
 fn delivered_message() -> RetainedUserMessage {
     RetainedUserMessage {
-        origin: codex_history::UserInputOrigin::User,
+        origin: omc_history::UserInputOrigin::User,
         turn_id: "turn".to_owned(),
         message_id: Some("send".to_owned()),
         text: "May I publish?".to_owned(),
@@ -184,5 +184,5 @@ async fn confirmed_delivery_reserves_order_and_persists_before_a_fast_user_reply
             matches!(entry, RetainedContextEntry::AssistantMessage(_)).then_some(order)
         })
         .expect("confirmed delivery order");
-    assert!(assistant_order < codex_history::RetainedContextOrder::Local(reply_order));
+    assert!(assistant_order < omc_history::RetainedContextOrder::Local(reply_order));
 }

@@ -1,10 +1,10 @@
 //! Bind agent metadata and Guardian handoffs to host-selected MCP registrations.
 
-use codex_config::McpServerTransportConfig;
-use codex_mcp::McpServerKey;
-use codex_mcp::McpServerSource;
-use codex_mcp::ResolvedMcpCatalog;
-use codex_utils_path_uri::PathUri;
+use omc_config::McpServerTransportConfig;
+use omc_mcp::McpServerKey;
+use omc_mcp::McpServerSource;
+use omc_mcp::ResolvedMcpCatalog;
+use omc_utils_path_uri::PathUri;
 
 /// Install in thread extension data to send `x-codex-root-turn-id` and
 /// `x-codex-cyber-access-program` to every tool on this plugin registration.

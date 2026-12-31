@@ -2,11 +2,11 @@
 
 use super::*;
 use anyhow::Result;
-use codex_protocol::SessionId;
-use codex_state::SessionModelIdMapping;
-use codex_state::SqliteConfig;
-use codex_state::StateRuntime;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_protocol::SessionId;
+use omc_state::SessionModelIdMapping;
+use omc_state::SqliteConfig;
+use omc_state::StateRuntime;
+use omc_utils_absolute_path::test_support::PathExt;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]

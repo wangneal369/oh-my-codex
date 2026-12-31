@@ -7,23 +7,23 @@ use crate::WorkspaceRoutingContext;
 use crate::auth::bearer_auth_for_provider;
 use crate::auth::resolve_provider_auth;
 use crate::auth::resolve_provider_auth_for_scope;
-use codex_api::AgentIdentityTelemetry;
-use codex_api::Provider;
-use codex_api::ReqwestTransport;
-use codex_api::SharedAuthProvider;
-use codex_features::RuntimeAuthMode;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::HttpClientFactory;
-use codex_login::AuthManager;
-use codex_login::AuthOwner;
-use codex_login::CodexAuth;
-use codex_login::default_client::ClientRedirectPolicy;
-use codex_login::default_client::create_client_for_route;
-use codex_model_provider_info::GatewayOAuthConfig;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::error::Result;
-use codex_runtime_agent_instance::RuntimeAuth;
-use codex_runtime_agent_instance::RuntimeAuthManager;
+use omc_api::AgentIdentityTelemetry;
+use omc_api::Provider;
+use omc_api::ReqwestTransport;
+use omc_api::SharedAuthProvider;
+use omc_features::RuntimeAuthMode;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::HttpClientFactory;
+use omc_login::AuthManager;
+use omc_login::AuthOwner;
+use omc_login::CodexAuth;
+use omc_login::default_client::ClientRedirectPolicy;
+use omc_login::default_client::create_client_for_route;
+use omc_model_provider_info::GatewayOAuthConfig;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::error::Result;
+use omc_runtime_agent_instance::RuntimeAuth;
+use omc_runtime_agent_instance::RuntimeAuthManager;
 use std::sync::Arc;
 
 /// Select auth for inference and discovery, letting rotating credentials finish saving
@@ -34,7 +34,7 @@ pub(crate) async fn resolve_request_auth(
     runtime: Option<(Arc<RuntimeAuthManager>, RuntimeAuthMode)>,
     scope: Option<ProviderAuthScope>,
     destination: Option<String>,
-) -> codex_protocol::error::Result<ResolvedProviderAuth> {
+) -> omc_protocol::error::Result<ResolvedProviderAuth> {
     tokio::spawn(async move {
         crate::auth::observe_auth_selection(
             runtime.as_ref().map(|(_, mode)| *mode),

@@ -1,5 +1,5 @@
-pub use codex_protocol::models::DEFAULT_IMAGE_DETAIL;
-pub use codex_protocol::models::ImageDetail;
+pub use omc_protocol::models::DEFAULT_IMAGE_DETAIL;
+pub use omc_protocol::models::ImageDetail;
 use serde::Deserialize;
 use serde::Serialize;
 

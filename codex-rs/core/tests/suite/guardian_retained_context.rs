@@ -7,57 +7,57 @@ use std::time::Duration;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_context_fragments::AnnotatedContent;
-use codex_context_fragments::HOOK_ADDITIONAL_CONTEXT_KIND;
-use codex_context_fragments::message_from_parts;
-use codex_core::CodexThread;
-use codex_core::ForkSnapshot;
-use codex_core::RestrictRootCapabilities;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_core::compact::content_items_to_text;
-use codex_core::config::Config;
-use codex_core::config::ThreadStoreConfig;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ThreadIdleInput;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ToolLifecycleContributor;
-use codex_extension_api::ToolLifecycleFuture;
-use codex_extension_api::ToolStartInput;
-use codex_features::Feature;
-use codex_history::CodexHarnessMetadata;
-use codex_history::GuardianHistoryCheckpoint;
-use codex_history::InitialHistory;
-use codex_history::ResponseItemEnvelope;
-use codex_history::ResumedHistory;
-use codex_history::RetainedContext;
-use codex_history::RetainedContextEntry;
-use codex_history::RetainedContextEvent;
-use codex_history::RetainedContextOrder;
-use codex_history::RolloutItem;
-use codex_history::VerifiedAnswer;
-use codex_history::VerifiedQuestionAnswer;
-use codex_protocol::ResponseItemId;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::request_user_input::RequestUserInputAnswer;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_protocol::user_input::UserInput;
-use codex_thread_store::ForkBoundary;
-use codex_thread_store::LoadThreadHistoryParams;
-use codex_thread_store::PrepareForkParams;
+use omc_context_fragments::AnnotatedContent;
+use omc_context_fragments::HOOK_ADDITIONAL_CONTEXT_KIND;
+use omc_context_fragments::message_from_parts;
+use omc_core::CodexThread;
+use omc_core::ForkSnapshot;
+use omc_core::RestrictRootCapabilities;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_core::compact::content_items_to_text;
+use omc_core::config::Config;
+use omc_core::config::ThreadStoreConfig;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ThreadIdleInput;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ToolLifecycleContributor;
+use omc_extension_api::ToolLifecycleFuture;
+use omc_extension_api::ToolStartInput;
+use omc_features::Feature;
+use omc_history::CodexHarnessMetadata;
+use omc_history::GuardianHistoryCheckpoint;
+use omc_history::InitialHistory;
+use omc_history::ResponseItemEnvelope;
+use omc_history::ResumedHistory;
+use omc_history::RetainedContext;
+use omc_history::RetainedContextEntry;
+use omc_history::RetainedContextEvent;
+use omc_history::RetainedContextOrder;
+use omc_history::RolloutItem;
+use omc_history::VerifiedAnswer;
+use omc_history::VerifiedQuestionAnswer;
+use omc_protocol::ResponseItemId;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::request_user_input::RequestUserInputAnswer;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_protocol::user_input::UserInput;
+use omc_thread_store::ForkBoundary;
+use omc_thread_store::LoadThreadHistoryParams;
+use omc_thread_store::PrepareForkParams;
 use core_test_support::AnswerPrompt;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;
@@ -601,7 +601,7 @@ async fn retained_instructions_keep_identity_across_compaction_and_resume(
             json!({
                 "order": order, "turn_id": answers[index].turn_id,
                 "message_id": message_id.as_str(), "revision": revisions[message_id.as_str()],
-                "text": codex_guardian_context::truncate_text(text, /*max_tokens*/ 900),
+                "text": omc_guardian_context::truncate_text(text, /*max_tokens*/ 900),
                 "complete": index != 0 || matches!(instruction_size, InstructionSize::Normal),
             })
         })
@@ -991,16 +991,16 @@ async fn standalone_fork_retains_inherited_user_instructions(
             .await?;
         test.thread_manager
             .fork_prepared_thread(
-                codex_core::StartThreadOptions::new(test.config.clone()),
+                omc_core::StartThreadOptions::new(test.config.clone()),
                 prepared,
-                codex_thread_store::InheritedHistoryVisibility::Full,
+                omc_thread_store::InheritedHistoryVisibility::Full,
             )
             .await?
     } else {
         test.thread_manager
             .fork_thread_from_history(
                 ForkSnapshot::Interrupted,
-                codex_core::StartThreadOptions::new(test.config.clone()),
+                omc_core::StartThreadOptions::new(test.config.clone()),
                 InitialHistory::Resumed(ResumedHistory {
                     history_revision: None,
                     conversation_id: worker.startup_metadata().thread_id,
@@ -1019,11 +1019,11 @@ async fn standalone_fork_retains_inherited_user_instructions(
     );
     let history = fork.thread.conversation_history_snapshot().await;
     let retained = history.retained_context().context("root context")?;
-    let answers = codex_guardian_context::render_verified_answers(retained);
+    let answers = omc_guardian_context::render_verified_answers(retained);
     assert_eq!(
         (answers.fragments, answers.complete),
         (
-            vec![codex_guardian_context::GuardianRootMessage::IncompleteVerifiedAnswers.render()],
+            vec![omc_guardian_context::GuardianRootMessage::IncompleteVerifiedAnswers.render()],
             false
         ),
     );
@@ -1031,17 +1031,17 @@ async fn standalone_fork_retains_inherited_user_instructions(
         retained
             .ordered_entries()
             .filter_map(|(_, entry)| match entry {
-                codex_history::RetainedContextEntry::UserMessage(message) =>
+                omc_history::RetainedContextEntry::UserMessage(message) =>
                     Some((message.text.clone(), message.complete)),
-                codex_history::RetainedContextEntry::AssistantMessage(_) => None,
-                codex_history::RetainedContextEntry::VerifiedAnswer(_) =>
+                omc_history::RetainedContextEntry::AssistantMessage(_) => None,
+                omc_history::RetainedContextEntry::VerifiedAnswer(_) =>
                     panic!("no answers before root adoption"),
             })
             .collect::<Vec<_>>(),
         vec![
             (inherited_text, !compacted),
             (
-                codex_guardian_context::truncate_text(&local_instruction, /*max_tokens*/ 900),
+                omc_guardian_context::truncate_text(&local_instruction, /*max_tokens*/ 900),
                 !compacted,
             ),
         ],
@@ -1117,7 +1117,7 @@ async fn forked_parent_instructions_do_not_become_local_authorization(
     wait_for_thread_idle(&test.codex).await;
     let [parent_approval, child_approval] = ["parent action", "child action"].map(|action| {
         serde_json::from_value::<ResponseItem>(json!({"type": "message", "role": "developer",
-            "content": [{"type": "input_text", "text": format!("{}\nApproved action: {action}", codex_guardian_context::MANUAL_APPROVAL_DEVELOPER_PREFIX)}]
+            "content": [{"type": "input_text", "text": format!("{}\nApproved action: {action}", omc_guardian_context::MANUAL_APPROVAL_DEVELOPER_PREFIX)}]
         })).expect("approval message")
     });
     if compact_parent {
@@ -1242,14 +1242,14 @@ async fn forked_parent_instructions_do_not_become_local_authorization(
     assert!(
         root_snapshot
             .messages
-            .contains(&codex_core::GuardianRootMessage::User(
+            .contains(&omc_core::GuardianRootMessage::User(
                 PARENT_GRANT.to_owned()
             ))
     );
 
     let goal = "Inspect only; do not publish.";
     test.codex
-        .record_user_goal_update(codex_core::context::UserGoalUpdate::Set {
+        .record_user_goal_update(omc_core::context::UserGoalUpdate::Set {
             objective: Some(goal.to_owned()),
             status: None,
         })
@@ -1260,7 +1260,7 @@ async fn forked_parent_instructions_do_not_become_local_authorization(
         .expect("read root snapshot")
         .context("root after goal")?;
     assert!(snapshot.messages.iter().any(|message| {
-        matches!(message, codex_core::GuardianRootMessage::User(text) if text.contains(goal))
+        matches!(message, omc_core::GuardianRootMessage::User(text) if text.contains(goal))
     }));
 
     mount_sse_once_match(
@@ -1293,10 +1293,10 @@ async fn forked_parent_instructions_do_not_become_local_authorization(
         expected.as_ref().map(|context| context
             .ordered_entries()
             .filter_map(|(_, entry)| match entry {
-                codex_history::RetainedContextEntry::UserMessage(message) =>
+                omc_history::RetainedContextEntry::UserMessage(message) =>
                     Some(message.text.as_str()),
-                codex_history::RetainedContextEntry::AssistantMessage(_) => None,
-                codex_history::RetainedContextEntry::VerifiedAnswer(_) =>
+                omc_history::RetainedContextEntry::AssistantMessage(_) => None,
+                omc_history::RetainedContextEntry::VerifiedAnswer(_) =>
                     panic!("unexpected answer"),
             })
             .collect::<Vec<_>>()),

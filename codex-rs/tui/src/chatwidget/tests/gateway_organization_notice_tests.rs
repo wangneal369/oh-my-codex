@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::gateway_organization_notice::Notice;
-use codex_app_server_protocol::DismissOrganizationMessageParams;
+use omc_app_server_protocol::DismissOrganizationMessageParams;
 
 #[tokio::test]
 async fn informational_notice() {

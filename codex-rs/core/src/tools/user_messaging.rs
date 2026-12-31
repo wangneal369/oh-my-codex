@@ -13,11 +13,11 @@ use crate::tools::handlers::request_user_input_spec::MESSAGE_USER_NAMESPACE;
 use crate::tools::handlers::request_user_input_spec::SEND_MESSAGE_TO_USER_ASYNC_TOOL_NAME;
 use crate::tools::registry::AnyToolResult;
 use crate::tools::registry::RegisteredTool;
-use codex_guardian_context::ContextBudgeting;
-use codex_history::RetainedUserMessage;
-use codex_mcp::PreparedMcpCall;
-use codex_protocol::mcp::CallToolResult;
-use codex_tools::ToolName;
+use omc_guardian_context::ContextBudgeting;
+use omc_history::RetainedUserMessage;
+use omc_mcp::PreparedMcpCall;
+use omc_protocol::mcp::CallToolResult;
+use omc_tools::ToolName;
 use serde_json::Value;
 use std::sync::Arc;
 use tokio_util::task::task_tracker::TaskTrackerToken;
@@ -136,7 +136,7 @@ pub(crate) fn record_confirmed_code_mode_send(
 
 fn record_code_mode_delivery(session: &Arc<Session>, turn_id: &str, call_id: &str, text: String) {
     let message = RetainedUserMessage {
-        origin: codex_history::UserInputOrigin::User,
+        origin: omc_history::UserInputOrigin::User,
         turn_id: turn_id.to_owned(),
         message_id: Some(call_id.to_owned()),
         text,

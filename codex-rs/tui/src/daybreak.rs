@@ -1,10 +1,10 @@
 //! Account-scoped Daybreak eligibility and per-turn program selection.
 //! Pending or failed discovery never implies access.
 
-use codex_protocol::openai_models::MODEL_SPECIALTY_CYBER;
-use codex_protocol::openai_models::ModelAccessPrograms;
-use codex_protocol::openai_models::ModelPreset;
-use codex_protocol::turn_input::CyberAccessProgram;
+use omc_protocol::openai_models::MODEL_SPECIALTY_CYBER;
+use omc_protocol::openai_models::ModelAccessPrograms;
+use omc_protocol::openai_models::ModelPreset;
+use omc_protocol::turn_input::CyberAccessProgram;
 
 /// Side chats always use Standard. Omitting a program on a Daybreak-only
 /// model would allow the server to choose Daybreak for the user.

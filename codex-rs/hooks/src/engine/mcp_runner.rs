@@ -4,11 +4,11 @@ use std::time::Instant;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_protocol::mcp::is_node_repl_backed_server;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookExecutionMode;
+use omc_protocol::mcp::is_node_repl_backed_server;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookExecutionMode;
 use regex::Regex;
 use serde_json::Map;
 use serde_json::Value;

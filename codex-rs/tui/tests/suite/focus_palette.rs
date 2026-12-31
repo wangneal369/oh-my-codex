@@ -14,9 +14,9 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
-use codex_model_provider_info::OPENAI_PROVIDER_ID;
-use codex_state::SqliteConfig;
-use codex_state::StateRuntime;
+use omc_model_provider_info::OPENAI_PROVIDER_ID;
+use omc_state::SqliteConfig;
+use omc_state::StateRuntime;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 
@@ -46,7 +46,7 @@ mod tui_mode_picker;
 
 #[test]
 fn startup_finishes_when_launcher_restores_blocking_input() -> Result<()> {
-    let repo_root = codex_utils_cargo_bin::repo_root()?;
+    let repo_root = omc_utils_cargo_bin::repo_root()?;
     let codex_home = tempfile::tempdir()?;
     write_test_config(codex_home.path(), &repo_root)?;
     let mut terminal = PtyCodex::start(&repo_root, codex_home, &[])?;
@@ -76,7 +76,7 @@ fn startup_finishes_when_launcher_restores_blocking_input() -> Result<()> {
 
 #[test]
 fn focus_gained_with_unanswered_palette_queries_preserves_immediate_input() -> Result<()> {
-    let repo_root = codex_utils_cargo_bin::repo_root()?;
+    let repo_root = omc_utils_cargo_bin::repo_root()?;
     let codex_home = tempfile::tempdir()?;
     write_test_config(codex_home.path(), &repo_root)?;
 
@@ -261,7 +261,7 @@ async fn interactive_startup_honors_codex_home_symlink_opt_out() -> Result<()> {
 
 #[test]
 fn default_owned_screen_entry_paints_before_sync_ends_and_exit_clears_inline_draft() -> Result<()> {
-    let repo_root = codex_utils_cargo_bin::repo_root()?;
+    let repo_root = omc_utils_cargo_bin::repo_root()?;
     let codex_home = tempfile::tempdir()?;
     write_test_config(codex_home.path(), &repo_root)?;
     let mut terminal = PtyCodex::start(&repo_root, codex_home, &[])?;
@@ -332,7 +332,7 @@ fn default_owned_screen_entry_paints_before_sync_ends_and_exit_clears_inline_dra
 
 #[test]
 fn quit_drains_mouse_reports_when_startup_da1_is_late() -> Result<()> {
-    let repo_root = codex_utils_cargo_bin::repo_root()?;
+    let repo_root = omc_utils_cargo_bin::repo_root()?;
     let codex_home = tempfile::tempdir()?;
     write_test_config(codex_home.path(), &repo_root)?;
     let mut terminal = PtyCodex::start(&repo_root, codex_home, &[])?;
@@ -395,7 +395,7 @@ fn check_exit_reports(terminal: &mut PtyCodex, query: &[u8], reply: &[u8]) -> Re
 
 #[test]
 fn fullscreen_transcript_can_opt_out_to_terminal_scrollback() -> Result<()> {
-    let repo_root = codex_utils_cargo_bin::repo_root()?;
+    let repo_root = omc_utils_cargo_bin::repo_root()?;
     let codex_home = tempfile::tempdir()?;
     write_test_config(codex_home.path(), &repo_root)?;
     let mut terminal = PtyCodex::start(
@@ -438,8 +438,8 @@ impl PtyCodex {
         codex_home: TempDir,
         extra_args: &[&str],
     ) -> Result<Self> {
-        let codex = codex_utils_cargo_bin::cargo_bin("codex-tui")
-            .or_else(|_| codex_utils_cargo_bin::cargo_bin("omc"))?;
+        let codex = omc_utils_cargo_bin::cargo_bin("codex-tui")
+            .or_else(|_| omc_utils_cargo_bin::cargo_bin("omc"))?;
         Self::start_binary(
             &codex, repo_root, codex_home, extra_args, /*editor*/ None,
         )
@@ -451,7 +451,7 @@ impl PtyCodex {
         codex_home: TempDir,
         extra_args: &[&str],
     ) -> Result<Self> {
-        let codex = codex_utils_cargo_bin::cargo_bin("omc")
+        let codex = omc_utils_cargo_bin::cargo_bin("omc")
             .context("build codex-cli and set CARGO_BIN_EXE_codex to its executable")?;
         Self::start_binary(
             &codex, repo_root, codex_home, extra_args, /*editor*/ None,
@@ -532,11 +532,11 @@ impl PtyCodex {
             // This synthetic terminal supports enhanced keys, regardless of the host policy.
             .env("CODEX_TUI_DISABLE_KEYBOARD_ENHANCEMENT", "0")
             // Exercise the fixture's login state even on hosts configured with workload identity.
-            .env_remove(codex_protocol::shell_environment::OPENAI_FEDERATION_RULE_ID_ENV_VAR)
-            .env_remove(codex_protocol::shell_environment::OPENAI_IDENTITY_TOKEN_FILE_ENV_VAR)
+            .env_remove(omc_protocol::shell_environment::OPENAI_FEDERATION_RULE_ID_ENV_VAR)
+            .env_remove(omc_protocol::shell_environment::OPENAI_IDENTITY_TOKEN_FILE_ENV_VAR)
             .env("OPENAI_API_KEY", "focus-palette-test")
             .env("CODEX_HOME", codex_home.path())
-            .env_remove(codex_state::SQLITE_HOME_ENV)
+            .env_remove(omc_state::SQLITE_HOME_ENV)
             .stdin(stdin)
             .stdout(stdout)
             .stderr(slave.try_clone()?)
@@ -778,7 +778,7 @@ pub(super) fn write_test_config_with_bundled_models(
     let catalog = codex_home.join("models.json");
     std::fs::write(
         &catalog,
-        serde_json::to_vec(&codex_models_manager::bundled_models_response()?)?,
+        serde_json::to_vec(&omc_models_manager::bundled_models_response()?)?,
     )?;
     let catalog = serde_json::to_string(&catalog)?;
     let path = codex_home.join("config.toml");

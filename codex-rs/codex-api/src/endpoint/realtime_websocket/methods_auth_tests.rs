@@ -53,8 +53,8 @@ fn client(base_url: String) -> RealtimeWebsocketClient {
             },
             stream_idle_timeout: Duration::from_secs(5),
         },
-        codex_http_client::HttpClientFactory::new(
-            codex_http_client::OutboundProxyPolicy::ReqwestDefault,
+        omc_http_client::HttpClientFactory::new(
+            omc_http_client::OutboundProxyPolicy::ReqwestDefault,
         ),
     )
     .with_webrtc_sideband_base_url(base_url)

@@ -14,9 +14,9 @@ use crate::model_catalog::ModelListWarning;
 use crate::test_support::provider_catalog;
 use crate::tui::TuiEvent;
 use crate::tui::test_support::make_test_tui;
-use codex_app_server_client::TypedRequestError;
-use codex_protocol::ThreadId;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_app_server_client::TypedRequestError;
+use omc_protocol::ThreadId;
+use omc_protocol::openai_models::ReasoningEffort;
 use color_eyre::eyre::Result;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
@@ -324,9 +324,9 @@ async fn model_discovery_warnings_are_visible_and_failure_is_once_per_switch() {
 #[tokio::test]
 async fn provider_switch_uses_the_gateway_default_for_new_chats() -> Result<()> {
     use crate::app::session_lifecycle::FreshSessionStart;
-    use codex_app_server_protocol::CustomGatewaySettingsParams;
-    use codex_app_server_protocol::ModelProviderConfigWriteParams;
-    use codex_app_server_protocol::ProviderSettingsPatch;
+    use omc_app_server_protocol::CustomGatewaySettingsParams;
+    use omc_app_server_protocol::ModelProviderConfigWriteParams;
+    use omc_app_server_protocol::ProviderSettingsPatch;
 
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
     let mut tui = make_test_tui()?;
@@ -348,7 +348,7 @@ experimental_bearer_token = "test"
             url = gateway.uri(),
         ),
     )?;
-    let paths = codex_arg0::Arg0DispatchPaths {
+    let paths = omc_arg0::Arg0DispatchPaths {
         #[cfg(target_os = "linux")]
         codex_linux_sandbox_exe: Some(core_test_support::find_codex_linux_sandbox_exe()?),
         ..Default::default()
@@ -448,7 +448,7 @@ experimental_bearer_token = "test"
     crate::legacy_core::config::set_project_trust_level(
         &app.config.codex_home,
         app.config.cwd.as_path(),
-        codex_protocol::config_types::TrustLevel::Trusted,
+        omc_protocol::config_types::TrustLevel::Trusted,
     )
     .map_err(std::io::Error::other)?;
     server.catalogs.clear();
@@ -656,7 +656,7 @@ async fn provider_switch_preserves_aliases_when_discovery_is_inconclusive() -> R
     server.catalogs.bootstrap_provider = Some("gateway".into());
     // Replay the two named model/list results locally. The effective settings
     // below describe an HTTPS gateway with optional discovery.
-    let mut catalog = codex_models_manager::bundled_models_response()?;
+    let mut catalog = omc_models_manager::bundled_models_response()?;
     let catalog_path = app.config.codex_home.as_path().join("gateway-models.json");
     std::fs::write(&catalog_path, serde_json::to_vec(&catalog)?)?;
     std::fs::write(
@@ -693,7 +693,7 @@ base_url = "http://127.0.0.1:9/v1"
     // is also a bundled slug.
     catalog.models.retain(|model| {
         model.supported_in_api
-            && model.visibility == codex_protocol::openai_models::ModelVisibility::List
+            && model.visibility == omc_protocol::openai_models::ModelVisibility::List
     });
     catalog.models.truncate(1);
     std::fs::write(&catalog_path, serde_json::to_vec(&catalog)?)?;
@@ -719,7 +719,7 @@ base_url = "http://127.0.0.1:9/v1"
     let mut gateway = catalog.models[0].clone();
     gateway.slug = "gateway-only".into();
     gateway.priority = i32::MIN;
-    catalog = codex_models_manager::bundled_models_response()?;
+    catalog = omc_models_manager::bundled_models_response()?;
     catalog.models.push(gateway);
     std::fs::write(&catalog_path, serde_json::to_vec(&catalog)?)?;
     assert_eq!(
@@ -799,7 +799,7 @@ fn unsupported_list_method_explains_server_compatibility() {
     ] {
         let error = TypedRequestError::Server {
             method: "modelProvider/list".into(),
-            source: codex_app_server_protocol::JSONRPCErrorError {
+            source: omc_app_server_protocol::JSONRPCErrorError {
                 code,
                 message: message.into(),
                 data: None,

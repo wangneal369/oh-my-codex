@@ -6,9 +6,9 @@ use super::focus_palette::PtyCodex;
 use super::focus_palette::write_test_config;
 use anyhow::Result;
 use anyhow::ensure;
-use codex_worktree::ManagedWorktree;
-use codex_worktree::WorktreeManager;
-use codex_worktree::WorktreeSettings;
+use omc_worktree::ManagedWorktree;
+use omc_worktree::WorktreeManager;
+use omc_worktree::WorktreeSettings;
 use core_test_support::responses;
 use std::fs;
 use std::path::Path;
@@ -19,7 +19,7 @@ use wiremock::matchers::body_string_contains;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn picker_side_worktree_fork_and_cd_run_on_the_production_stack() -> Result<()> {
-    let start = if codex_utils_cargo_bin::cargo_bin("omc").is_ok() {
+    let start = if omc_utils_cargo_bin::cargo_bin("omc").is_ok() {
         PtyCodex::start_cli
     } else {
         PtyCodex::start

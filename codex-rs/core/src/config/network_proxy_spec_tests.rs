@@ -1,19 +1,19 @@
 use super::*;
 use crate::config::EnvironmentNetworkConfigError;
 use crate::config::validate_environment_network_policy;
-use codex_config::NetworkDomainPermissionToml;
-use codex_config::NetworkDomainPermissionsToml;
-use codex_execpolicy::Decision::Allow;
-use codex_execpolicy::NetworkRuleProtocol::Https;
-use codex_network_proxy::LocalBindingPolicy::DefaultFalse;
-use codex_network_proxy::LocalBindingPolicy::RequireTrue;
-use codex_network_proxy::NetworkDomainPermission;
-use codex_network_proxy::NetworkUnixSocketPermission;
-use codex_network_proxy::NetworkUnixSocketPermissions;
-use codex_network_proxy::RemoteCredentialMasking;
-use codex_protocol::models::ManagedFileSystemPermissions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::NetworkSandboxPolicy;
+use omc_config::NetworkDomainPermissionToml;
+use omc_config::NetworkDomainPermissionsToml;
+use omc_execpolicy::Decision::Allow;
+use omc_execpolicy::NetworkRuleProtocol::Https;
+use omc_network_proxy::LocalBindingPolicy::DefaultFalse;
+use omc_network_proxy::LocalBindingPolicy::RequireTrue;
+use omc_network_proxy::NetworkDomainPermission;
+use omc_network_proxy::NetworkUnixSocketPermission;
+use omc_network_proxy::NetworkUnixSocketPermissions;
+use omc_network_proxy::RemoteCredentialMasking;
+use omc_protocol::models::ManagedFileSystemPermissions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::NetworkSandboxPolicy;
 use pretty_assertions::assert_eq;
 
 fn domain_permissions(
@@ -52,7 +52,7 @@ async fn saved_grant_cannot_open_loopback_under_fixed_allowlist() -> anyhow::Res
     let mut saved = Policy::empty();
     saved.add_network_rule(
         "127.0.0.1",
-        codex_execpolicy::NetworkRuleProtocol::Http,
+        omc_execpolicy::NetworkRuleProtocol::Http,
         Allow,
         /*justification*/ None,
     )?;
@@ -76,7 +76,7 @@ async fn saved_grant_cannot_open_loopback_under_fixed_allowlist() -> anyhow::Res
             NetworkProxyAuditMetadata::default(),
         )
         .await?;
-    let request = codex_http_client::HttpClientBuilder::new()
+    let request = omc_http_client::HttpClientBuilder::new()
         .build_direct()?
         .get(format!(
             "http://{}/",
@@ -136,7 +136,7 @@ async fn attachment_socket_grants_respect_configured_restrictions_at_remote_laun
             false,
         ),
     ] {
-        let configured: codex_config::permissions_toml::NetworkToml = toml::from_str(toml)?;
+        let configured: omc_config::permissions_toml::NetworkToml = toml::from_str(toml)?;
         let controller = NetworkProxySpec::from_config_and_constraints(
             configured.to_network_proxy_config(),
             Some(NetworkConstraints {
@@ -273,11 +273,11 @@ fn windows_sandbox_proxy_listeners_preserve_effective_protocol_roles() {
         spec.windows_sandbox_proxy_listeners()
             .expect("effective proxy listeners should resolve"),
         (
-            codex_windows_sandbox::WindowsSandboxProvisioningSettings {
+            omc_windows_sandbox::WindowsSandboxProvisioningSettings {
                 proxy_ports: vec![3128, 48081],
                 allow_local_binding: true,
             },
-            codex_windows_sandbox::WindowsSandboxProxyListeners {
+            omc_windows_sandbox::WindowsSandboxProxyListeners {
                 http_ports: vec![48081],
                 socks_ports: vec![3128],
             },
@@ -840,7 +840,7 @@ fn requirements_denylist_expansion_keeps_user_entries_mutable() {
 #[tokio::test]
 async fn environment_local_binding_preserves_explicit_denials_and_inherits_omitted_settings()
 -> anyhow::Result<()> {
-    let managed: codex_config::ConfigRequirementsToml = toml::from_str(
+    let managed: omc_config::ConfigRequirementsToml = toml::from_str(
         r#"
         [experimental_network]
         enabled = true
@@ -1029,9 +1029,9 @@ async fn environment_local_binding_preserves_explicit_denials_and_inherits_omitt
                     continue;
                 };
                 let decision = decider
-                    .decide(codex_network_proxy::NetworkPolicyRequest::new(
-                        codex_network_proxy::NetworkPolicyRequestArgs {
-                            protocol: codex_network_proxy::NetworkProtocol::HttpsConnect,
+                    .decide(omc_network_proxy::NetworkPolicyRequest::new(
+                        omc_network_proxy::NetworkPolicyRequestArgs {
+                            protocol: omc_network_proxy::NetworkProtocol::HttpsConnect,
                             host: "10.0.0.1".to_string(),
                             port: 443,
                             environment_id: None,
@@ -1049,7 +1049,7 @@ async fn environment_local_binding_preserves_explicit_denials_and_inherits_omitt
                     } else {
                         NetworkDecision::deny_with_source(
                             "not_allowed_local",
-                            codex_network_proxy::NetworkDecisionSource::BaselinePolicy,
+                            omc_network_proxy::NetworkDecisionSource::BaselinePolicy,
                         )
                     },
                     "{name}"

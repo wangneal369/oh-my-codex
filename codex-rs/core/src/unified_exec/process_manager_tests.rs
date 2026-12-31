@@ -5,15 +5,15 @@ use crate::tools::handlers::unified_exec::preparation::ParsedExecCommand;
 use crate::unified_exec::clamp_yield_time;
 use crate::unified_exec::process_tests::Cleanup;
 use crate::unified_exec::process_tests::remote_process_with_cleanup;
-use codex_exec_server::ExecOutputStream;
-use codex_network_proxy::ManagedNetworkSandboxContext;
-use codex_network_proxy::NetworkProxyConfig;
-use codex_network_proxy::RemoteNetworkProxyConfig;
-use codex_network_proxy::RemoteNetworkProxyLaunchConfig;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::sandbox::SandboxOverride;
-use codex_sandboxing::SandboxExecRequest;
-use codex_sandboxing::SandboxType;
+use omc_exec_server::ExecOutputStream;
+use omc_network_proxy::ManagedNetworkSandboxContext;
+use omc_network_proxy::NetworkProxyConfig;
+use omc_network_proxy::RemoteNetworkProxyConfig;
+use omc_network_proxy::RemoteNetworkProxyLaunchConfig;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::sandbox::SandboxOverride;
+use omc_sandboxing::SandboxExecRequest;
+use omc_sandboxing::SandboxType;
 use core_test_support::assert_regex_match;
 use pretty_assertions::assert_eq;
 use tokio::sync::Notify;
@@ -63,7 +63,7 @@ async fn deterministic_process_ids_are_not_reused_after_release() {
 #[tokio::test]
 async fn deterministic_process_ids_are_not_reused_after_removal() {
     let (context, terminal, _cleanup) =
-        remote_terminal(codex_exec_server::WriteStatus::Accepted, /*tty*/ true).await;
+        remote_terminal(omc_exec_server::WriteStatus::Accepted, /*tty*/ true).await;
     let manager = &context.session.services.unified_exec_manager;
     let first = terminal.process_id;
     assert!(
@@ -95,7 +95,7 @@ fn env_overlay_for_exec_server_keeps_runtime_changes_only() {
             "current-profile".to_string(),
         ),
         (
-            codex_apply_patch::CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS_ENV_VAR.to_string(),
+            omc_apply_patch::CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS_ENV_VAR.to_string(),
             "1".to_string(),
         ),
     ]);
@@ -114,7 +114,7 @@ fn env_overlay_for_exec_server_keeps_runtime_changes_only() {
             "current-profile".to_string(),
         ),
         (
-            codex_apply_patch::CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS_ENV_VAR.to_string(),
+            omc_apply_patch::CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS_ENV_VAR.to_string(),
             "1".to_string(),
         ),
         (
@@ -137,7 +137,7 @@ fn env_overlay_for_exec_server_keeps_runtime_changes_only() {
                 "current-profile".to_string(),
             ),
             (
-                codex_apply_patch::CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS_ENV_VAR.to_string(),
+                omc_apply_patch::CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS_ENV_VAR.to_string(),
                 "1".to_string(),
             ),
             (
@@ -176,13 +176,13 @@ fn exec_env_policy_excludes_non_inheritable_and_runtime_variables() {
 
     assert_eq!(
         exec_env_policy_from_shell_policy(&policy),
-        codex_exec_server::ExecEnvPolicy {
+        omc_exec_server::ExecEnvPolicy {
             inherit: policy.inherit,
             ignore_default_excludes: policy.ignore_default_excludes,
             exclude: vec![
                 CODEX_PERMISSION_PROFILE_ENV_VAR.to_string(),
                 CODEX_VERSION_ENV_VAR.to_string(),
-                codex_apply_patch::CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS_ENV_VAR.to_string(),
+                omc_apply_patch::CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS_ENV_VAR.to_string(),
                 PLUGIN_METRICS_OUTPUT_ENV_VAR.to_string(),
             ],
             r#set: HashMap::from([("KEEP".to_string(), "value".to_string())]),
@@ -195,7 +195,7 @@ fn exec_env_policy_excludes_non_inheritable_and_runtime_variables() {
 async fn exec_server_params_use_path_uri_and_env_policy_overlay_contract() {
     let policy_cwd = PathUri::parse("file:///workspace").expect("policy cwd");
     let command_cwd = PathUri::parse("file:///workspace/subdir").expect("command cwd");
-    let permission_profile = codex_protocol::models::PermissionProfile::Disabled;
+    let permission_profile = omc_protocol::models::PermissionProfile::Disabled;
     let managed_network = ManagedNetworkSandboxContext {
         loopback_ports: vec![43123],
         allow_local_binding: false,
@@ -241,8 +241,8 @@ async fn exec_server_params_use_path_uri_and_env_policy_overlay_contract() {
     .await
     .expect("exec request");
     request.exec_server_env_config = Some(ExecServerEnvConfig {
-        policy: codex_exec_server::ExecEnvPolicy {
-            inherit: codex_protocol::config_types::ShellEnvironmentPolicyInherit::Core,
+        policy: omc_exec_server::ExecEnvPolicy {
+            inherit: omc_protocol::config_types::ShellEnvironmentPolicyInherit::Core,
             ignore_default_excludes: false,
             exclude: Vec::new(),
             r#set: HashMap::new(),
@@ -264,7 +264,7 @@ async fn exec_server_params_use_path_uri_and_env_policy_overlay_contract() {
     });
     request.exec_server_enforce_managed_network = true;
     request.exec_server_managed_network = Some(managed_network.clone());
-    let proxy_settings_mode = codex_sandboxing::WindowsSandboxProxySettingsMode::Preserve;
+    let proxy_settings_mode = omc_sandboxing::WindowsSandboxProxySettingsMode::Preserve;
     let params_for_request = |request: &ExecRequest| {
         exec_server_params_for_request(
             /*process_id*/ 123,
@@ -303,9 +303,9 @@ async fn exec_server_params_use_path_uri_and_env_policy_overlay_contract() {
             ("CODEX_NETWORK_PROXY_ACTIVE".to_string(), "1".to_string(),),
         ])
     );
-    request.exec_server_shell_snapshot = Some(codex_exec_server::ShellSnapshotRequest {
+    request.exec_server_shell_snapshot = Some(omc_exec_server::ShellSnapshotRequest {
         scope_id: "attachment-1".to_string(),
-        shell: codex_exec_server::ShellInfo {
+        shell: omc_exec_server::ShellInfo {
             name: "bash".to_string(),
             path: "/bin/bash".to_string(),
         },
@@ -314,7 +314,7 @@ async fn exec_server_params_use_path_uri_and_env_policy_overlay_contract() {
     snapshot_env.remove("PATH");
     assert_eq!(params_for_request(&request).env, snapshot_env);
     request.exec_server_sandbox = Some(
-        codex_exec_server::FileSystemSandboxContext::from_permission_profile(
+        omc_exec_server::FileSystemSandboxContext::from_permission_profile(
             permission_profile,
             request.sandbox_policy_cwd().clone(),
         ),
@@ -332,7 +332,7 @@ async fn exec_server_params_use_path_uri_and_env_policy_overlay_contract() {
             .sandbox
             .as_ref()
             .and_then(|sandbox| sandbox.windows_sandbox_proxy_settings_mode),
-        Some(codex_sandboxing::WindowsSandboxProxySettingsMode::Preserve)
+        Some(omc_sandboxing::WindowsSandboxProxySettingsMode::Preserve)
     );
     assert!(first.process_id.as_str().starts_with("123-"));
     assert!(second.process_id.as_str().starts_with("123-"));
@@ -483,10 +483,10 @@ async fn late_network_denial_grace_observes_cancellation_after_exit() -> anyhow:
     use crate::tools::network_approval::NetworkApprovalSpec;
     use crate::tools::network_approval::begin_network_approval;
     use crate::tools::network_approval::build_blocked_request_observer;
-    use codex_network_proxy::BlockedRequest;
-    use codex_network_proxy::BlockedRequestArgs;
-    use codex_network_proxy::environment_policy_from_config;
-    use codex_tools::ToolName;
+    use omc_network_proxy::BlockedRequest;
+    use omc_network_proxy::BlockedRequestArgs;
+    use omc_network_proxy::environment_policy_from_config;
+    use omc_tools::ToolName;
 
     let (session, mut turn) = crate::session::tests::make_session_and_context().await;
     let session = Arc::new(session);
@@ -496,21 +496,21 @@ async fn late_network_denial_grace_observes_cancellation_after_exit() -> anyhow:
         .resolve_env(/*target*/ None)
         .expect("default environment")
         .clone();
-    let remote_id = codex_exec_server::REMOTE_ENVIRONMENT_ID;
+    let remote_id = omc_exec_server::REMOTE_ENVIRONMENT_ID;
     let (attachment, _guard, _) = EnvironmentAttachment::new(
         remote_id,
-        Arc::new(codex_exec_server::Environment::create_for_tests(Some(
+        Arc::new(omc_exec_server::Environment::create_for_tests(Some(
             "ws://127.0.0.1:1".into(),
         ))?),
     );
     remote.attachment = attachment;
     remote.selection.environment_id = remote_id.to_string();
     remote.config_mut().permission_profile =
-        codex_protocol::models::PermissionProfileSnapshot::legacy(
-            codex_protocol::models::PermissionProfile::workspace_write(),
+        omc_protocol::models::PermissionProfileSnapshot::legacy(
+            omc_protocol::models::PermissionProfile::workspace_write(),
         );
     remote.config_mut().network_policy = Some(environment_policy_from_config(
-        &codex_network_proxy::NetworkProxyConfig {
+        &omc_network_proxy::NetworkProxyConfig {
             enabled: true,
             ..Default::default()
         },
@@ -589,7 +589,7 @@ async fn late_network_denial_grace_observes_cancellation_after_exit() -> anyhow:
 }
 
 async fn remote_terminal(
-    write_status: codex_exec_server::WriteStatus,
+    write_status: omc_exec_server::WriteStatus,
     tty: bool,
 ) -> (
     UnifiedExecContext,
@@ -652,7 +652,7 @@ async fn remote_terminal(
 #[tokio::test(start_paused = true)]
 async fn accepted_terminal_input_starts_the_output_window_immediately() {
     let (context, terminal, _cleanup) =
-        remote_terminal(codex_exec_server::WriteStatus::Accepted, /*tty*/ true).await;
+        remote_terminal(omc_exec_server::WriteStatus::Accepted, /*tty*/ true).await;
     let manager = &context.session.services.unified_exec_manager;
     let mut write = Box::pin(
         manager.write_stdin(
@@ -695,7 +695,7 @@ async fn accepted_terminal_input_starts_the_output_window_immediately() {
 #[tokio::test(start_paused = true)]
 async fn cancelled_write_after_remote_exit_preserves_output_and_normal_cleanup() {
     let (context, terminal, mut observed) = remote_terminal(
-        codex_exec_server::WriteStatus::StdinClosed,
+        omc_exec_server::WriteStatus::StdinClosed,
         /*tty*/ false,
     )
     .await;
@@ -783,9 +783,9 @@ async fn failed_initial_end_for_unstored_process_uses_fallback_output() {
         .push_chunk(ExecOutputStream::Stdout, b"PARTIAL_TRANSCRIPT");
 
     let mut process = crate::unified_exec::process_tests::remote_process(
-        codex_exec_server::WriteStatus::Accepted,
+        omc_exec_server::WriteStatus::Accepted,
         /*terminate_error*/ None,
-        Some(codex_protocol::sandbox::SandboxType::WindowsMxc),
+        Some(omc_protocol::sandbox::SandboxType::WindowsMxc),
     )
     .await;
     process.executor_environment_id = Some("executor".to_string());
@@ -807,21 +807,21 @@ async fn failed_initial_end_for_unstored_process_uses_fallback_output() {
         .await
         .expect("timed out waiting for failed command execution item")
         .expect("event channel closed");
-    let codex_protocol::protocol::EventMsg::ItemCompleted(completed_event) = event.msg else {
+    let omc_protocol::protocol::EventMsg::ItemCompleted(completed_event) = event.msg else {
         panic!("expected ItemCompleted event");
     };
-    let codex_protocol::items::TurnItem::CommandExecution(item) = completed_event.item else {
+    let omc_protocol::items::TurnItem::CommandExecution(item) = completed_event.item else {
         panic!("expected CommandExecution item");
     };
     assert_eq!(item.id, "call-unified-denied");
     assert_eq!(item.executor_environment_id.as_deref(), Some("executor"));
     assert_eq!(
         item.sandbox_type,
-        Some(codex_protocol::sandbox::SandboxType::WindowsMxc)
+        Some(omc_protocol::sandbox::SandboxType::WindowsMxc)
     );
     assert_eq!(
         item.status,
-        codex_protocol::items::CommandExecutionStatus::Failed
+        omc_protocol::items::CommandExecutionStatus::Failed
     );
     assert_eq!(item.exit_code, Some(-1));
     assert_eq!(item.process_id, Some(request.reservation.id.to_string()));
@@ -901,9 +901,9 @@ async fn pruning_does_not_evict_live_process_while_exited_process_is_finalizing(
     let (_, turn) = crate::session::tests::make_session_and_context().await;
     let exited_process = Arc::new(
         crate::unified_exec::process_tests::remote_process(
-            codex_exec_server::WriteStatus::Accepted,
+            omc_exec_server::WriteStatus::Accepted,
             /*terminate_error*/ None,
-            codex_sandboxing::SandboxType::None,
+            omc_sandboxing::SandboxType::None,
         )
         .await,
     );
@@ -913,9 +913,9 @@ async fn pruning_does_not_evict_live_process_while_exited_process_is_finalizing(
         .expect("exited process should terminate");
     let live_process = Arc::new(
         crate::unified_exec::process_tests::remote_process(
-            codex_exec_server::WriteStatus::Accepted,
+            omc_exec_server::WriteStatus::Accepted,
             /*terminate_error*/ None,
-            codex_sandboxing::SandboxType::None,
+            omc_sandboxing::SandboxType::None,
         )
         .await,
     );
@@ -943,7 +943,7 @@ async fn pruning_does_not_evict_live_process_while_exited_process_is_finalizing(
                 initial_exec_command_active: Arc::new(AtomicBool::new(false)),
                 hook_command: format!("command-{process_id}"),
                 tty: false,
-                environment_id: codex_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
+                environment_id: omc_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
                 permissions: super::super::TerminalPermissions::for_launch(
                     turn.initial_environments
                         .resolve_env(/*target*/ None)

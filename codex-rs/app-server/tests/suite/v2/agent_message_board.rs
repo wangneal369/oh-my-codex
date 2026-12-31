@@ -4,16 +4,16 @@ use super::connection_handling_websocket as websocket;
 use anyhow::Context;
 use app_test_support::MockResponsesConfig;
 use app_test_support::TestAppServer;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::UserInput;
-use codex_features::Feature;
-use codex_message_board_mcp::AppServerNotifications;
-use codex_message_board_mcp::launch_in_memory_with_app_server;
-use codex_protocol::AgentPath;
-use codex_protocol::ThreadId;
-use codex_rmcp_client::RmcpClient;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::UserInput;
+use omc_features::Feature;
+use omc_message_board_mcp::AppServerNotifications;
+use omc_message_board_mcp::launch_in_memory_with_app_server;
+use omc_protocol::AgentPath;
+use omc_protocol::ThreadId;
+use omc_rmcp_client::RmcpClient;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
@@ -116,9 +116,9 @@ async fn board_tools_share_multi_agent_namespace(
     let mut ws = websocket::connect_websocket(address).await?;
     websocket::send_initialize_request(&mut ws, /*id*/ 1, "board-notifications").await?;
     websocket::read_response_for_id(&mut ws, /*id*/ 1).await?;
-    let program = codex_utils_cargo_bin::cargo_bin("codex-message-board-mcp")?;
+    let program = omc_utils_cargo_bin::cargo_bin("codex-message-board-mcp")?;
     let mut board_process =
-        tokio::process::Command::from(codex_utils_process::background_command(program))
+        tokio::process::Command::from(omc_utils_process::background_command(program))
             .arg("--sqlite-home")
             .arg(codex_home.path())
             .args([
@@ -273,9 +273,9 @@ async fn board_tools_share_multi_agent_namespace(
             Some(token.into()),
             /*http_headers*/ None,
             /*env_http_headers*/ None,
-            codex_config::types::OAuthCredentialsStoreMode::File,
+            omc_config::types::OAuthCredentialsStoreMode::File,
             Default::default(),
-            codex_exec_server::Environment::default_for_tests().get_http_client(),
+            omc_exec_server::Environment::default_for_tests().get_http_client(),
             /*auth_provider*/ None,
         )
         .await?;

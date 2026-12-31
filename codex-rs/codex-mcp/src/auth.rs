@@ -3,16 +3,16 @@
 use std::fmt;
 use std::sync::Arc;
 
-use codex_api::AuthError;
-use codex_api::AuthProvider;
-use codex_api::SharedAuthProvider;
-use codex_exec_server::RouteAwareHttpClient;
-use codex_features::RuntimeAuthMode;
-use codex_http_client::HttpClientFactory;
-use codex_login::CodexAuth;
-use codex_model_provider::ClientAuth;
-use codex_rmcp_client::AuthProviderResolver;
-use codex_runtime_agent_instance::RuntimeAuthSlot;
+use omc_api::AuthError;
+use omc_api::AuthProvider;
+use omc_api::SharedAuthProvider;
+use omc_exec_server::RouteAwareHttpClient;
+use omc_features::RuntimeAuthMode;
+use omc_http_client::HttpClientFactory;
+use omc_login::CodexAuth;
+use omc_model_provider::ClientAuth;
+use omc_rmcp_client::AuthProviderResolver;
+use omc_runtime_agent_instance::RuntimeAuthSlot;
 use futures::future::BoxFuture;
 use http::HeaderMap;
 use tokio::sync::OnceCell;
@@ -144,7 +144,7 @@ impl McpAuthProvider {
         match self {
             Self::Credentials(provider) => Ok((Arc::new(Arc::clone(provider)), context)),
             Self::Runtime(runtime) => {
-                codex_model_provider::validate_runtime_destination(Some(url))?;
+                omc_model_provider::validate_runtime_destination(Some(url))?;
                 let manager = runtime.slot.get().ok_or_else(|| {
                     AuthError::Build("runtime authentication is not initialized".to_string())
                 })?;

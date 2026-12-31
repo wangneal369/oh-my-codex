@@ -4,8 +4,8 @@ use crate::app::model_defaults::DefaultSave;
 use crate::config_update::replace_config_value;
 use crate::local_settings::LocalSettings;
 use crate::service_tier_resolution::effective_service_tier;
-use codex_model_provider_info::OPENAI_PROVIDER_ID;
-use codex_protocol::account::PlanType;
+use omc_model_provider_info::OPENAI_PROVIDER_ID;
+use omc_protocol::account::PlanType;
 
 pub(super) use super::target::ASTRA;
 use super::target::older_astra;
@@ -20,7 +20,7 @@ fn consumer_or_business(plan: PlanType) -> bool {
 
 /// Project and launch pins block promotion. Keep an explicitly saved opt-out.
 fn user_defaults(config: &Config, save: Option<&str>) -> bool {
-    use codex_config::ConfigLayerSource::*;
+    use omc_config::ConfigLayerSource::*;
     let stack = &config.config_layer_stack;
     let policy = stack.requirements_toml().models.as_ref();
     let managed = policy.and_then(|m| m.new_thread.as_ref());
@@ -161,8 +161,8 @@ pub(super) fn compatible(
 /// A later switch back is a per-thread opt-out, even before a turn is sent.
 /// Fall back to the offer for missing, partial, compressed, or expensive histories.
 fn previously_upgraded(path: &std::path::Path, id: ThreadId) -> Option<bool> {
-    use codex_protocol::protocol::EventMsg;
-    use codex_rollout::RolloutItem;
+    use omc_protocol::protocol::EventMsg;
+    use omc_rollout::RolloutItem;
     use std::io::Read;
 
     const LIMIT: u64 = 16 * 1024 * 1024;
@@ -174,13 +174,13 @@ fn previously_upgraded(path: &std::path::Path, id: ThreadId) -> Option<bool> {
         return None;
     }
     let mut lines = history.lines();
-    let head = codex_rollout::parse_rollout_line(lines.next()?).ok()?;
+    let head = omc_rollout::parse_rollout_line(lines.next()?).ok()?;
     if !matches!(head.item, RolloutItem::SessionMeta(m) if m.meta.id == id && m.meta.history_base.is_none())
     {
         return None;
     }
     for line in lines.filter(|l| l.contains("thread_settings_applied")) {
-        let item = codex_rollout::parse_rollout_line(line).ok()?.item;
+        let item = omc_rollout::parse_rollout_line(line).ok()?.item;
         if matches!(item, RolloutItem::EventMsg { event: EventMsg::ThreadSettingsApplied(e), .. }
             if e.thread_id.is_none_or(|owner| owner == id) && e.thread_settings.model == ASTRA)
         {
@@ -192,7 +192,7 @@ fn previously_upgraded(path: &std::path::Path, id: ThreadId) -> Option<bool> {
 
 impl super::ModelWelcome {
     pub(crate) const TARGET: &str = ASTRA;
-    pub(crate) fn protected(r: &codex_app_server_protocol::ConfigRequirements) -> bool {
+    pub(crate) fn protected(r: &omc_app_server_protocol::ConfigRequirements) -> bool {
         let policy = r.auto_review.as_ref();
         let defaults = r.models.as_ref().and_then(|m| m.new_thread.as_ref());
         r.model_catalog_json.is_some()
@@ -269,7 +269,7 @@ impl App {
                 let Ok(live) = server.thread_read(thread, /*include_turns*/ false).await else {
                     return;
                 };
-                if live.status != codex_app_server_protocol::ThreadStatus::Idle
+                if live.status != omc_app_server_protocol::ThreadStatus::Idle
                     || live.model_provider != change.provider
                     || live.model.as_deref() != Some(&change.source)
                     || live.reasoning_effort != widget.current_reasoning_effort()

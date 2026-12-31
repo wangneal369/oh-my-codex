@@ -176,7 +176,7 @@ impl Transport {
     /// waits for both this event and Core's `session.history` before sending `session.start`.
     async fn send_call_bootstrap(
         &self,
-        bootstrap: codex_realtime_webrtc::CallBootstrap,
+        bootstrap: omc_realtime_webrtc::CallBootstrap,
     ) -> Result<()> {
         // The timeout covers only the local send. We don't wait for a server acknowledgment.
         timeout(
@@ -213,7 +213,7 @@ impl Transport {
     pub(crate) async fn apply_answer_with_bootstrap(
         &self,
         sdp: String,
-        bootstrap: Option<codex_realtime_webrtc::CallBootstrap>,
+        bootstrap: Option<omc_realtime_webrtc::CallBootstrap>,
     ) -> Result<AnswerOutcome> {
         let outcome = self.apply_answer(sdp).await?;
         if outcome == AnswerOutcome::Ready

@@ -2,7 +2,7 @@ use super::RemotePluginCatalogError;
 use super::RemotePluginScope;
 use super::RemotePluginServiceConfig;
 use super::RemotePluginSummary;
-use codex_login::CodexAuth;
+use omc_login::CodexAuth;
 use tracing::instrument;
 
 /// Search parameters forwarded directly to plugin-service.

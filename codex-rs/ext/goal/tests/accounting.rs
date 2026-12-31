@@ -5,15 +5,15 @@ mod accounting;
 
 use accounting::BudgetLimitedGoalDisposition;
 use accounting::GoalAccountingState;
-use codex_extension_api::ToolCallOutcome;
-use codex_extension_api::ToolName;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::items::AgentMessageItem;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::protocol::TokenUsage;
-use codex_state::ThreadGoalStatus;
+use omc_extension_api::ToolCallOutcome;
+use omc_extension_api::ToolName;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::items::AgentMessageItem;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::protocol::TokenUsage;
+use omc_state::ThreadGoalStatus;
 use pretty_assertions::assert_eq;
 
 #[test]

@@ -1,7 +1,7 @@
 use super::*;
-use codex_protocol::dynamic_tools::DynamicToolFunctionSpec;
-use codex_protocol::dynamic_tools::DynamicToolNamespaceSpec;
-use codex_protocol::dynamic_tools::DynamicToolNamespaceTool;
+use omc_protocol::dynamic_tools::DynamicToolFunctionSpec;
+use omc_protocol::dynamic_tools::DynamicToolNamespaceSpec;
+use omc_protocol::dynamic_tools::DynamicToolNamespaceTool;
 use pretty_assertions::assert_eq;
 
 fn function(name: &str, description: &str) -> DynamicToolFunctionSpec {
@@ -96,7 +96,7 @@ async fn dynamic_tools_updates_preserve_submission_order_after_caller_stops_wait
             .await
             .unwrap_err()
             .details(),
-        codex_protocol::error::CodexErrorDetails::InternalAgentDied
+        omc_protocol::error::CodexErrorDetails::InternalAgentDied
     ));
 }
 
@@ -185,7 +185,7 @@ async fn dynamic_tools_update_requires_host_opt_in_only_for_persistent_threads()
         let error = session.replace_dynamic_tools(tools).await.unwrap_err();
         assert!(matches!(
             error.details(),
-            codex_protocol::error::CodexErrorDetails::UnsupportedOperation(_)
+            omc_protocol::error::CodexErrorDetails::UnsupportedOperation(_)
         ));
     }
     assert_eq!(
@@ -215,7 +215,7 @@ async fn dynamic_tools_update_restores_previous_catalog_after_failed_flush() {
         .unwrap_err();
     assert!(matches!(
         error.details(),
-        codex_protocol::error::CodexErrorDetails::Fatal(_)
+        omc_protocol::error::CodexErrorDetails::Fatal(_)
     ));
     assert_eq!(session.dynamic_tools().await.as_ref(), &[]);
 

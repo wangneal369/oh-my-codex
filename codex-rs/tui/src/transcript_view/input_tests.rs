@@ -428,15 +428,15 @@ fn select_enter_opens_the_keyboard_cursor_link_unless_text_is_marked() {
 
 #[test]
 fn agent_activity_underlines_the_full_wrapped_label() {
-    use codex_app_server_protocol::SubAgentActivityKind;
-    use codex_app_server_protocol::ThreadItemPayload;
+    use omc_app_server_protocol::SubAgentActivityKind;
+    use omc_app_server_protocol::ThreadItemPayload;
     use ratatui::style::Modifier;
 
     let cell = crate::multi_agents::sub_agent_activity_history_cell(
         &ThreadItemPayload::SubAgentActivity {
             id: "spawn".into(),
             kind: SubAgentActivityKind::Started,
-            agent_thread_id: codex_protocol::ThreadId::new().to_string(),
+            agent_thread_id: omc_protocol::ThreadId::new().to_string(),
             agent_path: "/root/reviewer/verify_the_sidebar_layout".into(),
             model: None,
             reasoning_effort: None,
@@ -480,7 +480,7 @@ fn agent_activity_underlines_the_full_wrapped_label() {
 #[test]
 fn terminal_file_links_resolve_visible_document_labels_without_reading_files() {
     use crate::custom_terminal::osc8_hyperlink_parts;
-    use codex_utils_path_uri::PathUri;
+    use omc_utils_path_uri::PathUri;
 
     preferences::set_document_links(preferences::DocumentLinks::Local);
     let root = if cfg!(windows) {

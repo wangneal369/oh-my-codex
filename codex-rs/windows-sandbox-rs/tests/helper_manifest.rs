@@ -2,8 +2,8 @@
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_utils_cargo_bin::cargo_bin;
-use codex_windows_sandbox_test_support::WindowsSandboxAccountTestGuard;
+use omc_utils_cargo_bin::cargo_bin;
+use omc_windows_sandbox_test_support::WindowsSandboxAccountTestGuard;
 use std::io;
 use std::os::windows::ffi::OsStrExt;
 use windows::Win32::Foundation::HMODULE;

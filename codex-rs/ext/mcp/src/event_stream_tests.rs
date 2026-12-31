@@ -19,26 +19,26 @@ use axum::response::IntoResponse;
 use axum::response::sse::Event;
 use axum::response::sse::Sse;
 use axum::routing::post;
-use codex_config::McpServerTransportConfig;
-use codex_core::config::ConfigBuilder;
-use codex_core::plugins_manager_for_config;
-use codex_exec_server_test_support::environment_manager_without_environments;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::ExternalAuth;
-use codex_login::ExternalAuthFuture;
-use codex_login::ExternalAuthRefreshContext;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_mcp::CodexAppsResourceListParams;
-use codex_mcp::EffectiveMcpServer;
-use codex_mcp::McpEventNotification;
-use codex_mcp::McpResourceClient;
-use codex_mcp::McpRuntime;
-use codex_mcp::McpRuntimeContext;
-use codex_mcp::McpRuntimeInput;
-use codex_mcp::McpServerRegistration;
-use codex_mcp::McpStartupPolicy;
-use codex_mcp::ResolvedMcpCatalog;
+use omc_config::McpServerTransportConfig;
+use omc_core::config::ConfigBuilder;
+use omc_core::plugins_manager_for_config;
+use omc_exec_server_test_support::environment_manager_without_environments;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::ExternalAuth;
+use omc_login::ExternalAuthFuture;
+use omc_login::ExternalAuthRefreshContext;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_mcp::CodexAppsResourceListParams;
+use omc_mcp::EffectiveMcpServer;
+use omc_mcp::McpEventNotification;
+use omc_mcp::McpResourceClient;
+use omc_mcp::McpRuntime;
+use omc_mcp::McpRuntimeContext;
+use omc_mcp::McpRuntimeInput;
+use omc_mcp::McpServerRegistration;
+use omc_mcp::McpStartupPolicy;
+use omc_mcp::ResolvedMcpCatalog;
 use futures::StreamExt;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
@@ -252,7 +252,7 @@ impl Fixture {
             .await?;
         let plugins = plugins_manager_for_config(&config, Arc::clone(&auth));
         let mut config = config.to_mcp_config(&plugins).await;
-        let mut server_config = codex_mcp::hosted_plugin_runtime_mcp_server_config(
+        let mut server_config = omc_mcp::hosted_plugin_runtime_mcp_server_config(
             &url, /*apps_mcp_product_sku*/ None, /*originator*/ None,
         );
         let McpServerTransportConfig::StreamableHttp {
@@ -283,7 +283,7 @@ impl Fixture {
             plugins_available: false,
             ready_selected_capability_roots: Vec::new(),
             mcp_servers: HashMap::from([(
-                codex_mcp::McpServerKey::unscoped(CODEX_APPS_MCP_SERVER_NAME),
+                omc_mcp::McpServerKey::unscoped(CODEX_APPS_MCP_SERVER_NAME),
                 EffectiveMcpServer::from_host_config(server_config.clone()),
             )]),
             submit_id: "test".into(),

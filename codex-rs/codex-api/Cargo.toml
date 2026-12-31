@@ -1,5 +1,5 @@
 [package]
-name = "codex-api"
+name = "omc-api"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,12 +9,12 @@ async-channel = { workspace = true }
 base64 = { workspace = true }
 bytes = { workspace = true }
 chrono = { workspace = true }
-codex-client = { workspace = true }
-codex-http-client = { workspace = true }
-codex-protocol = { workspace = true }
-codex-utils-rustls-provider = { workspace = true }
-codex-utils-string = { workspace = true }
-codex-websocket-client = { workspace = true }
+omc-client = { workspace = true }
+omc-http-client = { workspace = true }
+omc-protocol = { workspace = true }
+omc-utils-rustls-provider = { workspace = true }
+omc-utils-string = { workspace = true }
+omc-websocket-client = { workspace = true }
 futures = { workspace = true }
 http = { workspace = true }
 rustls = { workspace = true }

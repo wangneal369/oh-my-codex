@@ -7,10 +7,10 @@ use crate::backend_id::BackendId;
 use crate::backend_id::ThreadKey;
 use crate::reactive::edits::Edits;
 use crate::reactive::edits::Saved;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadNameUpdatedNotification;
-use codex_protocol::ThreadId;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadNameUpdatedNotification;
+use omc_protocol::ThreadId;
 
 #[derive(Clone, Copy)]
 pub(super) enum RenameOrigin {

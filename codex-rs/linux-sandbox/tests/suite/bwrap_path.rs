@@ -2,11 +2,11 @@
 
 #![cfg(target_os = "linux")]
 
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_cargo_bin::cargo_bin;
-use codex_utils_cargo_bin::write_executable;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_cargo_bin::cargo_bin;
+use omc_utils_cargo_bin::write_executable;
 use pretty_assertions::assert_eq;
 use std::process::Command;
 
@@ -198,7 +198,7 @@ fn managed_network_does_not_probe_writable_bwrap() {
     let only_bin = restrict(limited.clone());
     limited.entries.retain(|entry| entry.access.can_write());
     for child in [&profile, &only_bin, &restrict(limited)] {
-        use codex_protocol::intersect_effective_permission_profiles as intersect;
+        use omc_protocol::intersect_effective_permission_profiles as intersect;
         let resumed = intersect(&parent, child, &cwd).unwrap();
         let repeated = intersect(child, &resumed, &cwd).unwrap();
         for effective in [&resumed, &repeated] {

@@ -8,7 +8,7 @@ use super::RetainedInputSource;
 use super::RetainedSource;
 use super::RetainedSourceRole;
 use super::RetainedUserMessage;
-use codex_thread_context_ids::ThreadContextIds;
+use omc_thread_context_ids::ThreadContextIds;
 
 impl RetainedContext {
     /// Reports observed storage loss or a retained message that cannot be delivered whole.
@@ -54,7 +54,7 @@ impl RetainedContext {
         message: RetainedUserMessage,
         source: RetainedInputSource,
         context_ids: &ThreadContextIds,
-        revision: Option<&codex_protocol::ResponseItemId>,
+        revision: Option<&omc_protocol::ResponseItemId>,
     ) -> Option<RetainedSource> {
         if source == RetainedInputSource::Local(None) {
             // Leave unsequenced sources to legacy transcript selection. Missing

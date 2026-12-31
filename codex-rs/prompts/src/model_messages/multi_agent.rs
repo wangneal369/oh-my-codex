@@ -2,9 +2,9 @@
 //! Consumers own role assembly, suppression, and effort-dependent mode selection.
 
 use super::ResolvedMessage;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::MultiAgentMessages;
-use codex_protocol::protocol::MultiAgentVersion;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::MultiAgentMessages;
+use omc_protocol::protocol::MultiAgentVersion;
 
 const DEFAULT_MULTI_AGENT_V2_ROOT_AGENT_USAGE_HINT_TEXT: &str = r#"You are `/root`, the primary agent in a team of agents collaborating to fulfill the user's goals.
 

@@ -4,31 +4,31 @@ use crate::config::test_config;
 use crate::session::session::SessionConfiguration;
 use crate::session::session::SessionSettingsUpdate;
 use crate::session::tests::make_session_configuration_for_tests;
-use codex_config::ConfigLayerStack;
-use codex_config::RequirementSource;
-use codex_config::Sourced;
-use codex_features::Feature;
-use codex_models_manager::manager::StaticModelsManager;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_prompts::render_model_instructions;
-use codex_protocol::RequestCountry;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::models::BaseInstructionsProvenance;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::AutoReviewMessages;
-use codex_protocol::openai_models::GuardianV2ModelConfig;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::TruncationPolicyConfig;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxKind;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::TurnEnvironmentSelections;
-use codex_utils_path_uri::PathUri;
+use omc_config::ConfigLayerStack;
+use omc_config::RequirementSource;
+use omc_config::Sourced;
+use omc_features::Feature;
+use omc_models_manager::manager::StaticModelsManager;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_prompts::render_model_instructions;
+use omc_protocol::RequestCountry;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::models::BaseInstructionsProvenance;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::AutoReviewMessages;
+use omc_protocol::openai_models::GuardianV2ModelConfig;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::TruncationPolicyConfig;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxKind;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::TurnEnvironmentSelections;
+use omc_utils_path_uri::PathUri;
 use core_test_support::test_codex::local;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeSet;
@@ -484,7 +484,7 @@ async fn model_resolution_preserves_startup_overrides_and_instruction_provenance
     let models_manager = StaticModelsManager::new(
         /*auth_manager*/ None,
         catalog.clone(),
-        codex_models_manager::ModelOrigin::ExplicitConfig,
+        omc_models_manager::ModelOrigin::ExplicitConfig,
     );
 
     let mut config = test_config().await;

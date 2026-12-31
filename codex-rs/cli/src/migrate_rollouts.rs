@@ -7,16 +7,16 @@ use std::time::Instant;
 
 use anyhow::Context;
 use clap::Parser;
-use codex_core::config::ConfigBuilder;
-use codex_protocol::ThreadId;
-use codex_thread_store::LocalThreadStore;
-use codex_thread_store::LocalThreadStoreConfig;
-use codex_thread_store::RolloutMigrationMode;
-use codex_thread_store::RolloutMigrationOptions;
-use codex_thread_store::RolloutMigrationProgress;
-use codex_thread_store::RolloutMigrationReport;
-use codex_thread_store::RolloutMigrationStatus;
-use codex_utils_cli::CliConfigOverrides;
+use omc_core::config::ConfigBuilder;
+use omc_protocol::ThreadId;
+use omc_thread_store::LocalThreadStore;
+use omc_thread_store::LocalThreadStoreConfig;
+use omc_thread_store::RolloutMigrationMode;
+use omc_thread_store::RolloutMigrationOptions;
+use omc_thread_store::RolloutMigrationProgress;
+use omc_thread_store::RolloutMigrationReport;
+use omc_thread_store::RolloutMigrationStatus;
+use omc_utils_cli::CliConfigOverrides;
 
 #[derive(Debug, Parser)]
 pub(crate) struct MigrateRolloutsCommand {
@@ -56,7 +56,7 @@ pub(crate) async fn run(
         .cli_overrides(overrides)
         .build()
         .await?;
-    let otel = codex_core::otel_init::build_provider(
+    let otel = omc_core::otel_init::build_provider(
         &config,
         env!("CARGO_PKG_VERSION"),
         /*service_name_override*/ None,
@@ -66,7 +66,7 @@ pub(crate) async fn run(
         eprintln!("Could not create otel exporter: {error}");
         None
     });
-    codex_core::otel_init::record_process_start(otel.as_ref(), "codex_migrate_rollouts");
+    omc_core::otel_init::record_process_start(otel.as_ref(), "codex_migrate_rollouts");
     let mode = if command.apply {
         RolloutMigrationMode::Apply
     } else {
@@ -87,7 +87,7 @@ pub(crate) async fn run(
     };
     let state_db = if mode == RolloutMigrationMode::Apply {
         Some(
-            codex_rollout::state_db::try_init(&config)
+            omc_rollout::state_db::try_init(&config)
                 .await
                 .context("failed to initialize local thread metadata")?,
         )
@@ -367,7 +367,7 @@ fn print_human_report(
     }
 }
 
-fn print_outcome(outcome: &codex_thread_store::RolloutMigrationOutcome) {
+fn print_outcome(outcome: &omc_thread_store::RolloutMigrationOutcome) {
     let status = match outcome.status {
         RolloutMigrationStatus::Eligible => "eligible",
         RolloutMigrationStatus::Migrated => "migrated",
@@ -401,8 +401,8 @@ fn format_elapsed(elapsed: Duration) -> String {
 async fn thread_storage_bytes(codex_home: &Path, thread_history_db_path: &Path) -> io::Result<u64> {
     let mut bytes = 0_u64;
     let mut directories = vec![
-        codex_home.join(codex_rollout::SESSIONS_SUBDIR),
-        codex_home.join(codex_rollout::ARCHIVED_SESSIONS_SUBDIR),
+        codex_home.join(omc_rollout::SESSIONS_SUBDIR),
+        codex_home.join(omc_rollout::ARCHIVED_SESSIONS_SUBDIR),
     ];
     while let Some(directory) = directories.pop() {
         let mut entries = match tokio::fs::read_dir(&directory).await {

@@ -8,17 +8,17 @@ use chrono::DateTime;
 use chrono::NaiveDateTime;
 use chrono::Timelike;
 use chrono::Utc;
-use codex_protocol::SanitizedGitUrl;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::GitInfo;
-use codex_protocol::protocol::HistoryPosition;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::SessionMetaLine;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_state::BackfillStatus;
-use codex_state::ThreadMetadataBuilder;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_protocol::SanitizedGitUrl;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::GitInfo;
+use omc_protocol::protocol::HistoryPosition;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::SessionMetaLine;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_state::BackfillStatus;
+use omc_state::ThreadMetadataBuilder;
+use omc_utils_absolute_path::test_support::PathExt;
 use pretty_assertions::assert_eq;
 use std::fs::File;
 use std::io::Write;
@@ -374,8 +374,8 @@ async fn backfill_sessions_resumes_from_watermark_and_marks_complete() {
         /*git*/ None,
     );
 
-    let runtime = codex_state::StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.as_path().abs()),
+    let runtime = omc_state::StateRuntime::init(
+        omc_state::SqliteConfig::new_for_testing(codex_home.as_path().abs()),
         "test-provider".to_string(),
     )
     .await
@@ -436,7 +436,7 @@ async fn backfill_sessions_preserves_existing_git_branch_and_fills_missing_git_f
         "2026-01-27T12:34:56Z",
         thread_uuid,
         Some(GitInfo {
-            commit_hash: Some(codex_git_utils::GitSha::new("rollout-sha")),
+            commit_hash: Some(omc_git_utils::GitSha::new("rollout-sha")),
             branch: Some("rollout-branch".to_string()),
             repository_url: Some(
                 SanitizedGitUrl::try_from("git@example.com:openai/codex.git")
@@ -445,8 +445,8 @@ async fn backfill_sessions_preserves_existing_git_branch_and_fills_missing_git_f
         }),
     );
 
-    let runtime = codex_state::StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.as_path().abs()),
+    let runtime = omc_state::StateRuntime::init(
+        omc_state::SqliteConfig::new_for_testing(codex_home.as_path().abs()),
         "test-provider".to_string(),
     )
     .await
@@ -494,8 +494,8 @@ async fn backfill_sessions_preserves_existing_paginated_memory_mode() {
         ThreadHistoryMode::Paginated,
     );
 
-    let runtime = codex_state::StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.as_path().abs()),
+    let runtime = omc_state::StateRuntime::init(
+        omc_state::SqliteConfig::new_for_testing(codex_home.as_path().abs()),
         "test-provider".to_string(),
     )
     .await
@@ -544,8 +544,8 @@ async fn backfill_sessions_normalizes_cwd_before_upsert() {
         ThreadHistoryMode::Legacy,
     );
 
-    let runtime = codex_state::StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.as_path().abs()),
+    let runtime = omc_state::StateRuntime::init(
+        omc_state::SqliteConfig::new_for_testing(codex_home.as_path().abs()),
         "test-provider".to_string(),
     )
     .await

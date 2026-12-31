@@ -2,8 +2,8 @@
 use super::App;
 use super::agents_overview_discovery::is_overview_root;
 use super::agents_overview_discovery::matches_query;
-use codex_app_server_protocol::ThreadStatus;
-use codex_protocol::ThreadId;
+use omc_app_server_protocol::ThreadStatus;
+use omc_protocol::ThreadId;
 use std::sync::PoisonError;
 
 impl App {

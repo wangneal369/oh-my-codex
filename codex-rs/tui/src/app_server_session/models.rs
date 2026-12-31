@@ -8,16 +8,16 @@ use crate::app_event_sender::AppEventSender;
 use crate::chatwidget::ChatWidget;
 use crate::model_catalog::ModelCatalog;
 use crate::model_catalog::ModelListWarning;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ModelListParams;
-use codex_app_server_protocol::ModelListResponse;
-use codex_app_server_protocol::RequestId;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::OPENAI_PROVIDER_ID;
-use codex_protocol::openai_models::ModelPreset;
-use codex_protocol::openai_models::ModelsResponse;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ModelListParams;
+use omc_app_server_protocol::ModelListResponse;
+use omc_app_server_protocol::RequestId;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::OPENAI_PROVIDER_ID;
+use omc_protocol::openai_models::ModelPreset;
+use omc_protocol::openai_models::ModelsResponse;
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
@@ -172,7 +172,7 @@ fn has_provider_inventory(config: &super::Config, id: &str, models: &[ModelPrese
     if has_configured_catalog(config, id, provider) {
         return true;
     }
-    codex_models_manager::bundled_models_response().is_ok_and(|bundled| {
+    omc_models_manager::bundled_models_response().is_ok_and(|bundled| {
         !only_bundled_models(models, &bundled)
             || bundled
                 .models
@@ -196,7 +196,7 @@ impl AppServerSession {
     pub(crate) async fn ensure_provider_models(
         &self,
         config: &super::Config,
-        fallback: Option<&codex_app_server_protocol::Config>,
+        fallback: Option<&omc_app_server_protocol::Config>,
     ) -> Option<ModelListWarning> {
         let id = &config.model_provider_id;
         let definition = config.model_providers.get(id)?;
@@ -265,7 +265,7 @@ impl AppServerSession {
         &self,
         config: &super::Config,
         provider: &str,
-        defaults: &codex_app_server_protocol::Config,
+        defaults: &omc_app_server_protocol::Config,
     ) -> Option<ModelPreset> {
         let models = self
             .catalogs
@@ -277,7 +277,7 @@ impl AppServerSession {
         &self,
         config: &super::Config,
         provider: &str,
-        defaults: &codex_app_server_protocol::Config,
+        defaults: &omc_app_server_protocol::Config,
         models: &[ModelPreset],
     ) -> Option<ModelPreset> {
         let saved = config.model.as_deref()?;
@@ -323,7 +323,7 @@ impl AppServerSession {
                 .and_then(ChatWidget::custom_inference_endpoint)
                 .is_some()
                 || (definition.model_catalog_url.is_none()
-                    && codex_models_manager::bundled_models_response()
+                    && omc_models_manager::bundled_models_response()
                         .is_ok_and(|bundled| only_bundled_models(models, &bundled)))
             {
                 return None;

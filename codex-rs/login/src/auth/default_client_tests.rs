@@ -77,7 +77,7 @@ fn os_discovery_is_cached_without_freezing_user_agent_overrides() {
         ("getconf", "64\n"),
     ] {
         let script = temp.path().join(program);
-        codex_utils_cargo_bin::write_executable(
+        omc_utils_cargo_bin::write_executable(
             &script,
             &format!(
                 "#!/bin/sh\nprintf '{program}\\n' >> \"${PROBE_DIR}/calls\"\nprintf '{output}'\n"
@@ -92,7 +92,7 @@ fn os_discovery_is_cached_without_freezing_user_agent_overrides() {
                 module_path!(),
                 "::os_discovery_is_cached_without_freezing_user_agent_overrides"
             )
-            .trim_start_matches("codex_login::"),
+            .trim_start_matches("omc_login::"),
             "--nocapture",
         ])
         .env(PROBE_DIR, temp.path())
@@ -403,9 +403,9 @@ async fn signed_reject_routes_preserve_invalid_ca_errors() {
         assert!(
             matches!(
                 error,
-                codex_http_client::HttpError::Route(
-                    codex_http_client::RouteAwareClientPoolError::Build(
-                        codex_http_client::BuildRouteAwareHttpClientError::CustomCa(_)
+                omc_http_client::HttpError::Route(
+                    omc_http_client::RouteAwareClientPoolError::Build(
+                        omc_http_client::BuildRouteAwareHttpClientError::CustomCa(_)
                     )
                 )
             ),

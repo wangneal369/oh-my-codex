@@ -87,7 +87,7 @@ impl BlockedThreadNotice<'_> {
                 let title = if self.can_continue()
                     && matches!(
                         error,
-                        codex_app_server_protocol::ModelProviderError::ModelProviderMismatch { .. }
+                        omc_app_server_protocol::ModelProviderError::ModelProviderMismatch { .. }
                     ) {
                     "Continue in a new chat"
                 } else {

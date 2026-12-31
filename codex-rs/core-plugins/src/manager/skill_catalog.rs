@@ -4,13 +4,13 @@
 use super::PluginsConfigInput;
 use super::PluginsManager;
 use crate::LoadedPlugin;
-use codex_app_server_protocol::PluginInstallPolicy;
-use codex_config::ConfigLayerSource;
-use codex_plugin::prompt_safe_plugin_description;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_plugins::PluginIndex;
-use codex_utils_plugins::PluginMetadata;
-use codex_utils_plugins::PluginPriority;
+use omc_app_server_protocol::PluginInstallPolicy;
+use omc_config::ConfigLayerSource;
+use omc_plugin::prompt_safe_plugin_description;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_plugins::PluginIndex;
+use omc_utils_plugins::PluginMetadata;
+use omc_utils_plugins::PluginPriority;
 use std::collections::HashMap;
 use std::collections::HashSet;
 

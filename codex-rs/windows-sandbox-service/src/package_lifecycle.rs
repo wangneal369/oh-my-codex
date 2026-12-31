@@ -14,11 +14,11 @@ use std::sync::atomic::AtomicBool;
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::ensure;
-use codex_windows_sandbox::DirectoryOpenDisposition;
-use codex_windows_sandbox::PreparedWindowsSandboxCleanup;
-use codex_windows_sandbox::create_directory_guard;
-use codex_windows_sandbox::prepare_packaged_windows_sandbox_cleanup;
-use codex_windows_sandbox::string_from_sid_bytes;
+use omc_windows_sandbox::DirectoryOpenDisposition;
+use omc_windows_sandbox::PreparedWindowsSandboxCleanup;
+use omc_windows_sandbox::create_directory_guard;
+use omc_windows_sandbox::prepare_packaged_windows_sandbox_cleanup;
+use omc_windows_sandbox::string_from_sid_bytes;
 use windows::ApplicationModel::Package;
 use windows::ApplicationModel::PackageCatalog;
 use windows::ApplicationModel::PackageUninstallingEventArgs;
@@ -248,7 +248,7 @@ impl PackageLifecycle {
             return Ok(OwnerRestore::Complete);
         }
         let setup_lock =
-            codex_windows_sandbox::acquire_sandbox_setup_lock(/*timeout_ms*/ 5_000)?;
+            omc_windows_sandbox::acquire_sandbox_setup_lock(/*timeout_ms*/ 5_000)?;
         let Some(mut record) = crate::installation_record::load()? else {
             return Ok(OwnerRestore::Complete);
         };
@@ -275,7 +275,7 @@ impl PackageLifecycle {
         }
         // SAFETY: WTSQueryUserToken transferred this handle on success.
         let token = unsafe { OwnedHandle::from_raw_handle(raw_token) };
-        let user = unsafe { codex_windows_sandbox::get_user_sid_bytes(token.as_raw_handle()) }?;
+        let user = unsafe { omc_windows_sandbox::get_user_sid_bytes(token.as_raw_handle()) }?;
         let user_sid = string_from_sid_bytes(&user).map_err(anyhow::Error::msg)?;
         if user_sid != record.user_sid {
             return Ok(OwnerRestore::OwnerUnavailable);
@@ -310,7 +310,7 @@ impl PackageLifecycle {
 
     pub(crate) fn clean_up(&self) -> Result<()> {
         let _setup_lock =
-            codex_windows_sandbox::acquire_sandbox_setup_lock(/*timeout_ms*/ 5_000)?;
+            omc_windows_sandbox::acquire_sandbox_setup_lock(/*timeout_ms*/ 5_000)?;
         if let Some(record) = crate::installation_record::load_runtime()? {
             return registered::clean_up(self, record);
         }

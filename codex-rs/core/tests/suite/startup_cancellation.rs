@@ -1,6 +1,6 @@
 //! Startup and step preparation establish readiness and release state on cancellation.
 
-use codex_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::protocol::TurnEnvironmentSelection;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
@@ -8,16 +8,16 @@ use std::time::Duration;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_core::StartThreadOptions;
-use codex_core::config::Config;
-use codex_core::config::ThreadStoreConfig;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::McpServerContribution;
-use codex_extension_api::McpServerContributionContext;
-use codex_extension_api::McpServerContributor;
-use codex_rollout::RolloutRecorder;
-use codex_thread_store::LocalThreadStore;
+use omc_core::StartThreadOptions;
+use omc_core::config::Config;
+use omc_core::config::ThreadStoreConfig;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::McpServerContribution;
+use omc_extension_api::McpServerContributionContext;
+use omc_extension_api::McpServerContributor;
+use omc_rollout::RolloutRecorder;
+use omc_thread_store::LocalThreadStore;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
@@ -182,15 +182,15 @@ async fn failed_resume_releases_writer_before_returning() -> Result<()> {
 
 #[tokio::test]
 async fn step_preparation_finishes_before_tools_and_world_state() -> Result<()> {
-    use codex_extension_api::ContextContributor;
-    use codex_extension_api::ExtensionData;
-    use codex_extension_api::ExtensionFuture;
-    use codex_extension_api::SelectedPluginSnapshot;
-    use codex_extension_api::StepPreparationInput;
-    use codex_extension_api::ToolContributor;
-    use codex_extension_api::ToolExecutor;
-    use codex_extension_api::WorldStateContributionInput;
-    use codex_extension_api::WorldStateSectionContribution;
+    use omc_extension_api::ContextContributor;
+    use omc_extension_api::ExtensionData;
+    use omc_extension_api::ExtensionFuture;
+    use omc_extension_api::SelectedPluginSnapshot;
+    use omc_extension_api::StepPreparationInput;
+    use omc_extension_api::ToolContributor;
+    use omc_extension_api::ToolExecutor;
+    use omc_extension_api::WorldStateContributionInput;
+    use omc_extension_api::WorldStateSectionContribution;
     use std::sync::Mutex;
     use std::sync::atomic::AtomicUsize;
 

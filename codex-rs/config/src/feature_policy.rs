@@ -3,9 +3,9 @@
 
 use crate::ConfigLayerStack;
 use crate::ConstraintError;
-use codex_features::Feature;
-use codex_features::FeaturePolicy;
-use codex_features::feature_for_key;
+use omc_features::Feature;
+use omc_features::FeaturePolicy;
+use omc_features::feature_for_key;
 use std::collections::BTreeSet;
 use std::io;
 use toml::Value;

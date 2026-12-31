@@ -1,20 +1,20 @@
 //! End-to-end checks that only executor startup can opt into PID inheritance.
 
 use super::*;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
 async fn pid_inheritance_is_startup_only_for_process_and_filesystem_helpers() -> Result<()> {
-    let Some(bwrap) = codex_sandboxing::find_system_bwrap_in_path(
+    let Some(bwrap) = omc_sandboxing::find_system_bwrap_in_path(
         &PermissionProfile::read_only().file_system_sandbox_policy(),
         &std::env::current_dir()?,
     ) else {
@@ -36,7 +36,7 @@ async fn pid_inheritance_is_startup_only_for_process_and_filesystem_helpers() ->
         let fixture = TempDir::new()?;
         let wrapper = fixture.path().join("bwrap");
         std::os::unix::fs::symlink(bwrap, fixture.path().join("real-bwrap"))?;
-        codex_utils_cargo_bin::write_executable(&wrapper, r#"#!/bin/sh
+        omc_utils_cargo_bin::write_executable(&wrapper, r#"#!/bin/sh
 for arg in "$@"; do
     [ "$arg" = "--" ] && break
     if [ "$arg" = "--proc" ]; then
@@ -81,7 +81,7 @@ exec "${0%/*}/real-bwrap" "$@"
             // Neither a config key nor executor/request environment variables may opt in.
             std::fs::write(codex_home.path().join("config.toml"),
                 "linux_sandbox_pid_namespace = 'inherit'\n")?;
-            let mut command = tokio::process::Command::new(codex_utils_cargo_bin::cargo_bin("omc")?);
+            let mut command = tokio::process::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?);
             command.args(["exec-server", "--listen", "stdio"])
                 .env("OMC_HOME", codex_home.path())
                 .env("PATH", &path)

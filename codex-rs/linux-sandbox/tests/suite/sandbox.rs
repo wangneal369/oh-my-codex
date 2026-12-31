@@ -2,24 +2,24 @@
 
 #![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used)]
-use codex_core::exec::ExecCapturePolicy;
-use codex_core::exec::ExecParams;
-use codex_core::exec::process_exec_tool_call;
-use codex_core::exec_env::create_env;
-use codex_core::sandboxing::SandboxPermissions;
-use codex_protocol::config_types::ShellEnvironmentPolicy;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::Result;
-use codex_protocol::error::SandboxErr;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_core::exec::ExecCapturePolicy;
+use omc_core::exec::ExecParams;
+use omc_core::exec::process_exec_tool_call;
+use omc_core::exec_env::create_env;
+use omc_core::sandboxing::SandboxPermissions;
+use omc_protocol::config_types::ShellEnvironmentPolicy;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::Result;
+use omc_protocol::error::SandboxErr;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -88,7 +88,7 @@ async fn run_cmd_output(
     cmd: &[&str],
     writable_roots: &[PathBuf],
     timeout_ms: u64,
-) -> codex_protocol::exec_output::ExecToolCallOutput {
+) -> omc_protocol::exec_output::ExecToolCallOutput {
     run_cmd_result_with_writable_roots(
         cmd,
         writable_roots,
@@ -106,7 +106,7 @@ async fn run_cmd_result_with_writable_roots(
     timeout_ms: u64,
     use_legacy_landlock: bool,
     network_access: bool,
-) -> Result<codex_protocol::exec_output::ExecToolCallOutput> {
+) -> Result<omc_protocol::exec_output::ExecToolCallOutput> {
     let writable_roots = writable_roots
         .iter()
         .map(|path| AbsolutePathBuf::try_from(path.as_path()).unwrap())
@@ -134,7 +134,7 @@ async fn run_cmd_result_with_permission_profile(
     permission_profile: PermissionProfile,
     timeout_ms: u64,
     use_legacy_landlock: bool,
-) -> Result<codex_protocol::exec_output::ExecToolCallOutput> {
+) -> Result<omc_protocol::exec_output::ExecToolCallOutput> {
     let cwd = AbsolutePathBuf::current_dir().expect("cwd should exist");
     run_cmd_result_with_permission_profile_for_cwd(
         cmd,
@@ -154,7 +154,7 @@ async fn run_cmd_result_with_cwd_and_writable_roots(
     timeout_ms: u64,
     use_legacy_landlock: bool,
     network_access: bool,
-) -> Result<codex_protocol::exec_output::ExecToolCallOutput> {
+) -> Result<omc_protocol::exec_output::ExecToolCallOutput> {
     let writable_roots = writable_roots
         .iter()
         .map(|path| AbsolutePathBuf::try_from(path.as_path()).unwrap())
@@ -188,7 +188,7 @@ async fn run_cmd_result_with_permission_profile_for_cwd(
     env: HashMap<String, String>,
     timeout_ms: u64,
     use_legacy_landlock: bool,
-) -> Result<codex_protocol::exec_output::ExecToolCallOutput> {
+) -> Result<omc_protocol::exec_output::ExecToolCallOutput> {
     let sandbox_cwd = cwd.clone();
     let params = ExecParams {
         command: cmd.iter().copied().map(str::to_owned).collect(),
@@ -218,7 +218,7 @@ async fn run_cmd_result_with_permission_profile_for_cwd(
     .await
 }
 
-fn is_bwrap_unavailable_output(output: &codex_protocol::exec_output::ExecToolCallOutput) -> bool {
+fn is_bwrap_unavailable_output(output: &omc_protocol::exec_output::ExecToolCallOutput) -> bool {
     output.stderr.text.contains(BWRAP_UNAVAILABLE_ERR)
         || output
             .stderr
@@ -257,9 +257,9 @@ async fn should_skip_bwrap_tests() -> bool {
 }
 
 fn expect_denied(
-    result: Result<codex_protocol::exec_output::ExecToolCallOutput>,
+    result: Result<omc_protocol::exec_output::ExecToolCallOutput>,
     context: &str,
-) -> codex_protocol::exec_output::ExecToolCallOutput {
+) -> omc_protocol::exec_output::ExecToolCallOutput {
     match result {
         Ok(output) => {
             assert_ne!(output.exit_code, 0, "{context}: expected nonzero exit code");
@@ -734,12 +734,12 @@ async fn sandbox_ignores_missing_writable_roots_under_bwrap() {
 
 #[tokio::test]
 async fn relative_tmpdir_stays_bound_to_the_prepared_working_directory() -> std::io::Result<()> {
-    use codex_sandboxing::SandboxCommand;
-    use codex_sandboxing::SandboxExecutables;
-    use codex_sandboxing::SandboxManager;
-    use codex_sandboxing::SandboxSelection;
-    use codex_sandboxing::SandboxTransformRequest;
-    use codex_sandboxing::SandboxType;
+    use omc_sandboxing::SandboxCommand;
+    use omc_sandboxing::SandboxExecutables;
+    use omc_sandboxing::SandboxManager;
+    use omc_sandboxing::SandboxSelection;
+    use omc_sandboxing::SandboxTransformRequest;
+    use omc_sandboxing::SandboxType;
     use std::fs;
     use std::os::unix::fs::symlink;
 
@@ -883,7 +883,7 @@ async fn test_no_new_privs_is_enabled() {
             ),
         ];
         // A non-root test process cannot create missing metadata mount points directly under /.
-        for name in codex_protocol::permissions::PROTECTED_METADATA_PATH_NAMES {
+        for name in omc_protocol::permissions::PROTECTED_METADATA_PATH_NAMES {
             let path = AbsolutePathBuf::from_absolute_path(std::path::Path::new("/").join(name))
                 .expect("absolute metadata path");
             entries.push(FileSystemSandboxEntry::new(path.into(), Write));
@@ -1206,7 +1206,7 @@ async fn sandbox_blocks_codex_symlink_replacement_attack() {
         let saved =
             PermissionProfile::from_runtime_permissions(&policy, NetworkSandboxPolicy::Enabled);
         let resumed =
-            codex_protocol::intersect_effective_permission_profiles(&owner, &saved, &project)
+            omc_protocol::intersect_effective_permission_profiles(&owner, &saved, &project)
                 .unwrap();
         let mut env = create_env_from_core_vars();
         env.insert("TMPDIR".into(), nested.display().to_string());
@@ -1723,7 +1723,7 @@ async fn writable_aliases_preserve_physical_denials_and_reopened_children(
             std::os::unix::fs::symlink(&data, &inner).expect("project alias");
             // A non-root launcher cannot create missing metadata mountpoints under `/`.
             for root in [AbsolutePathBuf::try_from("/").unwrap(), outer] {
-                for name in codex_protocol::permissions::PROTECTED_METADATA_PATH_NAMES {
+                for name in omc_protocol::permissions::PROTECTED_METADATA_PATH_NAMES {
                     rule(root.join(name), Write);
                 }
             }
@@ -2009,10 +2009,10 @@ async fn pinned_inner_helper_uses_saved_path_only_when_proc_is_hidden() {
     }
     let temp = tempfile::tempdir().unwrap();
     let saved = temp.path().join("codex-linux-sandbox");
-    codex_utils_cargo_bin::write_executable(&saved, "#!/bin/sh\nexit 73\n").unwrap();
+    omc_utils_cargo_bin::write_executable(&saved, "#!/bin/sh\nexit 73\n").unwrap();
     let helper = codex_linux_sandbox_exe();
     // This test starts the standalone helper directly, so supply the enabled launch's sealing result.
-    let mut seal_bwrap = codex_linux_sandbox::prepare_bundled_bwrap(&helper);
+    let mut seal_bwrap = omc_linux_sandbox::prepare_bundled_bwrap(&helper);
     let (bundle, allow_unsealed) = match seal_bwrap() {
         Err(err) if err.kind() == std::io::ErrorKind::Unsupported => (None, true),
         result => (result.expect("capture bundled bwrap"), false),
@@ -2063,7 +2063,7 @@ test "$pid" = "$$" || exit 73"#,
         let mut command = std::process::Command::new(&helper);
         if let Some(bundle) = &bundle {
             let fd = bundle.as_raw_fd();
-            codex_utils_pty::attach_fds(&mut command, &[fd]);
+            omc_utils_pty::attach_fds(&mut command, &[fd]);
             command.arg(format!("--bundled-bwrap-fd={fd}"));
         } else if allow_unsealed {
             command.arg("--allow-unsealed-bwrap");
@@ -2093,7 +2093,7 @@ test ! -r "/proc/$parent/exe""#,
             Some(expected),
             "{without_report:?}"
         );
-        codex_utils_pty::attach_fds(&mut command, &[route_fd]);
+        omc_utils_pty::attach_fds(&mut command, &[route_fd]);
         let output = command.output().unwrap();
         assert_eq!(output.status.code(), Some(expected), "{output:?}");
         drop(sender);

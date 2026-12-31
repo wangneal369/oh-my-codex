@@ -5,13 +5,13 @@
 //! plugin-level mention metadata, but not effective per-session capability summaries.
 
 use super::*;
-use codex_app_server_protocol::PluginAvailability;
-use codex_app_server_protocol::PluginInstalledParams;
-use codex_app_server_protocol::PluginInstalledResponse;
-use codex_app_server_protocol::PluginSource;
-use codex_app_server_protocol::PluginSummary;
-use codex_app_server_protocol::RequestId;
-use codex_plugin::PluginCapabilitySummary;
+use omc_app_server_protocol::PluginAvailability;
+use omc_app_server_protocol::PluginInstalledParams;
+use omc_app_server_protocol::PluginInstalledResponse;
+use omc_app_server_protocol::PluginSource;
+use omc_app_server_protocol::PluginSummary;
+use omc_app_server_protocol::RequestId;
+use omc_plugin::PluginCapabilitySummary;
 
 pub(super) async fn fetch_plugin_mentions(
     request_handle: AppServerRequestHandle,
@@ -124,13 +124,13 @@ fn plugin_mention_description(marketplace_name: &str, plugin: &PluginSummary) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use codex_app_server_protocol::PluginAuthPolicy;
-    use codex_app_server_protocol::PluginAvailability;
-    use codex_app_server_protocol::PluginInstallPolicy;
-    use codex_app_server_protocol::PluginMarketplaceEntry;
-    use codex_app_server_protocol::PluginShareContext;
-    use codex_app_server_protocol::PluginShareDiscoverability;
-    use codex_app_server_protocol::PluginSource;
+    use omc_app_server_protocol::PluginAuthPolicy;
+    use omc_app_server_protocol::PluginAvailability;
+    use omc_app_server_protocol::PluginInstallPolicy;
+    use omc_app_server_protocol::PluginMarketplaceEntry;
+    use omc_app_server_protocol::PluginShareContext;
+    use omc_app_server_protocol::PluginShareDiscoverability;
+    use omc_app_server_protocol::PluginSource;
     use pretty_assertions::assert_eq;
 
     #[test]

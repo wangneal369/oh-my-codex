@@ -4,7 +4,7 @@ use super::Records;
 use crate::CommandAction;
 use crate::ThreadItemPayload;
 use crate::ThreadTurnMetadataRecord;
-use codex_protocol::models::MessagePhase;
+use omc_protocol::models::MessagePhase;
 
 pub(super) fn collect(item: ThreadItemPayload, records: &mut Records) -> Option<()> {
     let record = match item {

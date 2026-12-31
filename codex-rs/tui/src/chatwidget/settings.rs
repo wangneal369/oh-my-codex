@@ -23,7 +23,7 @@ impl ChatWidget {
                 .config
                 .model_providers
                 .get(&self.config.model_provider_id)
-                .is_some_and(codex_model_provider_info::ModelProviderInfo::has_command_auth)
+                .is_some_and(omc_model_provider_info::ModelProviderInfo::has_command_auth)
     }
 
     fn daybreak_feature_enabled(&self) -> bool {
@@ -663,7 +663,7 @@ impl ChatWidget {
         }
         if replay_kind.is_none()
             && let Some(envs) = settings.environments.as_deref()
-            && !matches!(envs, [env] if env.environment_id != codex_exec_server::LOCAL_ENVIRONMENT_ID)
+            && !matches!(envs, [env] if env.environment_id != omc_exec_server::LOCAL_ENVIRONMENT_ID)
             && let Some(confirmed) = &self.confirmed_permissions
         {
             self.current_workspace_roots.clone_from(&confirmed.roots);

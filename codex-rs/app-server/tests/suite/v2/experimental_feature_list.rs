@@ -4,31 +4,31 @@ use anyhow::Result;
 use app_test_support::MockResponsesConfig;
 use app_test_support::TestAppServer;
 use app_test_support::create_mock_responses_server_repeating_assistant;
-use codex_app_server_protocol::ConfigBatchWriteParams;
-use codex_app_server_protocol::ConfigEdit;
-use codex_app_server_protocol::ConfigReadParams;
-use codex_app_server_protocol::ConfigReadResponse;
-use codex_app_server_protocol::ConfigRequirementsReadResponse;
-use codex_app_server_protocol::ConfigWriteResponse;
-use codex_app_server_protocol::ExperimentalFeature;
-use codex_app_server_protocol::ExperimentalFeatureEnablementSetParams;
-use codex_app_server_protocol::ExperimentalFeatureEnablementSetResponse;
-use codex_app_server_protocol::ExperimentalFeatureListParams;
-use codex_app_server_protocol::ExperimentalFeatureListResponse;
-use codex_app_server_protocol::ExperimentalFeatureStage;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::McpServerToolCallParams;
-use codex_app_server_protocol::MergeStrategy;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::WriteStatus;
-use codex_config::LoaderOverrides;
-use codex_core::config::ConfigBuilder;
-use codex_core::config::set_project_trust_level;
-use codex_features::FEATURES;
-use codex_features::Stage;
-use codex_protocol::config_types::TrustLevel;
+use omc_app_server_protocol::ConfigBatchWriteParams;
+use omc_app_server_protocol::ConfigEdit;
+use omc_app_server_protocol::ConfigReadParams;
+use omc_app_server_protocol::ConfigReadResponse;
+use omc_app_server_protocol::ConfigRequirementsReadResponse;
+use omc_app_server_protocol::ConfigWriteResponse;
+use omc_app_server_protocol::ExperimentalFeature;
+use omc_app_server_protocol::ExperimentalFeatureEnablementSetParams;
+use omc_app_server_protocol::ExperimentalFeatureEnablementSetResponse;
+use omc_app_server_protocol::ExperimentalFeatureListParams;
+use omc_app_server_protocol::ExperimentalFeatureListResponse;
+use omc_app_server_protocol::ExperimentalFeatureStage;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::McpServerToolCallParams;
+use omc_app_server_protocol::MergeStrategy;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::WriteStatus;
+use omc_config::LoaderOverrides;
+use omc_core::config::ConfigBuilder;
+use omc_core::config::set_project_trust_level;
+use omc_features::FEATURES;
+use omc_features::Stage;
+use omc_protocol::config_types::TrustLevel;
 use pretty_assertions::assert_eq;
 use rmcp::model::ProtocolVersion;
 use serde::de::DeserializeOwned;
@@ -72,7 +72,7 @@ async fn experimental_feature_list_returns_feature_metadata_with_stage() -> Resu
     let actual = read_response::<ExperimentalFeatureListResponse>(&mut mcp, request_id).await?;
     let expected_data = FEATURES
         .iter()
-        .filter(|spec| spec.audience == codex_features::Audience::General)
+        .filter(|spec| spec.audience == omc_features::Audience::General)
         .map(|spec| {
             let (stage, display_name, description, announcement) = match spec.stage {
                 Stage::Experimental {

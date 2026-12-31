@@ -15,7 +15,7 @@ use crate::render::renderable::RenderableItem;
 use crate::tui::FrameRequester;
 use crate::tui::Tui;
 use crate::tui::TuiEvent;
-use codex_config::types::ResumeCwdMode;
+use omc_config::types::ResumeCwdMode;
 use color_eyre::Result;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;

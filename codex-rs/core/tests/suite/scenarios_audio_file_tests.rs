@@ -3,19 +3,19 @@
 use super::super::audio_duration_store::TestAudioDurationStore;
 use super::*;
 use anyhow::Context as _;
-use codex_attachment_store::UploadContent;
-use codex_attachment_store::UploadRequest;
-use codex_core::config::Constrained;
-use codex_core::context::AudioTranscriber;
-use codex_core::context::AudioTranscriptProvider;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::AudioReference;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TurnEnvironmentRequests;
-use codex_protocol::turn_input::TurnInputSubmission;
+use omc_attachment_store::UploadContent;
+use omc_attachment_store::UploadRequest;
+use omc_core::config::Constrained;
+use omc_core::context::AudioTranscriber;
+use omc_core::context::AudioTranscriptProvider;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::AudioReference;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TurnEnvironmentRequests;
+use omc_protocol::turn_input::TurnInputSubmission;
 use core_test_support::responses;
 use core_test_support::responses::mount_response_sequence;
 use pretty_assertions::assert_eq;
@@ -438,7 +438,7 @@ async fn restart_tool_audio_thread(
     builder: TestCodexBuilder,
     server: &wiremock::MockServer,
     mode: ToolMode,
-) -> Result<(TestCodex, codex_core::NewThread)> {
+) -> Result<(TestCodex, omc_core::NewThread)> {
     let rollout_path = test.codex.rollout_path();
     test.codex.shutdown_and_wait().await?;
     // Reopen the durable store in a fresh manager, as a hosted resume would.
@@ -448,7 +448,7 @@ async fn restart_tool_audio_thread(
         .await?;
     let stored = restarted
         .thread_store
-        .load_latest_model_context(codex_thread_store::LoadThreadHistoryParams {
+        .load_latest_model_context(omc_thread_store::LoadThreadHistoryParams {
             thread_id: test.session_configured.thread_id,
             include_archived: true,
         })
@@ -463,7 +463,7 @@ async fn restart_tool_audio_thread(
         .thread_manager
         .resume_thread_with_history(
             resumed_config,
-            codex_history::InitialHistory::Resumed(codex_history::ResumedHistory {
+            omc_history::InitialHistory::Resumed(omc_history::ResumedHistory {
                 history_revision: None,
                 conversation_id: stored.thread_id,
                 history: Arc::new(stored.items),
@@ -533,7 +533,7 @@ async fn successive_tool_audio_batches_compact_within_one_turn(
                 model.input_modalities.push(InputModality::Audio);
                 model.tool_mode = Some(ToolMode::Direct);
                 model.truncation_policy =
-                    codex_protocol::openai_models::TruncationPolicyConfig::tokens(
+                    omc_protocol::openai_models::TruncationPolicyConfig::tokens(
                         /*limit*/ 20_000,
                     );
             })
@@ -679,7 +679,7 @@ async fn tool_audio_store_id_survives_rollout_and_next_request(
                 model.auto_review_model_override = Some("gpt-5.6-luna".to_owned());
                 model.use_responses_lite = mode == ToolMode::CodeMode;
                 model.truncation_policy =
-                    codex_protocol::openai_models::TruncationPolicyConfig::tokens(
+                    omc_protocol::openai_models::TruncationPolicyConfig::tokens(
                         /*limit*/ 50,
                     );
             })
@@ -931,7 +931,7 @@ async fn tool_audio_store_id_survives_rollout_and_next_request(
                 ephemeral: false,
                 content: UploadContent::ToolAudio {
                     declared_mime_type: "audio/wav".into(),
-                    data: codex_utils_audio::decode_audio(&wav)?.1,
+                    data: omc_utils_audio::decode_audio(&wav)?.1,
                 },
             }],
             "expected one upload across execution and resume",
@@ -1909,7 +1909,7 @@ async fn paginated_resume_filters_audio_rejected_before_and_after_compaction() -
     let mut page = String::new();
     let mut at_checkpoint = false;
     for line in fs::read_to_string(&path)?.lines() {
-        let record = codex_rollout::parse_rollout_line(line)?;
+        let record = omc_rollout::parse_rollout_line(line)?;
         if let RolloutItem::Compacted(compacted) = &record.item {
             assert_eq!(
                 compacted

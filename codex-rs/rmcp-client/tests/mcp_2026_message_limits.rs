@@ -3,17 +3,17 @@ use std::ffi::OsString;
 use std::sync::Arc;
 use std::time::Duration;
 
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_exec_server::Environment;
-use codex_rmcp_client::ElicitationAction;
-use codex_rmcp_client::ElicitationResponse;
-use codex_rmcp_client::ExecutorStdioServerLauncher;
-use codex_rmcp_client::LocalStdioServerLauncher;
-use codex_rmcp_client::McpProtocolMode;
-use codex_rmcp_client::RmcpClient;
-use codex_rmcp_client::StdioServerLauncher;
-use codex_rmcp_client::request_error_code;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_exec_server::Environment;
+use omc_rmcp_client::ElicitationAction;
+use omc_rmcp_client::ElicitationResponse;
+use omc_rmcp_client::ExecutorStdioServerLauncher;
+use omc_rmcp_client::LocalStdioServerLauncher;
+use omc_rmcp_client::McpProtocolMode;
+use omc_rmcp_client::RmcpClient;
+use omc_rmcp_client::StdioServerLauncher;
+use omc_rmcp_client::request_error_code;
 use futures::FutureExt;
 use rmcp::model::ClientCapabilities;
 use rmcp::model::Implementation;
@@ -233,7 +233,7 @@ async fn legacy_http_keeps_existing_large_json_response_behavior() -> anyhow::Re
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn stdio_enforces_transport_specific_message_limits() -> anyhow::Result<()> {
-    let server = codex_utils_cargo_bin::cargo_bin("test_mcp_2026_stdio_server")?;
+    let server = omc_utils_cargo_bin::cargo_bin("test_mcp_2026_stdio_server")?;
 
     for (mode, modern, executor) in [
         (McpProtocolMode::Legacy, false, false),

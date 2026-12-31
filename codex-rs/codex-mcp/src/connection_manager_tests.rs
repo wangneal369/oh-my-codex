@@ -30,40 +30,40 @@ use crate::tools::ToolInfo;
 use crate::tools::filter_tools;
 use crate::tools::normalize_tools_for_model_with_prefix;
 use assert_matches::assert_matches;
-use codex_config::AppToolApproval;
-use codex_config::Constrained;
-use codex_config::McpServerAuth;
-use codex_config::McpServerConfig;
-use codex_config::McpServerEnvVar;
-use codex_config::McpServerToolConfig;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_exec_server::ExecServerError;
-use codex_exec_server::HttpClient;
-use codex_exec_server::HttpRequestParams;
-use codex_exec_server::HttpRequestResponse;
-use codex_exec_server::HttpResponseBodyStream;
-use codex_exec_server_test_support::environment_manager_without_environments;
-use codex_login::AuthHeaders;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_protocol::ToolName;
-use codex_protocol::approvals::ElicitationRequest;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::mcp::McpServerInfo;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::GranularApprovalConfig;
-use codex_protocol::protocol::McpStartupFailureReason;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_rmcp_client::ElicitationResponse;
-use codex_rmcp_client::InProcessTransportFactory;
-use codex_rmcp_client::McpAuthState;
-use codex_rmcp_client::McpLoginRequirement;
-use codex_rmcp_client::McpOAuthRefreshMode;
-use codex_rmcp_client::RmcpClient;
-use codex_utils_path_uri::PathUri;
+use omc_config::AppToolApproval;
+use omc_config::Constrained;
+use omc_config::McpServerAuth;
+use omc_config::McpServerConfig;
+use omc_config::McpServerEnvVar;
+use omc_config::McpServerToolConfig;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_exec_server::ExecServerError;
+use omc_exec_server::HttpClient;
+use omc_exec_server::HttpRequestParams;
+use omc_exec_server::HttpRequestResponse;
+use omc_exec_server::HttpResponseBodyStream;
+use omc_exec_server_test_support::environment_manager_without_environments;
+use omc_login::AuthHeaders;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_protocol::ToolName;
+use omc_protocol::approvals::ElicitationRequest;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::mcp::McpServerInfo;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::GranularApprovalConfig;
+use omc_protocol::protocol::McpStartupFailureReason;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_rmcp_client::ElicitationResponse;
+use omc_rmcp_client::InProcessTransportFactory;
+use omc_rmcp_client::McpAuthState;
+use omc_rmcp_client::McpLoginRequirement;
+use omc_rmcp_client::McpOAuthRefreshMode;
+use omc_rmcp_client::RmcpClient;
+use omc_utils_path_uri::PathUri;
 use futures::FutureExt;
 use futures::future::BoxFuture;
 use pretty_assertions::assert_eq;
@@ -569,7 +569,7 @@ async fn create_test_managed_client(tools: Vec<ToolInfo>) -> ManagedClient {
 #[tokio::test(start_paused = true)]
 async fn prepared_call_timeout_includes_trusted_access_lookup() {
     let mut tool = create_test_tool("docs", "access");
-    let key = McpServerKey::in_environment(codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID, "docs");
+    let key = McpServerKey::in_environment(omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID, "docs");
     tool.server_key = key.clone();
     tool.tool.annotations = Some(rmcp::model::ToolAnnotations::new().read_only(true));
     let mut tool_meta = rmcp::model::MetaObject::new();
@@ -609,7 +609,7 @@ async fn prepared_call_timeout_includes_trusted_access_lookup() {
     ));
     let manager = Arc::new(manager);
     let server_metadata = McpServerMetadata {
-        environment_id: codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+        environment_id: omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
         server_key: key,
         pollutes_memory: true,
         origin: Some(McpServerOrigin::Stdio),
@@ -644,7 +644,7 @@ async fn prepared_call_timeout_includes_trusted_access_lookup() {
     assert_eq!(started.elapsed(), Duration::from_secs(1));
     assert!(format!("{error:#}").contains("timed out awaiting tools/call after 1s"));
     assert_eq!(
-        codex_rmcp_client::request_error_code(&error),
+        omc_rmcp_client::request_error_code(&error),
         Some("request_timeout")
     );
 }
@@ -810,7 +810,7 @@ async fn status_catalog_waits_only_for_in_flight_startup() -> anyhow::Result<()>
 
 #[tokio::test]
 async fn connection_statuses_observe_clients_without_starting_them() {
-    use codex_protocol::mcp::McpServerConnectionStatus as Status;
+    use omc_protocol::mcp::McpServerConnectionStatus as Status;
 
     let mut manager = McpConnectionSet::empty(/*prefix_mcp_tool_names*/ true);
     manager
@@ -1015,7 +1015,7 @@ async fn disabled_permissions_auto_accept_elicitation_with_empty_form_schema() {
 
     let response = sender(
         NumberOrString::Number(1),
-        codex_rmcp_client::Elicitation::Mcp(ElicitRequestParams::FormElicitationParams {
+        omc_rmcp_client::Elicitation::Mcp(ElicitRequestParams::FormElicitationParams {
             meta: None,
             message: "Confirm?".to_string(),
             requested_schema: rmcp::model::ElicitationSchema::builder()
@@ -1054,7 +1054,7 @@ async fn disabled_permissions_do_not_auto_accept_elicitation_with_requested_fiel
 
     let response = sender(
         NumberOrString::Number(1),
-        codex_rmcp_client::Elicitation::Mcp(ElicitRequestParams::FormElicitationParams {
+        omc_rmcp_client::Elicitation::Mcp(ElicitRequestParams::FormElicitationParams {
             meta: None,
             message: "What should I say?".to_string(),
             requested_schema:
@@ -1155,7 +1155,7 @@ async fn assert_elicitation_declined_with_reviewer_calls(
         }
         response = sender(
             NumberOrString::Number(1),
-            codex_rmcp_client::Elicitation::Mcp(elicitation),
+            omc_rmcp_client::Elicitation::Mcp(elicitation),
         ) => response.expect("elicitation should be declined"),
     };
 
@@ -1199,7 +1199,7 @@ async fn assert_requested_user_input_is_declined(
         }
         response = sender(
             NumberOrString::Number(1),
-            codex_rmcp_client::Elicitation::Mcp(
+            omc_rmcp_client::Elicitation::Mcp(
                 ElicitRequestParams::FormElicitationParams {
                     meta: None,
                     message: "What should I say?".to_string(),
@@ -1274,7 +1274,7 @@ async fn assert_disabled_permissions_surface_requested_user_input(
     let requested_schema = requested_user_input_schema();
     let mut pending = tokio::spawn(sender(
         NumberOrString::Number(1),
-        codex_rmcp_client::Elicitation::Mcp(ElicitRequestParams::FormElicitationParams {
+        omc_rmcp_client::Elicitation::Mcp(ElicitRequestParams::FormElicitationParams {
             meta: meta.clone(),
             message: "What should I say?".to_string(),
             requested_schema: requested_schema.clone(),
@@ -1307,7 +1307,7 @@ async fn assert_disabled_permissions_surface_requested_user_input(
     assert_eq!(request.server_name, "server");
     assert_eq!(reviewer.review_count.load(Ordering::SeqCst), 0);
 
-    let codex_protocol::mcp::RequestId::String(request_id) = request.id else {
+    let omc_protocol::mcp::RequestId::String(request_id) = request.id else {
         panic!("expected Codex-owned string request ID");
     };
     let user_response = ElicitationResponse {
@@ -1419,7 +1419,7 @@ async fn disabled_permissions_decline_user_input_without_an_event_channel() {
 
     let response = sender(
         NumberOrString::Number(1),
-        codex_rmcp_client::Elicitation::Mcp(ElicitRequestParams::FormElicitationParams {
+        omc_rmcp_client::Elicitation::Mcp(ElicitRequestParams::FormElicitationParams {
             meta: None,
             message: "What should I say?".to_string(),
             requested_schema: requested_user_input_schema(),
@@ -1480,7 +1480,7 @@ async fn concurrent_authority_updates_never_auto_approve_mixed_policy() {
         &ClientMcpExtensions::default(),
     );
     let elicitation =
-        codex_rmcp_client::Elicitation::Mcp(ElicitRequestParams::FormElicitationParams {
+        omc_rmcp_client::Elicitation::Mcp(ElicitRequestParams::FormElicitationParams {
             meta: None,
             message: "Confirm?".to_string(),
             requested_schema: rmcp::model::ElicitationSchema::builder()
@@ -1558,7 +1558,7 @@ async fn shared_elicitation_router_targets_the_exact_pending_request() {
         &ClientMcpExtensions::default(),
     );
     let elicitation =
-        codex_rmcp_client::Elicitation::Mcp(ElicitRequestParams::FormElicitationParams {
+        omc_rmcp_client::Elicitation::Mcp(ElicitRequestParams::FormElicitationParams {
             meta: None,
             message: "Which runtime?".to_string(),
             requested_schema:
@@ -1585,8 +1585,8 @@ async fn shared_elicitation_router_targets_the_exact_pending_request() {
     };
     assert_eq!(outstanding.load(std::sync::atomic::Ordering::SeqCst), 2);
     let (
-        codex_protocol::mcp::RequestId::String(request_a_id),
-        codex_protocol::mcp::RequestId::String(request_b_id),
+        omc_protocol::mcp::RequestId::String(request_a_id),
+        omc_protocol::mcp::RequestId::String(request_b_id),
     ) = (request_a.id, request_b.id)
     else {
         panic!("expected Codex-owned string request IDs");
@@ -1658,7 +1658,7 @@ async fn cancelled_elicitation_is_removed_without_affecting_other_pending_reques
         &ClientMcpExtensions::default(),
     );
     let elicitation =
-        codex_rmcp_client::Elicitation::Mcp(ElicitRequestParams::FormElicitationParams {
+        omc_rmcp_client::Elicitation::Mcp(ElicitRequestParams::FormElicitationParams {
             meta: None,
             message: "Confirm?".to_string(),
             requested_schema:
@@ -1686,8 +1686,8 @@ async fn cancelled_elicitation_is_removed_without_affecting_other_pending_reques
         panic!("expected elicitation request");
     };
     let (
-        codex_protocol::mcp::RequestId::String(cancelled_id),
-        codex_protocol::mcp::RequestId::String(pending_id),
+        omc_protocol::mcp::RequestId::String(cancelled_id),
+        omc_protocol::mcp::RequestId::String(pending_id),
     ) = (cancelled_request.id, pending_request.id)
     else {
         panic!("expected Codex-owned string request IDs");
@@ -2233,7 +2233,7 @@ async fn tool_catalog_cache_sanitizes_tools_and_tracks_environment_generation() 
             .expect("resolve environment")
             .expect("remote environment")
     };
-    let cache_context = |environment: &Arc<codex_exec_server::Environment>| {
+    let cache_context = |environment: &Arc<omc_exec_server::Environment>| {
         cache
             .context(
                 "docs",
@@ -2373,7 +2373,7 @@ fn tool_catalog_cache_bypasses_http_headers_helpers() {
     else {
         unreachable!("expected HTTP transport");
     };
-    *http_headers_helper = Some(codex_config::McpHttpHeadersHelper::new("auth-cli headers"));
+    *http_headers_helper = Some(omc_config::McpHttpHeadersHelper::new("auth-cli headers"));
     let identity = reusable_server_identity("docs", &config, &runtime_context);
     assert!(context(&config, &identity).is_none());
 }
@@ -2513,7 +2513,7 @@ async fn capture_binding_skips_pending_optional_servers_after_configured_shared_
         "pending-selected".to_string(),
         crate::McpPluginAttribution::new("selected-plugin".to_string(), "Selected".to_string()),
         /*selection_order*/ 0,
-        codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
+        omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
         serde_json::from_value(serde_json::json!({ "command": "selected-plugin" }))
             .expect("selected plugin MCP config"),
     ));
@@ -2553,14 +2553,14 @@ async fn capture_binding_skips_pending_optional_servers_after_configured_shared_
         manager.test_client("pending-selected").clone(),
     );
     required_manager.required_servers = vec![McpServerKey::in_environment(
-        codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
+        omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
         "pending-selected",
     )];
     for manager in [&mut manager, &mut required_manager] {
         for name in ["pending-one", "pending-selected"] {
             if let Some(mut server) = manager.servers.remove(&McpServerKey::unscoped(name)) {
                 let key = McpServerKey::in_environment(
-                    codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
+                    omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
                     name,
                 );
                 server.metadata.server_key = key.clone();
@@ -2604,7 +2604,7 @@ async fn capture_binding_skips_pending_optional_servers_after_configured_shared_
             Duration::from_millis(1),
             binding.list_resources(
                 &McpServerKey::in_environment(
-                    codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
+                    omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
                     "pending-one"
                 ),
                 /*params*/ None
@@ -2626,7 +2626,7 @@ async fn capture_binding_skips_pending_optional_servers_after_configured_shared_
 
     for server_name in ["pending-one", "pending-selected"] {
         let required_servers = vec![McpServerKey::in_environment(
-            codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
+            omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
             server_name,
         )];
         let binding = tokio::time::timeout(
@@ -3623,7 +3623,7 @@ async fn list_all_tools_adds_server_metadata_to_tools() {
     manager.set_test_server_metadata(
         server_name,
         McpServerMetadata {
-            environment_id: codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+            environment_id: omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
             server_key: McpServerKey::unscoped(server_name),
             pollutes_memory: true,
             origin: Some(McpServerOrigin::StreamableHttp(
@@ -3676,7 +3676,7 @@ fn server_metadata_preserves_tool_approval_policy() {
 fn hosted_actor_credentials_are_only_available_to_host_owned_mcp_servers() {
     let bootstrap_auth = CodexAuth::create_dummy_chatgpt_auth_for_testing();
     let mut actor_headers = Default::default();
-    codex_model_provider::auth_provider_from_auth(&bootstrap_auth)
+    omc_model_provider::auth_provider_from_auth(&bootstrap_auth)
         .add_auth_headers(&mut actor_headers)
         .unwrap();
     actor_headers.insert(
@@ -3686,7 +3686,7 @@ fn hosted_actor_credentials_are_only_available_to_host_owned_mcp_servers() {
             .expect("valid actor authorization header"),
     );
     let hosted_auth = CodexAuth::Headers(AuthHeaders::new(actor_headers));
-    let provider = codex_model_provider::auth_provider_from_auth(&hosted_auth);
+    let provider = omc_model_provider::auth_provider_from_auth(&hosted_auth);
     let mut local_config = crate::codex_apps_mcp_server_config(
         "https://chatgpt.com",
         /*apps_mcp_product_sku*/ None,
@@ -3720,7 +3720,7 @@ fn hosted_actor_credentials_are_only_available_to_host_owned_mcp_servers() {
 fn gov_codex_apps_retain_local_chatgpt_auth_provider() -> anyhow::Result<()> {
     let codex_home = tempdir()?;
     let auth = CodexAuth::create_dummy_chatgpt_auth_for_testing();
-    let provider = codex_model_provider::auth_provider_from_auth(&auth);
+    let provider = omc_model_provider::auth_provider_from_auth(&auth);
     let mut config = crate::mcp::tests::test_mcp_config(codex_home.path().to_path_buf());
     config.client.chatgpt_base_url = "https://gov.chatgpt.com/backend-api/".to_string();
     config.apps_enabled = true;
@@ -3799,7 +3799,7 @@ async fn executor_owned_chatgpt_mcp_accepts_only_safe_explicit_authorization() -
         McpRuntimeContext::new(Arc::clone(&environment_manager), PathBuf::from("/tmp"));
     let bootstrap_auth = CodexAuth::create_dummy_chatgpt_auth_for_testing();
     let mut actor_headers = Default::default();
-    codex_model_provider::auth_provider_from_auth(&bootstrap_auth)
+    omc_model_provider::auth_provider_from_auth(&bootstrap_auth)
         .add_auth_headers(&mut actor_headers)
         .unwrap();
     actor_headers.insert(
@@ -3898,7 +3898,7 @@ async fn executor_owned_chatgpt_mcp_accepts_only_safe_explicit_authorization() -
         assert!(
             chatgpt_auth_provider_for_server(
                 remote_server,
-                Some(codex_model_provider::auth_provider_from_auth(&hosted_auth)),
+                Some(omc_model_provider::auth_provider_from_auth(&hosted_auth)),
             )
             .is_none(),
             "{case}: executor-owned servers must never receive hosted actor credentials"
@@ -4067,7 +4067,7 @@ async fn assert_host_mcp_commands_blocked(executors: &[(&str, &str)]) {
                     env_vars: Vec::new(),
                     cwd: None,
                 },
-                environment_id: codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+                environment_id: omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
                 enabled: true,
                 required: false,
                 startup_readiness: Default::default(),
@@ -4099,7 +4099,7 @@ async fn assert_host_mcp_commands_blocked(executors: &[(&str, &str)]) {
                     http_headers_helper: None,
                     http_headers_helper_env_vars: None,
                 },
-                environment_id: codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+                environment_id: omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
                 enabled: true,
                 required: false,
                 startup_readiness: Default::default(),
@@ -4220,7 +4220,7 @@ fn mcp_init_error_display_prompts_for_github_pat() {
             http_headers_helper: None,
             http_headers_helper_env_vars: None,
         },
-        environment_id: codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+        environment_id: omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
         enabled: true,
         required: false,
         startup_readiness: Default::default(),
@@ -4396,7 +4396,7 @@ fn mcp_init_error_display_reports_generic_errors() {
             http_headers_helper: None,
             http_headers_helper_env_vars: None,
         },
-        environment_id: codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+        environment_id: omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
         enabled: true,
         required: false,
         startup_readiness: Default::default(),
@@ -4479,7 +4479,7 @@ fn reusable_server_config(url: &str) -> McpServerConfig {
             http_headers_helper: None,
             http_headers_helper_env_vars: None,
         },
-        environment_id: codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+        environment_id: omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
         enabled: true,
         required: false,
         startup_readiness: Default::default(),
@@ -5256,7 +5256,7 @@ fn connection_identity_uses_effective_authorization_headers() {
 #[tokio::test]
 async fn reconciliation_reuses_legacy_stdio_server_with_existing_protocol_marker() {
     let runtime_context = McpRuntimeContext::new(
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         PathBuf::from("/tmp"),
     );
     let mut config = reusable_server_config("http://127.0.0.1:1");
@@ -5360,7 +5360,7 @@ async fn reconciliation_replaces_connection_when_protocol_mode_changes() {
     .await;
     let codex_home = tempdir().expect("tempdir");
     let mut mcp_config = crate::mcp::tests::test_mcp_config(codex_home.path().to_path_buf());
-    mcp_config.client.protocol_mode = codex_rmcp_client::McpProtocolMode::V20260728;
+    mcp_config.client.protocol_mode = omc_rmcp_client::McpProtocolMode::V20260728;
 
     let reconciled = McpConnectionSet::new(
         /*ema_auth*/ None,
@@ -5402,7 +5402,7 @@ async fn reconciliation_replaces_connection_when_protocol_mode_changes() {
 #[tokio::test]
 async fn reconciliation_reuses_legacy_stdio_server_when_modern_protocol_is_enabled() {
     let runtime_context = McpRuntimeContext::new(
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         PathBuf::from("/tmp"),
     );
     let mut config = reusable_server_config("http://127.0.0.1:1");
@@ -5421,7 +5421,7 @@ async fn reconciliation_reuses_legacy_stdio_server_when_modern_protocol_is_enabl
     .await;
     let codex_home = tempdir().expect("tempdir");
     let mut mcp_config = crate::mcp::tests::test_mcp_config(codex_home.path().to_path_buf());
-    mcp_config.client.protocol_mode = codex_rmcp_client::McpProtocolMode::V20260728;
+    mcp_config.client.protocol_mode = omc_rmcp_client::McpProtocolMode::V20260728;
 
     let reconciled = McpConnectionSet::new(
         /*ema_auth*/ None,
@@ -5485,7 +5485,7 @@ async fn reconciliation_updates_elicitation_policy_without_restarting_ready_serv
         &ClientMcpExtensions::default(),
     );
     let elicitation =
-        codex_rmcp_client::Elicitation::Mcp(ElicitRequestParams::FormElicitationParams {
+        omc_rmcp_client::Elicitation::Mcp(ElicitRequestParams::FormElicitationParams {
             meta: None,
             message: "What should I say?".to_string(),
             requested_schema: requested_user_input_schema(),
@@ -5532,7 +5532,7 @@ async fn reconciliation_updates_elicitation_policy_without_restarting_ready_serv
             else {
                 panic!("expected MCP elicitation");
             };
-            let codex_protocol::mcp::RequestId::String(request_id) = request.id else {
+            let omc_protocol::mcp::RequestId::String(request_id) = request.id else {
                 panic!("expected Codex-owned string request ID");
             };
             router
@@ -5679,7 +5679,7 @@ async fn reconciliation_reconnects_when_connection_identity_changes() {
         else {
             unreachable!()
         };
-        let mut helper = codex_config::McpHttpHeadersHelper::new("helper");
+        let mut helper = omc_config::McpHttpHeadersHelper::new("helper");
         if granted {
             helper.env_vars = Some(vec!["HTTPS_PROXY".to_string().into()]);
         }
@@ -5804,7 +5804,7 @@ async fn connection_identity_distinguishes_accounts_with_the_same_token() -> any
         /*chatgpt_plan_type*/ None,
     )?;
     let connection_identity = |auth: &CodexAuth| {
-        let provider = codex_model_provider::auth_provider_from_auth(auth);
+        let provider = omc_model_provider::auth_provider_from_auth(auth);
         McpServerConnectionIdentity::new(
             "docs",
             &server,
@@ -5837,20 +5837,20 @@ async fn connection_identity_distinguishes_agent_account_runtime_and_task() -> a
     let runtime_context = reusable_server_runtime_context();
     let config = reusable_server_config("http://127.0.0.1:1");
     let server = EffectiveMcpServer::from_host_config(config);
-    let record = codex_login::auth::AgentIdentityAuthRecord {
+    let record = omc_login::auth::AgentIdentityAuthRecord {
         agent_runtime_id: "agent-a".to_string(),
         agent_private_key: "MC4CAQAwBQYDK2VwBCIEIJ7kFBaOujmoz1gvBNEC+BeM2IX87FFB0xmISOZ/XO0c"
             .to_string(),
         account_id: "account-a".to_string(),
         chatgpt_user_id: "user-a".to_string(),
         email: Some("agent@example.com".to_string()),
-        plan_type: codex_protocol::account::PlanType::Plus,
+        plan_type: omc_protocol::account::PlanType::Plus,
         chatgpt_account_is_fedramp: false,
         task_id: Some("task-a".to_string()),
     };
-    let auth_route_config = codex_login::test_support::transport_default_auth_route_config();
+    let auth_route_config = omc_login::test_support::transport_default_auth_route_config();
     let previous_auth = CodexAuth::AgentIdentity(
-        codex_login::auth::AgentIdentityAuth::from_record(
+        omc_login::auth::AgentIdentityAuth::from_record(
             record.clone(),
             "https://auth.openai.com/api/accounts",
             &auth_route_config,
@@ -5858,7 +5858,7 @@ async fn connection_identity_distinguishes_agent_account_runtime_and_task() -> a
         .await?,
     );
     let connection_identity = |auth: &CodexAuth| {
-        let provider = codex_model_provider::auth_provider_from_auth(auth);
+        let provider = omc_model_provider::auth_provider_from_auth(auth);
         McpServerConnectionIdentity::new(
             CODEX_APPS_MCP_SERVER_NAME,
             &server,
@@ -5879,29 +5879,29 @@ async fn connection_identity_distinguishes_agent_account_runtime_and_task() -> a
     let previous_identity = connection_identity(&previous_auth);
 
     for changed_record in [
-        codex_login::auth::AgentIdentityAuthRecord {
+        omc_login::auth::AgentIdentityAuthRecord {
             account_id: "account-b".to_string(),
             ..record.clone()
         },
-        codex_login::auth::AgentIdentityAuthRecord {
+        omc_login::auth::AgentIdentityAuthRecord {
             chatgpt_user_id: "user-b".to_string(),
             ..record.clone()
         },
-        codex_login::auth::AgentIdentityAuthRecord {
+        omc_login::auth::AgentIdentityAuthRecord {
             chatgpt_account_is_fedramp: true,
             ..record.clone()
         },
-        codex_login::auth::AgentIdentityAuthRecord {
+        omc_login::auth::AgentIdentityAuthRecord {
             agent_runtime_id: "agent-b".to_string(),
             ..record.clone()
         },
-        codex_login::auth::AgentIdentityAuthRecord {
+        omc_login::auth::AgentIdentityAuthRecord {
             task_id: Some("task-b".to_string()),
             ..record.clone()
         },
     ] {
         let changed_auth = CodexAuth::AgentIdentity(
-            codex_login::auth::AgentIdentityAuth::from_record(
+            omc_login::auth::AgentIdentityAuth::from_record(
                 changed_record,
                 "https://auth.openai.com/api/accounts",
                 &auth_route_config,

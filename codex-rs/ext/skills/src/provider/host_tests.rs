@@ -1,11 +1,11 @@
-use codex_exec_server::FileSystemEnvironmentAccessor;
+use omc_exec_server::FileSystemEnvironmentAccessor;
 use std::sync::Arc;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
-use codex_exec_server::LOCAL_FS;
-use codex_protocol::protocol::SkillScope;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_exec_server::LOCAL_FS;
+use omc_protocol::protocol::SkillScope;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use tokio::sync::Semaphore;
 
@@ -42,15 +42,15 @@ async fn host_catalog_entries_carry_their_render_metadata() -> Result<(), Box<dy
     let root = AbsolutePathBuf::try_from(std::fs::canonicalize(root)?)?;
     let outcome = load_and_merge_host_skill_roots(
         vec![HostSkillRoot::plugin(
-            codex_utils_plugins::PluginSkillRoot {
+            omc_utils_plugins::PluginSkillRoot {
                 path: root.clone(),
-                plugin_identity: codex_utils_plugins::PluginIdentity {
+                plugin_identity: omc_utils_plugins::PluginIdentity {
                     plugin_id: "demo@local".to_owned(),
                     remote_plugin_id: Some("Plugin_demo".to_owned()),
                 },
                 plugin_namespace: "demo".to_owned(),
                 plugin_root: root.clone(),
-                discovery_mode: codex_utils_plugins::SkillDiscoveryMode::Recursive,
+                discovery_mode: omc_utils_plugins::SkillDiscoveryMode::Recursive,
             },
             &access,
         )],

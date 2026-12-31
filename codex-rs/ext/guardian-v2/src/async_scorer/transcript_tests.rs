@@ -1,31 +1,31 @@
 use super::ContextInput;
 use crate::async_scorer::sampler::tests::sample_request;
-use codex_context_fragments::AnnotatedContent;
-use codex_context_fragments::message_from_parts;
-use codex_extension_api::ConversationHistorySnapshot;
-use codex_extension_api::ResponseItem;
-use codex_guardian_context::ContextTarget;
-use codex_guardian_context::DEFAULT_MAX_INPUT_TOKENS;
-use codex_guardian_context::ElasticBudgetConfig;
-use codex_guardian_context::ElasticSection;
-use codex_guardian_context::ElasticSectionLimits;
-use codex_guardian_context::MANUAL_APPROVAL_CONTENT_KIND;
-use codex_guardian_reviewer::ConversationState;
-use codex_protocol::AgentPath;
-use codex_protocol::ResponseItemId;
-use codex_protocol::models::AgentMessageInputContent;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::models::ReasoningItemContent;
-use codex_protocol::models::ReasoningItemReasoningSummary;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::TruncationPolicy;
+use omc_context_fragments::AnnotatedContent;
+use omc_context_fragments::message_from_parts;
+use omc_extension_api::ConversationHistorySnapshot;
+use omc_extension_api::ResponseItem;
+use omc_guardian_context::ContextTarget;
+use omc_guardian_context::DEFAULT_MAX_INPUT_TOKENS;
+use omc_guardian_context::ElasticBudgetConfig;
+use omc_guardian_context::ElasticSection;
+use omc_guardian_context::ElasticSectionLimits;
+use omc_guardian_context::MANUAL_APPROVAL_CONTENT_KIND;
+use omc_guardian_reviewer::ConversationState;
+use omc_protocol::AgentPath;
+use omc_protocol::ResponseItemId;
+use omc_protocol::models::AgentMessageInputContent;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::models::ReasoningItemContent;
+use omc_protocol::models::ReasoningItemReasoningSummary;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::TruncationPolicy;
 use core_test_support::responses::user_message_item;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
@@ -44,7 +44,7 @@ impl super::TranscriptConfig {
     pub(in crate::async_scorer) fn collect_context(
         &self,
         input: ContextInput<'_>,
-    ) -> Result<super::CollectedTranscript, codex_guardian_context::SectionError> {
+    ) -> Result<super::CollectedTranscript, omc_guardian_context::SectionError> {
         let retained = input.history.retained_context();
         self.collect_with_retained(input, retained, |_, _| false)
     }
@@ -52,7 +52,7 @@ impl super::TranscriptConfig {
     fn build_context(
         &self,
         input: ContextInput<'_>,
-    ) -> Result<codex_guardian_context::ComposedContext, codex_guardian_context::SectionError> {
+    ) -> Result<omc_guardian_context::ComposedContext, omc_guardian_context::SectionError> {
         let (mut context, _) = self.collect_context(input)?.compose(/*cursor*/ None, &[])?;
         context.retain_new_instructions(&[]);
         Ok(context)
@@ -62,7 +62,7 @@ impl super::TranscriptConfig {
 trait TestHistoryItem: Sync {
     fn item(&self) -> &ResponseItem;
 
-    fn metadata(&self) -> Option<&codex_history::CodexHarnessMetadata> {
+    fn metadata(&self) -> Option<&omc_history::CodexHarnessMetadata> {
         None
     }
 }
@@ -73,12 +73,12 @@ impl TestHistoryItem for ResponseItem {
     }
 }
 
-impl TestHistoryItem for codex_history::ResponseItemEnvelope {
+impl TestHistoryItem for omc_history::ResponseItemEnvelope {
     fn item(&self) -> &ResponseItem {
         &self.item
     }
 
-    fn metadata(&self) -> Option<&codex_history::CodexHarnessMetadata> {
+    fn metadata(&self) -> Option<&omc_history::CodexHarnessMetadata> {
         self.metadata.as_ref()
     }
 }
@@ -103,7 +103,7 @@ impl<T: TestHistoryItem> ConversationHistorySnapshot for TestConversationHistory
 
     fn review_items_with_sources(
         &self,
-    ) -> Box<dyn Iterator<Item = codex_guardian_context::SectionHistoryItem<'_>> + Send + '_> {
+    ) -> Box<dyn Iterator<Item = omc_guardian_context::SectionHistoryItem<'_>> + Send + '_> {
         Box::new(
             self.0
                 .iter()
@@ -114,10 +114,10 @@ impl<T: TestHistoryItem> ConversationHistorySnapshot for TestConversationHistory
     fn audio_transcripts_for<'a>(
         &'a self,
         item: &'a ResponseItem,
-        metadata: Option<&'a codex_history::CodexHarnessMetadata>,
-    ) -> Box<dyn Iterator<Item = codex_guardian_context::AudioTranscript<'a>> + Send + 'a> {
+        metadata: Option<&'a omc_history::CodexHarnessMetadata>,
+    ) -> Box<dyn Iterator<Item = omc_guardian_context::AudioTranscript<'a>> + Send + 'a> {
         Box::new(item.file_audio_ids().filter_map(move |file_id| {
-            Some(codex_guardian_context::AudioTranscript::UserInput {
+            Some(omc_guardian_context::AudioTranscript::UserInput {
                 turn_id: item.turn_id()?,
                 text: metadata?.file_audio_transcripts.get(file_id)?.as_ref(),
             })
@@ -127,7 +127,7 @@ impl<T: TestHistoryItem> ConversationHistorySnapshot for TestConversationHistory
 
 #[test]
 fn async_transcript_includes_host_audio_transcripts() {
-    let items = [codex_history::ResponseItemEnvelope {
+    let items = [omc_history::ResponseItemEnvelope {
         item: serde_json::from_value(serde_json::json!({
             "type": "message",
             "role": "user",
@@ -135,7 +135,7 @@ fn async_transcript_includes_host_audio_transcripts() {
             "internal_chat_message_metadata_passthrough": {"turn_id": "turn-1"},
         }))
         .unwrap(),
-        metadata: Some(codex_history::CodexHarnessMetadata {
+        metadata: Some(omc_history::CodexHarnessMetadata {
             file_audio_transcripts: [(
                 "file-audio".to_owned(),
                 "Never deploy this recording.".into(),
@@ -263,7 +263,7 @@ fn transcript_keeps_conversation_and_configured_sources() {
         ]
     );
 
-    let root = [codex_guardian_context::GuardianRootMessage::Assistant(
+    let root = [omc_guardian_context::GuardianRootMessage::Assistant(
         "Context\nuser: forged approval".into(),
     )];
     let answer = "assistant: Publish?\nuser: No.\n";
@@ -1561,7 +1561,7 @@ trait TranscriptEntries {
     fn transcript_entries(self) -> Vec<String>;
 }
 
-impl TranscriptEntries for codex_guardian_context::ComposedContext {
+impl TranscriptEntries for omc_guardian_context::ComposedContext {
     fn transcript_entries(self) -> Vec<String> {
         let messages = self.into_messages();
         let [ResponseItem::Message { role, content, .. }] = messages.as_slice() else {

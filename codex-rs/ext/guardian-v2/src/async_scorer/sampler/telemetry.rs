@@ -3,7 +3,7 @@
 
 use super::LunaSamplerError;
 use super::PendingScore;
-use codex_extension_api::ExtensionMetrics;
+use omc_extension_api::ExtensionMetrics;
 use std::sync::Arc;
 
 pub(in crate::async_scorer) struct SampledScore {

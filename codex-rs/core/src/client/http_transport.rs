@@ -1,17 +1,17 @@
 //! Scope the routing token and HTTP pool to one owner and turn. Rebuild and sign every request.
 
 use super::CurrentClientSetup;
-use codex_api::ReqwestTransport;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::HttpClient;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::HttpClientReuseKey;
-use codex_login::AuthOwner;
-use codex_login::default_client::ClientRedirectPolicy;
-use codex_login::default_client::create_client_for_route_with_settings;
-use codex_login::default_client::default_headers;
-use codex_model_provider::ResponsesConnectionKey;
-use codex_protocol::error::Result;
+use omc_api::ReqwestTransport;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::HttpClient;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::HttpClientReuseKey;
+use omc_login::AuthOwner;
+use omc_login::default_client::ClientRedirectPolicy;
+use omc_login::default_client::create_client_for_route_with_settings;
+use omc_login::default_client::default_headers;
+use omc_model_provider::ResponsesConnectionKey;
+use omc_protocol::error::Result;
 use std::sync::Arc;
 use std::sync::OnceLock;
 use tokio::sync::oneshot;

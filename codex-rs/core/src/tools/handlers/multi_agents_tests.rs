@@ -30,54 +30,54 @@ use crate::tools::handlers::multi_agents_v2::SendMessageHandler as SendMessageHa
 use crate::tools::handlers::multi_agents_v2::SpawnAgentHandler as SpawnAgentHandlerV2;
 use crate::tools::handlers::multi_agents_v2::WaitAgentHandler as WaitAgentHandlerV2;
 use crate::turn_diff_tracker::TurnDiffTracker;
-use codex_code_mode::CodeModeToolResult;
-use codex_core_plugins::CompositePluginProvider;
-use codex_extension_api::empty_extension_registry;
-use codex_features::Feature;
-use codex_history::InitialHistory;
-use codex_history::RolloutItem;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_model_provider::create_model_provider;
-use codex_model_provider_info::built_in_model_providers;
-use codex_models_manager::manager::ModelCatalogSettings;
-use codex_models_manager::manager::StaticModelsManager;
-use codex_otel::MULTI_AGENT_SPAWN_FAILURE_METRIC;
-use codex_otel::MetricsClient;
-use codex_otel::MetricsConfig;
-use codex_protocol::AgentPath;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::config_types::ShellEnvironmentPolicy;
-use codex_protocol::items::TurnItem;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::models::BaseInstructionsProvenance;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::ResponseInputItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::AgentStatus;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::FileSystemAccessMode;
-use codex_protocol::protocol::FileSystemPath;
-use codex_protocol::protocol::FileSystemSandboxEntry;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_protocol::protocol::TurnAbortedEvent;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_protocol::user_input::UserInput;
-use codex_state::DirectionalThreadSpawnEdgeStatus;
-use codex_user_input::ResolvedUserInput;
+use omc_code_mode::CodeModeToolResult;
+use omc_core_plugins::CompositePluginProvider;
+use omc_extension_api::empty_extension_registry;
+use omc_features::Feature;
+use omc_history::InitialHistory;
+use omc_history::RolloutItem;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_model_provider::create_model_provider;
+use omc_model_provider_info::built_in_model_providers;
+use omc_models_manager::manager::ModelCatalogSettings;
+use omc_models_manager::manager::StaticModelsManager;
+use omc_otel::MULTI_AGENT_SPAWN_FAILURE_METRIC;
+use omc_otel::MetricsClient;
+use omc_otel::MetricsConfig;
+use omc_protocol::AgentPath;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::config_types::ShellEnvironmentPolicy;
+use omc_protocol::items::TurnItem;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::models::BaseInstructionsProvenance;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::ResponseInputItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::AgentStatus;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::FileSystemAccessMode;
+use omc_protocol::protocol::FileSystemPath;
+use omc_protocol::protocol::FileSystemSandboxEntry;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_protocol::protocol::TurnAbortedEvent;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_protocol::user_input::UserInput;
+use omc_state::DirectionalThreadSpawnEdgeStatus;
+use omc_user_input::ResolvedUserInput;
 use core_test_support::TempDirExt;
 use pretty_assertions::assert_eq;
 use serde::Deserialize;
@@ -118,7 +118,7 @@ fn invocation(
         cancellation_token: CancellationToken::new(),
         tracker: Arc::new(Mutex::new(TurnDiffTracker::default())),
         call_id: "call-1".into(),
-        tool_name: codex_tools::ToolName::plain(tool_name),
+        tool_name: omc_tools::ToolName::plain(tool_name),
         source: crate::tools::context::ToolCallSource::Direct,
         payload,
         native_call: None,
@@ -219,7 +219,7 @@ where
             let content = match output.body {
                 FunctionCallOutputBody::Text(text) => text,
                 FunctionCallOutputBody::ContentItems(items) => {
-                    codex_protocol::models::function_call_output_content_items_to_text(&items)
+                    omc_protocol::models::function_call_output_content_items_to_text(&items)
                         .unwrap_or_default()
                 }
             };
@@ -404,7 +404,7 @@ async fn spawn_agent_uses_explorer_role_and_preserves_approval_policy() {
             .settings,
     );
     update_selected_settings_for_test(settings, |selected| {
-        selected.request_country = codex_protocol::RequestCountry::UNKNOWN;
+        selected.request_country = omc_protocol::RequestCountry::UNKNOWN;
     });
     let output = SpawnAgentHandler::default()
         .handle(invocation)
@@ -428,7 +428,7 @@ async fn spawn_agent_uses_explorer_role_and_preserves_approval_policy() {
         .await;
     assert_eq!(
         snapshot.request_country,
-        codex_protocol::RequestCountry::UNKNOWN
+        omc_protocol::RequestCountry::UNKNOWN
     );
     assert_eq!(snapshot.approval_policy, AskForApproval::OnRequest);
     assert_eq!(snapshot.model_provider_id, "ollama");
@@ -486,7 +486,7 @@ async fn multi_agent_v2_spawn_fork_turns_all_applies_agent_type_override() {
         .expect("test config should allow feature update");
     let mut turn = turn;
     turn.config = Arc::new(config);
-    turn.multi_agent_version = codex_protocol::protocol::MultiAgentVersion::V2;
+    turn.multi_agent_version = omc_protocol::protocol::MultiAgentVersion::V2;
 
     SpawnAgentHandlerV2::default()
         .handle(invocation(
@@ -504,8 +504,8 @@ async fn multi_agent_v2_spawn_fork_turns_all_applies_agent_type_override() {
         .expect("fork_turns=all should apply agent_type overrides");
 }
 
-fn service_tier_test_catalog() -> codex_protocol::openai_models::ModelsResponse {
-    let mut catalog = codex_models_manager::bundled_models_response().expect("bundled models");
+fn service_tier_test_catalog() -> omc_protocol::openai_models::ModelsResponse {
+    let mut catalog = omc_models_manager::bundled_models_response().expect("bundled models");
     let mut model = catalog
         .models
         .iter()
@@ -581,7 +581,7 @@ async fn spawn_agent_service_tier_inheritance_uses_root_preference_and_child_mod
         session.services.models_manager = Arc::new(StaticModelsManager::new(
             /*auth_manager*/ None,
             service_tier_test_catalog(),
-            codex_models_manager::ModelOrigin::ExplicitConfig,
+            omc_models_manager::ModelOrigin::ExplicitConfig,
         ));
         session.thread_id = root.thread_id;
 
@@ -638,7 +638,7 @@ async fn spawn_agent_service_tier_inheritance_uses_root_preference_and_child_mod
         session.services.models_manager = Arc::new(StaticModelsManager::new(
             /*auth_manager*/ None,
             service_tier_test_catalog(),
-            codex_models_manager::ModelOrigin::ExplicitConfig,
+            omc_models_manager::ModelOrigin::ExplicitConfig,
         ));
         session.thread_id = root.thread_id;
 
@@ -951,7 +951,7 @@ async fn spawn_agent_keeps_the_registered_id_for_an_assigned_name() -> anyhow::R
         .start_thread(StartThreadOptions::new(config.clone()))
         .await?;
     bind_session_to_thread(&mut session, &root.thread);
-    turn.multi_agent_version = codex_protocol::protocol::MultiAgentVersion::V2;
+    turn.multi_agent_version = omc_protocol::protocol::MultiAgentVersion::V2;
     let pairs = turn
         .initial_environments
         .environment_ids(&session.services.model_id_mapping)
@@ -969,7 +969,7 @@ async fn spawn_agent_keeps_the_registered_id_for_an_assigned_name() -> anyhow::R
         })),
     );
     Arc::make_mut(&mut call.step_context).environment_names =
-        codex_environment_id::EnvironmentNames::Assigned(pairs.into());
+        omc_environment_id::EnvironmentNames::Assigned(pairs.into());
     SpawnAgentHandlerV2::default().handle(call).await?;
     let child_id = manager
         .captured_ops()
@@ -1003,7 +1003,7 @@ async fn multi_agent_v2_spawn_without_history_allows_agent_type_override() {
         .expect("test config should allow feature update");
     let mut turn = turn;
     turn.config = Arc::new(config);
-    turn.multi_agent_version = codex_protocol::protocol::MultiAgentVersion::V2;
+    turn.multi_agent_version = omc_protocol::protocol::MultiAgentVersion::V2;
     let parent_provider_id = turn.config.model_provider_id.clone();
 
     let output = SpawnAgentHandlerV2::default()
@@ -4050,7 +4050,7 @@ async fn multi_agent_v2_interrupt_agent_accepts_unloaded_task_name_target() {
         CodexAuth::from_api_key("dummy"),
         config.model_provider.clone(),
         config.codex_home.to_path_buf(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         Some(state_db.clone()),
     );
     let root = manager
@@ -4391,7 +4391,7 @@ async fn tool_handlers_cascade_close_and_resume_and_keep_explicitly_closed_subtr
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,

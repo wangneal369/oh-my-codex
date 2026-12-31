@@ -7,45 +7,45 @@ use anyhow::anyhow;
 use anyhow::bail;
 use clap::ArgGroup;
 use clap::builder::TypedValueParser;
-use codex_config::ConfigLayerSource;
-use codex_config::types::AppToolApproval;
-use codex_config::types::McpServerAuth;
-use codex_config::types::McpServerConfig;
-use codex_config::types::McpServerOAuthConfig;
-use codex_config::types::McpServerTransportConfig;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_core::McpManager;
-use codex_core::config::Config;
-use codex_core::config::ConfigBuilder;
-use codex_core::config::LoaderOverrides;
-use codex_core::config::edit::ConfigEditsBuilder;
-use codex_core::config::find_codex_home;
-use codex_core::plugins_manager_for_config;
-use codex_exec_server::EnvironmentManager;
-use codex_exec_server::HttpClient;
-use codex_exec_server::RouteAwareHttpClient;
-use codex_extension_api::McpServerContributionContext;
-use codex_login::AuthManager;
-use codex_mcp::McpOAuthLoginSupport;
-use codex_mcp::McpRuntimeContext;
-use codex_mcp::apply_http_headers_helper;
-use codex_mcp::compute_auth_statuses;
-use codex_mcp::discover_supported_scopes;
-use codex_mcp::ema_auth_scope;
-use codex_mcp::oauth_login_support;
-use codex_mcp::resolve_oauth_callback;
-use codex_mcp::resolve_oauth_scopes;
-use codex_protocol::protocol::McpAuthStatus;
-use codex_rmcp_client::McpOAuthCallbackMode;
-use codex_rmcp_client::McpOAuthClientRegistration;
-use codex_rmcp_client::OAuthDiscoveryTimeout;
-use codex_rmcp_client::StreamableHttpRedirectMode;
-use codex_rmcp_client::delete_enterprise_oauth_tokens;
-use codex_rmcp_client::delete_oauth_tokens;
-use codex_rmcp_client::resolve_mcp_oauth_callback_url;
-use codex_utils_cli::CliConfigOverrides;
-use codex_utils_cli::format_env_display;
-use codex_utils_redacted_string::RedactedString;
+use omc_config::ConfigLayerSource;
+use omc_config::types::AppToolApproval;
+use omc_config::types::McpServerAuth;
+use omc_config::types::McpServerConfig;
+use omc_config::types::McpServerOAuthConfig;
+use omc_config::types::McpServerTransportConfig;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_core::McpManager;
+use omc_core::config::Config;
+use omc_core::config::ConfigBuilder;
+use omc_core::config::LoaderOverrides;
+use omc_core::config::edit::ConfigEditsBuilder;
+use omc_core::config::find_codex_home;
+use omc_core::plugins_manager_for_config;
+use omc_exec_server::EnvironmentManager;
+use omc_exec_server::HttpClient;
+use omc_exec_server::RouteAwareHttpClient;
+use omc_extension_api::McpServerContributionContext;
+use omc_login::AuthManager;
+use omc_mcp::McpOAuthLoginSupport;
+use omc_mcp::McpRuntimeContext;
+use omc_mcp::apply_http_headers_helper;
+use omc_mcp::compute_auth_statuses;
+use omc_mcp::discover_supported_scopes;
+use omc_mcp::ema_auth_scope;
+use omc_mcp::oauth_login_support;
+use omc_mcp::resolve_oauth_callback;
+use omc_mcp::resolve_oauth_scopes;
+use omc_protocol::protocol::McpAuthStatus;
+use omc_rmcp_client::McpOAuthCallbackMode;
+use omc_rmcp_client::McpOAuthClientRegistration;
+use omc_rmcp_client::OAuthDiscoveryTimeout;
+use omc_rmcp_client::StreamableHttpRedirectMode;
+use omc_rmcp_client::delete_enterprise_oauth_tokens;
+use omc_rmcp_client::delete_oauth_tokens;
+use omc_rmcp_client::resolve_mcp_oauth_callback_url;
+use omc_utils_cli::CliConfigOverrides;
+use omc_utils_cli::format_env_display;
+use omc_utils_redacted_string::RedactedString;
 
 use crate::cloud_config;
 use crate::mcp_login::McpLoginMode;
@@ -425,7 +425,7 @@ async fn run_add(config: &Config, add_args: AddArgs) -> Result<()> {
     let new_entry = McpServerConfig {
         auth: Default::default(),
         transport: transport.clone(),
-        environment_id: codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+        environment_id: omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
         enabled: true,
         required: false,
         startup_readiness: Default::default(),
@@ -540,7 +540,7 @@ async fn load_mcp_manager(config: &Config) -> Result<McpManager> {
 }
 
 async fn run_login(config: &Config, login_args: LoginArgs) -> Result<()> {
-    codex_rmcp_client::ensure_oauth_storage_enabled(config.mcp_oauth_credentials_store_mode)?;
+    omc_rmcp_client::ensure_oauth_storage_enabled(config.mcp_oauth_credentials_store_mode)?;
     let mcp_manager = load_mcp_manager(config).await?;
     let mcp_servers = mcp_manager.configured_servers(config).await;
 
@@ -558,7 +558,7 @@ async fn run_login(config: &Config, login_args: LoginArgs) -> Result<()> {
         bail!("No MCP server named '{name}' found.");
     };
 
-    if matches!(server.auth, codex_config::types::McpServerAuth::EmaAuth) {
+    if matches!(server.auth, omc_config::types::McpServerAuth::EmaAuth) {
         bail!(
             "Enterprise MCP authorization is managed by Codex account sign-in. Open Codex to sign in."
         );
@@ -704,7 +704,7 @@ async fn run_list(config: &Config, list_args: ListArgs) -> Result<()> {
     let runtime_config = mcp_manager
         .runtime_config(McpServerContributionContext::global(config))
         .await;
-    let effective_mcp_servers = codex_mcp::effective_mcp_servers(&runtime_config, auth.as_ref());
+    let effective_mcp_servers = omc_mcp::effective_mcp_servers(&runtime_config, auth.as_ref());
 
     let mut entries: Vec<_> = mcp_servers.iter().collect();
     entries.sort_by_key(|(name, _)| *name);
@@ -940,12 +940,12 @@ async fn run_list(config: &Config, list_args: ListArgs) -> Result<()> {
     Ok(())
 }
 
-fn helper_env_names(helper: Option<&codex_config::McpHttpHeadersHelper>) -> Vec<&str> {
+fn helper_env_names(helper: Option<&omc_config::McpHttpHeadersHelper>) -> Vec<&str> {
     helper
         .and_then(|helper| helper.env_vars.as_deref())
         .unwrap_or_default()
         .iter()
-        .map(codex_config::McpServerEnvVar::name)
+        .map(omc_config::McpServerEnvVar::name)
         .collect()
 }
 

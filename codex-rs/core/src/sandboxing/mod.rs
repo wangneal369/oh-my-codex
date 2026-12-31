@@ -13,24 +13,24 @@ use crate::exec::capture_sandbox_request;
 #[cfg(target_os = "macos")]
 use crate::spawn::CODEX_SANDBOX_ENV_VAR;
 use crate::spawn::CODEX_SANDBOX_NETWORK_DISABLED_ENV_VAR;
-use codex_file_system::FileSystemSandboxContext;
-use codex_network_proxy::ManagedNetworkSandboxContext;
-use codex_network_proxy::RemoteNetworkProxyLaunchConfig;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::error::CodexErr;
-use codex_protocol::exec_output::ExecToolCallOutput;
-use codex_protocol::models::PermissionProfile;
-pub use codex_protocol::models::SandboxPermissions;
-use codex_protocol::sandbox::SandboxOverride;
-use codex_sandboxing::SandboxExecRequest;
-use codex_sandboxing::SandboxManager;
-use codex_sandboxing::SandboxTransformRequest;
-use codex_sandboxing::SandboxType;
-use codex_sandboxing::WindowsSandboxFilesystemOverrides;
-use codex_sandboxing::WrappedSandboxCommand;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
-use codex_utils_string::truncate_middle_with_token_budget;
+use omc_file_system::FileSystemSandboxContext;
+use omc_network_proxy::ManagedNetworkSandboxContext;
+use omc_network_proxy::RemoteNetworkProxyLaunchConfig;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::error::CodexErr;
+use omc_protocol::exec_output::ExecToolCallOutput;
+use omc_protocol::models::PermissionProfile;
+pub use omc_protocol::models::SandboxPermissions;
+use omc_protocol::sandbox::SandboxOverride;
+use omc_sandboxing::SandboxExecRequest;
+use omc_sandboxing::SandboxManager;
+use omc_sandboxing::SandboxTransformRequest;
+use omc_sandboxing::SandboxType;
+use omc_sandboxing::WindowsSandboxFilesystemOverrides;
+use omc_sandboxing::WrappedSandboxCommand;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
+use omc_utils_string::truncate_middle_with_token_budget;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 
@@ -42,7 +42,7 @@ pub(crate) struct ExecOptions {
 
 #[derive(Clone, Debug)]
 pub(crate) struct ExecServerEnvConfig {
-    pub(crate) policy: codex_exec_server::ExecEnvPolicy,
+    pub(crate) policy: omc_exec_server::ExecEnvPolicy,
     pub(crate) local_policy_env: HashMap<String, String>,
 }
 
@@ -51,7 +51,7 @@ pub struct ExecRequest {
     // Only the capture adapter takes ownership. Other launchers borrow the prepared workload.
     launch: SandboxExecRequest,
     pub(crate) exec_server_env_config: Option<ExecServerEnvConfig>,
-    pub(crate) exec_server_shell_snapshot: Option<codex_exec_server::ShellSnapshotRequest>,
+    pub(crate) exec_server_shell_snapshot: Option<omc_exec_server::ShellSnapshotRequest>,
     pub expiration: ExecExpiration,
     pub capture_policy: ExecCapturePolicy,
     pub windows_sandbox_workspace_roots: Vec<AbsolutePathBuf>,
@@ -244,7 +244,7 @@ impl ExecRequest {
             } else {
                 Vec::new()
             };
-        codex_exec_server::run_integrity_checks((&request).into()).await;
+        omc_exec_server::run_integrity_checks((&request).into()).await;
         let sandbox = request.sandbox;
         let windows_sandbox_policy_cwd = &request.sandbox_policy_cwd;
         let windows_sandbox_level = request.windows_sandbox_level;
@@ -304,7 +304,7 @@ impl ExecRequest {
 pub async fn execute_env(
     exec_request: ExecRequest,
     stdout_stream: Option<StdoutStream>,
-) -> codex_protocol::error::Result<ExecToolCallOutput> {
+) -> omc_protocol::error::Result<ExecToolCallOutput> {
     execute_exec_request_with_after_spawn(exec_request, stdout_stream, /*after_spawn*/ None).await
 }
 
@@ -312,7 +312,7 @@ pub async fn execute_exec_request_with_after_spawn(
     exec_request: ExecRequest,
     stdout_stream: Option<StdoutStream>,
     after_spawn: Option<Box<dyn FnOnce() + Send>>,
-) -> codex_protocol::error::Result<ExecToolCallOutput> {
+) -> omc_protocol::error::Result<ExecToolCallOutput> {
     capture_sandbox_request(
         exec_request.launch,
         ExecOptions {

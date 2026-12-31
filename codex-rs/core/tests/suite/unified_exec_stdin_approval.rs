@@ -2,28 +2,28 @@
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_core::TurnInputRequest;
-use codex_core::config::Config;
-use codex_core::config::Constrained;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_features::Feature;
-use codex_protocol::approvals::ExecApprovalKind;
-use codex_protocol::models::AdditionalPermissionProfile;
-use codex_protocol::models::FileSystemPermissions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::GranularApprovalConfig;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::request_permissions::PermissionGrantScope;
-use codex_protocol::request_permissions::RequestPermissionsResponse;
-use codex_protocol::user_input::UserInput;
+use omc_core::TurnInputRequest;
+use omc_core::config::Config;
+use omc_core::config::Constrained;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_features::Feature;
+use omc_protocol::approvals::ExecApprovalKind;
+use omc_protocol::models::AdditionalPermissionProfile;
+use omc_protocol::models::FileSystemPermissions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::GranularApprovalConfig;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::request_permissions::PermissionGrantScope;
+use omc_protocol::request_permissions::RequestPermissionsResponse;
+use omc_protocol::user_input::UserInput;
 use core_test_support::AnswerPrompt;
 use core_test_support::create_directory_symlink;
 use core_test_support::responses::ev_assistant_message;
@@ -326,11 +326,11 @@ async fn strict_stdin_review_reaches_guardian_with_sandbox_prompts_disabled() ->
     #[derive(Default)]
     struct ReviewedCalls(Mutex<Vec<String>>);
 
-    impl codex_extension_api::ApprovalReviewContributor for ReviewedCalls {
+    impl omc_extension_api::ApprovalReviewContributor for ReviewedCalls {
         fn decide<'a>(
             &'a self,
-            input: &'a codex_extension_api::ApprovalDecisionInput<'_>,
-        ) -> codex_extension_api::ExtensionFuture<'a, Option<codex_extension_api::ApprovalDecision>>
+            input: &'a omc_extension_api::ApprovalDecisionInput<'_>,
+        ) -> omc_extension_api::ExtensionFuture<'a, Option<omc_extension_api::ApprovalDecision>>
         {
             self.0
                 .lock()

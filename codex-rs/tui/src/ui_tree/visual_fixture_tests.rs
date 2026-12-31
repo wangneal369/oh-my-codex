@@ -212,7 +212,7 @@ fn parse_fixture(source: &str) -> Result<Fixture, String> {
 }
 
 fn fixture_names(directory: &str) -> Vec<String> {
-    let mut names: Vec<_> = if codex_utils_cargo_bin::runfiles_available()
+    let mut names: Vec<_> = if omc_utils_cargo_bin::runfiles_available()
         && let Some(manifest) = std::env::var_os("RUNFILES_MANIFEST_FILE")
     {
         // Manifest-only runs can lack a fixture directory. Bazel workers with
@@ -230,7 +230,7 @@ fn fixture_names(directory: &str) -> Vec<String> {
             .map(str::to_owned)
             .collect()
     } else {
-        let directory = codex_utils_cargo_bin::find_resource!(directory).unwrap();
+        let directory = omc_utils_cargo_bin::find_resource!(directory).unwrap();
         std::fs::read_dir(directory)
             .unwrap()
             .map(|entry| entry.unwrap())
@@ -313,7 +313,7 @@ fn export_react_inputs() {
     let mut samples = BTreeMap::new();
     for name in fixture_names(FIXTURE_DIR) {
         let resource = format!("{FIXTURE_DIR}/{name}");
-        let file = codex_utils_cargo_bin::find_resource!(resource).unwrap();
+        let file = omc_utils_cargo_bin::find_resource!(resource).unwrap();
         let fixture = parse_fixture(&std::fs::read_to_string(file).unwrap()).unwrap();
         let stem = name.strip_suffix(".md").unwrap();
         for (variant_name, variant) in fixture.variants {
@@ -336,7 +336,7 @@ fn render_fixtures() {
     let update = regeneration_requested(std::env::var_os("UI_TREE_REGENERATE").as_deref());
     let temporary = update.then(|| {
         assert!(
-            !codex_utils_cargo_bin::runfiles_available(),
+            !omc_utils_cargo_bin::runfiles_available(),
             "regenerate fixtures with `just test` from a Cargo checkout"
         );
         tempfile::tempdir().unwrap()
@@ -357,7 +357,7 @@ fn render_fixtures() {
         Mode::Compare
     };
     // Bazel hands these same captures to the read-only CI verifier.
-    let local = mode == Mode::Compare && !codex_utils_cargo_bin::runfiles_available();
+    let local = mode == Mode::Compare && !omc_utils_cargo_bin::runfiles_available();
     let scratch = (local && output.is_none()).then(|| tempfile::tempdir().unwrap());
     let output = output.or_else(|| scratch.as_ref().map(|dir| dir.path().to_owned()));
     if let Some(dir) = &output {
@@ -378,7 +378,7 @@ fn render_fixtures() {
     };
     for name in fixture_names(directory) {
         let resource = format!("{directory}/{name}");
-        let path = codex_utils_cargo_bin::find_resource!(resource).unwrap();
+        let path = omc_utils_cargo_bin::find_resource!(resource).unwrap();
         let source = std::fs::read_to_string(&path).unwrap();
         let fixture = parse_fixture(&source).unwrap_or_else(|err| panic!("{name}: {err}"));
         assert!(!fixture.variants.is_empty(), "{name}: no variants");
@@ -481,7 +481,7 @@ fn render_fixtures() {
     assert!(failures.is_empty(), "failed UI Tree fixtures: {failures:?}");
     if local {
         let script =
-            codex_utils_cargo_bin::find_resource!("tools/ui_tree/fixture_layout.py").unwrap();
+            omc_utils_cargo_bin::find_resource!("tools/ui_tree/fixture_layout.py").unwrap();
         let result = Command::new(if cfg!(windows) { "python" } else { "python3" })
             .arg(script)
             .arg("--captures")
@@ -777,7 +777,7 @@ fn preview_digests(directory: &Path) -> BTreeMap<String, String> {
     struct Previews {
         cases: BTreeMap<String, Preview>,
     }
-    let script = codex_utils_cargo_bin::find_resource!("tools/ui_tree/ui_tree_previews.py")
+    let script = omc_utils_cargo_bin::find_resource!("tools/ui_tree/ui_tree_previews.py")
         .expect("UI Tree preview rasterizer");
     let previews = directory.join("previews");
     let status = Command::new("uv")

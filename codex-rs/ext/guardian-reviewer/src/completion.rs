@@ -1,18 +1,18 @@
 //! Converts reviewer outcomes into decisions and reports. The host publishes these
 //! reports and applies them only to the action whose evidence was reviewed.
 
-use codex_analytics::GuardianReviewAnalyticsResult;
-use codex_analytics::GuardianReviewDecision;
-use codex_analytics::GuardianReviewTerminalStatus;
-use codex_prompts::ResolvedModelMessages;
-use codex_prompts::render_guardian_rejection;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::protocol::GuardianAssessmentEvent;
-use codex_protocol::protocol::GuardianAssessmentOutcome;
-use codex_protocol::protocol::GuardianAssessmentStatus;
-use codex_protocol::protocol::GuardianRiskLevel;
-use codex_protocol::protocol::GuardianUserAuthorization;
-use codex_protocol::protocol::ReviewDecision;
+use omc_analytics::GuardianReviewAnalyticsResult;
+use omc_analytics::GuardianReviewDecision;
+use omc_analytics::GuardianReviewTerminalStatus;
+use omc_prompts::ResolvedModelMessages;
+use omc_prompts::render_guardian_rejection;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::protocol::GuardianAssessmentEvent;
+use omc_protocol::protocol::GuardianAssessmentOutcome;
+use omc_protocol::protocol::GuardianAssessmentStatus;
+use omc_protocol::protocol::GuardianRiskLevel;
+use omc_protocol::protocol::GuardianUserAuthorization;
+use omc_protocol::protocol::ReviewDecision;
 
 use crate::GuardianReviewError;
 use crate::GuardianReviewOutcome;

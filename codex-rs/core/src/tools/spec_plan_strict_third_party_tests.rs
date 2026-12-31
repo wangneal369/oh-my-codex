@@ -1,7 +1,7 @@
 //! Strict Code Mode Only: deferral, mode overrides, and hidden/denied tools.
 use super::*;
 use crate::tools::registry::ToolRegistry;
-use codex_extension_api::ToolPolicy;
+use omc_extension_api::ToolPolicy;
 use pretty_assertions::assert_eq;
 use tracing_test::internal::MockWriter;
 

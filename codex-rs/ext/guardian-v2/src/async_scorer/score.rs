@@ -9,9 +9,9 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::SystemTime;
 
-use codex_extension_api::ExtensionMetrics;
-use codex_extension_api::ToolStartInput;
-use codex_protocol::security_risk::SecurityRiskScore;
+use omc_extension_api::ExtensionMetrics;
+use omc_extension_api::ToolStartInput;
+use omc_protocol::security_risk::SecurityRiskScore;
 
 use super::authorization::ScoreAuthorization;
 use super::wrapper_lag::WrapperLag;

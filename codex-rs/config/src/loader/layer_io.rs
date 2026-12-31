@@ -6,11 +6,11 @@ use super::macos::load_managed_admin_config_layer;
 use crate::diagnostics::config_error_from_toml;
 use crate::diagnostics::io_error_from_config_error;
 use crate::state::LoaderOverrides;
-use codex_file_system::ExecutorFileSystem;
+use omc_file_system::ExecutorFileSystem;
 #[cfg(windows)]
-use codex_file_system::GetMetadataOptions;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_file_system::GetMetadataOptions;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use std::io;
 use std::path::Path;
 use std::path::PathBuf;

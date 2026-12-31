@@ -1,24 +1,24 @@
 [package]
-name = "codex-otel"
+name = "omc-otel"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [lib]
 doctest = false
-name = "codex_otel"
+name = "omc_otel"
 path = "src/lib.rs"
 
 [lints]
 workspace = true
 
 [dependencies]
-codex-api = { workspace = true }
-codex-http-client = { workspace = true }
-codex-model-provider-info = { workspace = true }
-codex-protocol = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-string = { workspace = true }
+omc-api = { workspace = true }
+omc-http-client = { workspace = true }
+omc-model-provider-info = { workspace = true }
+omc-protocol = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-string = { workspace = true }
 http = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 strum_macros = { workspace = true }

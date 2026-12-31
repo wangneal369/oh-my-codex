@@ -14,18 +14,18 @@ use std::process::Stdio;
 use std::time::Duration;
 use std::time::Instant;
 
-use codex_config::ConfigPathContext;
-use codex_config::format_config_layer_source;
-use codex_config::permissions_toml::FilesystemPermissionToml;
-use codex_core::config::Config;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSandboxPolicyContext;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_absolute_path::AbsolutePathBufGuard;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_config::ConfigPathContext;
+use omc_config::format_config_layer_source;
+use omc_config::permissions_toml::FilesystemPermissionToml;
+use omc_core::config::Config;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSandboxPolicyContext;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::AbsolutePathBufGuard;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 use tokio::process::Command;
 
 use super::CheckStatus;
@@ -287,7 +287,7 @@ fn source(config: &Config, path: &PathUri) -> String {
             .map(|(key, origin)| {
                 format!(
                     "{key} in {}",
-                    format_config_layer_source(&origin.name, codex_config::CONFIG_TOML_FILE)
+                    format_config_layer_source(&origin.name, omc_config::CONFIG_TOML_FILE)
                 )
             })
             .collect::<BTreeSet<_>>();

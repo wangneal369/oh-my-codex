@@ -1,15 +1,15 @@
-use codex_extension_api::ExtensionMetrics;
-use codex_otel::THREAD_SKILLS_COUNT_METRIC_BUCKETS;
-use codex_otel::THREAD_SKILLS_DESCRIPTION_TRUNCATED_CHARS_BUCKETS;
-use codex_otel::THREAD_SKILLS_DESCRIPTION_TRUNCATED_CHARS_METRIC;
-use codex_otel::THREAD_SKILLS_ENABLED_TOTAL_METRIC;
-use codex_otel::THREAD_SKILLS_KEPT_TOTAL_METRIC;
-use codex_otel::THREAD_SKILLS_TRUNCATED_BUCKETS;
-use codex_otel::THREAD_SKILLS_TRUNCATED_METRIC;
+use omc_extension_api::ExtensionMetrics;
+use omc_otel::THREAD_SKILLS_COUNT_METRIC_BUCKETS;
+use omc_otel::THREAD_SKILLS_DESCRIPTION_TRUNCATED_CHARS_BUCKETS;
+use omc_otel::THREAD_SKILLS_DESCRIPTION_TRUNCATED_CHARS_METRIC;
+use omc_otel::THREAD_SKILLS_ENABLED_TOTAL_METRIC;
+use omc_otel::THREAD_SKILLS_KEPT_TOTAL_METRIC;
+use omc_otel::THREAD_SKILLS_TRUNCATED_BUCKETS;
+use omc_otel::THREAD_SKILLS_TRUNCATED_METRIC;
 
 use crate::render::SkillMetadataBudget;
 use crate::render::SkillRenderReport;
-use codex_config::SkillCatalogLayout;
+use omc_config::SkillCatalogLayout;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum CatalogSurface {

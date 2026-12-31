@@ -3,11 +3,11 @@
 use super::*;
 use axum::Json;
 use axum::routing::get;
-use codex_app_server_protocol::PluginInstalledResponse;
-use codex_app_server_protocol::PluginReconcileResponse;
-use codex_app_server_protocol::SkillMetadata;
-use codex_app_server_protocol::SkillsListParams;
-use codex_app_server_protocol::SkillsListResponse;
+use omc_app_server_protocol::PluginInstalledResponse;
+use omc_app_server_protocol::PluginReconcileResponse;
+use omc_app_server_protocol::SkillMetadata;
+use omc_app_server_protocol::SkillsListParams;
+use omc_app_server_protocol::SkillsListResponse;
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use pretty_assertions::assert_eq;

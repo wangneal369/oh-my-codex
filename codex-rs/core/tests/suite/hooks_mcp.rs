@@ -1,4 +1,4 @@
-use codex_mcp::McpServerKey;
+use omc_mcp::McpServerKey;
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
@@ -6,26 +6,26 @@ use std::time::Duration;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_config::McpStartupReadiness;
-use codex_config::types::AppToolApproval;
-use codex_config::types::ApprovalsReviewer;
-use codex_config::types::McpServerConfig;
-use codex_config::types::McpServerTransportConfig;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_core::config::Config;
-use codex_features::Feature;
-use codex_protocol::mcp::McpServerConnectionStatus;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookRunStatus;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::user_input::UserInput;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_config::McpStartupReadiness;
+use omc_config::types::AppToolApproval;
+use omc_config::types::ApprovalsReviewer;
+use omc_config::types::McpServerConfig;
+use omc_config::types::McpServerTransportConfig;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_core::config::Config;
+use omc_features::Feature;
+use omc_protocol::mcp::McpServerConnectionStatus;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookRunStatus;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::user_input::UserInput;
+use omc_utils_path_uri::LegacyAppPathString;
 use core_test_support::hooks::trust_discovered_hooks;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;
@@ -459,7 +459,7 @@ fn enable_hooks_and_rmcp_server(
         config,
         rmcp_test_server_bin,
         approval_mode,
-        codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+        omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
     );
 }
 

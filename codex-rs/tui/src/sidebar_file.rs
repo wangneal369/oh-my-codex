@@ -2,7 +2,7 @@
 
 use crate::markdown_render::FileLink;
 use crate::terminal_hyperlinks::SAFE_WORKSPACE_EXTENSIONS;
-use codex_utils_path_uri::PathUri;
+use omc_utils_path_uri::PathUri;
 use std::path::Path;
 
 /// The explicit Linux chooser can outlive its tab only once the tab accepts
@@ -330,7 +330,7 @@ impl LocalFile {
                 Ok(())
             };
             let url = reference.absoluteString().ok_or(CHANGED)?.to_string();
-            let mut command = codex_utils_process::background_command("/usr/bin/open");
+            let mut command = omc_utils_process::background_command("/usr/bin/open");
             command.current_dir("/");
             check()?;
             // Revealing a folder stays safe if it is renamed to an application bundle.

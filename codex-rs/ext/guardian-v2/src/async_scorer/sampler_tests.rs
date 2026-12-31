@@ -1,31 +1,31 @@
 use anyhow::Result;
-use codex_api::ApiError;
-use codex_context_fragments::RenderedFragment;
-use codex_core::cyber_access_program::ApiKeyCyberAccessPrograms;
-use codex_extension_api::ContextualUserFragment;
-use codex_extension_api::ExtensionMetrics;
-use codex_guardian_context::PreviousReviews;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_login::AgentIdentityAuthPolicy;
-use codex_login::AuthHeaders;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::ExternalAuth;
-use codex_login::ExternalAuthFuture;
-use codex_login::ExternalAuthRefreshContext;
-use codex_model_provider::create_model_provider;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_prompts::GuardianClassifierInstructions;
-use codex_protocol::ResponseItemId;
-use codex_protocol::ThreadId;
-use codex_protocol::TranscriptFormat;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::turn_input::CyberAccessProgram;
-use codex_thread_context_ids_test_support::thread_context_ids;
+use omc_api::ApiError;
+use omc_context_fragments::RenderedFragment;
+use omc_core::cyber_access_program::ApiKeyCyberAccessPrograms;
+use omc_extension_api::ContextualUserFragment;
+use omc_extension_api::ExtensionMetrics;
+use omc_guardian_context::PreviousReviews;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_login::AgentIdentityAuthPolicy;
+use omc_login::AuthHeaders;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::ExternalAuth;
+use omc_login::ExternalAuthFuture;
+use omc_login::ExternalAuthRefreshContext;
+use omc_model_provider::create_model_provider;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_prompts::GuardianClassifierInstructions;
+use omc_protocol::ResponseItemId;
+use omc_protocol::ThreadId;
+use omc_protocol::TranscriptFormat;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::turn_input::CyberAccessProgram;
+use omc_thread_context_ids_test_support::thread_context_ids;
 use core_test_support::responses;
 use core_test_support::responses::WebSocketConnectionConfig;
 use core_test_support::responses::ev_assistant_message;
@@ -69,7 +69,7 @@ impl LunaSampler {
     ) -> Result<String, LunaSamplerError> {
         let evidence = std::mem::take(&mut request.input)
             .into_iter()
-            .map(codex_history::ResponseItemEnvelope::new)
+            .map(omc_history::ResponseItemEnvelope::new)
             .collect();
         let (input, input_tokens) =
             Self::finish_input(&request, LunaSampler::prepare_setup(&request), evidence);
@@ -80,7 +80,7 @@ impl LunaSampler {
                 input_tokens,
                 max_input_tokens: self.max_input_tokens(),
                 existing_context_tokens: 0,
-                cursor: codex_guardian_context::TranscriptCursor {
+                cursor: omc_guardian_context::TranscriptCursor {
                     parent_history_version: 0,
                     transcript_entry_count: 1,
                 },
@@ -246,7 +246,7 @@ pub(in crate::async_scorer) fn sampler_config(base_url: String) -> LunaSamplerCo
         quote_guardian_replies: false,
         api_key_cyber_access_programs: ApiKeyCyberAccessPrograms::Disabled,
         inherit_parent_cyber_access_program: true,
-        workspace_routing: codex_model_provider::WorkspaceRoutingContext::new(
+        workspace_routing: omc_model_provider::WorkspaceRoutingContext::new(
             "https://chatgpt.com/backend-api".into(),
         ),
         provider: create_model_provider(
@@ -265,7 +265,7 @@ pub(in crate::async_scorer) fn sampler_config(base_url: String) -> LunaSamplerCo
         service_tier: None,
         guardian_catalog: None,
         luna_compaction_hash: None,
-        max_input_tokens: codex_guardian_context::DEFAULT_MAX_INPUT_TOKENS,
+        max_input_tokens: omc_guardian_context::DEFAULT_MAX_INPUT_TOKENS,
         metrics: None,
     }
 }
@@ -667,7 +667,7 @@ async fn preconnected_sampler_reuses_authenticated_websocket_for_classifications
         quote_guardian_replies: false,
         api_key_cyber_access_programs: ApiKeyCyberAccessPrograms::Disabled,
         inherit_parent_cyber_access_program: true,
-        workspace_routing: codex_model_provider::WorkspaceRoutingContext::new(
+        workspace_routing: omc_model_provider::WorkspaceRoutingContext::new(
             "https://chatgpt.com/backend-api".into(),
         ),
         provider,
@@ -681,7 +681,7 @@ async fn preconnected_sampler_reuses_authenticated_websocket_for_classifications
         service_tier: None,
         guardian_catalog: None,
         luna_compaction_hash: None,
-        max_input_tokens: codex_guardian_context::DEFAULT_MAX_INPUT_TOKENS,
+        max_input_tokens: omc_guardian_context::DEFAULT_MAX_INPUT_TOKENS,
         metrics: None,
     })
     .await?;
@@ -856,7 +856,7 @@ async fn sampler_returns_classification_token_before_terminal_response_events() 
         quote_guardian_replies: false,
         api_key_cyber_access_programs: ApiKeyCyberAccessPrograms::Disabled,
         inherit_parent_cyber_access_program: true,
-        workspace_routing: codex_model_provider::WorkspaceRoutingContext::new(
+        workspace_routing: omc_model_provider::WorkspaceRoutingContext::new(
             "https://chatgpt.com/backend-api".into(),
         ),
         provider,
@@ -870,7 +870,7 @@ async fn sampler_returns_classification_token_before_terminal_response_events() 
         service_tier: None,
         guardian_catalog: None,
         luna_compaction_hash: None,
-        max_input_tokens: codex_guardian_context::DEFAULT_MAX_INPUT_TOKENS,
+        max_input_tokens: omc_guardian_context::DEFAULT_MAX_INPUT_TOKENS,
         metrics: None,
     })
     .await?;
@@ -883,7 +883,7 @@ async fn sampler_returns_classification_token_before_terminal_response_events() 
             .input
             .iter()
             .cloned()
-            .map(codex_history::ResponseItemEnvelope::new)
+            .map(omc_history::ResponseItemEnvelope::new)
             .collect(),
     );
     let sample = super::ConversationSample {
@@ -892,7 +892,7 @@ async fn sampler_returns_classification_token_before_terminal_response_events() 
             input_tokens,
             max_input_tokens: sampler.max_input_tokens(),
             existing_context_tokens: 0,
-            cursor: codex_guardian_context::TranscriptCursor {
+            cursor: omc_guardian_context::TranscriptCursor {
                 parent_history_version: 0,
                 transcript_entry_count: 1,
             },
@@ -991,7 +991,7 @@ async fn sampler_retries_expired_websockets_on_another_warm_connection() -> Resu
     let mut request = sample_request("turn-1");
     request.input.insert(
         /*index*/ 0,
-        PreviousReviews::try_from_fragments(vec![codex_guardian_context::PreviousReview {
+        PreviousReviews::try_from_fragments(vec![omc_guardian_context::PreviousReview {
             id: ResponseItemId::from_server("review-trusted".to_owned()),
             fragment: "trusted review".to_owned(),
         }])?
@@ -1000,7 +1000,7 @@ async fn sampler_retries_expired_websockets_on_another_warm_connection() -> Resu
     );
     request.input.insert(
         /*index*/ 1,
-        ContextualUserFragment::into(codex_guardian_context::TrustedSkills {
+        ContextualUserFragment::into(omc_guardian_context::TrustedSkills {
             paths: vec!["/skills/review/SKILL.md".to_owned()],
         }),
     );

@@ -1,7 +1,7 @@
 //! Read-only queries against an existing state database.
 
 use anyhow::Result;
-use codex_protocol::ThreadId;
+use omc_protocol::ThreadId;
 use sqlx::Row;
 use std::path::PathBuf;
 use std::time::Duration;

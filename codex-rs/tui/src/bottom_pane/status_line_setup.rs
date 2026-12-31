@@ -284,7 +284,7 @@ pub(crate) enum StatuslineProviderActions {
     Hidden,
     CreateAndChoose {
         backend: Option<BackendId>,
-        thread_id: Option<codex_protocol::ThreadId>,
+        thread_id: Option<omc_protocol::ThreadId>,
     },
 }
 

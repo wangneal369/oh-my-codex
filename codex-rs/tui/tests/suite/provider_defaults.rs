@@ -12,7 +12,7 @@ use std::time::Duration;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn resume_lists_all_providers_and_fork_keeps_provider_filter() -> Result<()> {
-    let cwd = codex_utils_cargo_bin::repo_root()?;
+    let cwd = omc_utils_cargo_bin::repo_root()?;
     for action in ["resume", "fork"] {
         for (embedded, last, explicit) in [
             (false, false, false),
@@ -131,11 +131,11 @@ async fn fresh_startup_uses_the_saved_providers_catalog_on_the_first_turn() -> R
         let trusted = toml::Value::String(cwd.display().to_string());
         let gateway = wiremock::MockServer::start().await;
         let url = gateway.uri();
-        let mut catalog = codex_models_manager::bundled_models_response()?;
+        let mut catalog = omc_models_manager::bundled_models_response()?;
         catalog.models.truncate(/*len*/ 1);
         catalog.models[0].slug = "gateway-model".into();
         catalog.models[0].default_reasoning_level =
-            Some(codex_protocol::openai_models::ReasoningEffort::Medium);
+            Some(omc_protocol::openai_models::ReasoningEffort::Medium);
         let filtered = source == "filtered-file";
         catalog.models[0].supported_in_api = !filtered;
         let source = if source != "url" {

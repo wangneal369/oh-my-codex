@@ -1,10 +1,10 @@
 use super::*;
-use codex_history::RetainedContextEvent;
-use codex_history::RetainedInputSource;
-use codex_history::RetainedUserMessage;
-use codex_history::VerifiedAnswer;
-use codex_history::VerifiedQuestionAnswer;
-use codex_thread_context_ids_test_support::thread_context_ids;
+use omc_history::RetainedContextEvent;
+use omc_history::RetainedInputSource;
+use omc_history::RetainedUserMessage;
+use omc_history::VerifiedAnswer;
+use omc_history::VerifiedQuestionAnswer;
+use omc_thread_context_ids_test_support::thread_context_ids;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 
@@ -37,7 +37,7 @@ fn instructions_preserve_source_order_and_whole_records() {
     context.record_user_message(
         RetainedUserMessage {
             phase: None,
-            origin: codex_history::UserInputOrigin::User,
+            origin: omc_history::UserInputOrigin::User,
             turn_id: "revocation".to_owned(),
             message_id: Some("msg_revoke".to_owned()),
             text: "Do not publish after all.".to_owned(),
@@ -67,7 +67,7 @@ fn instructions_preserve_source_order_and_whole_records() {
     context.record_user_message(
         RetainedUserMessage {
             phase: None,
-            origin: codex_history::UserInputOrigin::User,
+            origin: omc_history::UserInputOrigin::User,
             turn_id: "oversized".to_owned(),
             message_id: Some("msg_large".to_owned()),
             text: "Permission is conditional. ".repeat(200),
@@ -121,7 +121,7 @@ fn ordinary_exchanges_keep_roles_and_drop_assistant_context_before_restrictions(
     context.record_assistant_message(
         RetainedUserMessage {
             phase: None,
-            origin: codex_history::UserInputOrigin::User,
+            origin: omc_history::UserInputOrigin::User,
             turn_id: "question".to_owned(),
             message_id: Some("question".to_owned()),
             text: format!(
@@ -136,7 +136,7 @@ fn ordinary_exchanges_keep_roles_and_drop_assistant_context_before_restrictions(
     context.record_user_message(
         RetainedUserMessage {
             phase: None,
-            origin: codex_history::UserInputOrigin::User,
+            origin: omc_history::UserInputOrigin::User,
             turn_id: "reply".to_owned(),
             message_id: Some("reply".to_owned()),
             text: "Yes, staging only.".to_owned(),
@@ -213,7 +213,7 @@ fn ordinary_exchanges_keep_roles_and_drop_assistant_context_before_restrictions(
     context.record_assistant_message(
         RetainedUserMessage {
             phase: None,
-            origin: codex_history::UserInputOrigin::User,
+            origin: omc_history::UserInputOrigin::User,
             turn_id: "large".to_owned(),
             message_id: Some("large".to_owned()),
             text: large_assistant.clone(),
@@ -350,7 +350,7 @@ fn delivery_uses_source_revision_and_complete_host_metadata() {
         message_id: Some("source".to_owned()),
         text: "Draft only. ".repeat(REPEATS),
         complete: true,
-        origin: codex_history::UserInputOrigin::User,
+        origin: omc_history::UserInputOrigin::User,
     };
     let compose = |retained: &RetainedContext| {
         transcript_context(
@@ -474,7 +474,7 @@ impl crate::SectionHistory for RetainedTranscript {
     fn retained_context(&self) -> Option<&RetainedContext> {
         Some(&self.retained)
     }
-    fn items(&self) -> Box<dyn Iterator<Item = &codex_protocol::models::ResponseItem> + Send + '_> {
+    fn items(&self) -> Box<dyn Iterator<Item = &omc_protocol::models::ResponseItem> + Send + '_> {
         Box::new(self.messages.iter().map(|envelope| &envelope.item))
     }
     fn items_with_sources(
@@ -569,7 +569,7 @@ fn both_reviewers_read_the_saved_sender_snapshot() {
             let delivered = original.clone().into_annotated_messages();
             assert!(delivered.iter().any(|message| matches!(
                 &message.item,
-                codex_protocol::models::ResponseItem::Message { content, .. }
+                omc_protocol::models::ResponseItem::Message { content, .. }
                     if content.contains(&expected)
             )));
             // Rebuilding the same delivery from saved metadata preserves its identity.
@@ -605,8 +605,8 @@ fn both_reviewers_read_the_saved_sender_snapshot() {
 
 fn sender_history(id: &str, text: &str) -> RetainedTranscript {
     let mut retained = RetainedContext::default();
-    let metadata = codex_history::CodexHarnessMetadata {
-        sender_user_messages: Some(Box::new(codex_history::SenderUserMessages {
+    let metadata = omc_history::CodexHarnessMetadata {
+        sender_user_messages: Some(Box::new(omc_history::SenderUserMessages {
             receiver_turn_id: "turn".to_owned(),
             receiver_message_id: id.to_owned(),
             text: text.to_owned(),
@@ -623,7 +623,7 @@ fn sender_history(id: &str, text: &str) -> RetainedTranscript {
 #[test]
 fn fixed_recovery_keeps_the_instruction_limit_next_to_a_large_sender_snapshot() {
     let limit =
-        codex_protocol::protocol::TruncationPolicy::Tokens(MAX_INSTRUCTION_TOKENS).byte_budget();
+        omc_protocol::protocol::TruncationPolicy::Tokens(MAX_INSTRUCTION_TOKENS).byte_budget();
     let text = "x".repeat(limit + 1);
     let history = sender_history("delivery", &text);
     let mut context =
@@ -705,7 +705,7 @@ fn transcript_original_requires_complete_source_proof_and_survives_budgeting() {
             message_id: Some("original".to_owned()),
             text: text.clone(),
             complete: true,
-            origin: codex_history::UserInputOrigin::User,
+            origin: omc_history::UserInputOrigin::User,
             phase: None,
         },
         RetainedInputSource::Local(Some(6)),
@@ -715,7 +715,7 @@ fn transcript_original_requires_complete_source_proof_and_survives_budgeting() {
         .source(retained.ordered_entries().next().unwrap().1)
         .unwrap();
     let mut item = crate::composition::user_message(vec![ContentItem::InputText { text }]);
-    item.set_id(Some(codex_protocol::ResponseItemId::from_server(
+    item.set_id(Some(omc_protocol::ResponseItemId::from_server(
         "original".to_owned(),
     )));
     // The later verified grant renders before the earlier transcript restriction.
@@ -737,7 +737,7 @@ fn transcript_original_requires_complete_source_proof_and_survives_budgeting() {
         retained,
         messages: vec![ResponseItemEnvelope {
             item,
-            metadata: Some(codex_history::CodexHarnessMetadata {
+            metadata: Some(omc_history::CodexHarnessMetadata {
                 retained_source: Some(source),
                 ..Default::default()
             }),
@@ -848,7 +848,7 @@ fn transcript_original_requires_complete_source_proof_and_survives_budgeting() {
         message_id: Some("earlier-grant".to_owned()),
         text: "Proceed.".to_owned(),
         complete: true,
-        origin: codex_history::UserInputOrigin::User,
+        origin: omc_history::UserInputOrigin::User,
         phase: None,
     };
     let source = history
@@ -861,14 +861,14 @@ fn transcript_original_requires_complete_source_proof_and_survives_budgeting() {
         .unwrap();
     let mut item =
         crate::composition::user_message(vec![ContentItem::InputText { text: grant.text }]);
-    item.set_id(Some(codex_protocol::ResponseItemId::from_server(
+    item.set_id(Some(omc_protocol::ResponseItemId::from_server(
         "earlier-grant".to_owned(),
     )));
     history.messages.insert(
         /*index*/ 0,
         ResponseItemEnvelope {
             item,
-            metadata: Some(codex_history::CodexHarnessMetadata {
+            metadata: Some(omc_history::CodexHarnessMetadata {
                 retained_source: Some(source),
                 ..Default::default()
             }),
@@ -882,7 +882,7 @@ fn transcript_original_requires_complete_source_proof_and_survives_budgeting() {
         message_id: Some("newer".to_owned()),
         text: "Do not publish. ".repeat(NEWEST_INSTRUCTION_REPEATS),
         complete: true,
-        origin: codex_history::UserInputOrigin::User,
+        origin: omc_history::UserInputOrigin::User,
         phase: None,
     };
     let source = history
@@ -896,12 +896,12 @@ fn transcript_original_requires_complete_source_proof_and_survives_budgeting() {
     let newest_id = source.id.clone();
     let mut item =
         crate::composition::user_message(vec![ContentItem::InputText { text: newer.text }]);
-    item.set_id(Some(codex_protocol::ResponseItemId::from_server(
+    item.set_id(Some(omc_protocol::ResponseItemId::from_server(
         "newer".to_owned(),
     )));
     history.messages.push(ResponseItemEnvelope {
         item,
-        metadata: Some(codex_history::CodexHarnessMetadata {
+        metadata: Some(omc_history::CodexHarnessMetadata {
             retained_source: Some(source),
             ..Default::default()
         }),
@@ -992,7 +992,7 @@ fn coalesced_repl_text_cannot_attest_to_host_omission_delivery() {
     history.retained.record_user_message(
         RetainedUserMessage {
             phase: None,
-            origin: codex_history::UserInputOrigin::User,
+            origin: omc_history::UserInputOrigin::User,
             turn_id: "turn".to_owned(),
             message_id: Some("instruction".to_owned()),
             text: "Do not publish.".to_owned(),
@@ -1011,7 +1011,7 @@ fn coalesced_repl_text_cannot_attest_to_host_omission_delivery() {
                 text: format!("{USER_OMISSION}\n"),
             }),
             Budgeted::required(ContentItem::InputImage {
-                image: codex_protocol::models::ImageReference::Inline {
+                image: omc_protocol::models::ImageReference::Inline {
                     image_url: Arc::from("data:image/png;base64,AA=="),
                 },
                 detail: None,

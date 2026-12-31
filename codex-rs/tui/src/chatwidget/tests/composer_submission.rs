@@ -4,20 +4,20 @@ use crate::bottom_pane::CommandPrefixHandling;
 use crate::bottom_pane::RestrictedInputMode;
 use crate::history_cell::ThreadRecapLoadingCell;
 use base64::Engine;
-use codex_app_server_protocol::ImageReference;
-use codex_protocol::models::ManagedFileSystemPermissions;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
+use omc_app_server_protocol::ImageReference;
+use omc_protocol::models::ManagedFileSystemPermissions;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
 use pretty_assertions::assert_eq;
 use std::collections::VecDeque;
 
 #[tokio::test]
 async fn cloud_recovery_fills_an_earlier_gap_without_replacing_the_active_copy() {
     use crate::history_cell::UserHistoryCell;
-    use codex_app_server_protocol::ThreadItem;
+    use omc_app_server_protocol::ThreadItem;
 
     let (mut chat, mut events, _ops) = make_chatwidget_manual(/*model_override*/ None).await;
     let reply = |id: &str, text: &str| {
@@ -61,7 +61,7 @@ async fn cloud_recovery_fills_an_earlier_gap_without_replacing_the_active_copy()
     let prompt = |id: &str, text: &str| ThreadItemPayload::UserMessage {
         id: id.into(),
         client_id: (!matches!(id, "legacy-echo" | "server-only")).then(|| id.into()),
-        content: vec![codex_app_server_protocol::UserInput::Text {
+        content: vec![omc_app_server_protocol::UserInput::Text {
             text: text.into(),
             text_elements: Vec::new(),
         }],
@@ -153,7 +153,7 @@ async fn cloud_recovery_fills_an_earlier_gap_without_replacing_the_active_copy()
     chat.thread_stream_disconnected = false;
     chat.handle_server_notification(
         ServerNotification::AgentMessageDelta(
-            codex_app_server_protocol::AgentMessageDeltaNotification {
+            omc_app_server_protocol::AgentMessageDeltaNotification {
                 thread_id: chat.thread_id().unwrap().to_string(),
                 turn_id: "Current".into(),
                 item_id: "pending".into(),
@@ -262,7 +262,7 @@ async fn cloud_recovery_settles_an_admitted_turn_before_its_stream_start() {
         let mut turn = app_server_turn(
             "admitted", status, /*duration_ms*/ None, /*error*/ None,
         );
-        turn.items_view = codex_app_server_protocol::TurnItemsView::NotLoaded;
+        turn.items_view = omc_app_server_protocol::TurnItemsView::NotLoaded;
         chat.replay_cloud_recovery(
             vec![turn],
             Some("admitted"),
@@ -303,9 +303,9 @@ async fn cloud_recovery_settles_an_admitted_turn_before_its_stream_start() {
             chat.thread_stream_disconnected = false;
         } else if running {
             assert!(!chat.maybe_send_next_queued_input());
-            let idle = codex_app_server_protocol::ThreadStatusChangedNotification {
+            let idle = omc_app_server_protocol::ThreadStatusChangedNotification {
                 thread_id: id.to_string(),
-                status: codex_app_server_protocol::ThreadStatus::Idle,
+                status: omc_app_server_protocol::ThreadStatus::Idle,
             };
             chat.handle_server_notification(
                 ServerNotification::ThreadStatusChanged(idle),
@@ -1585,7 +1585,7 @@ async fn enter_with_only_remote_images_submits_user_turn() {
     );
     assert_eq!(
         summary,
-        Some(codex_protocol::config_types::ReasoningSummary::Auto)
+        Some(omc_protocol::config_types::ReasoningSummary::Auto)
     );
     assert!(chat.remote_image_urls().is_empty());
 
@@ -2888,7 +2888,7 @@ async fn cloud_interrupt_retries_only_the_discarded_steer_after_handoff() {
         let legacy = || ThreadItemPayload::UserMessage {
             id: "legacy".into(),
             client_id: None,
-            content: vec![codex_app_server_protocol::UserInput::Text {
+            content: vec![omc_app_server_protocol::UserInput::Text {
                 text: "change direction".into(),
                 text_elements: Vec::new(),
             }],
@@ -2903,7 +2903,7 @@ async fn cloud_interrupt_retries_only_the_discarded_steer_after_handoff() {
             );
             if receipt == "legacy saved" {
                 turn.items
-                    .push(codex_app_server_protocol::ThreadItem::untimed(legacy()));
+                    .push(omc_app_server_protocol::ThreadItem::untimed(legacy()));
             }
             let turns = vec![turn];
             let mut corrected = crate::chatwidget::CloudReplayCorrections::default();
@@ -3299,8 +3299,8 @@ async fn default_shortcuts_edit_most_recent_queued_message() {
 #[tokio::test]
 async fn unbound_queued_message_edit_does_not_fall_back_to_alt_up() {
     let (mut chat, _rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
-    let mut config = codex_config::types::TuiKeymap::default();
-    config.chat.edit_queued_message = Some(codex_config::types::KeybindingsSpec::Many(Vec::new()));
+    let mut config = omc_config::types::TuiKeymap::default();
+    config.chat.edit_queued_message = Some(omc_config::types::KeybindingsSpec::Many(Vec::new()));
     let keymap = RuntimeKeymap::from_config(&config).expect("valid unbound queued edit");
     chat.apply_keymap_update(config, &keymap);
     chat.bottom_pane.set_task_running(/*running*/ true);
@@ -3319,9 +3319,9 @@ async fn unbound_queued_message_edit_does_not_fall_back_to_alt_up() {
 
 #[tokio::test]
 async fn queued_message_edit_hint_displays_configured_chords() {
-    use codex_config::types::KeybindingSpec;
-    use codex_config::types::KeybindingsSpec;
-    use codex_config::types::TuiKeymap;
+    use omc_config::types::KeybindingSpec;
+    use omc_config::types::KeybindingsSpec;
+    use omc_config::types::TuiKeymap;
 
     let (mut chat, _rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
     let mut config = TuiKeymap::default();
@@ -3790,7 +3790,7 @@ async fn switching_task_hosts_keeps_only_the_supported_reference_at_its_original
         };
         assert!(wire.ends_with(&expected), "{wire}");
         assert!(
-            codex_skills::extract_tool_mentions_with_sigil(wire, '@')
+            omc_skills::extract_tool_mentions_with_sigil(wire, '@')
                 .paths()
                 .all(|path| !path.starts_with("plugin://"))
         );
@@ -4153,8 +4153,8 @@ async fn image_submission_is_portable_for_new_turns_and_steers() {
                     id: "turn".into(),
                     client_turn_id: None,
                     root_turn_id: None,
-                    items_view: codex_app_server_protocol::TurnItemsView::Full,
-                    items: vec![codex_app_server_protocol::ThreadItem::untimed(
+                    items_view: omc_app_server_protocol::TurnItemsView::Full,
+                    items: vec![omc_app_server_protocol::ThreadItem::untimed(
                         ThreadItemPayload::UserMessage {
                             id: format!("recovered-{client_user_message_id}"),
                             client_id: echo_client_id.then(|| client_user_message_id.clone()),
@@ -4550,7 +4550,7 @@ async fn provider_error_recovers_only_the_rejected_steer() {
         .extend([accepted.clone(), rejected.clone()]);
 
     chat.show_provider_error(
-        codex_app_server_protocol::ModelProviderError::ModelProviderPolicyConflict {
+        omc_app_server_protocol::ModelProviderError::ModelProviderPolicyConflict {
             model_provider: "old-provider".into(),
             required_model_provider: "required-provider".into(),
         },
@@ -4579,7 +4579,7 @@ async fn provider_error_recovers_the_rejected_initial_prompt() {
         panic!("expected user turn");
     };
     chat.show_provider_error(
-        codex_app_server_protocol::ModelProviderError::ModelProviderNotConfigured {
+        omc_app_server_protocol::ModelProviderError::ModelProviderNotConfigured {
             model_provider: "old-provider".into(),
         },
         Some(&client_user_message_id),

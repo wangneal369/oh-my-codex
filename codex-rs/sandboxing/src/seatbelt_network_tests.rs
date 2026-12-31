@@ -5,9 +5,9 @@
 use super::CreateSeatbeltCommandArgsParams;
 use super::MACOS_PATH_TO_SEATBELT_EXECUTABLE;
 use super::create_seatbelt_command_args;
-use codex_network_proxy::ManagedNetworkSandboxContext;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::NetworkSandboxPolicy;
+use omc_network_proxy::ManagedNetworkSandboxContext;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::NetworkSandboxPolicy;
 use std::net::TcpListener;
 use std::net::TcpStream;
 use std::net::UdpSocket;

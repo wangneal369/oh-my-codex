@@ -15,7 +15,7 @@ use super::callbacks::text_callback;
 use super::callbacks::tool_callback;
 use super::callbacks::yield_control_callback;
 use crate::ToolPreload;
-use codex_code_mode_protocol::EnabledToolMetadata;
+use omc_code_mode_protocol::EnabledToolMetadata;
 
 const MAX_PRELOAD_BINDING_CHARS: usize = 96;
 
@@ -184,7 +184,7 @@ fn build_all_tools_value<'s>(
             let shared = *instructions
                 .entry(namespace)
                 .or_insert_with(|| v8::String::new(scope, &format!("\n\n{guidance}")));
-            let (text, declaration) = codex_code_mode_protocol::split_tool_declaration(
+            let (text, declaration) = omc_code_mode_protocol::split_tool_declaration(
                 &tool.description,
                 tool.signature.as_deref(),
             );

@@ -1,7 +1,7 @@
-use codex_features::Feature;
-use codex_features::Features;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::TUI_VISIBLE_COLLABORATION_MODES;
+use omc_features::Feature;
+use omc_features::Features;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::TUI_VISIBLE_COLLABORATION_MODES;
 
 pub fn request_user_input_available_modes(features: &Features) -> Vec<ModeKind> {
     TUI_VISIBLE_COLLABORATION_MODES

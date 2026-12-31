@@ -9,9 +9,9 @@ use crate::app::thread_views::ThreadView;
 use crate::backend_id::ThreadKey;
 use crate::bottom_pane::QueuedInputAction;
 use crate::tui::test_support::make_test_tui;
-use codex_app_server_client::AppServerEvent;
-use codex_core_plugins::remote::AccountSkill;
-use codex_core_plugins::remote::AccountSkillCatalog;
+use omc_app_server_client::AppServerEvent;
+use omc_core_plugins::remote::AccountSkill;
+use omc_core_plugins::remote::AccountSkillCatalog;
 use pretty_assertions::assert_eq;
 
 pub(super) fn widget(app: &App, tui: &mut tui::Tui) -> ChatWidget {
@@ -227,7 +227,7 @@ async fn connector_changes_invalidate_parked_views_on_their_backend() -> Result<
     app.handle_background_notification(key, turn_started_notification(key.thread_id, "running"));
     let store_id = app.thread_ledger.parked_stores[&key].store_id;
     let update = AppServerEvent::ServerNotification(Box::new(ServerNotification::AppListUpdated(
-        codex_app_server_protocol::AppListUpdatedNotification { data: Vec::new() },
+        omc_app_server_protocol::AppListUpdatedNotification { data: Vec::new() },
     )));
     for (owner, retained) in [(BackendId::new(), true), (key.backend_id, false)] {
         app.observe_parked_root_event(owner, &update).await;
@@ -266,7 +266,7 @@ async fn invalidated_root_unsubscribes_only_after_its_child_and_request_finish()
     let child = park_root(&mut app, &mut tui, key).await?;
     let target = owner.thread(ThreadId::new());
     let update =
-        ServerNotification::AppListUpdated(codex_app_server_protocol::AppListUpdatedNotification {
+        ServerNotification::AppListUpdated(omc_app_server_protocol::AppListUpdatedNotification {
             data: Vec::new(),
         });
     app.observe_parked_root_event(owner, &AppServerEvent::ServerNotification(Box::new(update)))
@@ -298,7 +298,7 @@ async fn invalidated_root_unsubscribes_only_after_its_child_and_request_finish()
         worker,
         Some(key.thread_id),
         "Worker",
-        codex_app_server_protocol::ThreadStatus::Active {
+        omc_app_server_protocol::ThreadStatus::Active {
             active_flags: Vec::new(),
         },
     );
@@ -309,7 +309,7 @@ async fn invalidated_root_unsubscribes_only_after_its_child_and_request_finish()
     )
     .await;
     let resolved = ServerNotification::ServerRequestResolved(
-        codex_app_server_protocol::ServerRequestResolvedNotification {
+        omc_app_server_protocol::ServerRequestResolvedNotification {
             thread_id: key.thread_id.to_string(),
             request_id: request.id().clone(),
         },
@@ -403,8 +403,8 @@ async fn callbacks_follow_the_original_widget_until_replaced() -> Result<()> {
 
 #[tokio::test]
 async fn parked_editors_apply_account_updates_only_to_compatible_providers() -> Result<()> {
-    use codex_app_server_protocol::AccountUpdatedNotification;
-    use codex_protocol::account::PlanType;
+    use omc_app_server_protocol::AccountUpdatedNotification;
+    use omc_protocol::account::PlanType;
 
     let (mut app, mut tui, server, _events) = Box::pin(live_app()).await?;
     let compatible = server.backend_id().thread(ThreadId::new());
@@ -436,7 +436,7 @@ async fn parked_editors_apply_account_updates_only_to_compatible_providers() -> 
     let before = generation(&app);
     let notification = ServerNotification::AccountUpdated(AccountUpdatedNotification {
         reason: None,
-        auth_mode: Some(codex_app_server_protocol::AuthMode::Chatgpt),
+        auth_mode: Some(omc_app_server_protocol::AuthMode::Chatgpt),
         plan_type: Some(PlanType::Plus),
     });
     app.handle_app_server_event(
@@ -466,8 +466,8 @@ async fn parked_editors_apply_account_updates_only_to_compatible_providers() -> 
 
 #[tokio::test]
 async fn parked_tool_preserves_native_output_order() -> Result<()> {
-    use codex_app_server_protocol::DynamicToolCallOutputContentItem;
-    use codex_app_server_protocol::DynamicToolCallStatus;
+    use omc_app_server_protocol::DynamicToolCallOutputContentItem;
+    use omc_app_server_protocol::DynamicToolCallStatus;
 
     let (mut app, mut tui, mut server, mut events) = Box::pin(live_app()).await?;
     assert!(!tui.is_owned_screen());
@@ -567,7 +567,7 @@ async fn parked_view_coalesces_refreshes_and_expires_navigation() -> Result<()> 
 
     for _ in 0..2 {
         let notification = ServerNotification::SkillsChanged(
-            codex_app_server_protocol::SkillsChangedNotification {},
+            omc_app_server_protocol::SkillsChangedNotification {},
         );
         let event = crate::app_server_session::AppServerSessionEvent {
             backend_id: owner,
@@ -628,8 +628,8 @@ fn cloud_catalog(name: &str) -> AccountSkillCatalog {
 
 #[tokio::test]
 async fn parked_inventory_keeps_every_request_and_result() -> Result<()> {
-    use codex_app_server_protocol::McpServerStatusDetail::Full;
-    use codex_app_server_protocol::McpServerStatusDetail::ToolsAndAuthOnly;
+    use omc_app_server_protocol::McpServerStatusDetail::Full;
+    use omc_app_server_protocol::McpServerStatusDetail::ToolsAndAuthOnly;
 
     let (mut app, mut tui, mut server, mut events) = Box::pin(live_app()).await?;
     let (key, sender) = add_parked_widget(&mut app, &mut tui);
@@ -681,8 +681,8 @@ async fn parked_inventory_keeps_every_request_and_result() -> Result<()> {
 #[tokio::test]
 async fn parked_editors_revalidate_account_and_app_changes_on_their_backend() -> Result<()> {
     use crate::app_event::ConnectorsSnapshot;
-    use codex_app_server_protocol::AccountUpdatedNotification;
-    use codex_app_server_protocol::AppListUpdatedNotification;
+    use omc_app_server_protocol::AccountUpdatedNotification;
+    use omc_app_server_protocol::AppListUpdatedNotification;
 
     let (mut app, mut tui, mut server, mut events) = Box::pin(live_app()).await?;
     let own = server.backend_id().thread(ThreadId::new());
@@ -690,8 +690,8 @@ async fn parked_editors_revalidate_account_and_app_changes_on_their_backend() ->
     let event = |notification| AppServerEvent::ServerNotification(Box::new(notification));
     let account = ServerNotification::AccountUpdated(AccountUpdatedNotification {
         reason: None,
-        auth_mode: Some(codex_app_server_protocol::AuthMode::Chatgpt),
-        plan_type: Some(codex_protocol::account::PlanType::Plus),
+        auth_mode: Some(omc_app_server_protocol::AuthMode::Chatgpt),
+        plan_type: Some(omc_protocol::account::PlanType::Plus),
     });
     app.handle_app_server_event(&server, event(account.clone()))
         .await;
@@ -743,7 +743,7 @@ async fn parked_editors_revalidate_account_and_app_changes_on_their_backend() ->
         request_id: app.account_email_request_id.as_ref().unwrap().id,
         email: Some("account@example.test".into()),
         workspace: None,
-        plan_type: codex_protocol::account::PlanType::Plus,
+        plan_type: omc_protocol::account::PlanType::Plus,
     };
     // The selected provider changes before the original account read completes.
     session.thread_id = ThreadId::new();
@@ -968,7 +968,7 @@ async fn local_history_reads_keep_their_address_after_switching_backends() -> Re
     };
     let batch = AppEvent::LookupMessageHistoryBatch {
         thread_id: id,
-        cursor: codex_message_history::HistoryBatchCursor::new(/*end_offset*/ 3),
+        cursor: omc_message_history::HistoryBatchCursor::new(/*end_offset*/ 3),
         log_id: 7,
     };
     assert_matches!(route(entry), Some(AppEvent::LookupMessageHistoryEntry {thread_id, ..}) if thread_id == id);
@@ -1187,7 +1187,7 @@ async fn parked_editor_keeps_accepted_permission_actions_in_order() -> Result<()
     {
         app.thread_ledger.current_mut().chat_widget.windows_sandbox_host = WindowsSandboxHost::Local;
         app.thread_ledger.current_mut().chat_widget.set_windows_sandbox_mode(Some(
-            codex_app_server_protocol::WindowsSandboxSetupMode::Unelevated,
+            omc_app_server_protocol::WindowsSandboxSetupMode::Unelevated,
         ));
     }
     app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::F(8).into());
@@ -1310,7 +1310,7 @@ async fn invalidated_root_unsubscribes_after_its_child_finishes() -> Result<()> 
     let child = park_root(&mut app, &mut tui, key).await?;
     let target = owner.thread(ThreadId::new());
     let update =
-        ServerNotification::AppListUpdated(codex_app_server_protocol::AppListUpdatedNotification {
+        ServerNotification::AppListUpdated(omc_app_server_protocol::AppListUpdatedNotification {
             data: Vec::new(),
         });
     app.observe_parked_root_event(owner, &AppServerEvent::ServerNotification(Box::new(update)))
@@ -1350,10 +1350,10 @@ async fn invalidated_root_unsubscribes_after_its_child_finishes() -> Result<()> 
 
 // A second unsubscribe reports whether the first one reached the server.
 async fn assert_unsubscribed(server: &mut AppServerSession, thread_id: ThreadId) -> Result<()> {
-    use codex_app_server_protocol::ClientRequest;
-    use codex_app_server_protocol::ThreadUnsubscribeParams;
-    use codex_app_server_protocol::ThreadUnsubscribeResponse;
-    use codex_app_server_protocol::ThreadUnsubscribeStatus;
+    use omc_app_server_protocol::ClientRequest;
+    use omc_app_server_protocol::ThreadUnsubscribeParams;
+    use omc_app_server_protocol::ThreadUnsubscribeResponse;
+    use omc_app_server_protocol::ThreadUnsubscribeStatus;
 
     let request = ClientRequest::ThreadUnsubscribe {
         request_id: server.next_request_id(),

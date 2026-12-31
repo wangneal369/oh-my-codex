@@ -3,7 +3,7 @@
 use super::*;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use codex_protocol::openai_models::InputModality;
+use omc_protocol::openai_models::InputModality;
 use core_test_support::test_codex::TestCodexHarness;
 use pretty_assertions::assert_eq;
 
@@ -81,13 +81,13 @@ async fn spawn_agent_attaches_executor_relative_local_media() -> Result<()> {
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn collaboration_local_media_obeys_sender_read_and_size_limits() -> Result<()> {
-    use codex_protocol::models::MAX_PROMPT_AUDIO_INPUT_BYTES;
-    use codex_protocol::permissions::FileSystemAccessMode;
-    use codex_protocol::permissions::FileSystemPath;
-    use codex_protocol::permissions::FileSystemSandboxEntry;
-    use codex_protocol::permissions::FileSystemSandboxPolicy;
-    use codex_protocol::permissions::NetworkSandboxPolicy;
-    use codex_utils_path_uri::PathUri;
+    use omc_protocol::models::MAX_PROMPT_AUDIO_INPUT_BYTES;
+    use omc_protocol::permissions::FileSystemAccessMode;
+    use omc_protocol::permissions::FileSystemPath;
+    use omc_protocol::permissions::FileSystemSandboxEntry;
+    use omc_protocol::permissions::FileSystemSandboxPolicy;
+    use omc_protocol::permissions::NetworkSandboxPolicy;
+    use omc_utils_path_uri::PathUri;
 
     core_test_support::skip_if_remote!(Ok(()), "creates a host-local symlink to the denied canary");
     skip_if_no_network!(Ok(()));

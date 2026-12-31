@@ -6,7 +6,7 @@ use crate::LocalFileSystem;
 use crate::discover_v2::capability_locations::tests::request;
 use crate::discover_v2::capability_locations::tests::write;
 use anyhow::Context;
-use codex_utils_path_uri::PathUri;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use std::time::Duration;
 
@@ -138,7 +138,7 @@ async fn watch_events_invalidate_discovery_and_no_subscription_disables_caching(
     );
     let sandbox_params = DiscoverV2CapabilitiesRequest {
         sandbox: Some(crate::FileSystemSandboxContext::from_permission_profile(
-            codex_protocol::models::PermissionProfile::Disabled,
+            omc_protocol::models::PermissionProfile::Disabled,
             params.cwd.clone(),
         )),
         ..params.clone()

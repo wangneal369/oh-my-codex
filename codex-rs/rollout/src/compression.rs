@@ -858,7 +858,7 @@ mod worker {
     fn compress_rollout_if_cold_blocking(
         path: &Path,
         pass: &CompressionPass,
-        thread_id: codex_protocol::ThreadId,
+        thread_id: omc_protocol::ThreadId,
         trigger: RolloutCompressionTrigger,
     ) -> io::Result<CompressionMeasurement> {
         let before = match cold_file_state(path)
@@ -1270,21 +1270,21 @@ mod metrics {
     }
 
     pub(super) fn counter(name: &str, tags: &[(&str, &str)]) {
-        let Some(metrics) = codex_otel::global() else {
+        let Some(metrics) = omc_otel::global() else {
             return;
         };
         let _ = metrics.counter(name, /*inc*/ 1, tags);
     }
 
     fn histogram(name: &str, value: i64, tags: &[(&str, &str)]) {
-        let Some(metrics) = codex_otel::global() else {
+        let Some(metrics) = omc_otel::global() else {
             return;
         };
         let _ = metrics.histogram(name, value, tags);
     }
 
     pub(super) fn duration_histogram(name: &str, duration: Duration, tags: &[(&str, &str)]) {
-        let Some(metrics) = codex_otel::global() else {
+        let Some(metrics) = omc_otel::global() else {
             return;
         };
         let _ = metrics.record_duration(name, duration, tags);

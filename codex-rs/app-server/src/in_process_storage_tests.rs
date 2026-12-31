@@ -1,8 +1,8 @@
 #![cfg(test)]
 
 use super::*;
-use codex_state::SqliteConfig;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_state::SqliteConfig;
+use omc_utils_absolute_path::test_support::PathExt;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 use tracing_subscriber::layer::SubscriberExt;
@@ -29,7 +29,7 @@ async fn reconnect_reuses_the_writer_without_redirecting_detached_events() -> an
     assert!(server_tracing());
     let (second, _) = storage.open(&config).await?;
     assert!(Arc::ptr_eq(&first.state, &second.state));
-    tracing::info!(target: "codex_tui::chatwidget", "storage-marker client");
+    tracing::info!(target: "omc_tui::chatwidget", "storage-marker client");
     tracing::info!("storage-marker server");
     first.writer.as_ref().unwrap().flush().await;
     config.sqlite = config
@@ -45,7 +45,7 @@ async fn reconnect_reuses_the_writer_without_redirecting_detached_events() -> an
     refreshed.writer.unwrap().flush().await;
     assert!(replacement.writer.is_none());
     assert!(!server_tracing());
-    let query = codex_state::LogQuery {
+    let query = omc_state::LogQuery {
         search: Some("storage-marker".into()),
         include_threadless: true,
         ..Default::default()

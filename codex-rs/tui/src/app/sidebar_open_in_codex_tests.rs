@@ -10,12 +10,12 @@ use crate::app::tests::make_test_app_with_channels;
 use crate::legacy_core::config::ConfigBuilder;
 use crate::legacy_core::config::ConfigOverrides;
 use crate::test_support::boxed_future;
-use codex_app_server_client::AppServerPath;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadSettingsUpdateParams;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_utils_path_uri::PathUri;
+use omc_app_server_client::AppServerPath;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadSettingsUpdateParams;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_utils_path_uri::PathUri;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
 use core_test_support::responses;
@@ -66,7 +66,7 @@ async fn open_in_codex_scenario() -> Result<()> {
         &config,
         &crate::AppServerTarget::Embedded,
         Vec::new(),
-        codex_config::LoaderOverrides::without_managed_config_for_tests(),
+        omc_config::LoaderOverrides::without_managed_config_for_tests(),
         Arc::clone(&app.environment_manager),
     )
     .await?;
@@ -126,7 +126,7 @@ async fn open_in_codex_scenario() -> Result<()> {
             request_id: RequestId::String("open-plan-turn".into()),
             params: TurnStartParams {
                 thread_id: caller_id.to_string(),
-                input: vec![codex_app_server_protocol::UserInput::Text {
+                input: vec![omc_app_server_protocol::UserInput::Text {
                     text: "Show me line 42 of the plan.".into(),
                     text_elements: Vec::new(),
                 }],

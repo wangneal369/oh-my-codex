@@ -49,7 +49,7 @@ use anyhow::Context;
 use anyhow::Result;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use codex_otel::StatsigMetricsSettings;
+use omc_otel::StatsigMetricsSettings;
 use serde::Deserialize;
 use serde::Serialize;
 use std::collections::HashSet;
@@ -1332,7 +1332,7 @@ mod tests {
     use crate::path_mask_allows;
     use crate::path_write_aces_need_refresh;
     use crate::workspace_write_cap_sid_for_root;
-    use codex_otel::StatsigMetricsSettings;
+    use omc_otel::StatsigMetricsSettings;
     use pretty_assertions::assert_eq;
     use serde_json::json;
     use std::fs;

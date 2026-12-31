@@ -5,16 +5,16 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use codex_config::AppToolApproval;
-use codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
-use codex_config::McpServerAuth;
-use codex_config::McpServerConfig;
-use codex_config::McpServerIdpOAuthConfig;
-use codex_config::McpServerToolConfig;
-use codex_config::McpServerTransportConfig;
-use codex_protocol::mcp_policy::EnvironmentMcpPolicy;
-use codex_protocol::mcp_policy::PluginMcpRequirements;
-use codex_utils_path_uri::PathUri;
+use omc_config::AppToolApproval;
+use omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
+use omc_config::McpServerAuth;
+use omc_config::McpServerConfig;
+use omc_config::McpServerIdpOAuthConfig;
+use omc_config::McpServerToolConfig;
+use omc_config::McpServerTransportConfig;
+use omc_protocol::mcp_policy::EnvironmentMcpPolicy;
+use omc_protocol::mcp_policy::PluginMcpRequirements;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 
 use crate::CODEX_APPS_MCP_SERVER_NAME;
@@ -884,14 +884,14 @@ fn extension_protocol_mode_follows_the_winner_through_materialization() {
 fn request_auth_provider_survives_materialization_for_the_same_transport() {
     struct TestAuth;
     impl crate::McpRequestAuth for TestAuth {
-        fn owner_key(&self) -> Result<String, codex_api::AuthError> {
+        fn owner_key(&self) -> Result<String, omc_api::AuthError> {
             Ok("test-owner".to_owned())
         }
 
         fn add_auth_headers(
             &self,
             _headers: &mut http::HeaderMap,
-        ) -> Result<String, codex_api::AuthError> {
+        ) -> Result<String, omc_api::AuthError> {
             self.owner_key()
         }
     }

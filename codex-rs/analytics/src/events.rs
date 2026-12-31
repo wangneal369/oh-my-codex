@@ -1,11 +1,11 @@
-use codex_protocol::approvals::NetworkApprovalProtocol;
-use codex_protocol::models::AdditionalPermissionProfile;
-use codex_protocol::models::SandboxPermissions;
-use codex_protocol::protocol::GuardianAssessmentOutcome;
-use codex_protocol::protocol::GuardianCommandSource;
-use codex_protocol::protocol::GuardianRiskLevel;
-use codex_protocol::protocol::GuardianUserAuthorization;
-use codex_protocol::protocol::TokenUsage;
+use omc_protocol::approvals::NetworkApprovalProtocol;
+use omc_protocol::models::AdditionalPermissionProfile;
+use omc_protocol::models::SandboxPermissions;
+use omc_protocol::protocol::GuardianAssessmentOutcome;
+use omc_protocol::protocol::GuardianCommandSource;
+use omc_protocol::protocol::GuardianRiskLevel;
+use omc_protocol::protocol::GuardianUserAuthorization;
+use omc_protocol::protocol::TokenUsage;
 use serde::Serialize;
 
 use crate::now_unix_millis;

@@ -1,13 +1,13 @@
 use super::*;
-use codex_app_server_protocol::AuthRecoveryNotification;
-use codex_app_server_protocol::ThreadItem;
-use codex_app_server_protocol::ThreadItemPayload as AppServerThreadItemPayload;
-use codex_otel::set_parent_from_w3c_trace_context;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
-use codex_utils_absolute_path::test_support::PathBufExt;
-use codex_utils_absolute_path::test_support::test_path_buf;
+use omc_app_server_protocol::AuthRecoveryNotification;
+use omc_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItemPayload as AppServerThreadItemPayload;
+use omc_otel::set_parent_from_w3c_trace_context;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
+use omc_utils_absolute_path::test_support::PathBufExt;
+use omc_utils_absolute_path::test_support::test_path_buf;
 use opentelemetry::trace::TraceContextExt;
 use opentelemetry::trace::TraceId;
 use opentelemetry::trace::TracerProvider as _;
@@ -86,7 +86,7 @@ fn exec_root_span_can_be_parented_from_trace_context() {
     let subscriber = test_tracing_subscriber();
     let _guard = tracing::subscriber::set_default(subscriber);
 
-    let parent = codex_protocol::protocol::W3cTraceContext {
+    let parent = omc_protocol::protocol::W3cTraceContext {
         traceparent: Some("00-00000000000000000000000000000077-0000000000000088-01".into()),
         tracestate: Some("vendor=value".into()),
     };
@@ -294,7 +294,7 @@ fn goal_updates_take_effect_in_turn_completion_order() {
 #[test]
 fn mcp_progress_is_filtered_to_the_primary_turn() {
     let progress = ServerNotification::McpToolCallProgress(
-        codex_app_server_protocol::McpToolCallProgressNotification {
+        omc_app_server_protocol::McpToolCallProgressNotification {
             thread_id: "thread-1".to_string(),
             turn_id: "turn-1".to_string(),
             item_id: "call-1".to_string(),
@@ -319,15 +319,15 @@ fn runtime_warnings_are_filtered_to_the_primary_thread() {
     let primary_thread_id = "thread-1";
     let turn_id = "turn-1";
     let outcomes = [
-        codex_app_server_protocol::WarningNotification {
+        omc_app_server_protocol::WarningNotification {
             thread_id: None,
             message: "global warning".to_string(),
         },
-        codex_app_server_protocol::WarningNotification {
+        omc_app_server_protocol::WarningNotification {
             thread_id: Some(primary_thread_id.to_string()),
             message: "primary warning".to_string(),
         },
-        codex_app_server_protocol::WarningNotification {
+        omc_app_server_protocol::WarningNotification {
             thread_id: Some("thread-2".to_string()),
             message: "other warning".to_string(),
         },
@@ -450,12 +450,12 @@ fn turn_items_for_thread_returns_matching_turn_items() {
         created_at: 0,
         updated_at: 0,
         recency_at: Some(0),
-        status: codex_app_server_protocol::ThreadStatus::Idle,
+        status: omc_app_server_protocol::ThreadStatus::Idle,
         path: None,
         cwd: test_path_buf("/tmp/project").abs().into(),
         cli_version: "0.0.0-test".to_string(),
         originator: None,
-        source: codex_app_server_protocol::SessionSource::Exec,
+        source: omc_app_server_protocol::SessionSource::Exec,
         can_accept_direct_input: None,
         thread_source: None,
         agent_nickname: None,
@@ -463,11 +463,11 @@ fn turn_items_for_thread_returns_matching_turn_items() {
         git_info: None,
         name: None,
         turns: vec![
-            codex_app_server_protocol::Turn {
+            omc_app_server_protocol::Turn {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: vec![ThreadItem::untimed(
                     AppServerThreadItemPayload::AgentMessage {
                         file_environment: None,
@@ -481,22 +481,22 @@ fn turn_items_for_thread_returns_matching_turn_items() {
                         intelligent_ui: None,
                     },
                 )],
-                status: codex_app_server_protocol::TurnStatus::Completed,
+                status: omc_app_server_protocol::TurnStatus::Completed,
                 error: None,
                 started_at: None,
                 completed_at: None,
                 duration_ms: None,
             },
-            codex_app_server_protocol::Turn {
+            omc_app_server_protocol::Turn {
                 id: "turn-2".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: vec![ThreadItem::untimed(AppServerThreadItemPayload::Plan {
                     id: "plan-1".to_string(),
                     text: "ship it".to_string(),
                 })],
-                status: codex_app_server_protocol::TurnStatus::Completed,
+                status: omc_app_server_protocol::TurnStatus::Completed,
                 error: None,
                 started_at: None,
                 completed_at: None,
@@ -527,15 +527,15 @@ fn turn_items_for_thread_returns_matching_turn_items() {
 #[test]
 fn should_backfill_turn_completed_items_backfills_persisted_summaries_only() {
     let notification =
-        ServerNotification::TurnCompleted(codex_app_server_protocol::TurnCompletedNotification {
+        ServerNotification::TurnCompleted(omc_app_server_protocol::TurnCompletedNotification {
             thread_id: "thread-1".to_string(),
-            turn: codex_app_server_protocol::Turn {
+            turn: omc_app_server_protocol::Turn {
                 id: "turn-1".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Summary,
+                items_view: omc_app_server_protocol::TurnItemsView::Summary,
                 items: Vec::new(),
-                status: codex_app_server_protocol::TurnStatus::Completed,
+                status: omc_app_server_protocol::TurnStatus::Completed,
                 error: None,
                 started_at: None,
                 completed_at: None,
@@ -599,7 +599,7 @@ async fn thread_start_params_include_review_policy_when_review_policy_is_manual_
 
     assert_eq!(
         params.approvals_reviewer,
-        Some(codex_app_server_protocol::ApprovalsReviewer::User)
+        Some(omc_app_server_protocol::ApprovalsReviewer::User)
     );
     assert_eq!(params.sandbox, None);
     assert_eq!(
@@ -627,7 +627,7 @@ async fn thread_start_params_include_review_policy_when_auto_review_is_enabled()
 
     assert_eq!(
         params.approvals_reviewer,
-        Some(codex_app_server_protocol::ApprovalsReviewer::AutoReview)
+        Some(omc_app_server_protocol::ApprovalsReviewer::AutoReview)
     );
 }
 
@@ -668,12 +668,12 @@ async fn thread_resume_params_only_include_explicit_approval_overrides() {
     assert_eq!(params_without_override.approval_policy, None);
     assert_eq!(
         params_with_override.approval_policy,
-        Some(codex_app_server_protocol::AskForApproval::Never)
+        Some(omc_app_server_protocol::AskForApproval::Never)
     );
     assert_eq!(params_without_override.approvals_reviewer, None);
     assert_eq!(
         params_with_override.approvals_reviewer,
-        Some(codex_app_server_protocol::ApprovalsReviewer::AutoReview)
+        Some(omc_app_server_protocol::ApprovalsReviewer::AutoReview)
     );
 }
 
@@ -776,7 +776,7 @@ allowed_sandbox_modes = ["read-only", "workspace-write"]
             approval_policy: Some(AskForApproval::Never),
             sandbox_mode: params
                 .sandbox
-                .map(codex_app_server_protocol::SandboxMode::to_core),
+                .map(omc_app_server_protocol::SandboxMode::to_core),
             default_permissions: params.permissions,
             ..resume_overrides.clone()
         })
@@ -806,7 +806,7 @@ async fn thread_start_params_match_history_to_persistence() {
 
     assert_eq!(
         params.thread_source,
-        Some(codex_app_server_protocol::ThreadSource::User)
+        Some(omc_app_server_protocol::ThreadSource::User)
     );
     assert_eq!(params.history_mode, Some(ThreadHistoryMode::Paginated));
 
@@ -891,12 +891,12 @@ async fn thread_lifecycle_params_include_legacy_sandbox_when_no_active_profile()
     assert_eq!(config.permissions.active_permission_profile(), None);
     assert_eq!(
         start_params.sandbox,
-        Some(codex_app_server_protocol::SandboxMode::DangerFullAccess)
+        Some(omc_app_server_protocol::SandboxMode::DangerFullAccess)
     );
     assert_eq!(start_params.permissions, None);
     assert_eq!(
         resume_params.sandbox,
-        Some(codex_app_server_protocol::SandboxMode::DangerFullAccess)
+        Some(omc_app_server_protocol::SandboxMode::DangerFullAccess)
     );
     assert_eq!(resume_params.permissions, None);
 }
@@ -931,7 +931,7 @@ fn session_configured_from_thread_response_preserves_thread_source() {
 
     assert_eq!(
         event.thread_source,
-        Some(codex_protocol::protocol::ThreadSource::User)
+        Some(omc_protocol::protocol::ThreadSource::User)
     );
 }
 
@@ -955,7 +955,7 @@ fn sample_thread_start_response() -> ThreadStartResponse {
     ThreadStartResponse {
         isolated_dynamic_tools: false,
         disabled_plugin_ids: Vec::new(),
-        thread: codex_app_server_protocol::Thread {
+        thread: omc_app_server_protocol::Thread {
             originator: None,
             environments: None,
             id: "67e55044-10b1-426f-9247-bb680e5fe0c8".to_string(),
@@ -978,13 +978,13 @@ fn sample_thread_start_response() -> ThreadStartResponse {
             created_at: 0,
             updated_at: 0,
             recency_at: Some(0),
-            status: codex_app_server_protocol::ThreadStatus::Idle,
+            status: omc_app_server_protocol::ThreadStatus::Idle,
             path: Some(PathBuf::from("/tmp/rollout.jsonl")),
             cwd: test_path_buf("/tmp").abs().into(),
             cli_version: "0.0.0".to_string(),
-            source: codex_app_server_protocol::SessionSource::Cli,
+            source: omc_app_server_protocol::SessionSource::Cli,
             can_accept_direct_input: None,
-            thread_source: Some(codex_app_server_protocol::ThreadSource::User),
+            thread_source: Some(omc_app_server_protocol::ThreadSource::User),
             agent_nickname: None,
             agent_role: None,
             git_info: None,
@@ -997,9 +997,9 @@ fn sample_thread_start_response() -> ThreadStartResponse {
         cwd: test_path_buf("/tmp").abs().into(),
         runtime_workspace_roots: Vec::new(),
         instruction_sources: Vec::new(),
-        approval_policy: codex_app_server_protocol::AskForApproval::OnRequest,
-        approvals_reviewer: codex_app_server_protocol::ApprovalsReviewer::AutoReview,
-        sandbox: codex_app_server_protocol::SandboxPolicy::WorkspaceWrite {
+        approval_policy: omc_app_server_protocol::AskForApproval::OnRequest,
+        approvals_reviewer: omc_app_server_protocol::ApprovalsReviewer::AutoReview,
+        sandbox: omc_app_server_protocol::SandboxPolicy::WorkspaceWrite {
             writable_roots: vec![],
             network_access: false,
             exclude_tmpdir_env_var: false,

@@ -1,10 +1,10 @@
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::GitInfo;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::realtime::RealtimeItem;
-use codex_rollout::ResponseItemEnvelope;
-use codex_rollout::RolloutItem;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::GitInfo;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::realtime::RealtimeItem;
+use omc_rollout::ResponseItemEnvelope;
+use omc_rollout::RolloutItem;
 use futures::future::BoxFuture;
 use std::any::Any;
 use std::fmt;
@@ -201,7 +201,7 @@ pub trait ThreadStore: Any + Send + Sync {
 
     /// Returns the shared store for session aliases. Persistent backends must preserve assignments
     /// across restarts for the lifetime of the session.
-    fn model_ids(&self) -> ThreadStoreResult<Arc<dyn codex_state::SessionModelIdStore>>;
+    fn model_ids(&self) -> ThreadStoreResult<Arc<dyn omc_state::SessionModelIdStore>>;
 
     /// Returns the history mode to use when history does not carry a persisted mode.
     ///
@@ -386,7 +386,7 @@ pub trait ThreadStore: Any + Send + Sync {
         &self,
         thread_id: ThreadId,
         realtime_session_id: String,
-    ) -> ThreadStoreFuture<'_, Option<Vec<codex_protocol::realtime::RealtimeItem>>> {
+    ) -> ThreadStoreFuture<'_, Option<Vec<omc_protocol::realtime::RealtimeItem>>> {
         Box::pin(async move {
             let history = self
                 .load_history(LoadThreadHistoryParams {
@@ -405,7 +405,7 @@ pub trait ThreadStore: Any + Send + Sync {
                 .any(|item| {
                     matches!(
                         item.content,
-                        codex_protocol::realtime::RealtimeItemContent::RealtimeSessionStarted
+                        omc_protocol::realtime::RealtimeItemContent::RealtimeSessionStarted
                     )
                 })
                 .then_some(items))
@@ -433,7 +433,7 @@ pub trait ThreadStore: Any + Send + Sync {
                 .find_map(|item| {
                     matches!(
                         item.content,
-                        codex_protocol::realtime::RealtimeItemContent::RealtimeSessionStarted
+                        omc_protocol::realtime::RealtimeItemContent::RealtimeSessionStarted
                     )
                     .then(|| item.realtime_session_id.clone())
                 }))
@@ -859,7 +859,7 @@ pub trait ThreadStore: Any + Send + Sync {
                 next_cursor: None,
                 snapshot_end: 0,
                 projected_through_item_index: 0,
-                coverage: codex_app_server_protocol::ThreadRealtimeCoverage::Unsupported,
+                coverage: omc_app_server_protocol::ThreadRealtimeCoverage::Unsupported,
             })
         })
     }

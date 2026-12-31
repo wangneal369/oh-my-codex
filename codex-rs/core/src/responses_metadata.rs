@@ -1,19 +1,19 @@
-use codex_protocol::RequestCountry;
+use omc_protocol::RequestCountry;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 
-use codex_analytics::CompactionImplementation;
-use codex_analytics::CompactionPhase;
-use codex_analytics::CompactionReason;
-use codex_analytics::CompactionStrategy;
-use codex_analytics::CompactionTrigger;
-use codex_git_utils::SanitizedGitUrl;
-use codex_protocol::ContextWindowId;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadSource;
-use codex_utils_string::to_ascii_json_string;
+use omc_analytics::CompactionImplementation;
+use omc_analytics::CompactionPhase;
+use omc_analytics::CompactionReason;
+use omc_analytics::CompactionStrategy;
+use omc_analytics::CompactionTrigger;
+use omc_git_utils::SanitizedGitUrl;
+use omc_protocol::ContextWindowId;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadSource;
+use omc_utils_string::to_ascii_json_string;
 use http::HeaderMap as ApiHeaderMap;
 use http::HeaderValue;
 use serde::Serialize;
@@ -25,7 +25,7 @@ use crate::client::X_CODEX_PARENT_THREAD_ID_HEADER;
 use crate::client::X_CODEX_TURN_METADATA_HEADER;
 use crate::client::X_CODEX_WINDOW_ID_HEADER;
 use crate::client::X_OPENAI_SUBAGENT_HEADER;
-use codex_history::HistoryInitialization;
+use omc_history::HistoryInitialization;
 
 pub(crate) const INSTALLATION_ID_KEY: &str = "installation_id";
 pub(crate) const ORIGINATOR_KEY: &str = "originator";
@@ -252,13 +252,13 @@ pub struct CodexResponsesMetadata {
     /// Guardian parent reference; projected only onto a Guardian request.
     pub(crate) parent_response_id: Option<String>,
     /// Deferred schema for encrypted evidence in a Guardian turn. Never sent as metadata.
-    pub(crate) guardian_replay_tool: Option<std::sync::Arc<codex_tools::ResponsesApiNamespace>>,
+    pub(crate) guardian_replay_tool: Option<std::sync::Arc<omc_tools::ResponsesApiNamespace>>,
     /// Same logical sampling step across retries. Only sent in the internal create body.
     pub(crate) sampling_request_id: Option<uuid::Uuid>,
     /// Sources of this attempt's prompt, including pending agent messages.
     pub(crate) predecessor_response_ids: Option<Vec<String>>,
     /// Transport-only parent pin; never projected into headers or body metadata.
-    pub(crate) parent_routing_affinity: Option<codex_http_client::ChatGptRoutingAffinity>,
+    pub(crate) parent_routing_affinity: Option<omc_http_client::ChatGptRoutingAffinity>,
     pub(crate) installation_id: String,
     pub(crate) session_id: String,
     pub(crate) thread_id: String,
@@ -306,7 +306,7 @@ impl CodexResponsesMetadata {
     pub fn apply_memory_git_change_observation(
         &mut self,
         repo_root: &std::path::Path,
-        observed: codex_git_utils::GitWorktreeStatus,
+        observed: omc_git_utils::GitWorktreeStatus,
     ) {
         if !matches!(self.request_kind, Some(CodexResponsesRequestKind::Memory))
             || !observed.has_changes

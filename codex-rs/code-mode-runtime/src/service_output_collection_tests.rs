@@ -4,21 +4,21 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use codex_code_mode_protocol::ExecuteRequest;
-use codex_code_mode_protocol::FunctionCallOutputContentItem;
-use codex_code_mode_protocol::NoopCodeModeSessionDelegate;
-use codex_code_mode_protocol::RuntimeResponse;
-use codex_code_mode_protocol::WaitOutcome;
-use codex_code_mode_protocol::WaitRequest;
+use omc_code_mode_protocol::ExecuteRequest;
+use omc_code_mode_protocol::FunctionCallOutputContentItem;
+use omc_code_mode_protocol::NoopCodeModeSessionDelegate;
+use omc_code_mode_protocol::RuntimeResponse;
+use omc_code_mode_protocol::WaitOutcome;
+use omc_code_mode_protocol::WaitRequest;
 use pretty_assertions::assert_eq;
 
 use super::InProcessCodeModeSession;
 use crate::output::MAX_OUTPUT_ITEMS;
 use crate::output::MAX_SERVER_DIAGNOSTIC_BYTES;
-use codex_code_mode_protocol::CodeModeOutputTruncation;
-use codex_code_mode_protocol::CodeModeSessionOptions;
-use codex_code_mode_protocol::host::BOUNDED_OUTPUT_MAX_BYTES as MAX_OUTPUT_BYTES;
-use codex_code_mode_protocol::host::BOUNDED_OUTPUT_MAX_IMAGE_BYTES as MAX_IMAGE_BYTES;
+use omc_code_mode_protocol::CodeModeOutputTruncation;
+use omc_code_mode_protocol::CodeModeSessionOptions;
+use omc_code_mode_protocol::host::BOUNDED_OUTPUT_MAX_BYTES as MAX_OUTPUT_BYTES;
+use omc_code_mode_protocol::host::BOUNDED_OUTPUT_MAX_IMAGE_BYTES as MAX_IMAGE_BYTES;
 
 fn server_session() -> InProcessCodeModeSession {
     InProcessCodeModeSession::with_options(

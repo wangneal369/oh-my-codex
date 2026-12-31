@@ -8,15 +8,15 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
 
-use codex_api::Provider;
-use codex_api::RealtimeEventParser;
-use codex_api::RealtimeOutputModality;
-use codex_api::RealtimeSessionConfig;
-use codex_api::RealtimeSessionMode;
-use codex_api::RealtimeWebsocketClient;
-use codex_api::RetryConfig;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
+use omc_api::Provider;
+use omc_api::RealtimeEventParser;
+use omc_api::RealtimeOutputModality;
+use omc_api::RealtimeSessionConfig;
+use omc_api::RealtimeSessionMode;
+use omc_api::RealtimeWebsocketClient;
+use omc_api::RetryConfig;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
 use http::HeaderMap;
 use pretty_assertions::assert_eq;
 
@@ -34,7 +34,7 @@ fn realtime_tls_selects_system_and_custom_trust() {
         return;
     }
 
-    codex_utils_rustls_provider::ensure_rustls_crypto_provider();
+    omc_utils_rustls_provider::ensure_rustls_crypto_provider();
     let certificate = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
     let temp = tempfile::TempDir::new().unwrap();
     let ca = temp.path().join("ca.pem");

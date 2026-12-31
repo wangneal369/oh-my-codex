@@ -2,55 +2,55 @@ use anyhow::Result;
 use app_test_support::TestAppServer;
 use app_test_support::test_path_buf_with_windows;
 use app_test_support::test_tmp_path_buf;
-use codex_app_server_protocol::AllowDenyRequirement;
-use codex_app_server_protocol::AppConfig;
-use codex_app_server_protocol::AppLinkConfig;
-use codex_app_server_protocol::AppLinksConfig;
-use codex_app_server_protocol::AppToolApproval;
-use codex_app_server_protocol::ApprovalsReviewer;
-use codex_app_server_protocol::AppsConfig;
-use codex_app_server_protocol::AppsDefaultConfig;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::BrowserUseAccessApprovalLifetime;
-use codex_app_server_protocol::BrowserUseConfig;
-use codex_app_server_protocol::BrowserUseOriginPolicy;
-use codex_app_server_protocol::BrowserUseOriginPolicyConfig;
-use codex_app_server_protocol::BrowserUseRequirements;
-use codex_app_server_protocol::CliAuthCredentialsStoreMode;
-use codex_app_server_protocol::ComputerUseConfig;
-use codex_app_server_protocol::ComputerUseMacosConfig;
-use codex_app_server_protocol::ComputerUseMacosRequirements;
-use codex_app_server_protocol::ComputerUseRequirements;
-use codex_app_server_protocol::ComputerUseWindowsConfig;
-use codex_app_server_protocol::ComputerUseWindowsExeConfig;
-use codex_app_server_protocol::ComputerUseWindowsExeRequirement;
-use codex_app_server_protocol::ComputerUseWindowsRequirements;
-use codex_app_server_protocol::ConfigBatchWriteParams;
-use codex_app_server_protocol::ConfigEdit;
-use codex_app_server_protocol::ConfigLayerSource;
-use codex_app_server_protocol::ConfigReadParams;
-use codex_app_server_protocol::ConfigReadResponse;
-use codex_app_server_protocol::ConfigRequirementsReadResponse;
-use codex_app_server_protocol::ConfigValueWriteParams;
-use codex_app_server_protocol::ConfigWriteResponse;
-use codex_app_server_protocol::ConfiguredHookHandler;
-use codex_app_server_protocol::ForcedChatgptWorkspaceIds;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::MergeStrategy;
-use codex_app_server_protocol::NetworkDomainPermission;
-use codex_app_server_protocol::NetworkRequirements;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SandboxMode;
-use codex_app_server_protocol::ToolsV2;
-use codex_app_server_protocol::WriteStatus;
-use codex_core::config::set_project_trust_level;
-use codex_protocol::config_types::ToolExposureSurface;
-use codex_protocol::config_types::TrustLevel;
-use codex_protocol::config_types::WebSearchContextSize;
-use codex_protocol::config_types::WebSearchLocation;
-use codex_protocol::config_types::WebSearchToolConfig;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::AllowDenyRequirement;
+use omc_app_server_protocol::AppConfig;
+use omc_app_server_protocol::AppLinkConfig;
+use omc_app_server_protocol::AppLinksConfig;
+use omc_app_server_protocol::AppToolApproval;
+use omc_app_server_protocol::ApprovalsReviewer;
+use omc_app_server_protocol::AppsConfig;
+use omc_app_server_protocol::AppsDefaultConfig;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::BrowserUseAccessApprovalLifetime;
+use omc_app_server_protocol::BrowserUseConfig;
+use omc_app_server_protocol::BrowserUseOriginPolicy;
+use omc_app_server_protocol::BrowserUseOriginPolicyConfig;
+use omc_app_server_protocol::BrowserUseRequirements;
+use omc_app_server_protocol::CliAuthCredentialsStoreMode;
+use omc_app_server_protocol::ComputerUseConfig;
+use omc_app_server_protocol::ComputerUseMacosConfig;
+use omc_app_server_protocol::ComputerUseMacosRequirements;
+use omc_app_server_protocol::ComputerUseRequirements;
+use omc_app_server_protocol::ComputerUseWindowsConfig;
+use omc_app_server_protocol::ComputerUseWindowsExeConfig;
+use omc_app_server_protocol::ComputerUseWindowsExeRequirement;
+use omc_app_server_protocol::ComputerUseWindowsRequirements;
+use omc_app_server_protocol::ConfigBatchWriteParams;
+use omc_app_server_protocol::ConfigEdit;
+use omc_app_server_protocol::ConfigLayerSource;
+use omc_app_server_protocol::ConfigReadParams;
+use omc_app_server_protocol::ConfigReadResponse;
+use omc_app_server_protocol::ConfigRequirementsReadResponse;
+use omc_app_server_protocol::ConfigValueWriteParams;
+use omc_app_server_protocol::ConfigWriteResponse;
+use omc_app_server_protocol::ConfiguredHookHandler;
+use omc_app_server_protocol::ForcedChatgptWorkspaceIds;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::MergeStrategy;
+use omc_app_server_protocol::NetworkDomainPermission;
+use omc_app_server_protocol::NetworkRequirements;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SandboxMode;
+use omc_app_server_protocol::ToolsV2;
+use omc_app_server_protocol::WriteStatus;
+use omc_core::config::set_project_trust_level;
+use omc_protocol::config_types::ToolExposureSurface;
+use omc_protocol::config_types::TrustLevel;
+use omc_protocol::config_types::WebSearchContextSize;
+use omc_protocol::config_types::WebSearchLocation;
+use omc_protocol::config_types::WebSearchToolConfig;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -381,7 +381,7 @@ onFailure = "continue"
                 timeout_sec: None,
                 r#async: false,
                 status_message: None,
-                on_failure: Some(codex_app_server_protocol::ConfiguredHookFailurePolicy::Block),
+                on_failure: Some(omc_app_server_protocol::ConfiguredHookFailurePolicy::Block),
                 include_workspace_roots: true,
                 additional_context_limit: Some(4_096),
             },
@@ -394,7 +394,7 @@ onFailure = "continue"
                 }))?,
                 timeout_sec: Some(30),
                 status_message: Some("Scanning file".to_string()),
-                on_failure: Some(codex_app_server_protocol::ConfiguredHookFailurePolicy::Continue),
+                on_failure: Some(omc_app_server_protocol::ConfiguredHookFailurePolicy::Continue),
                 include_workspace_roots: true,
                 additional_context_limit: Some(8_000),
             },
@@ -472,8 +472,8 @@ access = "deny"
     assert_eq!(
         requirements.browser_use,
         Some(BrowserUseRequirements {
-            extension: Some(codex_app_server_protocol::BrowserUseExtensionRequirements {
-                request_headers: Some(vec![codex_app_server_protocol::RequestHeader {
+            extension: Some(omc_app_server_protocol::BrowserUseExtensionRequirements {
+                request_headers: Some(vec![omc_app_server_protocol::RequestHeader {
                     name: "x-browser-agent".to_string(),
                     value: "ChatGPT/{{session_id}}".to_string(),
                 }]),
@@ -3060,7 +3060,7 @@ async fn config_batch_write_updates_multiple_desktop_settings() -> Result<()> {
 }
 
 fn assert_config_layers(
-    layers: &[codex_app_server_protocol::ConfigLayer],
+    layers: &[omc_app_server_protocol::ConfigLayer],
     user_file: AbsolutePathBuf,
     managed_file: Option<AbsolutePathBuf>,
 ) {

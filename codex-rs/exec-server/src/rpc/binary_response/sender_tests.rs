@@ -5,7 +5,7 @@ use super::MAX_BLOCK_BYTES;
 use super::ResponseStreams;
 use super::StreamControl;
 use super::WINDOW;
-use codex_exec_server_protocol::RequestId;
+use omc_exec_server_protocol::RequestId;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 

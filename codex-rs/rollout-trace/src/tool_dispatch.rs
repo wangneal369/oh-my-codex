@@ -7,10 +7,10 @@
 use std::fmt::Display;
 use std::sync::Arc;
 
-use codex_protocol::models::AdditionalPermissionProfile;
-use codex_protocol::models::ResponseInputItem;
-use codex_protocol::models::SandboxPermissions;
-use codex_protocol::models::SearchToolCallParams;
+use omc_protocol::models::AdditionalPermissionProfile;
+use omc_protocol::models::ResponseInputItem;
+use omc_protocol::models::SandboxPermissions;
+use omc_protocol::models::SearchToolCallParams;
 use serde::Serialize;
 use serde_json::Value as JsonValue;
 use serde_json::json;

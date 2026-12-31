@@ -2,10 +2,10 @@ mod streamable_http_test_support;
 
 use std::collections::HashMap;
 
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_exec_server::Environment;
-use codex_rmcp_client::RmcpClient;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_exec_server::Environment;
+use omc_rmcp_client::RmcpClient;
 use serde_json::Value;
 use serde_json::json;
 use streamable_http_test_support::initialize_client;

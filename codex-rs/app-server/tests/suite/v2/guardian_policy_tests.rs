@@ -1,8 +1,8 @@
 //! Exercises model policy, legacy config, and live user modes through the app-server API.
 
 use super::*;
-use codex_protocol::openai_models::GuardianModelPolicy;
-use codex_protocol::openai_models::GuardianReviewMode;
+use omc_protocol::openai_models::GuardianModelPolicy;
+use omc_protocol::openai_models::GuardianReviewMode;
 use pretty_assertions::assert_eq;
 use test_case::test_case;
 
@@ -68,7 +68,7 @@ async fn model_guardian_policy_controls_cua(
         .enable_feature(Feature::GuardianApproval)
         .write(codex_home.path())?;
     let config = load_default_config_for_test(&codex_home).await;
-    let mut model = codex_core::test_support::construct_model_info_offline(MODEL, &config);
+    let mut model = omc_core::test_support::construct_model_info_offline(MODEL, &config);
     // Exercise both directions of precedence over the legacy CUA bit.
     model.node_repl_auto_review_required =
         mode.is_none() || mode == Some(GuardianReviewMode::Disabled);

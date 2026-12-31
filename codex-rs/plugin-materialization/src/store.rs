@@ -9,14 +9,14 @@ use crate::manifest::PluginManifestFormat;
 use crate::manifest::load_plugin_manifest_with_format;
 use crate::manifest::parse_plugin_manifest;
 use crate::remote::is_valid_remote_plugin_id;
-use codex_core_plugin_common::installed::REMOTE_PLUGIN_STAGING_DIR;
-use codex_core_plugin_common::installed::active_plugin_version;
-use codex_core_plugin_common::plugin_id::PluginId;
-use codex_core_plugin_common::plugin_id::validate_plugin_segment;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_plugins::AgentPluginSchemaStatus;
-use codex_utils_plugins::agent_plugin_schema_status;
-use codex_utils_plugins::find_plugin_manifest_path;
+use omc_core_plugin_common::installed::REMOTE_PLUGIN_STAGING_DIR;
+use omc_core_plugin_common::installed::active_plugin_version;
+use omc_core_plugin_common::plugin_id::PluginId;
+use omc_core_plugin_common::plugin_id::validate_plugin_segment;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_plugins::AgentPluginSchemaStatus;
+use omc_utils_plugins::agent_plugin_schema_status;
+use omc_utils_plugins::find_plugin_manifest_path;
 use serde::Deserialize;
 use serde_json::Value as JsonValue;
 use sha2::Digest;
@@ -30,16 +30,16 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tempfile::TempDir;
 
-pub use codex_core_plugin_common::installed::DEFAULT_PLUGIN_VERSION;
-pub use codex_core_plugin_common::installed::PLUGINS_CACHE_DIR;
+pub use omc_core_plugin_common::installed::DEFAULT_PLUGIN_VERSION;
+pub use omc_core_plugin_common::installed::PLUGINS_CACHE_DIR;
 pub const PLUGINS_DATA_DIR: &str = "plugins/data";
 const AGENT_PLUGINS_DATA_DIR: &str = "agent-plugins";
-use codex_core_plugin_common::installed::MAX_REMOTE_PLUGIN_ID_BYTES;
-use codex_core_plugin_common::installed::REMOTE_PLUGIN_INSTALL_METADATA_FILE;
-use codex_core_plugin_common::installed::REMOTE_PLUGIN_INSTALL_METADATA_SCHEMA_VERSION;
+use omc_core_plugin_common::installed::MAX_REMOTE_PLUGIN_ID_BYTES;
+use omc_core_plugin_common::installed::REMOTE_PLUGIN_INSTALL_METADATA_FILE;
+use omc_core_plugin_common::installed::REMOTE_PLUGIN_INSTALL_METADATA_SCHEMA_VERSION;
 const DEFAULT_AGENT_PLUGIN_VERSION: &str = "1.0.0";
 
-use codex_core_plugin_common::installed::RemotePluginInstallMetadata;
+use omc_core_plugin_common::installed::RemotePluginInstallMetadata;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginInstallResult {
@@ -70,7 +70,7 @@ impl ActivePluginInstallation {
 }
 
 fn read_remote_plugin_id(path: &Path) -> Result<Option<String>, PluginStoreError> {
-    codex_core_plugin_common::installed::read_remote_plugin_id(path).map_err(|err| {
+    omc_core_plugin_common::installed::read_remote_plugin_id(path).map_err(|err| {
         match err.kind() {
             io::ErrorKind::InvalidData => PluginStoreError::Invalid(err.to_string()),
             _ => PluginStoreError::io("failed to read remote plugin install metadata", err),
@@ -524,7 +524,7 @@ fn hex_prefix(bytes: &[u8], count: usize) -> String {
 }
 
 pub fn validate_plugin_version_segment(plugin_version: &str) -> Result<(), String> {
-    codex_core_plugin_common::installed::validate_plugin_version_segment(plugin_version)
+    omc_core_plugin_common::installed::validate_plugin_version_segment(plugin_version)
 }
 
 fn plugin_manifest_for_source(
@@ -916,7 +916,7 @@ fn old_plugin_version_would_stay_active(old_version: &str, new_version: &str) ->
 }
 
 fn compare_plugin_versions(left: &str, right: &str) -> Ordering {
-    codex_core_plugin_common::installed::compare_plugin_versions(left, right)
+    omc_core_plugin_common::installed::compare_plugin_versions(left, right)
 }
 
 fn copy_dir_recursive(source: &Path, target: &Path) -> Result<(), PluginStoreError> {

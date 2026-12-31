@@ -1,17 +1,17 @@
 use crate::path_utils::resolve_symlink_write_paths;
 use crate::path_utils::write_atomically;
 use anyhow::Context;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::is_structured_feature_path;
-use codex_config::structured_feature_toggle_field;
-use codex_config::types::McpServerConfig;
-use codex_config::types::ResumeCwdMode;
-use codex_config::types::SessionPickerViewMode;
-use codex_config::types::ToolSuggestDisabledTool;
-use codex_features::FEATURES;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::config_types::TrustLevel;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::is_structured_feature_path;
+use omc_config::structured_feature_toggle_field;
+use omc_config::types::McpServerConfig;
+use omc_config::types::ResumeCwdMode;
+use omc_config::types::SessionPickerViewMode;
+use omc_config::types::ToolSuggestDisabledTool;
+use omc_features::FEATURES;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::config_types::TrustLevel;
+use omc_protocol::openai_models::ReasoningEffort;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
@@ -407,7 +407,7 @@ impl ConfigDocument {
                 Ok(true)
             }
             ConfigEdit::DisableRootAsyncMessages => {
-                let key = codex_features::Feature::SendMessageToUserAsync.key();
+                let key = omc_features::Feature::SendMessageToUserAsync.key();
                 if self
                     .doc
                     .get("features")
@@ -415,7 +415,7 @@ impl ConfigDocument {
                     .and_then(|feature| feature.get("subagents"))
                     .is_some()
                 {
-                    let toggle_field = codex_features::feature_toggle_field(key);
+                    let toggle_field = omc_features::feature_toggle_field(key);
                     Ok(self.write_value(&["features", key, toggle_field], value(false)))
                 } else {
                     Ok(self.clear(&["features", key]))
@@ -876,7 +876,7 @@ impl ConfigEditsBuilder {
         let config_path = config
             .config_layer_stack
             .get_user_config_file()
-            .map(codex_utils_absolute_path::AbsolutePathBuf::to_path_buf)
+            .map(omc_utils_absolute_path::AbsolutePathBuf::to_path_buf)
             .unwrap_or_else(|| config.codex_home.join(CONFIG_TOML_FILE).to_path_buf());
         Self::for_config_path(&config_path)
     }
@@ -982,14 +982,14 @@ impl ConfigEditsBuilder {
             .iter()
             .find(|spec| spec.key == key)
             .is_none_or(|spec| {
-                spec.default_enabled || spec.id == codex_features::Feature::StatsigGates
+                spec.default_enabled || spec.id == omc_features::Feature::StatsigGates
             });
         if enabled || persist_disabled {
             self.edits.push(ConfigEdit::SetPath {
                 segments,
                 value: value(enabled),
             });
-        } else if key == codex_features::Feature::SendMessageToUserAsync.key() {
+        } else if key == omc_features::Feature::SendMessageToUserAsync.key() {
             self.edits.push(ConfigEdit::DisableRootAsyncMessages);
         } else {
             self.edits.push(ConfigEdit::ClearPath { segments });

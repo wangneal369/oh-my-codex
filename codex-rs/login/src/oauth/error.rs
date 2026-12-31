@@ -2,8 +2,8 @@
 
 use std::fmt;
 
-use codex_http_client::HttpError;
-use codex_http_client::HttpResponse;
+use omc_http_client::HttpError;
+use omc_http_client::HttpResponse;
 use http::StatusCode;
 use serde_json::Value;
 

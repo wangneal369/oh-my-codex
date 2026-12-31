@@ -30,10 +30,10 @@ mod multi_environment_mcp;
 use super::executor_discovery_v2::DiscoveryFailure;
 use super::image_rollout::RecordingFileAttachmentStore;
 use super::permissions_messages::PermissionPathScenario;
-use codex_attachment_store::AttachmentStoreErrorKind;
-use codex_attachment_store::UploadContent;
-use codex_core::RequestCountry;
-use codex_protocol_test_support::ContentItemTestExt;
+use omc_attachment_store::AttachmentStoreErrorKind;
+use omc_attachment_store::UploadContent;
+use omc_core::RequestCountry;
+use omc_protocol_test_support::ContentItemTestExt;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::fs;
@@ -45,71 +45,71 @@ use std::time::Duration;
 use anyhow::Result;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use codex_analytics::CompactionTrigger;
-use codex_config::ConfigLayerEntry;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLayerStack;
-use codex_config::types::McpServerConfig;
-use codex_context_fragments::AnsweredQuestion;
-use codex_context_fragments::ContextualUserFragment;
-use codex_core::ForkSnapshot;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInput;
-use codex_core::TurnInputRequest;
-use codex_core::compact::AutoCompactionDisabled;
-use codex_core::config::Config;
-use codex_core::config::TokenBudgetConfig;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_exec_server::EnvironmentManager;
-use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-use codex_extension_api::ExtensionDataInit;
-use codex_extension_api::ExtensionRegistry;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_features::Feature;
-use codex_history::RolloutItem;
-use codex_login::CodexAuth;
-use codex_models_manager::bundled_models_response;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::dynamic_tools::DynamicToolCallOutputContentItem;
-use codex_protocol::dynamic_tools::DynamicToolFunctionSpec;
-use codex_protocol::dynamic_tools::DynamicToolResponse;
-use codex_protocol::dynamic_tools::DynamicToolSpec;
-use codex_protocol::items::AgentMessageDelivery;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::AsyncCompactionMessages;
-use codex_protocol::openai_models::CodeModeToolMessages;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::openai_models::ToolMessage;
-use codex_protocol::openai_models::ToolMode;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AdditionalContextEntry;
-use codex_protocol::protocol::AdditionalContextKind;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_protocol::protocol::TurnEnvironmentSelections;
-use codex_protocol::protocol::TurnSettingsUpdate;
-use codex_protocol::protocol::TurnSettingsUpdateOutcome;
-use codex_protocol::request_user_input::RequestUserInputAnswer;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_protocol::user_input::UserInput;
-use codex_skills_extension::ExecutorSkillProvider;
-use codex_skills_extension::SkillProviders;
-use codex_skills_extension::SkillsExtensionConfig;
-use codex_skills_extension::install;
-use codex_skills_extension::install_with_providers;
-use codex_utils_path_uri::PathUri;
+use omc_analytics::CompactionTrigger;
+use omc_config::ConfigLayerEntry;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLayerStack;
+use omc_config::types::McpServerConfig;
+use omc_context_fragments::AnsweredQuestion;
+use omc_context_fragments::ContextualUserFragment;
+use omc_core::ForkSnapshot;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInput;
+use omc_core::TurnInputRequest;
+use omc_core::compact::AutoCompactionDisabled;
+use omc_core::config::Config;
+use omc_core::config::TokenBudgetConfig;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_exec_server::EnvironmentManager;
+use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+use omc_extension_api::ExtensionDataInit;
+use omc_extension_api::ExtensionRegistry;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_features::Feature;
+use omc_history::RolloutItem;
+use omc_login::CodexAuth;
+use omc_models_manager::bundled_models_response;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::dynamic_tools::DynamicToolCallOutputContentItem;
+use omc_protocol::dynamic_tools::DynamicToolFunctionSpec;
+use omc_protocol::dynamic_tools::DynamicToolResponse;
+use omc_protocol::dynamic_tools::DynamicToolSpec;
+use omc_protocol::items::AgentMessageDelivery;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::AsyncCompactionMessages;
+use omc_protocol::openai_models::CodeModeToolMessages;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::ToolMessage;
+use omc_protocol::openai_models::ToolMode;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AdditionalContextEntry;
+use omc_protocol::protocol::AdditionalContextKind;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::protocol::TurnEnvironmentSelections;
+use omc_protocol::protocol::TurnSettingsUpdate;
+use omc_protocol::protocol::TurnSettingsUpdateOutcome;
+use omc_protocol::request_user_input::RequestUserInputAnswer;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_protocol::user_input::UserInput;
+use omc_skills_extension::ExecutorSkillProvider;
+use omc_skills_extension::SkillProviders;
+use omc_skills_extension::SkillsExtensionConfig;
+use omc_skills_extension::install;
+use omc_skills_extension::install_with_providers;
+use omc_utils_path_uri::PathUri;
 use core_test_support::AnswerPrompt;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
@@ -333,7 +333,7 @@ fn skills_extensions() -> Arc<ExtensionRegistry<Config>> {
         catalog_deltas_enabled: config.features.enabled(Feature::SkillCatalogDeltas),
         omit_descriptions: config
             .features
-            .enabled(codex_features::Feature::OmitSkillDescriptions),
+            .enabled(omc_features::Feature::OmitSkillDescriptions),
         max_context_tokens: config.skill_max_context_tokens,
         bundled_skills_enabled: config.bundled_skills_enabled(),
         cloud_skill_enabled: config.cloud_skill_enabled,
@@ -467,7 +467,7 @@ async fn admitted_prompt_id_reaches_responses() -> Result<()> {
     .await;
     for _ in 0..2 {
         let request = TurnInputRequest::user_input(vec![text("Repeat this input.")]);
-        let codex_core::TurnInputSubmission::Started {
+        let omc_core::TurnInputSubmission::Started {
             user_item_uuid: Some(id),
             ..
         } = test.codex.start_or_steer_turn(request).await?
@@ -708,7 +708,7 @@ async fn heartbeat_compaction_after_answered_user_turn() -> Result<()> {
         .start_or_steer_turn(
             TurnInputRequest::user_input(Vec::new())
                 .with_additional_context(context)
-                .on_start(codex_core::TurnStartOptions {
+                .on_start(omc_core::TurnStartOptions {
                     turn_trigger: Some("automation_heartbeat_scheduled".to_owned()),
                     ..Default::default()
                 }),
@@ -906,7 +906,7 @@ async fn persistent_cost_budget_includes_native_workers_and_renews() -> Result<(
     let worker = test.thread_manager.get_thread(worker_id).await?;
     wait_for_event(&worker, |event| matches!(event, EventMsg::TurnComplete(_))).await;
     let late = TurnInputRequest::user_input(vec![text("Finish the earlier task.")]).on_start(
-        codex_core::TurnStartOptions {
+        omc_core::TurnStartOptions {
             parent_turn_id: Some("previous-parent".into()),
             root_turn_id: Some("previous-root".into()),
             ..Default::default()
@@ -1013,7 +1013,7 @@ async fn persistent_cost_budget_includes_native_workers_and_renews() -> Result<(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn persistent_deadline_refreshes_only_on_new_turns() -> Result<()> {
-    use codex_protocol::openai_models::PersistentTurnBudget;
+    use omc_protocol::openai_models::PersistentTurnBudget;
 
     skip_if_no_network!(Ok(()));
     let server = start_mock_server().await;
@@ -1066,7 +1066,7 @@ async fn persistent_deadline_refreshes_only_on_new_turns() -> Result<()> {
 async fn unattended_persistent_requests(
     refresh_interval_seconds: Option<u32>,
 ) -> Result<Vec<core_test_support::responses::ResponsesRequest>> {
-    use codex_protocol::openai_models::PersistentTurnBudget;
+    use omc_protocol::openai_models::PersistentTurnBudget;
 
     let server = start_mock_server().await;
     let sleep = |id: &str, seconds: u64| {
@@ -2081,11 +2081,11 @@ enum ExecutorPluginDisablement {
 async fn astra_omits_disabled_executor_and_plugin_skills_from_model_context(
     disablement: ExecutorPluginDisablement,
 ) -> Result<()> {
-    use codex_extension_api::ContextContributor;
-    use codex_extension_api::ExtensionFuture;
-    use codex_extension_api::SelectedPluginSnapshot;
-    use codex_extension_api::WorldStateContributionInput;
-    use codex_extension_api::WorldStateSectionContribution;
+    use omc_extension_api::ContextContributor;
+    use omc_extension_api::ExtensionFuture;
+    use omc_extension_api::SelectedPluginSnapshot;
+    use omc_extension_api::WorldStateContributionInput;
+    use omc_extension_api::WorldStateSectionContribution;
 
     skip_if_no_network!(Ok(()));
 
@@ -2155,7 +2155,7 @@ async fn astra_omits_disabled_executor_and_plugin_skills_from_model_context(
                 HashSet::from([PathUri::from_host_native_path(disabled)?]),
             )]));
     let mut extensions = ExtensionRegistryBuilder::<Config>::new();
-    codex_mcp_extension::install_plugins(&mut extensions, environment_manager);
+    omc_mcp_extension::install_plugins(&mut extensions, environment_manager);
     let (started, captured) = oneshot::channel();
     let pause = Arc::new(PauseFirstWorldState {
         first: std::sync::Mutex::new(Some(started)),
@@ -2171,7 +2171,7 @@ async fn astra_omits_disabled_executor_and_plugin_skills_from_model_context(
             catalog_deltas_enabled: config.features.enabled(Feature::SkillCatalogDeltas),
             omit_descriptions: config
                 .features
-                .enabled(codex_features::Feature::OmitSkillDescriptions),
+                .enabled(omc_features::Feature::OmitSkillDescriptions),
             max_context_tokens: config.skill_max_context_tokens,
             bundled_skills_enabled: false,
             cloud_skill_enabled: false,
@@ -2277,7 +2277,7 @@ async fn astra_omits_disabled_executor_and_plugin_skills_from_model_context(
             thread
                 .refresh_runtime_config(current_config, next_config)
                 .await,
-            codex_core::ConfigRefreshOutcome::Published
+            omc_core::ConfigRefreshOutcome::Published
         );
     }
     // Refresh shared MCP for the new roots (there is no Apps server in this test), then
@@ -2544,20 +2544,20 @@ async fn child_completion_wakes_parent_after_final_answer() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn skill_read_recovers_omitted_installation_and_reads_selected_environment() -> Result<()> {
-    use codex_skills_extension::SkillProvider;
-    use codex_skills_extension::catalog::SkillAuthority;
-    use codex_skills_extension::catalog::SkillCatalog;
-    use codex_skills_extension::catalog::SkillCatalogEntry;
-    use codex_skills_extension::catalog::SkillPackageId;
-    use codex_skills_extension::catalog::SkillReadResult;
-    use codex_skills_extension::catalog::SkillResourceId;
-    use codex_skills_extension::catalog::SkillSearchResult;
-    use codex_skills_extension::catalog::SkillSourceKind;
-    use codex_skills_extension::catalog::SkillSourceLocation;
-    use codex_skills_extension::provider::SkillListQuery;
-    use codex_skills_extension::provider::SkillProviderFuture;
-    use codex_skills_extension::provider::SkillReadRequest;
-    use codex_skills_extension::provider::SkillSearchRequest;
+    use omc_skills_extension::SkillProvider;
+    use omc_skills_extension::catalog::SkillAuthority;
+    use omc_skills_extension::catalog::SkillCatalog;
+    use omc_skills_extension::catalog::SkillCatalogEntry;
+    use omc_skills_extension::catalog::SkillPackageId;
+    use omc_skills_extension::catalog::SkillReadResult;
+    use omc_skills_extension::catalog::SkillResourceId;
+    use omc_skills_extension::catalog::SkillSearchResult;
+    use omc_skills_extension::catalog::SkillSourceKind;
+    use omc_skills_extension::catalog::SkillSourceLocation;
+    use omc_skills_extension::provider::SkillListQuery;
+    use omc_skills_extension::provider::SkillProviderFuture;
+    use omc_skills_extension::provider::SkillReadRequest;
+    use omc_skills_extension::provider::SkillSearchRequest;
 
     skip_if_no_network!(Ok(()));
 
@@ -2662,7 +2662,7 @@ async fn skill_read_recovers_omitted_installation_and_reads_selected_environment
             catalog_deltas_enabled: config.features.enabled(Feature::SkillCatalogDeltas),
             omit_descriptions: config
                 .features
-                .enabled(codex_features::Feature::OmitSkillDescriptions),
+                .enabled(omc_features::Feature::OmitSkillDescriptions),
             max_context_tokens: config.skill_max_context_tokens,
             bundled_skills_enabled: false,
             cloud_skill_enabled: true,
@@ -2734,7 +2734,7 @@ async fn skill_read_recovers_omitted_installation_and_reads_selected_environment
         })
         .with_model_info_override("gpt-6-astra", |model| {
             model.truncation_policy =
-                codex_protocol::openai_models::TruncationPolicyConfig::bytes(/*limit*/ 1200);
+                omc_protocol::openai_models::TruncationPolicyConfig::bytes(/*limit*/ 1200);
         })
         // The named executor runs on this host and reads the temporary workspace above.
         .build(&server)
@@ -2863,7 +2863,7 @@ async fn multi_agent_catalog_parameters(
         .await?;
     assert_eq!(
         test.codex.multi_agent_version(),
-        Some(codex_protocol::protocol::MultiAgentVersion::V2)
+        Some(omc_protocol::protocol::MultiAgentVersion::V2)
     );
     let (name, description) = if proactive {
         (
@@ -3702,9 +3702,9 @@ async fn guardian_nested_elicitation_request_history() -> Result<()> {
 #[cfg(not(target_os = "windows"))]
 #[tokio::test]
 async fn guardian_elastic_budgeting_request_history() -> Result<()> {
-    use codex_config::test_support::CloudConfigBundleFixture;
-    use codex_protocol::config_types::ApprovalsReviewer;
-    use codex_protocol::protocol::AskForApproval;
+    use omc_config::test_support::CloudConfigBundleFixture;
+    use omc_protocol::config_types::ApprovalsReviewer;
+    use omc_protocol::protocol::AskForApproval;
     use core_test_support::responses;
     const ENTRY_TOKENS: usize = 128;
     const TRANSCRIPT_ENTRIES_PER_SECTION: usize = 2;
@@ -3762,16 +3762,16 @@ async fn guardian_elastic_budgeting_request_history() -> Result<()> {
         ],
     )
     .await;
-    let entry_limits = codex_guardian_context::ElasticSectionLimits::new;
-    let policy = codex_guardian_context::ElasticBudgetConfig {
+    let entry_limits = omc_guardian_context::ElasticSectionLimits::new;
+    let policy = omc_guardian_context::ElasticBudgetConfig {
         sections: [
             (
-                codex_guardian_context::ElasticSection::TranscriptMessages,
+                omc_guardian_context::ElasticSection::TranscriptMessages,
                 entry_limits(ENTRY_TOKENS, ENTRY_TOKENS)?
                     .with_max_total_section_tokens(SECTION_TOKENS)?,
             ),
             (
-                codex_guardian_context::ElasticSection::TranscriptTools,
+                omc_guardian_context::ElasticSection::TranscriptTools,
                 entry_limits(ENTRY_TOKENS, ENTRY_TOKENS)?
                     .with_max_total_section_tokens(SECTION_TOKENS)?,
             ),
@@ -3810,7 +3810,7 @@ max_total_section_tokens = {SELECTED_EXEC_TOKENS}
                 .unwrap();
             config.approvals_reviewer = ApprovalsReviewer::AutoReview;
             config.permissions.approval_policy =
-                codex_core::config::Constrained::allow_any(AskForApproval::OnRequest);
+                omc_core::config::Constrained::allow_any(AskForApproval::OnRequest);
         })
         .build_with_auto_env(&server)
         .await?;
@@ -4153,13 +4153,13 @@ async fn prediction_fork_preserves_context_above_compaction_threshold() -> Resul
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn attached_side_chat_preserves_model_context_on_cold_resume() -> Result<()> {
-    use codex_context_fragments::SideConversationPolicy;
-    use codex_history::InitialHistory;
-    use codex_history::ResumedHistory;
-    use codex_protocol::protocol::ThreadHistoryMode;
-    use codex_thread_store::ForkBoundary;
-    use codex_thread_store::LoadThreadHistoryParams;
-    use codex_thread_store::PrepareForkParams;
+    use omc_context_fragments::SideConversationPolicy;
+    use omc_history::InitialHistory;
+    use omc_history::ResumedHistory;
+    use omc_protocol::protocol::ThreadHistoryMode;
+    use omc_thread_store::ForkBoundary;
+    use omc_thread_store::LoadThreadHistoryParams;
+    use omc_thread_store::PrepareForkParams;
 
     skip_if_no_network!(Ok(()));
     let server = start_mock_server().await;
@@ -4208,7 +4208,7 @@ async fn attached_side_chat_preserves_model_context_on_cold_resume() -> Result<(
         .fork_prepared_thread(
             options,
             prepared,
-            codex_thread_store::InheritedHistoryVisibility::Full,
+            omc_thread_store::InheritedHistoryVisibility::Full,
         )
         .await?;
     child
@@ -4293,8 +4293,8 @@ async fn guardian_checkpoint_migration_request_history() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn search_mcp_provider_choice_tool_history() -> Result<()> {
-    use codex_config::test_support::CloudConfigBundleFixture;
-    use codex_protocol::config_types::WebSearchMode;
+    use omc_config::test_support::CloudConfigBundleFixture;
+    use omc_protocol::config_types::WebSearchMode;
     use core_test_support::apps_test_server::AppsTestServer;
     use core_test_support::apps_test_server::search_capable_apps_builder;
     use core_test_support::responses::ev_tool_search_call;
@@ -4446,7 +4446,7 @@ async fn search_mcp_provider_choice_tool_history() -> Result<()> {
 async fn app_tool_exposure_request_history() -> Result<()> {
     let requests = super::app_tool_exposure::connector_exposure_requests(
         super::app_tool_exposure::ExposureCase::non_deferred(
-            codex_protocol::openai_models::ToolMode::CodeModeOnly,
+            omc_protocol::openai_models::ToolMode::CodeModeOnly,
         ),
     )
     .await?;
@@ -5120,7 +5120,7 @@ async fn async_compaction_image_checks_do_not_block_turn_completion() -> Result<
     assert_eq!(streaming.requests().await.len(), 1);
 
     test.codex
-        .update_thread_settings(codex_protocol::protocol::ThreadSettingsOverrides {
+        .update_thread_settings(omc_protocol::protocol::ThreadSettingsOverrides {
             request_country: Some(RequestCountry::from_iso_code("JP").unwrap()),
             ..Default::default()
         })
@@ -5204,10 +5204,10 @@ enum LiveSuffix {
 async fn astra_async_compaction_keeps_work_added_after_its_snapshot(
     suffix: LiveSuffix,
 ) -> Result<()> {
-    use codex_protocol::config_types::CollaborationMode;
-    use codex_protocol::config_types::ModeKind;
-    use codex_protocol::config_types::Settings;
-    use codex_protocol::protocol::ThreadSettingsOverrides;
+    use omc_protocol::config_types::CollaborationMode;
+    use omc_protocol::config_types::ModeKind;
+    use omc_protocol::config_types::Settings;
+    use omc_protocol::protocol::ThreadSettingsOverrides;
     use core_test_support::responses::ev_completed_with_tokens;
 
     skip_if_no_network!(Ok(()));
@@ -5351,9 +5351,9 @@ async fn astra_async_compaction_keeps_work_added_after_its_snapshot(
                 LiveSuffix::RetainedTool | LiveSuffix::OverBudgetRetainedTool
             ) {
                 TurnInput::AnnotatedResponseItem(
-                    codex_protocol::turn_input::AnnotatedResponseItem {
+                    omc_protocol::turn_input::AnnotatedResponseItem {
                         item,
-                        annotations: codex_protocol::turn_input::ResponseItemAnnotations {
+                        annotations: omc_protocol::turn_input::ResponseItemAnnotations {
                             retain: true,
                             kind: None,
                         },
@@ -5574,7 +5574,7 @@ enum ExecCatalogRefresh {
 #[test_case::test_case(ExecCatalogRefresh::DirectNamespaces; "direct namespace withdrawals")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn astra_async_compaction_preserves_exec_catalog(change: ExecCatalogRefresh) -> Result<()> {
-    use codex_models_manager::manager::RefreshStrategy;
+    use omc_models_manager::manager::RefreshStrategy;
     use core_test_support::responses::mount_models_once_with_etag;
 
     skip_if_no_network!(Ok(()));
@@ -5734,7 +5734,7 @@ async fn astra_async_compaction_preserves_exec_catalog(change: ExecCatalogRefres
         .get_models_manager()
         .list_models(
             RefreshStrategy::Online,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
     test.codex
@@ -6168,7 +6168,7 @@ async fn async_compaction_reuses_pending_work(
             }
             if observe_attempts {
                 config.response_process_mode =
-                    codex_config::config_toml::ResponseProcessMode::AfterCompleteResponse;
+                    omc_config::config_toml::ResponseProcessMode::AfterCompleteResponse;
                 core_test_support::hooks::trust_discovered_hooks(config);
             }
             if over_budget {
@@ -6204,9 +6204,9 @@ async fn async_compaction_reuses_pending_work(
         test.codex.submit(Op::Compact).await?;
     } else if over_budget {
         test.codex.start_or_steer_turn(TurnInputRequest::new(TurnInput::AnnotatedResponseItem(
-            codex_protocol::turn_input::AnnotatedResponseItem {
+            omc_protocol::turn_input::AnnotatedResponseItem {
                 item: serde_json::from_value(json!({"type": "function_call_output", "name": "send_message_to_thread", "namespace": "codex_app", "output": retained_output}))?,
-                annotations: codex_protocol::turn_input::ResponseItemAnnotations { retain: true, kind: None },
+                annotations: omc_protocol::turn_input::ResponseItemAnnotations { retain: true, kind: None },
             },
         ))).await?;
     } else {
@@ -6228,7 +6228,7 @@ async fn async_compaction_reuses_pending_work(
             let steer = TurnInputRequest::user_input(vec![text("pending steer")]);
             assert!(matches!(
                 test.codex.start_or_steer_turn(steer).await?,
-                codex_core::TurnInputSubmission::Steered { .. }
+                omc_core::TurnInputSubmission::Steered { .. }
             ));
         }
         test.codex.submit(Op::Interrupt).await?;
@@ -6566,7 +6566,7 @@ async fn catalog_plugin_guidance_follows_model_and_survives_resume() -> Result<(
         test.codex
             .start_or_steer_turn(
                 TurnInputRequest::user_input(vec![text("Continue with the selected model.")])
-                    .with_thread_settings(codex_protocol::protocol::ThreadSettingsOverrides {
+                    .with_thread_settings(omc_protocol::protocol::ThreadSettingsOverrides {
                         model: Some(model.to_string()),
                         ..Default::default()
                     }),
@@ -6593,7 +6593,7 @@ async fn catalog_plugin_guidance_follows_model_and_survives_resume() -> Result<(
             .codex
             .start_or_steer_turn(
                 TurnInputRequest::user_input(vec![text("Continue with the selected model.")])
-                    .with_thread_settings(codex_protocol::protocol::ThreadSettingsOverrides {
+                    .with_thread_settings(omc_protocol::protocol::ThreadSettingsOverrides {
                         model: Some(model.to_string()),
                         ..Default::default()
                     }),
@@ -6840,7 +6840,7 @@ async fn catalog_selected_plugin_wording_preserves_capability_policy(
     ] {
         test.codex
             .start_or_steer_turn(TurnInputRequest::user_input(input).with_thread_settings(
-                codex_protocol::protocol::ThreadSettingsOverrides {
+                omc_protocol::protocol::ThreadSettingsOverrides {
                     model: Some(model.to_string()),
                     ..Default::default()
                 },

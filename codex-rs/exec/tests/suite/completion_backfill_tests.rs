@@ -1,4 +1,4 @@
-use codex_exec::ThreadEvent;
+use omc_exec::ThreadEvent;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::test_codex_exec::test_codex_exec;
@@ -7,7 +7,7 @@ use serde_json::Value;
 use serde_json::json;
 
 const TRACE_REQUESTS: &str =
-    "codex_app_server::message_processor=trace,codex_app_server::outgoing_message=trace";
+    "omc_app_server::message_processor=trace,omc_app_server::outgoing_message=trace";
 
 const PARENT_PROMPT: &str = "spawn a child and wait for it";
 const CHILD_PROMPT: &str = "child: finish first";

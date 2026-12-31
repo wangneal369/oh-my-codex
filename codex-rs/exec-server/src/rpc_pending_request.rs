@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use codex_exec_server_protocol::RequestId;
+use omc_exec_server_protocol::RequestId;
 
 use super::PendingRequest;
 

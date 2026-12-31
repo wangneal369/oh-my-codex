@@ -1,14 +1,14 @@
 //! Selected threads require an allowed program on every HTTP and WebSocket model request.
 
 use anyhow::Result;
-use codex_core::RequiredCyberAccessPrograms;
-use codex_core::TurnInputRequest;
-use codex_core::TurnStartOptions;
-use codex_login::AuthHeaders;
-use codex_login::CodexAuth;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::turn_input::CyberAccessProgram;
-use codex_protocol::user_input::UserInput;
+use omc_core::RequiredCyberAccessPrograms;
+use omc_core::TurnInputRequest;
+use omc_core::TurnStartOptions;
+use omc_login::AuthHeaders;
+use omc_login::CodexAuth;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::turn_input::CyberAccessProgram;
+use omc_protocol::user_input::UserInput;
 use core_test_support::responses;
 use core_test_support::test_codex::TestCodex;
 use core_test_support::test_codex::test_codex;

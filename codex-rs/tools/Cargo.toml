@@ -1,7 +1,7 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-tools"
+name = "omc-tools"
 version.workspace = true
 
 [lints]
@@ -9,15 +9,15 @@ workspace = true
 
 [dependencies]
 bitflags = { workspace = true }
-codex-attachment-store = { workspace = true }
-codex-code-mode = { workspace = true }
-codex-features = { workspace = true }
-codex-file-system = { workspace = true }
-codex-extension-items = { workspace = true }
-codex-protocol = { workspace = true }
-codex-utils-output-truncation = { workspace = true }
-codex-utils-path-uri = { workspace = true }
-codex-utils-string = { workspace = true }
+omc-attachment-store = { workspace = true }
+omc-code-mode = { workspace = true }
+omc-features = { workspace = true }
+omc-file-system = { workspace = true }
+omc-extension-items = { workspace = true }
+omc-protocol = { workspace = true }
+omc-utils-output-truncation = { workspace = true }
+omc-utils-path-uri = { workspace = true }
+omc-utils-string = { workspace = true }
 jsonptr = { workspace = true }
 rmcp = { workspace = true, default-features = false, features = [
     "base64",
@@ -33,7 +33,7 @@ tracing = { workspace = true }
 urlencoding = { workspace = true }
 
 [dev-dependencies]
-codex-utils-cargo-bin = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
 divan = { workspace = true }
 pretty_assertions = { workspace = true }
 

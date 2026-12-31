@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_protocol::mcp::McpServerConnectionStatus;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_protocol::mcp::McpServerConnectionStatus;
 
 use super::McpConnectionSet;
 use super::McpServerConnection;

@@ -12,18 +12,18 @@ use super::request::ProvisioningRequest;
 use super::response_error_message;
 use super::validate_request;
 use super::wake;
-use codex_windows_sandbox::DirectoryOpenDisposition;
-use codex_windows_sandbox::FramedProvisioningMessage;
-use codex_windows_sandbox::PROVISIONING_PROTOCOL_VERSION;
-use codex_windows_sandbox::ProvisioningMessage;
-use codex_windows_sandbox::SandboxProvisioningRequest;
-use codex_windows_sandbox::SandboxProvisioningResponse;
-use codex_windows_sandbox::SetupRuntime;
-use codex_windows_sandbox::WindowsSandboxProvisioningSettings;
-use codex_windows_sandbox::WindowsSandboxProxyListeners;
-use codex_windows_sandbox::read_provisioning_frame;
-use codex_windows_sandbox::to_wide;
-use codex_windows_sandbox::write_provisioning_frame;
+use omc_windows_sandbox::DirectoryOpenDisposition;
+use omc_windows_sandbox::FramedProvisioningMessage;
+use omc_windows_sandbox::PROVISIONING_PROTOCOL_VERSION;
+use omc_windows_sandbox::ProvisioningMessage;
+use omc_windows_sandbox::SandboxProvisioningRequest;
+use omc_windows_sandbox::SandboxProvisioningResponse;
+use omc_windows_sandbox::SetupRuntime;
+use omc_windows_sandbox::WindowsSandboxProvisioningSettings;
+use omc_windows_sandbox::WindowsSandboxProxyListeners;
+use omc_windows_sandbox::read_provisioning_frame;
+use omc_windows_sandbox::to_wide;
+use omc_windows_sandbox::write_provisioning_frame;
 use pretty_assertions::assert_eq;
 use std::os::windows::io::AsRawHandle;
 use std::os::windows::io::FromRawHandle;
@@ -293,16 +293,16 @@ fn unavailable_response_round_trips_through_provisioning_frame() {
 
 #[test]
 fn config_parse_errors_are_distinguished_from_policy_and_io_failures() {
-    let schema_error = codex_core::config::deserialize_config_toml_with_base(
+    let schema_error = omc_core::config::deserialize_config_toml_with_base(
         toml::from_str(r#"model_verbosity = "future-verbosity""#).unwrap(),
         Path::new(r"C:\CodexTest"),
     )
     .unwrap_err();
     let contents = "[";
     let parse_error = toml::from_str::<toml::Value>(contents).unwrap_err();
-    let syntax_error = codex_config::io_error_from_config_error(
+    let syntax_error = omc_config::io_error_from_config_error(
         std::io::ErrorKind::InvalidData,
-        codex_config::config_error_from_toml("config.toml", contents, parse_error.clone()),
+        omc_config::config_error_from_toml("config.toml", contents, parse_error.clone()),
         Some(parse_error),
     );
     for error in [schema_error, syntax_error] {
@@ -331,13 +331,13 @@ fn config_parse_errors_are_distinguished_from_policy_and_io_failures() {
 fn policy_event_excludes_real_parser_values_but_retains_safe_codes() {
     let contents = "Authorization = \"Bearer synthetic-secret";
     let requirements =
-        codex_config::compose_requirements([codex_config::RequirementsLayerEntry::from_toml(
-            codex_config::RequirementSource::Unknown,
+        omc_config::compose_requirements([omc_config::RequirementsLayerEntry::from_toml(
+            omc_config::RequirementSource::Unknown,
             contents,
         )])
         .unwrap_err();
-    let fragment = codex_config::cloud_config_layers_from_fragments(
-        [codex_config::CloudConfigFragment {
+    let fragment = omc_config::cloud_config_layers_from_fragments(
+        [omc_config::CloudConfigFragment {
             id: "synthetic-id".into(),
             name: "private-name".into(),
             contents: contents.into(),
@@ -365,8 +365,8 @@ fn policy_event_excludes_real_parser_values_but_retains_safe_codes() {
             "stage=bootstrap io=PermissionDenied win32=Some(5)",
         ),
         (
-            anyhow::Error::new(codex_config::CloudConfigBundleLoadError::new(
-                codex_config::CloudConfigBundleLoadErrorCode::RequestFailed,
+            anyhow::Error::new(omc_config::CloudConfigBundleLoadError::new(
+                omc_config::CloudConfigBundleLoadErrorCode::RequestFailed,
                 Some(503),
                 contents,
             ))

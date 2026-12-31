@@ -9,15 +9,15 @@
 //! preparation moves retained user instructions ahead of it, leaving assistant context here.
 //! Stateful reviewers retain their existing section order.
 
-use codex_context_fragments::ContextualUserFragment;
-use codex_history::CodexHarnessMetadata;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::TruncationPolicy;
-use codex_protocol::user_input::UserInput;
+use omc_context_fragments::ContextualUserFragment;
+use omc_history::CodexHarnessMetadata;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::TruncationPolicy;
+use omc_protocol::user_input::UserInput;
 
 use crate::ActionPresentation;
 use crate::BudgetPriority;
@@ -824,7 +824,7 @@ impl SectionOutput {
                 .filter_map(|item| item.source.as_ref())
                 .filter(|source| source.complete)
             {
-                if source.id.role == codex_history::RetainedSourceRole::Sender {
+                if source.id.role == omc_history::RetainedSourceRole::Sender {
                     metadata.guardian_sender_source = Some(Box::new(source.clone()));
                 } else {
                     metadata.guardian_sources.push(source.clone());

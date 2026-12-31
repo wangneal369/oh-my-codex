@@ -3,21 +3,21 @@
 //! Recovery uses the section policy captured with those records.
 //! Admitted sampling inputs are observed once per step, independent of transport retries.
 
-use codex_api::ResponsesApiRequest;
-use codex_context_fragments::AnnotatedContent;
-use codex_context_fragments::set_annotated_content;
-use codex_guardian_context::HistoryTruncation;
-use codex_guardian_context::REQUEST_TOKENS_BOUNDARIES;
-use codex_guardian_context::REQUEST_TOKENS_METRIC;
-use codex_guardian_context::RequestBudget;
-use codex_guardian_context::effective_input_token_limit;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::TruncationPolicy;
+use omc_api::ResponsesApiRequest;
+use omc_context_fragments::AnnotatedContent;
+use omc_context_fragments::set_annotated_content;
+use omc_guardian_context::HistoryTruncation;
+use omc_guardian_context::REQUEST_TOKENS_BOUNDARIES;
+use omc_guardian_context::REQUEST_TOKENS_METRIC;
+use omc_guardian_context::RequestBudget;
+use omc_guardian_context::effective_input_token_limit;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::TruncationPolicy;
 
 use super::input_budget::PreparedReviewContext;
 use super::input_budget::RetainedReviewContext;
@@ -76,7 +76,7 @@ pub(crate) async fn prepare_prompt(
             prompt,
             model,
             /*effort*/ None,
-            codex_protocol::config_types::ReasoningSummary::None,
+            omc_protocol::config_types::ReasoningSummary::None,
             /*service_tier*/ None,
             metadata,
             /*include_internal*/ true,
@@ -106,7 +106,7 @@ pub(crate) async fn prepare_prompt(
                     .thread_extension_data
                     .insert(ExhaustedReviewBudget::Detected);
                 match error {
-                    codex_guardian_context::SectionError::EvidenceLimitExceeded { .. } => {
+                    omc_guardian_context::SectionError::EvidenceLimitExceeded { .. } => {
                         CodexErr::ContextWindowExceeded
                     }
                     error => CodexErr::InvalidRequest(error.to_string()),
@@ -163,7 +163,7 @@ pub(crate) async fn prepare_prompt(
         prompt,
         model,
         /*effort*/ None,
-        codex_protocol::config_types::ReasoningSummary::None,
+        omc_protocol::config_types::ReasoningSummary::None,
         /*service_tier*/ None,
         metadata,
         /*include_internal*/ true,
@@ -208,7 +208,7 @@ pub(crate) async fn prepare_prompt(
                 ("component", "total"),
                 (
                     "token_bucket",
-                    codex_guardian_context::request_token_bucket(total),
+                    omc_guardian_context::request_token_bucket(total),
                 ),
             ],
         );

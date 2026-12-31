@@ -3,13 +3,13 @@
 
 use std::path::Path;
 
-use codex_core::ThreadManager;
-use codex_core::config::Config;
-use codex_extension_api::McpToolInfo;
-use codex_extension_api::McpToolSource;
-use codex_features::Feature;
-use codex_guardian_context::TrustedTool;
-use codex_guardian_context::TrustedToolSource;
+use omc_core::ThreadManager;
+use omc_core::config::Config;
+use omc_extension_api::McpToolInfo;
+use omc_extension_api::McpToolSource;
+use omc_features::Feature;
+use omc_guardian_context::TrustedTool;
+use omc_guardian_context::TrustedToolSource;
 
 #[derive(Clone, Copy)]
 enum PluginCapability {

@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::collections::VecDeque;
 
-use codex_protocol::models::local_image_label_text;
+use omc_protocol::models::local_image_label_text;
 
 use crate::bottom_pane::CommandPrefixHandling;
 use crate::bottom_pane::ComposerDraftSnapshot;
@@ -777,7 +777,7 @@ impl ChatWidget {
 
     pub(crate) fn restore_interrupted_cloud_queue<'a>(
         &mut self,
-        turns: impl IntoIterator<Item = &'a codex_app_server_protocol::Turn> + Clone,
+        turns: impl IntoIterator<Item = &'a omc_app_server_protocol::Turn> + Clone,
     ) {
         let pending = self.cloud_connection_pending();
         let restore = |message: &QueuedUserMessage| {
@@ -785,7 +785,7 @@ impl ChatWidget {
                 return false;
             };
             turns.clone().into_iter().any(|turn| {
-                turn.status == codex_app_server_protocol::TurnStatus::Interrupted
+                turn.status == omc_app_server_protocol::TurnStatus::Interrupted
                     && ids.iter().any(|id| turn.id == id.as_ref())
             })
         };
@@ -798,8 +798,8 @@ impl ChatWidget {
         }
         if pending {
             // A live draft or unknown outcome means the user needs to review the queue.
-            use codex_app_server_protocol::TurnStatus::Completed;
-            use codex_app_server_protocol::TurnStatus::Failed;
+            use omc_app_server_protocol::TurnStatus::Completed;
+            use omc_app_server_protocol::TurnStatus::Failed;
             let settled = |id: &Arc<str>| {
                 let mut history = turns.clone().into_iter();
                 history.any(|t| t.id == id.as_ref() && matches!(t.status, Completed | Failed))

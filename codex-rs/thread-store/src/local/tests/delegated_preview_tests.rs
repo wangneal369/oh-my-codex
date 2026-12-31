@@ -3,9 +3,9 @@
 use super::*;
 use crate::SortDirection;
 use crate::ThreadSortKey;
-use codex_protocol::items::FunctionCallOutputItem;
-use codex_protocol::items::FunctionCallOutputKind;
-use codex_protocol::models::FunctionCallOutputBody;
+use omc_protocol::items::FunctionCallOutputItem;
+use omc_protocol::items::FunctionCallOutputKind;
+use omc_protocol::models::FunctionCallOutputBody;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -49,7 +49,7 @@ async fn delivered_prompt_is_listed_before_user_followup() {
     ] {
         let home = TempDir::new().expect("temp dir");
         let config = test_config(home.path());
-        let runtime = codex_state::StateRuntime::init(
+        let runtime = omc_state::StateRuntime::init(
             config.sqlite.clone(),
             config.default_model_provider_id.clone(),
         )

@@ -5,31 +5,31 @@
 use super::*;
 use crate::config::config_fixture::ConfigFixture;
 use crate::config::config_fixture::load_base_config_in_cwd;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::ConfigLayerStack;
-use codex_config::ConfigPathContext;
-use codex_config::LoaderOverrides;
-use codex_config::RequirementSource;
-use codex_config::Sourced;
-use codex_config::config_toml::AutoReviewToml;
-use codex_config::config_toml::ConfigToml;
-use codex_config::permissions_toml::PermissionProfileToml;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_config::types::ApprovalsReviewer;
-use codex_config::types::OtelExporterKind;
-use codex_exec_server::LOCAL_FS;
-use codex_features::Feature;
-use codex_model_provider::ProviderCapabilities;
-use codex_models_manager::bundled_models_response;
-use codex_protocol::config_types::TrustLevel;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::protocol::AskForApproval;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::ConfigLayerStack;
+use omc_config::ConfigPathContext;
+use omc_config::LoaderOverrides;
+use omc_config::RequirementSource;
+use omc_config::Sourced;
+use omc_config::config_toml::AutoReviewToml;
+use omc_config::config_toml::ConfigToml;
+use omc_config::permissions_toml::PermissionProfileToml;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_config::types::ApprovalsReviewer;
+use omc_config::types::OtelExporterKind;
+use omc_exec_server::LOCAL_FS;
+use omc_features::Feature;
+use omc_model_provider::ProviderCapabilities;
+use omc_models_manager::bundled_models_response;
+use omc_protocol::config_types::TrustLevel;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::protocol::AskForApproval;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 use core_test_support::PathBufExt;
 use core_test_support::TempDirExt;
 use pretty_assertions::assert_eq;
@@ -99,7 +99,7 @@ async fn load_config_uses_requirements_guardian_policy_config() -> std::io::Resu
     let config_layer_stack = ConfigLayerStack::new(
         Vec::new(),
         Default::default(),
-        codex_config::ConfigRequirementsToml {
+        omc_config::ConfigRequirementsToml {
             guardian_policy_config: Some(
                 "  Use the workspace-managed guardian policy.  ".to_string(),
             ),
@@ -161,15 +161,15 @@ fn guardian_v3_validates_each_custom_prompt(
     }
 }
 
-#[test_case::test_case("", codex_protocol::TranscriptFormat::Line; "default_line")]
-#[test_case::test_case("[guardianv2]\ntranscript_mode = 'line'", codex_protocol::TranscriptFormat::Line; "explicit_line")]
-#[test_case::test_case("[guardianv2]\ntranscript_mode = 'json'", codex_protocol::TranscriptFormat::Json; "explicit_json")]
-#[test_case::test_case("[guardianv2]\nasync_classifier_mode = 'snapshot'", codex_protocol::TranscriptFormat::Line; "legacy_snapshot")]
-#[test_case::test_case("[guardianv2]\nasync_classifier_mode = 'conversation'", codex_protocol::TranscriptFormat::Line; "legacy_conversation")]
+#[test_case::test_case("", omc_protocol::TranscriptFormat::Line; "default_line")]
+#[test_case::test_case("[guardianv2]\ntranscript_mode = 'line'", omc_protocol::TranscriptFormat::Line; "explicit_line")]
+#[test_case::test_case("[guardianv2]\ntranscript_mode = 'json'", omc_protocol::TranscriptFormat::Json; "explicit_json")]
+#[test_case::test_case("[guardianv2]\nasync_classifier_mode = 'snapshot'", omc_protocol::TranscriptFormat::Line; "legacy_snapshot")]
+#[test_case::test_case("[guardianv2]\nasync_classifier_mode = 'conversation'", omc_protocol::TranscriptFormat::Line; "legacy_conversation")]
 #[tokio::test]
 async fn load_config_uses_auto_review_guardian_policy_config(
     features: &str,
-    expected_mode: codex_protocol::TranscriptFormat,
+    expected_mode: omc_protocol::TranscriptFormat,
 ) -> std::io::Result<()> {
     let codex_home = TempDir::new()?;
     let cfg = ConfigToml {
@@ -214,7 +214,7 @@ min_total_section_tokens = {TOOL_ENTRY_TOKENS}
 max_section_entry_tokens = {TOOL_ENTRY_TOKENS}
 "#
     );
-    let excessive_minimum = codex_guardian_context::DEFAULT_MAX_INPUT_TOKENS + 1;
+    let excessive_minimum = omc_guardian_context::DEFAULT_MAX_INPUT_TOKENS + 1;
     let minimum_above_budget = format!(
         r#"[features.guardianv2.sync_elastic_sections.root_conversation_messages]
 min_total_section_tokens = {excessive_minimum}
@@ -269,8 +269,8 @@ max_section_entry_tokens = 1
 
 #[tokio::test]
 async fn transcript_audio_elastic_budget_loads_for_both_reviewers() {
-    use codex_guardian_context::ElasticSection;
-    use codex_guardian_context::ElasticSectionLimits;
+    use omc_guardian_context::ElasticSection;
+    use omc_guardian_context::ElasticSectionLimits;
 
     const AUDIO_RESERVATION_TOKENS: usize = 2_000;
     const AUDIO_ENTRY_TOKENS: usize = 500;
@@ -318,12 +318,12 @@ async fn both_reviewers_share_the_default_elastic_budget() {
     assert_eq!(config.guardian_async_elastic_budget, Some(budget));
 }
 
-#[test_case::test_case("", codex_guardian_context::ContextBudgeting::Elastic; "default_capture")]
-#[test_case::test_case("sync_elastic_budgeting = false", codex_guardian_context::ContextBudgeting::Fixed; "fixed_capture")]
+#[test_case::test_case("", omc_guardian_context::ContextBudgeting::Elastic; "default_capture")]
+#[test_case::test_case("sync_elastic_budgeting = false", omc_guardian_context::ContextBudgeting::Fixed; "fixed_capture")]
 #[tokio::test]
 async fn async_elastic_opt_in_uses_builtin_limits_without_changing_capture(
     sync_setting: &str,
-    capture: codex_guardian_context::ContextBudgeting,
+    capture: omc_guardian_context::ContextBudgeting,
 ) {
     let home = TempDir::new().unwrap();
     let cfg = toml::from_str(&format!(
@@ -336,7 +336,7 @@ async fn async_elastic_opt_in_uses_builtin_limits_without_changing_capture(
     assert_eq!(config.guardian_context_budgeting(), capture);
     assert_eq!(
         config.guardian_async_elastic_budget,
-        Some(codex_guardian_context::ElasticBudgetConfig::synchronous().unwrap()),
+        Some(omc_guardian_context::ElasticBudgetConfig::synchronous().unwrap()),
     );
 }
 
@@ -354,7 +354,7 @@ async fn legacy_async_elastic_sections_cannot_override_shared_limits() {
         .unwrap();
     assert_eq!(
         config.guardian_async_elastic_budget,
-        Some(codex_guardian_context::ElasticBudgetConfig::synchronous().unwrap()),
+        Some(omc_guardian_context::ElasticBudgetConfig::synchronous().unwrap()),
     );
     assert!(config.startup_warnings.iter().any(|warning| {
         warning.contains("async_elastic_sections")
@@ -377,7 +377,7 @@ async fn requirements_guardian_policy_beats_auto_review() -> std::io::Result<()>
         let config_layer_stack = ConfigLayerStack::new(
             Vec::new(),
             Default::default(),
-            codex_config::ConfigRequirementsToml {
+            omc_config::ConfigRequirementsToml {
                 guardian_policy_config: Some("Use the managed guardian policy.".to_string()),
                 guardian_extra_policy: managed_extra.map(str::to_owned),
                 ..Default::default()
@@ -447,7 +447,7 @@ async fn load_config_ignores_empty_requirements_guardian_policy_config() -> std:
     let config_layer_stack = ConfigLayerStack::new(
         Vec::new(),
         Default::default(),
-        codex_config::ConfigRequirementsToml {
+        omc_config::ConfigRequirementsToml {
             guardian_policy_config: Some("   ".to_string()),
             guardian_extra_policy: Some("   ".to_string()),
             ..Default::default()
@@ -480,7 +480,7 @@ async fn oversized_managed_developer_instructions_are_rejected_during_config_loa
 -> std::io::Result<()> {
     let codex_home = TempDir::new()?;
     // The policy text alone fits; rendering its required context markers must not.
-    let instructions = "x".repeat(codex_utils_string::approx_bytes_for_tokens(
+    let instructions = "x".repeat(omc_utils_string::approx_bytes_for_tokens(
         /*tokens*/ 10_000,
     ));
 
@@ -556,7 +556,7 @@ allowed_sandbox_implementations = ["elevated"]
 
     assert_eq!(
         config.permissions.windows_sandbox_mode,
-        Some(codex_config::types::WindowsSandboxModeToml::Elevated)
+        Some(omc_config::types::WindowsSandboxModeToml::Elevated)
     );
     assert!(
         config.startup_warnings.iter().any(|warning| warning
@@ -1482,7 +1482,7 @@ enabled = false
 
     assert_eq!(
         config.sqlite,
-        codex_state::SqliteConfig::new_for_testing(AbsolutePathBuf::try_from(
+        omc_state::SqliteConfig::new_for_testing(AbsolutePathBuf::try_from(
             required_sqlite_home.clone()
         )?)
         .enable_delete_mode_on_nfs(enforce_delete_on_nfs)
@@ -2423,7 +2423,7 @@ credentials.files = [{ path = "/other", url_prefixes = ["https://other.example/"
     let config = fixture.load().await?;
     let build = config.resolve_permission_profile("build")?;
     assert_eq!(build.description.as_deref(), Some("Project build"));
-    let expected = toml::from_str::<codex_config::permissions_toml::CredentialPermissionsToml>(
+    let expected = toml::from_str::<omc_config::permissions_toml::CredentialPermissionsToml>(
         &format!("files = [{parent}, {child}]"),
     )?
     .files
@@ -2586,17 +2586,17 @@ deny_read = ["secrets/**\u0000"]
 
 mod requirements_exec_policy_tests {
     use crate::exec_policy::load_exec_policy;
-    use codex_config::ConfigLayerEntry;
-    use codex_config::ConfigLayerSource;
-    use codex_config::ConfigLayerStack;
-    use codex_config::ConfigRequirements;
-    use codex_config::ConfigRequirementsToml;
-    use codex_config::ConfigRequirementsWithSources;
-    use codex_config::RequirementSource;
-    use codex_execpolicy::Decision;
-    use codex_execpolicy::Evaluation;
-    use codex_execpolicy::RuleMatch;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_config::ConfigLayerEntry;
+    use omc_config::ConfigLayerSource;
+    use omc_config::ConfigLayerStack;
+    use omc_config::ConfigRequirements;
+    use omc_config::ConfigRequirementsToml;
+    use omc_config::ConfigRequirementsWithSources;
+    use omc_config::RequirementSource;
+    use omc_execpolicy::Decision;
+    use omc_execpolicy::Evaluation;
+    use omc_execpolicy::RuleMatch;
+    use omc_utils_absolute_path::AbsolutePathBuf;
     use pretty_assertions::assert_eq;
     use std::path::Path;
     use tempfile::tempdir;

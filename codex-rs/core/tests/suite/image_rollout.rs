@@ -1,45 +1,45 @@
 use anyhow::Context;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use codex_attachment_store::AttachmentMetadata;
-use codex_attachment_store::AttachmentStore;
-use codex_attachment_store::AttachmentStoreError;
-use codex_attachment_store::AttachmentStoreErrorKind;
-use codex_attachment_store::FormatSpecificMetadata;
-use codex_attachment_store::IsResolvableFuture;
-use codex_attachment_store::ResolveFuture;
-use codex_attachment_store::ResolveRequest;
-use codex_attachment_store::UploadContent;
-use codex_attachment_store::UploadFuture;
-use codex_attachment_store::UploadRequest;
-use codex_attachment_store::UploadResult;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_features::Feature;
-use codex_history::InitialHistory;
-use codex_history::ResumedHistory;
-use codex_history::RolloutItem;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::DEFAULT_IMAGE_DETAIL;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::ResponseInputItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::ByteRange;
-use codex_protocol::user_input::TextElement;
-use codex_protocol::user_input::UserInput;
-use codex_thread_store::LoadThreadHistoryParams;
-use codex_utils_image::data_url_from_bytes;
+use omc_attachment_store::AttachmentMetadata;
+use omc_attachment_store::AttachmentStore;
+use omc_attachment_store::AttachmentStoreError;
+use omc_attachment_store::AttachmentStoreErrorKind;
+use omc_attachment_store::FormatSpecificMetadata;
+use omc_attachment_store::IsResolvableFuture;
+use omc_attachment_store::ResolveFuture;
+use omc_attachment_store::ResolveRequest;
+use omc_attachment_store::UploadContent;
+use omc_attachment_store::UploadFuture;
+use omc_attachment_store::UploadRequest;
+use omc_attachment_store::UploadResult;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_features::Feature;
+use omc_history::InitialHistory;
+use omc_history::ResumedHistory;
+use omc_history::RolloutItem;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::DEFAULT_IMAGE_DETAIL;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::ResponseInputItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::ByteRange;
+use omc_protocol::user_input::TextElement;
+use omc_protocol::user_input::UserInput;
+use omc_thread_store::LoadThreadHistoryParams;
+use omc_utils_image::data_url_from_bytes;
 use core_test_support::TempDirExt;
 use core_test_support::responses;
 use core_test_support::responses::ev_assistant_message;
@@ -138,7 +138,7 @@ impl AttachmentStore for RecordingFileAttachmentStore {
                 Some(kind) => Err(AttachmentStoreError::new(kind, "attachment unavailable")),
                 None => Ok(AttachmentMetadata {
                     format_specific: self.audio_duration_ms.map(|duration_ms| {
-                        FormatSpecificMetadata::Audio(codex_attachment_store::AudioMetadata {
+                        FormatSpecificMetadata::Audio(omc_attachment_store::AudioMetadata {
                             duration_ms: Some(duration_ms),
                         })
                     }),
@@ -155,7 +155,7 @@ fn find_user_message_with_image(text: &str) -> Option<ResponseItem> {
         if trimmed.is_empty() {
             continue;
         }
-        let rollout = match codex_rollout::parse_rollout_line(trimmed) {
+        let rollout = match omc_rollout::parse_rollout_line(trimmed) {
             Ok(rollout) => rollout,
             Err(_) => continue,
         };
@@ -284,7 +284,7 @@ async fn copy_paste_local_image_persists_rollout_request_shape() -> anyhow::Resu
         role: "user".to_string(),
         content: vec![
             ContentItem::InputText {
-                text: codex_protocol::models::local_image_open_tag_text_with_path(
+                text: omc_protocol::models::local_image_open_tag_text_with_path(
                     /*label_number*/ 1, &abs_path,
                 ),
             },
@@ -295,7 +295,7 @@ async fn copy_paste_local_image_persists_rollout_request_shape() -> anyhow::Resu
                 detail: Some(ImageDetail::Original),
             },
             ContentItem::InputText {
-                text: codex_protocol::models::image_close_tag_text(),
+                text: omc_protocol::models::image_close_tag_text(),
             },
             ContentItem::InputText {
                 text: "pasted image".to_string(),
@@ -376,7 +376,7 @@ async fn drag_drop_image_persists_rollout_request_shape() -> anyhow::Result<()> 
 
     let rollout_path = codex.rollout_path().expect("rollout path");
     let rollout_text = read_rollout_text(&rollout_path).await?;
-    assert!(!codex_rollout::image_db_path(home.path()).exists());
+    assert!(!omc_rollout::image_db_path(home.path()).exists());
     let actual = find_user_message_with_image(&rollout_text)
         .expect("expected user message with input image in rollout");
 
@@ -633,7 +633,7 @@ async fn uploaded_images_preserve_user_message_display_history() -> anyhow::Resu
         if let RolloutItem::EventMsg {
             event: EventMsg::ItemCompleted(event),
             ..
-        } = codex_rollout::parse_rollout_line(line)?.item
+        } = omc_rollout::parse_rollout_line(line)?.item
             && let TurnItem::UserMessage(item) = event.item
         {
             persisted_user_items.push(item);
@@ -706,7 +706,7 @@ async fn paginated_rollout_images_have_independent_owners_and_follow_resume_feat
     parent.thread_manager.remove_thread(&parent_id).await;
 
     for thread_id in [parent_id, child_id] {
-        assert!(codex_rollout::has_thread_images(parent.home.path(), &[thread_id]).await?);
+        assert!(omc_rollout::has_thread_images(parent.home.path(), &[thread_id]).await?);
     }
 
     let parent_rollout = parent.codex.rollout_path().context("parent rollout path")?;
@@ -714,9 +714,9 @@ async fn paginated_rollout_images_have_independent_owners_and_follow_resume_feat
     let mut resumed_config = parent.config.clone();
     let _ = resumed_config.features.disable(Feature::RolloutImageBlobs);
     // A new reader must recover references from disk with writes already disabled.
-    let store = codex_core::ThreadStoreBuilder::from_config(
+    let store = omc_core::ThreadStoreBuilder::from_config(
         &resumed_config,
-        codex_core::init_state_db(&resumed_config).await,
+        omc_core::init_state_db(&resumed_config).await,
     )
     .build();
     let model_context = store
@@ -796,7 +796,7 @@ async fn resumed_history_only_emits_resize_notices_for_new_images() -> anyhow::R
 
     let mut rollout_lines = fs::read_to_string(&rollout_path)?
         .lines()
-        .map(codex_rollout::parse_rollout_line)
+        .map(omc_rollout::parse_rollout_line)
         .collect::<serde_json::Result<Vec<_>>>()?;
     let historical_content = rollout_lines
         .iter_mut()
@@ -1025,7 +1025,7 @@ async fn resumed_history_only_emits_resize_notices_for_new_images() -> anyhow::R
         .lines()
         .skip(existing_rollout_lines)
         .filter_map(|line| {
-            let RolloutItem::ResponseItem(envelope) = codex_rollout::parse_rollout_line(line)
+            let RolloutItem::ResponseItem(envelope) = omc_rollout::parse_rollout_line(line)
                 .expect("new rollout line should deserialize")
                 .item
             else {

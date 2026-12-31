@@ -4,8 +4,8 @@ use super::*;
 use crate::Budgeted;
 use crate::composition::SectionOutput;
 use crate::composition::user_message as message;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ImageReference;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ImageReference;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 
@@ -143,7 +143,7 @@ fn request_estimate_reserves_images_independently_of_encoded_size() {
         image: ImageReference::File {
             file_id: "file_123".to_owned(),
         },
-        detail: Some(codex_protocol::models::ImageDetail::Original),
+        detail: Some(omc_protocol::models::ImageDetail::Original),
     }]);
     assert!(estimate_input_tokens(&file) >= IMAGE_TOKEN_RESERVATION);
 }

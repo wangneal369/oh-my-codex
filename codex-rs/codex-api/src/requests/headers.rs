@@ -1,6 +1,6 @@
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadSource;
-use codex_utils_string::to_ascii_json_string;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadSource;
+use omc_utils_string::to_ascii_json_string;
 use http::HeaderMap;
 use http::HeaderValue;
 
@@ -40,15 +40,15 @@ pub(crate) fn subagent_header(source: &Option<SessionSource>) -> Option<String> 
         return None;
     };
     match sub {
-        codex_protocol::protocol::SubAgentSource::Review => Some("review".to_string()),
-        codex_protocol::protocol::SubAgentSource::Compact => Some("compact".to_string()),
-        codex_protocol::protocol::SubAgentSource::MemoryConsolidation => {
+        omc_protocol::protocol::SubAgentSource::Review => Some("review".to_string()),
+        omc_protocol::protocol::SubAgentSource::Compact => Some("compact".to_string()),
+        omc_protocol::protocol::SubAgentSource::MemoryConsolidation => {
             Some("memory_consolidation".to_string())
         }
-        codex_protocol::protocol::SubAgentSource::ThreadSpawn { .. } => {
+        omc_protocol::protocol::SubAgentSource::ThreadSpawn { .. } => {
             Some("collab_spawn".to_string())
         }
-        codex_protocol::protocol::SubAgentSource::Other(label) => Some(label.clone()),
+        omc_protocol::protocol::SubAgentSource::Other(label) => Some(label.clone()),
     }
 }
 

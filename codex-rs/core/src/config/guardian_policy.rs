@@ -3,12 +3,12 @@
 
 use super::guardian_policy_config_from_requirements;
 use super::normalize_guardian_policy_config;
-use codex_config::ConfigRequirements;
-use codex_config::ConfigRequirementsToml;
-use codex_config::GuardianPolicySnapshot;
-use codex_config::config_toml::AutoReviewToml;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::openai_models::ModelOrigin;
+use omc_config::ConfigRequirements;
+use omc_config::ConfigRequirementsToml;
+use omc_config::GuardianPolicySnapshot;
+use omc_config::config_toml::AutoReviewToml;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::openai_models::ModelOrigin;
 
 impl super::Config {
     pub(crate) fn requires_trusted_guardian_template(&self) -> bool {

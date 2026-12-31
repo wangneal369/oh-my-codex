@@ -4,9 +4,9 @@ use crate::PluginCatalog;
 use crate::PluginCatalogEntry;
 use crate::PluginIdentity;
 use crate::PluginSourceLocation;
-use codex_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
-use codex_exec_server::ExecutorPlugin;
-use codex_mcp::parse_plugin_mcp_declarations;
+use omc_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
+use omc_exec_server::ExecutorPlugin;
+use omc_mcp::parse_plugin_mcp_declarations;
 
 /// Projects V2 inventories into a plugin catalog without additional filesystem access.
 pub fn catalog_from_snapshots(

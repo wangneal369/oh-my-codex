@@ -7,22 +7,22 @@
 //! into a one-shot CLI command while still producing a durable `codex-login.log` artifact that
 //! support can request from users.
 
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_core::config::Config;
-use codex_core::config::edit::ConfigEdit;
-use codex_core::config::edit::ConfigEditsBuilder;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::AuthRouteConfig;
-use codex_login::CLIENT_ID;
-use codex_login::ServerOptions;
-use codex_login::login_with_access_token;
-use codex_login::login_with_api_key;
-use codex_login::logout_with_revoke;
-use codex_login::run_device_code_login;
-use codex_login::run_login_server;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::config_types::ForcedLoginMethod;
-use codex_utils_cli::CliConfigOverrides;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_core::config::Config;
+use omc_core::config::edit::ConfigEdit;
+use omc_core::config::edit::ConfigEditsBuilder;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::AuthRouteConfig;
+use omc_login::CLIENT_ID;
+use omc_login::ServerOptions;
+use omc_login::login_with_access_token;
+use omc_login::login_with_api_key;
+use omc_login::logout_with_revoke;
+use omc_login::run_device_code_login;
+use omc_login::run_login_server;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::config_types::ForcedLoginMethod;
+use omc_utils_cli::CliConfigOverrides;
 use std::fs::OpenOptions;
 use std::io::IsTerminal;
 use std::io::Read;
@@ -44,7 +44,7 @@ const ACCESS_TOKEN_LOGIN_DISABLED_MESSAGE: &str =
 const LOGIN_SUCCESS_MESSAGE: &str = "Successfully logged in";
 const API_KEY_AUTHENTICATION_NOTICE: &str = "Authentication is checked when you send a request.";
 const DEFAULT_LOGIN_LOG_FILTER: &str =
-    "codex_cli=info,codex_core=info,codex_login=info,codex_otel::auth_storage=warn";
+    "omc_cli=info,omc_core=info,omc_login=info,omc_otel::auth_storage=warn";
 
 /// Installs a small file-backed tracing layer for direct `codex login` flows.
 ///
@@ -54,7 +54,7 @@ const DEFAULT_LOGIN_LOG_FILTER: &str =
 /// command produce a durable `codex-login.log` artifact without coupling it to the TUI's broader
 /// telemetry and feedback initialization.
 fn init_login_file_logging(config: &Config) -> Option<WorkerGuard> {
-    let log_dir = match codex_core::config::log_dir(config) {
+    let log_dir = match omc_core::config::log_dir(config) {
         Ok(log_dir) => log_dir,
         Err(err) => {
             eprintln!("Warning: failed to resolve login log directory: {err}");
@@ -506,7 +506,7 @@ pub async fn run_login_status(cli_config_overrides: CliConfigOverrides) -> ! {
 
 async fn logout_config_server(
     _config: &Config,
-    _loader_overrides: &codex_config::LoaderOverrides,
+    _loader_overrides: &omc_config::LoaderOverrides,
 ) -> std::io::Result<bool> {
     Ok(false)
 }
@@ -525,14 +525,14 @@ pub async fn run_logout(cli_config_overrides: CliConfigOverrides) -> ! {
     if let Err(error) = &config_server_logout
         && error
             .get_ref()
-            .and_then(|source| source.downcast_ref::<codex_login::OAuthSessionError>())
-            == Some(&codex_login::OAuthSessionError::LoginInProgress)
+            .and_then(|source| source.downcast_ref::<omc_login::OAuthSessionError>())
+            == Some(&omc_login::OAuthSessionError::LoginInProgress)
     {
         eprintln!("Error logging out: {error}");
         std::process::exit(1);
     }
 
-    let logged_out = match codex_app_server::logout_cli_account(&config, cli_config_overrides).await
+    let logged_out = match omc_app_server::logout_cli_account(&config, cli_config_overrides).await
     {
         Ok(outcome) => {
             if outcome.enterprise_cleanup_failed {
@@ -624,10 +624,10 @@ mod storage_tests;
 
 #[cfg(test)]
 mod tests {
-    use codex_config::types::AuthCredentialsStoreMode;
-    use codex_login::AuthKeyringBackendKind;
-    use codex_login::load_auth_dot_json;
-    use codex_login::login_with_api_key;
+    use omc_config::types::AuthCredentialsStoreMode;
+    use omc_login::AuthKeyringBackendKind;
+    use omc_login::load_auth_dot_json;
+    use omc_login::login_with_api_key;
     use pretty_assertions::assert_eq;
     use tempfile::tempdir;
 
@@ -649,7 +649,7 @@ mod tests {
             codex_home.path(),
             AuthCredentialsStoreMode::File,
             AuthKeyringBackendKind::default(),
-            &codex_login::test_support::transport_default_auth_route_config(),
+            &omc_login::test_support::transport_default_auth_route_config(),
         )
         .await;
 

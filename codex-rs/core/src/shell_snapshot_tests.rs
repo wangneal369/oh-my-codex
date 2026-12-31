@@ -10,15 +10,15 @@ use crate::tools::runtimes::maybe_wrap_shell_lc_with_snapshot;
 #[cfg(unix)]
 use crate::tools::runtimes::prepare_brokered_shell_snapshot_env;
 #[cfg(unix)]
-use codex_network_proxy::CredentialProviderConfig;
+use omc_network_proxy::CredentialProviderConfig;
 #[cfg(unix)]
-use codex_network_proxy::NetworkProxyConfig;
+use omc_network_proxy::NetworkProxyConfig;
 #[cfg(unix)]
-use codex_protocol::config_types::EnvironmentVariablePattern;
+use omc_protocol::config_types::EnvironmentVariablePattern;
 #[cfg(unix)]
-use codex_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfile;
 #[cfg(unix)]
-use codex_protocol::sandbox::SandboxOverride;
+use omc_protocol::sandbox::SandboxOverride;
 use core_test_support::PathBufExt;
 use core_test_support::PathExt;
 use pretty_assertions::assert_eq;
@@ -268,16 +268,16 @@ async fn inactive_profiles_keep_snapshots_but_active_brokers_require_sandbox() -
     use crate::environment_selection::ThreadEnvironments;
     use crate::environment_selection::TurnEnvironmentSnapshot;
     use crate::tools::sandboxing::SandboxAttempt;
-    use codex_exec_server::EnvironmentManager;
-    use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-    use codex_protocol::config_types::WindowsSandboxLevel;
-    use codex_protocol::protocol::EnvironmentConfig;
-    use codex_protocol::protocol::EnvironmentConfigState;
-    use codex_protocol::protocol::TurnEnvironmentSelection;
-    use codex_sandboxing::SandboxManager;
-    use codex_sandboxing::SandboxSelection;
-    use codex_sandboxing::SandboxType;
-    use codex_sandboxing::SandboxablePreference;
+    use omc_exec_server::EnvironmentManager;
+    use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+    use omc_protocol::config_types::WindowsSandboxLevel;
+    use omc_protocol::protocol::EnvironmentConfig;
+    use omc_protocol::protocol::EnvironmentConfigState;
+    use omc_protocol::protocol::TurnEnvironmentSelection;
+    use omc_sandboxing::SandboxManager;
+    use omc_sandboxing::SandboxSelection;
+    use omc_sandboxing::SandboxType;
+    use omc_sandboxing::SandboxablePreference;
     use tokio_util::sync::CancellationToken;
 
     let dir = tempdir()?;
@@ -297,7 +297,7 @@ async fn inactive_profiles_keep_snapshots_but_active_brokers_require_sandbox() -
         "test".to_string(),
         /*log_user_prompts*/ false,
         "test".to_string(),
-        codex_protocol::protocol::SessionSource::Cli,
+        omc_protocol::protocol::SessionSource::Cli,
     );
     let shell = Shell {
         shell_type: ShellType::Bash,
@@ -320,8 +320,8 @@ async fn inactive_profiles_keep_snapshots_but_active_brokers_require_sandbox() -
         .start_proxy(
             crate::NetworkProxyHosting::Local,
             &permission_profile,
-            codex_network_proxy::ManagedProxyRouting::SharedIngress,
-            codex_network_proxy::LocalBindingPolicy::DefaultFalse,
+            omc_network_proxy::ManagedProxyRouting::SharedIngress,
+            omc_network_proxy::LocalBindingPolicy::DefaultFalse,
             /*policy_decider*/ None,
             /*blocked_request_observer*/ None,
             /*enable_network_approval_flow*/ false,
@@ -500,7 +500,7 @@ async fn inactive_profiles_keep_snapshots_but_active_brokers_require_sandbox() -
         .await?;
     tool_config
         .features
-        .enable(codex_features::Feature::ShellSnapshot)?;
+        .enable(omc_features::Feature::ShellSnapshot)?;
     tool_config.permissions.network = Some(network_spec);
     let cwd = dir.path().abs();
     let cwd_uri = PathUri::from_abs_path(&cwd);
@@ -619,10 +619,10 @@ async fn inactive_profiles_keep_snapshots_but_active_brokers_require_sandbox() -
         (original_config, false),
     ] {
         proxy
-            .replace_config_state(codex_network_proxy::ConfigState::new(
+            .replace_config_state(omc_network_proxy::ConfigState::new(
                 config,
-                codex_network_proxy::NetworkProxyConstraints::default(),
-                codex_utils_path_uri::Platform::native(),
+                omc_network_proxy::NetworkProxyConstraints::default(),
+                omc_utils_path_uri::Platform::native(),
             )?)
             .await?;
         assert_eq!(
@@ -668,10 +668,10 @@ async fn inactive_profiles_keep_snapshots_but_active_brokers_require_sandbox() -
         let mut config = proxy.current_cfg().await?;
         config.set_credential_broker_openai_base_url(Some("https://new-gateway.example/v1"));
         proxy
-            .replace_config_state(codex_network_proxy::ConfigState::new(
+            .replace_config_state(omc_network_proxy::ConfigState::new(
                 config,
-                codex_network_proxy::NetworkProxyConstraints::default(),
-                codex_utils_path_uri::Platform::native(),
+                omc_network_proxy::NetworkProxyConstraints::default(),
+                omc_utils_path_uri::Platform::native(),
             )?)
             .await?;
         fs::write(dir.path().join("finish-startup"), "").await?;
@@ -742,8 +742,8 @@ async fn credential_snapshot_proxy() -> Result<crate::config::StartedNetworkProx
         .start_proxy(
             crate::NetworkProxyHosting::Local,
             &permission_profile,
-            codex_network_proxy::ManagedProxyRouting::SharedIngress,
-            codex_network_proxy::LocalBindingPolicy::DefaultFalse,
+            omc_network_proxy::ManagedProxyRouting::SharedIngress,
+            omc_network_proxy::LocalBindingPolicy::DefaultFalse,
             /*policy_decider*/ None,
             /*blocked_request_observer*/ None,
             /*enable_network_approval_flow*/ false,
@@ -1098,7 +1098,7 @@ async fn snapshot_discovers_and_redacts_shell_initialized_credentials() -> Resul
         Some("https://api.snapshot.example/v1")
     );
     let explicit_vendor_policy = ShellEnvironmentPolicy {
-        inherit: codex_protocol::config_types::ShellEnvironmentPolicyInherit::None,
+        inherit: omc_protocol::config_types::ShellEnvironmentPolicyInherit::None,
         r#set: HashMap::from([("VENDOR_PASSWORD".to_string(), "pin_abcdefgh".to_string())]),
         ..ShellEnvironmentPolicy::default()
     };

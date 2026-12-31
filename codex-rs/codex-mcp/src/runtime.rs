@@ -29,24 +29,24 @@ use std::time::Duration;
 use anyhow::Context;
 use arc_swap::ArcSwap;
 use async_channel::Sender;
-use codex_config::types::McpServerDisabledReason;
-use codex_exec_server::Environment;
-use codex_exec_server::EnvironmentManager;
-use codex_exec_server::HttpClient;
-use codex_exec_server::RouteAwareHttpClient;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_protocol::ThreadId;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::mcp::CallToolResult;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::mcp::McpResourceOriginCheckpoint;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_rmcp_client::ElicitationResponse;
-use codex_rmcp_client::with_http_headers_helper;
+use omc_config::types::McpServerDisabledReason;
+use omc_exec_server::Environment;
+use omc_exec_server::EnvironmentManager;
+use omc_exec_server::HttpClient;
+use omc_exec_server::RouteAwareHttpClient;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_protocol::ThreadId;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::mcp::CallToolResult;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::mcp::McpResourceOriginCheckpoint;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_rmcp_client::ElicitationResponse;
+use omc_rmcp_client::with_http_headers_helper;
 use rmcp::model::ReadResourceRequestParams;
 use rmcp::model::ReadResourceResult;
 use rmcp::model::RequestId;
@@ -126,8 +126,8 @@ pub struct McpRuntimeInput {
     pub auth: Option<CodexAuth>,
     pub auth_manager: Option<Arc<AuthManager>>,
     pub runtime_auth: Option<(
-        codex_runtime_agent_instance::RuntimeAuthSlot,
-        codex_features::RuntimeAuthMode,
+        omc_runtime_agent_instance::RuntimeAuthSlot,
+        omc_features::RuntimeAuthMode,
     )>,
     pub elicitation_reviewer: Option<ElicitationReviewerHandle>,
     pub elicitation_lifecycle: Option<ElicitationLifecycle>,
@@ -481,7 +481,7 @@ impl McpRuntime {
         let ema_auth = (input.config.xaa_enabled
             && input.mcp_servers.values().any(|server| {
                 server.config().enabled
-                    && matches!(server.config().auth, codex_config::McpServerAuth::EmaAuth)
+                    && matches!(server.config().auth, omc_config::McpServerAuth::EmaAuth)
             }))
         .then(|| {
             self.ema_auth
@@ -1197,7 +1197,7 @@ impl McpRuntime {
     pub async fn connection_statuses(
         &self,
         config: &McpConfig,
-    ) -> std::collections::HashMap<McpServerKey, codex_protocol::mcp::McpServerConnectionStatus>
+    ) -> std::collections::HashMap<McpServerKey, omc_protocol::mcp::McpServerConnectionStatus>
     {
         let current = self.current.load_full();
         let Some(published_config) = current.config.as_ref() else {
@@ -1329,7 +1329,7 @@ pub struct McpRuntimeContext {
 /// by both MCP runtime startup and standalone OAuth login.
 pub fn apply_http_headers_helper(
     client: Arc<dyn HttpClient>,
-    config: &codex_config::McpServerConfig,
+    config: &omc_config::McpServerConfig,
     local_process_cwd: PathBuf,
 ) -> Result<Arc<dyn HttpClient>, String> {
     apply_http_headers_helper_at(client, config, local_process_cwd, /*wire_url*/ None)
@@ -1337,7 +1337,7 @@ pub fn apply_http_headers_helper(
 
 pub(crate) fn apply_http_headers_helper_at(
     client: Arc<dyn HttpClient>,
-    config: &codex_config::McpServerConfig,
+    config: &omc_config::McpServerConfig,
     local_process_cwd: PathBuf,
     wire_url: Option<&str>,
 ) -> Result<Arc<dyn HttpClient>, String> {
@@ -1350,7 +1350,7 @@ pub(crate) fn apply_http_headers_helper_at(
     ) {
         return Err("the MCP server is disabled by managed requirements".to_string());
     }
-    let codex_config::McpServerTransportConfig::StreamableHttp {
+    let omc_config::McpServerTransportConfig::StreamableHttp {
         url,
         http_headers_helper: Some(helper),
         ..
@@ -1404,7 +1404,7 @@ impl McpRuntimeContext {
         self.local_process_cwd.clone()
     }
 
-    pub(crate) fn http_client_factory(&self) -> codex_http_client::HttpClientFactory {
+    pub(crate) fn http_client_factory(&self) -> omc_http_client::HttpClientFactory {
         self.environment_manager.http_client_factory().clone()
     }
 
@@ -1422,7 +1422,7 @@ impl McpRuntimeContext {
         id: uuid::Uuid,
     ) -> std::io::Result<Arc<dyn HttpClient>> {
         let path =
-            codex_uds::prepare_shared_daemon_socket_directory()?.join(format!("desktop-{id}.sock"));
+            omc_uds::prepare_shared_daemon_socket_directory()?.join(format!("desktop-{id}.sock"));
         Ok(Arc::new(RouteAwareHttpClient::for_unix_socket(
             self.environment_manager.http_client_factory().clone(),
             path,
@@ -1432,14 +1432,14 @@ impl McpRuntimeContext {
     pub(crate) fn resolve_server_environment(
         &self,
         server_name: &str,
-        config: &codex_config::McpServerConfig,
+        config: &omc_config::McpServerConfig,
     ) -> Result<Option<Arc<Environment>>, String> {
         // Ambient HTTP and dynamically attached executors do not grant permission
         // to run a headers helper on the host.
         if config.is_local_environment()
             && matches!(
                 config.transport,
-                codex_config::McpServerTransportConfig::StreamableHttp {
+                omc_config::McpServerTransportConfig::StreamableHttp {
                     http_headers_helper: Some(_),
                     ..
                 }
@@ -1466,10 +1466,10 @@ impl McpRuntimeContext {
         // HTTP can use the ambient client without a registered local executor.
         if config.is_local_environment() {
             return match config.transport {
-                codex_config::McpServerTransportConfig::Stdio { .. } => Err(format!(
+                omc_config::McpServerTransportConfig::Stdio { .. } => Err(format!(
                     "local stdio MCP server `{server_name}` requires a local environment"
                 )),
-                codex_config::McpServerTransportConfig::StreamableHttp { .. } => Ok(None),
+                omc_config::McpServerTransportConfig::StreamableHttp { .. } => Ok(None),
             };
         }
 
@@ -1483,7 +1483,7 @@ impl McpRuntimeContext {
     pub fn resolve_http_client(
         &self,
         server_name: &str,
-        config: &codex_config::McpServerConfig,
+        config: &omc_config::McpServerConfig,
     ) -> Result<Arc<dyn HttpClient>, String> {
         // OAuth login can name a disabled catalog entry directly. Do not let it
         // use an executor retained solely to reserve an unavailable target's ID.
@@ -1509,7 +1509,7 @@ impl McpRuntimeContext {
 
     pub(crate) fn http_client_for_server(
         &self,
-        config: &codex_config::McpServerConfig,
+        config: &omc_config::McpServerConfig,
         environment: Option<&Arc<Environment>>,
     ) -> Result<Arc<dyn HttpClient>, String> {
         let client = match environment {
@@ -1521,22 +1521,22 @@ impl McpRuntimeContext {
 }
 
 pub(crate) fn emit_duration(metric: &str, duration: Duration, tags: &[(&str, &str)]) {
-    if let Some(metrics) = codex_otel::global() {
+    if let Some(metrics) = omc_otel::global() {
         let _ = metrics.record_duration(metric, duration, tags);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use codex_utils_path_uri::PathUri;
+    use omc_utils_path_uri::PathUri;
     use std::collections::HashMap;
 
-    use codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
-    use codex_config::McpServerConfig;
-    use codex_config::McpServerTransportConfig;
-    use codex_exec_server::EnvironmentManager;
-    use codex_exec_server_test_support::environment_manager_without_environments;
-    use codex_utils_path_uri::LegacyAppPathString;
+    use omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
+    use omc_config::McpServerConfig;
+    use omc_config::McpServerTransportConfig;
+    use omc_exec_server::EnvironmentManager;
+    use omc_exec_server_test_support::environment_manager_without_environments;
+    use omc_utils_path_uri::LegacyAppPathString;
     use pretty_assertions::assert_eq;
 
     use super::*;
@@ -1713,7 +1713,7 @@ mod tests {
             Some("HTTP headers helper for MCP server `http` requires a local runtime")
         );
 
-        let paths = codex_exec_server::ExecServerRuntimeOptions::new(
+        let paths = omc_exec_server::ExecServerRuntimeOptions::new(
             std::env::current_exe()?,
             /*codex_linux_sandbox_exe*/ None,
         )?;
@@ -1816,7 +1816,7 @@ mod tests {
         else {
             unreachable!("HTTP helper should build streamable HTTP transport");
         };
-        *http_headers_helper = Some(codex_config::McpHttpHeadersHelper::new(
+        *http_headers_helper = Some(omc_config::McpHttpHeadersHelper::new(
             "helper-that-must-not-run",
         ));
         let error = match runtime_context.resolve_http_client("http", &remote_http_with_helper) {

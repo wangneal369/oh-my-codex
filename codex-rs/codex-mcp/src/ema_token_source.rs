@@ -5,26 +5,26 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use anyhow::bail;
-use codex_config::McpEmaRegistration;
-use codex_exec_server::HttpClient;
-use codex_login::AccountOAuthGrant;
-use codex_login::AccountOAuthGrantLease;
-use codex_login::AccountOAuthGrantRevision;
-use codex_rmcp_client::EmaAccessToken;
-use codex_rmcp_client::EmaAuthFailure;
-use codex_rmcp_client::EmaAuthTokenExchangeRequest;
-use codex_rmcp_client::EmaCredentialKind;
-use codex_rmcp_client::EmaCredentialLease;
-use codex_rmcp_client::EmaCredentialSnapshot;
-use codex_rmcp_client::EmaErrorDetail;
-use codex_rmcp_client::EmaIdpIdentityRequest;
-use codex_rmcp_client::EmaInvalidGrantSource;
-use codex_rmcp_client::EmaTokenSource;
-use codex_rmcp_client::EmaTokenSourceError;
-use codex_rmcp_client::StreamableHttpRedirectMode;
-use codex_rmcp_client::exchange_ema_auth_token;
-use codex_rmcp_client::resolve_ema_account_idp_identity;
-use codex_rmcp_client::resolve_ema_idp_identity;
+use omc_config::McpEmaRegistration;
+use omc_exec_server::HttpClient;
+use omc_login::AccountOAuthGrant;
+use omc_login::AccountOAuthGrantLease;
+use omc_login::AccountOAuthGrantRevision;
+use omc_rmcp_client::EmaAccessToken;
+use omc_rmcp_client::EmaAuthFailure;
+use omc_rmcp_client::EmaAuthTokenExchangeRequest;
+use omc_rmcp_client::EmaCredentialKind;
+use omc_rmcp_client::EmaCredentialLease;
+use omc_rmcp_client::EmaCredentialSnapshot;
+use omc_rmcp_client::EmaErrorDetail;
+use omc_rmcp_client::EmaIdpIdentityRequest;
+use omc_rmcp_client::EmaInvalidGrantSource;
+use omc_rmcp_client::EmaTokenSource;
+use omc_rmcp_client::EmaTokenSourceError;
+use omc_rmcp_client::StreamableHttpRedirectMode;
+use omc_rmcp_client::exchange_ema_auth_token;
+use omc_rmcp_client::resolve_ema_account_idp_identity;
+use omc_rmcp_client::resolve_ema_idp_identity;
 use url::Url;
 
 use crate::ema_account::account_configuration_issue;
@@ -398,7 +398,7 @@ impl EmaTokenSource for EnterpriseTokenSource {
             } else {
                 match error.downcast_ref::<EmaAuthFailure>() {
                     Some(failure) => EmaTokenSourceError::new(kind, *failure),
-                    None if codex_rmcp_client::is_authentication_required_error(&error) => {
+                    None if omc_rmcp_client::is_authentication_required_error(&error) => {
                         EmaTokenSourceError::new(kind, EmaAuthFailure::ReauthenticationRequired)
                     }
                     None => EmaTokenSourceError::Unexpected {

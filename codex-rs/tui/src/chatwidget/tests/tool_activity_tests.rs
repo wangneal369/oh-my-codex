@@ -19,7 +19,7 @@ async fn image_result_live_and_replay_render_in_the_owning_call() {
         } else {
             let mut started = item.clone();
             if let AppServerThreadItemPayload::McpToolCall { status, result, .. } = &mut started {
-                *status = codex_app_server_protocol::McpToolCallStatus::InProgress;
+                *status = omc_app_server_protocol::McpToolCallStatus::InProgress;
                 *result = None;
             }
             chat.on_mcp_tool_call_started(started, "turn-1".into());
@@ -65,7 +65,7 @@ async fn mcp_tool_call_progress_preserves_out_of_order_results_in_read_only_hist
 
 #[tokio::test]
 async fn mcp_tool_call_progress_updates_only_the_matching_live_row() {
-    use codex_app_server_protocol::McpToolCallProgressNotification;
+    use omc_app_server_protocol::McpToolCallProgressNotification;
 
     let (mut chat, mut rx, _ops) = make_chatwidget_manual(/*model_override*/ None).await;
     let thread = ThreadId::new();
@@ -163,7 +163,7 @@ async fn mcp_tool_call_progress_updates_only_the_matching_live_row() {
 
 #[tokio::test]
 async fn mcp_tool_call_progress_follows_a_deferred_start_and_stops_at_interruption() {
-    use codex_app_server_protocol::McpToolCallProgressNotification;
+    use omc_app_server_protocol::McpToolCallProgressNotification;
 
     let (mut chat, mut rx, _ops) = make_chatwidget_manual(/*model_override*/ None).await;
     let thread = ThreadId::new();
@@ -228,7 +228,7 @@ async fn mcp_tool_call_progress_survives_an_interleaved_command() {
     ));
     chat.handle_server_notification(
         ServerNotification::McpToolCallProgress(
-            codex_app_server_protocol::McpToolCallProgressNotification {
+            omc_app_server_protocol::McpToolCallProgressNotification {
                 thread_id: thread.to_string(),
                 turn_id: "turn".into(),
                 item_id: "call".into(),
@@ -242,7 +242,7 @@ async fn mcp_tool_call_progress_survives_an_interleaved_command() {
         "Calling warehouse.query({})\nScanning\n"
     );
     let limit = crate::tool_output::MAX_PREVIEW_LINE_BYTES;
-    chat.handle_mcp_progress_now(codex_app_server_protocol::McpToolCallProgressNotification {
+    chat.handle_mcp_progress_now(omc_app_server_protocol::McpToolCallProgressNotification {
         thread_id: thread.to_string(),
         turn_id: "turn".into(),
         item_id: "call".into(),
@@ -275,7 +275,7 @@ fn query_item(status: &str) -> AppServerThreadItemPayload {
 
 #[tokio::test]
 async fn cloud_recovery_finishes_a_seen_mcp_call_only_in_its_owning_turn() {
-    use codex_app_server_protocol::ThreadItem;
+    use omc_app_server_protocol::ThreadItem;
 
     let (mut chat, mut rx, _ops) = make_chatwidget_manual(/*model_override*/ None).await;
     chat.thread_id = Some(ThreadId::new());
@@ -316,8 +316,8 @@ async fn cloud_recovery_finishes_a_seen_mcp_call_only_in_its_owning_turn() {
 
 #[tokio::test]
 async fn mcp_calls_release_native_scrollback_when_the_attachment_stops() {
-    use codex_app_server_protocol::ThreadStatus;
-    use codex_app_server_protocol::ThreadStatusChangedNotification;
+    use omc_app_server_protocol::ThreadStatus;
+    use omc_app_server_protocol::ThreadStatusChangedNotification;
 
     for disconnected in [false, true] {
         let (mut chat, mut rx, _ops) = make_chatwidget_manual(/*model_override*/ None).await;
@@ -339,7 +339,7 @@ async fn mcp_calls_release_native_scrollback_when_the_attachment_stops() {
             .expect("retained query");
         if disconnected {
             chat.handle_mcp_progress_now(
-                codex_app_server_protocol::McpToolCallProgressNotification {
+                omc_app_server_protocol::McpToolCallProgressNotification {
                     thread_id: thread.to_string(),
                     turn_id: "turn".into(),
                     item_id: "call".into(),

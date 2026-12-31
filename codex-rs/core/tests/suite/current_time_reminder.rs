@@ -10,23 +10,23 @@ use anyhow::Result;
 use anyhow::anyhow;
 use chrono::DateTime;
 use chrono::Utc;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::SleepFuture;
-use codex_core::SleepRequest;
-use codex_core::TimeProvider;
-use codex_core::TurnInputRequest;
-use codex_core::config::CurrentTimeReminderConfig;
-use codex_features::CurrentTimeReminderDeliveryMode;
-use codex_features::CurrentTimeSource;
-use codex_features::Feature;
-use codex_model_provider_info::built_in_model_providers;
-use codex_protocol::ThreadId;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::user_input::UserInput;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::SleepFuture;
+use omc_core::SleepRequest;
+use omc_core::TimeProvider;
+use omc_core::TurnInputRequest;
+use omc_core::config::CurrentTimeReminderConfig;
+use omc_features::CurrentTimeReminderDeliveryMode;
+use omc_features::CurrentTimeSource;
+use omc_features::Feature;
+use omc_model_provider_info::built_in_model_providers;
+use omc_protocol::ThreadId;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::user_input::UserInput;
 use core_test_support::assert_regex_match;
 use core_test_support::responses::ResponsesRequest;
 use core_test_support::responses::ev_assistant_message;
@@ -193,7 +193,7 @@ fn current_time_reminders(request: &ResponsesRequest) -> Vec<String> {
 }
 
 fn enable_current_time_reminder(
-    config: &mut codex_core::config::Config,
+    config: &mut omc_core::config::Config,
     interval: u64,
     clock_source: CurrentTimeSource,
 ) {

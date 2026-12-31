@@ -5,27 +5,27 @@ use std::fs;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_core::config::Constrained;
-use codex_core::sandboxing::SandboxPermissions;
-use codex_features::Feature;
-use codex_protocol::dynamic_tools::DynamicToolFunctionSpec;
-use codex_protocol::dynamic_tools::DynamicToolNamespaceSpec;
-use codex_protocol::dynamic_tools::DynamicToolNamespaceTool;
-use codex_protocol::dynamic_tools::DynamicToolSpec;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ConfigShellToolType;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_core::config::Constrained;
+use omc_core::sandboxing::SandboxPermissions;
+use omc_features::Feature;
+use omc_protocol::dynamic_tools::DynamicToolFunctionSpec;
+use omc_protocol::dynamic_tools::DynamicToolNamespaceSpec;
+use omc_protocol::dynamic_tools::DynamicToolNamespaceTool;
+use omc_protocol::dynamic_tools::DynamicToolSpec;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ConfigShellToolType;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
 use core_test_support::assert_regex_match;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;
@@ -128,7 +128,7 @@ async fn strict_tool_collisions_fail_the_turn_before_sampling(
             defer_loading: false,
         })]
     };
-    let codex_core::NewThread {
+    let omc_core::NewThread {
         thread_id, thread, ..
     } = test
         .thread_manager
@@ -144,7 +144,7 @@ async fn strict_tool_collisions_fail_the_turn_before_sampling(
                 text: "use the planning tool".to_string(),
                 text_elements: Vec::new(),
             }])
-            .on_start(codex_core::TurnStartOptions {
+            .on_start(omc_core::TurnStartOptions {
                 root_turn_id: Some("root-turn".into()),
                 ..Default::default()
             }),
@@ -172,13 +172,13 @@ async fn strict_tool_collisions_fail_the_turn_before_sampling(
     thread.flush_rollout().await?;
     let history = test
         .thread_store
-        .load_latest_model_context(codex_thread_store::LoadThreadHistoryParams {
+        .load_latest_model_context(omc_thread_store::LoadThreadHistoryParams {
             thread_id,
             include_archived: false,
         })
         .await?;
     let attribution = history.items.iter().find_map(|item| match item {
-        codex_history::RolloutItem::EventMsg {
+        omc_history::RolloutItem::EventMsg {
             event: EventMsg::TurnStarted(event),
             ..
         } if event.turn_id == completed.turn_id => event.root_turn_id.as_deref(),
@@ -521,7 +521,7 @@ async fn namespaced_custom_tool_call_preserves_namespace_through_dispatch_and_re
             ev_response_created("resp-5"),
             ev_custom_tool_call(
                 direct_exec_call_id,
-                codex_code_mode::PUBLIC_TOOL_NAME,
+                omc_code_mode::PUBLIC_TOOL_NAME,
                 input,
             ),
             ev_completed("resp-5"),
@@ -562,7 +562,7 @@ async fn namespaced_custom_tool_call_preserves_namespace_through_dispatch_and_re
         tool_call_metadata(direct_exec_output),
         json!({
             "executed_tool_calls": [{
-                "name": codex_code_mode::PUBLIC_TOOL_NAME,
+                "name": omc_code_mode::PUBLIC_TOOL_NAME,
                 "arguments": input,
             }],
             "tool_calls_complete": true,

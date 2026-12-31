@@ -1,7 +1,7 @@
-use codex_protocol::exec_output::ExecToolCallOutput;
-use codex_protocol::models::ResponseItem;
+use omc_protocol::exec_output::ExecToolCallOutput;
+use omc_protocol::models::ResponseItem;
 #[cfg(test)]
-use codex_protocol_test_support::ContentItemTestExt;
+use omc_protocol_test_support::ContentItemTestExt;
 
 use crate::context::ContextualUserFragment;
 use crate::context::UserShellCommand;

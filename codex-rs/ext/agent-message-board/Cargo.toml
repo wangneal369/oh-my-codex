@@ -1,11 +1,11 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-agent-message-board-extension"
+name = "omc-agent-message-board-extension"
 version.workspace = true
 
 [lib]
-name = "codex_agent_message_board_extension"
+name = "omc_agent_message_board_extension"
 path = "src/lib.rs"
 test = false
 doctest = false
@@ -14,16 +14,16 @@ doctest = false
 workspace = true
 
 [dependencies]
-codex-agent-message-board-client = { workspace = true }
-codex-config = { workspace = true }
-codex-extension-api = { workspace = true }
-codex-features = { workspace = true }
-codex-http-client = { workspace = true }
-codex-message-board = { workspace = true }
-codex-message-board-mcp = { workspace = true }
-codex-protocol = { workspace = true }
-codex-state = { workspace = true }
-codex-tools = { workspace = true }
+omc-agent-message-board-client = { workspace = true }
+omc-config = { workspace = true }
+omc-extension-api = { workspace = true }
+omc-features = { workspace = true }
+omc-http-client = { workspace = true }
+omc-message-board = { workspace = true }
+omc-message-board-mcp = { workspace = true }
+omc-protocol = { workspace = true }
+omc-state = { workspace = true }
+omc-tools = { workspace = true }
 futures = { workspace = true }
 tokio = { workspace = true, features = ["sync"] }
 

@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use codex_protocol::hooks::HookEventsToml;
-use codex_utils_path_uri::PathUri;
+use omc_protocol::hooks::HookEventsToml;
+use omc_utils_path_uri::PathUri;
 use futures::future::BoxFuture;
 
 /// An admitted requirements source. The owner must not populate this from user configuration.

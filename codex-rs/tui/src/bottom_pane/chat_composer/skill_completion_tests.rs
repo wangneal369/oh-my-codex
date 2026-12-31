@@ -126,8 +126,8 @@ fn default_unified_mention_popup_snapshot() {
         "default_unified_mention_popup",
         /*enhanced_keys_supported*/ false,
         |composer| {
-            let features = codex_features::Features::with_defaults();
-            { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = features.enabled(codex_features::Feature::MentionsV2); composer.apply_surface_config(surface); }
+            let features = omc_features::Features::with_defaults();
+            { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = features.enabled(omc_features::Feature::MentionsV2); composer.apply_surface_config(surface); }
             composer.set_skill_mentions(Some(vec![
                 SkillMetadata {
                     name: "sample-tools:search".to_string(),

@@ -17,34 +17,34 @@ use app_test_support::TestAppServerBuilder;
 use app_test_support::to_response;
 use chrono::Duration as ChronoDuration;
 use chrono::Utc;
-use codex_app_server_protocol::HookMetadata;
-use codex_app_server_protocol::HookTrustStatus;
-use codex_app_server_protocol::HooksListParams;
-use codex_app_server_protocol::HooksListResponse;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::LoginAccountResponse;
-use codex_app_server_protocol::PluginAuthPolicy;
-use codex_app_server_protocol::PluginDisabledReason;
-use codex_app_server_protocol::PluginInstallParams;
-use codex_app_server_protocol::PluginInstallPolicy;
-use codex_app_server_protocol::PluginInstallPolicySource;
-use codex_app_server_protocol::PluginInstalledParams;
-use codex_app_server_protocol::PluginInstalledResponse;
-use codex_app_server_protocol::PluginListMarketplaceKind;
-use codex_app_server_protocol::PluginListParams;
-use codex_app_server_protocol::PluginListResponse;
-use codex_app_server_protocol::PluginMarketplaceEntry;
-use codex_app_server_protocol::PluginShareDiscoverability;
-use codex_app_server_protocol::PluginSource;
-use codex_app_server_protocol::PluginSummary;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_core::config::set_project_trust_level;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::login_with_api_key;
-use codex_protocol::config_types::TrustLevel;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::HookMetadata;
+use omc_app_server_protocol::HookTrustStatus;
+use omc_app_server_protocol::HooksListParams;
+use omc_app_server_protocol::HooksListResponse;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::LoginAccountResponse;
+use omc_app_server_protocol::PluginAuthPolicy;
+use omc_app_server_protocol::PluginDisabledReason;
+use omc_app_server_protocol::PluginInstallParams;
+use omc_app_server_protocol::PluginInstallPolicy;
+use omc_app_server_protocol::PluginInstallPolicySource;
+use omc_app_server_protocol::PluginInstalledParams;
+use omc_app_server_protocol::PluginInstalledResponse;
+use omc_app_server_protocol::PluginListMarketplaceKind;
+use omc_app_server_protocol::PluginListParams;
+use omc_app_server_protocol::PluginListResponse;
+use omc_app_server_protocol::PluginMarketplaceEntry;
+use omc_app_server_protocol::PluginShareDiscoverability;
+use omc_app_server_protocol::PluginSource;
+use omc_app_server_protocol::PluginSummary;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_core::config::set_project_trust_level;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::login_with_api_key;
+use omc_protocol::config_types::TrustLevel;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use pretty_assertions::assert_eq;
@@ -74,8 +74,8 @@ static REMOTE_INSTALLED_PLUGIN_FIXTURES: OnceLock<Mutex<RemoteInstalledPluginFix
     OnceLock::new();
 
 fn assert_installed_path(plugin: &PluginSummary, home: &TempDir) -> Result<()> {
-    let store = codex_core_plugins::store::PluginStore::new(home.path().to_owned());
-    let base = store.plugin_base_root(&codex_plugin::PluginId::parse(&plugin.id)?);
+    let store = omc_core_plugins::store::PluginStore::new(home.path().to_owned());
+    let base = store.plugin_base_root(&omc_plugin::PluginId::parse(&plugin.id)?);
     let path = plugin.installed_path.as_ref().expect("installed path");
     let parent = path.as_path().parent().expect("plugin directory");
     assert_eq!(parent.canonicalize()?, base.as_path().canonicalize()?);
@@ -296,9 +296,9 @@ async fn plugin_installed_prefers_remote_curated_conflicts_when_remote_plugin_en
         "linear",
         "1.2.2",
     )?;
-    codex_core_plugins::store::PluginStore::new(codex_home.path().to_path_buf())
+    omc_core_plugins::store::PluginStore::new(codex_home.path().to_path_buf())
         .write_remote_plugin_id(
-            &codex_plugin::PluginId::new("linear".into(), "openai-curated-remote".into())?,
+            &omc_plugin::PluginId::new("linear".into(), "openai-curated-remote".into())?,
             "plugins~Plugin_00000000000000000000000000000000",
         )?;
     std::fs::write(
@@ -669,7 +669,7 @@ async fn plugin_list_keeps_valid_marketplaces_when_another_marketplace_fails_to_
                 install_policy_source: None,
                 must_show_installation_interstitial: None,
                 auth_policy: PluginAuthPolicy::OnInstall,
-                availability: codex_app_server_protocol::PluginAvailability::Available,
+                availability: omc_app_server_protocol::PluginAvailability::Available,
                 disabled_reason: None,
                 eligible_plan_types: None,
                 interface: None,
@@ -791,10 +791,10 @@ async fn plugin_list_uses_alternate_discoverable_manifest_and_keeps_undiscoverab
                     install_policy_source: None,
                     must_show_installation_interstitial: None,
                     auth_policy: PluginAuthPolicy::OnInstall,
-                    availability: codex_app_server_protocol::PluginAvailability::Available,
+                    availability: omc_app_server_protocol::PluginAvailability::Available,
                     disabled_reason: None,
                     eligible_plan_types: None,
-                    interface: Some(codex_app_server_protocol::PluginInterface {
+                    interface: Some(omc_app_server_protocol::PluginInterface {
                         display_name: Some("Valid Plugin".to_string()),
                         short_description: None,
                         long_description: None,
@@ -837,7 +837,7 @@ async fn plugin_list_uses_alternate_discoverable_manifest_and_keeps_undiscoverab
                     install_policy_source: None,
                     must_show_installation_interstitial: None,
                     auth_policy: PluginAuthPolicy::OnInstall,
-                    availability: codex_app_server_protocol::PluginAvailability::Available,
+                    availability: omc_app_server_protocol::PluginAvailability::Available,
                     disabled_reason: None,
                     eligible_plan_types: None,
                     interface: None,
@@ -2187,9 +2187,9 @@ async fn plugin_list_includes_remote_marketplaces_when_remote_plugin_enabled(
         "linear",
         "1.2.2",
     )?;
-    codex_core_plugins::store::PluginStore::new(codex_home.path().to_path_buf())
+    omc_core_plugins::store::PluginStore::new(codex_home.path().to_path_buf())
         .write_remote_plugin_id(
-            &codex_plugin::PluginId::new("linear".into(), "openai-curated-remote".into())?,
+            &omc_plugin::PluginId::new("linear".into(), "openai-curated-remote".into())?,
             "plugins~Plugin_00000000000000000000000000000000",
         )?;
 
@@ -2424,7 +2424,7 @@ async fn plugin_list_includes_remote_marketplaces_when_remote_plugin_enabled(
     );
     assert_eq!(
         remote_marketplace.plugins[0].availability,
-        codex_app_server_protocol::PluginAvailability::Available
+        omc_app_server_protocol::PluginAvailability::Available
     );
     assert_eq!(
         remote_marketplace.plugins[0]
@@ -4482,7 +4482,7 @@ async fn assert_disabled_remote_plugin_metadata(
     assert_eq!(plugin.enabled, true);
     assert_eq!(
         plugin.availability,
-        codex_app_server_protocol::PluginAvailability::DisabledByAdmin
+        omc_app_server_protocol::PluginAvailability::DisabledByAdmin
     );
     assert_eq!(plugin.disabled_reason, Some(disabled_reason));
     assert_eq!(plugin.eligible_plan_types, eligible_plan_types);

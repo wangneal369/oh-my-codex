@@ -1,5 +1,5 @@
 [package]
-name = "codex-utils-path-uri"
+name = "omc-utils-path-uri"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,8 +9,8 @@ workspace = true
 
 [dependencies]
 base64 = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-model-facing-id.workspace = true
+omc-utils-absolute-path = { workspace = true }
+omc-utils-model-facing-id.workspace = true
 schemars = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 thiserror = { workspace = true }

@@ -1,20 +1,20 @@
 use crate::config::Config;
-use codex_config::types::OtelExporterKind as Kind;
-use codex_config::types::OtelHttpProtocol as Protocol;
-use codex_features::Feature;
-use codex_login::AuthRuntimeConfig;
-use codex_login::OAuthSessionManager;
-use codex_login::default_client::originator;
-use codex_model_provider::GatewayAuthManager;
-use codex_model_provider_info::GatewayOAuthConfig;
-use codex_model_provider_info::GatewayOAuthDelivery;
-use codex_otel::GatewayAuth;
-use codex_otel::OtelExporter;
-use codex_otel::OtelHeadersHelper;
-use codex_otel::OtelHttpProtocol;
-use codex_otel::OtelProvider;
-use codex_otel::OtelSettings;
-use codex_otel::OtelTlsConfig as OtelTlsSettings;
+use omc_config::types::OtelExporterKind as Kind;
+use omc_config::types::OtelHttpProtocol as Protocol;
+use omc_features::Feature;
+use omc_login::AuthRuntimeConfig;
+use omc_login::OAuthSessionManager;
+use omc_login::default_client::originator;
+use omc_model_provider::GatewayAuthManager;
+use omc_model_provider_info::GatewayOAuthConfig;
+use omc_model_provider_info::GatewayOAuthDelivery;
+use omc_otel::GatewayAuth;
+use omc_otel::OtelExporter;
+use omc_otel::OtelHeadersHelper;
+use omc_otel::OtelHttpProtocol;
+use omc_otel::OtelProvider;
+use omc_otel::OtelSettings;
+use omc_otel::OtelTlsConfig as OtelTlsSettings;
 use once_cell::unsync::OnceCell;
 use std::error::Error;
 use std::io;
@@ -184,7 +184,7 @@ pub fn build_provider(
         .otel
         .as_deref();
     let helper_targets =
-        managed_otel.map(codex_config::OtelRequirementsToml::headers_helper_targets);
+        managed_otel.map(omc_config::OtelRequirementsToml::headers_helper_targets);
     let headers_helper = config
         .otel
         .headers_helper
@@ -223,15 +223,15 @@ pub fn record_process_start(otel: Option<&OtelProvider>, originator: &str) {
     let Some(metrics) = otel.and_then(OtelProvider::metrics) else {
         return;
     };
-    let _ = codex_otel::record_process_start_once(metrics, originator);
+    let _ = omc_otel::record_process_start_once(metrics, originator);
 }
 
 pub fn install_sqlite_telemetry(otel: Option<&OtelProvider>, originator: &str) {
     let Some(metrics) = otel.and_then(OtelProvider::metrics) else {
         return;
     };
-    let telemetry = codex_rollout::sqlite_telemetry_recorder(metrics.clone(), originator);
-    let _ = codex_state::install_process_db_telemetry(telemetry);
+    let telemetry = omc_rollout::sqlite_telemetry_recorder(metrics.clone(), originator);
+    let _ = omc_state::install_process_db_telemetry(telemetry);
 }
 
 #[cfg(test)]

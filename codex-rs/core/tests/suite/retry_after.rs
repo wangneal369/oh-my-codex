@@ -1,19 +1,19 @@
 use anyhow::Result;
-use codex_api::ApiError;
-use codex_api::map_api_error;
-use codex_client::RetryOn;
-use codex_client::RetryPolicy;
-use codex_client::run_with_retry;
-use codex_http_client::Request;
-use codex_http_client::RetryAfter;
-use codex_http_client::TransportError;
-use codex_login::CodexAuth;
-use codex_models_manager::bundled_models_response;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::turn_input::TurnInputRequest;
-use codex_protocol::user_input::UserInput;
+use omc_api::ApiError;
+use omc_api::map_api_error;
+use omc_client::RetryOn;
+use omc_client::RetryPolicy;
+use omc_client::run_with_retry;
+use omc_http_client::Request;
+use omc_http_client::RetryAfter;
+use omc_http_client::TransportError;
+use omc_login::CodexAuth;
+use omc_models_manager::bundled_models_response;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::turn_input::TurnInputRequest;
+use omc_protocol::user_input::UserInput;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::streaming_sse::StreamingSseChunk;
@@ -74,7 +74,7 @@ async fn retry_after_partial_output_omits_unknown_predecessors() -> Result<()> {
             config.model_provider.stream_max_retries = Some(1);
             config
                 .features
-                .disable(codex_features::Feature::EnableRequestCompression)
+                .disable(omc_features::Feature::EnableRequestCompression)
                 .expect("disable request compression for the mock server");
         })
         .build_with_auto_env(&server)
@@ -183,7 +183,7 @@ where
     S: Subscriber,
 {
     fn on_event(&self, event: &Event<'_>, _context: Context<'_, S>) {
-        if event.metadata().target() == "codex_http_client::transport" {
+        if event.metadata().target() == "omc_http_client::transport" {
             let mut visitor = RetryTelemetryVisitor::default();
             event.record(&mut visitor);
             if visitor.is_responses_request {

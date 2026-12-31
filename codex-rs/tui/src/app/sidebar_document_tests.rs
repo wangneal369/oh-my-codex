@@ -10,8 +10,8 @@ use crate::clipboard_copy::worker::PasteSource;
 use crate::history_cell::AgentMarkdownCell;
 use crate::keymap::KeymapContext;
 use crate::markdown_render::preferences;
-use codex_config::types::KeybindingSpec;
-use codex_config::types::KeybindingsSpec;
+use omc_config::types::KeybindingSpec;
+use omc_config::types::KeybindingsSpec;
 use crossterm::event::MouseEvent;
 use pretty_assertions::assert_eq;
 use ratatui::layout::Size;
@@ -154,7 +154,7 @@ async fn document_preview_scenario() -> Result<()> {
     app.local_settings.tui.animations = false;
     let dir = tempfile::tempdir()?;
     app.config.cwd =
-        codex_utils_absolute_path::AbsolutePathBuf::try_from(dir.path().canonicalize()?)?;
+        omc_utils_absolute_path::AbsolutePathBuf::try_from(dir.path().canonicalize()?)?;
     let mut server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let session = server.start_thread(&app.config).await?.session;
     let parent = session.thread_id;
@@ -1253,7 +1253,7 @@ async fn folder_retry_symlink_updates_and_matching_tabs() -> Result<()> {
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
     let dir = tempfile::tempdir()?;
     app.config.cwd =
-        codex_utils_absolute_path::AbsolutePathBuf::try_from(dir.path().canonicalize()?)?;
+        omc_utils_absolute_path::AbsolutePathBuf::try_from(dir.path().canonicalize()?)?;
     app.local_settings.tui.animations = false;
     let mut server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     let session = Box::pin(server.start_thread(&app.config)).await?.session;
@@ -1404,7 +1404,7 @@ fn visible_sidebar_row(tui: &crate::tui::Tui, sidebar: Rect, row: u16) -> String
 #[test]
 fn closing_a_preview_waits_for_image_decoding() -> Result<()> {
     let path = PathUri::parse("file:///preview.jpg")?;
-    let bytes = std::fs::read(codex_utils_cargo_bin::find_resource!(
+    let bytes = std::fs::read(omc_utils_cargo_bin::find_resource!(
         "tests/fixtures/progressive-squares.jpg"
     )?)?;
     tokio::runtime::Builder::new_current_thread()
@@ -1486,9 +1486,9 @@ async fn binary_preview_notice_depends_on_contents() -> Result<()> {
 fn preview_error_keeps_the_filename_visible_in_a_narrow_pane() -> Result<()> {
     let path = PathUri::parse("file:///archive/worktrees/docs/2026-09-11-tmux-attach-freeze.md")?;
     let message = |method: &str, reason: &str| {
-        let error = codex_app_server_client::TypedRequestError::Server {
+        let error = omc_app_server_client::TypedRequestError::Server {
             method: method.into(),
-            source: codex_app_server_protocol::JSONRPCErrorError {
+            source: omc_app_server_protocol::JSONRPCErrorError {
                 code: -32603,
                 data: None,
                 message: reason.into(),

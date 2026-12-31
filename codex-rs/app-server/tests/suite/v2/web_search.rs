@@ -7,31 +7,31 @@ use app_test_support::ChatGptAuthFixture;
 use app_test_support::MockResponsesConfig;
 use app_test_support::TestAppServer;
 use app_test_support::write_chatgpt_auth;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::ItemStartedNotification;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::ThreadForkParams;
-use codex_app_server_protocol::ThreadForkResponse;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadSettingsUpdateParams;
-use codex_app_server_protocol::ThreadSettingsUpdateResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::UserInput as V2UserInput;
-use codex_app_server_protocol::WebSearchAction;
-use codex_app_server_protocol::WebSearchItem;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_features::Feature;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::ItemStartedNotification;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::ThreadForkParams;
+use omc_app_server_protocol::ThreadForkResponse;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadSettingsUpdateParams;
+use omc_app_server_protocol::ThreadSettingsUpdateResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::UserInput as V2UserInput;
+use omc_app_server_protocol::WebSearchAction;
+use omc_app_server_protocol::WebSearchItem;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_features::Feature;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
 use core_test_support::responses;
 use core_test_support::responses::strip_response_item_ids_from_json;
 use pretty_assertions::assert_eq;
@@ -154,7 +154,7 @@ async fn assert_web_run_denied(
     expected: &str,
 ) -> Result<()> {
     let id = app
-        .send_mcp_server_tool_call_request(codex_app_server_protocol::McpServerToolCallParams {
+        .send_mcp_server_tool_call_request(omc_app_server_protocol::McpServerToolCallParams {
             thread_id: thread_id.into(),
             server: "codex_apps".into(),
             tool: "search_service.web_run".into(),
@@ -165,7 +165,7 @@ async fn assert_web_run_denied(
         .await?;
     let error = timeout(
         DEFAULT_READ_TIMEOUT,
-        app.read_stream_until_error_message(codex_app_server_protocol::RequestId::Integer(id)),
+        app.read_stream_until_error_message(omc_app_server_protocol::RequestId::Integer(id)),
     )
     .await??;
     assert!(error.error.message.contains(expected), "{error:?}");
@@ -781,9 +781,9 @@ async fn search_mcp_direct_calls_obey_ordinary_search_policy(
     requirements: &str,
     expected_error: &str,
 ) -> Result<()> {
-    use codex_app_server_protocol::McpServerToolCallParams;
-    use codex_app_server_protocol::McpServerToolCallResponse;
-    use codex_app_server_protocol::RequestId;
+    use omc_app_server_protocol::McpServerToolCallParams;
+    use omc_app_server_protocol::McpServerToolCallResponse;
+    use omc_app_server_protocol::RequestId;
     use core_test_support::apps_test_server::AppsTestServer;
     use core_test_support::apps_test_server::recorded_apps_tool_calls;
 

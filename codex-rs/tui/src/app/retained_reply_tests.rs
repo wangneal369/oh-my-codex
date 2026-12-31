@@ -7,16 +7,16 @@ use crate::app_server_session::AppServerSession;
 use crate::app_server_session::ThreadParamsMode;
 use crate::chatwidget::tests::helpers::set_active_cell;
 use crate::history_cell;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::CommandExecutionApprovalDecision;
-use codex_app_server_protocol::CommandExecutionRequestApprovalParams;
-use codex_app_server_protocol::FileChangeApprovalDecision;
-use codex_app_server_protocol::FileChangeRequestApprovalParams;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::ToolRequestUserInputParams;
-use codex_app_server_protocol::ToolRequestUserInputResponse;
-use codex_protocol::ThreadId;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::CommandExecutionApprovalDecision;
+use omc_app_server_protocol::CommandExecutionRequestApprovalParams;
+use omc_app_server_protocol::FileChangeApprovalDecision;
+use omc_app_server_protocol::FileChangeRequestApprovalParams;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::ToolRequestUserInputParams;
+use omc_app_server_protocol::ToolRequestUserInputResponse;
+use omc_protocol::ThreadId;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -30,45 +30,45 @@ async fn connection() -> color_eyre::Result<(
     JoinHandle<color_eyre::Result<()>>,
 )> {
     let (client, mut commands, _events) =
-        codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+        omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
     let (observed, receiver) = mpsc::unbounded_channel();
     let task = tokio::spawn(async move {
         while let Some(command) = commands.recv().await {
             match command {
-                codex_app_server_client::InProcessCommand::Request { request, .. } => {
+                omc_app_server_client::InProcessCommand::Request { request, .. } => {
                     let message: JSONRPCMessage = serde_json::from_value(serde_json::to_value(&*request)?)?;
                     observed.send(message)?;
                 }
-                codex_app_server_client::InProcessCommand::ResolveServerRequest {
+                omc_app_server_client::InProcessCommand::ResolveServerRequest {
                     request_id,
                     result,
                     response_tx,
                 } => {
                     observed.send(JSONRPCMessage::Response(
-                        codex_app_server_protocol::JSONRPCResponse {
+                        omc_app_server_protocol::JSONRPCResponse {
                             id: request_id,
                             result,
                         },
                     ))?;
                     let _ = response_tx.send(Ok(()));
                 }
-                codex_app_server_client::InProcessCommand::RejectServerRequest {
+                omc_app_server_client::InProcessCommand::RejectServerRequest {
                     request_id,
                     error,
                     response_tx,
                 } => {
                     observed.send(JSONRPCMessage::Error(
-                        codex_app_server_protocol::JSONRPCError {
+                        omc_app_server_protocol::JSONRPCError {
                             id: request_id,
                             error,
                         },
                     ))?;
                     let _ = response_tx.send(Ok(()));
                 }
-                codex_app_server_client::InProcessCommand::Notify { response_tx, .. } => {
+                omc_app_server_client::InProcessCommand::Notify { response_tx, .. } => {
                     let _ = response_tx.send(Ok(()));
                 }
-                codex_app_server_client::InProcessCommand::Shutdown { response_tx } => {
+                omc_app_server_client::InProcessCommand::Shutdown { response_tx } => {
                     let _ = response_tx.send(Ok(()));
                     break;
                 }
@@ -79,7 +79,7 @@ async fn connection() -> color_eyre::Result<(
     Ok((
         AppServerSession::new(
             crate::backend_id::BackendId::new(),
-            codex_app_server_client::AppServerClient::InProcess(client),
+            omc_app_server_client::AppServerClient::InProcess(client),
             ThreadParamsMode::Embedded,
         ),
         receiver,

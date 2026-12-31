@@ -2,15 +2,15 @@
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_core::TurnInputRequest;
-use codex_exec_server::ReadFileOptions;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_features::Feature;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::user_input::UserInput;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_core::TurnInputRequest;
+use omc_exec_server::ReadFileOptions;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_features::Feature;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::user_input::UserInput;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 use core_test_support::AnswerPrompt;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;
@@ -40,7 +40,7 @@ async fn copy_file_is_opt_in(enabled: bool, attach_environment: bool) -> Result<
     let server = start_mock_server().await;
     let mut extensions = ExtensionRegistryBuilder::new();
     if enabled {
-        codex_multi_env_copy_file::install(&mut extensions);
+        omc_multi_env_copy_file::install(&mut extensions);
     }
     let test = test_codex()
         .with_extensions(Arc::new(extensions.build()))
@@ -79,13 +79,13 @@ async fn copy_file_is_opt_in(enabled: bool, attach_environment: bool) -> Result<
 /// Invalid endpoints fail before truncating a target; directories and missing parents are rejected.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn copy_file_validates_endpoints() -> Result<()> {
-    use codex_protocol::protocol::TurnEnvironmentSelection;
+    use omc_protocol::protocol::TurnEnvironmentSelection;
     use core_test_support::exec_server::ExecServerProcess;
     let executor = ExecServerProcess::start().await?;
     let root = TempDir::new()?;
     let server = start_mock_server().await;
     let mut extensions = ExtensionRegistryBuilder::new();
-    codex_multi_env_copy_file::install(&mut extensions);
+    omc_multi_env_copy_file::install(&mut extensions);
     let test = test_codex()
         .with_extensions(Arc::new(extensions.build()))
         .build_with_auto_env(&server)
@@ -276,19 +276,19 @@ async fn copy_file_validates_endpoints() -> Result<()> {
 #[test_case(true; "turn_and_session_grants")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn copy_file_uses_each_environments_permissions(use_grants: bool) -> Result<()> {
-    use codex_protocol::models::PermissionProfile;
-    use codex_protocol::models::PermissionProfileSnapshot;
-    use codex_protocol::permissions::FileSystemAccessMode;
-    use codex_protocol::permissions::FileSystemSandboxEntry;
-    use codex_protocol::permissions::FileSystemSandboxPolicy;
-    use codex_protocol::permissions::NetworkSandboxPolicy;
-    use codex_protocol::protocol::AskForApproval;
-    use codex_protocol::protocol::ThreadSettingsOverrides;
-    use codex_protocol::protocol::TurnEnvironmentSelection;
-    use codex_protocol::protocol::TurnEnvironmentSelections;
-    use codex_protocol::request_permissions::PermissionGrantScope;
-    use codex_protocol::request_permissions::RequestPermissionsResponse;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_protocol::models::PermissionProfile;
+    use omc_protocol::models::PermissionProfileSnapshot;
+    use omc_protocol::permissions::FileSystemAccessMode;
+    use omc_protocol::permissions::FileSystemSandboxEntry;
+    use omc_protocol::permissions::FileSystemSandboxPolicy;
+    use omc_protocol::permissions::NetworkSandboxPolicy;
+    use omc_protocol::protocol::AskForApproval;
+    use omc_protocol::protocol::ThreadSettingsOverrides;
+    use omc_protocol::protocol::TurnEnvironmentSelection;
+    use omc_protocol::protocol::TurnEnvironmentSelections;
+    use omc_protocol::request_permissions::PermissionGrantScope;
+    use omc_protocol::request_permissions::RequestPermissionsResponse;
+    use omc_utils_absolute_path::AbsolutePathBuf;
     use core_test_support::exec_server::ExecServerProcess;
 
     let source_executor = ExecServerProcess::start().await?;
@@ -305,7 +305,7 @@ async fn copy_file_uses_each_environments_permissions(use_grants: bool) -> Resul
     fs::write(&denied_source, b"private")?;
     let server = start_mock_server().await;
     let mut extensions = ExtensionRegistryBuilder::new();
-    codex_multi_env_copy_file::install(&mut extensions);
+    omc_multi_env_copy_file::install(&mut extensions);
     let test = test_codex()
         .with_extensions(Arc::new(extensions.build()))
         .with_config(|config| {

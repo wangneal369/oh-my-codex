@@ -16,121 +16,121 @@ use tokio::process::ChildStdout;
 
 use anyhow::Context;
 use anyhow::ensure;
-use codex_app_server_protocol::AppsInstalledParams;
-use codex_app_server_protocol::AppsListParams;
-use codex_app_server_protocol::AppsReadParams;
-use codex_app_server_protocol::CancelLoginAccountParams;
-use codex_app_server_protocol::ClientInfo;
-use codex_app_server_protocol::ClientNotification;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::CollaborationModeListParams;
-use codex_app_server_protocol::CommandExecParams;
-use codex_app_server_protocol::CommandExecResizeParams;
-use codex_app_server_protocol::CommandExecTerminateParams;
-use codex_app_server_protocol::CommandExecWriteParams;
-use codex_app_server_protocol::ConfigBatchWriteParams;
-use codex_app_server_protocol::ConfigReadParams;
-use codex_app_server_protocol::ConfigValueWriteParams;
-use codex_app_server_protocol::ConsumeAccountRateLimitResetCreditParams;
-use codex_app_server_protocol::ExperimentalFeatureListParams;
-use codex_app_server_protocol::FsCopyParams;
-use codex_app_server_protocol::FsCreateDirectoryParams;
-use codex_app_server_protocol::FsGetMetadataParams;
-use codex_app_server_protocol::FsReadDirectoryParams;
-use codex_app_server_protocol::FsReadFileParams;
-use codex_app_server_protocol::FsRemoveParams;
-use codex_app_server_protocol::FsUnwatchParams;
-use codex_app_server_protocol::FsWatchParams;
-use codex_app_server_protocol::FsWriteFileParams;
-use codex_app_server_protocol::GetAccountParams;
-use codex_app_server_protocol::GetAuthStatusParams;
-use codex_app_server_protocol::GetConversationSummaryParams;
-use codex_app_server_protocol::HooksListParams;
-use codex_app_server_protocol::InitializeCapabilities;
-use codex_app_server_protocol::InitializeParams;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::JSONRPCNotification;
-use codex_app_server_protocol::JSONRPCRequest;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::ListMcpServerStatusParams;
-use codex_app_server_protocol::LoginAccountParams;
-use codex_app_server_protocol::MarketplaceAddParams;
-use codex_app_server_protocol::MarketplaceRemoveParams;
-use codex_app_server_protocol::MarketplaceUpgradeParams;
-use codex_app_server_protocol::McpResourceReadParams;
-use codex_app_server_protocol::McpServerToolCallParams;
-use codex_app_server_protocol::MockExperimentalMethodParams;
-use codex_app_server_protocol::ModelListParams;
-use codex_app_server_protocol::ModelProviderCapabilitiesReadParams;
-use codex_app_server_protocol::PermissionProfileListParams;
-use codex_app_server_protocol::PluginInstallParams;
-use codex_app_server_protocol::PluginInstalledParams;
-use codex_app_server_protocol::PluginListParams;
-use codex_app_server_protocol::PluginReadParams;
-use codex_app_server_protocol::PluginSearchParams;
-use codex_app_server_protocol::PluginSkillReadParams;
-use codex_app_server_protocol::PluginUninstallParams;
-use codex_app_server_protocol::ProcessKillParams;
-use codex_app_server_protocol::ProcessSpawnParams;
-use codex_app_server_protocol::ProjectImportParams;
-use codex_app_server_protocol::ProjectListParams;
-use codex_app_server_protocol::ProjectReadParams;
-use codex_app_server_protocol::RemoteControlClientsListParams;
-use codex_app_server_protocol::RemoteControlClientsRevokeParams;
-use codex_app_server_protocol::RemoteControlPairingStartParams;
-use codex_app_server_protocol::RemoteControlPairingStatusParams;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ReviewStartParams;
-use codex_app_server_protocol::SendAddCreditsNudgeEmailParams;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::SkillsExtraRootsSetParams;
-use codex_app_server_protocol::SkillsListParams;
-use codex_app_server_protocol::ThreadArchiveParams;
-use codex_app_server_protocol::ThreadCompactStartParams;
-use codex_app_server_protocol::ThreadDeleteParams;
-use codex_app_server_protocol::ThreadForkParams;
-use codex_app_server_protocol::ThreadInjectItemsParams;
-use codex_app_server_protocol::ThreadItemsListParams;
-use codex_app_server_protocol::ThreadItemsReadParams;
-use codex_app_server_protocol::ThreadListParams;
-use codex_app_server_protocol::ThreadLoadedListParams;
-use codex_app_server_protocol::ThreadMemoryModeSetParams;
-use codex_app_server_protocol::ThreadMetadataUpdateParams;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadRealtimeAppendAudioParams;
-use codex_app_server_protocol::ThreadRealtimeAppendSpeechParams;
-use codex_app_server_protocol::ThreadRealtimeAppendTextParams;
-use codex_app_server_protocol::ThreadRealtimeListVoicesParams;
-use codex_app_server_protocol::ThreadRealtimeStartParams;
-use codex_app_server_protocol::ThreadRealtimeStopParams;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadSearchOccurrencesParams;
-use codex_app_server_protocol::ThreadSearchParams;
-use codex_app_server_protocol::ThreadSectionMoveParams;
-use codex_app_server_protocol::ThreadSetNameParams;
-use codex_app_server_protocol::ThreadSettingsUpdateParams;
-use codex_app_server_protocol::ThreadShellCommandParams;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::ThreadTimelineListParams;
-use codex_app_server_protocol::ThreadTurnsListParams;
-use codex_app_server_protocol::ThreadUnarchiveParams;
-use codex_app_server_protocol::ThreadUnsubscribeParams;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnEnvironmentParams;
-use codex_app_server_protocol::TurnInterruptParams;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnSteerParams;
-use codex_app_server_protocol::WindowsSandboxSetupStartParams;
-use codex_exec_server::CODEX_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR;
-use codex_exec_server::CODEX_EXEC_SERVER_NOISE_CHATGPT_ACCOUNT_ID_ENV_VAR;
-use codex_exec_server::CODEX_EXEC_SERVER_NOISE_ENVIRONMENT_ID_ENV_VAR;
-use codex_exec_server::CODEX_EXEC_SERVER_NOISE_REGISTRY_URL_ENV_VAR;
-use codex_exec_server::CODEX_EXEC_SERVER_URL_ENV_VAR;
-use codex_login::default_client::CODEX_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR;
+use omc_app_server_protocol::AppsInstalledParams;
+use omc_app_server_protocol::AppsListParams;
+use omc_app_server_protocol::AppsReadParams;
+use omc_app_server_protocol::CancelLoginAccountParams;
+use omc_app_server_protocol::ClientInfo;
+use omc_app_server_protocol::ClientNotification;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::CollaborationModeListParams;
+use omc_app_server_protocol::CommandExecParams;
+use omc_app_server_protocol::CommandExecResizeParams;
+use omc_app_server_protocol::CommandExecTerminateParams;
+use omc_app_server_protocol::CommandExecWriteParams;
+use omc_app_server_protocol::ConfigBatchWriteParams;
+use omc_app_server_protocol::ConfigReadParams;
+use omc_app_server_protocol::ConfigValueWriteParams;
+use omc_app_server_protocol::ConsumeAccountRateLimitResetCreditParams;
+use omc_app_server_protocol::ExperimentalFeatureListParams;
+use omc_app_server_protocol::FsCopyParams;
+use omc_app_server_protocol::FsCreateDirectoryParams;
+use omc_app_server_protocol::FsGetMetadataParams;
+use omc_app_server_protocol::FsReadDirectoryParams;
+use omc_app_server_protocol::FsReadFileParams;
+use omc_app_server_protocol::FsRemoveParams;
+use omc_app_server_protocol::FsUnwatchParams;
+use omc_app_server_protocol::FsWatchParams;
+use omc_app_server_protocol::FsWriteFileParams;
+use omc_app_server_protocol::GetAccountParams;
+use omc_app_server_protocol::GetAuthStatusParams;
+use omc_app_server_protocol::GetConversationSummaryParams;
+use omc_app_server_protocol::HooksListParams;
+use omc_app_server_protocol::InitializeCapabilities;
+use omc_app_server_protocol::InitializeParams;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::JSONRPCNotification;
+use omc_app_server_protocol::JSONRPCRequest;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::ListMcpServerStatusParams;
+use omc_app_server_protocol::LoginAccountParams;
+use omc_app_server_protocol::MarketplaceAddParams;
+use omc_app_server_protocol::MarketplaceRemoveParams;
+use omc_app_server_protocol::MarketplaceUpgradeParams;
+use omc_app_server_protocol::McpResourceReadParams;
+use omc_app_server_protocol::McpServerToolCallParams;
+use omc_app_server_protocol::MockExperimentalMethodParams;
+use omc_app_server_protocol::ModelListParams;
+use omc_app_server_protocol::ModelProviderCapabilitiesReadParams;
+use omc_app_server_protocol::PermissionProfileListParams;
+use omc_app_server_protocol::PluginInstallParams;
+use omc_app_server_protocol::PluginInstalledParams;
+use omc_app_server_protocol::PluginListParams;
+use omc_app_server_protocol::PluginReadParams;
+use omc_app_server_protocol::PluginSearchParams;
+use omc_app_server_protocol::PluginSkillReadParams;
+use omc_app_server_protocol::PluginUninstallParams;
+use omc_app_server_protocol::ProcessKillParams;
+use omc_app_server_protocol::ProcessSpawnParams;
+use omc_app_server_protocol::ProjectImportParams;
+use omc_app_server_protocol::ProjectListParams;
+use omc_app_server_protocol::ProjectReadParams;
+use omc_app_server_protocol::RemoteControlClientsListParams;
+use omc_app_server_protocol::RemoteControlClientsRevokeParams;
+use omc_app_server_protocol::RemoteControlPairingStartParams;
+use omc_app_server_protocol::RemoteControlPairingStatusParams;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ReviewStartParams;
+use omc_app_server_protocol::SendAddCreditsNudgeEmailParams;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::SkillsExtraRootsSetParams;
+use omc_app_server_protocol::SkillsListParams;
+use omc_app_server_protocol::ThreadArchiveParams;
+use omc_app_server_protocol::ThreadCompactStartParams;
+use omc_app_server_protocol::ThreadDeleteParams;
+use omc_app_server_protocol::ThreadForkParams;
+use omc_app_server_protocol::ThreadInjectItemsParams;
+use omc_app_server_protocol::ThreadItemsListParams;
+use omc_app_server_protocol::ThreadItemsReadParams;
+use omc_app_server_protocol::ThreadListParams;
+use omc_app_server_protocol::ThreadLoadedListParams;
+use omc_app_server_protocol::ThreadMemoryModeSetParams;
+use omc_app_server_protocol::ThreadMetadataUpdateParams;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadRealtimeAppendAudioParams;
+use omc_app_server_protocol::ThreadRealtimeAppendSpeechParams;
+use omc_app_server_protocol::ThreadRealtimeAppendTextParams;
+use omc_app_server_protocol::ThreadRealtimeListVoicesParams;
+use omc_app_server_protocol::ThreadRealtimeStartParams;
+use omc_app_server_protocol::ThreadRealtimeStopParams;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadSearchOccurrencesParams;
+use omc_app_server_protocol::ThreadSearchParams;
+use omc_app_server_protocol::ThreadSectionMoveParams;
+use omc_app_server_protocol::ThreadSetNameParams;
+use omc_app_server_protocol::ThreadSettingsUpdateParams;
+use omc_app_server_protocol::ThreadShellCommandParams;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::ThreadTimelineListParams;
+use omc_app_server_protocol::ThreadTurnsListParams;
+use omc_app_server_protocol::ThreadUnarchiveParams;
+use omc_app_server_protocol::ThreadUnsubscribeParams;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnEnvironmentParams;
+use omc_app_server_protocol::TurnInterruptParams;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnSteerParams;
+use omc_app_server_protocol::WindowsSandboxSetupStartParams;
+use omc_exec_server::CODEX_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR;
+use omc_exec_server::CODEX_EXEC_SERVER_NOISE_CHATGPT_ACCOUNT_ID_ENV_VAR;
+use omc_exec_server::CODEX_EXEC_SERVER_NOISE_ENVIRONMENT_ID_ENV_VAR;
+use omc_exec_server::CODEX_EXEC_SERVER_NOISE_REGISTRY_URL_ENV_VAR;
+use omc_exec_server::CODEX_EXEC_SERVER_URL_ENV_VAR;
+use omc_login::default_client::CODEX_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR;
 use core_test_support::is_remote_test_environment;
 use core_test_support::test_codex::TestEnv;
 use core_test_support::test_codex::test_env;
@@ -804,7 +804,7 @@ impl TestAppServer {
     /// Send an `experimentalFeature/enablement/set` JSON-RPC request.
     pub async fn send_experimental_feature_enablement_set_request(
         &mut self,
-        params: codex_app_server_protocol::ExperimentalFeatureEnablementSetParams,
+        params: omc_app_server_protocol::ExperimentalFeatureEnablementSetParams,
     ) -> anyhow::Result<i64> {
         let params = Some(serde_json::to_value(params)?);
         self.send_request("experimentalFeature/enablement/set", params)
@@ -2095,7 +2095,7 @@ impl TestAppServerBuilder {
                             "TestAppServer exec-server delay only supports the local test environment"
                         );
                         let exec_server_program =
-                            codex_utils_cargo_bin::cargo_bin("exec-server")
+                            omc_utils_cargo_bin::cargo_bin("exec-server")
                                 .context("should find binary for delayed exec-server fixture")?;
                         // Local auto environments normally use stdio. Start a
                         // host-local WebSocket fixture so the delay interposer has a
@@ -2152,14 +2152,14 @@ impl TestAppServerBuilder {
         let custom_program = program.is_some();
         let mut program = match program {
             Some(program) => program,
-            None => codex_utils_cargo_bin::cargo_bin("codex-app-server")
+            None => omc_utils_cargo_bin::cargo_bin("codex-app-server")
                 .context("should find binary for codex-app-server")?,
         };
         let mut owned_install_dir = None;
         if !custom_program
-            && codex_utils_cargo_bin::runfiles_available()
+            && omc_utils_cargo_bin::runfiles_available()
             && let Ok(code_mode_host_program) =
-                codex_utils_cargo_bin::cargo_bin("codex-code-mode-host")
+                omc_utils_cargo_bin::cargo_bin("codex-code-mode-host")
         {
             // Bazel keeps binary targets in separate package directories.
             // Recreate the installed sibling layout without a path override.
@@ -2184,7 +2184,7 @@ impl TestAppServerBuilder {
                 (&code_mode_host_program, &staged_host),
             ] {
                 std::fs::hard_link(source, destination)
-                    .or_else(|_| codex_utils_cargo_bin::copy_executable(source, destination))
+                    .or_else(|_| omc_utils_cargo_bin::copy_executable(source, destination))
                     .with_context(|| format!("stage executable {}", source.display()))?;
             }
             program = staged_program;

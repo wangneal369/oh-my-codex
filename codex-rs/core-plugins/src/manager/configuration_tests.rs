@@ -6,10 +6,10 @@ use super::*;
 use crate::LoadedPlugin;
 use crate::test_support::set_test_auth_mode;
 use crate::test_support::test_plugins_manager;
-use codex_config::AppToolApproval;
-use codex_config::McpServerToolConfig;
-use codex_config::loader::project_trust_key;
-use codex_utils_plugins::SkillDiscoveryMode;
+use omc_config::AppToolApproval;
+use omc_config::McpServerToolConfig;
+use omc_config::loader::project_trust_key;
+use omc_utils_plugins::SkillDiscoveryMode;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]

@@ -12,8 +12,8 @@ use crate::ConfigRequirementsWithSources;
 use crate::OtelHeadersHelperTargets;
 use crate::RequirementSource;
 use crate::Sourced;
-use codex_protocol::protocol::AskForApproval;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::protocol::AskForApproval;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeMap;
 use tempfile::TempDir;
@@ -1434,7 +1434,7 @@ name = "X-Gateway-Authorization"
         let oauth = provider.gateway_oauth.as_ref().unwrap();
         assert_eq!(
             oauth.gateway_sso().unwrap().delivery,
-            codex_model_provider_info::GatewayOAuthDelivery::Header {
+            omc_model_provider_info::GatewayOAuthDelivery::Header {
                 name: "X-Gateway-Authorization".into(),
                 scheme: "Bearer".into(),
             }

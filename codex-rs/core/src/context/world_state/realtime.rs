@@ -34,7 +34,7 @@ impl RealtimeState {
         end_instructions: Option<&str>,
     ) -> Self {
         // An explicit copy of the default renders exactly like an omitted override.
-        let default_start = configured_start.unwrap_or(codex_prompts::START_INSTRUCTIONS.trim());
+        let default_start = configured_start.unwrap_or(omc_prompts::START_INSTRUCTIONS.trim());
         let call_start = call_start.filter(|text| *text != default_start);
         Self {
             snapshot: RealtimeSnapshot {

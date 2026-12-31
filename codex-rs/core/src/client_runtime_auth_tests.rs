@@ -4,13 +4,13 @@
 use super::*;
 use crate::client::ClientRouting;
 use crate::client::RequestRouteTelemetry;
-use codex_client::HttpTransport;
-use codex_http_client::DestinationPolicy;
-use codex_http_client::NetworkPolicyController;
-use codex_http_client::NetworkPolicyDenied;
-use codex_login::AuthCredentialsStoreMode;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::AuthRouteConfig;
+use omc_client::HttpTransport;
+use omc_http_client::DestinationPolicy;
+use omc_http_client::NetworkPolicyController;
+use omc_http_client::NetworkPolicyDenied;
+use omc_login::AuthCredentialsStoreMode;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::AuthRouteConfig;
 use pretty_assertions::assert_eq;
 
 #[test_case::test_case(RuntimeAuthMode::DualHeader; "dual_header")]
@@ -36,7 +36,7 @@ async fn selected_runtime_transport_stays_revoked(mode: RuntimeAuthMode) {
     let factory = HttpClientFactory::new(OutboundProxyPolicy::ReqwestDefault)
         .with_network_policy(policy.clone());
     let home = TempDir::new().unwrap();
-    codex_login::login_with_api_key(
+    omc_login::login_with_api_key(
         home.path(),
         "key-a",
         AuthCredentialsStoreMode::Ephemeral,
@@ -70,7 +70,7 @@ async fn selected_runtime_transport_stays_revoked(mode: RuntimeAuthMode) {
     ));
     let mut client = test_model_client(SessionSource::Exec);
     client.http_client_factory = factory;
-    Arc::get_mut(&mut client.state).unwrap().provider = codex_model_provider::ProviderAuthContext {
+    Arc::get_mut(&mut client.state).unwrap().provider = omc_model_provider::ProviderAuthContext {
         credentials: manager,
         runtime_auth: Some((runtime, mode)),
     }
@@ -147,7 +147,7 @@ async fn request_owner_tracks_the_selected_explicit_key(mode: RuntimeAuthMode) {
         .expect(2)
         .mount(&server).await;
     let credentials = AuthManager::from_auth_for_testing(CodexAuth::from_api_key("saved-key"));
-    let context = codex_model_provider::ProviderAuthContext {
+    let context = omc_model_provider::ProviderAuthContext {
         runtime_auth: Some((
             Arc::new(RuntimeAuthManager::new(
                 credentials.clone(),

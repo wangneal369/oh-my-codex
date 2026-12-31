@@ -1,5 +1,5 @@
 use super::*;
-use codex_protocol::openai_models::ModelAccessPrograms;
+use omc_protocol::openai_models::ModelAccessPrograms;
 use pretty_assertions::assert_eq;
 
 #[test]

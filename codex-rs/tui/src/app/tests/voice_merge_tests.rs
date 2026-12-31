@@ -3,10 +3,10 @@
 use super::super::*;
 use crate::realtime_call::CallBackend;
 use crate::realtime_call::LiveCall;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::ServerNotification;
-use codex_features::Feature;
-use codex_model_provider_info::ModelProviderInfo;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::ServerNotification;
+use omc_features::Feature;
+use omc_model_provider_info::ModelProviderInfo;
 use core_test_support::responses;
 use futures::SinkExt;
 use futures::StreamExt;
@@ -245,13 +245,13 @@ type = "conversational"
     app.config.cwd = workspace.path().to_path_buf().abs();
     app.config.features.enable(Feature::UnifiedExec)?;
     app.config.codex_home = home.path().to_path_buf().abs();
-    app.config.sqlite = codex_state::SqliteConfig::new_for_testing(home.path().abs());
+    app.config.sqlite = omc_state::SqliteConfig::new_for_testing(home.path().abs());
     app.config.model = Some("mock-model".to_string());
-    app.config.model_provider_id = codex_model_provider_info::OPENAI_PROVIDER_ID.to_string();
+    app.config.model_provider_id = omc_model_provider_info::OPENAI_PROVIDER_ID.to_string();
     app.config.model_provider =
         ModelProviderInfo::create_openai_provider(Some(format!("{}/v1", model.uri())));
     super::super::realtime_requests::use_local_voice_account(&mut app.config, gateway);
-    let paths = codex_arg0::Arg0DispatchPaths {
+    let paths = omc_arg0::Arg0DispatchPaths {
         #[cfg(target_os = "linux")]
         codex_linux_sandbox_exe: Some(core_test_support::find_codex_linux_sandbox_exe()?),
         ..Default::default()

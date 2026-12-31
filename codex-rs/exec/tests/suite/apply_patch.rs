@@ -2,7 +2,7 @@
 
 use anyhow::Context;
 use assert_cmd::prelude::*;
-use codex_apply_patch::CODEX_CORE_APPLY_PATCH_ARG1;
+use omc_apply_patch::CODEX_CORE_APPLY_PATCH_ARG1;
 use core_test_support::responses::ev_apply_patch_custom_tool_call;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;
@@ -25,7 +25,7 @@ fn test_standalone_exec_cli_can_use_apply_patch() -> anyhow::Result<()> {
     let absolute_path = tmp.path().join(relative_path);
     fs::write(&absolute_path, "original content\n")?;
 
-    Command::new(codex_utils_cargo_bin::cargo_bin("codex-exec")?)
+    Command::new(omc_utils_cargo_bin::cargo_bin("codex-exec")?)
         .arg(CODEX_CORE_APPLY_PATCH_ARG1)
         .arg(
             r#"*** Begin Patch
@@ -215,7 +215,7 @@ async fn nested_apply_patch_alias_works_with_restricted_reads() -> anyhow::Resul
         return Ok(());
     }
     let test = test_codex_exec();
-    let binary = codex_utils_cargo_bin::cargo_bin("codex-exec")?.canonicalize()?;
+    let binary = omc_utils_cargo_bin::cargo_bin("codex-exec")?.canonicalize()?;
     let binary_dir = serde_json::to_string(binary.parent().expect("binary directory"))?;
     let codex_home = serde_json::to_string(test.home_path())?;
     fs::write(
@@ -353,12 +353,12 @@ async fn test_apply_patch_freeform_tool() -> anyhow::Result<()> {
 #[cfg(not(target_os = "windows"))]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn shutdown_flushes_completed_turn_and_file_diff() -> anyhow::Result<()> {
-    use codex_login::AuthDotJson;
-    use codex_login::AuthKeyringBackendKind;
-    use codex_login::TokenData;
-    use codex_login::save_auth;
-    use codex_login::token_data::IdTokenInfo;
-    use codex_protocol::auth::AuthMode;
+    use omc_login::AuthDotJson;
+    use omc_login::AuthKeyringBackendKind;
+    use omc_login::TokenData;
+    use omc_login::save_auth;
+    use omc_login::token_data::IdTokenInfo;
+    use omc_protocol::auth::AuthMode;
     use core_test_support::skip_if_no_network;
     use core_test_support::test_codex_exec::test_codex_exec;
     use std::sync::Arc;
@@ -416,7 +416,7 @@ async fn shutdown_flushes_completed_turn_and_file_diff() -> anyhow::Result<()> {
             bedrock_api_key: None,
             bedrock_access_keys: None,
         },
-        codex_login::AuthCredentialsStoreMode::File,
+        omc_login::AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
     )?;
 

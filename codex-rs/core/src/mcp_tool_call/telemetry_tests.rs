@@ -1,5 +1,5 @@
 use super::*;
-use codex_protocol::models::McpOutputMode;
+use omc_protocol::models::McpOutputMode;
 use pretty_assertions::assert_eq;
 
 fn metric_call_tool_result(

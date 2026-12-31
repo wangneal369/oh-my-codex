@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::state::ActiveTurn;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::sync::Arc;
@@ -51,7 +51,7 @@ async fn response_cancel_race_completes_once() {
     });
     next_item(&receiver).await;
     let response =
-        DynamicToolCallResult::ContentItems(codex_protocol::dynamic_tools::DynamicToolResponse {
+        DynamicToolCallResult::ContentItems(omc_protocol::dynamic_tools::DynamicToolResponse {
             content_items: Vec::new(),
             success: true,
         });
@@ -90,7 +90,7 @@ fn native_reply_has_the_same_code_mode_and_hook_payload() {
     let payload = ToolPayload::Function {
         arguments: "{}".to_string(),
     };
-    let result = codex_protocol::mcp::CallToolResult {
+    let result = omc_protocol::mcp::CallToolResult {
         content: vec![json!({"type": "text", "text": fields.to_string()})],
         structured_content: Some(fields.clone()),
         is_error: Some(false),

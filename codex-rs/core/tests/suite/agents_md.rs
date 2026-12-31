@@ -1,45 +1,45 @@
 use anyhow::Result;
 use anyhow::anyhow;
-use codex_core::ForkSnapshot;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-use codex_exec_server::REMOTE_ENVIRONMENT_ID;
-use codex_extension_api::Instructions;
-use codex_extension_api::LoadInstructionsFuture;
-use codex_extension_api::LoadedUserInstructions;
-use codex_extension_api::ThreadInstructionsProvider;
-use codex_extension_api::UserInstructionsProvider;
-use codex_features::Feature;
-use codex_history::InitialHistory;
-use codex_history::ResumedHistory;
-use codex_history::RolloutItem;
-use codex_home::CodexHomeUserInstructionsProvider;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::TrustLevel;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TurnEnvironmentRequest;
-use codex_protocol::protocol::TurnEnvironmentRequests;
-use codex_protocol::request_user_input::RequestUserInputAnswer;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_protocol::user_input::UserInput;
-use codex_thread_store::ForkBoundary;
-use codex_thread_store::LoadThreadHistoryParams;
-use codex_thread_store::PrepareForkParams;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
-use codex_utils_string::approx_bytes_for_tokens;
+use omc_core::ForkSnapshot;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+use omc_exec_server::REMOTE_ENVIRONMENT_ID;
+use omc_extension_api::Instructions;
+use omc_extension_api::LoadInstructionsFuture;
+use omc_extension_api::LoadedUserInstructions;
+use omc_extension_api::ThreadInstructionsProvider;
+use omc_extension_api::UserInstructionsProvider;
+use omc_features::Feature;
+use omc_history::InitialHistory;
+use omc_history::ResumedHistory;
+use omc_history::RolloutItem;
+use omc_home::CodexHomeUserInstructionsProvider;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::TrustLevel;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TurnEnvironmentRequest;
+use omc_protocol::protocol::TurnEnvironmentRequests;
+use omc_protocol::request_user_input::RequestUserInputAnswer;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_protocol::user_input::UserInput;
+use omc_thread_store::ForkBoundary;
+use omc_thread_store::LoadThreadHistoryParams;
+use omc_thread_store::PrepareForkParams;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
+use omc_utils_string::approx_bytes_for_tokens;
 use core_test_support::AnswerPrompt;
 use core_test_support::PathBufExt;
 use core_test_support::create_directory_symlink;
@@ -209,7 +209,7 @@ fn remove_agents_md_world_state_section(rollout_path: &Path) -> Result<()> {
     let mut removed_section = false;
     let retained = rollout
         .lines()
-        .map(codex_rollout::parse_rollout_line)
+        .map(omc_rollout::parse_rollout_line)
         .collect::<std::result::Result<Vec<_>, _>>()?
         .into_iter()
         .map(|mut line| {
@@ -252,7 +252,7 @@ fn assert_single_instruction_fragment(request: &responses::ResponsesRequest, exp
 }
 
 pub(super) async fn submit_thread_turn(
-    thread: &Arc<codex_core::CodexThread>,
+    thread: &Arc<omc_core::CodexThread>,
     prompt: &str,
 ) -> Result<()> {
     thread
@@ -266,8 +266,8 @@ pub(super) async fn submit_thread_turn(
 }
 
 pub(super) async fn persisted_resume_history(
-    thread: &Arc<codex_core::CodexThread>,
-    store: &dyn codex_thread_store::ThreadStore,
+    thread: &Arc<omc_core::CodexThread>,
+    store: &dyn omc_thread_store::ThreadStore,
 ) -> Result<(ThreadId, InitialHistory)> {
     thread.ensure_rollout_materialized().await;
     thread.flush_rollout().await?;
@@ -284,7 +284,7 @@ pub(super) async fn persisted_resume_history(
             conversation_id: thread_id,
             history: Arc::new(
                 store
-                    .load_latest_model_context(codex_thread_store::LoadThreadHistoryParams {
+                    .load_latest_model_context(omc_thread_store::LoadThreadHistoryParams {
                         thread_id,
                         include_archived: true,
                     })
@@ -1102,7 +1102,7 @@ async fn loads_user_instructions_without_a_default_environment() -> Result<()> {
 
 struct ThreadInstructionsFixture {
     test: TestCodex,
-    thread: Arc<codex_core::CodexThread>,
+    thread: Arc<omc_core::CodexThread>,
     provider: Arc<RecordingThreadInstructionsProvider>,
 }
 
@@ -1334,10 +1334,10 @@ async fn isolated_guardian_keeps_applied_thread_instructions() -> Result<()> {
     let server = start_mock_server().await;
     let test = test_codex()
         .with_config(|config| {
-            config.permissions.approval_policy = codex_core::config::Constrained::allow_any(
-                codex_protocol::protocol::AskForApproval::OnRequest,
+            config.permissions.approval_policy = omc_core::config::Constrained::allow_any(
+                omc_protocol::protocol::AskForApproval::OnRequest,
             );
-            config.approvals_reviewer = codex_protocol::config_types::ApprovalsReviewer::AutoReview;
+            config.approvals_reviewer = omc_protocol::config_types::ApprovalsReviewer::AutoReview;
         })
         .build_with_auto_env(&server)
         .await?;
@@ -1616,7 +1616,7 @@ async fn fork_preserves_thread_instructions(
                 .fork_prepared_thread(
                     options,
                     prepared,
-                    codex_thread_store::InheritedHistoryVisibility::Full,
+                    omc_thread_store::InheritedHistoryVisibility::Full,
                 )
                 .await?
         }
@@ -2352,7 +2352,7 @@ async fn fork_injects_changed_agents_md_once() -> Result<()> {
         .thread_manager
         .fork_legacy_thread(
             ForkSnapshot::Interrupted,
-            codex_core::StartThreadOptions::new(fork_config),
+            omc_core::StartThreadOptions::new(fork_config),
             rollout_path,
         )
         .await?;

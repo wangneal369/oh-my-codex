@@ -6,11 +6,11 @@ use anyhow::Context;
 use anyhow::Result;
 use app_test_support::ChatGptAuthFixture;
 use app_test_support::write_chatgpt_auth;
-use codex_config::ConfigLoadOptions;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_core::config::load_config_toml_with_layer_stack;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_cargo_bin::cargo_bin;
+use omc_config::ConfigLoadOptions;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_core::config::load_config_toml_with_layer_stack;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_cargo_bin::cargo_bin;
 use pretty_assertions::assert_eq;
 #[cfg(target_os = "linux")]
 use pretty_assertions::assert_ne;
@@ -173,7 +173,7 @@ files = [{{ path = {file:?}, url_prefixes = ["https://api.example/"] }}]
     // same adjacent bwrap executable it can discover in a local build.
     let codex = if std::env::var_os("CARGO_BIN_EXE_bwrap").is_some() {
         for name in ["codex", "bwrap"] {
-            codex_utils_cargo_bin::copy_executable(&cargo_bin(name)?, &dir.path().join(name))?;
+            omc_utils_cargo_bin::copy_executable(&cargo_bin(name)?, &dir.path().join(name))?;
         }
         dir.path().join("codex")
     } else {

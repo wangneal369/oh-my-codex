@@ -3,13 +3,13 @@ use std::collections::HashSet;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use codex_code_mode_protocol::CodeModeSessionDelegate;
+use omc_code_mode_protocol::CodeModeSessionDelegate;
 
-use codex_code_mode_protocol::CellId;
-use codex_code_mode_protocol::grpc;
-use codex_code_mode_protocol::host::MAX_PENDING_DELEGATE_CALLS;
-use codex_protocol::ToolName;
-use codex_protocol::protocol::W3cTraceContext;
+use omc_code_mode_protocol::CellId;
+use omc_code_mode_protocol::grpc;
+use omc_code_mode_protocol::host::MAX_PENDING_DELEGATE_CALLS;
+use omc_protocol::ToolName;
+use omc_protocol::protocol::W3cTraceContext;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -164,7 +164,7 @@ impl SessionState {
         self.executions.insert(
             request.execution_id.clone(),
             ExecutionRecord {
-                trace: codex_otel::current_span_w3c_trace_context(),
+                trace: omc_otel::current_span_w3c_trace_context(),
                 tool_call_id: request.tool_call_id.clone(),
                 enabled_tools,
                 delegate,

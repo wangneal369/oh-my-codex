@@ -1,8 +1,8 @@
 //! A later LOW releases its own review without releasing an earlier pending review.
 
 use super::*;
-use codex_app_server_protocol::GuardianApprovalReviewStatus;
-use codex_app_server_protocol::ItemGuardianApprovalReviewCompletedNotification;
+use omc_app_server_protocol::GuardianApprovalReviewStatus;
+use omc_app_server_protocol::ItemGuardianApprovalReviewCompletedNotification;
 use futures::StreamExt;
 use pretty_assertions::assert_eq;
 

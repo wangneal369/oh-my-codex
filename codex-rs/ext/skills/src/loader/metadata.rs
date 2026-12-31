@@ -1,15 +1,15 @@
 use std::io;
 
-use codex_exec_server::EnvironmentAccess;
-use codex_skills::ParsedSkillMetadata;
-use codex_skills::SkillDependencies;
-use codex_skills::SkillInterface;
-use codex_skills::SkillInterfaceAssetPolicy;
-use codex_skills::SkillParseError;
-use codex_skills::SkillPolicy;
-use codex_skills::parse_skill_metadata;
-use codex_skills::resolve_skill_interface;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_exec_server::EnvironmentAccess;
+use omc_skills::ParsedSkillMetadata;
+use omc_skills::SkillDependencies;
+use omc_skills::SkillInterface;
+use omc_skills::SkillInterfaceAssetPolicy;
+use omc_skills::SkillParseError;
+use omc_skills::SkillPolicy;
+use omc_skills::parse_skill_metadata;
+use omc_skills::resolve_skill_interface;
+use omc_utils_absolute_path::AbsolutePathBuf;
 
 use super::SKILLS_METADATA_FILENAME;
 use super::discovery::SkillMetadataDiscovery;

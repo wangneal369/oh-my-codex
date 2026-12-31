@@ -1,16 +1,16 @@
 #![cfg(target_os = "macos")]
 
-use codex_core::exec::ExecCapturePolicy;
-use codex_core::exec::ExecParams;
-use codex_core::exec::process_exec_tool_call;
-use codex_core::sandboxing::SandboxPermissions;
-use codex_core::spawn::CODEX_SANDBOX_ENV_VAR;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::error::Result;
-use codex_protocol::exec_output::ExecToolCallOutput;
-use codex_protocol::models::PermissionProfile;
-use codex_sandboxing::SandboxType;
-use codex_sandboxing::get_platform_sandbox;
+use omc_core::exec::ExecCapturePolicy;
+use omc_core::exec::ExecParams;
+use omc_core::exec::process_exec_tool_call;
+use omc_core::sandboxing::SandboxPermissions;
+use omc_core::spawn::CODEX_SANDBOX_ENV_VAR;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::error::Result;
+use omc_protocol::exec_output::ExecToolCallOutput;
+use omc_protocol::models::PermissionProfile;
+use omc_sandboxing::SandboxType;
+use omc_sandboxing::get_platform_sandbox;
 use core_test_support::PathExt;
 use std::collections::HashMap;
 use tempfile::TempDir;

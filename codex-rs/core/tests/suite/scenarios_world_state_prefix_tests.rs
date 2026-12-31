@@ -1,13 +1,13 @@
 //! Exercises extension prefixes through live updates, compaction, and persisted history.
 
 use super::*;
-use codex_extension_api::ContextContributor;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::PreviousWorldStateSection;
-use codex_extension_api::RenderedWorldStateFragment;
-use codex_extension_api::WorldStateContributionInput;
-use codex_extension_api::WorldStateSectionContribution;
-use codex_protocol::models::input_text;
+use omc_extension_api::ContextContributor;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::PreviousWorldStateSection;
+use omc_extension_api::RenderedWorldStateFragment;
+use omc_extension_api::WorldStateContributionInput;
+use omc_extension_api::WorldStateSectionContribution;
+use omc_protocol::models::input_text;
 use pretty_assertions::assert_eq;
 use std::sync::Mutex;
 
@@ -134,7 +134,7 @@ async fn extension_window_prefix_survives_compaction(compaction: &str) -> Result
     let rollout = fs::read_to_string(test.codex.rollout_path().expect("rollout path"))?;
     let replacement = rollout
         .lines()
-        .map(codex_rollout::parse_rollout_line)
+        .map(omc_rollout::parse_rollout_line)
         .collect::<Result<Vec<_>, _>>()?
         .into_iter()
         .find_map(|line| match line.item {

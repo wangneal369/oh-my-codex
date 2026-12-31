@@ -18,19 +18,19 @@ use crate::tools::handlers::parse_arguments;
 use crate::tools::handlers::selected_executor;
 use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::ToolExecutor;
-use codex_file_system::EnvironmentAccess;
-use codex_protocol::ThreadId;
-use codex_protocol::items::CollabAgentTool;
-use codex_protocol::items::CollabAgentToolCallItem;
-use codex_protocol::items::CollabAgentToolCallStatus;
-use codex_protocol::items::TurnItem;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::CollabAgentRef;
-use codex_protocol::user_input::UserInput;
-use codex_tools::ToolName;
-use codex_tools::ToolSearchInfo;
-use codex_tools::ToolSearchSourceInfo;
-use codex_utils_path_uri::PathUri;
+use omc_file_system::EnvironmentAccess;
+use omc_protocol::ThreadId;
+use omc_protocol::items::CollabAgentTool;
+use omc_protocol::items::CollabAgentToolCallItem;
+use omc_protocol::items::CollabAgentToolCallStatus;
+use omc_protocol::items::TurnItem;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::CollabAgentRef;
+use omc_protocol::user_input::UserInput;
+use omc_tools::ToolName;
+use omc_tools::ToolSearchInfo;
+use omc_tools::ToolSearchSourceInfo;
+use omc_utils_path_uri::PathUri;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -73,7 +73,7 @@ pub(crate) fn parse_agent_id_targets(
 
 fn multi_agent_tool_search_info(
     search_text: &str,
-    spec: codex_tools::ToolSpec,
+    spec: omc_tools::ToolSpec,
 ) -> Option<ToolSearchInfo> {
     ToolSearchInfo::from_spec(
         search_text.to_string(),

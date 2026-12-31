@@ -1,9 +1,9 @@
 //! Reports v2 readiness without exposing memory contents or persistence details to clients.
 
 use super::*;
-use codex_app_server_protocol::MemoryStatusParams;
-use codex_app_server_protocol::MemoryStatusResponse;
-use codex_protocol::MemoryVersion;
+use omc_app_server_protocol::MemoryStatusParams;
+use omc_app_server_protocol::MemoryStatusResponse;
+use omc_protocol::MemoryVersion;
 
 impl ThreadRequestProcessor {
     pub(crate) async fn memory_status(
@@ -47,7 +47,7 @@ impl ThreadRequestProcessor {
             || count >= minimum
                 && summary
                     .as_deref()
-                    .is_some_and(codex_memories_write::workspace::is_valid_v2_summary);
+                    .is_some_and(omc_memories_write::workspace::is_valid_v2_summary);
         Ok(Some(
             MemoryStatusResponse {
                 v2_consolidated_threads: count,

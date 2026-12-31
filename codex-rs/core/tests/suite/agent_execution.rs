@@ -1,18 +1,18 @@
 use anyhow::Context;
 use anyhow::Result;
-use codex_core::AgentTreeShutdownFailure;
-use codex_core::AgentTreeShutdownFailureReason;
-use codex_core::windows_sandbox::WindowsSandboxLevelExt;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_features::Feature;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::protocol::EnvironmentConfig;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TurnEnvironmentRequests;
+use omc_core::AgentTreeShutdownFailure;
+use omc_core::AgentTreeShutdownFailureReason;
+use omc_core::windows_sandbox::WindowsSandboxLevelExt;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_features::Feature;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::protocol::EnvironmentConfig;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TurnEnvironmentRequests;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::responses::ResponseMock;
 use core_test_support::responses::ev_assistant_message;
@@ -241,7 +241,7 @@ async fn child_turn_start_preserves_root_attribution() -> Result<()> {
         .with_model("gpt-5.6-sol")
         .with_config(|config| {
             config.otel.log_agent_responses = true;
-            config.otel.exporter = codex_config::types::OtelExporterKind::OtlpGrpc {
+            config.otel.exporter = omc_config::types::OtelExporterKind::OtlpGrpc {
                 endpoint: "http://127.0.0.1:1".into(),
                 headers: Default::default(),
                 tls: None,
@@ -263,13 +263,13 @@ async fn child_turn_start_preserves_root_attribution() -> Result<()> {
         thread.flush_rollout().await?;
         let history = test
             .thread_store
-            .load_latest_model_context(codex_thread_store::LoadThreadHistoryParams {
+            .load_latest_model_context(omc_thread_store::LoadThreadHistoryParams {
                 thread_id,
                 include_archived: false,
             })
             .await?;
         for item in history.items {
-            if let codex_history::RolloutItem::EventMsg {
+            if let omc_history::RolloutItem::EventMsg {
                 event: EventMsg::TurnStarted(event),
                 ..
             } = item
@@ -771,10 +771,10 @@ mod permission_reload_tests;
 /// into another root's tree.
 #[tokio::test]
 async fn tree_shutdown_waits_for_children_without_affecting_other_roots() -> Result<()> {
-    use codex_core::StartThreadOptions;
-    use codex_protocol::error::CodexErrorDetails;
-    use codex_protocol::protocol::InternalSessionSource;
-    use codex_protocol::protocol::SessionSource;
+    use omc_core::StartThreadOptions;
+    use omc_protocol::error::CodexErrorDetails;
+    use omc_protocol::protocol::InternalSessionSource;
+    use omc_protocol::protocol::SessionSource;
 
     let server = start_mock_server().await;
     mount_root_collaboration_call(
@@ -884,10 +884,10 @@ async fn tree_shutdown_waits_for_children_without_affecting_other_roots() -> Res
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn tree_shutdown_cancels_admitted_session_startup() -> Result<()> {
-    use codex_core::StartThreadOptions;
-    use codex_protocol::error::CodexErrorDetails;
-    use codex_protocol::protocol::InternalSessionSource;
-    use codex_protocol::protocol::SessionSource;
+    use omc_core::StartThreadOptions;
+    use omc_protocol::error::CodexErrorDetails;
+    use omc_protocol::protocol::InternalSessionSource;
+    use omc_protocol::protocol::SessionSource;
 
     skip_if_no_network!(Ok(()));
 

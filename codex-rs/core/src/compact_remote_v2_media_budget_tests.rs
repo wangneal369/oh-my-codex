@@ -1,14 +1,14 @@
 #![cfg(test)]
 
 use super::*;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::InternalChatMessageMetadataPassthrough;
-use codex_protocol::models::audio_close_tag_text;
-use codex_protocol::models::audio_open_tag_text;
-use codex_protocol::models::image_close_tag_text;
-use codex_protocol::models::local_image_open_tag_text_with_path;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::InternalChatMessageMetadataPassthrough;
+use omc_protocol::models::audio_close_tag_text;
+use omc_protocol::models::audio_open_tag_text;
+use omc_protocol::models::image_close_tag_text;
+use omc_protocol::models::local_image_open_tag_text_with_path;
 use pretty_assertions::assert_eq;
 
 fn message(content: Vec<ContentItem>) -> ResponseItem {
@@ -37,7 +37,7 @@ fn file_image() -> ContentItem {
         image: ImageReference::File {
             file_id: "file_123".to_string(),
         },
-        detail: Some(codex_protocol::models::ImageDetail::Original),
+        detail: Some(omc_protocol::models::ImageDetail::Original),
     }
 }
 
@@ -225,14 +225,14 @@ fn guardian_keeps_the_transcript_of_the_retained_inline_clip() {
     let mut history = crate::context_manager::ContextManager::default();
     history.record_annotated_items(
         &mut retained,
-        codex_utils_output_truncation::TruncationPolicy::Tokens(budget),
+        omc_utils_output_truncation::TruncationPolicy::Tokens(budget),
     );
     let snapshot = history.conversation_history_snapshot();
     let transcripts = snapshot
         .items_with_metadata()
         .flat_map(|(item, metadata)| snapshot.audio_transcripts_for(item, metadata))
         .map(|transcript| match transcript {
-            codex_guardian_context::AudioTranscript::UserInput { turn_id, text } => (turn_id, text),
+            omc_guardian_context::AudioTranscript::UserInput { turn_id, text } => (turn_id, text),
             _ => panic!("expected a user recording"),
         })
         .collect::<Vec<_>>();

@@ -17,13 +17,13 @@ use crate::guardian::review_session::review_turn_start;
 use crate::guardian_review::AttachedReviewer;
 use crate::guardian_review::PreparedAssessment;
 use crate::guardian_review::ReviewPreparationError;
-use codex_extension_api::ConversationHistorySnapshot;
-use codex_guardian_context::ComposedContext;
-use codex_guardian_context::HistoryScope;
-use codex_guardian_reviewer::GuardianReviewSessionOutcome;
-use codex_guardian_reviewer::SessionDisposition;
-use codex_guardian_reviewer::should_retry_guardian_review;
-use codex_protocol::user_input::UserInput;
+use omc_extension_api::ConversationHistorySnapshot;
+use omc_guardian_context::ComposedContext;
+use omc_guardian_context::HistoryScope;
+use omc_guardian_reviewer::GuardianReviewSessionOutcome;
+use omc_guardian_reviewer::SessionDisposition;
+use omc_guardian_reviewer::should_retry_guardian_review;
+use omc_protocol::user_input::UserInput;
 use tokio::sync::Mutex;
 
 #[path = "shadow.rs"]
@@ -32,7 +32,7 @@ pub(super) mod shadow;
 pub(super) async fn root_history_version(
     parent: &Session,
     reviewer: &dyn AttachedReviewer,
-) -> codex_protocol::error::Result<Option<super::RootHistory>> {
+) -> omc_protocol::error::Result<Option<super::RootHistory>> {
     // A hosted worker's authoritative runtime and reset version come from its host.
     if parent.host_guardian_context().is_some() {
         return Ok(parent
@@ -127,7 +127,7 @@ impl AttachedApproval {
         deadline: ReviewDeadline,
         cancel: &CancellationToken,
     ) -> (GuardianReviewOutcome, GuardianReviewAnalyticsResult) {
-        let root_error = |error: codex_protocol::error::CodexErr| match error.details() {
+        let root_error = |error: omc_protocol::error::CodexErr| match error.details() {
             super::CodexErrorDetails::Timeout => GuardianReviewSessionOutcome::TimedOut,
             _ => GuardianReviewSessionOutcome::Aborted,
         };
@@ -279,11 +279,11 @@ impl AttachedApproval {
                 )
                 .map_err(|e| GuardianReviewSessionOutcome::PromptBuildFailed(e.into()))?
                 .enforce_budget(
-                    codex_guardian_context::RequestBudget {
+                    omc_guardian_context::RequestBudget {
                         max_input_tokens: crate::guardian_review::SHADOW_MAIL_TOKENS,
                         existing_context_tokens: 0,
                     },
-                    codex_guardian_context::HistoryTruncation::Preserve,
+                    omc_guardian_context::HistoryTruncation::Preserve,
                 )
                 .map_err(|_| GuardianReviewSessionOutcome::InputBudgetExceeded)?;
                 let outcome = run_before_review_deadline(
@@ -377,7 +377,7 @@ impl AttachedApproval {
                 &approval.context,
                 &approval.request,
                 &self.config.review_model.model,
-                codex_guardian_reviewer::ReviewFeedbackSettings {
+                omc_guardian_reviewer::ReviewFeedbackSettings {
                     enabled: self.config.spawn_config.feedback_enabled,
                     ephemeral: self.config.spawn_config.ephemeral,
                 },

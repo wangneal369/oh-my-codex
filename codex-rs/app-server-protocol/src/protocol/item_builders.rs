@@ -22,28 +22,28 @@ use crate::protocol::v2::ItemGuardianApprovalReviewStartedNotification;
 use crate::protocol::v2::PatchApplyStatus;
 use crate::protocol::v2::PatchChangeKind;
 use crate::protocol::v2::ThreadItemPayload;
-use codex_protocol::ThreadId;
-use codex_protocol::approvals::SANDBOX_RETRY_APPROVAL_PREFIX;
-use codex_protocol::parse_command::ParsedCommand;
-use codex_protocol::protocol::ApplyPatchApprovalRequestEvent;
-use codex_protocol::protocol::ExecCommandBeginEvent;
-use codex_protocol::protocol::ExecCommandEndEvent;
-use codex_protocol::protocol::FileChange;
-use codex_protocol::protocol::GuardianAssessmentAction;
-use codex_protocol::protocol::GuardianAssessmentEvent;
-use codex_protocol::protocol::PatchApplyBeginEvent;
-use codex_protocol::protocol::PatchApplyEndEvent;
-use codex_protocol::protocol::ReviewOutputEvent;
-use codex_protocol::review_format::REVIEW_FALLBACK_MESSAGE;
-use codex_protocol::review_format::render_review_output_text;
-use codex_secrets::redact_secrets;
-use codex_shell_command::parse_command::parse_command;
-use codex_shell_command::parse_command::shlex_join;
-use codex_utils_path_uri::EnvironmentPathUri;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
-use codex_utils_path_uri::RegisteredPath;
+use omc_protocol::ThreadId;
+use omc_protocol::approvals::SANDBOX_RETRY_APPROVAL_PREFIX;
+use omc_protocol::parse_command::ParsedCommand;
+use omc_protocol::protocol::ApplyPatchApprovalRequestEvent;
+use omc_protocol::protocol::ExecCommandBeginEvent;
+use omc_protocol::protocol::ExecCommandEndEvent;
+use omc_protocol::protocol::FileChange;
+use omc_protocol::protocol::GuardianAssessmentAction;
+use omc_protocol::protocol::GuardianAssessmentEvent;
+use omc_protocol::protocol::PatchApplyBeginEvent;
+use omc_protocol::protocol::PatchApplyEndEvent;
+use omc_protocol::protocol::ReviewOutputEvent;
+use omc_protocol::review_format::REVIEW_FALLBACK_MESSAGE;
+use omc_protocol::review_format::render_review_output_text;
+use omc_secrets::redact_secrets;
+use omc_shell_command::parse_command::parse_command;
+use omc_shell_command::parse_command::shlex_join;
+use omc_utils_path_uri::EnvironmentPathUri;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
+use omc_utils_path_uri::RegisteredPath;
 use std::collections::HashMap;
 use std::path::Path;
 use tracing::warn;
@@ -290,19 +290,19 @@ pub fn guardian_auto_approval_review_notification(
     };
     let review = GuardianApprovalReview {
         status: match assessment.status {
-            codex_protocol::protocol::GuardianAssessmentStatus::InProgress => {
+            omc_protocol::protocol::GuardianAssessmentStatus::InProgress => {
                 GuardianApprovalReviewStatus::InProgress
             }
-            codex_protocol::protocol::GuardianAssessmentStatus::Approved => {
+            omc_protocol::protocol::GuardianAssessmentStatus::Approved => {
                 GuardianApprovalReviewStatus::Approved
             }
-            codex_protocol::protocol::GuardianAssessmentStatus::Denied => {
+            omc_protocol::protocol::GuardianAssessmentStatus::Denied => {
                 GuardianApprovalReviewStatus::Denied
             }
-            codex_protocol::protocol::GuardianAssessmentStatus::TimedOut => {
+            omc_protocol::protocol::GuardianAssessmentStatus::TimedOut => {
                 GuardianApprovalReviewStatus::TimedOut
             }
-            codex_protocol::protocol::GuardianAssessmentStatus::Aborted => {
+            omc_protocol::protocol::GuardianAssessmentStatus::Aborted => {
                 GuardianApprovalReviewStatus::Aborted
             }
         },
@@ -312,7 +312,7 @@ pub fn guardian_auto_approval_review_notification(
     };
     let action = assessment.action.clone().into();
     match assessment.status {
-        codex_protocol::protocol::GuardianAssessmentStatus::InProgress => {
+        omc_protocol::protocol::GuardianAssessmentStatus::InProgress => {
             ServerNotification::ItemGuardianApprovalReviewStarted(
                 ItemGuardianApprovalReviewStartedNotification {
                     thread_id: conversation_id.to_string(),
@@ -325,10 +325,10 @@ pub fn guardian_auto_approval_review_notification(
                 },
             )
         }
-        codex_protocol::protocol::GuardianAssessmentStatus::Approved
-        | codex_protocol::protocol::GuardianAssessmentStatus::Denied
-        | codex_protocol::protocol::GuardianAssessmentStatus::TimedOut
-        | codex_protocol::protocol::GuardianAssessmentStatus::Aborted => {
+        omc_protocol::protocol::GuardianAssessmentStatus::Approved
+        | omc_protocol::protocol::GuardianAssessmentStatus::Denied
+        | omc_protocol::protocol::GuardianAssessmentStatus::TimedOut
+        | omc_protocol::protocol::GuardianAssessmentStatus::Aborted => {
             ServerNotification::ItemGuardianApprovalReviewCompleted(
                 ItemGuardianApprovalReviewCompletedNotification {
                     thread_id: conversation_id.to_string(),

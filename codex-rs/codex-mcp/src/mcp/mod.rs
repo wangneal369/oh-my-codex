@@ -19,31 +19,31 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use codex_config::ConfigLayerStack;
-use codex_config::Constrained;
-use codex_config::McpEnterpriseManagedAuthConfig;
-use codex_config::McpServerAuth;
-use codex_config::McpServerConfig;
-use codex_config::McpServerTransportConfig;
-use codex_config::types::AppToolApproval;
-use codex_config::types::ApprovalsReviewer;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_login::CodexAuth;
-use codex_model_provider::CHATGPT_CODEX_BASE_URL;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::mcp::McpServerInfo;
-use codex_protocol::mcp::Resource;
-use codex_protocol::mcp::ResourceTemplate;
-use codex_protocol::mcp::Tool;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::McpAuthStatus;
-use codex_rmcp_client::McpOAuthRefreshMode;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_config::ConfigLayerStack;
+use omc_config::Constrained;
+use omc_config::McpEnterpriseManagedAuthConfig;
+use omc_config::McpServerAuth;
+use omc_config::McpServerConfig;
+use omc_config::McpServerTransportConfig;
+use omc_config::types::AppToolApproval;
+use omc_config::types::ApprovalsReviewer;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_login::CodexAuth;
+use omc_model_provider::CHATGPT_CODEX_BASE_URL;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::mcp::McpServerInfo;
+use omc_protocol::mcp::Resource;
+use omc_protocol::mcp::ResourceTemplate;
+use omc_protocol::mcp::Tool;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::McpAuthStatus;
+use omc_rmcp_client::McpOAuthRefreshMode;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use rmcp::model::ElicitationCapability;
 use rmcp::model::ReadResourceRequestParams;
 use rmcp::model::ReadResourceResult;
@@ -141,7 +141,7 @@ pub struct McpClientConfig {
     pub client_elicitation_capability: ElicitationCapability,
 }
 
-/// MCP runtime settings derived from `codex_core::config::Config`.
+/// MCP runtime settings derived from `omc_core::config::Config`.
 ///
 /// Each published runtime and prepared call owns one immutable copy of these
 /// settings, so its connection, approval policy, and sandbox authority cannot
@@ -160,7 +160,7 @@ pub struct McpConfig {
     /// Trusted enterprise IdP inherited after normal catalog and policy resolution.
     pub mcp_enterprise_managed_auth: Option<McpEnterpriseManagedAuthConfig>,
     /// Retires only EMA connections and pending exchanges for this config snapshot.
-    pub mcp_ema_cancellation: codex_config::McpEmaCancellation,
+    pub mcp_ema_cancellation: omc_config::McpEmaCancellation,
     pub xaa_enabled: bool,
     /// Shared sign-in requirements for account-backed enterprise MCP.
     pub ema_state: Arc<crate::EmaState>,
@@ -189,7 +189,7 @@ pub struct McpConfig {
     pub host_cwd: AbsolutePathBuf,
     /// Configuration layers used to evaluate Apps tool policy and reviewer selection.
     pub config_layer_stack: ConfigLayerStack,
-    pub plugins: codex_config::types::PluginsConfigToml,
+    pub plugins: omc_config::types::PluginsConfigToml,
     /// Default reviewer used when an Apps tool has no reviewer override.
     pub approvals_reviewer: ApprovalsReviewer,
     /// Working directories for the exact environment handles used by this runtime.
@@ -479,8 +479,8 @@ pub async fn read_mcp_resource(
     config: &McpConfig,
     auth: Option<&CodexAuth>,
     runtime_auth: Option<(
-        codex_runtime_agent_instance::RuntimeAuthSlot,
-        codex_features::RuntimeAuthMode,
+        omc_runtime_agent_instance::RuntimeAuthSlot,
+        omc_features::RuntimeAuthMode,
     )>,
     runtime_context: McpRuntimeContext,
     tool_catalog_cache: crate::McpToolCatalogCache,
@@ -560,10 +560,10 @@ impl McpServerStatusSnapshot {
 pub async fn collect_mcp_server_status_snapshot_with_detail(
     config: &McpConfig,
     auth: Option<&CodexAuth>,
-    auth_manager: Option<&Arc<codex_login::AuthManager>>,
+    auth_manager: Option<&Arc<omc_login::AuthManager>>,
     runtime_auth: Option<(
-        codex_runtime_agent_instance::RuntimeAuthSlot,
-        codex_features::RuntimeAuthMode,
+        omc_runtime_agent_instance::RuntimeAuthSlot,
+        omc_features::RuntimeAuthMode,
     )>,
     runtime_context: McpRuntimeContext,
     tool_catalog_cache: crate::McpToolCatalogCache,
@@ -726,7 +726,7 @@ fn mcp_server_config_for_url(
             http_headers_helper_env_vars: None,
         },
         auth: auth_mode,
-        environment_id: codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+        environment_id: omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
         enabled: true,
         required: false,
         startup_readiness: Default::default(),

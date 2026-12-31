@@ -9,7 +9,7 @@ use crate::chatwidget::tests::make_chatwidget_manual_with_sender;
 use crate::chatwidget::tests::set_chatgpt_auth;
 use crate::tui::FrameRequester;
 use chrono::TimeZone;
-use codex_app_server_protocol::RateLimitReachedType;
+use omc_app_server_protocol::RateLimitReachedType;
 use pretty_assertions::assert_eq;
 
 fn snapshot(used_percent: i32) -> RateLimitSnapshot {

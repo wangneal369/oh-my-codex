@@ -1,17 +1,17 @@
 //! Select an ordinary Blue-capable model from a single caller-scoped catalog snapshot.
 //! Discovery is necessary but never sufficient. The host still authorizes every request.
 
-use codex_analytics::ModelFallbackSkipReason as Skip;
-use codex_protocol::openai_models::CatalogModel;
-use codex_protocol::openai_models::DaybreakAvailability;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelOrigin;
-use codex_protocol::openai_models::ModelVisibility;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::openai_models::SavedDaybreakChoice;
-use codex_protocol::openai_models::ensure_reasoning_effort_supported;
-use codex_protocol::turn_input::CyberAccessProgram;
+use omc_analytics::ModelFallbackSkipReason as Skip;
+use omc_protocol::openai_models::CatalogModel;
+use omc_protocol::openai_models::DaybreakAvailability;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelOrigin;
+use omc_protocol::openai_models::ModelVisibility;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::SavedDaybreakChoice;
+use omc_protocol::openai_models::ensure_reasoning_effort_supported;
+use omc_protocol::turn_input::CyberAccessProgram;
 use std::collections::HashSet;
 
 pub(super) const TARGET_PROGRAM: CyberAccessProgram = CyberAccessProgram::DaybreakBlue;

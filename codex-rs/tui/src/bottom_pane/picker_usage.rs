@@ -15,8 +15,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 use std::time::Instant;
 
-use codex_config::types::HistoryPersistence;
-use codex_utils_path::write_atomically;
+use omc_config::types::HistoryPersistence;
+use omc_utils_path::write_atomically;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 

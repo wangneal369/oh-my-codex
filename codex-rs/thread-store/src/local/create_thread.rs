@@ -2,16 +2,16 @@ use super::LocalThreadStore;
 use crate::CreateThreadParams;
 use crate::ThreadStoreError;
 use crate::ThreadStoreResult;
-use codex_protocol::protocol::ThreadMemoryMode;
-use codex_rollout::RolloutConfig;
-use codex_rollout::RolloutRecorder;
-use codex_rollout::RolloutRecorderParams;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::protocol::ThreadMemoryMode;
+use omc_rollout::RolloutConfig;
+use omc_rollout::RolloutRecorder;
+use omc_rollout::RolloutRecorderParams;
+use omc_utils_absolute_path::AbsolutePathBuf;
 
 pub(super) async fn create_thread(
     store: &LocalThreadStore,
     params: CreateThreadParams,
-    git_info: codex_rollout::RolloutGitInfo,
+    git_info: omc_rollout::RolloutGitInfo,
     writer_lock: super::WriterLockGuard,
 ) -> ThreadStoreResult<RolloutRecorder> {
     let cwd = params

@@ -3,12 +3,12 @@
 use std::collections::VecDeque;
 
 use anyhow::Context;
-use codex_protocol::ThreadId;
-use codex_protocol::items::McpToolCallStatus;
-use codex_protocol::items::TurnItem;
-use codex_protocol::mcp::McpResourceOrigin;
-use codex_protocol::mcp::McpResourceOriginCheckpoint;
-use codex_protocol::protocol::EventMsg;
+use omc_protocol::ThreadId;
+use omc_protocol::items::McpToolCallStatus;
+use omc_protocol::items::TurnItem;
+use omc_protocol::mcp::McpResourceOrigin;
+use omc_protocol::mcp::McpResourceOriginCheckpoint;
+use omc_protocol::protocol::EventMsg;
 use rmcp::model::ReadResourceRequestParams;
 use rmcp::model::ReadResourceResult;
 
@@ -186,7 +186,7 @@ impl ResourceOrigins {
         connector_id: Option<&str>,
         link_id: Option<&str>,
         uri: Option<&str>,
-        result: Option<&codex_protocol::mcp::CallToolResult>,
+        result: Option<&omc_protocol::mcp::CallToolResult>,
     ) {
         if server != CODEX_APPS_MCP_SERVER_NAME {
             return;

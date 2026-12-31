@@ -8,22 +8,22 @@ use crate::mcp::auth::McpAuthStatusEntry;
 use crate::rmcp_client::StartupOutcomeError;
 use crate::server::McpCredentialPolicy;
 use anyhow::Context;
-use codex_config::Constrained;
-use codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
-use codex_config::types::AppToolApproval;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_exec_server_test_support::environment_manager_without_environments;
-use codex_login::AuthCredentialsStoreMode;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_plugin::AppConnectorId;
-use codex_plugin::PluginCapabilitySummary;
-use codex_protocol::models::ManagedFileSystemPermissions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::GranularApprovalConfig;
-use codex_rmcp_client::McpAuthState;
+use omc_config::Constrained;
+use omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
+use omc_config::types::AppToolApproval;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_exec_server_test_support::environment_manager_without_environments;
+use omc_login::AuthCredentialsStoreMode;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_plugin::AppConnectorId;
+use omc_plugin::PluginCapabilitySummary;
+use omc_protocol::models::ManagedFileSystemPermissions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::GranularApprovalConfig;
+use omc_rmcp_client::McpAuthState;
 use futures::FutureExt;
 use pretty_assertions::assert_eq;
 use std::collections::HashMap;
@@ -68,7 +68,7 @@ async fn ema_auth_statuses_do_not_wait_for_account_refresh() -> anyhow::Result<(
         /*forced_chatgpt_workspace_id*/ None,
         /*chatgpt_base_url*/ None,
         AuthKeyringBackendKind::default(),
-        codex_login::test_support::transport_default_auth_route_config(),
+        omc_login::test_support::transport_default_auth_route_config(),
     )
     .await;
     let auth = manager.auth_cached().context("account auth")?;
@@ -83,7 +83,7 @@ async fn ema_auth_statuses_do_not_wait_for_account_refresh() -> anyhow::Result<(
             "auth": "ema_auth"
         }))?;
         server
-            .resolve_ema_registration(&codex_config::McpServerIdpOAuthConfig {
+            .resolve_ema_registration(&omc_config::McpServerIdpOAuthConfig {
                 issuer: "https://idp.example".into(),
                 client_id: "enterprise-client".into(),
                 client_secret: None,
@@ -231,7 +231,7 @@ pub(crate) fn test_mcp_config(codex_home: PathBuf) -> McpConfig {
         mcp_enterprise_managed_auth: None,
         ema_state: Default::default(),
         parent_bindings: Default::default(),
-        mcp_ema_cancellation: codex_config::McpEmaCancellation::default(),
+        mcp_ema_cancellation: omc_config::McpEmaCancellation::default(),
         xaa_enabled: false,
         mcp_oauth_credentials_store_mode: OAuthCredentialsStoreMode::default(),
         oauth_refresh_mode: McpOAuthRefreshMode::Legacy,
@@ -243,9 +243,9 @@ pub(crate) fn test_mcp_config(codex_home: PathBuf) -> McpConfig {
         approval_policy: Constrained::allow_any(AskForApproval::OnRequest),
         permission_profile: PermissionProfile::default(),
         host_cwd: AbsolutePathBuf::current_dir().expect("test working directory"),
-        config_layer_stack: codex_config::ConfigLayerStack::default(),
+        config_layer_stack: omc_config::ConfigLayerStack::default(),
         plugins: Default::default(),
-        approvals_reviewer: codex_config::types::ApprovalsReviewer::default(),
+        approvals_reviewer: omc_config::types::ApprovalsReviewer::default(),
         environment_cwds: HashMap::new(),
         environment_use_mxc: HashMap::new(),
         server_permissions: HashMap::new(),
@@ -299,17 +299,17 @@ fn ema_catalog_allows_only_configured_servers_without_widening_policy() {
         "selected".into(),
         plugin,
         /*selection_order*/ 0,
-        codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
+        omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
         server,
     ));
     let mut config = test_mcp_config(PathBuf::new());
-    let idp = codex_config::McpServerIdpOAuthConfig {
+    let idp = omc_config::McpServerIdpOAuthConfig {
         issuer: "https://idp.example".into(),
         client_secret: None,
         token_endpoint_auth_method: None,
         client_id: "enterprise-client".into(),
     };
-    let deny_all = codex_protocol::mcp_policy::EnvironmentMcpPolicy {
+    let deny_all = omc_protocol::mcp_policy::EnvironmentMcpPolicy {
         servers: Some(Default::default()),
         plugins: None,
     };
@@ -369,7 +369,7 @@ fn mcp_server_permissions_handle_unattached_and_threadless_servers() {
         "selected".to_string(),
         McpPluginAttribution::new("selected@test".to_string(), "Selected".to_string()),
         /*selection_order*/ 0,
-        codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
+        omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
         selected_server,
     ));
     config.mcp_server_catalog = catalog.build();
@@ -784,7 +784,7 @@ async fn effective_mcp_servers_preserve_runtime_servers() {
                 http_headers_helper: None,
                 http_headers_helper_env_vars: None,
             },
-            environment_id: codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+            environment_id: omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
             enabled: true,
             required: false,
             startup_readiness: Default::default(),
@@ -816,7 +816,7 @@ async fn effective_mcp_servers_preserve_runtime_servers() {
                 http_headers_helper: None,
                 http_headers_helper_env_vars: None,
             },
-            environment_id: codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+            environment_id: omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
             enabled: true,
             required: false,
             startup_readiness: Default::default(),

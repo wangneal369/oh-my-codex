@@ -1,15 +1,15 @@
 use std::sync::Arc;
 
-use codex_extension_items::ExtensionItem;
-use codex_extension_items::image_generation::GeneratedImageRef;
-use codex_extension_items::image_generation::ImageGenerationItem;
-use codex_protocol::ThreadId;
-use codex_protocol::items::McpToolCallItem;
-use codex_protocol::items::TurnItem;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ImageGenerationEndEvent;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::ThreadHistoryMode;
+use omc_extension_items::ExtensionItem;
+use omc_extension_items::image_generation::GeneratedImageRef;
+use omc_extension_items::image_generation::ImageGenerationItem;
+use omc_protocol::ThreadId;
+use omc_protocol::items::McpToolCallItem;
+use omc_protocol::items::TurnItem;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ImageGenerationEndEvent;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::ThreadHistoryMode;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -36,7 +36,7 @@ fn image_item(image: GeneratedImageRef) -> ImageGenerationItem {
 
 #[test]
 fn legacy_keeps_viewed_image_owner_when_the_transient_event_cannot() {
-    let mut image = codex_protocol::items::ImageViewItem {
+    let mut image = omc_protocol::items::ImageViewItem {
         id: "view".into(),
         path: serde_json::from_str(r#""file:///work/a.png""#).unwrap(),
         environment_id: None,

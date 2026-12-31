@@ -1,38 +1,38 @@
 //! Checkpoint replay preserves retained evidence across migration and independent review rollback.
 //! A retired managed opt-out cannot disable capture or later checkpoint promotion.
 
-use codex_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::protocol::TurnEnvironmentSelection;
 use std::sync::Arc;
 
 use anyhow::Result;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::CodexThread;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_core::config::Constrained;
-use codex_core::context::GuardianContextMode;
-use codex_features::Feature;
-use codex_history::CodexHarnessMetadata;
-use codex_history::InitialHistory;
-use codex_history::ResponseItemEnvelope;
-use codex_history::ResumedHistory;
-use codex_history::RolloutItem;
-use codex_history::VerifiedAnswer;
-use codex_history::VerifiedQuestionAnswer;
-use codex_login::CodexAuth;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadRolledBackEvent;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
-use codex_thread_store::ForkBoundary;
-use codex_thread_store::InheritedHistoryVisibility;
-use codex_thread_store::LoadThreadHistoryParams;
-use codex_thread_store::PrepareForkParams;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::CodexThread;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_core::config::Constrained;
+use omc_core::context::GuardianContextMode;
+use omc_features::Feature;
+use omc_history::CodexHarnessMetadata;
+use omc_history::InitialHistory;
+use omc_history::ResponseItemEnvelope;
+use omc_history::ResumedHistory;
+use omc_history::RolloutItem;
+use omc_history::VerifiedAnswer;
+use omc_history::VerifiedQuestionAnswer;
+use omc_login::CodexAuth;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadRolledBackEvent;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
+use omc_thread_store::ForkBoundary;
+use omc_thread_store::InheritedHistoryVisibility;
+use omc_thread_store::LoadThreadHistoryParams;
+use omc_thread_store::PrepareForkParams;
 use core_test_support::AnswerPrompt;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
@@ -442,7 +442,7 @@ pub(super) async fn migration_scenario() -> Result<Vec<responses::ResponsesReque
             .expect("retained context")
             .ordered_entries()
             .any(|(_, entry)| {
-                matches!(entry, codex_history::RetainedContextEntry::AssistantMessage(message)
+                matches!(entry, omc_history::RetainedContextEntry::AssistantMessage(message)
             if message.message_id.as_deref() == Some("ordinary-question")
                 && message.text == "May I publish after these checks?")
             })

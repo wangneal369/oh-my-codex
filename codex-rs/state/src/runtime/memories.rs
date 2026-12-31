@@ -1734,9 +1734,9 @@ mod tests {
     use crate::model::Stage1StartupClaimParams;
     use chrono::Duration;
     use chrono::Utc;
-    use codex_protocol::ThreadId;
-    use codex_protocol::protocol::ThreadHistoryMode;
-    use codex_utils_absolute_path::test_support::PathExt;
+    use omc_protocol::ThreadId;
+    use omc_protocol::protocol::ThreadHistoryMode;
+    use omc_utils_absolute_path::test_support::PathExt;
     use pretty_assertions::assert_eq;
     use sqlx::Row;
     use std::sync::Arc;

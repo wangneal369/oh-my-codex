@@ -1,18 +1,18 @@
 mod common;
 
 use anyhow::Context;
-use codex_build_info::BuildInfo;
-use codex_build_info::build_id;
-use codex_exec_server::CAPABILITIES_DISCOVER_V2_METHOD;
-use codex_exec_server::DiscoverV2CapabilitiesRequest;
-use codex_exec_server::DiscoverV2CapabilitiesResponse;
-use codex_exec_server::EnvironmentInfo;
-use codex_exec_server::InitializeParams;
-use codex_exec_server::InitializeResponse;
-use codex_exec_server_protocol::JSONRPCError;
-use codex_exec_server_protocol::JSONRPCErrorError;
-use codex_exec_server_protocol::JSONRPCMessage;
-use codex_exec_server_protocol::JSONRPCResponse;
+use omc_build_info::BuildInfo;
+use omc_build_info::build_id;
+use omc_exec_server::CAPABILITIES_DISCOVER_V2_METHOD;
+use omc_exec_server::DiscoverV2CapabilitiesRequest;
+use omc_exec_server::DiscoverV2CapabilitiesResponse;
+use omc_exec_server::EnvironmentInfo;
+use omc_exec_server::InitializeParams;
+use omc_exec_server::InitializeResponse;
+use omc_exec_server_protocol::JSONRPCError;
+use omc_exec_server_protocol::JSONRPCErrorError;
+use omc_exec_server_protocol::JSONRPCMessage;
+use omc_exec_server_protocol::JSONRPCResponse;
 use common::TEST_BUILD_COMMIT;
 use common::exec_server::ExecServerHarness;
 use common::exec_server::exec_server;
@@ -30,7 +30,7 @@ async fn exec_server_accepts_initialize(version: Option<&str>) -> anyhow::Result
     std::fs::create_dir(&bin_dir)?;
     let executable = bin_dir.join(format!("codex{}", std::env::consts::EXE_SUFFIX));
     let (helper, _) = common::current_test_binary_helper_paths()?;
-    codex_utils_cargo_bin::copy_executable(&helper, &executable)?;
+    omc_utils_cargo_bin::copy_executable(&helper, &executable)?;
     let manifest = package.path().join("codex-package.json");
     if let Some(version) = version {
         std::fs::write(

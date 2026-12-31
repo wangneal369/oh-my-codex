@@ -1,6 +1,6 @@
 //! Optional model-catalog overrides for harness-owned incremental tool notices.
 
-use codex_utils_cached_str::CodexCachedStr;
+use omc_utils_cached_str::CodexCachedStr;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;

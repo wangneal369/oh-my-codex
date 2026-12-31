@@ -2,8 +2,8 @@
 
 use std::io;
 
-use codex_utils_pty::Child;
-use codex_utils_pty::Command;
+use omc_utils_pty::Child;
+use omc_utils_pty::Command;
 
 #[cfg(windows)]
 mod windows;

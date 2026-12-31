@@ -19,132 +19,132 @@ use app_test_support::test_absolute_path;
 use app_test_support::to_response;
 use app_test_support::write_chatgpt_auth;
 use chrono::Utc;
-use codex_app_server_protocol::ActivePermissionProfile;
-use codex_app_server_protocol::AgentMessageDeltaNotification;
-use codex_app_server_protocol::ApprovalsReviewer;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::ClientInfo;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::CommandExecutionApprovalDecision;
-use codex_app_server_protocol::CommandExecutionRequestApprovalResponse;
-use codex_app_server_protocol::CyberAccessProgram;
-use codex_app_server_protocol::DeprecationNoticeNotification;
-use codex_app_server_protocol::FileChangeApprovalDecision;
-use codex_app_server_protocol::FileChangeRequestApprovalResponse;
-use codex_app_server_protocol::GeneratedImageRef;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::ItemStartedNotification;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::McpToolCallAppContext;
-use codex_app_server_protocol::PatchApplyStatus;
-use codex_app_server_protocol::PatchChangeKind;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SandboxMode;
-use codex_app_server_protocol::SandboxPolicy as AppSandboxPolicy;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::SessionSource;
-use codex_app_server_protocol::SortDirection;
-use codex_app_server_protocol::Thread;
-use codex_app_server_protocol::ThreadActiveFlag;
-use codex_app_server_protocol::ThreadForkParams;
-use codex_app_server_protocol::ThreadForkResponse;
-use codex_app_server_protocol::ThreadGoalClearResponse;
-use codex_app_server_protocol::ThreadGoalGetParams;
-use codex_app_server_protocol::ThreadGoalGetResponse;
-use codex_app_server_protocol::ThreadGoalSetResponse;
-use codex_app_server_protocol::ThreadGoalStatus;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadListResponse;
-use codex_app_server_protocol::ThreadLoadedListParams;
-use codex_app_server_protocol::ThreadLoadedListResponse;
-use codex_app_server_protocol::ThreadMetadataGitInfoUpdateParams;
-use codex_app_server_protocol::ThreadMetadataUpdateParams;
-use codex_app_server_protocol::ThreadMetadataUpdateResponse;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadResumeInitialTurnsPageParams;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadSettingsUpdateParams;
-use codex_app_server_protocol::ThreadSettingsUpdateResponse;
-use codex_app_server_protocol::ThreadSource;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::ThreadStatus;
-use codex_app_server_protocol::ThreadStatusChangedNotification;
-use codex_app_server_protocol::ThreadTurnsListParams;
-use codex_app_server_protocol::ThreadUnsubscribeParams;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnEnvironmentParams;
-use codex_app_server_protocol::TurnInterruptParams;
-use codex_app_server_protocol::TurnInterruptResponse;
-use codex_app_server_protocol::TurnItemsView;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnStartedNotification;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::TurnsPage;
-use codex_app_server_protocol::UserInput;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_core::ARCHIVED_SESSIONS_SUBDIR;
-use codex_core::test_support::all_model_presets;
-use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-use codex_features::Feature;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR;
-use codex_login::login_with_api_key;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Personality;
-use codex_protocol::config_types::Settings;
-use codex_protocol::mcp::CallToolResult;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ModelAccessPrograms;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::AgentMessageEvent;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ImageGenerationEndEvent;
-use codex_protocol::protocol::McpInvocation;
-use codex_protocol::protocol::McpToolCallEndEvent;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::SessionMetaLine;
-use codex_protocol::protocol::SessionSource as RolloutSessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadRolledBackEvent;
-use codex_protocol::protocol::ThreadSettingsAppliedEvent;
-use codex_protocol::protocol::TokenCountEvent;
-use codex_protocol::protocol::TokenUsage;
-use codex_protocol::protocol::TokenUsageInfo;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_protocol::protocol::TurnAbortedEvent;
-use codex_protocol::protocol::TurnStartedEvent;
-use codex_protocol::turn_input::CyberAccessProgram as ProtocolCyberAccessProgram;
-use codex_protocol::turn_input::CyberAccessProgram::DaybreakBlue;
-use codex_protocol::turn_input::CyberAccessProgram::DaybreakRed;
-use codex_protocol::turn_input::CyberAccessProgram::Standard;
-use codex_protocol::user_input::ByteRange;
-use codex_protocol::user_input::TextElement;
-use codex_rollout::CompactedItem;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutRecorder;
-use codex_rollout::append_rollout_item_to_path;
-use codex_rollout::read_session_meta_line;
-use codex_state::StateRuntime;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_absolute_path::test_support::PathExt;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_app_server_protocol::ActivePermissionProfile;
+use omc_app_server_protocol::AgentMessageDeltaNotification;
+use omc_app_server_protocol::ApprovalsReviewer;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::ClientInfo;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::CommandExecutionApprovalDecision;
+use omc_app_server_protocol::CommandExecutionRequestApprovalResponse;
+use omc_app_server_protocol::CyberAccessProgram;
+use omc_app_server_protocol::DeprecationNoticeNotification;
+use omc_app_server_protocol::FileChangeApprovalDecision;
+use omc_app_server_protocol::FileChangeRequestApprovalResponse;
+use omc_app_server_protocol::GeneratedImageRef;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::ItemStartedNotification;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::McpToolCallAppContext;
+use omc_app_server_protocol::PatchApplyStatus;
+use omc_app_server_protocol::PatchChangeKind;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SandboxMode;
+use omc_app_server_protocol::SandboxPolicy as AppSandboxPolicy;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::SessionSource;
+use omc_app_server_protocol::SortDirection;
+use omc_app_server_protocol::Thread;
+use omc_app_server_protocol::ThreadActiveFlag;
+use omc_app_server_protocol::ThreadForkParams;
+use omc_app_server_protocol::ThreadForkResponse;
+use omc_app_server_protocol::ThreadGoalClearResponse;
+use omc_app_server_protocol::ThreadGoalGetParams;
+use omc_app_server_protocol::ThreadGoalGetResponse;
+use omc_app_server_protocol::ThreadGoalSetResponse;
+use omc_app_server_protocol::ThreadGoalStatus;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadListResponse;
+use omc_app_server_protocol::ThreadLoadedListParams;
+use omc_app_server_protocol::ThreadLoadedListResponse;
+use omc_app_server_protocol::ThreadMetadataGitInfoUpdateParams;
+use omc_app_server_protocol::ThreadMetadataUpdateParams;
+use omc_app_server_protocol::ThreadMetadataUpdateResponse;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadResumeInitialTurnsPageParams;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadSettingsUpdateParams;
+use omc_app_server_protocol::ThreadSettingsUpdateResponse;
+use omc_app_server_protocol::ThreadSource;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::ThreadStatus;
+use omc_app_server_protocol::ThreadStatusChangedNotification;
+use omc_app_server_protocol::ThreadTurnsListParams;
+use omc_app_server_protocol::ThreadUnsubscribeParams;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnEnvironmentParams;
+use omc_app_server_protocol::TurnInterruptParams;
+use omc_app_server_protocol::TurnInterruptResponse;
+use omc_app_server_protocol::TurnItemsView;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnStartedNotification;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::TurnsPage;
+use omc_app_server_protocol::UserInput;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_core::ARCHIVED_SESSIONS_SUBDIR;
+use omc_core::test_support::all_model_presets;
+use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+use omc_features::Feature;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR;
+use omc_login::login_with_api_key;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Personality;
+use omc_protocol::config_types::Settings;
+use omc_protocol::mcp::CallToolResult;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ModelAccessPrograms;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::AgentMessageEvent;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ImageGenerationEndEvent;
+use omc_protocol::protocol::McpInvocation;
+use omc_protocol::protocol::McpToolCallEndEvent;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::SessionMetaLine;
+use omc_protocol::protocol::SessionSource as RolloutSessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadRolledBackEvent;
+use omc_protocol::protocol::ThreadSettingsAppliedEvent;
+use omc_protocol::protocol::TokenCountEvent;
+use omc_protocol::protocol::TokenUsage;
+use omc_protocol::protocol::TokenUsageInfo;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_protocol::protocol::TurnAbortedEvent;
+use omc_protocol::protocol::TurnStartedEvent;
+use omc_protocol::turn_input::CyberAccessProgram as ProtocolCyberAccessProgram;
+use omc_protocol::turn_input::CyberAccessProgram::DaybreakBlue;
+use omc_protocol::turn_input::CyberAccessProgram::DaybreakRed;
+use omc_protocol::turn_input::CyberAccessProgram::Standard;
+use omc_protocol::user_input::ByteRange;
+use omc_protocol::user_input::TextElement;
+use omc_rollout::CompactedItem;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutRecorder;
+use omc_rollout::append_rollout_item_to_path;
+use omc_rollout::read_session_meta_line;
+use omc_state::StateRuntime;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::test_support::PathExt;
+use omc_utils_path_uri::LegacyAppPathString;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::skip_if_remote;
@@ -230,7 +230,7 @@ async fn external_goal_uses_current_daybreak_setting(
     .await;
     let home = TempDir::new()?;
     let catalog_path = home.path().join("models.json");
-    let mut catalog = codex_models_manager::bundled_models_response()?;
+    let mut catalog = omc_models_manager::bundled_models_response()?;
     let model = catalog
         .models
         .iter_mut()
@@ -518,7 +518,7 @@ async fn thread_resume_paginated_model_context_preserves_original_metadata() -> 
     timeout(DEFAULT_READ_TIMEOUT, primary.shutdown_gracefully()).await??;
 
     assert!(
-        !codex_rollout::read_session_meta_line(&path)
+        !omc_rollout::read_session_meta_line(&path)
             .await?
             .meta
             .account_scoped,
@@ -563,7 +563,7 @@ async fn thread_resume_paginated_model_context_preserves_original_metadata() -> 
     .await??;
 
     let state_db = StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "mock_provider".into(),
     )
     .await?;
@@ -2770,7 +2770,7 @@ async fn thread_goal_mutations_preserve_authoritative_sqlite_metadata() -> Resul
         .build_initialized()
         .await?;
     let state_db = StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "mock_provider".into(),
     )
     .await?;
@@ -2856,7 +2856,7 @@ async fn thread_goal_set_repairs_missing_sqlite_metadata() -> Result<()> {
         .build_initialized()
         .await?;
     let state_db = StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "mock_provider".into(),
     )
     .await?;
@@ -4117,7 +4117,7 @@ async fn thread_goal_set_edits_objective_without_resetting_usage() -> Result<()>
     .await??;
 
     let state_db = StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "mock_provider".into(),
     )
     .await?;
@@ -4138,7 +4138,7 @@ async fn thread_goal_set_edits_objective_without_resetting_usage() -> Result<()>
             thread_id,
             /*time_delta_seconds*/ 12,
             /*token_delta*/ 50,
-            codex_state::GoalAccountingMode::ActiveOnly,
+            omc_state::GoalAccountingMode::ActiveOnly,
             Some(persisted_goal.goal_id.as_str()),
         )
         .await?;
@@ -4350,7 +4350,7 @@ enable_request_compression = false
     let get_id = mcp
         .send_raw_request("thread/goal/get", Some(json!({ "threadId": thread.id })))
         .await?;
-    let _: codex_app_server_protocol::ThreadGoalGetResponse =
+    let _: omc_app_server_protocol::ThreadGoalGetResponse =
         timeout(DEFAULT_READ_TIMEOUT, mcp.read_response(get_id)).await??;
     release_edited_turn
         .send(())
@@ -4684,7 +4684,7 @@ async fn thread_goal_lifecycle_emits_analytics_and_clear_deletes_goal() -> Resul
             })),
         )
         .await?;
-    let get: codex_app_server_protocol::ThreadGoalGetResponse =
+    let get: omc_app_server_protocol::ThreadGoalGetResponse =
         timeout(DEFAULT_READ_TIMEOUT, mcp.read_response(get_id)).await??;
     assert_eq!(None, get.goal);
 
@@ -4832,7 +4832,7 @@ async fn cold_paginated_resume_restores_usage_without_loading_turns(
         })),
     )
     .await?;
-    let sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.path().abs());
+    let sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.path().abs());
     let history_path = sqlite.thread_history_db_path();
     let damaged_header = [0xff; 512];
     if corrupt_history {
@@ -5461,7 +5461,7 @@ async fn thread_resume_prefers_persisted_git_metadata_for_local_threads() -> Res
             + "\n",
     )?;
     let state_db = StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "mock_provider".into(),
     )
     .await?;
@@ -6106,7 +6106,7 @@ async fn thread_resume_rejoins_running_paginated_thread_with_initial_page() -> R
     primary.clear_message_buffer();
 
     let image = UserInput::Image {
-        image: codex_app_server_protocol::ImageReference::File {
+        image: omc_app_server_protocol::ImageReference::File {
             file_id: "file_123".to_string(),
         },
         detail: None,
@@ -6270,8 +6270,8 @@ async fn thread_resume_rejoins_running_paginated_thread_with_initial_page() -> R
         .assert_no_notification("thread/tokenUsage/updated", Duration::from_millis(100))
         .await?;
 
-    let history_db = codex_state::open_thread_history_db(
-        &codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+    let history_db = omc_state::open_thread_history_db(
+        &omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
     )
     .await?;
     for (exclude_turns, items_view) in [
@@ -6605,7 +6605,7 @@ async fn thread_resume_replays_pending_file_change_request_approval() -> Result<
     let expected_readme_path = workspace.join("README.md");
     let expected_file_change = ThreadItemPayload::FileChange {
         id: "patch-call".to_string(),
-        changes: vec![codex_app_server_protocol::FileUpdateChange {
+        changes: vec![omc_app_server_protocol::FileUpdateChange {
             path_uri: Some(super::local_file(&expected_readme_path)),
             path: expected_readme_path.to_string_lossy().into_owned(),
             kind: PatchChangeKind::Add,
@@ -7373,12 +7373,12 @@ async fn thread_resume_returns_provider_error_even_with_provider_override(
         .build_initialized()
         .await?;
     let expected = if policy_conflict {
-        codex_app_server_protocol::ModelProviderError::ModelProviderPolicyConflict {
+        omc_app_server_protocol::ModelProviderError::ModelProviderPolicyConflict {
             model_provider: "old_provider".into(),
             required_model_provider: "mock_provider".into(),
         }
     } else {
-        codex_app_server_protocol::ModelProviderError::ModelProviderNotConfigured {
+        omc_app_server_protocol::ModelProviderError::ModelProviderNotConfigured {
             model_provider: "old_provider".into(),
         }
     };
@@ -7433,7 +7433,7 @@ async fn thread_resume_returns_provider_error_even_with_provider_override(
             Some(json!({"threadId": thread_id, "includeTurns": true})),
         )
         .await?;
-    let read: codex_app_server_protocol::ThreadReadResponse = client.read_response(id).await?;
+    let read: omc_app_server_protocol::ThreadReadResponse = client.read_response(id).await?;
     assert_eq!(read.thread.model_provider, "old_provider");
     // Provider overrides must not bypass admission for the saved provider.
     let id = client

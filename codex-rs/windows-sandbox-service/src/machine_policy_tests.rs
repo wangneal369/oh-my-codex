@@ -1,9 +1,9 @@
 use anyhow::Result;
-use codex_config::ConfigRequirements;
-use codex_config::ConfigRequirementsWithSources;
-use codex_config::RequirementSource;
-use codex_windows_sandbox::WindowsSandboxProvisioningSettings;
-use codex_windows_sandbox::WindowsSandboxProxyListeners;
+use omc_config::ConfigRequirements;
+use omc_config::ConfigRequirementsWithSources;
+use omc_config::RequirementSource;
+use omc_windows_sandbox::WindowsSandboxProvisioningSettings;
+use omc_windows_sandbox::WindowsSandboxProxyListeners;
 use pretty_assertions::assert_eq;
 
 use crate::ipc::ProvisioningRequest;

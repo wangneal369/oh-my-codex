@@ -38,22 +38,22 @@ use crate::context::world_state::format_agent_paths;
 use crate::tools::handlers::WAIT_FOR_ENVIRONMENT_TOOL_NAME;
 use crate::tools::handlers::list_agent_models::agent_model_listing;
 use crate::tools::handlers::multi_agents_spec::MULTI_AGENT_V1_NAMESPACE;
-use codex_extension_api::WorldStateContributionInput;
-use codex_features::Feature;
-use codex_file_system::FileSystemSandboxContext;
-use codex_history::ResponseItemEnvelope;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_prompts::ApprovalPromptContext;
-use codex_prompts::ResolvedModelMessages;
-use codex_prompts::render_model_instructions;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::models::BaseInstructionsProvenance;
-use codex_protocol::models::ContentItemNamespace;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_tools::ToolName;
+use omc_extension_api::WorldStateContributionInput;
+use omc_features::Feature;
+use omc_file_system::FileSystemSandboxContext;
+use omc_history::ResponseItemEnvelope;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_prompts::ApprovalPromptContext;
+use omc_prompts::ResolvedModelMessages;
+use omc_prompts::render_model_instructions;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::models::BaseInstructionsProvenance;
+use omc_protocol::models::ContentItemNamespace;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_tools::ToolName;
 
 impl Session {
     pub(super) async fn record_submission_context(
@@ -161,7 +161,7 @@ impl Session {
         tracing::trace!(
             selected_capability_root_count = step_context
                 .extension_data
-                .get::<Vec<codex_exec_server::ResolvedSelectedCapabilityRoot>>()
+                .get::<Vec<omc_exec_server::ResolvedSelectedCapabilityRoot>>()
                 .map_or(0, |roots| roots.len()),
             "building step world state"
         );
@@ -176,7 +176,7 @@ impl Session {
                         Some(BaseInstructionsProvenance::Model { .. })
                     ))
             {
-                codex_prompts::without_update_plan_instructions(&instructions)
+                omc_prompts::without_update_plan_instructions(&instructions)
             } else {
                 instructions
             }
@@ -243,7 +243,7 @@ impl Session {
             String::new()
         };
         let mut world_state = WorldState::default();
-        if let codex_environment_id::EnvironmentNames::Assigned(pairs) =
+        if let omc_environment_id::EnvironmentNames::Assigned(pairs) =
             &step_context.environment_names
         {
             let state = self.state.lock().await;
@@ -438,7 +438,7 @@ impl Session {
             {
                 use crate::tools::handlers::request_user_input_spec::MESSAGE_USER_NAMESPACE;
                 use crate::tools::handlers::request_user_input_spec::SEND_MESSAGE_TO_USER_ASYNC_TOOL_NAME;
-                let tool = codex_tools::ToolName::namespaced(
+                let tool = omc_tools::ToolName::namespaced(
                     MESSAGE_USER_NAMESPACE,
                     SEND_MESSAGE_TO_USER_ASYNC_TOOL_NAME,
                 );

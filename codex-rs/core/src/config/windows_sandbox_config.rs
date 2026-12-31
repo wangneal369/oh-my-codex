@@ -9,15 +9,15 @@ use super::apply_requirement_constrained_value;
 use super::network_proxy_toml_config;
 use super::permissions::network_proxy_config_for_profile_selection;
 use super::profile_allows_configured_network_proxy;
-use codex_config::ConstrainedWithSource;
-use codex_config::NetworkConstraints;
-use codex_config::Sourced;
-use codex_config::config_toml::ConfigToml;
-use codex_config::types::WindowsSandboxModeToml;
-use codex_features::FeaturesToml;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::PermissionProfile;
-use codex_sandboxing::SandboxType;
+use omc_config::ConstrainedWithSource;
+use omc_config::NetworkConstraints;
+use omc_config::Sourced;
+use omc_config::config_toml::ConfigToml;
+use omc_config::types::WindowsSandboxModeToml;
+use omc_features::FeaturesToml;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::PermissionProfile;
+use omc_sandboxing::SandboxType;
 
 impl Config {
     /// Reject a non-MXC selection without changing the final configuration.

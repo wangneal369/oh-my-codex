@@ -8,11 +8,11 @@ use super::protocol::StartRemoteControlPairingResponse;
 use super::server_api::RemoteControlServerRequestError;
 use super::server_api::retry_after_with_jitter;
 use axum::http::StatusCode;
-use codex_app_server_protocol::RemoteControlPairingStartResponse;
-use codex_app_server_protocol::RemoteControlPairingStatusResponse;
-use codex_http_client::HttpClientFactory;
-use codex_state::RemoteControlEnrollmentRecord;
-use codex_state::StateRuntime;
+use omc_app_server_protocol::RemoteControlPairingStartResponse;
+use omc_app_server_protocol::RemoteControlPairingStatusResponse;
+use omc_http_client::HttpClientFactory;
+use omc_state::RemoteControlEnrollmentRecord;
+use omc_state::StateRuntime;
 use std::io;
 use std::io::ErrorKind;
 use time::OffsetDateTime;
@@ -73,7 +73,7 @@ impl RemoteControlEnrollment {
         let status = response.status();
         let retry_at = retry_after_with_jitter(response.headers(), OffsetDateTime::now_utc());
         let body = response.bytes().await.map_err(|err| {
-            if matches!(err, codex_http_client::HttpError::Policy(_))
+            if matches!(err, omc_http_client::HttpError::Policy(_))
                 && !(retry_at.is_some() && matches!(status.as_u16(), 429 | 503))
             {
                 return super::auth::request_error(err);
@@ -179,7 +179,7 @@ impl RemoteControlEnrollment {
         let status = response.status();
         let retry_at = retry_after_with_jitter(response.headers(), OffsetDateTime::now_utc());
         let body = response.bytes().await.map_err(|err| {
-            if matches!(err, codex_http_client::HttpError::Policy(_))
+            if matches!(err, omc_http_client::HttpError::Policy(_))
                 && !(retry_at.is_some() && matches!(status.as_u16(), 429 | 503))
             {
                 return super::auth::request_error(err);
@@ -458,8 +458,8 @@ mod tests {
     use crate::transport::remote_control::auth::RemoteControlConnectionAuth;
     use crate::transport::remote_control::protocol::normalize_remote_control_url;
     use crate::transport::remote_control::server_api::enroll_remote_control_server;
-    use codex_state::StateRuntime;
-    use codex_utils_absolute_path::test_support::PathExt;
+    use omc_state::StateRuntime;
+    use omc_utils_absolute_path::test_support::PathExt;
     use pretty_assertions::assert_eq;
     use serde_json::json;
     use std::sync::Arc;
@@ -474,7 +474,7 @@ mod tests {
 
     async fn remote_control_state_runtime(codex_home: &TempDir) -> Arc<StateRuntime> {
         StateRuntime::init(
-            codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+            omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
             "test-provider".to_string(),
         )
         .await
@@ -697,10 +697,10 @@ mod tests {
         let err = enroll_remote_control_server(
             &remote_control_target,
             &RemoteControlConnectionAuth {
-                http_client_factory: codex_http_client::HttpClientFactory::new(
-                    codex_http_client::OutboundProxyPolicy::ReqwestDefault,
+                http_client_factory: omc_http_client::HttpClientFactory::new(
+                    omc_http_client::OutboundProxyPolicy::ReqwestDefault,
                 ),
-                auth: codex_login::CodexAuth::create_dummy_chatgpt_auth_for_testing(),
+                auth: omc_login::CodexAuth::create_dummy_chatgpt_auth_for_testing(),
                 runtime_auth: None,
                 account_id: "account_id".to_string(),
             },

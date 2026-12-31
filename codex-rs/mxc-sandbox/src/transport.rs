@@ -6,7 +6,7 @@ use std::collections::HashMap;
 #[cfg(any(windows, test))]
 use anyhow::Context;
 use anyhow::Result;
-use codex_windows_sandbox::environment_transport;
+use omc_windows_sandbox::environment_transport;
 
 use crate::MxcCommand;
 

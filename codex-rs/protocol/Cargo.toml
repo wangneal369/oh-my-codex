@@ -1,11 +1,11 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-protocol"
+name = "omc-protocol"
 version.workspace = true
 
 [lib]
-name = "codex_protocol"
+name = "omc_protocol"
 path = "src/lib.rs"
 doctest = false
 
@@ -15,19 +15,19 @@ workspace = true
 [dependencies]
 chardetng = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
-codex-async-utils = { workspace = true }
-codex-execpolicy-rules = { workspace = true }
-codex-extension-items = { workspace = true }
-codex-http-client = { workspace = true }
-codex-network-policy-types = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-cached-str = { workspace = true }
-codex-utils-image = { workspace = true }
-codex-utils-json-equality = { workspace = true }
-codex-utils-model-facing-id = { workspace = true }
-codex-utils-path-uri = { workspace = true }
-codex-utils-redacted-string = { workspace = true }
-codex-utils-string = { workspace = true }
+omc-async-utils = { workspace = true }
+omc-execpolicy-rules = { workspace = true }
+omc-extension-items = { workspace = true }
+omc-http-client = { workspace = true }
+omc-network-policy-types = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-cached-str = { workspace = true }
+omc-utils-image = { workspace = true }
+omc-utils-json-equality = { workspace = true }
+omc-utils-model-facing-id = { workspace = true }
+omc-utils-path-uri = { workspace = true }
+omc-utils-redacted-string = { workspace = true }
+omc-utils-string = { workspace = true }
 derive_more = { workspace = true, features = ["debug"] }
 encoding_rs = { workspace = true }
 gix-url = { workspace = true }

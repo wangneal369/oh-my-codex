@@ -107,44 +107,44 @@ use crate::store::PluginStoreError;
 use crate::store::RemoteCacheGate;
 use crate::store::RemoteCacheWriter;
 use crate::tool_suggest_metadata::ToolSuggestMetadataCache;
-use codex_analytics::AnalyticsEventsClient;
-use codex_analytics::PluginInstallSource;
-use codex_config::ConfigLayerStack;
-use codex_config::SkillConfigRules;
-use codex_config::clear_user_plugin;
-use codex_config::set_user_plugin_enabled;
-use codex_config::skill_config_rules_from_stack;
-use codex_config::types::PluginConfig;
-use codex_config::types::PluginsConfigToml;
-use codex_config::types::ToolSuggestDisabledTool;
-use codex_config::types::ToolSuggestDiscoverableType;
-use codex_features::RuntimeAuthMode;
-use codex_hooks::plugin_hook_declarations;
-use codex_http_client::HttpClientFactory;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_plugin::AppConnectorId;
-use codex_plugin::PluginCapabilitySummary;
-use codex_plugin::PluginId;
-use codex_plugin::PluginIdError;
-use codex_plugin::PluginTelemetryMetadata;
-use codex_plugin::app_connector_ids_from_declarations;
-use codex_plugin::prompt_safe_plugin_description;
-use codex_plugin_archive_verification::SigningKeyCache;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::Product;
-use codex_runtime_agent_instance::RuntimeAuthSlot;
-use codex_skills::SkillMetadata;
-use codex_skills::SkillRootLoader;
-use codex_skills::SkillRootSnapshots;
-use codex_tools::DiscoverablePluginInfo;
-use codex_tools::DiscoverableTool;
-use codex_tools::filter_request_plugin_install_discoverable_tools_for_client;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
-use codex_utils_plugins::PluginIdentity;
-use codex_utils_plugins::PluginSkillRoot;
+use omc_analytics::AnalyticsEventsClient;
+use omc_analytics::PluginInstallSource;
+use omc_config::ConfigLayerStack;
+use omc_config::SkillConfigRules;
+use omc_config::clear_user_plugin;
+use omc_config::set_user_plugin_enabled;
+use omc_config::skill_config_rules_from_stack;
+use omc_config::types::PluginConfig;
+use omc_config::types::PluginsConfigToml;
+use omc_config::types::ToolSuggestDisabledTool;
+use omc_config::types::ToolSuggestDiscoverableType;
+use omc_features::RuntimeAuthMode;
+use omc_hooks::plugin_hook_declarations;
+use omc_http_client::HttpClientFactory;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_plugin::AppConnectorId;
+use omc_plugin::PluginCapabilitySummary;
+use omc_plugin::PluginId;
+use omc_plugin::PluginIdError;
+use omc_plugin::PluginTelemetryMetadata;
+use omc_plugin::app_connector_ids_from_declarations;
+use omc_plugin::prompt_safe_plugin_description;
+use omc_plugin_archive_verification::SigningKeyCache;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::Product;
+use omc_runtime_agent_instance::RuntimeAuthSlot;
+use omc_skills::SkillMetadata;
+use omc_skills::SkillRootLoader;
+use omc_skills::SkillRootSnapshots;
+use omc_tools::DiscoverablePluginInfo;
+use omc_tools::DiscoverableTool;
+use omc_tools::filter_request_plugin_install_discoverable_tools_for_client;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
+use omc_utils_plugins::PluginIdentity;
+use omc_utils_plugins::PluginSkillRoot;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -266,8 +266,8 @@ impl PluginsConfigInput {
         signing_key_cache: Arc<SigningKeyCache>,
     ) -> RemotePluginServiceConfig {
         let runtime_auth = runtime_auth.filter(|_| {
-            codex_http_client::classify_openai_api_url(&self.chatgpt_base_url)
-                != codex_http_client::OpenAiDestination::Other
+            omc_http_client::classify_openai_api_url(&self.chatgpt_base_url)
+                != omc_http_client::OpenAiDestination::Other
         });
         let mut config = RemotePluginServiceConfig::with_cached_clients(
             self.chatgpt_base_url.clone(),
@@ -885,7 +885,7 @@ impl PluginsManager {
 
     pub fn pending_hook_trust_root(&self, plugin_key: &str) -> Option<AbsolutePathBuf> {
         let id = PluginId::parse(plugin_key).ok()?;
-        codex_plugin_materialization::reconcile::pending_hook_trust_root(&self.store, &id)
+        omc_plugin_materialization::reconcile::pending_hook_trust_root(&self.store, &id)
     }
 
     /// Build the cache path for an already selected version without scanning again.
@@ -907,7 +907,7 @@ impl PluginsManager {
         if installation.persisted_remote_plugin_id().ok()?.as_deref() != Some(remote_plugin_id) {
             return None;
         }
-        codex_utils_plugins::find_plugin_manifest_path(installation.root.as_path())?;
+        omc_utils_plugins::find_plugin_manifest_path(installation.root.as_path())?;
         Some(installation)
     }
 

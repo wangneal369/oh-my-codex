@@ -8,12 +8,12 @@ use crate::agent::types::AgentMessage;
 use crate::agent::types::MessageDeliveryMode;
 use crate::session::handlers;
 use crate::session::session::Session;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::turn_input::NotSubmittedReason;
-use codex_protocol::turn_input::TurnInput;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::turn_input::NotSubmittedReason;
+use omc_protocol::turn_input::TurnInput;
 type TurnInputRequest =
-    codex_protocol::turn_input::TurnInputRequest<codex_user_input::ResolvedUserInput>;
-use codex_protocol::turn_input::TurnInputSubmission;
+    omc_protocol::turn_input::TurnInputRequest<omc_user_input::ResolvedUserInput>;
+use omc_protocol::turn_input::TurnInputSubmission;
 use std::sync::Arc;
 
 pub(super) async fn submit(

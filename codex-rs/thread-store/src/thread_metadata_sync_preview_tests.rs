@@ -2,11 +2,11 @@
 
 use super::*;
 use crate::ThreadPersistenceMetadata;
-use codex_protocol::items::FunctionCallOutputItem;
-use codex_protocol::items::FunctionCallOutputKind;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_rollout::RolloutImageMode;
+use omc_protocol::items::FunctionCallOutputItem;
+use omc_protocol::items::FunctionCallOutputKind;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_rollout::RolloutImageMode;
 use pretty_assertions::assert_eq;
 
 #[test]

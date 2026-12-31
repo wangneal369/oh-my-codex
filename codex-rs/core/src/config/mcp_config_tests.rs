@@ -12,27 +12,27 @@ use crate::config::config_fixture::stdio_mcp;
 use crate::config::config_fixture::stdio_mcp_with_args;
 use crate::config::set_project_trust_level;
 use crate::plugins::plugins_manager_for_config;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::ConfigLayerEntry;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLayerStack;
-use codex_config::McpServerCommandMatcher;
-use codex_config::McpServerDisabledReason;
-use codex_config::McpServerIdentity;
-use codex_config::McpServerRequirement;
-use codex_config::McpServerValueMatcher;
-use codex_config::RequirementSource;
-use codex_config::Sourced;
-use codex_config::config_toml::ConfigToml;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_config::types::McpServerTransportConfig;
-use codex_exec_server::LOCAL_FS;
-use codex_features::Feature;
-use codex_login::test_support::auth_manager_from_optional_auth;
-use codex_protocol::config_types::TrustLevel;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::ConfigLayerEntry;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLayerStack;
+use omc_config::McpServerCommandMatcher;
+use omc_config::McpServerDisabledReason;
+use omc_config::McpServerIdentity;
+use omc_config::McpServerRequirement;
+use omc_config::McpServerValueMatcher;
+use omc_config::RequirementSource;
+use omc_config::Sourced;
+use omc_config::config_toml::ConfigToml;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_config::types::McpServerTransportConfig;
+use omc_exec_server::LOCAL_FS;
+use omc_features::Feature;
+use omc_login::test_support::auth_manager_from_optional_auth;
+use omc_protocol::config_types::TrustLevel;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use core_test_support::TempDirExt;
 use pretty_assertions::assert_eq;
 use rmcp::model::ElicitationCapability;
@@ -374,7 +374,7 @@ fn filter_plugin_mcp_servers_without_allowlists_does_not_filter_any_plugin() {
     let requirements = Sourced::new(
         BTreeMap::from([(
             "sites@openai-bundled".to_string(),
-            codex_config::PluginRequirementsToml { mcp_servers: None },
+            omc_config::PluginRequirementsToml { mcp_servers: None },
         )]),
         RequirementSource::LegacyManagedConfigTomlFromMdm,
     );
@@ -397,7 +397,7 @@ fn filter_plugin_mcp_servers_by_empty_allowlist_blocks_all() {
     let requirements = Sourced::new(
         BTreeMap::from([(
             "sample@test".to_string(),
-            codex_config::PluginRequirementsToml {
+            omc_config::PluginRequirementsToml {
                 mcp_servers: Some(BTreeMap::new()),
             },
         )]),
@@ -441,7 +441,7 @@ fn filter_plugin_mcp_servers_by_allowlist_enforces_plugin_and_identity_rules() {
     let requirements = Sourced::new(
         BTreeMap::from([(
             "sample@test".to_string(),
-            codex_config::PluginRequirementsToml {
+            omc_config::PluginRequirementsToml {
                 mcp_servers: Some(BTreeMap::from([
                     (
                         MATCHED_SERVER.to_string(),
@@ -491,7 +491,7 @@ fn filter_plugin_mcp_servers_by_allowlist_blocks_unlisted_plugin() {
     let requirements = Sourced::new(
         BTreeMap::from([(
             "other@test".to_string(),
-            codex_config::PluginRequirementsToml {
+            omc_config::PluginRequirementsToml {
                 mcp_servers: Some(BTreeMap::from([(
                     "server-a".to_string(),
                     McpServerRequirement::Identity {
@@ -555,7 +555,7 @@ fn filter_plugin_mcp_servers_by_matchers_enforces_name_and_invocation() {
     let requirements = Sourced::new(
         BTreeMap::from([(
             "sample@test".to_string(),
-            codex_config::PluginRequirementsToml {
+            omc_config::PluginRequirementsToml {
                 mcp_servers: Some(BTreeMap::from([
                     (MATCHED_SERVER.to_string(), requirement.clone()),
                     (MISMATCHED_SERVER.to_string(), requirement),
@@ -586,7 +586,7 @@ fn filter_plugin_mcp_servers_by_matchers_enforces_name_and_invocation() {
 
 #[tokio::test]
 async fn rebuild_with_session_layers_refreshes_requirements() -> std::io::Result<()> {
-    let service_config = codex_config::ConfigServer {
+    let service_config = omc_config::ConfigServer {
         base_url: "https://policy.example/settings".into(),
         oauth: None,
     };
@@ -628,12 +628,12 @@ async fn rebuild_with_session_layers_refreshes_requirements() -> std::io::Result
             },
         ),
     ]);
-    let requirements_toml = codex_config::ConfigRequirementsToml {
+    let requirements_toml = omc_config::ConfigRequirementsToml {
         config_server: Some(service_config.clone()),
         mcp_servers: Some(mcp_requirements.clone()),
         ..Default::default()
     };
-    let requirements = codex_config::ConfigRequirements {
+    let requirements = omc_config::ConfigRequirements {
         mcp_servers: Some(Sourced::new(mcp_requirements, RequirementSource::Unknown)),
         ..Default::default()
     };
@@ -907,8 +907,8 @@ async fn rebuild_with_session_layers_refreshes_plugin_derived_mcp_config() -> an
             .mcp_server_catalog
             .plugin_attributions_by_server(),
         HashMap::from([(
-            codex_mcp::McpServerKey::in_environment(
-                codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
+            omc_mcp::McpServerKey::in_environment(
+                omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
                 "sample",
             ),
             McpPluginAttribution::new("sample@test".to_string(), "sample".to_string())
@@ -1022,7 +1022,7 @@ enabled = false
         ("DYNAMIC".to_owned(), "on".to_owned()),
     ]));
     *env_vars = vec!["PIPE".to_owned().into()];
-    expected.omit_tools_from = Some(vec![codex_config::ToolExposureSurface::CodeMode]);
+    expected.omit_tools_from = Some(vec![omc_config::ToolExposureSurface::CodeMode]);
     expected.enabled_tools = Some(vec!["read".to_owned()]);
     assert_eq!(servers["allowed"], expected);
     assert_eq!(servers["unbound"], stdio_mcp("other"));
@@ -1274,7 +1274,7 @@ url = "https://sample.example/mcp"
                     "Selected Plugin".to_string(),
                 ),
                 /*selection_order*/ 0,
-                codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
+                omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
                 selected.clone(),
             )],
         )
@@ -1283,13 +1283,13 @@ url = "https://sample.example/mcp"
     assert_eq!(
         mcp_config
             .mcp_server_catalog
-            .server(&codex_mcp::McpServerKey::in_environment(
-                codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
+            .server(&omc_mcp::McpServerKey::in_environment(
+                omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID,
                 "unlisted",
             ))
             .map(|server| (server.source().clone(), server.config().clone())),
         Some((
-            codex_mcp::McpServerSource::SelectedPlugin(McpPluginAttribution::new(
+            omc_mcp::McpServerSource::SelectedPlugin(McpPluginAttribution::new(
                 "selected-root".to_string(),
                 "Selected Plugin".to_string(),
             )),
@@ -1467,8 +1467,8 @@ async fn to_mcp_config_flows_independent_mcp_2026_features() -> std::io::Result<
             mcp_config.host_owned_apps_protocol_mode,
         ),
         (
-            codex_mcp::McpProtocolMode::Legacy,
-            codex_mcp::McpProtocolMode::Legacy,
+            omc_mcp::McpProtocolMode::Legacy,
+            omc_mcp::McpProtocolMode::Legacy,
         )
     );
 
@@ -1480,8 +1480,8 @@ async fn to_mcp_config_flows_independent_mcp_2026_features() -> std::io::Result<
             mcp_config.host_owned_apps_protocol_mode,
         ),
         (
-            codex_mcp::McpProtocolMode::V20260728,
-            codex_mcp::McpProtocolMode::Legacy,
+            omc_mcp::McpProtocolMode::V20260728,
+            omc_mcp::McpProtocolMode::Legacy,
         )
     );
 
@@ -1494,8 +1494,8 @@ async fn to_mcp_config_flows_independent_mcp_2026_features() -> std::io::Result<
             mcp_config.host_owned_apps_protocol_mode,
         ),
         (
-            codex_mcp::McpProtocolMode::Legacy,
-            codex_mcp::McpProtocolMode::V20260728,
+            omc_mcp::McpProtocolMode::Legacy,
+            omc_mcp::McpProtocolMode::V20260728,
         )
     );
 

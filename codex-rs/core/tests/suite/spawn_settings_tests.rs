@@ -1,13 +1,13 @@
 //! Spawn reports captured child settings even when the runtime leaves the manager during startup.
 
 use super::*;
-use codex_core::CodexThread;
-use codex_core::ThreadManager;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::TurnLifecycleContributor;
-use codex_extension_api::TurnStartInput;
-use codex_protocol::protocol::CollabAgentRef;
+use omc_core::CodexThread;
+use omc_core::ThreadManager;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::TurnLifecycleContributor;
+use omc_extension_api::TurnStartInput;
+use omc_protocol::protocol::CollabAgentRef;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 use std::sync::OnceLock;
@@ -133,7 +133,7 @@ async fn spawn_reports_effective_settings_after_child_runtime_is_removed() -> Re
     let (child_id, child) = timeout(Duration::from_secs(/*secs*/ 10), removed_rx).await??;
     assert!(matches!(
         test.thread_manager.get_thread(child_id).await,
-        Err(error) if matches!(error.details(), codex_protocol::error::CodexErrorDetails::ThreadNotFound(id) if *id == child_id)
+        Err(error) if matches!(error.details(), omc_protocol::error::CodexErrorDetails::ThreadNotFound(id) if *id == child_id)
     ));
     let spawn = wait_for_event_match(&test.codex, |event| match event {
         EventMsg::ItemCompleted(completed) => match &completed.item {

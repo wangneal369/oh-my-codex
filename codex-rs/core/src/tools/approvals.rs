@@ -23,31 +23,31 @@ use crate::tools::sandboxing::ExecApprovalRequirement;
 use crate::tools::sandboxing::PermissionRequestPayload;
 use crate::tools::sandboxing::ToolError;
 use crate::tools::sandboxing::with_cached_approval;
-use codex_analytics::GuardianApprovalRequestSource;
-use codex_config::types::AppToolApproval;
-use codex_hooks::PermissionRequestDecision;
-use codex_otel::ToolDecisionSource;
-use codex_prompts::ResolvedModelMessages;
-use codex_protocol::approvals::ExecApprovalKind;
-use codex_protocol::approvals::ExecPolicyAmendment;
-use codex_protocol::approvals::NetworkApprovalContext;
-use codex_protocol::approvals::NetworkApprovalProtocol;
-use codex_protocol::approvals::SANDBOX_RETRY_APPROVAL_PREFIX;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::error::CodexErr;
-use codex_protocol::mcp_approval_meta::McpApprovalCancellationReason;
-use codex_protocol::models::AdditionalPermissionProfile;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::FileChange;
-use codex_protocol::protocol::NetworkPolicyRuleAction;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::request_permissions::RequestPermissionProfile;
-use codex_tools::ToolName;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
-use codex_utils_path_uri::RegisteredPath;
+use omc_analytics::GuardianApprovalRequestSource;
+use omc_config::types::AppToolApproval;
+use omc_hooks::PermissionRequestDecision;
+use omc_otel::ToolDecisionSource;
+use omc_prompts::ResolvedModelMessages;
+use omc_protocol::approvals::ExecApprovalKind;
+use omc_protocol::approvals::ExecPolicyAmendment;
+use omc_protocol::approvals::NetworkApprovalContext;
+use omc_protocol::approvals::NetworkApprovalProtocol;
+use omc_protocol::approvals::SANDBOX_RETRY_APPROVAL_PREFIX;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::error::CodexErr;
+use omc_protocol::mcp_approval_meta::McpApprovalCancellationReason;
+use omc_protocol::models::AdditionalPermissionProfile;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::FileChange;
+use omc_protocol::protocol::NetworkPolicyRuleAction;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::request_permissions::RequestPermissionProfile;
+use omc_tools::ToolName;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
+use omc_utils_path_uri::RegisteredPath;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
@@ -136,7 +136,7 @@ pub(crate) enum ApprovalAction {
         environment_id: String,
         server: String,
         #[serde(skip_serializing)]
-        server_key: codex_mcp::McpServerKey,
+        server_key: omc_mcp::McpServerKey,
         tool_name: String,
         arguments: Option<serde_json::Value>,
         connector_id: Option<String>,
@@ -154,7 +154,7 @@ pub(crate) enum ApprovalAction {
         allow_session_remember: bool,
         allow_persistent_approval: bool,
         #[serde(skip_serializing)]
-        prompt_permissions: Option<(String, Arc<codex_file_system::FileSystemSandboxContext>)>,
+        prompt_permissions: Option<(String, Arc<omc_file_system::FileSystemSandboxContext>)>,
     },
     NetworkAccess {
         id: String,
@@ -297,7 +297,7 @@ impl ApprovalAction {
             Self::ExecCommand { environment_id, .. }
                 | Self::WriteStdin { environment_id, .. }
                 | Self::NetworkAccess { environment_id, .. }
-                if environment_id != codex_exec_server::LOCAL_ENVIRONMENT_ID
+                if environment_id != omc_exec_server::LOCAL_ENVIRONMENT_ID
         ) {
             payload.tool_cwd = None;
         }
@@ -363,7 +363,7 @@ impl ApprovalAction {
                 id,
                 environment_id,
                 command,
-                guardian_cwd: codex_utils_path_uri::LegacyAppPathString::from_path_uri(
+                guardian_cwd: omc_utils_path_uri::LegacyAppPathString::from_path_uri(
                     &cwd,
                     exec_command_cwd_convention.ok_or_else(|| {
                         std::io::Error::other("missing exec command cwd convention")
@@ -888,7 +888,7 @@ impl Session {
                     let tool_name = "unified_exec";
                     let policy_fingerprint = environment
                         .and_then(|environment| environment.config().exec_policy.as_ref())
-                        .map(codex_execpolicy::RequirementsExecPolicy::fingerprint);
+                        .map(omc_execpolicy::RequirementsExecPolicy::fingerprint);
                     let cache_keys = action
                         .cache_keys()
                         .into_iter()

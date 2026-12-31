@@ -7,9 +7,9 @@ use std::time::UNIX_EPOCH;
 use anyhow::Context;
 use anyhow::Error;
 use anyhow::Result;
-use codex_config::McpServerOAuthConfig;
-use codex_keyring_store::DefaultKeyringStore;
-use codex_keyring_store::KeyringStore;
+use omc_config::McpServerOAuthConfig;
+use omc_keyring_store::DefaultKeyringStore;
+use omc_keyring_store::KeyringStore;
 use oauth2::TokenResponse;
 use rmcp::transport::auth::AuthError;
 use rmcp::transport::auth::AuthorizationManager;
@@ -227,7 +227,7 @@ impl OAuthPersistor {
             Err(_) => {
                 // The HTTP future records its own drop. Count the outer deadline separately
                 // so a single refresh never adds two requests to the denominator.
-                if let Some(metrics) = codex_otel::global() {
+                if let Some(metrics) = omc_otel::global() {
                     let _ = metrics.counter("codex.mcp.oauth.refresh_timeout", /*inc*/ 1, &[]);
                 }
                 crate::oauth_refresh_telemetry::event(tokio::task::try_id(), "refresh_timeout");

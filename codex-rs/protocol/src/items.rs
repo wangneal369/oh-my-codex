@@ -39,10 +39,10 @@ use crate::protocol::UserMessageAudioKind;
 use crate::user_input::ByteRange;
 use crate::user_input::TextElement;
 use crate::user_input::UserInput;
-use codex_extension_items::ExtensionItem;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_extension_items::ExtensionItem;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use quick_xml::de::from_str as from_xml_str;
 use quick_xml::se::to_string as to_xml_string;
 use schemars::JsonSchema;
@@ -547,7 +547,7 @@ pub struct FileChangeItem {
     /// The patch's selected environment and cwd, captured when the tool runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub environment_cwd: Option<codex_utils_path_uri::RegisteredPath>,
+    pub environment_cwd: Option<omc_utils_path_uri::RegisteredPath>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub status: Option<PatchApplyStatus>,
@@ -963,7 +963,7 @@ impl TurnItem {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use codex_extension_items::sleep::SleepItem;
+    use omc_extension_items::sleep::SleepItem;
     use pretty_assertions::assert_eq;
     use serde_json::json;
 

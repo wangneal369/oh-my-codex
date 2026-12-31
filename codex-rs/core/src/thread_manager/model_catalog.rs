@@ -3,16 +3,16 @@
 use crate::config::Config;
 use crate::runtime_auth::RuntimeAuthSlot;
 use crate::runtime_auth::runtime_for_config;
-use codex_features::Feature;
-use codex_features::RuntimeAuthMode;
-use codex_login::AuthManager;
-use codex_model_provider::ModelCatalogFactory;
-use codex_model_provider::ProviderAuthContext;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_models_manager::manager::ModelCatalogSettings;
-use codex_models_manager::manager::SharedModelsManager;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_runtime_agent_instance::RuntimeAuthManager;
+use omc_features::Feature;
+use omc_features::RuntimeAuthMode;
+use omc_login::AuthManager;
+use omc_model_provider::ModelCatalogFactory;
+use omc_model_provider::ProviderAuthContext;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_models_manager::manager::ModelCatalogSettings;
+use omc_models_manager::manager::SharedModelsManager;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_runtime_agent_instance::RuntimeAuthManager;
 use std::sync::Arc;
 
 /// The startup catalog and the credential/runtime owner used to construct it.

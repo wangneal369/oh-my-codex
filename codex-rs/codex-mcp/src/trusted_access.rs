@@ -6,13 +6,13 @@ use crate::runtime::McpRuntimeInput;
 use crate::server::McpServerMetadata;
 use crate::server::McpServerOrigin;
 use crate::tools::ToolInfo;
-use codex_exec_server::HttpClient;
-use codex_exec_server::HttpHeader;
-use codex_exec_server::HttpRedirectPolicy;
-use codex_exec_server::HttpRequestParams;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_protocol::auth::AuthMode;
+use omc_exec_server::HttpClient;
+use omc_exec_server::HttpHeader;
+use omc_exec_server::HttpRedirectPolicy;
+use omc_exec_server::HttpRequestParams;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_protocol::auth::AuthMode;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_json::Map;
@@ -49,7 +49,7 @@ impl McpConnectionSet {
             })
             && self.plugin_id_for_server(tool.server_key()).is_some()
             && arguments.is_none_or(|arguments| arguments.as_object().is_some_and(Map::is_empty))
-            && server.environment_id == codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID
+            && server.environment_id == omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID
             && matches!(server.origin, Some(McpServerOrigin::Stdio))
             && tool
                 .tool
@@ -136,8 +136,8 @@ impl TrustedAccessContext {
             .runtime_auth
             .as_ref()
             .filter(|_| {
-                codex_http_client::classify_openai_api_url(&input.config.client.chatgpt_base_url)
-                    != codex_http_client::OpenAiDestination::Other
+                omc_http_client::classify_openai_api_url(&input.config.client.chatgpt_base_url)
+                    != omc_http_client::OpenAiDestination::Other
             })
             .map(|runtime| {
                 (
@@ -229,7 +229,7 @@ impl TrustedAccessContext {
                 )
             }
             None => (
-                codex_model_provider::auth_provider_from_auth(&auth),
+                omc_model_provider::auth_provider_from_auth(&auth),
                 Arc::clone(&self.http_client),
             ),
         };

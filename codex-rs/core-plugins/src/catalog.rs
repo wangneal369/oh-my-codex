@@ -2,10 +2,10 @@
 
 use crate::marketplace_policy::PluginMarketplaceFilter;
 use crate::marketplace_policy::parse_configured_plugins;
-use codex_config::ConfigLayerStack;
-use codex_core_plugin_common::PluginIdentity;
-use codex_protocol::protocol::EnvironmentPluginsConfig;
-use codex_utils_path_uri::PathUri;
+use omc_config::ConfigLayerStack;
+use omc_core_plugin_common::PluginIdentity;
+use omc_protocol::protocol::EnvironmentPluginsConfig;
+use omc_utils_path_uri::PathUri;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::collections::HashMap;

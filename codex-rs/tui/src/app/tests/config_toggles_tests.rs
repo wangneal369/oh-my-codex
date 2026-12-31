@@ -6,7 +6,7 @@ use super::session_lifecycle_requests::recorded_params;
 use super::session_lifecycle_requests::start_recording_remote_app_server;
 use super::view_routing_tests::widget;
 use super::*;
-use codex_app_server_client::RequestResult;
+use omc_app_server_client::RequestResult;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::io::Result as IoResult;

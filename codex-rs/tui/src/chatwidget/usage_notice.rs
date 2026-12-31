@@ -10,10 +10,10 @@ use crate::clock_format::ClockFormat;
 use crate::footer_hint::first_fitting_line;
 use chrono::DateTime;
 use chrono::Local;
-use codex_app_server_protocol::CreditsSnapshot;
-use codex_app_server_protocol::RateLimitSnapshot;
-use codex_app_server_protocol::RateLimitWindow;
-use codex_protocol::account::PlanType;
+use omc_app_server_protocol::CreditsSnapshot;
+use omc_app_server_protocol::RateLimitSnapshot;
+use omc_app_server_protocol::RateLimitWindow;
+use omc_protocol::account::PlanType;
 use ratatui::text::Line;
 
 const SPEND_LIMIT_WARNING_THRESHOLDS: [i32; 2] = [70, 85];
@@ -222,7 +222,7 @@ impl ChatWidget {
     ) {
         let now = Local::now().timestamp();
         let Some(limit) = snapshot.individual_limit.as_ref().filter(|limit| {
-            limit.unit == codex_app_server_protocol::SpendControlUnit::Usd
+            limit.unit == omc_app_server_protocol::SpendControlUnit::Usd
                 && limit.limit != "unlimited"
                 && limit.limit.bytes().any(|b| matches!(b, b'1'..=b'9'))
                 && limit.resets_at > now

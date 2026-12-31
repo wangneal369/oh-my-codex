@@ -13,8 +13,8 @@ use crate::budget::ByteCount;
 use crate::budget::content_framing_tokens;
 use crate::budget::content_tokens;
 use crate::composition::SectionContent;
-use codex_protocol::models::ContentItem;
-use codex_protocol::protocol::TruncationPolicy;
+use omc_protocol::models::ContentItem;
+use omc_protocol::protocol::TruncationPolicy;
 
 /// Projects an approval action onto the exact JSON reviewed and measured by Guardian.
 /// Host descriptions are optional; nested tool arguments must remain complete.
@@ -51,9 +51,9 @@ impl std::fmt::Debug for PlannedAction {
 
 #[derive(Clone, PartialEq)]
 pub enum PlannedActionKind {
-    ToolCall(Box<codex_protocol::models::ResponseItem>),
+    ToolCall(Box<omc_protocol::models::ResponseItem>),
     EncryptedMcp {
-        call: Box<codex_protocol::models::ResponseItem>,
+        call: Box<omc_protocol::models::ResponseItem>,
         /// Host and account details. Arguments travel only on the native item.
         metadata: String,
     },
@@ -107,7 +107,7 @@ pub enum ActionPresentation {
 }
 
 impl PlannedAction {
-    pub(crate) fn native_call(&self) -> Option<&codex_protocol::models::ResponseItem> {
+    pub(crate) fn native_call(&self) -> Option<&omc_protocol::models::ResponseItem> {
         match &self.kind {
             PlannedActionKind::ToolCall(call) | PlannedActionKind::EncryptedMcp { call, .. } => {
                 Some(call)
@@ -211,7 +211,7 @@ impl PlannedAction {
         &self,
         presentation: ActionPresentation,
     ) -> Vec<Budgeted<SectionContent>> {
-        if let Some(codex_protocol::models::ResponseItem::FunctionCall { call_id, .. }) =
+        if let Some(omc_protocol::models::ResponseItem::FunctionCall { call_id, .. }) =
             self.native_call()
         {
             let reference = |guidance: &str| {
@@ -330,7 +330,7 @@ impl SectionContributor for PlannedActionSection {
         if let Some(call) = action.native_call()
             && !matches!(
                 call,
-                codex_protocol::models::ResponseItem::FunctionCall { .. }
+                omc_protocol::models::ResponseItem::FunctionCall { .. }
             )
         {
             return Err(SectionError::UnsupportedDelivery {

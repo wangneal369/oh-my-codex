@@ -4,12 +4,12 @@
 use crate::budget::ByteCount;
 use crate::composition::bounded_text_parts;
 use crate::composition::content_message;
-use codex_history::CodexHarnessMetadata;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::ResponseItemId;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::input_text;
-use codex_protocol::protocol::TruncationPolicy;
+use omc_history::CodexHarnessMetadata;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::ResponseItemId;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::input_text;
+use omc_protocol::protocol::TruncationPolicy;
 
 #[derive(Clone, PartialEq)]
 pub(crate) struct DeveloperMessage {

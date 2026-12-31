@@ -1,5 +1,5 @@
 use super::*;
-use codex_arg0::Arg0DispatchPaths;
+use omc_arg0::Arg0DispatchPaths;
 use pretty_assertions::assert_eq;
 
 fn read_only_selection() -> PermissionProfileSelection {
@@ -31,13 +31,13 @@ async fn permission_shortcut_rejections_leave_state_unchanged() -> Result<()> {
             Default::default(),
             |mut args| {
                 args.experimental_api = experimental_api;
-                codex_app_server_client::InProcessAppServerClient::start(args)
+                omc_app_server_client::InProcessAppServerClient::start(args)
             },
         )
         .await?;
         let mut app_server = AppServerSession::new(
             crate::backend_id::BackendId::new(),
-            codex_app_server_client::AppServerClient::InProcess(client),
+            omc_app_server_client::AppServerClient::InProcess(client),
             crate::app_server_session::ThreadParamsMode::Embedded,
         );
         while events.try_recv().is_ok() {}

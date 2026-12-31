@@ -4,9 +4,9 @@ use super::*;
 use crate::DiscoverV2CapabilitiesRequest;
 use crate::discover_v2::capability_locations::tests::request;
 use crate::discover_v2::capability_locations::tests::write;
-use codex_plugin_materialization::reconcile::PreparedReconcile;
-use codex_protocol::models::PermissionProfile;
-use codex_utils_path_uri::PathUri;
+use omc_plugin_materialization::reconcile::PreparedReconcile;
+use omc_protocol::models::PermissionProfile;
+use omc_utils_path_uri::PathUri;
 use futures::FutureExt;
 use pretty_assertions::assert_eq;
 
@@ -245,7 +245,7 @@ async fn discovery_refreshes_remote_identity_when_the_version_is_unchanged() -> 
     let (directory, manager) = setup().await?;
     let root = directory.path().join("codex/plugins/cache/team/demo");
     let manifest = "1.10.0/.codex-plugin/plugin.json";
-    let receipt = codex_core_plugin_common::installed::REMOTE_PLUGIN_INSTALL_METADATA_FILE;
+    let receipt = omc_core_plugin_common::installed::REMOTE_PLUGIN_INSTALL_METADATA_FILE;
     write(&root, manifest, r#"{"name":"original"}"#)?;
     write(
         &root,
@@ -290,7 +290,7 @@ fn discovery_refreshes_locations_after_remote_plugin_replacement() -> anyhow::Re
             )?;
             write(
                 &root,
-                codex_core_plugin_common::installed::REMOTE_PLUGIN_INSTALL_METADATA_FILE,
+                omc_core_plugin_common::installed::REMOTE_PLUGIN_INSTALL_METADATA_FILE,
                 r#"{"schema_version":1,"remote_plugin_id":"plugins~demo"}"#,
             )?;
             manager.refresh_locations().await;
@@ -433,7 +433,7 @@ async fn repeated_preparation_failures_preserve_cached_discovery() -> anyhow::Re
     let cached = manager
         .discover(/*sandbox*/ None, /*force_reload*/ false)
         .await?;
-    let id = "x".repeat(codex_core_plugin_common::installed::MAX_REMOTE_PLUGIN_ID_BYTES + 1);
+    let id = "x".repeat(omc_core_plugin_common::installed::MAX_REMOTE_PLUGIN_ID_BYTES + 1);
     let plugins = [serde_json::json!({
         "id": id, "name": "demo", "scope": "GLOBAL", "enabled": true,
         "installation_policy": "AVAILABLE", "authentication_policy": "ON_USE",
@@ -464,8 +464,8 @@ async fn prepare_demo_removal(
     manager: &Arc<CapabilityManager>,
 ) -> anyhow::Result<PreparedReconcile> {
     use crate::discover_v2::capability_locations::tests::MANIFEST;
-    use codex_core_plugin_common::plugin_id::PluginId;
-    use codex_plugin_materialization::store::PluginStore;
+    use omc_core_plugin_common::plugin_id::PluginId;
+    use omc_plugin_materialization::store::PluginStore;
 
     let home = directory.join("codex");
     let store = PluginStore::try_new(home.clone())?;
@@ -487,11 +487,11 @@ async fn prepare_plugins(
     home: std::path::PathBuf,
     plugins: &[serde_json::Value],
 ) -> anyhow::Result<PreparedReconcile> {
-    use codex_http_client::HttpClientFactory;
-    use codex_http_client::OutboundProxyPolicy;
-    use codex_plugin_materialization::reconcile::BundleSelection;
-    use codex_plugin_materialization::remote::RemotePluginServiceConfig;
-    use codex_plugin_materialization::store::RemoteCacheGate;
+    use omc_http_client::HttpClientFactory;
+    use omc_http_client::OutboundProxyPolicy;
+    use omc_plugin_materialization::reconcile::BundleSelection;
+    use omc_plugin_materialization::remote::RemotePluginServiceConfig;
+    use omc_plugin_materialization::store::RemoteCacheGate;
 
     let server = wiremock::MockServer::start().await;
     let inventory = serde_json::json!({"plugins": plugins, "pagination": {}});
@@ -501,7 +501,7 @@ async fn prepare_plugins(
         .await;
     let client = HttpClientFactory::new(OutboundProxyPolicy::ReqwestDefault);
     let config = RemotePluginServiceConfig::new(server.uri(), client, /*product_sku*/ None);
-    let auth = codex_login::CodexAuth::create_dummy_chatgpt_auth_for_testing();
+    let auth = omc_login::CodexAuth::create_dummy_chatgpt_auth_for_testing();
     let writer = RemoteCacheGate::new(home).acquire().await?;
     Ok(
         PreparedReconcile::prepare(writer, &config, &auth, BundleSelection::RequiresExecutor)

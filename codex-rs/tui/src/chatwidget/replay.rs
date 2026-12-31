@@ -14,7 +14,7 @@ pub(crate) type FragmentNeighbors = HashMap<String, Arc<HashMap<String, usize>>>
 pub(crate) struct CloudReplayCorrections {
     pub(crate) steer_receipts: crate::app_server_session::CloudSteerReceipts,
     /// Original saved row, if any, before overlaying a view-only fragment.
-    pub(crate) local_fragments: HashMap<String, Option<codex_app_server_protocol::ThreadItem>>,
+    pub(crate) local_fragments: HashMap<String, Option<omc_app_server_protocol::ThreadItem>>,
     /// Reply ID to its turn and the next prompt or answer observed before disconnect.
     pub(crate) discarded_fragments: HashMap<String, (String, Option<String>)>,
     pub(crate) items: std::collections::HashSet<String>,
@@ -47,7 +47,7 @@ impl ChatWidget {
     pub(crate) fn remember_older_cloud_reply(
         &mut self,
         turn_id: &str,
-        entry: &codex_app_server_protocol::ThreadItem,
+        entry: &omc_app_server_protocol::ThreadItem,
         status: &TurnStatus,
     ) -> Option<((String, String), FileEnvironment)> {
         let key = (turn_id.to_owned(), entry.id().to_owned());
@@ -103,7 +103,7 @@ impl ChatWidget {
     /// Its completion carries the full summary if the bounded event buffer lost earlier deltas.
     pub(crate) fn restore_active_reasoning_item(
         &mut self,
-        started: codex_app_server_protocol::ItemStartedNotification,
+        started: omc_app_server_protocol::ItemStartedNotification,
         parts: Option<(Vec<String>, Vec<String>)>,
     ) {
         let turn_id = started.turn_id;
@@ -136,10 +136,10 @@ impl ChatWidget {
             ServerNotification::ReasoningTextDelta(delta) => (&delta.turn_id, &delta.item_id),
             ServerNotification::ReasoningSummaryPartAdded(part) => (&part.turn_id, &part.item_id),
             ServerNotification::ItemCompleted(
-                codex_app_server_protocol::ItemCompletedNotification {
+                omc_app_server_protocol::ItemCompletedNotification {
                     turn_id,
                     item:
-                        codex_app_server_protocol::ThreadItem {
+                        omc_app_server_protocol::ThreadItem {
                             payload: ThreadItemPayload::Reasoning { id, .. },
                             ..
                         },
@@ -163,7 +163,7 @@ impl ChatWidget {
             return false;
         }
         self.restore_active_reasoning_item(
-            codex_app_server_protocol::ItemStartedNotification::new(
+            omc_app_server_protocol::ItemStartedNotification::new(
                 self.thread_id.map(|id| id.to_string()).unwrap_or_default(),
                 turn_id.clone(),
                 ThreadItemPayload::Reasoning {
@@ -507,7 +507,7 @@ impl ChatWidget {
             // turns must restore their lifecycle even before any items are available.
             if (matches!(turn.status, TurnStatus::Completed | TurnStatus::Interrupted)
                 || (turn.status == TurnStatus::Failed && self.cloud_connection_pending()))
-                && turn.items_view == codex_app_server_protocol::TurnItemsView::NotLoaded
+                && turn.items_view == omc_app_server_protocol::TurnItemsView::NotLoaded
                 && turn.items.is_empty()
                 && !was_active
             {
@@ -665,7 +665,7 @@ impl ChatWidget {
                     } = item
                 {
                     self.restore_active_reasoning_item(
-                        codex_app_server_protocol::ItemStartedNotification::new(
+                        omc_app_server_protocol::ItemStartedNotification::new(
                             self.thread_id.map(|id| id.to_string()).unwrap_or_default(),
                             turn_id.clone(),
                             ThreadItemPayload::Reasoning {
@@ -763,7 +763,7 @@ impl ChatWidget {
                             id: turn_id,
                             client_turn_id,
                             root_turn_id,
-                            items_view: codex_app_server_protocol::TurnItemsView::NotLoaded,
+                            items_view: omc_app_server_protocol::TurnItemsView::NotLoaded,
                             items: Vec::new(),
                             status,
                             error,
@@ -793,7 +793,7 @@ impl ChatWidget {
             // Snapshots contain the completed item, without the live start that renders its diff.
             ThreadItemPayload::FileChange {
                 changes,
-                status: codex_app_server_protocol::PatchApplyStatus::Completed,
+                status: omc_app_server_protocol::PatchApplyStatus::Completed,
                 ..
             } => {
                 if !changes.is_empty() {
@@ -890,12 +890,12 @@ impl ChatWidget {
                         content: vec![AgentMessageContent::Text { text }],
                         phase,
                         memory_citation: memory_citation.map(|citation| {
-                            codex_protocol::memory_citation::MemoryCitation {
+                            omc_protocol::memory_citation::MemoryCitation {
                                 entries: citation
                                     .entries
                                     .into_iter()
                                     .map(|entry| {
-                                        codex_protocol::memory_citation::MemoryCitationEntry {
+                                        omc_protocol::memory_citation::MemoryCitationEntry {
                                             path: entry.path,
                                             line_start: entry.line_start,
                                             line_end: entry.line_end,
@@ -928,26 +928,26 @@ impl ChatWidget {
                 self.on_agent_reasoning_final();
             }
             item @ ThreadItemPayload::CommandExecution {
-                status: codex_app_server_protocol::CommandExecutionStatus::InProgress,
+                status: omc_app_server_protocol::CommandExecutionStatus::InProgress,
                 ..
             } => self.on_command_execution_started(item, render_source),
             item @ ThreadItemPayload::CommandExecution {
                 source: ExecCommandSource::Agent | ExecCommandSource::UnifiedExecStartup,
                 status:
-                    codex_app_server_protocol::CommandExecutionStatus::Completed
-                    | codex_app_server_protocol::CommandExecutionStatus::Failed,
+                    omc_app_server_protocol::CommandExecutionStatus::Completed
+                    | omc_app_server_protocol::CommandExecutionStatus::Failed,
                 ..
             } if from_replay => self.handle_command_execution_completed_now(item),
             item @ ThreadItemPayload::CommandExecution { .. } => {
                 self.on_command_execution_completed(item)
             }
             ThreadItemPayload::FileChange {
-                status: codex_app_server_protocol::PatchApplyStatus::InProgress,
+                status: omc_app_server_protocol::PatchApplyStatus::InProgress,
                 ..
             } => {}
             item @ ThreadItemPayload::FileChange { .. } => self.on_file_change_completed(item),
             item @ ThreadItemPayload::McpToolCall {
-                status: codex_app_server_protocol::McpToolCallStatus::InProgress,
+                status: omc_app_server_protocol::McpToolCallStatus::InProgress,
                 ..
             } => self.on_mcp_tool_call_started(item, turn_id.clone()),
             item @ ThreadItemPayload::McpToolCall { .. } => {
@@ -966,7 +966,7 @@ impl ChatWidget {
                     item.id,
                     item.query,
                     item.action
-                        .unwrap_or(codex_app_server_protocol::WebSearchAction::Other),
+                        .unwrap_or(omc_app_server_protocol::WebSearchAction::Other),
                 );
             }
             ThreadItemPayload::ImageView { id, path, path_uri } => {

@@ -5,7 +5,7 @@
 use super::*;
 use crate::oauth::DeviceAuthorizationOptions;
 use crate::oauth::authorize_device;
-use codex_model_provider_info::OAuthCredentialsStore;
+use omc_model_provider_info::OAuthCredentialsStore;
 use std::future::Future;
 use std::sync::OnceLock;
 use std::sync::Weak;

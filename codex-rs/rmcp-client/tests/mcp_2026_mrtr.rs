@@ -3,16 +3,16 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_exec_server::Environment;
-use codex_rmcp_client::Elicitation;
-use codex_rmcp_client::ElicitationAction;
-use codex_rmcp_client::ElicitationResponse;
-use codex_rmcp_client::McpProtocolMode;
-use codex_rmcp_client::McpRequestHookProvider;
-use codex_rmcp_client::RmcpClient;
-use codex_rmcp_client::SendElicitation;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_exec_server::Environment;
+use omc_rmcp_client::Elicitation;
+use omc_rmcp_client::ElicitationAction;
+use omc_rmcp_client::ElicitationResponse;
+use omc_rmcp_client::McpProtocolMode;
+use omc_rmcp_client::McpRequestHookProvider;
+use omc_rmcp_client::RmcpClient;
+use omc_rmcp_client::SendElicitation;
 use futures::FutureExt;
 use pretty_assertions::assert_eq;
 use rmcp::model::ClientCapabilities;
@@ -130,8 +130,8 @@ async fn create_client_with_hook(
         Environment::default_for_tests().get_http_client(),
         /*auth_provider*/ None,
         McpProtocolMode::V20260728,
-        codex_rmcp_client::StreamableHttpRedirectMode::Legacy,
-        codex_rmcp_client::McpOAuthRefreshMode::Legacy,
+        omc_rmcp_client::StreamableHttpRedirectMode::Legacy,
+        omc_rmcp_client::McpOAuthRefreshMode::Legacy,
         hook,
     )
     .await?;

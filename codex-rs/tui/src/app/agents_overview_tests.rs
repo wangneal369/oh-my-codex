@@ -15,7 +15,7 @@ use crate::app::tests::make_test_app_with_channels;
 use crate::app_server_session::ThreadParamsMode;
 use crate::backend_id::BackendId;
 use crate::chatwidget::tests::helpers::normalize_agent_center_snapshot;
-use codex_config::types::AgentsOverviewGrouping as PersistedAgentsOverviewGrouping;
+use omc_config::types::AgentsOverviewGrouping as PersistedAgentsOverviewGrouping;
 use futures::FutureExt;
 
 async fn make_test_app_with_chat() -> Box<App> {
@@ -146,31 +146,31 @@ use crate::render::renderable::Renderable;
 use crate::test_support::PathBufExt;
 use crate::test_support::test_path_buf;
 use crate::test_support::test_path_display;
-use codex_app_server_client::AppServerClient;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::DynamicToolCallParams;
-use codex_app_server_protocol::ReasoningSummaryTextDeltaNotification;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::SessionSource;
-use codex_app_server_protocol::ThreadActiveFlag;
-use codex_app_server_protocol::ThreadArchivedNotification;
-use codex_app_server_protocol::ThreadClosedNotification;
-use codex_app_server_protocol::ThreadDeletedNotification;
-use codex_app_server_protocol::ThreadNameUpdatedNotification;
-use codex_app_server_protocol::ThreadSource;
-use codex_app_server_protocol::ThreadStartedNotification;
-use codex_app_server_protocol::ThreadStatus;
-use codex_app_server_protocol::ThreadUnsubscribeParams;
-use codex_app_server_protocol::ThreadUnsubscribeResponse;
-use codex_app_server_protocol::ThreadUnsubscribeStatus;
-use codex_app_server_protocol::ToolRequestUserInputParams;
-use codex_app_server_protocol::ToolRequestUserInputQuestion;
-use codex_config::types::KeybindingSpec;
-use codex_config::types::KeybindingsSpec;
-use codex_config::types::TuiKeymap;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::SubAgentSource;
+use omc_app_server_client::AppServerClient;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::DynamicToolCallParams;
+use omc_app_server_protocol::ReasoningSummaryTextDeltaNotification;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::SessionSource;
+use omc_app_server_protocol::ThreadActiveFlag;
+use omc_app_server_protocol::ThreadArchivedNotification;
+use omc_app_server_protocol::ThreadClosedNotification;
+use omc_app_server_protocol::ThreadDeletedNotification;
+use omc_app_server_protocol::ThreadNameUpdatedNotification;
+use omc_app_server_protocol::ThreadSource;
+use omc_app_server_protocol::ThreadStartedNotification;
+use omc_app_server_protocol::ThreadStatus;
+use omc_app_server_protocol::ThreadUnsubscribeParams;
+use omc_app_server_protocol::ThreadUnsubscribeResponse;
+use omc_app_server_protocol::ThreadUnsubscribeStatus;
+use omc_app_server_protocol::ToolRequestUserInputParams;
+use omc_app_server_protocol::ToolRequestUserInputQuestion;
+use omc_config::types::KeybindingSpec;
+use omc_config::types::KeybindingsSpec;
+use omc_config::types::TuiKeymap;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::SubAgentSource;
 use pretty_assertions::assert_eq;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -575,13 +575,13 @@ async fn shared_overview_keeps_rows_and_replays_changes_over_stale_reads() -> Re
     let request_id = Uuid::new_v4();
     app.agents_overview.active_refresh = Some((request_id, app_server.backend_id()));
     let follow_up = ServerNotification::ItemCompleted(
-        codex_app_server_protocol::ItemCompletedNotification::new(
+        omc_app_server_protocol::ItemCompletedNotification::new(
             retained.to_string(),
             "turn".into(),
             ThreadItemPayload::UserMessage {
                 id: "prompt".into(),
                 client_id: None,
-                content: vec![codex_app_server_protocol::UserInput::Text {
+                content: vec![omc_app_server_protocol::UserInput::Text {
                     text: "Current request".into(),
                     text_elements: Vec::new(),
                 }],
@@ -628,7 +628,7 @@ async fn shared_overview_keeps_rows_and_replays_changes_over_stale_reads() -> Re
     let stale_messages = HashMap::from([(retained, "Removed answer".into())]);
     for event in [
         AppServerEvent::ServerNotification(Box::new(ServerNotification::ThreadReverted(
-            codex_app_server_protocol::ThreadRevertedNotification {
+            omc_app_server_protocol::ThreadRevertedNotification {
                 thread_id: retained.to_string(),
             },
         ))),
@@ -728,11 +728,11 @@ async fn shared_overview_seeds_once_and_retains_locally_resumed_history() -> Res
     let mut ids = Vec::new();
     for day in 1..=12 {
         let source = match day {
-            3 => codex_protocol::protocol::SessionSource::Custom("atlas".to_string()),
-            4 => codex_protocol::protocol::SessionSource::Custom("chatgpt".to_string()),
-            5 => codex_protocol::protocol::SessionSource::Exec,
-            6 => codex_protocol::protocol::SessionSource::Mcp,
-            _ => codex_protocol::protocol::SessionSource::Cli,
+            3 => omc_protocol::protocol::SessionSource::Custom("atlas".to_string()),
+            4 => omc_protocol::protocol::SessionSource::Custom("chatgpt".to_string()),
+            5 => omc_protocol::protocol::SessionSource::Exec,
+            6 => omc_protocol::protocol::SessionSource::Mcp,
+            _ => omc_protocol::protocol::SessionSource::Cli,
         };
         ids.push(ThreadId::from_string(
             &app_test_support::create_fake_rollout_with_source(
@@ -787,7 +787,7 @@ async fn shared_overview_seeds_once_and_retains_locally_resumed_history() -> Res
         "Unindexed task",
         Some(&app.config.model_provider_id),
         /*git_info*/ None,
-        codex_protocol::protocol::SessionSource::Cli,
+        omc_protocol::protocol::SessionSource::Cli,
     )
     .expect("materialize unindexed session");
     app.app_server_target = AppServerTarget::Embedded;
@@ -867,7 +867,7 @@ async fn shared_overview_seeds_once_and_retains_locally_resumed_history() -> Res
     crate::legacy_core::config::set_project_trust_level(
         app.config.codex_home.as_path(),
         &test_path_buf("/"),
-        codex_protocol::config_types::TrustLevel::Trusted,
+        omc_protocol::config_types::TrustLevel::Trusted,
     )
     .map_err(std::io::Error::other)?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
@@ -1034,11 +1034,11 @@ async fn delayed_activity_restores_a_hidden_startup_task_on_either_backend() -> 
         .expect("materialize startup task"),
     )?;
     let turn =
-        ServerNotification::TurnStarted(codex_app_server_protocol::TurnStartedNotification {
+        ServerNotification::TurnStarted(omc_app_server_protocol::TurnStartedNotification {
             thread_id: startup.to_string(),
             turn: crate::app::tests::test_turn(
                 "turn",
-                codex_app_server_protocol::TurnStatus::InProgress,
+                omc_app_server_protocol::TurnStatus::InProgress,
                 Vec::new(),
             ),
         });
@@ -1047,12 +1047,12 @@ async fn delayed_activity_restores_a_hidden_startup_task_on_either_backend() -> 
         thread_name: Some("Started in another client".into()),
     });
     let unarchive = ServerNotification::ThreadUnarchived(
-        codex_app_server_protocol::ThreadUnarchivedNotification {
+        omc_app_server_protocol::ThreadUnarchivedNotification {
             thread_id: startup.to_string(),
         },
     );
     let pin = ServerNotification::ThreadSectionChanged(
-        codex_app_server_protocol::ThreadSectionChangedNotification {
+        omc_app_server_protocol::ThreadSectionChangedNotification {
             thread_id: startup.to_string(),
             section_id: Some("pinned".into()),
         },
@@ -1091,13 +1091,13 @@ async fn delayed_activity_restores_a_hidden_startup_task_on_either_backend() -> 
     for displayed in [owner, BackendId::new()] {
         app.bind_test_backend(displayed);
         for pinned in [true, false] {
-            let section_id = pinned.then(|| codex_state::PINNED_THREAD_SECTION_ID.to_string());
+            let section_id = pinned.then(|| omc_state::PINNED_THREAD_SECTION_ID.to_string());
             server
                 .request_handle()
-                .request_typed::<codex_app_server_protocol::ThreadSectionMoveResponse>(
+                .request_typed::<omc_app_server_protocol::ThreadSectionMoveResponse>(
                     ClientRequest::ThreadSectionMove {
                         request_id: RequestId::String(Uuid::new_v4().to_string()),
-                        params: codex_app_server_protocol::ThreadSectionMoveParams {
+                        params: omc_app_server_protocol::ThreadSectionMoveParams {
                             thread_id: startup.to_string(),
                             section_id: section_id.clone(),
                             before_thread_id: None,
@@ -1106,7 +1106,7 @@ async fn delayed_activity_restores_a_hidden_startup_task_on_either_backend() -> 
                 )
                 .await?;
             let changed = ServerNotification::ThreadSectionChanged(
-                codex_app_server_protocol::ThreadSectionChangedNotification {
+                omc_app_server_protocol::ThreadSectionChangedNotification {
                     thread_id: startup.to_string(),
                     section_id,
                 },
@@ -1278,7 +1278,7 @@ async fn agents_overview_details_show_available_attention() -> Result<()> {
     threads[2].name = None;
     threads[2].preview = "Investigate parser\nInclude edge cases\n".repeat(8);
     threads[2].model = Some("provider/".repeat(12));
-    threads[2].reasoning_effort = Some(codex_protocol::openai_models::ReasoningEffort::Custom(
+    threads[2].reasoning_effort = Some(omc_protocol::openai_models::ReasoningEffort::Custom(
         "deliberate".repeat(12),
     ));
     app.threads.overview.threads = threads
@@ -1330,7 +1330,7 @@ async fn agents_overview_details_show_available_attention() -> Result<()> {
     app.handle_app_server_event(
         &app_server,
         AppServerEvent::ServerNotification(Box::new(ServerNotification::ServerRequestResolved(
-            codex_app_server_protocol::ServerRequestResolvedNotification {
+            omc_app_server_protocol::ServerRequestResolvedNotification {
                 thread_id: child.to_string(),
                 request_id: RequestId::Integer(42),
             },
@@ -1349,7 +1349,7 @@ async fn agents_overview_details_show_available_attention() -> Result<()> {
         insta::assert_snapshot!("agents_overview_last_message", render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 96).replace(&format!("{project}  2"), &normalized_group).replace(&project, "/tmp/project"));
     });
     app.track_agents_overview_notification(&ServerNotification::ThreadReverted(
-        codex_app_server_protocol::ThreadRevertedNotification {
+        omc_app_server_protocol::ThreadRevertedNotification {
             thread_id: unloaded.to_string(),
         },
     ));
@@ -1403,7 +1403,7 @@ async fn agents_overview_details_render_markdown() {
     app.track_agents_overview_activity(
         thread_id,
         &ServerNotification::ItemCompleted(
-            codex_app_server_protocol::ItemCompletedNotification::new(
+            omc_app_server_protocol::ItemCompletedNotification::new(
                 thread.id.clone(),
                 "turn".into(),
                 ThreadItemPayload::AgentMessage {
@@ -1575,7 +1575,7 @@ async fn agents_overview_reasoning_uses_existing_events_and_expires_with_attachm
         .threads
         .insert(parent_id, Some(parent.clone()));
     app.track_agents_overview_notification(&ServerNotification::ItemCompleted(
-        codex_app_server_protocol::ItemCompletedNotification::new(
+        omc_app_server_protocol::ItemCompletedNotification::new(
             parent.id.clone(),
             "previous-turn".into(),
             ThreadItemPayload::AgentMessage {
@@ -2687,7 +2687,7 @@ async fn overview_resumes_without_reapplying_launch_permissions() -> Result<()> 
     server_config
         .permissions
         .approval_policy
-        .set(codex_protocol::protocol::AskForApproval::Never)?;
+        .set(omc_protocol::protocol::AskForApproval::Never)?;
     let mut thread_ids = Vec::new();
     for day in 1..=2 {
         thread_ids.push(ThreadId::from_string(
@@ -2716,9 +2716,9 @@ async fn overview_resumes_without_reapplying_launch_permissions() -> Result<()> 
     for thread_id in thread_ids {
         app.runtime_approvals_reviewer_override = Some(ApprovalsReviewer::AutoReview);
         app.harness_overrides.sandbox_mode =
-            Some(codex_protocol::config_types::SandboxMode::ReadOnly);
+            Some(omc_protocol::config_types::SandboxMode::ReadOnly);
         app.harness_overrides.approval_policy =
-            Some(codex_protocol::protocol::AskForApproval::UnlessTrusted);
+            Some(omc_protocol::protocol::AskForApproval::UnlessTrusted);
         app.config
             .permissions
             .set_permission_profile(PermissionProfile::read_only())?;
@@ -2787,7 +2787,7 @@ async fn overview_cold_resume_honors_working_directory_selection() -> Result<()>
         crate::legacy_core::config::set_project_trust_level(
             app.config.codex_home.as_path(),
             &chosen,
-            codex_protocol::config_types::TrustLevel::Trusted,
+            omc_protocol::config_types::TrustLevel::Trusted,
         )
         .map_err(|error| color_eyre::eyre::eyre!(error.to_string()))?;
         let thread_id = ThreadId::from_string(
@@ -2875,7 +2875,7 @@ async fn restored_server_permission_profile_survives_cd_without_turn_override() 
     crate::legacy_core::config::set_project_trust_level(
         app.config.codex_home.as_path(),
         &destination,
-        codex_protocol::config_types::TrustLevel::Trusted,
+        omc_protocol::config_types::TrustLevel::Trusted,
     )
     .map_err(|error| color_eyre::eyre::eyre!(error.to_string()))?;
     let mut app_server =
@@ -3136,11 +3136,11 @@ enum ResumeRoundTrip {
 }
 
 async fn check_resume_round_trip(round_trip: ResumeRoundTrip) -> Result<()> {
-    use codex_app_server_protocol::RequestId;
-    use codex_app_server_protocol::TurnStartParams;
-    use codex_app_server_protocol::TurnStartResponse;
-    use codex_app_server_protocol::TurnStatus;
-    use codex_model_provider_info::ModelProviderInfo;
+    use omc_app_server_protocol::RequestId;
+    use omc_app_server_protocol::TurnStartParams;
+    use omc_app_server_protocol::TurnStartResponse;
+    use omc_app_server_protocol::TurnStatus;
+    use omc_model_provider_info::ModelProviderInfo;
     use core_test_support::responses;
     use core_test_support::streaming_sse::StreamingSseChunk;
     use core_test_support::streaming_sse::start_streaming_sse_server;
@@ -3149,7 +3149,7 @@ async fn check_resume_round_trip(round_trip: ResumeRoundTrip) -> Result<()> {
         server: &mut AppServerSession,
         outgoing: ThreadId,
         status: TurnStatus,
-    ) -> Result<codex_app_server_protocol::Turn> {
+    ) -> Result<omc_app_server_protocol::Turn> {
         tokio::time::timeout(Duration::from_secs(/*secs*/ 5), async {
             loop {
                 let thread = server.thread_read(outgoing, /*include_turns*/ true).await?;
@@ -3286,7 +3286,7 @@ async fn check_resume_round_trip(round_trip: ResumeRoundTrip) -> Result<()> {
             app.enqueue_thread_notification(
                 outgoing,
                 ServerNotification::TurnCompleted(
-                    codex_app_server_protocol::TurnCompletedNotification {
+                    omc_app_server_protocol::TurnCompletedNotification {
                         thread_id: outgoing.to_string(),
                         turn,
                     },
@@ -3314,7 +3314,7 @@ async fn check_resume_round_trip(round_trip: ResumeRoundTrip) -> Result<()> {
                         request_id: RequestId::String(Uuid::new_v4().to_string()),
                         params: TurnStartParams {
                             thread_id: target.thread_id.to_string(),
-                            input: vec![codex_app_server_protocol::UserInput::Text {
+                            input: vec![omc_app_server_protocol::UserInput::Text {
                                 text: "Keep working".into(),
                                 text_elements: Vec::new(),
                             }],
@@ -3333,15 +3333,15 @@ async fn check_resume_round_trip(round_trip: ResumeRoundTrip) -> Result<()> {
             };
             app.thread_ledger.current_mut().chat_widget.handle_server_notification(
                 ServerNotification::TurnStarted(
-                    codex_app_server_protocol::TurnStartedNotification {
+                    omc_app_server_protocol::TurnStartedNotification {
                         thread_id: target.thread_id.to_string(),
-                        turn: running_turn.unwrap_or_else(|| codex_app_server_protocol::Turn {
+                        turn: running_turn.unwrap_or_else(|| omc_app_server_protocol::Turn {
                             id: "turn-with-follow-up".to_string(),
                             client_turn_id: None,
                             root_turn_id: None,
-                            items_view: codex_app_server_protocol::TurnItemsView::Full,
+                            items_view: omc_app_server_protocol::TurnItemsView::Full,
                             items: Vec::new(),
-                            status: codex_app_server_protocol::TurnStatus::InProgress,
+                            status: omc_app_server_protocol::TurnStatus::InProgress,
                             error: None,
                             started_at: None,
                             completed_at: None,
@@ -3447,7 +3447,7 @@ async fn check_resume_round_trip(round_trip: ResumeRoundTrip) -> Result<()> {
     };
     assert_eq!(
         submitted,
-        vec![vec![codex_app_server_protocol::UserInput::Text {
+        vec![vec![omc_app_server_protocol::UserInput::Text {
             text: expected_text,
             text_elements: Vec::new(),
         }]]
@@ -3561,7 +3561,7 @@ async fn command_center_attach_conflict_opens_read_only_and_retries() -> Result<
         crate::legacy_core::config::set_project_trust_level(
             app.config.codex_home.as_path(),
             &cwd,
-            codex_protocol::config_types::TrustLevel::Trusted,
+            omc_protocol::config_types::TrustLevel::Trusted,
         )
         .map_err(std::io::Error::other)?;
     }
@@ -3637,7 +3637,7 @@ async fn command_center_attach_conflict_opens_read_only_and_retries() -> Result<
 
     // A confirmed Read Only choice supersedes --yolo, even while viewing another task.
     app.harness_overrides.sandbox_mode =
-        Some(codex_protocol::config_types::SandboxMode::DangerFullAccess);
+        Some(omc_protocol::config_types::SandboxMode::DangerFullAccess);
     app.harness_overrides.approval_policy = Some(AskForApproval::Never.to_core());
     app.thread_ledger.current_mut().chat_widget.set_permission_profile_with_active_profile(
         PermissionProfile::read_only(),
@@ -3734,7 +3734,7 @@ async fn command_center_attach_conflict_opens_read_only_and_retries() -> Result<
     );
     assert!(
         server
-            .thread_loaded_list(codex_app_server_protocol::ThreadLoadedListParams {
+            .thread_loaded_list(omc_app_server_protocol::ThreadLoadedListParams {
                 cursor: None,
                 limit: None,
             })
@@ -4166,7 +4166,7 @@ async fn overview_grouping_persists_across_config_reloads() -> Result<()> {
             Box::pin(app.handle_event(&mut tui, &mut server, event)).await?;
         }
 
-        let mut loader = codex_config::LoaderOverrides::without_managed_config_for_tests();
+        let mut loader = omc_config::LoaderOverrides::without_managed_config_for_tests();
         loader.user_config_path = Some(AbsolutePathBuf::try_from(config_path.clone())?);
         let config = ConfigBuilder::default()
             .codex_home(home.path().to_path_buf())

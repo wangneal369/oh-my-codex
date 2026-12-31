@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::SessionSource;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::SessionSource;
+use omc_utils_absolute_path::test_support::PathExt;
 use pretty_assertions::assert_eq;
 
 use super::*;

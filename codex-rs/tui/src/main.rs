@@ -3,13 +3,13 @@
 #![recursion_limit = "256"]
 
 use clap::Parser;
-use codex_arg0::Arg0DispatchPaths;
-use codex_arg0::arg0_dispatch_or_else;
-use codex_config::LoaderOverrides;
-use codex_tui::Cli;
-use codex_tui::ExitReason;
-use codex_tui::run_main;
-use codex_utils_cli::CliConfigOverrides;
+use omc_arg0::Arg0DispatchPaths;
+use omc_arg0::arg0_dispatch_or_else;
+use omc_config::LoaderOverrides;
+use omc_tui::Cli;
+use omc_tui::ExitReason;
+use omc_tui::run_main;
+use omc_utils_cli::CliConfigOverrides;
 use std::io::Write;
 
 #[derive(Parser, Debug)]
@@ -22,12 +22,12 @@ struct TopCli {
 }
 
 fn main() -> anyhow::Result<()> {
-    codex_build_info::initialize!();
+    omc_build_info::initialize!();
     arg0_dispatch_or_else(|arg0_paths: Arg0DispatchPaths| async move {
         let top_cli = TopCli::parse();
         let mut inner = top_cli.inner;
         inner.shared.override_usage =
-            codex_utils_cli::OverrideUsage::capture(&top_cli.config_overrides)
+            omc_utils_cli::OverrideUsage::capture(&top_cli.config_overrides)
                 .map_err(anyhow::Error::msg)?;
         inner
             .config_overrides

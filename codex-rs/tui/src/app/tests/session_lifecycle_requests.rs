@@ -16,29 +16,29 @@ use app_test_support::create_fake_paginated_rollout;
 use app_test_support::create_fake_parented_rollout_with_source;
 use app_test_support::create_fake_rollout;
 use app_test_support::rollout_path;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::JSONRPCRequest;
-use codex_app_server_protocol::SortDirection;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadItemsListCursor;
-use codex_app_server_protocol::ThreadItemsListParams;
-use codex_app_server_protocol::ThreadItemsListResponse;
-use codex_app_server_protocol::ThreadStatus;
-use codex_context_fragments::side_conversation_boundary;
-use codex_protocol::AgentPath;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::items::AgentMessageItem;
-use codex_protocol::items::EnteredReviewModeItem;
-use codex_protocol::items::ExitedReviewModeItem;
-use codex_protocol::items::TurnItem;
-use codex_protocol::items::UserMessageItem;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::ReviewTarget;
-use codex_protocol::user_input::UserInput as CoreUserInput;
-use codex_state::SqliteConfig;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::JSONRPCRequest;
+use omc_app_server_protocol::SortDirection;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadItemsListCursor;
+use omc_app_server_protocol::ThreadItemsListParams;
+use omc_app_server_protocol::ThreadItemsListResponse;
+use omc_app_server_protocol::ThreadStatus;
+use omc_context_fragments::side_conversation_boundary;
+use omc_protocol::AgentPath;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::items::AgentMessageItem;
+use omc_protocol::items::EnteredReviewModeItem;
+use omc_protocol::items::ExitedReviewModeItem;
+use omc_protocol::items::TurnItem;
+use omc_protocol::items::UserMessageItem;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::ReviewTarget;
+use omc_protocol::user_input::UserInput as CoreUserInput;
+use omc_state::SqliteConfig;
 use futures::StreamExt;
 use pretty_assertions::assert_eq;
 use std::sync::Mutex;
@@ -52,7 +52,7 @@ use tokio::task::JoinHandle;
 
 
 fn completed_item(id: ThreadId, turn: &str, item: ThreadItemPayload) -> ServerNotification {
-    use codex_app_server_protocol::ItemCompletedNotification;
+    use omc_app_server_protocol::ItemCompletedNotification;
     ServerNotification::ItemCompleted(ItemCompletedNotification::new(
         id.to_string(),
         turn.into(),
@@ -78,7 +78,7 @@ fn is_user_turn(event: &AppEvent) -> bool {
 fn question_item(id: ThreadId, request: &str) -> ServerNotification {
     let mut item = test_agent_message(request, "Which way?");
     if let ThreadItemPayload::AgentMessage { questions, .. } = &mut item {
-        *questions = Some(vec![codex_app_server_protocol::AsyncUserInputQuestion {
+        *questions = Some(vec![omc_app_server_protocol::AsyncUserInputQuestion {
             title: "Which way?".into(),
             options: None,
         }]);
@@ -129,7 +129,7 @@ async fn cloud_question_draft_survives_a_partial_preload_until_its_outcome_arriv
 #[tokio::test]
 async fn replayed_start_and_question_cannot_reopen_a_settled_turn() {
     let interrupted = Turn {
-        items_view: codex_app_server_protocol::TurnItemsView::NotLoaded,
+        items_view: omc_app_server_protocol::TurnItemsView::NotLoaded,
         ..test_turn("current", TurnStatus::Interrupted, vec![])
     };
     for turns in [
@@ -359,7 +359,7 @@ async fn returning_from_side_chat_reads_parent_only_when_reattaching() -> Result
                 .thread_set_name(parent, "Saved parent".to_string())
                 .await?;
             server
-                .thread_settings_update(codex_app_server_protocol::ThreadSettingsUpdateParams {
+                .thread_settings_update(omc_app_server_protocol::ThreadSettingsUpdateParams {
                     thread_id: parent.to_string(),
                     permissions: Some(":workspace".into()),
                     ..Default::default()
@@ -431,7 +431,7 @@ async fn same_thread_retry_keeps_subscription_and_restores_draft() -> Result<()>
     crate::legacy_core::config::set_project_trust_level(
         app.config.codex_home.as_path(),
         app.config.cwd.as_path(),
-        codex_protocol::config_types::TrustLevel::Trusted,
+        omc_protocol::config_types::TrustLevel::Trusted,
     )
     .map_err(std::io::Error::other)?;
     app.harness_overrides.cwd = Some(app.config.cwd.to_path_buf());
@@ -593,22 +593,22 @@ pub(super) async fn start_recording_app_server_with_realtime_speech(
     loader_overrides: LoaderOverrides,
 ) -> Result<RecordingAppServer> {
     let mut embedded = crate::start_embedded_app_server(
-        codex_arg0::Arg0DispatchPaths::default(),
+        omc_arg0::Arg0DispatchPaths::default(),
         config.clone(),
         Vec::new(),
         loader_overrides,
         /*strict_config*/ false,
-        codex_config::CloudConfigBundleLoader::default(),
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        omc_config::CloudConfigBundleLoader::default(),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         Default::default(),
-        &mut codex_app_server_client::EmbeddedStorage::default(),
+        &mut omc_app_server_client::EmbeddedStorage::default(),
     )
     .await?;
     let permissions_reader = embedded.thread_permissions_reader();
     let requests = Arc::new(Mutex::new(Vec::new()));
     let request_sink = Arc::clone(&requests);
     let (client, mut commands, events_tx) =
-        codex_app_server_client::InProcessAppServerClient::channel_with_permissions(
+        omc_app_server_client::InProcessAppServerClient::channel_with_permissions(
             /*capacity*/ 64,
             permissions_reader,
         );
@@ -623,7 +623,7 @@ pub(super) async fn start_recording_app_server_with_realtime_speech(
                 event = embedded.next_event() => {
                     let Some(event) = event else { break };
                     let forward = match &event {
-                        codex_app_server_client::InProcessServerEvent::ServerNotification(notification) => {
+                        omc_app_server_client::InProcessServerEvent::ServerNotification(notification) => {
                             history_capabilities == HistoryCapabilities::CurrentWithLiveNotifications
                                 || matches!(
                                     **notification,
@@ -641,7 +641,7 @@ pub(super) async fn start_recording_app_server_with_realtime_speech(
             };
             let Some(command) = command else { break };
             match command {
-                codex_app_server_client::InProcessCommand::Request {
+                omc_app_server_client::InProcessCommand::Request {
                     request,
                     response_tx,
                 } => {
@@ -709,7 +709,7 @@ pub(super) async fn start_recording_app_server_with_realtime_speech(
                             RealtimeRequestBehavior::AcceptSpeech
                                 | RealtimeRequestBehavior::AcceptSpeechAndStallStop
                         ) && recorded.method == "thread/realtime/appendSpeech");
-                    let response: codex_app_server_client::RequestResult = if fake_realtime_response
+                    let response: omc_app_server_client::RequestResult = if fake_realtime_response
                     {
                         Ok(serde_json::json!({}))
                     } else if (matches!(
@@ -944,14 +944,14 @@ pub(super) async fn start_recording_app_server_with_realtime_speech(
                     };
                     let _ = response_tx.send(Ok(response));
                 }
-                codex_app_server_client::InProcessCommand::Notify {
+                omc_app_server_client::InProcessCommand::Notify {
                     notification,
                     response_tx,
                 } => {
                     let result = embedded.notify(notification).await;
                     let _ = response_tx.send(result);
                 }
-                codex_app_server_client::InProcessCommand::ResolveServerRequest {
+                omc_app_server_client::InProcessCommand::ResolveServerRequest {
                     request_id,
                     result,
                     response_tx,
@@ -968,7 +968,7 @@ pub(super) async fn start_recording_app_server_with_realtime_speech(
                     let res = embedded.resolve_server_request(request_id, result).await;
                     let _ = response_tx.send(res);
                 }
-                codex_app_server_client::InProcessCommand::RejectServerRequest {
+                omc_app_server_client::InProcessCommand::RejectServerRequest {
                     request_id,
                     error,
                     response_tx,
@@ -985,7 +985,7 @@ pub(super) async fn start_recording_app_server_with_realtime_speech(
                     let res = embedded.reject_server_request(request_id, error).await;
                     let _ = response_tx.send(res);
                 }
-                codex_app_server_client::InProcessCommand::Shutdown { response_tx } => {
+                omc_app_server_client::InProcessCommand::Shutdown { response_tx } => {
                     let res = embedded.shutdown().await;
                     let _ = response_tx.send(res);
                     return Ok(());
@@ -999,7 +999,7 @@ pub(super) async fn start_recording_app_server_with_realtime_speech(
     Ok((
         AppServerSession::new(
             crate::backend_id::BackendId::new(),
-            codex_app_server_client::AppServerClient::InProcess(client),
+            omc_app_server_client::AppServerClient::InProcess(client),
             thread_params_mode,
         )
         .with_local_codex_home(&config.codex_home),
@@ -1189,8 +1189,8 @@ async fn approve_for_me_updates_only_the_initially_resumed_thread() -> Result<()
     };
     let defaults = permissions(&loaded.session);
 
-    let mut preset = codex_utils_cli::CliConfigOverrides::default();
-    codex_utils_cli::SharedCliOptions {
+    let mut preset = omc_utils_cli::CliConfigOverrides::default();
+    omc_utils_cli::SharedCliOptions {
         auto_review: true,
         ..Default::default()
     }
@@ -1550,7 +1550,7 @@ async fn external_transport_registers_dynamic_tools_and_finds_task_mentions() ->
     app_server
         .thread_inject_items(target_id, vec![side_conversation_boundary()])
         .await?;
-    codex_rollout::state_db::try_init(&app.config)
+    omc_rollout::state_db::try_init(&app.config)
         .await
         .map_err(|err| color_eyre::eyre::eyre!("{err:#}"))?
         .set_thread_preview_if_empty(target_id, "Review database migration")
@@ -1812,17 +1812,17 @@ async fn local_daemon_registers_approval_gated_mcp_tools_for_both_start_paths_sc
     .await?;
     assert!(startup.task_tools_available);
 
-    let inventory: codex_app_server_protocol::ListMcpServerStatusResponse = app_server
+    let inventory: omc_app_server_protocol::ListMcpServerStatusResponse = app_server
         .request_handle()
         .request_typed(ClientRequest::McpServerStatusList {
             request_id: AppServerRequestId::String("tui-tool-inventory".to_string()),
-            params: codex_app_server_protocol::ListMcpServerStatusParams {
+            params: omc_app_server_protocol::ListMcpServerStatusParams {
                 connector_id: None,
                 environment_id: None,
                 server_name: None,
                 cursor: None,
                 limit: None,
-                detail: Some(codex_app_server_protocol::McpServerStatusDetail::ToolsAndAuthOnly),
+                detail: Some(omc_app_server_protocol::McpServerStatusDetail::ToolsAndAuthOnly),
                 thread_id: Some(thread_id.to_string()),
             },
         })
@@ -1879,7 +1879,7 @@ async fn local_daemon_registers_approval_gated_mcp_tools_for_both_start_paths_sc
     let mcp_url = starts[0]["config"]["mcp_servers.codex_tui"]["url"]
         .as_str()
         .expect("MCP server URL");
-    let unauthorized = codex_http_client::HttpClientBuilder::new()
+    let unauthorized = omc_http_client::HttpClientBuilder::new()
         .build_direct()?
         .post(mcp_url)
         .send()
@@ -1888,7 +1888,7 @@ async fn local_daemon_registers_approval_gated_mcp_tools_for_both_start_paths_sc
 
     app.config
         .web_search_mode
-        .set(codex_protocol::config_types::WebSearchMode::Disabled)?;
+        .set(omc_protocol::config_types::WebSearchMode::Disabled)?;
     let delegation_source = create_history_rollout(
         &app.config,
         ThreadHistoryMode::Legacy,
@@ -1924,7 +1924,7 @@ async fn local_daemon_registers_approval_gated_mcp_tools_for_both_start_paths_sc
         .expect("forked task request");
     assert!(token(&forked) != token(&resumed));
     let authorization = token(&resumed);
-    let client = codex_http_client::HttpClientBuilder::new().build_direct()?;
+    let client = omc_http_client::HttpClientBuilder::new().build_direct()?;
     let call_as = |id: u32, caller: ThreadId, tool: &'static str, arguments: serde_json::Value| {
         client
             .post(mcp_url)
@@ -2157,7 +2157,7 @@ async fn local_mcp_respects_configured_servers_and_managed_requirements() -> Res
         }
         let inventory = crate::app::background_requests::fetch_all_mcp_server_statuses(
             app_server.request_handle(),
-            codex_app_server_protocol::McpServerStatusDetail::ToolsAndAuthOnly,
+            omc_app_server_protocol::McpServerStatusDetail::ToolsAndAuthOnly,
             Some(started.session.thread_id),
         )
         .await?;
@@ -2227,10 +2227,10 @@ async fn embedded_server_dispatches_only_its_own_dynamic_tools() -> Result<()> {
     for (id, namespace, expected_success) in [(100, "codex_app", false), (101, "codex_tui", true)] {
         app.handle_app_server_event(
             &app_server,
-            codex_app_server_client::AppServerEvent::ServerRequest(Box::new(
+            omc_app_server_client::AppServerEvent::ServerRequest(Box::new(
                 ServerRequest::DynamicToolCall {
                     request_id: AppServerRequestId::Integer(id),
-                    params: codex_app_server_protocol::DynamicToolCallParams {
+                    params: omc_app_server_protocol::DynamicToolCallParams {
                         supported_result_format: None,
                         thread_id: "thread-1".to_string(),
                         turn_id: "turn-1".to_string(),
@@ -2265,8 +2265,8 @@ async fn embedded_server_dispatches_only_its_own_dynamic_tools() -> Result<()> {
 async fn dynamic_tool_requests_ignore_other_namespaces_and_dispatch_tui_namespace() -> Result<()> {
     use HistoryCapabilities::ConfigReadUnsupported;
     use HistoryCapabilities::Current;
-    use codex_app_server_protocol::AuthMode::ApiKey;
-    use codex_app_server_protocol::AuthMode::Chatgpt;
+    use omc_app_server_protocol::AuthMode::ApiKey;
+    use omc_app_server_protocol::AuthMode::Chatgpt;
 
     let on = Some(true);
     let blue = Some("daybreakBlue");
@@ -2325,7 +2325,7 @@ async fn dynamic_tool_requests_ignore_other_namespaces_and_dispatch_tui_namespac
 
 async fn check_dynamic_tool_requests(
     rollout_enabled: bool,
-    auth_mode: codex_app_server_protocol::AuthMode,
+    auth_mode: omc_app_server_protocol::AuthMode,
     api_key_cyber_access_programs: bool,
     configured_daybreak: Option<bool>,
     history_capabilities: HistoryCapabilities,
@@ -2343,13 +2343,13 @@ async fn check_dynamic_tool_requests(
     app.config.model_provider.base_url = Some(api_url.clone());
     app.config.codex_home = codex_home.path().to_path_buf().abs();
     app.config.sqlite = SqliteConfig::new_for_testing(codex_home.path().abs());
-    let mut catalog = codex_models_manager::bundled_models_response()?;
+    let mut catalog = omc_models_manager::bundled_models_response()?;
     for model in &mut catalog.models {
         model.available_access_programs =
-            Some(codex_protocol::openai_models::ModelAccessPrograms {
+            Some(omc_protocol::openai_models::ModelAccessPrograms {
                 daybreak_availability: Default::default(),
                 has_unknown_cyber_programs: false,
-                cyber: vec![codex_protocol::turn_input::CyberAccessProgram::DaybreakBlue],
+                cyber: vec![omc_protocol::turn_input::CyberAccessProgram::DaybreakBlue],
             });
     }
     let catalog_path = codex_home.path().join("models.json");
@@ -2367,28 +2367,28 @@ async fn check_dynamic_tool_requests(
     )?;
     app.config.chatgpt_base_url = backend_url;
     app.config.model_catalog = Some(catalog);
-    app.config.cli_auth_credentials_store_mode = codex_login::AuthCredentialsStoreMode::File;
+    app.config.cli_auth_credentials_store_mode = omc_login::AuthCredentialsStoreMode::File;
     app_test_support::write_chatgpt_auth(
         codex_home.path(),
         app_test_support::ChatGptAuthFixture::new("test-token")
             .chatgpt_user_id("test-user")
             .plan_type("plus"),
-        codex_login::AuthCredentialsStoreMode::File,
+        omc_login::AuthCredentialsStoreMode::File,
     )
     .expect("write fixture auth");
-    if auth_mode == codex_app_server_protocol::AuthMode::ApiKey {
-        codex_login::login_with_api_key(
+    if auth_mode == omc_app_server_protocol::AuthMode::ApiKey {
+        omc_login::login_with_api_key(
             codex_home.path(),
             "test-key",
-            codex_login::AuthCredentialsStoreMode::File,
-            codex_login::AuthKeyringBackendKind::default(),
+            omc_login::AuthCredentialsStoreMode::File,
+            omc_login::AuthKeyringBackendKind::default(),
         )?;
     }
     app.config
         .permissions
         .set_permission_profile(PermissionProfile::workspace_write_with(
             &[app.config.cwd.clone()],
-            codex_protocol::permissions::NetworkSandboxPolicy::Restricted,
+            omc_protocol::permissions::NetworkSandboxPolicy::Restricted,
             /*exclude_tmpdir_env_var*/ true,
             /*exclude_slash_tmp*/ true,
         ))?;
@@ -2411,10 +2411,10 @@ async fn check_dynamic_tool_requests(
     for namespace in [Some("codex_app"), None] {
         app.handle_app_server_event(
             &app_server,
-            codex_app_server_client::AppServerEvent::ServerRequest(Box::new(
+            omc_app_server_client::AppServerEvent::ServerRequest(Box::new(
                 ServerRequest::DynamicToolCall {
                     request_id: AppServerRequestId::Integer(100),
-                    params: codex_app_server_protocol::DynamicToolCallParams {
+                    params: omc_app_server_protocol::DynamicToolCallParams {
                         supported_result_format: None,
                         thread_id: thread_id.clone(),
                         turn_id: "turn-1".to_string(),
@@ -2432,10 +2432,10 @@ async fn check_dynamic_tool_requests(
 
     app.handle_app_server_event(
         &app_server,
-        codex_app_server_client::AppServerEvent::ServerRequest(Box::new(
+        omc_app_server_client::AppServerEvent::ServerRequest(Box::new(
             ServerRequest::DynamicToolCall {
                 request_id: AppServerRequestId::Integer(101),
-                params: codex_app_server_protocol::DynamicToolCallParams {
+                params: omc_app_server_protocol::DynamicToolCallParams {
                     supported_result_format: None,
                     thread_id: thread_id.clone(),
                     turn_id: "turn-1".to_string(),
@@ -2494,10 +2494,10 @@ async fn check_dynamic_tool_requests(
 
     app.handle_app_server_event(
         &app_server,
-        codex_app_server_client::AppServerEvent::ServerRequest(Box::new(
+        omc_app_server_client::AppServerEvent::ServerRequest(Box::new(
             ServerRequest::DynamicToolCall {
                 request_id: AppServerRequestId::Integer(102),
-                params: codex_app_server_protocol::DynamicToolCallParams {
+                params: omc_app_server_protocol::DynamicToolCallParams {
                     supported_result_format: None,
                     thread_id: thread_id.clone(),
                     turn_id: "turn-1".to_string(),
@@ -2529,10 +2529,10 @@ async fn check_dynamic_tool_requests(
     {
         app.handle_app_server_event(
             &app_server,
-            codex_app_server_client::AppServerEvent::ServerRequest(Box::new(
+            omc_app_server_client::AppServerEvent::ServerRequest(Box::new(
                 ServerRequest::DynamicToolCall {
                     request_id: AppServerRequestId::String(format!("rejected-{index}")),
-                    params: codex_app_server_protocol::DynamicToolCallParams {
+                    params: omc_app_server_protocol::DynamicToolCallParams {
                         supported_result_format: None,
                         thread_id: thread_id.clone(),
                         turn_id: "turn-1".to_string(),
@@ -2567,13 +2567,13 @@ async fn check_dynamic_tool_requests(
             crate::app_server_session::ResumeModelSettings::RestoreFromThread,
         )
         .await?;
-    let project: codex_app_server_protocol::ProjectCreateResponse = app_server
+    let project: omc_app_server_protocol::ProjectCreateResponse = app_server
         .request_handle()
         .request_typed(ClientRequest::ProjectCreate {
             request_id: AppServerRequestId::String("create-source-project".to_string()),
-            params: codex_app_server_protocol::ProjectCreateParams {
+            params: omc_app_server_protocol::ProjectCreateParams {
                 name: "Source project".to_string(),
-                roots: vec![codex_app_server_protocol::ProjectRoot {
+                roots: vec![omc_app_server_protocol::ProjectRoot {
                     path: app.config.cwd.clone(),
                 }],
                 metadata: None,
@@ -2581,11 +2581,11 @@ async fn check_dynamic_tool_requests(
             },
         })
         .await?;
-    let _: codex_app_server_protocol::ThreadMetadataUpdateResponse = app_server
+    let _: omc_app_server_protocol::ThreadMetadataUpdateResponse = app_server
         .request_handle()
         .request_typed(ClientRequest::ThreadMetadataUpdate {
             request_id: AppServerRequestId::String("assign-source-project".to_string()),
-            params: codex_app_server_protocol::ThreadMetadataUpdateParams {
+            params: omc_app_server_protocol::ThreadMetadataUpdateParams {
                 thread_id: creation_source.to_string(),
                 project_id: Some(project.project.id.clone()),
                 daybreak_enabled: Some(false),
@@ -2593,13 +2593,13 @@ async fn check_dynamic_tool_requests(
             },
         })
         .await?;
-    let source_settings: codex_app_server_protocol::ThreadResumeResponse = app_server
+    let source_settings: omc_app_server_protocol::ThreadResumeResponse = app_server
         .request_handle()
         .request_typed(ClientRequest::ThreadResume {
             request_id: AppServerRequestId::String("read-source-sandbox".to_string()),
-            params: codex_app_server_protocol::ThreadResumeParams {
+            params: omc_app_server_protocol::ThreadResumeParams {
                 thread_id: creation_source.to_string(),
-                ..codex_app_server_protocol::ThreadResumeParams::default()
+                ..omc_app_server_protocol::ThreadResumeParams::default()
             },
         })
         .await?;
@@ -2612,7 +2612,7 @@ async fn check_dynamic_tool_requests(
         &app,
         &app_server,
         AppServerRequestId::Integer(103),
-        codex_app_server_protocol::DynamicToolCallParams {
+        omc_app_server_protocol::DynamicToolCallParams {
             supported_result_format: None,
             thread_id: creation_source.to_string(),
             turn_id: "turn-1".to_string(),
@@ -2728,7 +2728,7 @@ async fn check_dynamic_tool_requests(
     assert_eq!(turn["sandboxPolicy"], source_sandbox);
     app.handle_app_server_event(
         &app_server,
-        codex_app_server_client::AppServerEvent::ServerRequest(Box::new(exec_approval_request(
+        omc_app_server_client::AppServerEvent::ServerRequest(Box::new(exec_approval_request(
             created_thread_id,
             "turn-2",
             "item-1",
@@ -2748,7 +2748,7 @@ async fn check_dynamic_tool_requests(
             &config_path,
             config.replacen("daybreak = true", "daybreak = false", 1),
         )?;
-    } else if auth_mode == codex_app_server_protocol::AuthMode::ApiKey {
+    } else if auth_mode == omc_app_server_protocol::AuthMode::ApiKey {
         // Refreshed settings can advertise forwarding on a running session that started without it.
         std::fs::write(
             &config_path,
@@ -2763,7 +2763,7 @@ async fn check_dynamic_tool_requests(
         &app,
         &app_server,
         AppServerRequestId::Integer(104),
-        codex_app_server_protocol::DynamicToolCallParams {
+        omc_app_server_protocol::DynamicToolCallParams {
             supported_result_format: None,
             thread_id: thread_id.clone(),
             turn_id: "turn-1".to_string(),
@@ -2869,7 +2869,7 @@ async fn older_pagination_reconciles_review_prompts_across_page_boundaries() -> 
     let (mut app, codex_home) = make_history_test_app().await?;
     // The inline scrollback row cap fixes the page boundary around the review marker.
     app.local_settings.transcript_mode = crate::transcript_mode::TranscriptMode::Terminal;
-    app.local_settings.tui.alternate_screen = codex_config::types::AltScreenMode::Never;
+    app.local_settings.tui.alternate_screen = omc_config::types::AltScreenMode::Never;
     app.local_settings.tui.terminal_resize_reflow_max_rows = Some(100);
     let thread_id = create_fake_paginated_rollout(
         codex_home.path(),
@@ -3332,7 +3332,7 @@ async fn remote_legacy_history_start_negotiates_once_for_resume_and_fork() -> Re
     let (_status_sender, status_updates) = tokio::sync::broadcast::channel(/*capacity*/ 1);
     let response = crate::dynamic_tools::execute(
         app_server.request_handle(),
-        codex_app_server_protocol::DynamicToolCallParams {
+        omc_app_server_protocol::DynamicToolCallParams {
             supported_result_format: None,
             thread_id: started.session.thread_id.to_string(),
             turn_id: "source-turn".to_string(),
@@ -3344,7 +3344,7 @@ async fn remote_legacy_history_start_negotiates_once_for_resume_and_fork() -> Re
                 "timeoutMs": 0
             }),
         },
-        codex_app_server_protocol::ThreadStartParams::default(),
+        omc_app_server_protocol::ThreadStartParams::default(),
         app.config.features.get().clone(),
         status_updates,
         /*origin*/ None,
@@ -3759,9 +3759,9 @@ async fn agents_overview_seeds_loaded_threads_when_recent_listing_is_unavailable
                     &app_server,
                     AppServerEvent::ServerNotification(Box::new(
                         ServerNotification::ThreadStatusChanged(
-                            codex_app_server_protocol::ThreadStatusChangedNotification {
+                            omc_app_server_protocol::ThreadStatusChangedNotification {
                                 thread_id: id.to_string(),
-                                status: codex_app_server_protocol::ThreadStatus::Idle,
+                                status: omc_app_server_protocol::ThreadStatus::Idle,
                             },
                         ),
                     )),
@@ -4046,7 +4046,7 @@ async fn managed_worktree_transitions_bind_owner_and_preserve_only_fork_history(
     crate::legacy_core::config::set_project_trust_level(
         &home,
         &source,
-        codex_protocol::config_types::TrustLevel::Trusted,
+        omc_protocol::config_types::TrustLevel::Trusted,
     )
     .map_err(|error| color_eyre::eyre::eyre!(error.to_string()))?;
     let destination = format!(
@@ -4147,8 +4147,8 @@ experimental_bearer_token = "test"
     server.thread_inject_items(original, vec![serde_json::from_value(serde_json::json!({
         "type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "managed fork history"}]
     }))?]).await?;
-    let manager = codex_worktree::WorktreeManager::new(
-        codex_worktree::WorktreeSettings::for_cli(&home, /*desktop*/ None)
+    let manager = omc_worktree::WorktreeManager::new(
+        omc_worktree::WorktreeSettings::for_cli(&home, /*desktop*/ None)
             .map_err(|error| color_eyre::eyre::eyre!(error.to_string()))?,
     );
     let mut browser_entries = Vec::new();
@@ -4403,7 +4403,7 @@ terminal_visualization_instructions = true
         }))?]).await?;
         let rollout = app.thread_ledger.current_mut().chat_widget.rollout_path().expect("replacement rollout");
         let mut history = fs::read(&rollout)?;
-        let metadata = codex_rollout::read_session_meta_line(&rollout).await?;
+        let metadata = omc_rollout::read_session_meta_line(&rollout).await?;
         assert_eq!(metadata.meta.history_base.is_some(), fork);
         if let Some(base) = metadata.meta.history_base {
             assert!(fork, "New must not inherit history");
@@ -4435,7 +4435,7 @@ terminal_visualization_instructions = true
         browser_entries
     );
     let unowned = manager
-        .create(&codex_worktree::CreateWorktree {
+        .create(&omc_worktree::CreateWorktree {
             source_cwd: source.clone(),
             base: None,
         })
@@ -4461,7 +4461,7 @@ terminal_visualization_instructions = true
     }
     let missing_owner = ThreadId::new();
     let missing_checkout = manager
-        .create(&codex_worktree::CreateWorktree {
+        .create(&omc_worktree::CreateWorktree {
             source_cwd: source.clone(),
             base: None,
         })
@@ -4572,9 +4572,9 @@ terminal_visualization_instructions = true
         .set_times(std::fs::FileTimes::new().set_modified(
             std::time::SystemTime::now() - std::time::Duration::from_secs(8 * 24 * 60 * 60),
         ))?;
-    codex_rollout::spawn_rollout_compression_worker(
+    omc_rollout::spawn_rollout_compression_worker(
         home.clone(),
-        codex_rollout::RolloutCompressionTrigger::Startup,
+        omc_rollout::RolloutCompressionTrigger::Startup,
     );
     tokio::time::timeout(std::time::Duration::from_secs(10), async {
         while saved_path.exists() || !saved_path.with_extension("jsonl.zst").is_file() {
@@ -4661,7 +4661,7 @@ fn run_embedded_tui_scenario(
 }
 
 async fn change_directory_scenario() -> Result<()> {
-    use codex_protocol::config_types::TrustLevel as T;
+    use omc_protocol::config_types::TrustLevel as T;
     use serde_json::json;
     use std::fs;
 
@@ -4818,7 +4818,7 @@ async fn change_directory_scenario() -> Result<()> {
         if kind == "restored" {
             profile.permission_profile = PermissionProfile::workspace_write_with(
                 &[failed.clone().abs()],
-                codex_protocol::permissions::NetworkSandboxPolicy::Restricted,
+                omc_protocol::permissions::NetworkSandboxPolicy::Restricted,
                 /*exclude_tmpdir_env_var*/ false,
                 /*exclude_slash_tmp*/ false,
             );
@@ -4995,12 +4995,12 @@ async fn change_directory_scenario() -> Result<()> {
     let forked_rollout = app.thread_ledger.current_mut().chat_widget.rollout_path().expect("forked rollout");
     assert!(fs::read_to_string(&rollout)?.contains("saved history"));
     let copied = fs::read_to_string(&forked_rollout)?;
-    let meta = codex_rollout::read_session_meta_line(&forked_rollout).await?;
+    let meta = omc_rollout::read_session_meta_line(&forked_rollout).await?;
     let base = meta.meta.history_base;
     assert!(copied.contains("saved history") || base.is_some_and(|h| h.thread_id == original));
     assert_eq!(app.config.cwd, trusted.clone().abs());
     let configured = app.root_session().await.expect("session");
-    let source = codex_utils_path_uri::PathUri::from_abs_path(&agents.abs());
+    let source = omc_utils_path_uri::PathUri::from_abs_path(&agents.abs());
     assert!(configured.instruction_source_paths.contains(&source));
     assert_eq!(configured.approvals_reviewer, ApprovalsReviewer::AutoReview);
     let earlier_skills_requests = recorded_params(&requests, "skills/list");
@@ -5200,7 +5200,7 @@ fn fresh_session_keeps_its_name_and_draft_when_cycling_backends() -> Result<()> 
                 let codex_home = tempdir()?;
                 app.config.codex_home = codex_home.path().to_path_buf().abs();
                 app.config.sqlite = SqliteConfig::new_for_testing(codex_home.path().abs());
-                app.config.cli_auth_credentials_store_mode = codex_login::AuthCredentialsStoreMode::File;
+                app.config.cli_auth_credentials_store_mode = omc_login::AuthCredentialsStoreMode::File;
                 app.local_settings.user_config_path = codex_home.path().join("config.toml").abs();
                 let local_project = tempdir()?;
                 std::fs::create_dir(local_project.path().join(".git"))?;
@@ -5215,12 +5215,12 @@ fn fresh_session_keeps_its_name_and_draft_when_cycling_backends() -> Result<()> 
                         app_test_support::ChatGptAuthFixture::new("test-token")
                             .chatgpt_user_id(user)
                             .plan_type("plus"),
-                        codex_login::AuthCredentialsStoreMode::File,
+                        omc_login::AuthCredentialsStoreMode::File,
                     )
                     .expect("write preference user")
                 };
                 write_user("user-a");
-                let project_key = codex_config::loader::project_trust_key(local_project.path());
+                let project_key = omc_config::loader::project_trust_key(local_project.path());
                 let mut expected_defaults = std::collections::BTreeMap::from([
                     (project_key.clone(), std::collections::BTreeMap::from([
                         ("chatgpt:user-b".to_string(), "local".to_string()),
@@ -5278,7 +5278,7 @@ fn fresh_session_keeps_its_name_and_draft_when_cycling_backends() -> Result<()> 
                 assert_eq!(thread.name.as_deref(), Some("Add User"));
                 // Deliver the metadata notification that populates Command Center.
                 app.track_agents_overview_notification(&ServerNotification::ThreadStarted(
-                    codex_app_server_protocol::ThreadStartedNotification { thread: thread.clone() },
+                    omc_app_server_protocol::ThreadStartedNotification { thread: thread.clone() },
                 ));
                 let retained_thread = ThreadId::new();
                 let mut retained = thread.clone();
@@ -5535,7 +5535,7 @@ async fn command_center_read_only_open_requests_and_failure_preservation() -> Re
             crate::legacy_core::config::set_project_trust_level(
                 app.config.codex_home.as_path(),
                 &cwd,
-                codex_protocol::config_types::TrustLevel::Trusted,
+                omc_protocol::config_types::TrustLevel::Trusted,
             )
             .map_err(std::io::Error::other)?;
         }
@@ -5590,7 +5590,7 @@ async fn command_center_read_only_open_requests_and_failure_preservation() -> Re
                             content: vec![AgentMessageContent::Text {
                                 text: "Saved final answer".to_string(),
                             }],
-                            phase: Some(codex_protocol::models::MessagePhase::FinalAnswer),
+                            phase: Some(omc_protocol::models::MessagePhase::FinalAnswer),
                             memory_citation: None,
                             delivery: None,
                             questions: None,
@@ -5758,7 +5758,7 @@ async fn provider_error_preserves_partial_history_notice() -> Result<()> {
             crate::legacy_core::config::set_project_trust_level(
                 app.config.codex_home.as_path(),
                 &cwd,
-                codex_protocol::config_types::TrustLevel::Trusted,
+                omc_protocol::config_types::TrustLevel::Trusted,
             )
             .map_err(std::io::Error::other)?;
         }

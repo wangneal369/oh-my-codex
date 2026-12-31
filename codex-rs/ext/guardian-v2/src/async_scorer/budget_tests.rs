@@ -4,12 +4,12 @@ use crate::async_scorer::conversation::ConversationBackend;
 
 use super::*;
 use crate::async_scorer::authorization::ScoreAuthorization;
-use codex_context_fragments::AnnotatedContent;
-use codex_context_fragments::message_from_parts;
-use codex_guardian_context::MANUAL_APPROVAL_CONTENT_KIND;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::ImageReference;
+use omc_context_fragments::AnnotatedContent;
+use omc_context_fragments::message_from_parts;
+use omc_guardian_context::MANUAL_APPROVAL_CONTENT_KIND;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::ImageReference;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 
@@ -135,7 +135,7 @@ async fn assert_catalog_budget(evidence: BudgetEvidence) -> Result<()> {
         let restriction = "Revoke permission to edit files. Only read README.md.";
         let approval = format!(
             "{}\nApproved action: read_file README.md",
-            codex_guardian_context::MANUAL_APPROVAL_DEVELOPER_PREFIX
+            omc_guardian_context::MANUAL_APPROVAL_DEVELOPER_PREFIX
         );
         let mut user = user_instruction(&instruction);
         let (checkpoint, commentary) = match evidence {

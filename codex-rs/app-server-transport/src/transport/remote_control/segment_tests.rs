@@ -13,18 +13,18 @@ use crate::outgoing_message::OutgoingMessage;
 use crate::outgoing_message::OutgoingResponse;
 use base64::Engine;
 #[cfg(unix)]
-use codex_app_server_protocol::ClientResponsePayload;
-use codex_app_server_protocol::ConfigWarningNotification;
+use omc_app_server_protocol::ClientResponsePayload;
+use omc_app_server_protocol::ConfigWarningNotification;
 #[cfg(unix)]
-use codex_app_server_protocol::InitializeResponse;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::JSONRPCNotification;
+use omc_app_server_protocol::InitializeResponse;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::JSONRPCNotification;
 #[cfg(unix)]
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ServerNotificationEnvelope;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ServerNotificationEnvelope;
 #[cfg(unix)]
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 #[cfg(unix)]
 use serde_json::json;

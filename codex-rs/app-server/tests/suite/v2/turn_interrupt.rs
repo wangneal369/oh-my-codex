@@ -8,31 +8,31 @@ use app_test_support::create_final_assistant_message_sse_response;
 use app_test_support::create_mock_responses_server_sequence;
 use app_test_support::create_mock_responses_server_sequence_unchecked;
 use app_test_support::write_models_cache_with_models;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::CommandExecutionStatus;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::ServerRequestResolvedNotification;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::ThreadTurnsListParams;
-use codex_app_server_protocol::ThreadTurnsListResponse;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnInterruptParams;
-use codex_app_server_protocol::TurnInterruptResponse;
-use codex_app_server_protocol::TurnItemsView;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnStartedNotification;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::UserInput as V2UserInput;
-use codex_features::Feature;
-use codex_models_manager::model_info::model_info_from_slug;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::CommandExecutionStatus;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::ServerRequestResolvedNotification;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::ThreadTurnsListParams;
+use omc_app_server_protocol::ThreadTurnsListResponse;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnInterruptParams;
+use omc_app_server_protocol::TurnInterruptResponse;
+use omc_app_server_protocol::TurnItemsView;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnStartedNotification;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::UserInput as V2UserInput;
+use omc_features::Feature;
+use omc_models_manager::model_info::model_info_from_slug;
 use core_test_support::responses;
 use core_test_support::skip_if_remote;
 use pretty_assertions::assert_eq;
@@ -311,7 +311,7 @@ async fn turn_interrupt_resolves_pending_command_approval_request() -> Result<()
                     text_elements: Vec::new(),
                 }],
                 cwd: Some(working_directory),
-                approval_policy: Some(codex_app_server_protocol::AskForApproval::UnlessTrusted),
+                approval_policy: Some(omc_app_server_protocol::AskForApproval::UnlessTrusted),
                 ..Default::default()
             },
         })
@@ -360,11 +360,11 @@ async fn turn_interrupt_resolves_pending_command_approval_request() -> Result<()
     let [bundle] = bundles.as_slice() else {
         anyhow::bail!("expected one trace bundle, got {}", bundles.len());
     };
-    let trace = codex_rollout_trace::replay_bundle(bundle.path())?;
+    let trace = omc_rollout_trace::replay_bundle(bundle.path())?;
     let call = &trace.tool_calls["call_sleep_approval"];
     assert_eq!(
         call.execution.status,
-        codex_rollout_trace::ExecutionStatus::Aborted
+        omc_rollout_trace::ExecutionStatus::Aborted
     );
     assert!(call.execution.ended_at_unix_ms >= Some(call.execution.started_at_unix_ms));
 

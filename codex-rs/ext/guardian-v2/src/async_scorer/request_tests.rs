@@ -4,20 +4,20 @@ use crate::async_scorer::sampler::RetainedHistory;
 use crate::async_scorer::transcript::CollectedTranscript;
 use crate::async_scorer::transcript::ContextInput;
 use crate::async_scorer::transcript::TranscriptConfig;
-use codex_extension_api::ConversationHistorySnapshot;
-use codex_guardian_context::ContextBudgeting;
-use codex_guardian_context::ContextTarget;
-use codex_guardian_context::PlannedAction;
-use codex_guardian_context::PlannedActionKind;
-use codex_guardian_context::PreviousReviews;
-use codex_guardian_reviewer::ConversationState;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
+use omc_extension_api::ConversationHistorySnapshot;
+use omc_guardian_context::ContextBudgeting;
+use omc_guardian_context::ContextTarget;
+use omc_guardian_context::PlannedAction;
+use omc_guardian_context::PlannedActionKind;
+use omc_guardian_context::PreviousReviews;
+use omc_guardian_reviewer::ConversationState;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 
-const INPUT_BUDGET: usize = codex_guardian_context::DEFAULT_MAX_INPUT_TOKENS;
+const INPUT_BUDGET: usize = omc_guardian_context::DEFAULT_MAX_INPUT_TOKENS;
 
 struct History {
     items: Vec<ResponseItem>,
@@ -50,7 +50,7 @@ fn collect(
         reason: None,
     };
     let reviews =
-        PreviousReviews::try_from_fragments(vec![codex_guardian_context::PreviousReview {
+        PreviousReviews::try_from_fragments(vec![omc_guardian_context::PreviousReview {
             id: ResponseItemId::from_server("review-readme".to_owned()),
             fragment: "Approved reading README.md only.".to_owned(),
         }])
@@ -83,7 +83,7 @@ fn native_message(ciphertext: &str) -> ResponseItem {
         author: "/root".to_owned(),
         recipient: "/root/worker".to_owned(),
         content: vec![
-            codex_protocol::models::AgentMessageInputContent::EncryptedContent {
+            omc_protocol::models::AgentMessageInputContent::EncryptedContent {
                 encrypted_content: ciphertext.to_owned(),
             },
         ],
@@ -194,7 +194,7 @@ fn preparation_preserves_committed_prefix_and_selects_only_new_entries_and_image
         second
             .input
             .iter()
-            .map(|item| codex_guardian_context::estimate_input_tokens(&item.item))
+            .map(|item| omc_guardian_context::estimate_input_tokens(&item.item))
             .fold(0usize, usize::saturating_add)
     );
     assert_eq!(

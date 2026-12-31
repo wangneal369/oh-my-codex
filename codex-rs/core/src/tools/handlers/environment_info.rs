@@ -13,11 +13,11 @@ use crate::tools::context::ToolPayload;
 use crate::tools::context::boxed_tool_output;
 use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::ToolExecutor;
-use codex_tools::JsonSchema;
-use codex_tools::JsonToolOutput;
-use codex_tools::ResponsesApiTool;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
+use omc_tools::JsonSchema;
+use omc_tools::JsonToolOutput;
+use omc_tools::ResponsesApiTool;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
 use schemars::r#gen::SchemaSettings;
 use serde::Deserialize;
 use serde_json::Value;
@@ -82,7 +82,7 @@ impl ToolExecutor<ToolInvocation> for EnvironmentInfoHandler {
         })
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(async move {
             let (id, selection) = selected_environment(&invocation)?;
             let state = EnvironmentState::for_lookup(selection);

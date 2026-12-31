@@ -14,9 +14,9 @@ use std::time::SystemTime;
 
 use crate::reverse_jsonl_scanner::ReverseJsonlScanner;
 use crate::reverse_jsonl_scanner::ScanOutcome;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::SessionMetaLine;
-use codex_protocol::protocol::SessionSource;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::SessionMetaLine;
+use omc_protocol::protocol::SessionSource;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -224,7 +224,7 @@ pub async fn find_thread_name_entries_by_ids(
 pub async fn find_thread_meta_by_name_str(
     codex_home: &Path,
     name: &str,
-    state_db_ctx: Option<&codex_state::StateRuntime>,
+    state_db_ctx: Option<&omc_state::StateRuntime>,
 ) -> std::io::Result<Option<(PathBuf, SessionMetaLine)>> {
     Ok(find_thread_meta_candidates_by_name_str(
         codex_home,
@@ -246,7 +246,7 @@ pub async fn find_thread_meta_by_name_str(
 pub async fn find_thread_meta_candidates_by_name_str(
     codex_home: &Path,
     name: &str,
-    state_db_ctx: Option<&codex_state::StateRuntime>,
+    state_db_ctx: Option<&omc_state::StateRuntime>,
     allowed_sources: &[SessionSource],
     allowed_model_providers: &[String],
 ) -> std::io::Result<Vec<(PathBuf, SessionMetaLine)>> {

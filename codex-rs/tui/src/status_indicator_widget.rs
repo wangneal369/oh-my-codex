@@ -84,7 +84,7 @@ pub(crate) struct StatusIndicatorWidget {
     app_event_tx: AppEventSender,
     frame_requester: FrameRequester,
     animations_enabled: bool,
-    effects: codex_config::types::TuiEffects,
+    effects: omc_config::types::TuiEffects,
 }
 
 // Format elapsed seconds into a compact human-friendly form used by the status line.
@@ -109,7 +109,7 @@ impl StatusIndicatorWidget {
         app_event_tx: AppEventSender,
         frame_requester: FrameRequester,
         animations_enabled: bool,
-        effects: codex_config::types::TuiEffects,
+        effects: omc_config::types::TuiEffects,
     ) -> Self {
         Self {
             header: String::from("Working").into(),
@@ -133,7 +133,7 @@ impl StatusIndicatorWidget {
         self.app_event_tx.interrupt();
     }
 
-    pub(crate) fn set_motion_preferences(&mut self, tui: &codex_config::types::Tui) {
+    pub(crate) fn set_motion_preferences(&mut self, tui: &omc_config::types::Tui) {
         self.animations_enabled = tui.animations;
         self.effects = tui.effects;
     }
@@ -473,7 +473,7 @@ mod tests {
                 AppEventSender::new(tx),
                 requester,
                 animations,
-                codex_config::types::TuiEffects {
+                omc_config::types::TuiEffects {
                     progress,
                     shimmer: true,
                     ..Default::default()

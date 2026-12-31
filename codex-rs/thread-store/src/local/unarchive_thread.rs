@@ -10,9 +10,9 @@ use crate::ReadThreadParams;
 use crate::StoredThread;
 use crate::ThreadStoreError;
 use crate::ThreadStoreResult;
-use codex_protocol::ThreadId;
-use codex_rollout::RolloutReferenceIndex;
-use codex_rollout::rollout_date_parts;
+use omc_protocol::ThreadId;
+use omc_rollout::RolloutReferenceIndex;
+use omc_rollout::rollout_date_parts;
 use tracing::warn;
 
 use super::thread_rollout_resolver;
@@ -112,7 +112,7 @@ async fn unarchive_thread_with_index(
             store
                 .config
                 .codex_home
-                .join(codex_rollout::ARCHIVED_SESSIONS_SUBDIR),
+                .join(omc_rollout::ARCHIVED_SESSIONS_SUBDIR),
             rollout_path.as_path(),
             "archived",
         )?;
@@ -129,7 +129,7 @@ async fn unarchive_thread_with_index(
         let dest_dir = store
             .config
             .codex_home
-            .join(codex_rollout::SESSIONS_SUBDIR)
+            .join(omc_rollout::SESSIONS_SUBDIR)
             .join(year)
             .join(month)
             .join(day);
@@ -202,9 +202,9 @@ async fn unarchive_thread_with_index(
 #[cfg(test)]
 mod tests {
     use chrono::Utc;
-    use codex_protocol::ThreadId;
-    use codex_protocol::protocol::SessionSource;
-    use codex_utils_absolute_path::test_support::PathExt;
+    use omc_protocol::ThreadId;
+    use omc_protocol::protocol::SessionSource;
+    use omc_utils_absolute_path::test_support::PathExt;
     use pretty_assertions::assert_eq;
     use tempfile::TempDir;
     use uuid::Uuid;
@@ -289,8 +289,8 @@ mod tests {
         let selected_archived_path = alternate_directory
             .join("..")
             .join(archived_path.file_name().expect("file name"));
-        let runtime = codex_state::StateRuntime::init(
-            codex_state::SqliteConfig::new_for_testing(home.path().abs()),
+        let runtime = omc_state::StateRuntime::init(
+            omc_state::SqliteConfig::new_for_testing(home.path().abs()),
             config.default_model_provider_id.clone(),
         )
         .await
@@ -300,7 +300,7 @@ mod tests {
             .mark_backfill_complete(/*last_watermark*/ None)
             .await
             .expect("backfill should be complete");
-        let builder = codex_state::ThreadMetadataBuilder::new(
+        let builder = omc_state::ThreadMetadataBuilder::new(
             thread_id,
             selected_archived_path,
             Utc::now(),
@@ -311,9 +311,9 @@ mod tests {
         .with_cli_version("test_version".to_string());
         let mut metadata = builder.build(config.default_model_provider_id.as_str());
         metadata.archived_at = Some(metadata.updated_at);
-        metadata.section = Some(codex_state::ThreadSection {
-            id: codex_state::PINNED_THREAD_SECTION_ID.to_string(),
-            name: codex_state::PINNED_THREAD_SECTION_NAME.to_string(),
+        metadata.section = Some(omc_state::ThreadSection {
+            id: omc_state::PINNED_THREAD_SECTION_ID.to_string(),
+            name: omc_state::PINNED_THREAD_SECTION_NAME.to_string(),
             appearance: None,
         });
         runtime

@@ -23,7 +23,7 @@ pub(super) fn open() -> io::Result<UnixStream> {
                     Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
                     Err(_) => break,
                 };
-                if let Some(metrics) = codex_otel::global() {
+                if let Some(metrics) = omc_otel::global() {
                     for (marker, route, changed) in [
                         (b'F', "fd", "not_observed"),
                         (b'R', "fd", "observed"),

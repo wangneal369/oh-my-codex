@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use codex_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SessionSource;
 
 use crate::ExtensionData;
 use crate::ToolName;

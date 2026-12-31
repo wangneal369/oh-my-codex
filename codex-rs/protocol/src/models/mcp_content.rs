@@ -6,7 +6,7 @@ use super::ImageDetail;
 use super::ImageReference;
 use crate::mcp::Resource;
 use crate::mcp::ResourceContent;
-use codex_utils_json_equality::equivalent;
+use omc_utils_json_equality::equivalent;
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;

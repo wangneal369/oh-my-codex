@@ -1,33 +1,33 @@
 use anyhow::Result;
-use codex_core::QueuedDaybreak;
-use codex_core::RecoverTurnRequest;
-use codex_core::RequiredCyberAccessPrograms;
-use codex_core::StartIfIdleSubmission;
-use codex_core::TurnInput;
-use codex_core::TurnInputRequest;
-use codex_core::TurnInputSubmission;
-use codex_core::TurnStartOptions;
-use codex_core::context::ContextualUserFragment;
-use codex_core::context::InternalContextSource;
-use codex_core::context::InternalModelContextFragment;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::DaybreakAvailability;
-use codex_protocol::openai_models::ModelAccessPrograms;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TurnSettingsUpdate;
-use codex_protocol::protocol::TurnSettingsUpdateOutcome;
-use codex_protocol::turn_input::CyberAccessProgram;
-use codex_protocol::user_input::UserInput;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutRecorder;
-use codex_thread_store::ThreadMetadataPatch;
+use omc_core::QueuedDaybreak;
+use omc_core::RecoverTurnRequest;
+use omc_core::RequiredCyberAccessPrograms;
+use omc_core::StartIfIdleSubmission;
+use omc_core::TurnInput;
+use omc_core::TurnInputRequest;
+use omc_core::TurnInputSubmission;
+use omc_core::TurnStartOptions;
+use omc_core::context::ContextualUserFragment;
+use omc_core::context::InternalContextSource;
+use omc_core::context::InternalModelContextFragment;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::DaybreakAvailability;
+use omc_protocol::openai_models::ModelAccessPrograms;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TurnSettingsUpdate;
+use omc_protocol::protocol::TurnSettingsUpdateOutcome;
+use omc_protocol::turn_input::CyberAccessProgram;
+use omc_protocol::user_input::UserInput;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutRecorder;
+use omc_thread_store::ThreadMetadataPatch;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::apps_test_server::SEARCH_CALENDAR_CREATE_TOOL;
 use core_test_support::apps_test_server::SEARCH_CALENDAR_NAMESPACE;
@@ -437,7 +437,7 @@ async fn cyber_access_program_custom_provider_requires_capability(
                 // Keep the display name "OpenAI": provider identity must not use it.
                 config.model_provider_id = "custom".to_owned();
                 config.model_provider.capabilities =
-                    Some(codex_model_provider_info::ModelProviderCapabilities {
+                    Some(omc_model_provider_info::ModelProviderCapabilities {
                         cyber_access_programs: capability,
                         ..Default::default()
                     });
@@ -473,7 +473,7 @@ async fn cyber_access_program_custom_provider_preserves_api_key_feature_gate() -
         .with_config(|config| {
             config.model_provider_id = "proxy".to_owned();
             config.model_provider.capabilities =
-                Some(codex_model_provider_info::ModelProviderCapabilities {
+                Some(omc_model_provider_info::ModelProviderCapabilities {
                     cyber_access_programs: Some(true),
                     ..Default::default()
                 });
@@ -544,7 +544,7 @@ async fn cyber_access_program_survives_mid_turn_remote_compaction_v2(
             config.model_provider_id = provider_id.to_owned();
             if provider_id == "proxy" {
                 config.model_provider.capabilities =
-                    Some(codex_model_provider_info::ModelProviderCapabilities {
+                    Some(omc_model_provider_info::ModelProviderCapabilities {
                         cyber_access_programs: Some(true),
                         ..Default::default()
                     });
@@ -801,7 +801,7 @@ async fn queued_daybreak_follows_the_worker_model_on_spawn_and_followup(
         spawn["task_name"] = json!("worker");
         spawn["fork_turns"] = json!("none");
     }
-    let mut worker_id: Option<codex_protocol::ThreadId> = None;
+    let mut worker_id: Option<omc_protocol::ThreadId> = None;
     for tool in ["spawn_agent", followup] {
         let args = if let Some(id) = worker_id {
             let target = if version == MultiAgentVersion::V2 {
@@ -896,7 +896,7 @@ async fn cyber_access_program_changes_on_one_websocket_with_response_reuse(
             config.model_provider_id = provider_id.to_owned();
             if provider_id == "proxy" {
                 config.model_provider.capabilities =
-                    Some(codex_model_provider_info::ModelProviderCapabilities {
+                    Some(omc_model_provider_info::ModelProviderCapabilities {
                         cyber_access_programs: Some(true),
                         ..Default::default()
                     });
@@ -1063,7 +1063,7 @@ async fn saved_daybreak_rejection_records_child_input(
     } else {
         let auth = test.thread_manager.auth_manager();
         let previous_owner = auth.auth_owner();
-        codex_login::auth::login_with_chatgpt_auth_tokens(
+        omc_login::auth::login_with_chatgpt_auth_tokens(
             test.home.path(),
             "header.e30.changed",
             "other-account",
@@ -1092,7 +1092,7 @@ async fn saved_daybreak_rejection_records_child_input(
         if turn.error.as_ref().is_some_and(|error| error.message.contains(expected_error))),
         "expected {expected_error}: {completed:?}"
     );
-    let assert_history = async |thread: &codex_core::CodexThread| {
+    let assert_history = async |thread: &omc_core::CodexThread| {
         let history = thread.conversation_history_snapshot().await;
         for expected in [accepted_text, rejected_text] {
             let input = ContentItem::InputText {
@@ -1409,7 +1409,7 @@ async fn saved_daybreak_follows_the_child_model_and_automatic_compaction(
             config.model_auto_compact_token_limit = Some(200_000);
             if !provider_programs {
                 config.model_provider.capabilities =
-                    Some(codex_model_provider_info::ModelProviderCapabilities {
+                    Some(omc_model_provider_info::ModelProviderCapabilities {
                         cyber_access_programs: Some(false),
                         ..Default::default()
                     });

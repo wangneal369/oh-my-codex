@@ -2,12 +2,12 @@
 
 use crate::app_event::AppEvent;
 use crate::app_event_sender::AppEventSender;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_protocol::ThreadId;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_protocol::ThreadId;
 use std::path::PathBuf;
 
 #[derive(Clone, Debug)]
@@ -55,7 +55,7 @@ pub(crate) fn fetch(
     tokio::spawn(async move {
         let result = async {
             let mut entries = list(codex_home.clone(), request.cwd.clone()).await?;
-            let archive_root = codex_home.join(codex_rollout::ARCHIVED_SESSIONS_SUBDIR);
+            let archive_root = codex_home.join(omc_rollout::ARCHIVED_SESSIONS_SUBDIR);
             for entry in &mut entries {
                 let Owner::Unavailable(id) = entry.owner else {
                     continue;
@@ -74,7 +74,7 @@ pub(crate) fn fetch(
                     let Some(path) = thread.path.as_ref() else {
                         continue;
                     };
-                    let Some(path) = codex_rollout::existing_rollout_path(path).await else {
+                    let Some(path) = omc_rollout::existing_rollout_path(path).await else {
                         continue;
                     };
                     let archived = path.starts_with(&archive_root);
@@ -120,15 +120,15 @@ pub(crate) async fn list(codex_home: PathBuf, cwd: PathBuf) -> anyhow::Result<Ve
         &codex_home,
         /*cwd*/ None,
         Vec::new(),
-        codex_config::ConfigLoadOptions::default(),
+        omc_config::ConfigLoadOptions::default(),
     )
     .await?;
     let settings =
-        codex_worktree::WorktreeSettings::for_cli(&codex_home, host.config_toml.desktop.as_ref())?;
+        omc_worktree::WorktreeSettings::for_cli(&codex_home, host.config_toml.desktop.as_ref())?;
     // Closing the popup discards its result; an already-running blocking Git call still finishes.
     tokio::task::spawn_blocking(move || {
-        let cwd = codex_git_utils::get_git_repo_root(&cwd).unwrap_or(cwd);
-        let manager = codex_worktree::WorktreeManager::new(settings);
+        let cwd = omc_git_utils::get_git_repo_root(&cwd).unwrap_or(cwd);
+        let manager = omc_worktree::WorktreeManager::new(settings);
         Ok(manager
             .list(&cwd)?
             .into_iter()
@@ -156,13 +156,13 @@ pub(crate) async fn remove(
         &codex_home,
         /*cwd*/ None,
         Vec::new(),
-        codex_config::ConfigLoadOptions::default(),
+        omc_config::ConfigLoadOptions::default(),
     )
     .await?;
     let settings =
-        codex_worktree::WorktreeSettings::for_cli(&codex_home, host.config_toml.desktop.as_ref())?;
+        omc_worktree::WorktreeSettings::for_cli(&codex_home, host.config_toml.desktop.as_ref())?;
     tokio::task::spawn_blocking(move || {
-        codex_worktree::WorktreeManager::new(settings).remove(&source_cwd, &root)
+        omc_worktree::WorktreeManager::new(settings).remove(&source_cwd, &root)
     })
     .await?
 }

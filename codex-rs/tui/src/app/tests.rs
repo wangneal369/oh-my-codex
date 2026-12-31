@@ -165,7 +165,7 @@ use crate::app_server_session::user_message_submission::active_turn_steer_race;
 use crate::backend_id::ThreadKey;
 use crate::clipboard_copy::worker::PasteSource;
 use crate::test_support::boxed_future;
-use codex_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItem;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 async fn drain_managed_worktree_start(app: &mut App, server: &mut AppServerSession) {
@@ -173,7 +173,7 @@ async fn drain_managed_worktree_start(app: &mut App, server: &mut AppServerSessi
         app.start_managed_worktree(server, mode, name).await;
     }
 }
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_utils_absolute_path::test_support::PathExt;
 
 use crate::chatwidget::ChatWidgetInit;
 use crate::chatwidget::create_initial_user_message;
@@ -201,80 +201,80 @@ use crate::app_event::ConsolidationScrollbackReflow;
 use crate::legacy_core::config::ConfigBuilder;
 use crate::legacy_core::config::ConfigOverrides;
 use crate::legacy_core::config::PermissionProfileSnapshot;
-use codex_app_server_client::AppServerPath;
-use codex_app_server_protocol::AdditionalFileSystemPermissions;
-use codex_app_server_protocol::AdditionalNetworkPermissions;
-use codex_app_server_protocol::AdditionalPermissionProfile;
-use codex_app_server_protocol::AgentMessageDeltaNotification;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::CommandExecutionRequestApprovalParams;
-use codex_app_server_protocol::FileChangeRequestApprovalParams;
-use codex_app_server_protocol::FileUpdateChange;
-use codex_app_server_protocol::ItemStartedNotification;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::McpServerElicitationRequest;
-use codex_app_server_protocol::McpServerElicitationRequestParams;
-use codex_app_server_protocol::McpServerStartupState;
-use codex_app_server_protocol::McpServerStatusUpdatedNotification;
-use codex_app_server_protocol::NetworkApprovalContext as AppServerNetworkApprovalContext;
-use codex_app_server_protocol::NetworkApprovalProtocol as AppServerNetworkApprovalProtocol;
-use codex_app_server_protocol::NetworkPolicyAmendment as AppServerNetworkPolicyAmendment;
-use codex_app_server_protocol::NetworkPolicyRuleAction as AppServerNetworkPolicyRuleAction;
-use codex_app_server_protocol::NonSteerableTurnKind as AppServerNonSteerableTurnKind;
-use codex_app_server_protocol::PatchChangeKind;
-use codex_app_server_protocol::PermissionsRequestApprovalParams;
-use codex_app_server_protocol::RequestId as AppServerRequestId;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::Thread;
-use codex_app_server_protocol::ThreadArchivedNotification;
-use codex_app_server_protocol::ThreadAttachmentOperation;
-use codex_app_server_protocol::ThreadAttachmentUpdatedNotification;
-use codex_app_server_protocol::ThreadClosedNotification;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadSettings;
-use codex_app_server_protocol::ThreadSettingsUpdatedNotification;
-use codex_app_server_protocol::ThreadStartedNotification;
-use codex_app_server_protocol::ThreadTokenUsage;
-use codex_app_server_protocol::ThreadTokenUsageUpdatedNotification;
-use codex_app_server_protocol::ThreadUnarchivedNotification;
-use codex_app_server_protocol::TokenUsageBreakdown;
-use codex_app_server_protocol::ToolRequestUserInputParams;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnError as AppServerTurnError;
-use codex_app_server_protocol::TurnStartedNotification;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::UserInput;
-use codex_app_server_protocol::UserInput as AppServerUserInput;
-use codex_app_server_protocol::WarningNotification;
-use codex_history::RolloutItem;
-use codex_models_manager::test_support::construct_model_info_offline_for_tests;
-use codex_models_manager::test_support::get_model_offline_for_tests;
-use codex_otel::SessionTelemetry;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::CollaborationModeMask;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::SandboxMode;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::config_types::Settings;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::FileSystemPermissions;
-use codex_protocol::models::NetworkPermissions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::MODEL_SPECIALTY_CYBER;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::MAX_THREAD_GOAL_OBJECTIVE_CHARS;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::SessionSource as RolloutSessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_protocol::protocol::TurnStartedEvent;
-use codex_protocol::request_permissions::RequestPermissionProfile;
-use codex_protocol::user_input::TextElement;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_client::AppServerPath;
+use omc_app_server_protocol::AdditionalFileSystemPermissions;
+use omc_app_server_protocol::AdditionalNetworkPermissions;
+use omc_app_server_protocol::AdditionalPermissionProfile;
+use omc_app_server_protocol::AgentMessageDeltaNotification;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::CommandExecutionRequestApprovalParams;
+use omc_app_server_protocol::FileChangeRequestApprovalParams;
+use omc_app_server_protocol::FileUpdateChange;
+use omc_app_server_protocol::ItemStartedNotification;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::McpServerElicitationRequest;
+use omc_app_server_protocol::McpServerElicitationRequestParams;
+use omc_app_server_protocol::McpServerStartupState;
+use omc_app_server_protocol::McpServerStatusUpdatedNotification;
+use omc_app_server_protocol::NetworkApprovalContext as AppServerNetworkApprovalContext;
+use omc_app_server_protocol::NetworkApprovalProtocol as AppServerNetworkApprovalProtocol;
+use omc_app_server_protocol::NetworkPolicyAmendment as AppServerNetworkPolicyAmendment;
+use omc_app_server_protocol::NetworkPolicyRuleAction as AppServerNetworkPolicyRuleAction;
+use omc_app_server_protocol::NonSteerableTurnKind as AppServerNonSteerableTurnKind;
+use omc_app_server_protocol::PatchChangeKind;
+use omc_app_server_protocol::PermissionsRequestApprovalParams;
+use omc_app_server_protocol::RequestId as AppServerRequestId;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::Thread;
+use omc_app_server_protocol::ThreadArchivedNotification;
+use omc_app_server_protocol::ThreadAttachmentOperation;
+use omc_app_server_protocol::ThreadAttachmentUpdatedNotification;
+use omc_app_server_protocol::ThreadClosedNotification;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadSettings;
+use omc_app_server_protocol::ThreadSettingsUpdatedNotification;
+use omc_app_server_protocol::ThreadStartedNotification;
+use omc_app_server_protocol::ThreadTokenUsage;
+use omc_app_server_protocol::ThreadTokenUsageUpdatedNotification;
+use omc_app_server_protocol::ThreadUnarchivedNotification;
+use omc_app_server_protocol::TokenUsageBreakdown;
+use omc_app_server_protocol::ToolRequestUserInputParams;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnError as AppServerTurnError;
+use omc_app_server_protocol::TurnStartedNotification;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::UserInput;
+use omc_app_server_protocol::UserInput as AppServerUserInput;
+use omc_app_server_protocol::WarningNotification;
+use omc_history::RolloutItem;
+use omc_models_manager::test_support::construct_model_info_offline_for_tests;
+use omc_models_manager::test_support::get_model_offline_for_tests;
+use omc_otel::SessionTelemetry;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::CollaborationModeMask;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::SandboxMode;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::config_types::Settings;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::FileSystemPermissions;
+use omc_protocol::models::NetworkPermissions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::MODEL_SPECIALTY_CYBER;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::MAX_THREAD_GOAL_OBJECTIVE_CHARS;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::SessionSource as RolloutSessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_protocol::protocol::TurnStartedEvent;
+use omc_protocol::request_permissions::RequestPermissionProfile;
+use omc_protocol::user_input::TextElement;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use crossterm::event::KeyModifiers;
 use insta::assert_snapshot;
 use pretty_assertions::assert_eq;
@@ -387,7 +387,7 @@ async fn program_status_acknowledges_deliberate_mouse_events() -> Result<()> {
 async fn duplicate_named_resume_renders_error_without_replacing_current_session() -> Result<()> {
     let (mut app, mut app_event_rx, _op_rx) = make_test_app_with_channels().await;
     let label = format!("duplicate-{}", ThreadId::new());
-    let runtime = codex_state::StateRuntime::init(
+    let runtime = omc_state::StateRuntime::init(
         app.config.sqlite.clone(),
         app.config.model_provider_id.clone(),
     )
@@ -419,7 +419,7 @@ async fn duplicate_named_resume_renders_error_without_replacing_current_session(
         thread_ids.push(thread_id);
         let created_at =
             chrono::DateTime::parse_from_rfc3339(timestamp)?.with_timezone(&chrono::Utc);
-        let mut metadata = codex_state::ThreadMetadataBuilder::new(
+        let mut metadata = omc_state::ThreadMetadataBuilder::new(
             thread_id,
             path.to_path_buf(),
             created_at,
@@ -533,7 +533,7 @@ pub(super) async fn next_thread_settings_updated(
         .await
         .expect("app-server should emit an event")
         .expect("app-server event stream should remain open");
-        if let codex_app_server_client::AppServerEvent::ServerNotification(notification) =
+        if let omc_app_server_client::AppServerEvent::ServerNotification(notification) =
             event.event
             && let ServerNotification::ThreadSettingsUpdated(notification) = *notification
             && notification.thread_id == thread_id.to_string()
@@ -567,7 +567,7 @@ async fn handle_mcp_inventory_result_respects_origin_thread() {
             tools: HashMap::new(),
             resources: Vec::new(),
             resource_templates: Vec::new(),
-            auth_status: codex_app_server_protocol::McpAuthStatus::Unsupported,
+            auth_status: omc_app_server_protocol::McpAuthStatus::Unsupported,
         }]),
         McpServerStatusDetail::ToolsAndAuthOnly,
         /*thread_id*/ None,
@@ -649,7 +649,7 @@ async fn external_editor_writable_directory_rejected_snapshot() -> Result<()> {
     let workspace_codex_home = app.thread_ledger.current().chat_widget.config_ref().cwd.join(".codex");
     let permission_profile = PermissionProfile::workspace_write_with(
         &[codex_home, fallback_home, workspace_codex_home],
-        codex_protocol::permissions::NetworkSandboxPolicy::Restricted,
+        omc_protocol::permissions::NetworkSandboxPolicy::Restricted,
         /*exclude_tmpdir_env_var*/ true,
         /*exclude_slash_tmp*/ true,
     );
@@ -709,9 +709,9 @@ async fn enqueue_primary_thread_session_replays_buffered_approval_after_attach()
         )));
     app.handle_app_server_event(
         &app_server,
-        codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+        omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
             ServerNotification::ServerRequestResolved(
-                codex_app_server_protocol::ServerRequestResolvedNotification {
+                omc_app_server_protocol::ServerRequestResolvedNotification {
                     thread_id: ThreadId::new().to_string(),
                     request_id: AppServerRequestId::Integer(1),
                 },
@@ -905,9 +905,9 @@ async fn background_resolution_keeps_matching_foreground_user_input_visible() ->
 
     app.handle_app_server_event(
         &app_server,
-        codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+        omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
             ServerNotification::ServerRequestResolved(
-                codex_app_server_protocol::ServerRequestResolvedNotification {
+                omc_app_server_protocol::ServerRequestResolvedNotification {
                     thread_id: background_thread.to_string(),
                     request_id: AppServerRequestId::Integer(2),
                 },
@@ -1126,12 +1126,12 @@ async fn history_lookup_response_is_routed_to_requesting_thread() -> Result<()> 
 
     let local_home = tempfile::tempdir()?;
     app.local_settings.codex_home = AbsolutePathBuf::from_absolute_path(local_home.path())?;
-    let history_config = codex_message_history::HistoryConfig::new(
+    let history_config = omc_message_history::HistoryConfig::new(
         app.local_settings.codex_home.clone(),
         &app.local_settings.history,
     );
-    codex_message_history::append_entry("local prompt", thread_id, &history_config).await?;
-    let (log_id, _) = codex_message_history::history_metadata(&history_config).await;
+    omc_message_history::append_entry("local prompt", thread_id, &history_config).await?;
+    let (log_id, _) = omc_message_history::history_metadata(&history_config).await;
 
     app.lookup_message_history_entry(thread_id, /*offset*/ 0, log_id);
 
@@ -1157,7 +1157,7 @@ async fn history_lookup_response_is_routed_to_requesting_thread() -> Result<()> 
         }
     );
 
-    let cursor = codex_message_history::HistoryBatchCursor::new(/*end_offset*/ 1);
+    let cursor = omc_message_history::HistoryBatchCursor::new(/*end_offset*/ 1);
     app.lookup_message_history_batch(thread_id, cursor, log_id);
     let app_event = tokio::time::timeout(Duration::from_secs(1), app_event_rx.recv())
         .await
@@ -1883,7 +1883,7 @@ async fn replay_thread_snapshot_does_not_submit_queue_before_replay_catches_up()
             turns: Vec::new(),
             events: vec![
                 ThreadBufferedEvent::Notification(Box::new(ServerNotification::ItemCompleted(
-                    codex_app_server_protocol::ItemCompletedNotification::new(
+                    omc_app_server_protocol::ItemCompletedNotification::new(
                         thread_id.to_string(),
                         "turn-1".into(),
                         ThreadItemPayload::UserMessage {
@@ -2263,13 +2263,13 @@ async fn collab_receiver_notification_does_not_cache_not_found_thread() {
 
     app.handle_thread_event_now(ThreadBufferedEvent::Notification(Box::new(
         ServerNotification::ItemCompleted(
-            codex_app_server_protocol::ItemCompletedNotification::new(
+            omc_app_server_protocol::ItemCompletedNotification::new(
                 ThreadId::new().to_string(),
                 "turn-1".to_string(),
                 ThreadItemPayload::CollabAgentToolCall {
                     id: "send-1".to_string(),
-                    tool: codex_app_server_protocol::CollabAgentTool::SendInput,
-                    status: codex_app_server_protocol::CollabAgentToolCallStatus::Failed,
+                    tool: omc_app_server_protocol::CollabAgentTool::SendInput,
+                    status: omc_app_server_protocol::CollabAgentToolCallStatus::Failed,
                     sender_thread_id: ThreadId::new().to_string(),
                     receiver_thread_ids: vec![receiver_thread_id.to_string()],
                     prompt: Some("hello".to_string()),
@@ -2277,8 +2277,8 @@ async fn collab_receiver_notification_does_not_cache_not_found_thread() {
                     reasoning_effort: None,
                     agents_states: HashMap::from([(
                         receiver_thread_id.to_string(),
-                        codex_app_server_protocol::CollabAgentState {
-                            status: codex_app_server_protocol::CollabAgentStatus::NotFound,
+                        omc_app_server_protocol::CollabAgentState {
+                            status: omc_app_server_protocol::CollabAgentStatus::NotFound,
                             message: None,
                         },
                     )]),
@@ -2310,7 +2310,7 @@ async fn archived_untracked_threads_do_not_appear_in_agent_picker() -> Result<()
     let archived_thread_id = ThreadId::new();
     app.handle_app_server_event(
         &app_server,
-        codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+        omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
             ServerNotification::ThreadArchived(ThreadArchivedNotification {
                 thread_id: archived_thread_id.to_string(),
             }),
@@ -2327,7 +2327,7 @@ async fn archived_untracked_threads_do_not_appear_in_agent_picker() -> Result<()
     let attachment_thread_id = ThreadId::new();
     app.handle_app_server_event(
         &app_server,
-        codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+        omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
             ServerNotification::ThreadAttachmentUpdated(ThreadAttachmentUpdatedNotification {
                 thread_id: attachment_thread_id.to_string(),
                 attachment_type: "pull_request".to_string(),
@@ -2387,7 +2387,7 @@ async fn archived_untracked_threads_do_not_appear_in_agent_picker() -> Result<()
     let archived_picker = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80);
     app.handle_app_server_event(
         &app_server,
-        codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+        omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
             ServerNotification::ThreadUnarchived(ThreadUnarchivedNotification {
                 thread_id: archived_thread_id.to_string(),
             }),
@@ -2665,7 +2665,7 @@ async fn open_agent_picker_selects_path_backed_agent() -> Result<()> {
             "turn-1".to_string(),
             ThreadItemPayload::SubAgentActivity {
                 id: "activity".to_string(),
-                kind: codex_app_server_protocol::SubAgentActivityKind::Started,
+                kind: omc_app_server_protocol::SubAgentActivityKind::Started,
                 agent_thread_id: waiting.to_string(),
                 agent_path: "/root/review".to_string(),
                 model: None,
@@ -2977,7 +2977,7 @@ fn selected_and_resumed_threads_use_server_capability_for_v1_and_v2_children() -
             while app_event_rx.try_recv().is_ok() {}
             assert_eq!(
                 app_server.thread_read(child_thread_id, /*include_turns*/ false).await?.status,
-                codex_app_server_protocol::ThreadStatus::NotLoaded
+                omc_app_server_protocol::ThreadStatus::NotLoaded
             );
             app.select_agent_thread(&mut tui, &mut app_server, child_thread_id)
                 .await?;
@@ -3015,7 +3015,7 @@ fn selected_and_resumed_threads_use_server_capability_for_v1_and_v2_children() -
             let closed = tokio::time::timeout(Duration::from_secs(/*secs*/ 5), async {
                 while let Some(event) = app_server.next_event().await {
                     if matches!(&event.event,
-                        codex_app_server_client::AppServerEvent::ServerNotification(notification)
+                        omc_app_server_client::AppServerEvent::ServerNotification(notification)
                             if matches!(notification.as_ref(), ServerNotification::ThreadClosed(closed)
                                 if closed.thread_id == child_thread_id.to_string()))
                     {
@@ -3034,7 +3034,7 @@ fn selected_and_resumed_threads_use_server_capability_for_v1_and_v2_children() -
             assert_eq!(app.active_thread_id(), Some(child_thread_id));
             assert!(!matches!(
                 app_server.thread_read(child_thread_id, /*include_turns*/ false).await?.status,
-                codex_app_server_protocol::ThreadStatus::NotLoaded
+                omc_app_server_protocol::ThreadStatus::NotLoaded
             ));
             while let Ok(event) = app_event_rx.try_recv() {
                 if let AppEvent::InsertHistoryCell(cell) = event {
@@ -3227,7 +3227,7 @@ enum DuringOpen {
 async fn reopen_saved_side_chat(during: DuringOpen) -> Result<()> {
     use crate::app_server_session::ResumeModelSettings;
     use crate::app_server_session::SideChatStorage;
-    use codex_app_server_client::AppServerEvent;
+    use omc_app_server_client::AppServerEvent;
     use std::io::Write;
 
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
@@ -3283,7 +3283,7 @@ async fn reopen_saved_side_chat(during: DuringOpen) -> Result<()> {
     server
         .thread_inject_items(
             child,
-            codex_context_fragments::SideConversationPolicy::Attached.fork_items(),
+            omc_context_fragments::SideConversationPolicy::Attached.fork_items(),
         )
         .await?;
     let children = [fork.thread.session.thread_id, child];
@@ -3699,9 +3699,9 @@ async fn reopen_saved_side_chat(during: DuringOpen) -> Result<()> {
         return Ok(());
     }
     if matches!(during, DuringOpen::Close | DuringOpen::Approval) {
-        use codex_app_server_protocol::ThreadReadState;
-        use codex_app_server_protocol::ThreadReadStateChangedNotification;
-        use codex_app_server_protocol::ThreadUnreadPosition;
+        use omc_app_server_protocol::ThreadReadState;
+        use omc_app_server_protocol::ThreadReadStateChangedNotification;
+        use omc_app_server_protocol::ThreadUnreadPosition;
 
         let closed = matches!(during, DuringOpen::Close);
         if closed {
@@ -3781,7 +3781,7 @@ async fn reopen_saved_side_chat(during: DuringOpen) -> Result<()> {
             .await?;
     }
     server
-        .thread_settings_update(codex_app_server_protocol::ThreadSettingsUpdateParams {
+        .thread_settings_update(omc_app_server_protocol::ThreadSettingsUpdateParams {
             thread_id: child.to_string(),
             approval_policy: Some(AskForApproval::OnRequest),
             ..Default::default()
@@ -4023,11 +4023,11 @@ async fn reopen_saved_side_chat(during: DuringOpen) -> Result<()> {
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
     assert!(app.sidebar().unwrap().chat_tabs().choices.is_empty());
 
-    let other_attachment: codex_app_server_protocol::ThreadForkResponse = server
+    let other_attachment: omc_app_server_protocol::ThreadForkResponse = server
         .request_handle()
         .request_typed(ClientRequest::ThreadFork {
             request_id: server.next_request_id(),
-            params: codex_app_server_protocol::ThreadForkParams {
+            params: omc_app_server_protocol::ThreadForkParams {
                 thread_id: parent.to_string(),
                 attach_to_source: true,
                 exclude_turns: true,
@@ -4237,7 +4237,7 @@ async fn handle_start_side_seeds_navigation_before_thread_started() -> Result<()
     loop {
         let event = app_server.next_event().await.expect("app-server event");
         let mut parent_changed = false;
-        if let codex_app_server_client::AppServerEvent::ServerNotification(n) = &event.event {
+        if let omc_app_server_client::AppServerEvent::ServerNotification(n) = &event.event {
             saw_thread_started |= matches!(n.as_ref(), ServerNotification::ThreadStarted(started) if started.thread.id == side_thread_id.to_string());
             parent_changed = matches!(n.as_ref(), ServerNotification::ThreadSettingsUpdated(settings)
                 if settings.thread_id == parent_thread_id.to_string()
@@ -4296,7 +4296,7 @@ async fn handle_start_side_seeds_navigation_before_thread_started() -> Result<()
         .await
         .expect("app-server should emit an event")
         .expect("app-server event stream should remain open");
-        if let codex_app_server_client::AppServerEvent::ServerNotification(notification) =
+        if let omc_app_server_client::AppServerEvent::ServerNotification(notification) =
             event.event
         {
             match notification.as_ref() {
@@ -4373,7 +4373,7 @@ async fn handle_start_side_seeds_navigation_before_thread_started() -> Result<()
     app.enqueue_thread_notification(
         parent_thread_id,
         ServerNotification::ThreadProjectUpdated(
-            codex_app_server_protocol::ThreadProjectUpdatedNotification {
+            omc_app_server_protocol::ThreadProjectUpdatedNotification {
                 thread_id: parent_thread_id.to_string(),
                 project_id: Some("other-project".into()),
             },
@@ -5238,7 +5238,7 @@ async fn handle_start_side_seeds_navigation_before_thread_started() -> Result<()
         command: format!("echo {id}"),
         cwd: cwd.clone().into(),
         status,
-        source: codex_app_server_protocol::CommandExecutionSource::UnifiedExecStartup,
+        source: omc_app_server_protocol::CommandExecutionSource::UnifiedExecStartup,
         command_actions: Vec::new(),
         model_context: None,
         sandbox_type: None,
@@ -5250,7 +5250,7 @@ async fn handle_start_side_seeds_navigation_before_thread_started() -> Result<()
         exit_code: None,
         duration_ms: None,
     };
-    use codex_app_server_protocol::CommandExecutionStatus;
+    use omc_app_server_protocol::CommandExecutionStatus;
     app.enqueue_thread_notification(parent, turn_started_notification(parent, turn))
         .await?;
     // The second launch commits the first row before focus switches.
@@ -5280,7 +5280,7 @@ async fn handle_start_side_seeds_navigation_before_thread_started() -> Result<()
         app.enqueue_thread_notification(
             parent,
             ServerNotification::ItemCompleted(
-                codex_app_server_protocol::ItemCompletedNotification::new(
+                omc_app_server_protocol::ItemCompletedNotification::new(
                     parent.to_string(),
                     turn.into(),
                     command(id, status),
@@ -5415,7 +5415,7 @@ async fn handle_start_side_seeds_navigation_before_thread_started() -> Result<()
         app.enqueue_thread_notification(
             thread,
             ServerNotification::ItemCompleted(
-                codex_app_server_protocol::ItemCompletedNotification::new(
+                omc_app_server_protocol::ItemCompletedNotification::new(
                     thread.to_string(),
                     "side-turn".to_string(),
                     ThreadItemPayload::UserMessage {
@@ -6017,7 +6017,7 @@ fn update_memory_settings_updates_current_thread_memory_mode() -> Result<()> {
         let (mut app, _app_event_rx, _op_rx) = Box::pin(make_test_app_with_channels()).await;
         let codex_home = tempdir()?;
         app.config.codex_home = codex_home.path().to_path_buf().abs();
-        app.config.sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.path().abs());
+        app.config.sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.path().abs());
         // Seed the previous setting so this test exercises the thread-mode update path.
         app.config.memories.generate_memories = true;
 
@@ -6034,8 +6034,8 @@ fn update_memory_settings_updates_current_thread_memory_mode() -> Result<()> {
         ))
         .await;
 
-        let state_db = codex_state::StateRuntime::init(
-            codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        let state_db = omc_state::StateRuntime::init(
+            omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
             app.config.model_provider_id.clone(),
         )
         .await
@@ -6057,7 +6057,7 @@ async fn reset_memories_clears_local_memory_directories() -> Result<()> {
         let (mut app, _app_event_rx, _op_rx) = Box::pin(make_test_app_with_channels()).await;
         let codex_home = tempdir()?;
         app.config.codex_home = codex_home.path().to_path_buf().abs();
-        app.config.sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.path().abs());
+        app.config.sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.path().abs());
 
         let memory_root = codex_home.path().join("memories");
         let extensions_root = memory_root.join("extensions");
@@ -6939,7 +6939,7 @@ async fn side_defers_subagent_approval_overlay_until_side_exits() -> Result<()> 
         quiet_thread_id,
         ServerRequest::DynamicToolCall {
             request_id: AppServerRequestId::Integer(99),
-            params: codex_app_server_protocol::DynamicToolCallParams {
+            params: omc_app_server_protocol::DynamicToolCallParams {
                 supported_result_format: None,
                 thread_id: quiet_thread_id.to_string(),
                 turn_id: "turn-quiet".to_string(),
@@ -7037,15 +7037,15 @@ async fn inactive_thread_exec_approval_preserves_context() {
     assert_eq!(
         approval.available_decisions,
         vec![
-            codex_app_server_protocol::CommandExecutionApprovalDecision::Accept,
-            codex_app_server_protocol::CommandExecutionApprovalDecision::AcceptForSession,
-            codex_app_server_protocol::CommandExecutionApprovalDecision::ApplyNetworkPolicyAmendment {
+            omc_app_server_protocol::CommandExecutionApprovalDecision::Accept,
+            omc_app_server_protocol::CommandExecutionApprovalDecision::AcceptForSession,
+            omc_app_server_protocol::CommandExecutionApprovalDecision::ApplyNetworkPolicyAmendment {
                 network_policy_amendment: AppServerNetworkPolicyAmendment {
                     host: "example.com".to_string(),
                     action: AppServerNetworkPolicyRuleAction::Allow,
                 },
             },
-            codex_app_server_protocol::CommandExecutionApprovalDecision::Cancel,
+            omc_app_server_protocol::CommandExecutionApprovalDecision::Cancel,
         ]
     );
 }
@@ -7107,7 +7107,7 @@ async fn inactive_thread_file_change_approval_recovers_buffered_changes() {
             ThreadItemPayload::FileChange {
                 id: "patch-approval".to_string(),
                 changes: changes.clone(),
-                status: codex_app_server_protocol::PatchApplyStatus::InProgress,
+                status: omc_app_server_protocol::PatchApplyStatus::InProgress,
             },
             /*started_at_ms*/ 0,
         )),
@@ -7163,7 +7163,7 @@ async fn active_thread_file_change_approval_recovers_buffered_changes() {
     app.bind_thread_view(Some(thread_id));
     app.bind_task_root(ThreadId::new());
     let mut session = test_thread_session(thread_id, test_path_buf("/tmp/project"));
-    session.cwd = codex_utils_path_uri::PathUri::parse("file:///C:/work/project").unwrap();
+    session.cwd = omc_utils_path_uri::PathUri::parse("file:///C:/work/project").unwrap();
     app.thread_ledger.current_mut().chat_widget.handle_thread_session_quiet(session);
     app.threads
         .overview
@@ -7178,7 +7178,7 @@ async fn active_thread_file_change_approval_recovers_buffered_changes() {
             ThreadItemPayload::FileChange {
                 id: "patch-active-approval".to_string(),
                 changes: vec![added_file_change("visible-target.md", "hello\n")],
-                status: codex_app_server_protocol::PatchApplyStatus::InProgress,
+                status: omc_app_server_protocol::PatchApplyStatus::InProgress,
             },
             /*started_at_ms*/ 0,
         )),
@@ -7199,7 +7199,7 @@ async fn active_thread_file_change_approval_recovers_buffered_changes() {
     };
     app.handle_app_server_event(
         &app_server,
-        codex_app_server_client::AppServerEvent::ServerRequest(Box::new(request.clone())),
+        omc_app_server_client::AppServerEvent::ServerRequest(Box::new(request.clone())),
     )
     .await;
     assert!(app.threads.overview.dispatched_requests[&thread_id].is_empty());
@@ -7220,7 +7220,7 @@ async fn active_thread_file_change_approval_recovers_buffered_changes() {
     assert!(app.startup_pending_protected_request);
     app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::ItemCompleted(
-            codex_app_server_protocol::ItemCompletedNotification::new(
+            omc_app_server_protocol::ItemCompletedNotification::new(
                 thread_id.to_string(),
                 "turn-active-approval".to_string(),
                 ThreadItemPayload::AgentMessage {
@@ -7263,7 +7263,7 @@ async fn replayed_file_change_approval_recovers_snapshot_changes() {
                 vec![ThreadItemPayload::FileChange {
                     id: "patch-replayed-approval".to_string(),
                     changes: vec![added_file_change("visible-target.md", "hello\n")],
-                    status: codex_app_server_protocol::PatchApplyStatus::InProgress,
+                    status: omc_app_server_protocol::PatchApplyStatus::InProgress,
                 }],
             )],
             events: vec![ThreadBufferedEvent::Request(Box::new(
@@ -7304,7 +7304,7 @@ async fn inactive_thread_permissions_approval_preserves_file_system_permissions(
             started_at_ms: 0,
             cwd: test_absolute_path("/tmp").into(),
             reason: Some("Need access to .git".to_string()),
-            permissions: codex_app_server_protocol::RequestPermissionProfile {
+            permissions: omc_app_server_protocol::RequestPermissionProfile {
                 network: Some(AdditionalNetworkPermissions {
                     enabled: Some(true),
                 }),
@@ -7415,7 +7415,7 @@ async fn inactive_thread_invalid_url_elicitation_is_declined() {
             op: Op::ResolveElicitation {
                 server_name,
                 request_id: AppServerRequestId::Integer(10),
-                decision: codex_app_server_protocol::McpServerElicitationAction::Decline,
+                decision: omc_app_server_protocol::McpServerElicitationAction::Decline,
                 content: None,
                 meta: None,
             },
@@ -7493,10 +7493,10 @@ async fn inactive_thread_started_notification_initializes_replay_session() -> Re
     set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
     let mut model = crate::test_support::TEST_MODEL_PRESETS[0].clone();
     model.model = "gpt-agent".into();
-    model.available_access_programs = Some(codex_protocol::openai_models::ModelAccessPrograms {
+    model.available_access_programs = Some(omc_protocol::openai_models::ModelAccessPrograms {
         daybreak_availability: Default::default(),
         has_unknown_cyber_programs: false,
-        cyber: vec![codex_protocol::turn_input::CyberAccessProgram::DaybreakBlue],
+        cyber: vec![omc_protocol::turn_input::CyberAccessProgram::DaybreakBlue],
     });
     crate::chatwidget::tests::helpers::set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, vec![model]);
     let temp_dir = tempdir()?;
@@ -7509,8 +7509,8 @@ async fn inactive_thread_started_notification_initializes_replay_session() -> Re
     let primary_session = ThreadSessionState {
         read_only_history: true,
         collaboration_mode: Some(Box::new(CollaborationMode {
-            mode: codex_protocol::config_types::ModeKind::Plan,
-            settings: codex_protocol::config_types::Settings {
+            mode: omc_protocol::config_types::ModeKind::Plan,
+            settings: omc_protocol::config_types::Settings {
                 model: "parent-model".into(),
                 reasoning_effort: Some(ReasoningEffortConfig::High),
                 developer_instructions: None,
@@ -7541,9 +7541,9 @@ async fn inactive_thread_started_notification_initializes_replay_session() -> Re
         ServerNotification::ThreadStarted(ThreadStartedNotification {
             thread: Thread {
                 originator: None,
-                environments: Some(vec![codex_app_server_protocol::ThreadEnvironment {
+                environments: Some(vec![omc_app_server_protocol::ThreadEnvironment {
                     environment_id: "remote".to_string(),
-                    cwd: codex_utils_path_uri::LegacyAppPathString::from_string("/executor/agent"),
+                    cwd: omc_utils_path_uri::LegacyAppPathString::from_string("/executor/agent"),
                     runtime_workspace_roots: Vec::new(),
                 }]),
                 id: agent_thread_id.to_string(),
@@ -7566,11 +7566,11 @@ async fn inactive_thread_started_notification_initializes_replay_session() -> Re
                 created_at: 1,
                 updated_at: 2,
                 recency_at: Some(2),
-                status: codex_app_server_protocol::ThreadStatus::Idle,
+                status: omc_app_server_protocol::ThreadStatus::Idle,
                 path: Some(rollout_path.clone()),
                 cwd: test_path_buf("/tmp/agent").abs().into(),
                 cli_version: "0.0.0".to_string(),
-                source: codex_app_server_protocol::SessionSource::Unknown,
+                source: omc_app_server_protocol::SessionSource::Unknown,
                 can_accept_direct_input: None,
                 thread_source: None,
                 agent_nickname: Some("Robie".to_string()),
@@ -7687,11 +7687,11 @@ async fn inactive_thread_started_notification_preserves_primary_model_when_path_
                 created_at: 1,
                 updated_at: 2,
                 recency_at: Some(2),
-                status: codex_app_server_protocol::ThreadStatus::Idle,
+                status: omc_app_server_protocol::ThreadStatus::Idle,
                 path: None,
                 cwd: test_path_buf("/tmp/agent").abs().into(),
                 cli_version: "0.0.0".to_string(),
-                source: codex_app_server_protocol::SessionSource::Unknown,
+                source: omc_app_server_protocol::SessionSource::Unknown,
                 can_accept_direct_input: None,
                 thread_source: None,
                 agent_nickname: Some("Robie".to_string()),
@@ -7764,11 +7764,11 @@ async fn thread_read_session_state_does_not_reuse_primary_permission_profile() {
         created_at: 1,
         updated_at: 2,
         recency_at: Some(2),
-        status: codex_app_server_protocol::ThreadStatus::Idle,
+        status: omc_app_server_protocol::ThreadStatus::Idle,
         path: None,
         cwd: test_path_buf("/tmp/read").abs().into(),
         cli_version: "0.0.0".to_string(),
-        source: codex_app_server_protocol::SessionSource::Unknown,
+        source: omc_app_server_protocol::SessionSource::Unknown,
         can_accept_direct_input: None,
         thread_source: None,
         agent_nickname: None,
@@ -8099,7 +8099,7 @@ async fn side_parent_status_prioritizes_input_over_approval() -> Result<()> {
     app.enqueue_thread_notification(
         parent_thread_id,
         ServerNotification::ServerRequestResolved(
-            codex_app_server_protocol::ServerRequestResolvedNotification {
+            omc_app_server_protocol::ServerRequestResolvedNotification {
                 thread_id: parent_thread_id.to_string(),
                 request_id: AppServerRequestId::Integer(2),
             },
@@ -8117,7 +8117,7 @@ async fn side_parent_status_prioritizes_input_over_approval() -> Result<()> {
     app.enqueue_thread_notification(
         parent_thread_id,
         ServerNotification::ServerRequestResolved(
-            codex_app_server_protocol::ServerRequestResolvedNotification {
+            omc_app_server_protocol::ServerRequestResolvedNotification {
                 thread_id: parent_thread_id.to_string(),
                 request_id: AppServerRequestId::Integer(1),
             },
@@ -8384,7 +8384,7 @@ async fn primary_thread_ignores_child_mcp_startup_notifications() {
 
     app.handle_app_server_event(
         &app_server,
-        codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+        omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
             ServerNotification::McpServerStatusUpdated(McpServerStatusUpdatedNotification {
                 environment_id: None,
                 thread_id: Some(child_thread_id.to_string()),
@@ -8514,7 +8514,7 @@ async fn active_side_thread_renders_live_mcp_startup_notifications() {
     ] {
         app.handle_app_server_event(
             &app_server,
-            codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+            omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
                 ServerNotification::McpServerStatusUpdated(McpServerStatusUpdatedNotification {
                     environment_id: None,
                     thread_id: Some(side_thread_id.to_string()),
@@ -8754,7 +8754,7 @@ async fn background_side_cleanup_removes_local_state_and_ignores_late_events() -
 
     app.handle_app_server_event(
         &app_server,
-        codex_app_server_client::AppServerEvent::ServerRequest(Box::new(exec_approval_request(
+        omc_app_server_client::AppServerEvent::ServerRequest(Box::new(exec_approval_request(
             side_thread_id,
             "turn-1",
             "item-1",
@@ -8770,7 +8770,7 @@ async fn background_side_cleanup_removes_local_state_and_ignores_late_events() -
             Op::ExecApproval {
                 id: "approval-1".to_string(),
                 turn_id: None,
-                decision: codex_app_server_protocol::CommandExecutionApprovalDecision::Accept,
+                decision: omc_app_server_protocol::CommandExecutionApprovalDecision::Accept,
             },
         )
         .expect("approval resolution should serialize");
@@ -8817,7 +8817,7 @@ async fn closed_agent_return_target_returns_none_for_non_shutdown_event() -> Res
 
     assert_eq!(
         app.closed_agent_return_target(&ServerNotification::SkillsChanged(
-            codex_app_server_protocol::SkillsChangedNotification {},
+            omc_app_server_protocol::SkillsChangedNotification {},
         )),
         None
     );
@@ -9253,7 +9253,7 @@ pub(super) async fn make_test_app_with_channels() -> (
 
 #[tokio::test]
 async fn thread_goal_pause_and_resume_without_a_goal_explain_how_to_create_one() -> Result<()> {
-    use codex_app_server_protocol::ThreadGoalStatus;
+    use omc_app_server_protocol::ThreadGoalStatus;
 
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
     let mut server = crate::start_embedded_app_server_for_picker(&app.config).await?;
@@ -9272,7 +9272,7 @@ async fn thread_goal_pause_and_resume_without_a_goal_explain_how_to_create_one()
     model.show_in_picker = true;
     model
         .supported_reasoning_efforts
-        .push(codex_protocol::openai_models::ReasoningEffortPreset {
+        .push(omc_protocol::openai_models::ReasoningEffortPreset {
             effort: ReasoningEffortConfig::Persistent,
             description: "Continue working".into(),
         });
@@ -9615,7 +9615,7 @@ async fn owned_stream_reflows_at_allocated_width_without_reporting_activity() ->
         }
         let delta = |text: &str| match kind {
             "plan" => {
-                ServerNotification::PlanDelta(codex_app_server_protocol::PlanDeltaNotification {
+                ServerNotification::PlanDelta(omc_app_server_protocol::PlanDeltaNotification {
                     thread_id: id.to_string(),
                     turn_id: kind.into(),
                     item_id: kind.into(),
@@ -9878,7 +9878,7 @@ async fn copy_picker_opening_preserves_terminal_scrollback_without_reflow() {
     let response = "Existing response\n\n```rust\nkeep_scrollback();\n```";
     app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::ItemCompleted(
-            codex_app_server_protocol::ItemCompletedNotification::new(
+            omc_app_server_protocol::ItemCompletedNotification::new(
                 String::new(),
                 "turn-1".to_string(),
                 serde_json::from_value(serde_json::json!({
@@ -10228,7 +10228,7 @@ pub(super) fn test_turn(turn_id: &str, status: TurnStatus, items: Vec<ThreadItem
         id: turn_id.to_string(),
         client_turn_id: None,
         root_turn_id: None,
-        items_view: codex_app_server_protocol::TurnItemsView::Full,
+        items_view: omc_app_server_protocol::TurnItemsView::Full,
         items: items.into_iter().map(ThreadItem::untimed).collect(),
         status,
         error: None,
@@ -10823,7 +10823,7 @@ async fn remote_exec_resume_current_cwd_is_rejected() -> Result<()> {
     app.environment_manager = Arc::new(
         EnvironmentManager::create_for_tests(
             Some("ws://127.0.0.1:8765".to_string()),
-            Some(codex_exec_server::ExecServerRuntimeOptions::new(
+            Some(omc_exec_server::ExecServerRuntimeOptions::new(
                 std::env::current_exe()?,
                 /*codex_linux_sandbox_exe*/ None,
             )?),
@@ -10907,9 +10907,9 @@ async fn in_app_resume_session_cwd_without_metadata_is_non_fatal() -> Result<()>
 
 #[tokio::test]
 async fn remote_resume_keeps_server_only_cwd_out_of_local_config() -> Result<()> {
-    use codex_config::types::BuiltinStatusLine;
-    use codex_config::types::StatusLineProviderId;
-    use codex_config::types::StatusLineSelection;
+    use omc_config::types::BuiltinStatusLine;
+    use omc_config::types::StatusLineProviderId;
+    use omc_config::types::StatusLineSelection;
 
     // Keep the large setup and resume futures off the Windows test stack.
     let (mut app, mut events, _op_rx) = Box::pin(make_test_app_with_channels()).await;
@@ -10938,7 +10938,7 @@ async fn remote_resume_keeps_server_only_cwd_out_of_local_config() -> Result<()>
     crate::legacy_core::config::set_project_trust_level(
         app.config.codex_home.as_path(),
         &remote_cwd,
-        codex_protocol::config_types::TrustLevel::Trusted,
+        omc_protocol::config_types::TrustLevel::Trusted,
     )
     .map_err(std::io::Error::other)?;
     let mut server_config = app.config.clone();
@@ -11090,7 +11090,7 @@ async fn in_app_resume_uses_configured_or_explicit_cwd() -> Result<()> {
             crate::legacy_core::config::set_project_trust_level(
                 &codex_home,
                 cwd,
-                codex_protocol::config_types::TrustLevel::Trusted,
+                omc_protocol::config_types::TrustLevel::Trusted,
             )
             .map_err(std::io::Error::other)?;
         }
@@ -11136,7 +11136,7 @@ async fn in_app_resume_uses_configured_or_explicit_cwd() -> Result<()> {
             Arc::new(
                 EnvironmentManager::create_for_tests(
                     Some("ws://127.0.0.1:8765".to_string()),
-                    Some(codex_exec_server::ExecServerRuntimeOptions::new(
+                    Some(omc_exec_server::ExecServerRuntimeOptions::new(
                         std::env::current_exe()?,
                         /*codex_linux_sandbox_exe*/ None,
                     )?),
@@ -11254,7 +11254,7 @@ async fn remembered_current_cwd_stays_at_launch_across_in_app_resumes() -> Resul
     crate::legacy_core::config::set_project_trust_level(
         &codex_home,
         &launch_cwd,
-        codex_protocol::config_types::TrustLevel::Trusted,
+        omc_protocol::config_types::TrustLevel::Trusted,
     )
     .map_err(std::io::Error::other)?;
     let config = ConfigBuilder::default()
@@ -11273,7 +11273,7 @@ async fn remembered_current_cwd_stays_at_launch_across_in_app_resumes() -> Resul
         &launch_cwd,
     ));
     crate::legacy_core::config::edit::ConfigEditsBuilder::for_config(&config)
-        .set_resume_cwd(codex_config::types::ResumeCwdMode::Current)
+        .set_resume_cwd(omc_config::types::ResumeCwdMode::Current)
         .apply()
         .await
         .map_err(std::io::Error::other)?;
@@ -11367,11 +11367,11 @@ async fn prompt_edit_reverts_earlier_and_first_visible_prompts_in_place() -> Res
 }
 
 async fn prompt_edit_reverts_earlier_and_first_visible_prompts_in_place_scenario() -> Result<()> {
-    use codex_protocol::items::TurnItem;
-    use codex_protocol::items::UserMessageItem;
-    use codex_protocol::models::ImageReference;
-    use codex_protocol::protocol::ItemCompletedEvent;
-    use codex_protocol::user_input::UserInput;
+    use omc_protocol::items::TurnItem;
+    use omc_protocol::items::UserMessageItem;
+    use omc_protocol::models::ImageReference;
+    use omc_protocol::protocol::ItemCompletedEvent;
+    use omc_protocol::user_input::UserInput;
     let (mut app, mut app_event_rx, _op_rx) = make_test_app_with_channels().await;
     let config = app.thread_ledger.current().chat_widget.config_ref().clone();
     let filename_ts = "2025-01-05T12-00-00";
@@ -11461,20 +11461,20 @@ async fn prompt_edit_reverts_earlier_and_first_visible_prompts_in_place_scenario
                 time_to_first_token_ms: None,
             })),
         ] {
-            codex_rollout::append_rollout_item_to_path(&source_path, &item).await?;
+            omc_rollout::append_rollout_item_to_path(&source_path, &item).await?;
         }
     }
 
     let source_thread_id = ThreadId::from_string(&source_thread_id)?;
     // The only loaded item from turn-0 was recorded after turn-3 began.
     // The first rewind drops it, so it cannot anchor the second rewind.
-    codex_rollout::append_rollout_item_to_path(
+    omc_rollout::append_rollout_item_to_path(
         &source_path,
         &RolloutItem::EventMsg(EventMsg::ItemCompleted(ItemCompletedEvent {
             content_token_count: None,
             thread_id: source_thread_id,
             turn_id: "turn-0".into(),
-            item: TurnItem::Reasoning(codex_protocol::items::ReasoningItem {
+            item: TurnItem::Reasoning(omc_protocol::items::ReasoningItem {
                 id: "late-result".into(),
                 summary_text: Vec::new(),
                 raw_content: Vec::new(),
@@ -11489,7 +11489,7 @@ async fn prompt_edit_reverts_earlier_and_first_visible_prompts_in_place_scenario
     // Inline hydration's row cap leaves the oldest prompt on an unloaded page.
     let mut local_settings = crate::test_support::client_settings(&config);
     local_settings.transcript_mode = crate::transcript_mode::TranscriptMode::Terminal;
-    local_settings.tui.alternate_screen = codex_config::types::AltScreenMode::Never;
+    local_settings.tui.alternate_screen = omc_config::types::AltScreenMode::Never;
     local_settings.tui.terminal_resize_reflow_max_rows = Some(3);
     let started = app_server
         .resume_thread(
@@ -11525,7 +11525,7 @@ async fn prompt_edit_reverts_earlier_and_first_visible_prompts_in_place_scenario
         ));
         for item in selected_turn.items {
             store.push_notification(ServerNotification::ItemCompleted(
-                codex_app_server_protocol::ItemCompletedNotification::new(
+                omc_app_server_protocol::ItemCompletedNotification::new(
                     source_thread_id.to_string(),
                     selected_turn.id.clone(),
                     item.payload,
@@ -11552,7 +11552,7 @@ async fn prompt_edit_reverts_earlier_and_first_visible_prompts_in_place_scenario
         .thread_goal_set(
             source_thread_id,
             Some("Keep this goal".into()),
-            Some(codex_app_server_protocol::ThreadGoalStatus::Paused),
+            Some(omc_app_server_protocol::ThreadGoalStatus::Paused),
             /*token_budget*/ None,
         )
         .await?
@@ -11856,7 +11856,7 @@ async fn replay_thread_snapshot_replays_turn_history_in_order() {
                     id: "turn-1".to_string(),
                     client_turn_id: None,
                     root_turn_id: None,
-                    items_view: codex_app_server_protocol::TurnItemsView::Full,
+                    items_view: omc_app_server_protocol::TurnItemsView::Full,
                     items: vec![ThreadItem::untimed(ThreadItemPayload::UserMessage {
                         id: "user-1".to_string(),
                         client_id: None,
@@ -11875,7 +11875,7 @@ async fn replay_thread_snapshot_replays_turn_history_in_order() {
                     id: "turn-2".to_string(),
                     client_turn_id: None,
                     root_turn_id: None,
-                    items_view: codex_app_server_protocol::TurnItemsView::Full,
+                    items_view: omc_app_server_protocol::TurnItemsView::Full,
                     items: vec![
                         ThreadItem::untimed(ThreadItemPayload::UserMessage {
                             id: "user-2".to_string(),
@@ -12177,7 +12177,7 @@ async fn override_turn_context_sends_thread_settings_update() {
             Some(ApprovalsReviewer::AutoReview),
             /*permission_profile*/ None,
             Some(ActivePermissionProfile::new(
-                codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE,
+                omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE,
             )),
             Some("gpt-5.4".to_string()),
             Some(Some(ReasoningEffortConfig::High)),
@@ -12229,7 +12229,7 @@ async fn override_turn_context_sends_thread_settings_update() {
 
         app.handle_app_server_event(
             &app_server,
-            codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+            omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
                 ServerNotification::ThreadSettingsUpdated(notification),
             )),
         )
@@ -12265,7 +12265,7 @@ async fn override_turn_context_sends_thread_settings_update() {
                 .as_ref()
                 .expect("active profile")
                 .id,
-            codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE
+            omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE
         );
     })
     .await;
@@ -12390,7 +12390,7 @@ async fn selecting_cyber_model_defaults_active_thread_to_auto_review() {
                 .as_ref()
                 .expect("active permission profile")
                 .id,
-            codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE
+            omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE
         );
         app.enqueue_thread_notification(
             thread_id,
@@ -12423,7 +12423,7 @@ async fn changing_cyber_model_reasoning_preserves_selected_permissions() {
 
         assert!(
             app.apply_permission_profile_selection(PermissionProfileSelection {
-                profile_id: codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY
+                profile_id: omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY
                     .to_string(),
                 approval_policy: Some(AskForApproval::OnRequest),
                 approvals_reviewer: Some(ApprovalsReviewer::User),
@@ -12531,7 +12531,7 @@ async fn changing_cyber_model_reasoning_preserves_selected_permissions() {
                     .active_permission_profile
                     .expect("active permission profile")
                     .id,
-                codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY
+                omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY
             );
             assert_eq!(
                 settings.collaboration_mode.mode,
@@ -12569,11 +12569,11 @@ async fn selecting_cyber_model_falls_back_to_user_when_auto_review_is_unavailabl
 
     assert_eq!(
         params.approval_policy,
-        Some(codex_app_server_protocol::AskForApproval::OnRequest)
+        Some(omc_app_server_protocol::AskForApproval::OnRequest)
     );
     assert_eq!(
         params.approvals_reviewer,
-        Some(codex_app_server_protocol::ApprovalsReviewer::User)
+        Some(omc_app_server_protocol::ApprovalsReviewer::User)
     );
 }
 
@@ -12581,19 +12581,19 @@ async fn selecting_cyber_model_falls_back_to_user_when_auto_review_is_unavailabl
 async fn selecting_cyber_model_respects_auto_review_requirements() {
     Box::pin(async {
         let (mut app, mut app_event_rx, _op_rx) = make_test_app_with_channels().await;
-        let requirements_toml = codex_config::ConfigRequirementsToml {
+        let requirements_toml = omc_config::ConfigRequirementsToml {
             allowed_approval_policies: Some(vec![AskForApproval::UnlessTrusted.to_core()]),
             ..Default::default()
         };
-        let mut requirements_with_sources = codex_config::ConfigRequirementsWithSources::default();
+        let mut requirements_with_sources = omc_config::ConfigRequirementsWithSources::default();
         requirements_with_sources.merge_unset_fields(
-            codex_config::RequirementSource::Unknown,
+            omc_config::RequirementSource::Unknown,
             requirements_toml.clone(),
         );
-        let requirements = codex_config::ConfigRequirements::try_from(requirements_with_sources)
+        let requirements = omc_config::ConfigRequirements::try_from(requirements_with_sources)
             .expect("reviewer requirements");
         app.config.config_layer_stack =
-            codex_config::ConfigLayerStack::new(Vec::new(), requirements, requirements_toml)
+            omc_config::ConfigLayerStack::new(Vec::new(), requirements, requirements_toml)
                 .expect("auto-review requirements stack");
         app.config
             .permissions
@@ -12756,12 +12756,12 @@ async fn inactive_thread_settings_notification_updates_cached_collaboration_mode
             environments: None,
             cwd: test_absolute_path("/tmp/thread-settings").into(),
             approval_policy: AskForApproval::OnRequest,
-            approvals_reviewer: codex_app_server_protocol::ApprovalsReviewer::AutoReview,
-            sandbox_policy: codex_app_server_protocol::SandboxPolicy::ReadOnly {
+            approvals_reviewer: omc_app_server_protocol::ApprovalsReviewer::AutoReview,
+            sandbox_policy: omc_app_server_protocol::SandboxPolicy::ReadOnly {
                 network_access: false,
             },
             active_permission_profile: Some(
-                codex_app_server_protocol::ActivePermissionProfile::read_only(),
+                omc_app_server_protocol::ActivePermissionProfile::read_only(),
             ),
             model: "gpt-plan".to_string(),
             model_provider: "openai".to_string(),

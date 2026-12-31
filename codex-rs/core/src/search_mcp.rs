@@ -1,14 +1,14 @@
 //! Ordinary Search MCP admission for tool planning and execution.
 
 use anyhow::ensure;
-use codex_api::SEARCH_MCP_CONNECTOR_ID;
-use codex_api::search_mcp_resource_action;
-use codex_config::WebSearchModeRequirement;
-use codex_features::Feature;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_mcp::MCP_TOOL_CODEX_APPS_META_KEY;
-use codex_mcp::ToolInfo;
-use codex_protocol::config_types::WebSearchMode;
+use omc_api::SEARCH_MCP_CONNECTOR_ID;
+use omc_api::search_mcp_resource_action;
+use omc_config::WebSearchModeRequirement;
+use omc_features::Feature;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_mcp::MCP_TOOL_CODEX_APPS_META_KEY;
+use omc_mcp::ToolInfo;
+use omc_protocol::config_types::WebSearchMode;
 use serde_json::Map;
 use serde_json::Value;
 

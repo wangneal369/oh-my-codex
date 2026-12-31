@@ -30,7 +30,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 use std::time::Instant;
 
-use codex_realtime_webrtc::AudioDeviceKind;
+use omc_realtime_webrtc::AudioDeviceKind;
 use cpal::FromSample;
 use cpal::Sample;
 use cpal::SampleFormat;
@@ -73,7 +73,7 @@ fn device(
 
 pub(super) fn list_devices(
     kind: AudioDeviceKind,
-) -> io::Result<Vec<codex_realtime_webrtc::AudioDevice>> {
+) -> io::Result<Vec<omc_realtime_webrtc::AudioDevice>> {
     let host = cpal::default_host();
     let default_id = device(&host, kind, /*name*/ None)
         .ok()
@@ -86,7 +86,7 @@ pub(super) fn list_devices(
     Ok(
         eligible_devices(devices, |device| device_description(device, kind))
             .map(
-                |(device, name, channels)| codex_realtime_webrtc::AudioDevice {
+                |(device, name, channels)| omc_realtime_webrtc::AudioDevice {
                     name,
                     channels,
                     is_default: default_id.is_some() && device.id().ok() == default_id,
@@ -157,11 +157,11 @@ macro_rules! stream {
 }
 
 impl Devices {
-    pub(super) fn take_state(&self) -> io::Result<codex_realtime_webrtc::AudioState> {
+    pub(super) fn take_state(&self) -> io::Result<omc_realtime_webrtc::AudioState> {
         self.worker.buffers.take_state()
     }
 
-    pub(super) fn open(selection: codex_realtime_webrtc::AudioDeviceSelection) -> io::Result<Self> {
+    pub(super) fn open(selection: omc_realtime_webrtc::AudioDeviceSelection) -> io::Result<Self> {
         let host = cpal::default_host();
         let input = device(
             &host,
@@ -255,7 +255,7 @@ impl Devices {
 
     pub(super) fn set_controls(
         &mut self,
-        controls: codex_realtime_webrtc::AudioControls,
+        controls: omc_realtime_webrtc::AudioControls,
     ) -> io::Result<()> {
         let buffers = self.worker.buffers.clone();
         let previous = buffers.speaker.load(Ordering::Acquire);

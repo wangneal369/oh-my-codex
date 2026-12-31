@@ -2,11 +2,11 @@
 
 use super::selection::MessageBoardTool;
 use crate::ChannelDescription;
-use codex_tools::ResponsesApiNamespace;
-use codex_tools::ResponsesApiNamespaceTool;
-use codex_tools::ResponsesApiTool;
-use codex_tools::ToolSpec;
-use codex_tools::parse_tool_input_schema;
+use omc_tools::ResponsesApiNamespace;
+use omc_tools::ResponsesApiNamespaceTool;
+use omc_tools::ResponsesApiTool;
+use omc_tools::ToolSpec;
+use omc_tools::parse_tool_input_schema;
 use serde_json::json;
 
 pub(super) fn tool(

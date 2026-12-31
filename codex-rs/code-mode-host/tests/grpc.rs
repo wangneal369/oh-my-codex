@@ -5,32 +5,32 @@ use std::time::Duration;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_code_mode::CellId;
-use codex_code_mode::CodeModeNestedToolCall;
-use codex_code_mode::CodeModeSession;
-use codex_code_mode::CodeModeSessionCellExecutionLimits;
-use codex_code_mode::CodeModeSessionDelegate;
-use codex_code_mode::CodeModeSessionOptions;
-use codex_code_mode::CodeModeSessionProvider;
-use codex_code_mode::CodeModeToolKind;
-use codex_code_mode::CodeModeToolResult;
-use codex_code_mode::ExecuteRequest;
-use codex_code_mode::FunctionCallOutputContentItem;
-use codex_code_mode::GrpcCodeModeSessionProvider;
-use codex_code_mode::NoopCodeModeSessionDelegate;
-use codex_code_mode::NotificationFuture;
-use codex_code_mode::RuntimeResponse;
-use codex_code_mode::ToolDefinition;
-use codex_code_mode::ToolInvocationFuture;
-use codex_code_mode::WaitOutcome;
-use codex_code_mode::WaitRequest;
+use omc_code_mode::CellId;
+use omc_code_mode::CodeModeNestedToolCall;
+use omc_code_mode::CodeModeSession;
+use omc_code_mode::CodeModeSessionCellExecutionLimits;
+use omc_code_mode::CodeModeSessionDelegate;
+use omc_code_mode::CodeModeSessionOptions;
+use omc_code_mode::CodeModeSessionProvider;
+use omc_code_mode::CodeModeToolKind;
+use omc_code_mode::CodeModeToolResult;
+use omc_code_mode::ExecuteRequest;
+use omc_code_mode::FunctionCallOutputContentItem;
+use omc_code_mode::GrpcCodeModeSessionProvider;
+use omc_code_mode::NoopCodeModeSessionDelegate;
+use omc_code_mode::NotificationFuture;
+use omc_code_mode::RuntimeResponse;
+use omc_code_mode::ToolDefinition;
+use omc_code_mode::ToolInvocationFuture;
+use omc_code_mode::WaitOutcome;
+use omc_code_mode::WaitRequest;
 #[cfg(unix)]
-use codex_code_mode_host::GrpcCodeModeHost;
-use codex_code_mode_protocol::grpc;
-use codex_code_mode_protocol::grpc::code_mode_host_client::CodeModeHostClient;
+use omc_code_mode_host::GrpcCodeModeHost;
+use omc_code_mode_protocol::grpc;
+use omc_code_mode_protocol::grpc::code_mode_host_client::CodeModeHostClient;
 #[cfg(unix)]
-use codex_code_mode_protocol::grpc::code_mode_host_server::CodeModeHostServer;
-use codex_protocol::ToolName;
+use omc_code_mode_protocol::grpc::code_mode_host_server::CodeModeHostServer;
+use omc_protocol::ToolName;
 use futures::FutureExt;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -1714,9 +1714,9 @@ async fn grpc_inserts_namespace_instructions_before_legacy_declarations() -> Res
     let mut inline = legacy.clone();
     inline.description.push_str("\n\nShared instructions.");
     let render = |tool| {
-        codex_code_mode_protocol::augment_tool_definition(
+        omc_code_mode_protocol::augment_tool_definition(
             tool,
-            codex_code_mode_protocol::SchemaComposition::Legacy,
+            omc_code_mode_protocol::SchemaComposition::Legacy,
         )
     };
     request.enabled_tools = vec![render(legacy)];

@@ -5,7 +5,7 @@ use crate::PromptCacheKey;
 use crate::WithTurnExtensionData;
 use crate::runtime_auth::RuntimeAuthSlot;
 use crate::state::ActiveTurn;
-use codex_login::AuthOwner;
+use omc_login::AuthOwner;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -68,151 +68,151 @@ use async_channel::Sender;
 use chrono::DateTime;
 use chrono::Local;
 use chrono::Utc;
-use codex_analytics::AnalyticsEventsClient;
-use codex_analytics::ImagePreparationFact;
-use codex_analytics::ImagePreparationMetadata;
-use codex_analytics::IncompleteReason;
-use codex_analytics::SubAgentThreadStartedInput;
-use codex_analytics::ThreadInitializationMode;
-use codex_analytics::TurnCodexErrorFact;
-use codex_async_utils::OrCancelExt;
-use codex_attachment_store::AttachmentStore;
-use codex_attachment_store::InlineAttachmentStore;
-use codex_context_fragments::RenderedFragment;
-use codex_environment_id::EnvironmentNames;
-use codex_exec_server::EnvironmentManager;
-use codex_execpolicy::prefix_rule_migration;
-use codex_extension_api::AgentMessageRenderer;
-use codex_extension_api::ConversationHistorySnapshot;
-use codex_extension_api::ExtensionDataInit;
-use codex_extension_api::PromptSlot;
-use codex_extension_api::TurnContextContributionInput;
-use codex_features::FEATURES;
-use codex_features::Feature;
-use codex_features::Features;
-use codex_features::unstable_features_warning_event;
-use codex_history::HistoryInitialization;
-use codex_history::RolloutEventMetadata;
-use codex_history::RolloutItem;
-use codex_hooks::Hooks;
-use codex_hooks::HooksConfig;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::auth_env_telemetry::collect_auth_env_telemetry;
-use codex_mcp::McpResourceClient;
-use codex_mcp::McpRuntime;
-use codex_mcp::McpRuntimeContext;
-use codex_mcp::McpRuntimeInput;
-use codex_mcp::McpToolStartup;
-use codex_models_manager::manager::ModelsManager;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_models_manager::manager::SharedModelsManager;
-use codex_network_proxy::NetworkProxy;
-use codex_network_proxy::NetworkProxyAuditMetadata;
-use codex_network_proxy::normalize_host;
-use codex_otel::auth_storage::AuthStorageOriginator;
-use codex_otel::current_span_trace_id;
-use codex_otel::current_span_w3c_trace_context;
-use codex_otel::set_parent_from_w3c_trace_context;
-use codex_prompts::ResolvedModelMessages;
-use codex_prompts::render_model_instructions;
-use codex_protocol::ResponseUsageMetadata;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::approvals::ElicitationRequest;
-use codex_protocol::approvals::ElicitationRequestEvent;
-use codex_protocol::approvals::ExecPolicyAmendment;
-use codex_protocol::approvals::NetworkPolicyAmendment;
-use codex_protocol::approvals::NetworkPolicyRuleAction;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::AutoCompactTokenLimitScope;
-use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::config_types::WebSearchMode;
-use codex_protocol::dynamic_tools::DynamicToolCallResult;
-use codex_protocol::dynamic_tools::DynamicToolSpec;
-use codex_protocol::items::EnteredReviewModeItem;
-use codex_protocol::items::MessageFileEnvironment;
-use codex_protocol::items::ModelInvocationContext;
-use codex_protocol::items::TurnItem;
-use codex_protocol::items::UserMessageItem;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::AdditionalPermissionProfile;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::models::BaseInstructionsProvenance;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::ContentItemNamespace;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::InternalChatMessageMetadataPassthrough;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::SandboxEnforcement;
-use codex_protocol::openai_models::CatalogModel;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelMessages;
-use codex_protocol::openai_models::ModelPreset;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSandboxPolicyContext;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::FileChange;
-use codex_protocol::protocol::HasLegacyEvent;
-use codex_protocol::protocol::HistoryPosition;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::ItemStartedEvent;
-use codex_protocol::protocol::MULTI_AGENT_MODE_OPEN_TAG;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::PrivateSessionEvent;
-use codex_protocol::protocol::PrivateSessionEventPayload;
-use codex_protocol::protocol::RawResponseItemEvent;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SpawnServiceTierOverride;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSettingsAppliedEvent;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::ThreadSettingsSnapshot;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_protocol::protocol::TurnContextItem;
-use codex_protocol::protocol::TurnEnvironmentRequest;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_protocol::protocol::TurnStartedEvent;
-use codex_protocol::protocol::W3cTraceContext;
-use codex_protocol::protocol::WorldStateItem;
-use codex_protocol::request_permissions::PermissionGrantScope;
-use codex_protocol::request_permissions::RequestPermissionProfile;
-use codex_protocol::request_permissions::RequestPermissionsEvent;
-use codex_protocol::request_permissions::RequestPermissionsResponse;
-use codex_protocol::request_user_input::RequestUserInputArgs;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_rmcp_client::ElicitationResponse;
-use codex_rollout::state_db;
-use codex_rollout_trace::CompactionTraceContext;
-use codex_rollout_trace::ThreadStartedTraceMetadata;
-use codex_rollout_trace::ThreadTraceContext;
-use codex_sandboxing::SandboxType;
-use codex_sandboxing::managed_proxy_routing_for_windows_sandbox;
-use codex_sandboxing::policy_transforms::intersect_permission_profiles_with_context;
-use codex_shell_command::parse_command::parse_command;
-use codex_state::SessionModelIdMapping;
-use codex_terminal_detection::user_agent;
-use codex_thread_store::CreateThreadParams;
-use codex_thread_store::InheritedHistoryVisibility;
-use codex_thread_store::LiveThread;
-use codex_thread_store::LiveThreadInitGuard;
-use codex_thread_store::LocalThreadStore;
-use codex_thread_store::PersistContext;
-use codex_thread_store::ReadThreadParams;
-use codex_thread_store::ResumeThreadParams;
-use codex_thread_store::ThreadStore;
-use codex_thread_store::ThreadStoreCreatePreparation;
-use codex_thread_store::ThreadStoreResumePreparation;
-use codex_utils_audio::prepare_response_items as prepare_audio_response_items;
-use codex_utils_git_discovery::GitRootDiscovery;
-use codex_utils_output_truncation::with_serialization_allowance;
-use codex_utils_path_uri::PathUri;
+use omc_analytics::AnalyticsEventsClient;
+use omc_analytics::ImagePreparationFact;
+use omc_analytics::ImagePreparationMetadata;
+use omc_analytics::IncompleteReason;
+use omc_analytics::SubAgentThreadStartedInput;
+use omc_analytics::ThreadInitializationMode;
+use omc_analytics::TurnCodexErrorFact;
+use omc_async_utils::OrCancelExt;
+use omc_attachment_store::AttachmentStore;
+use omc_attachment_store::InlineAttachmentStore;
+use omc_context_fragments::RenderedFragment;
+use omc_environment_id::EnvironmentNames;
+use omc_exec_server::EnvironmentManager;
+use omc_execpolicy::prefix_rule_migration;
+use omc_extension_api::AgentMessageRenderer;
+use omc_extension_api::ConversationHistorySnapshot;
+use omc_extension_api::ExtensionDataInit;
+use omc_extension_api::PromptSlot;
+use omc_extension_api::TurnContextContributionInput;
+use omc_features::FEATURES;
+use omc_features::Feature;
+use omc_features::Features;
+use omc_features::unstable_features_warning_event;
+use omc_history::HistoryInitialization;
+use omc_history::RolloutEventMetadata;
+use omc_history::RolloutItem;
+use omc_hooks::Hooks;
+use omc_hooks::HooksConfig;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::auth_env_telemetry::collect_auth_env_telemetry;
+use omc_mcp::McpResourceClient;
+use omc_mcp::McpRuntime;
+use omc_mcp::McpRuntimeContext;
+use omc_mcp::McpRuntimeInput;
+use omc_mcp::McpToolStartup;
+use omc_models_manager::manager::ModelsManager;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_models_manager::manager::SharedModelsManager;
+use omc_network_proxy::NetworkProxy;
+use omc_network_proxy::NetworkProxyAuditMetadata;
+use omc_network_proxy::normalize_host;
+use omc_otel::auth_storage::AuthStorageOriginator;
+use omc_otel::current_span_trace_id;
+use omc_otel::current_span_w3c_trace_context;
+use omc_otel::set_parent_from_w3c_trace_context;
+use omc_prompts::ResolvedModelMessages;
+use omc_prompts::render_model_instructions;
+use omc_protocol::ResponseUsageMetadata;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::approvals::ElicitationRequest;
+use omc_protocol::approvals::ElicitationRequestEvent;
+use omc_protocol::approvals::ExecPolicyAmendment;
+use omc_protocol::approvals::NetworkPolicyAmendment;
+use omc_protocol::approvals::NetworkPolicyRuleAction;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::AutoCompactTokenLimitScope;
+use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::config_types::WebSearchMode;
+use omc_protocol::dynamic_tools::DynamicToolCallResult;
+use omc_protocol::dynamic_tools::DynamicToolSpec;
+use omc_protocol::items::EnteredReviewModeItem;
+use omc_protocol::items::MessageFileEnvironment;
+use omc_protocol::items::ModelInvocationContext;
+use omc_protocol::items::TurnItem;
+use omc_protocol::items::UserMessageItem;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::AdditionalPermissionProfile;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::models::BaseInstructionsProvenance;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::ContentItemNamespace;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::InternalChatMessageMetadataPassthrough;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::SandboxEnforcement;
+use omc_protocol::openai_models::CatalogModel;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelMessages;
+use omc_protocol::openai_models::ModelPreset;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSandboxPolicyContext;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::FileChange;
+use omc_protocol::protocol::HasLegacyEvent;
+use omc_protocol::protocol::HistoryPosition;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::ItemStartedEvent;
+use omc_protocol::protocol::MULTI_AGENT_MODE_OPEN_TAG;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::PrivateSessionEvent;
+use omc_protocol::protocol::PrivateSessionEventPayload;
+use omc_protocol::protocol::RawResponseItemEvent;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SpawnServiceTierOverride;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSettingsAppliedEvent;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::ThreadSettingsSnapshot;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_protocol::protocol::TurnContextItem;
+use omc_protocol::protocol::TurnEnvironmentRequest;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::protocol::TurnStartedEvent;
+use omc_protocol::protocol::W3cTraceContext;
+use omc_protocol::protocol::WorldStateItem;
+use omc_protocol::request_permissions::PermissionGrantScope;
+use omc_protocol::request_permissions::RequestPermissionProfile;
+use omc_protocol::request_permissions::RequestPermissionsEvent;
+use omc_protocol::request_permissions::RequestPermissionsResponse;
+use omc_protocol::request_user_input::RequestUserInputArgs;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_rmcp_client::ElicitationResponse;
+use omc_rollout::state_db;
+use omc_rollout_trace::CompactionTraceContext;
+use omc_rollout_trace::ThreadStartedTraceMetadata;
+use omc_rollout_trace::ThreadTraceContext;
+use omc_sandboxing::SandboxType;
+use omc_sandboxing::managed_proxy_routing_for_windows_sandbox;
+use omc_sandboxing::policy_transforms::intersect_permission_profiles_with_context;
+use omc_shell_command::parse_command::parse_command;
+use omc_state::SessionModelIdMapping;
+use omc_terminal_detection::user_agent;
+use omc_thread_store::CreateThreadParams;
+use omc_thread_store::InheritedHistoryVisibility;
+use omc_thread_store::LiveThread;
+use omc_thread_store::LiveThreadInitGuard;
+use omc_thread_store::LocalThreadStore;
+use omc_thread_store::PersistContext;
+use omc_thread_store::ReadThreadParams;
+use omc_thread_store::ResumeThreadParams;
+use omc_thread_store::ThreadStore;
+use omc_thread_store::ThreadStoreCreatePreparation;
+use omc_thread_store::ThreadStoreResumePreparation;
+use omc_utils_audio::prepare_response_items as prepare_audio_response_items;
+use omc_utils_git_discovery::GitRootDiscovery;
+use omc_utils_output_truncation::with_serialization_allowance;
+use omc_utils_path_uri::PathUri;
 use futures::future::BoxFuture;
 use futures::future::Shared;
 use futures::prelude::*;
@@ -247,16 +247,16 @@ use crate::context_manager::ContextManager;
 use crate::context_manager::HistoryReplacement;
 use crate::context_manager::rejected_audio::RejectedAudioFileIds;
 use crate::thread_rollout_truncation::initial_history_has_prior_user_turns;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::ConfigLayerSource;
-use codex_config::types::McpServerConfig;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::ResponseIncompleteError;
-use codex_protocol::error::Result as CodexResult;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::ConfigLayerSource;
+use omc_config::types::McpServerConfig;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::ResponseIncompleteError;
+use omc_protocol::error::Result as CodexResult;
 #[cfg(test)]
-use codex_protocol::exec_output::StreamOutput;
+use omc_protocol::exec_output::StreamOutput;
 
 pub(crate) mod async_compaction;
 mod audio_transcript_capture;
@@ -402,76 +402,76 @@ use crate::turn_timing::record_turn_ttfm_metric;
 use crate::unified_exec::UnifiedExecProcessManager;
 use crate::windows_sandbox::WindowsSandboxLevelExt;
 use crate::windows_sandbox::local_binding_policy_for_sandbox;
-use codex_context_fragments::AnnotatedContent;
-use codex_core_plugins::PluginCommandAttribution;
-use codex_core_plugins::PluginsManager;
-use codex_git_utils::get_git_repo_root;
-use codex_history::CodexHarnessMetadata;
-use codex_history::CompactedItem;
-use codex_history::CompactionResumeMetadata;
-use codex_history::DynamicToolsSnapshot;
-use codex_history::InitialHistory;
-pub(crate) use codex_history::PreviousTurnSettings;
-use codex_history::ResponseItemEnvelope;
-use codex_mcp::McpConfig;
-use codex_mcp::effective_mcp_servers;
-use codex_otel::SessionTelemetry;
-use codex_otel::THREAD_STARTED_METRIC;
-use codex_otel::TelemetryAuthMode;
-use codex_protocol::ContextWindowId;
-use codex_protocol::ResponseItemId;
-use codex_protocol::approvals::ExecApprovalKind;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Personality;
-use codex_protocol::config_types::ReasoningSummary as ReasoningSummaryConfig;
-use codex_protocol::config_types::Settings;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::mcp::OPENAI_STANDARD_FORM_INPUT_EXTENSION_ID;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
-use codex_protocol::protocol::ApplyPatchApprovalRequestEvent;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::DeprecationNoticeEvent;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ExecApprovalRequestEvent;
-use codex_protocol::protocol::ModelRerouteEvent;
-use codex_protocol::protocol::ModelRerouteReason;
-use codex_protocol::protocol::ModelVerification;
-use codex_protocol::protocol::ModelVerificationEvent;
-use codex_protocol::protocol::NetworkApprovalContext;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::RateLimitSnapshot;
-use codex_protocol::protocol::RawResponseCompletedEvent;
-use codex_protocol::protocol::RequestUserInputEvent;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::protocol::SandboxPolicy;
-use codex_protocol::protocol::SessionConfiguredEvent;
-use codex_protocol::protocol::SessionNetworkProxyRuntime;
-use codex_protocol::protocol::StreamErrorEvent;
-use codex_protocol::protocol::ThreadMemoryMode;
-use codex_protocol::protocol::TokenCountEvent;
-use codex_protocol::protocol::TokenUsage;
-use codex_protocol::protocol::TokenUsageInfo;
-use codex_protocol::protocol::TokenUsageRecord;
-use codex_protocol::protocol::TurnModerationMetadataEvent;
-use codex_protocol::protocol::WarningEvent;
-use codex_protocol::turn_input::TurnInputMode;
-use codex_protocol::turn_input::TurnInputRequest;
-use codex_protocol::turn_input::TurnInputSubmission;
-use codex_protocol::turn_input::TurnStartOptions;
-use codex_protocol::user_input::UserInput;
-use codex_skills_extension::HostSkillsService;
-use codex_tools::ToolName;
-use codex_user_input::LocalImagePreparation;
-use codex_user_input::ResolvedUserInput;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_context_fragments::AnnotatedContent;
+use omc_core_plugins::PluginCommandAttribution;
+use omc_core_plugins::PluginsManager;
+use omc_git_utils::get_git_repo_root;
+use omc_history::CodexHarnessMetadata;
+use omc_history::CompactedItem;
+use omc_history::CompactionResumeMetadata;
+use omc_history::DynamicToolsSnapshot;
+use omc_history::InitialHistory;
+pub(crate) use omc_history::PreviousTurnSettings;
+use omc_history::ResponseItemEnvelope;
+use omc_mcp::McpConfig;
+use omc_mcp::effective_mcp_servers;
+use omc_otel::SessionTelemetry;
+use omc_otel::THREAD_STARTED_METRIC;
+use omc_otel::TelemetryAuthMode;
+use omc_protocol::ContextWindowId;
+use omc_protocol::ResponseItemId;
+use omc_protocol::approvals::ExecApprovalKind;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Personality;
+use omc_protocol::config_types::ReasoningSummary as ReasoningSummaryConfig;
+use omc_protocol::config_types::Settings;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::mcp::OPENAI_STANDARD_FORM_INPUT_EXTENSION_ID;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
+use omc_protocol::protocol::ApplyPatchApprovalRequestEvent;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::DeprecationNoticeEvent;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ExecApprovalRequestEvent;
+use omc_protocol::protocol::ModelRerouteEvent;
+use omc_protocol::protocol::ModelRerouteReason;
+use omc_protocol::protocol::ModelVerification;
+use omc_protocol::protocol::ModelVerificationEvent;
+use omc_protocol::protocol::NetworkApprovalContext;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::RateLimitSnapshot;
+use omc_protocol::protocol::RawResponseCompletedEvent;
+use omc_protocol::protocol::RequestUserInputEvent;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::protocol::SandboxPolicy;
+use omc_protocol::protocol::SessionConfiguredEvent;
+use omc_protocol::protocol::SessionNetworkProxyRuntime;
+use omc_protocol::protocol::StreamErrorEvent;
+use omc_protocol::protocol::ThreadMemoryMode;
+use omc_protocol::protocol::TokenCountEvent;
+use omc_protocol::protocol::TokenUsage;
+use omc_protocol::protocol::TokenUsageInfo;
+use omc_protocol::protocol::TokenUsageRecord;
+use omc_protocol::protocol::TurnModerationMetadataEvent;
+use omc_protocol::protocol::WarningEvent;
+use omc_protocol::turn_input::TurnInputMode;
+use omc_protocol::turn_input::TurnInputRequest;
+use omc_protocol::turn_input::TurnInputSubmission;
+use omc_protocol::turn_input::TurnStartOptions;
+use omc_protocol::user_input::UserInput;
+use omc_skills_extension::HostSkillsService;
+use omc_tools::ToolName;
+use omc_user_input::LocalImagePreparation;
+use omc_user_input::ResolvedUserInput;
+use omc_utils_absolute_path::AbsolutePathBuf;
 #[cfg(test)]
-use codex_utils_stream_parser::ProposedPlanSegment;
+use omc_utils_stream_parser::ProposedPlanSegment;
 
 /// Whether reported usage updates the installed context baseline or only spending.
 #[derive(Clone, Copy)]
@@ -607,7 +607,7 @@ pub(crate) struct SessionSpawnArgs {
     pub(crate) attached_thread: bool,
     pub(crate) startup: Option<Arc<startup::SessionStartup>>,
     pub(crate) config: Config,
-    pub(crate) request_country: codex_protocol::RequestCountry,
+    pub(crate) request_country: omc_protocol::RequestCountry,
     pub(crate) prompt_cache_key: PromptCacheKey,
     pub(crate) allow_provider_model_fallback: bool,
     pub(crate) instructions: SessionInstructions,
@@ -621,8 +621,8 @@ pub(crate) struct SessionSpawnArgs {
     pub(crate) plugins_manager: Arc<PluginsManager>,
     pub(crate) mcp_manager: Arc<McpManager>,
     pub(crate) network_proxy_hosting: crate::NetworkProxyHosting,
-    pub(crate) code_mode_session_provider: Arc<dyn codex_code_mode::CodeModeSessionProvider>,
-    pub(crate) extensions: Arc<codex_extension_api::ExtensionRegistry<crate::config::Config>>,
+    pub(crate) code_mode_session_provider: Arc<dyn omc_code_mode::CodeModeSessionProvider>,
+    pub(crate) extensions: Arc<omc_extension_api::ExtensionRegistry<crate::config::Config>>,
     pub(crate) conversation_history: InitialHistory,
     pub(crate) create_preparation: Option<ThreadStoreCreatePreparation>,
     pub(crate) resume_preparation: Option<ThreadStoreResumePreparation>,
@@ -661,7 +661,7 @@ pub(crate) struct SessionSpawnArgs {
     pub(crate) inherited_multi_agent_version: Option<MultiAgentVersion>,
     pub(crate) git_enrichment_policy: GitEnrichmentPolicy,
     pub(crate) windows_sandbox_proxy_settings_mode:
-        codex_sandboxing::WindowsSandboxProxySettingsMode,
+        omc_sandboxing::WindowsSandboxProxySettingsMode,
 }
 
 pub(crate) fn resolve_multi_agent_version(
@@ -737,7 +737,7 @@ const CYBER_SAFETY_URL: &str = "https://developers.openai.com/codex/concepts/cyb
 
 pub(crate) fn assign_missing_item_id(
     item: &mut ResponseItem,
-    context_ids: &codex_thread_context_ids::ThreadContextIds,
+    context_ids: &omc_thread_context_ids::ThreadContextIds,
 ) {
     if item.id().is_none_or(|id| id.is_empty())
         && let Some(prefix) = item.id_prefix()
@@ -773,7 +773,7 @@ impl Session {
                 .original_config_do_not_use
                 .spawn_environment_ids
                 .clone()
-                .map(|environment_ids| codex_history::SpawnEnvironmentGrant {
+                .map(|environment_ids| omc_history::SpawnEnvironmentGrant {
                     thread_id: self.thread_id(),
                     environment_ids,
                 }),
@@ -836,7 +836,7 @@ impl Session {
         Box::pin(async move {
             let parent_trace = match args.parent_trace {
                 Some(trace) => {
-                    if codex_otel::context_from_w3c_trace_context(&trace).is_some() {
+                    if omc_otel::context_from_w3c_trace_context(&trace).is_some() {
                         Some(trace)
                     } else {
                         warn!("ignoring invalid thread spawn trace carrier");
@@ -940,7 +940,7 @@ impl Session {
         let (tx_event, rx_event) = async_channel::unbounded();
 
         let isolation = thread_extension_init
-            .get::<codex_extension_api::SessionIsolation>()
+            .get::<omc_extension_api::SessionIsolation>()
             .map(|policy| *policy)
             .unwrap_or_default();
         // Manager-owned threads and inline delegates bind roots at the same startup boundary.
@@ -951,7 +951,7 @@ impl Session {
                     // Resume restores this thread's saved roots, including roots for environments
                     // it will select again later. New children inherit roots regardless of copied history.
                     let roots = if !matches!(&conversation_history, InitialHistory::Resumed(_))
-                        && isolation == codex_extension_api::SessionIsolation::Inherit
+                        && isolation == omc_extension_api::SessionIsolation::Inherit
                         && let Some(environments) = &inherited_environments
                     {
                         environments.selected_capability_roots()
@@ -967,7 +967,7 @@ impl Session {
         let environment_selections =
             TurnEnvironmentSelection::select_all(environment_requests, &selected_capability_roots);
         // Enforce snapshot-only instructions for both managed and inline isolated sessions.
-        let instructions = if isolation != codex_extension_api::SessionIsolation::Inherit {
+        let instructions = if isolation != omc_extension_api::SessionIsolation::Inherit {
             SessionInstructions {
                 user: instructions.user,
                 thread: instructions.thread,
@@ -977,7 +977,7 @@ impl Session {
         } else {
             instructions
         };
-        let exec_policy = if isolation != codex_extension_api::SessionIsolation::Inherit {
+        let exec_policy = if isolation != omc_extension_api::SessionIsolation::Inherit {
             let source_requirements = config
                 .config_layer_stack
                 .requirements()
@@ -987,7 +987,7 @@ impl Session {
                 .map(Arc::new);
             let managed_policy = source_requirements
                 .as_deref()
-                .map_or_else(codex_execpolicy::Policy::empty, |policy| {
+                .map_or_else(omc_execpolicy::Policy::empty, |policy| {
                     policy.as_ref().clone()
                 });
             Arc::new(ExecPolicyManager::from_snapshot(
@@ -1132,7 +1132,7 @@ impl Session {
             resolve_multi_agent_version(&conversation_history, inherited_multi_agent_version);
         // The feature selects the shared runtime. A fresh root's first turn selects
         // its tool version, which may differ from the startup model's preference.
-        let multi_agent_version = if isolation == codex_extension_api::SessionIsolation::Explicit {
+        let multi_agent_version = if isolation == omc_extension_api::SessionIsolation::Explicit {
             Some(MultiAgentVersion::Disabled)
         } else if inherited.is_none()
             && !session_source.is_non_root_agent()
@@ -1169,7 +1169,7 @@ impl Session {
             };
             settings_owner
                 .and_then(|thread_id| {
-                    codex_history::latest_disabled_plugin_ids(
+                    omc_history::latest_disabled_plugin_ids(
                         conversation_history.get_rollout_items(),
                         thread_id,
                     )
@@ -1244,7 +1244,7 @@ impl Session {
         let provider_auth = thread_extension_init
             .get::<crate::guardian::GuardianReviewerInference>()
             .map_or_else(
-                || codex_model_provider::ProviderAuthContext {
+                || omc_model_provider::ProviderAuthContext {
                     credentials: Arc::clone(&auth_manager),
                     runtime_auth: configured_runtime
                         .map(|runtime| (runtime, config.runtime_auth_mode)),
@@ -1671,10 +1671,10 @@ async fn thread_title_from_thread_store(
     fields(contributor = contributor.trace_name())
 )]
 async fn prepare_tool_contributor_for_step(
-    contributor: &dyn codex_extension_api::ToolContributor,
-    input: codex_extension_api::StepPreparationInput<'_>,
+    contributor: &dyn omc_extension_api::ToolContributor,
+    input: omc_extension_api::StepPreparationInput<'_>,
     cancellation_token: &CancellationToken,
-) -> Result<(), codex_async_utils::CancelErr> {
+) -> Result<(), omc_async_utils::CancelErr> {
     contributor
         .prepare_for_step(input)
         .or_cancel(cancellation_token)
@@ -1722,12 +1722,12 @@ impl Session {
     #[allow(clippy::too_many_arguments)]
     async fn start_managed_network_proxy(
         spec: &crate::config::NetworkProxySpec,
-        exec_policy: &codex_execpolicy::Policy,
+        exec_policy: &omc_execpolicy::Policy,
         permission_profile: &PermissionProfile,
         hosting: crate::NetworkProxyHosting,
         windows_sandbox_type: SandboxType,
-        network_policy_decider: Option<Arc<dyn codex_network_proxy::NetworkPolicyDecider>>,
-        blocked_request_observer: Option<Arc<dyn codex_network_proxy::BlockedRequestObserver>>,
+        network_policy_decider: Option<Arc<dyn omc_network_proxy::NetworkPolicyDecider>>,
+        blocked_request_observer: Option<Arc<dyn omc_network_proxy::BlockedRequestObserver>>,
         managed_network_requirements_enabled: bool,
         audit_metadata: NetworkProxyAuditMetadata,
     ) -> anyhow::Result<(StartedNetworkProxy, Option<SessionNetworkProxyRuntime>)> {
@@ -2035,7 +2035,7 @@ impl Session {
             )
         {
             BaseInstructions {
-                text: codex_prompts::without_update_plan_instructions(&instructions.text),
+                text: omc_prompts::without_update_plan_instructions(&instructions.text),
                 ..instructions
             }
         } else {
@@ -2333,8 +2333,8 @@ impl Session {
         file_audio::resolve(self, file_audio::file_ids(&history).cloned().collect()).await;
         // Ordinary replay needs no reviewer refresh. Only an opaque
         // checkpoint can make reconstruction depend on reviewer compatibility.
-        let reviewer_compaction_hash = if codex_history::CompactionCheckpoint::latest(&history)
-            .is_some_and(codex_history::CompactionCheckpoint::is_usable)
+        let reviewer_compaction_hash = if omc_history::CompactionCheckpoint::latest(&history)
+            .is_some_and(omc_history::CompactionCheckpoint::is_usable)
             && turn_context.config.guardian_reuses_parent_compaction()
         {
             let context = crate::guardian::GuardianReviewContext::from(turn_context);
@@ -2871,7 +2871,7 @@ impl Session {
 
     pub(crate) async fn refresh_hooks(&self, mut config: Arc<Config>) {
         // Explicit sessions keep the managed hooks admitted at startup until shutdown.
-        if self.isolation == codex_extension_api::SessionIsolation::Explicit {
+        if self.isolation == omc_extension_api::SessionIsolation::Explicit {
             return;
         }
         loop {
@@ -2978,7 +2978,7 @@ impl Session {
                     warn!("user config path has no parent directory");
                     return;
                 };
-                let user_config = match codex_config::loader::resolve_relative_paths_in_config_toml(
+                let user_config = match omc_config::loader::resolve_relative_paths_in_config_toml(
                     user_config,
                     &config_dir,
                 ) {
@@ -3360,7 +3360,7 @@ impl Session {
     /// Delivers an event without creating a local rollout for a thread that has not materialized.
     pub(crate) async fn send_event_raw_without_materializing_rollout(&self, event: Event) {
         let persist = match self.current_rollout_path().await {
-            Ok(Some(path)) => codex_rollout::existing_rollout_path(&path).await.is_some(),
+            Ok(Some(path)) => omc_rollout::existing_rollout_path(&path).await.is_some(),
             Ok(None) => true,
             Err(err) => {
                 warn!("failed to check whether thread persistence is materialized: {err}");
@@ -3461,7 +3461,7 @@ impl Session {
             }
             let elapsed = started.elapsed();
             tracing::Span::current().record("codex.turn.guardian_completion", path);
-            if let Some(metrics) = codex_otel::global() {
+            if let Some(metrics) = omc_otel::global() {
                 let _ = metrics.record_duration_seconds_with_description(
                     "codex.guardian.completion_wait_seconds",
                     "Time waiting for a private Guardian checkpoint or flush before delivery.",
@@ -3939,7 +3939,7 @@ impl Session {
         turn_context: &TurnContext,
         call_id: String,
         changes: HashMap<String, FileChange>,
-        environment_cwd: Option<codex_utils_path_uri::RegisteredPath>,
+        environment_cwd: Option<omc_utils_path_uri::RegisteredPath>,
         reason: Option<String>,
         grant_root: Option<PathBuf>,
     ) -> ReviewDecision {
@@ -4329,7 +4329,7 @@ impl Session {
         }
     }
 
-    pub(crate) fn list_hooks(&self) -> codex_hooks::HookListOutcome {
+    pub(crate) fn list_hooks(&self) -> omc_hooks::HookListOutcome {
         let environments = self.services.turn_environments.snapshot_now();
         let sources = crate::hook_environment_executor::environment_hook_sources(
             &environments,
@@ -4608,7 +4608,7 @@ impl Session {
     ) -> std::io::Result<u64> {
         // Save the originating history budget for replay.
         // Preserve any existing tool-specific override.
-        let policy: codex_utils_output_truncation::TruncationPolicy =
+        let policy: omc_utils_output_truncation::TruncationPolicy =
             model_info.truncation_policy.into();
         for envelope in &mut items {
             if matches!(
@@ -5076,7 +5076,7 @@ impl Session {
                 settings = Arc::new(inherited_settings);
             }
         }
-        if self.isolation == codex_extension_api::SessionIsolation::Explicit {
+        if self.isolation == omc_extension_api::SessionIsolation::Explicit {
             // Drop catalog prompts on the captured step without changing shared model or approval policy.
             let step = Arc::make_mut(&mut settings);
             let model = Arc::make_mut(&mut step.model_info);
@@ -5170,11 +5170,11 @@ impl Session {
                 self.mark_mcp_runtime_dirty(McpRefreshReason::ExecutorCapabilityDiscoveryRecovered);
             }
             let extension_data =
-                codex_extension_api::ExtensionData::new(turn_context.sub_id.clone());
+                omc_extension_api::ExtensionData::new(turn_context.sub_id.clone());
             if turn_context.config.include_environment_context
                 && let Some(local) = environments.local()
             {
-                extension_data.insert(codex_extension_api::LocalEnvironmentName(
+                extension_data.insert(omc_extension_api::LocalEnvironmentName(
                     local.selection.environment_id.clone(),
                 ));
             }
@@ -5190,7 +5190,7 @@ impl Session {
             extension_data.insert(turn_context.config.web_search_mode.value());
             if let Some(catalog) = turn_context
                 .extension_data
-                .get::<codex_utils_plugins::PluginIndex>()
+                .get::<omc_utils_plugins::PluginIndex>()
             {
                 extension_data.insert_arc(catalog);
             }
@@ -5212,7 +5212,7 @@ impl Session {
                     .features
                     .enabled(Feature::CompressSkillPaths)
             }) {
-                extension_data.insert(codex_skills_extension::CompressSkillPaths);
+                extension_data.insert(omc_skills_extension::CompressSkillPaths);
             }
             // Only skill discovery may use a turn's temporary file access. Plugin servers and
             // hooks use the session inventory because they can outlive the step.
@@ -5285,7 +5285,7 @@ impl Session {
                     required_plugins,
                 )),
                 async {
-                    if self.isolation != codex_extension_api::SessionIsolation::Explicit
+                    if self.isolation != omc_extension_api::SessionIsolation::Explicit
                         && tool_suggest_enabled(&turn_context)
                     {
                         Some(PreparedToolRecommendations::load(self, &turn_context).await)
@@ -5303,7 +5303,7 @@ impl Session {
             let selected_environments = environments.all_selections();
             let select_plugins = |discovery, discovery_v2| {
                 self.services.mcp_manager.selected_plugins_for_step(
-                    codex_extension_api::McpServerContributionContext::for_step(
+                    omc_extension_api::McpServerContributionContext::for_step(
                         &plugin_config,
                         &self.services.mcp_thread_init,
                         &self.services.thread_extension_data,
@@ -5358,11 +5358,11 @@ impl Session {
             let accessed_roots = ready_selected_capability_roots
                 .iter()
                 .filter_map(|root| {
-                    let codex_protocol::capabilities::CapabilityRootLocation::Environment {
+                    let omc_protocol::capabilities::CapabilityRootLocation::Environment {
                         environment_id,
                         ..
                     } = &root.location;
-                    Some(codex_extension_api::AccessedSelectedCapabilityRoot {
+                    Some(omc_extension_api::AccessedSelectedCapabilityRoot {
                         root,
                         fs: filesystem_access.get(environment_id)?,
                     })
@@ -5371,7 +5371,7 @@ impl Session {
             for contributor in self.services.extensions.tool_contributors() {
                 prepare_tool_contributor_for_step(
                     contributor.as_ref(),
-                    codex_extension_api::StepPreparationInput {
+                    omc_extension_api::StepPreparationInput {
                         turn_id: &turn_context.sub_id,
                         ready_selected_capability_roots: &accessed_roots,
                         executor_capability_discovery: skill_discovery,
@@ -5877,7 +5877,7 @@ impl Session {
         self.persist_rollout_items(&rollout_items).await;
         {
             let mut state = self.state.lock().await;
-            state.queue_pending_session_start_source(codex_hooks::SessionStartSource::Compact);
+            state.queue_pending_session_start_source(omc_hooks::SessionStartSource::Compact);
         }
         true
     }
@@ -6023,7 +6023,7 @@ impl Session {
         let step_candidates = step_context.extension_data.get::<ToolSuggestCandidates>();
         // Prompt-only recommendations have no install handler to capture candidates for the step.
         let prompt_only_candidates = if self.isolation
-            != codex_extension_api::SessionIsolation::Explicit
+            != omc_extension_api::SessionIsolation::Explicit
             && !tool_suggest_enabled(turn_context)
             && turn_context
                 .config
@@ -6714,7 +6714,7 @@ impl Session {
             && let Some(parent_turn_id) = turn_context.turn_metadata_state.parent_turn_id()
             && let Some(session) = parent.0.upgrade()
         {
-            let attribution = codex_protocol::protocol::GuardianResponseAttribution {
+            let attribution = omc_protocol::protocol::GuardianResponseAttribution {
                 parent_turn_id,
                 model: model.to_owned(),
                 incomplete_error,
@@ -6967,7 +6967,7 @@ impl Session {
             };
             response_item.set_id(id);
         }
-        if metadata.origin == codex_history::UserInputOrigin::Heartbeat
+        if metadata.origin == omc_history::UserInputOrigin::Heartbeat
             && let ResponseItem::Message {
                 content,
                 internal_chat_message_metadata_passthrough: Some(metadata),
@@ -6976,7 +6976,7 @@ impl Session {
             && matches!(content.as_slice(), [ContentItem::InputText { .. }])
         {
             metadata.content_item_kinds = Some(vec![ContentItemKind(
-                codex_history::HEARTBEAT_CONTENT_KIND.to_owned(),
+                omc_history::HEARTBEAT_CONTENT_KIND.to_owned(),
             )]);
         }
         let envelope = ResponseItemEnvelope {
@@ -7083,7 +7083,7 @@ impl Session {
 
     pub(crate) async fn pending_session_start_source(
         &self,
-    ) -> Option<codex_hooks::SessionStartSource> {
+    ) -> Option<omc_hooks::SessionStartSource> {
         self.state
             .lock()
             .await
@@ -7094,7 +7094,7 @@ impl Session {
 
     pub(crate) async fn take_pending_session_start_source(
         &self,
-    ) -> Option<codex_hooks::SessionStartSource> {
+    ) -> Option<omc_hooks::SessionStartSource> {
         let mut state = self.state.lock().await;
         state.take_pending_session_start_source()
     }
@@ -7185,7 +7185,7 @@ pub(crate) fn emit_subagent_session_started(
 
 fn validate_hooks_for_fixed_tools(
     hooks: &Hooks,
-    policy: &codex_extension_api::ToolPolicy,
+    policy: &omc_extension_api::ToolPolicy,
     tools: &[DynamicToolSpec],
 ) -> anyhow::Result<()> {
     let mut names = Vec::new();
@@ -7210,7 +7210,7 @@ fn validate_hooks_for_fixed_tools(
 /// Builds hook configuration for one config snapshot, including any enabled plugin hooks.
 async fn build_hooks_config(
     config: &Config,
-    isolation: codex_extension_api::SessionIsolation,
+    isolation: omc_extension_api::SessionIsolation,
     plugins_manager: &PluginsManager,
     environment: Option<&TurnEnvironment>,
     disabled_plugin_ids: &[String],
@@ -7226,7 +7226,7 @@ async fn build_hooks_config(
         })
         .unwrap_or_default();
     let mut hooks = HooksConfig {
-        managed_only: isolation == codex_extension_api::SessionIsolation::Explicit,
+        managed_only: isolation == omc_extension_api::SessionIsolation::Explicit,
         feature_enabled: config.features.enabled(Feature::CodexHooks),
         bypass_hook_trust: config.bypass_hook_trust,
         config_layer_stack: Some(config.config_layer_stack.clone()),

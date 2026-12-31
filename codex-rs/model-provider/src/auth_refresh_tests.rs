@@ -1,15 +1,15 @@
 //! Verifies that concurrent proactive and unauthorized requests share one OAuth refresh.
 
 use super::auth_provider_from_auth_manager;
-use codex_login::AuthCredentialsStoreMode;
-use codex_login::AuthHeaders;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::ExternalAuth;
-use codex_login::RefreshTokenError;
-use codex_login::auth::RefreshTokenFailedError;
-use codex_login::auth::RefreshTokenFailedReason;
+use omc_login::AuthCredentialsStoreMode;
+use omc_login::AuthHeaders;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::ExternalAuth;
+use omc_login::RefreshTokenError;
+use omc_login::auth::RefreshTokenFailedError;
+use omc_login::auth::RefreshTokenFailedReason;
 use http::HeaderMap;
 use http::HeaderValue;
 use pretty_assertions::assert_eq;
@@ -43,7 +43,7 @@ struct RotatingExternalAuth {
 }
 
 impl ExternalAuth for RotatingExternalAuth {
-    fn resolve(&self) -> codex_login::ExternalAuthFuture<'_, CodexAuth> {
+    fn resolve(&self) -> omc_login::ExternalAuthFuture<'_, CodexAuth> {
         Box::pin(async {
             let token = if self.refreshes.load(Ordering::SeqCst) == 0 {
                 "Bearer initial"
@@ -58,8 +58,8 @@ impl ExternalAuth for RotatingExternalAuth {
 
     fn refresh(
         &self,
-        _context: codex_login::ExternalAuthRefreshContext,
-    ) -> codex_login::ExternalAuthFuture<'_, CodexAuth> {
+        _context: omc_login::ExternalAuthRefreshContext,
+    ) -> omc_login::ExternalAuthFuture<'_, CodexAuth> {
         Box::pin(async {
             if self.refreshes.fetch_add(1, Ordering::SeqCst) != 0 {
                 return Err(std::io::Error::other("redundant refresh rejected"));
@@ -144,7 +144,7 @@ async fn check_concurrent_refresh(trigger: RefreshTrigger) {
             /*forced_chatgpt_workspace_id*/ None,
             /*chatgpt_base_url*/ None,
             AuthKeyringBackendKind::default(),
-            codex_login::test_support::transport_default_auth_route_config(),
+            omc_login::test_support::transport_default_auth_route_config(),
         )
         .await,
     );

@@ -7,11 +7,11 @@
 
 use std::path::PathBuf;
 
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_rollout::find_archived_thread_path_by_id_str;
-use codex_rollout::find_thread_path_by_id_str;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_rollout::find_archived_thread_path_by_id_str;
+use omc_rollout::find_thread_path_by_id_str;
 
 use super::LocalThreadStore;
 use super::helpers::rollout_path_is_archived;
@@ -111,7 +111,7 @@ async fn resolve(
     read_repair: ReadRepair,
 ) -> ThreadStoreResult<Option<ResolvedThreadRollout>> {
     if let Ok(path) = live_writer::rollout_path(store, thread_id).await
-        && codex_rollout::existing_rollout_path(path.as_path())
+        && omc_rollout::existing_rollout_path(path.as_path())
             .await
             .is_some()
         && let Some(resolved) =
@@ -129,9 +129,9 @@ async fn resolve(
                 // rollout for the same thread. Filesystem fallback remains available when SQLite
                 // has no row or identifies the thread as legacy.
                 if let Some(path) =
-                    codex_rollout::existing_rollout_path(metadata.rollout_path.as_path()).await
+                    omc_rollout::existing_rollout_path(metadata.rollout_path.as_path()).await
                 {
-                    let session_meta = codex_rollout::read_session_meta_line(&path)
+                    let session_meta = omc_rollout::read_session_meta_line(&path)
                         .await
                         .ok()
                         .map(|line| line.meta);
@@ -204,13 +204,13 @@ async fn resolve_path_in_scope(
     if !scope.accepts(location) {
         return Ok(None);
     }
-    let rollout_id = match codex_rollout::rollout_id_from_path(path.as_path()) {
+    let rollout_id = match omc_rollout::rollout_id_from_path(path.as_path()) {
         Some(rollout_id) => rollout_id,
         None => {
             let history_mode = match &session_meta {
                 Some(meta) => meta.history_mode,
                 None => {
-                    codex_rollout::read_session_meta_line(&path)
+                    omc_rollout::read_session_meta_line(&path)
                         .await
                         .map_err(|err| ThreadStoreError::Internal {
                             message: format!(
@@ -248,7 +248,7 @@ pub(super) fn rollout_id_from_path_or_legacy_thread_id(
     thread_id: ThreadId,
     history_mode: ThreadHistoryMode,
 ) -> ThreadStoreResult<ThreadId> {
-    Ok(match codex_rollout::rollout_id_from_path(path) {
+    Ok(match omc_rollout::rollout_id_from_path(path) {
         Some(rollout_id) => rollout_id,
         None => {
             if history_mode == ThreadHistoryMode::Paginated {

@@ -32,8 +32,8 @@ use serde::Serialize;
 
 use std::time::Duration;
 
-use codex_config::types::History;
-use codex_config::types::HistoryPersistence;
+use omc_config::types::History;
+use omc_config::types::HistoryPersistence;
 
 mod batch;
 pub use batch::HistoryBatch;

@@ -1,13 +1,13 @@
-use codex_features::GuardianV2ConfigToml;
-use codex_features::GuardianV2TranscriptConfigToml;
-use codex_guardian_context::TRANSCRIPT_JSON_INSTRUCTIONS;
-use codex_guardian_context::truncate_text as truncate_entry;
-use codex_prompts::ResolvedModelMessages;
-use codex_protocol::TranscriptFormat;
-use codex_protocol::models::ContentItem;
-use codex_protocol::openai_models::GuardianV2ModelConfig;
-use codex_protocol::openai_models::GuardianV2TranscriptModelConfig;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_features::GuardianV2ConfigToml;
+use omc_features::GuardianV2TranscriptConfigToml;
+use omc_guardian_context::TRANSCRIPT_JSON_INSTRUCTIONS;
+use omc_guardian_context::truncate_text as truncate_entry;
+use omc_prompts::ResolvedModelMessages;
+use omc_protocol::TranscriptFormat;
+use omc_protocol::models::ContentItem;
+use omc_protocol::openai_models::GuardianV2ModelConfig;
+use omc_protocol::openai_models::GuardianV2TranscriptModelConfig;
+use omc_protocol::openai_models::ReasoningEffort;
 use pretty_assertions::assert_eq;
 
 use super::CLASSIFICATION_OUTPUT_INSTRUCTIONS;
@@ -246,7 +246,7 @@ fn classifier_caps_preserve_complete_provenance_and_output_contract() {
             .expect("complete provenance instructions must survive the 100-token cap");
         assert!(
             configured_prompt.len()
-                <= codex_protocol::protocol::TruncationPolicy::Tokens(100).byte_budget()
+                <= omc_protocol::protocol::TruncationPolicy::Tokens(100).byte_budget()
         );
         assert!(configured_prompt.ends_with(CLASSIFICATION_OUTPUT_INSTRUCTIONS));
     }

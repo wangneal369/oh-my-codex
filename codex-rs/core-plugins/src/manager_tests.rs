@@ -22,23 +22,23 @@ use crate::test_support::write_curated_plugin_sha_with as write_curated_plugin_s
 use crate::test_support::write_file;
 use crate::test_support::write_openai_api_curated_marketplace;
 use crate::test_support::write_openai_curated_marketplace;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::ConfigLayerEntry;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLayerStack;
-use codex_config::ConfigRequirements;
-use codex_config::McpServerConfig;
-use codex_config::RequirementSource;
-use codex_config::RequirementsLayerEntry;
-use codex_config::SkillConfigRules;
-use codex_config::compose_requirements;
-use codex_config::types::McpServerTransportConfig;
-use codex_login::CodexAuth;
-use codex_plugin::AppDeclaration;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::protocol::Product;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_absolute_path::test_support::PathBufExt;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::ConfigLayerEntry;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLayerStack;
+use omc_config::ConfigRequirements;
+use omc_config::McpServerConfig;
+use omc_config::RequirementSource;
+use omc_config::RequirementsLayerEntry;
+use omc_config::SkillConfigRules;
+use omc_config::compose_requirements;
+use omc_config::types::McpServerTransportConfig;
+use omc_login::CodexAuth;
+use omc_plugin::AppDeclaration;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::protocol::Product;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::test_support::PathBufExt;
 use std::fs;
 use std::path::Path;
 use tempfile::TempDir;
@@ -144,7 +144,7 @@ fn plugins_config_input_with_requirements(
 ) -> PluginsConfigInput {
     PluginsConfigInput::new(
         config_layer_stack_with_requirements(codex_home, user_config, requirements),
-        toml::from_str::<codex_config::config_toml::ConfigToml>(user_config)
+        toml::from_str::<omc_config::config_toml::ConfigToml>(user_config)
             .unwrap()
             .plugins,
         String::new(),
@@ -272,11 +272,11 @@ fn remote_installed_plugin_in_marketplace(
         name: name.to_string(),
         installed_at: None,
         enabled: true,
-        install_policy: codex_app_server_protocol::PluginInstallPolicy::Available,
+        install_policy: omc_app_server_protocol::PluginInstallPolicy::Available,
         install_policy_source: None,
         must_show_installation_interstitial: None,
-        auth_policy: codex_app_server_protocol::PluginAuthPolicy::OnUse,
-        availability: codex_app_server_protocol::PluginAvailability::Available,
+        auth_policy: omc_app_server_protocol::PluginAuthPolicy::OnUse,
+        availability: omc_app_server_protocol::PluginAvailability::Available,
         disabled_reason: None,
         eligible_plan_types: None,
         interface: None,

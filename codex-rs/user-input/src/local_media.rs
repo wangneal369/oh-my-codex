@@ -5,16 +5,16 @@ use std::io::Read;
 use std::path::Path;
 use std::sync::Arc;
 
-use codex_utils_image::MAX_PROMPT_IMAGE_INPUT_BYTES;
-use codex_utils_image::PromptImageMode;
-use codex_utils_image::data_url_from_bytes;
-use codex_utils_image::load_for_prompt_bytes;
+use omc_utils_image::MAX_PROMPT_IMAGE_INPUT_BYTES;
+use omc_utils_image::PromptImageMode;
+use omc_utils_image::data_url_from_bytes;
+use omc_utils_image::load_for_prompt_bytes;
 
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::MAX_PROMPT_AUDIO_INPUT_BYTES;
-use codex_protocol::user_input::UserInput;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::MAX_PROMPT_AUDIO_INPUT_BYTES;
+use omc_protocol::user_input::UserInput;
 
 /// Snapshots local image and audio input into portable, validated data URLs.
 pub fn snapshot_local_user_input(input: &mut UserInput) -> io::Result<()> {

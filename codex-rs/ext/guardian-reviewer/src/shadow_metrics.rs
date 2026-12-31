@@ -5,10 +5,10 @@ use std::sync::OnceLock;
 use std::time::Duration;
 use std::time::Instant;
 
-use codex_analytics::GuardianReviewAnalyticsResult;
-use codex_otel::SessionTelemetry;
-use codex_protocol::openai_models::GuardianScope;
-use codex_protocol::protocol::ReviewDecision;
+use omc_analytics::GuardianReviewAnalyticsResult;
+use omc_otel::SessionTelemetry;
+use omc_protocol::openai_models::GuardianScope;
+use omc_protocol::protocol::ReviewDecision;
 
 use crate::GuardianReviewError;
 use crate::GuardianReviewOutcome;

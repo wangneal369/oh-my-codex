@@ -12,11 +12,11 @@ use crate::transport::OutboundConnectionState;
 use crate::transport::QueuedOutgoingMessage;
 use crate::transport::route_outgoing_envelope;
 use anyhow::Result;
-use codex_app_server_protocol::DynamicToolCallParams;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerRequestPayload;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_thread_store::PersistContext;
+use omc_app_server_protocol::DynamicToolCallParams;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerRequestPayload;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_thread_store::PersistContext;
 use core_test_support::test_codex::test_codex;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -60,7 +60,7 @@ async fn stalled_replay_can_be_replaced_or_unsubscribed() -> Result<()> {
                 Some(&[]),
                 ServerRequestPayload::DynamicToolCall(DynamicToolCallParams {
                     supported_result_format: Some(
-                        codex_app_server_protocol::DynamicToolResultFormat::StructuredContent,
+                        omc_app_server_protocol::DynamicToolResultFormat::StructuredContent,
                     ),
                     thread_id: thread_id.to_string(),
                     turn_id: "turn".into(),

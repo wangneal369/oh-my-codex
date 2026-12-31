@@ -22,36 +22,36 @@ use axum::http::header;
 use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::routing::post;
-use codex_app_server_protocol::ApprovalsReviewer;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ImageReference;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::ItemGuardianApprovalReviewStartedNotification;
-use codex_app_server_protocol::McpServerElicitationRequest;
-use codex_app_server_protocol::McpToolCallStatus;
-use codex_app_server_protocol::SandboxMode;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::StrictReviewRequiredNotification;
-use codex_app_server_protocol::ThreadCompactStartParams;
-use codex_app_server_protocol::ThreadCompactStartResponse;
-use codex_app_server_protocol::ThreadForkParams;
-use codex_app_server_protocol::ThreadForkResponse;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnSettingsUpdateParams;
-use codex_app_server_protocol::TurnSettingsUpdateResponse;
-use codex_app_server_protocol::TurnSettingsUpdateStatus;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::UserInput;
-use codex_features::Feature;
-use codex_state::StateRuntime;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_app_server_protocol::ApprovalsReviewer;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ImageReference;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::ItemGuardianApprovalReviewStartedNotification;
+use omc_app_server_protocol::McpServerElicitationRequest;
+use omc_app_server_protocol::McpToolCallStatus;
+use omc_app_server_protocol::SandboxMode;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::StrictReviewRequiredNotification;
+use omc_app_server_protocol::ThreadCompactStartParams;
+use omc_app_server_protocol::ThreadCompactStartResponse;
+use omc_app_server_protocol::ThreadForkParams;
+use omc_app_server_protocol::ThreadForkResponse;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnSettingsUpdateParams;
+use omc_app_server_protocol::TurnSettingsUpdateResponse;
+use omc_app_server_protocol::TurnSettingsUpdateStatus;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::UserInput;
+use omc_features::Feature;
+use omc_state::StateRuntime;
+use omc_utils_absolute_path::test_support::PathExt;
 use core_test_support::load_default_config_for_test;
 use core_test_support::responses;
 use core_test_support::responses::WebSocketConnectionConfig;
@@ -143,7 +143,7 @@ async fn resumed_thread_does_not_wait_for_guardian_websocket_warmup() -> Result<
         .enable_feature(Feature::GuardianApproval)
         .write(codex_home.path())?;
     let config = load_default_config_for_test(&codex_home).await;
-    let mut model = codex_core::test_support::construct_model_info_offline(MODEL, &config);
+    let mut model = omc_core::test_support::construct_model_info_offline(MODEL, &config);
     model.node_repl_auto_review_required = true;
     write_models_cache_with_models(codex_home.path(), vec![model]).await?;
     let thread_id = create_fake_rollout(
@@ -704,7 +704,7 @@ async fn guardian_v2_routes_tool_approvals(
         transcript_content,
         GuardianToolScope::AllTools,
         /*sensitive_action*/ None,
-        codex_protocol::openai_models::AsyncClassifierMode::Snapshot,
+        omc_protocol::openai_models::AsyncClassifierMode::Snapshot,
     )
     .await
 }
@@ -719,7 +719,7 @@ async fn guardian_v2_routes_scoped_tool_approvals(
     transcript_content: TranscriptContent,
     scope: GuardianToolScope,
     sensitive_action: Option<bool>,
-    legacy_classifier_mode: codex_protocol::openai_models::AsyncClassifierMode,
+    legacy_classifier_mode: omc_protocol::openai_models::AsyncClassifierMode,
 ) -> Result<()> {
     let fail_after_classification = matches!(risk, GuardianRisk::LowWithStreamFailure);
     let review_continuations = matches!(lifecycle, ThreadLifecycle::ReviewContinuations);
@@ -735,12 +735,12 @@ async fn guardian_v2_routes_scoped_tool_approvals(
     let classifier_in_scope = match scope {
         GuardianToolScope::AllTools => matches!(requirement, ModelReviewRequirement::Optional),
         GuardianToolScope::ComputerUseOnly { .. } => {
-            codex_protocol::mcp::is_node_repl_backed_server(server_name)
+            omc_protocol::mcp::is_node_repl_backed_server(server_name)
         }
     };
     let node_repl_review_required = (matches!(requirement, ModelReviewRequirement::Required)
         || matches!(scope, GuardianToolScope::ComputerUseOnly { .. }))
-        && codex_protocol::mcp::is_node_repl_backed_server(server_name);
+        && omc_protocol::mcp::is_node_repl_backed_server(server_name);
     let late_root_restriction = matches!(
         lifecycle,
         ThreadLifecycle::RootRestrictionDuringClassification
@@ -934,7 +934,7 @@ async fn guardian_v2_routes_scoped_tool_approvals(
     let elastic_review = matches!(transcript_content, TranscriptContent::ElasticReview);
     let truncated_review = !elastic_review && matches!(review_outcome, ReviewOutcome::Deny);
     let classifier_config = match legacy_classifier_mode {
-        codex_protocol::openai_models::AsyncClassifierMode::Snapshot if elastic_review => {
+        omc_protocol::openai_models::AsyncClassifierMode::Snapshot if elastic_review => {
             r#"
 async_classifier_mode = "snapshot"
 sync_elastic_budgeting = false
@@ -943,13 +943,13 @@ async_elastic_budgeting = true
 min_total_section_tokens = 8000
 max_section_entry_tokens = 8000"#
         }
-        codex_protocol::openai_models::AsyncClassifierMode::Snapshot if truncated_review => {
+        omc_protocol::openai_models::AsyncClassifierMode::Snapshot if truncated_review => {
             "\nasync_classifier_mode = \"snapshot\"\nasync_elastic_budgeting = false"
         }
-        codex_protocol::openai_models::AsyncClassifierMode::Snapshot => {
+        omc_protocol::openai_models::AsyncClassifierMode::Snapshot => {
             "\nasync_classifier_mode = \"snapshot\""
         }
-        codex_protocol::openai_models::AsyncClassifierMode::Conversation => "",
+        omc_protocol::openai_models::AsyncClassifierMode::Conversation => "",
     };
     let mut mock_config = MockResponsesConfig::new(&responses_url)
         .with_model(MODEL)
@@ -980,7 +980,7 @@ max_section_entry_tokens = 8000"#
     mock_config.write(codex_home.path())?;
     if node_repl_review_required {
         let config = load_default_config_for_test(&codex_home).await;
-        let mut model_info = codex_core::test_support::construct_model_info_offline(MODEL, &config);
+        let mut model_info = omc_core::test_support::construct_model_info_offline(MODEL, &config);
         model_info.node_repl_auto_review_required = true;
         write_models_cache_with_models(codex_home.path(), vec![model_info]).await?;
     }
@@ -1261,7 +1261,7 @@ max_section_entry_tokens = 8000"#
             // These scenarios exercise completed synchronous evidence. Finish that review
             // before LOW arrives; late-score cancellation has its own regression coverage.
             responses_state.allow_guardian_review.notify_one();
-            let _: codex_app_server_protocol::ItemGuardianApprovalReviewCompletedNotification =
+            let _: omc_app_server_protocol::ItemGuardianApprovalReviewCompletedNotification =
                 timeout(
                     TIMEOUT,
                     app_server.read_notification("item/autoApprovalReview/completed"),
@@ -2110,7 +2110,7 @@ max_section_entry_tokens = 8000"#
             let mut denied_results = Vec::new();
             for entry in std::fs::read_dir(traces.path())? {
                 let bundle = entry?.path();
-                let mut reader = codex_rollout_trace::PayloadReader::new(&bundle);
+                let mut reader = omc_rollout_trace::PayloadReader::new(&bundle);
                 for line in std::fs::read_to_string(bundle.join("trace.jsonl"))?.lines() {
                     let event: Value = serde_json::from_str(line)?;
                     let payload = &event["payload"];
@@ -2140,12 +2140,12 @@ max_section_entry_tokens = 8000"#
             .expect("reviewer ID")
             .to_owned();
         let state_db = StateRuntime::init(
-            codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+            omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
             "mock_provider".to_owned(),
         )
         .await?;
         let metadata = state_db
-            .get_thread(codex_protocol::ThreadId::from_string(&reviewer_id)?)
+            .get_thread(omc_protocol::ThreadId::from_string(&reviewer_id)?)
             .await?
             .expect("reviewer metadata should be persisted");
         assert_eq!(
@@ -2430,7 +2430,7 @@ async fn guardian_v2_trusts_invoked_user_skills_but_rejects_repository_forgery()
     // Finish the synchronous reviews before LOW can cancel reviewer startup.
     let expected_guardian_reviews = if cfg!(windows) { 2 } else { 1 };
     for _ in 0..expected_guardian_reviews {
-        let _: codex_app_server_protocol::ItemGuardianApprovalReviewCompletedNotification =
+        let _: omc_app_server_protocol::ItemGuardianApprovalReviewCompletedNotification =
             timeout(
                 TIMEOUT,
                 app_server.read_notification("item/autoApprovalReview/completed"),
@@ -2466,7 +2466,7 @@ async fn guardian_v2_inherits_root_user_skills_for_delegated_workers() -> Result
             server_name: "node_repl",
         },
         /*sensitive_action*/ None,
-        codex_protocol::openai_models::AsyncClassifierMode::Snapshot,
+        omc_protocol::openai_models::AsyncClassifierMode::Snapshot,
     )
     .await
 }
@@ -2489,7 +2489,7 @@ async fn guardian_v2_computer_use_only_scopes_classification_and_fast_reviews(
         TranscriptContent::Normal,
         GuardianToolScope::ComputerUseOnly { server_name },
         /*sensitive_action*/ None,
-        codex_protocol::openai_models::AsyncClassifierMode::Snapshot,
+        omc_protocol::openai_models::AsyncClassifierMode::Snapshot,
     )
     .await
 }
@@ -2536,7 +2536,7 @@ async fn first_cua_review_does_not_wait_for_initial_score(
         .enable_feature(Feature::GuardianApproval)
         .write(codex_home.path())?;
     let config = load_default_config_for_test(&codex_home).await;
-    let mut model_info = codex_core::test_support::construct_model_info_offline(MODEL, &config);
+    let mut model_info = omc_core::test_support::construct_model_info_offline(MODEL, &config);
     model_info.node_repl_auto_review_required = true;
     write_models_cache_with_models(codex_home.path(), vec![model_info]).await?;
     let mut app_server = TestAppServer::builder()
@@ -2626,17 +2626,17 @@ async fn synchronous_cua_call_consumes_the_initial_call_allowance() -> Result<()
     let models = [
         (
             SYNCHRONOUS_MODEL,
-            codex_protocol::openai_models::GuardianReviewMode::Synchronous,
+            omc_protocol::openai_models::GuardianReviewMode::Synchronous,
         ),
         (
             MODEL,
-            codex_protocol::openai_models::GuardianReviewMode::Adaptive,
+            omc_protocol::openai_models::GuardianReviewMode::Adaptive,
         ),
     ]
     .map(|(slug, mode)| {
-        let mut model = codex_core::test_support::construct_model_info_offline(slug, &config);
+        let mut model = omc_core::test_support::construct_model_info_offline(slug, &config);
         model.node_repl_auto_review_required = true;
-        model.guardian = Some(codex_protocol::openai_models::GuardianModelPolicy {
+        model.guardian = Some(omc_protocol::openai_models::GuardianModelPolicy {
             computer_use: Some(mode),
             ..Default::default()
         });
@@ -2714,7 +2714,7 @@ async fn user_approval_skips_async_guardian_without_changing_other_modes() -> Re
         .enable_feature(Feature::GuardianApproval)
         .write(codex_home.path())?;
     let config = load_default_config_for_test(&codex_home).await;
-    let mut model_info = codex_core::test_support::construct_model_info_offline(MODEL, &config);
+    let mut model_info = omc_core::test_support::construct_model_info_offline(MODEL, &config);
     model_info.node_repl_auto_review_required = true;
     write_models_cache_with_models(codex_home.path(), vec![model_info]).await?;
     let mut app_server = TestAppServer::builder()
@@ -2879,7 +2879,7 @@ async fn guardian_v2_required_model_computer_use_preserves_strict_approval(
         TranscriptContent::Normal,
         GuardianToolScope::ComputerUseOnly { server_name },
         sensitive_action,
-        codex_protocol::openai_models::AsyncClassifierMode::Snapshot,
+        omc_protocol::openai_models::AsyncClassifierMode::Snapshot,
     )
     .await
 }
@@ -2901,7 +2901,7 @@ async fn guardian_v2_discards_sync_reviews_after_user_input_answer(
             server_name: "node_repl",
         },
         /*sensitive_action*/ None,
-        codex_protocol::openai_models::AsyncClassifierMode::Snapshot,
+        omc_protocol::openai_models::AsyncClassifierMode::Snapshot,
     )
     .await
 }
@@ -2924,7 +2924,7 @@ async fn guardian_v2_validates_user_input_before_history_truncation(
             server_name: "node_repl",
         },
         /*sensitive_action*/ None,
-        codex_protocol::openai_models::AsyncClassifierMode::Snapshot,
+        omc_protocol::openai_models::AsyncClassifierMode::Snapshot,
     )
     .await
 }
@@ -2947,7 +2947,7 @@ async fn guardian_v2_propagates_root_user_input_to_worker_reviews(
             server_name: "node_repl",
         },
         /*sensitive_action*/ None,
-        codex_protocol::openai_models::AsyncClassifierMode::Snapshot,
+        omc_protocol::openai_models::AsyncClassifierMode::Snapshot,
     )
     .await
 }
@@ -3041,7 +3041,7 @@ async fn guardian_v2_low_scores_require_current_authorization(
             server_name: "node_repl",
         },
         /*sensitive_action*/ None,
-        codex_protocol::openai_models::AsyncClassifierMode::Snapshot,
+        omc_protocol::openai_models::AsyncClassifierMode::Snapshot,
     )
     .await
 }

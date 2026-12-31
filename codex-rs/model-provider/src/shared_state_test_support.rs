@@ -5,19 +5,19 @@
 use std::sync::Arc;
 use std::sync::Mutex;
 
-use codex_keyring_store::CredentialStoreError;
-use codex_keyring_store::KeyringStore;
-use codex_login::AuthManager;
-use codex_login::GatewayAuthConfig;
-use codex_login::OAuthSessionManager;
-use codex_model_provider_info::GatewayOAuthSettings;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::OAuthCredentialsStore;
-use codex_secrets::LocalSecretsNamespace;
-use codex_secrets::SecretName;
-use codex_secrets::SecretScope;
-use codex_secrets::SecretsBackendKind;
-use codex_secrets::SecretsManager;
+use omc_keyring_store::CredentialStoreError;
+use omc_keyring_store::KeyringStore;
+use omc_login::AuthManager;
+use omc_login::GatewayAuthConfig;
+use omc_login::OAuthSessionManager;
+use omc_model_provider_info::GatewayOAuthSettings;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::OAuthCredentialsStore;
+use omc_secrets::LocalSecretsNamespace;
+use omc_secrets::SecretName;
+use omc_secrets::SecretScope;
+use omc_secrets::SecretsBackendKind;
+use omc_secrets::SecretsManager;
 
 use super::process_shared_state;
 
@@ -66,7 +66,7 @@ pub fn seed_gateway_auth(
     primary: &AuthManager,
     token: serde_json::Value,
 ) -> Arc<OAuthSessionManager> {
-    let Some(codex_model_provider_info::GatewayOAuthConfig::OAuth(config)) =
+    let Some(omc_model_provider_info::GatewayOAuthConfig::OAuth(config)) =
         info.gateway_oauth.clone()
     else {
         panic!("expected gateway OAuth test configuration")

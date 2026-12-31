@@ -2,15 +2,15 @@
 
 use super::*;
 use crate::error_code::method_not_found;
-use codex_app_server_protocol::ThreadReadState;
-use codex_app_server_protocol::ThreadReadStateChangedNotification;
-use codex_app_server_protocol::ThreadReadStateOperation;
-use codex_app_server_protocol::ThreadReadStateUpdateParams;
-use codex_app_server_protocol::ThreadReadStateUpdateResponse;
-use codex_app_server_protocol::ThreadSource;
-use codex_app_server_protocol::ThreadUnreadPosition;
-use codex_state::ReadStateOperation;
-use codex_state::ReadStateUpdate;
+use omc_app_server_protocol::ThreadReadState;
+use omc_app_server_protocol::ThreadReadStateChangedNotification;
+use omc_app_server_protocol::ThreadReadStateOperation;
+use omc_app_server_protocol::ThreadReadStateUpdateParams;
+use omc_app_server_protocol::ThreadReadStateUpdateResponse;
+use omc_app_server_protocol::ThreadSource;
+use omc_app_server_protocol::ThreadUnreadPosition;
+use omc_state::ReadStateOperation;
+use omc_state::ReadStateUpdate;
 
 // Agent-created chats follow ordinary turn visibility. Other features own their notification policy.
 fn eligible_source(source: Option<&ThreadSource>) -> bool {
@@ -22,13 +22,13 @@ fn eligible(thread: &Thread) -> bool {
     !thread.ephemeral
         && !matches!(
             thread.source,
-            codex_app_server_protocol::SessionSource::SubAgent(_)
-                | codex_app_server_protocol::SessionSource::Unknown
+            omc_app_server_protocol::SessionSource::SubAgent(_)
+                | omc_app_server_protocol::SessionSource::Unknown
         )
         && eligible_source(thread.thread_source.as_ref())
 }
 
-fn to_api(state: codex_state::ThreadReadState) -> ThreadReadState {
+fn to_api(state: omc_state::ThreadReadState) -> ThreadReadState {
     ThreadReadState {
         first_unread: state.first_unread_turn.map(|turn_id| {
             if turn_id.is_empty() {
@@ -90,7 +90,7 @@ pub(super) async fn notify(
 
 /// Runs only on newly delivered Core events, never on history decoding or replay.
 pub(super) async fn publish(
-    event: &codex_protocol::protocol::Event,
+    event: &omc_protocol::protocol::Event,
     id: ThreadId,
     conversation: &Arc<CodexThread>,
     summary: &crate::thread_state::TurnSummary,
@@ -100,9 +100,9 @@ pub(super) async fn publish(
     if config.ephemeral
         || matches!(
             config.session_source,
-            codex_protocol::protocol::SessionSource::SubAgent(_)
-                | codex_protocol::protocol::SessionSource::Internal(_)
-                | codex_protocol::protocol::SessionSource::Unknown
+            omc_protocol::protocol::SessionSource::SubAgent(_)
+                | omc_protocol::protocol::SessionSource::Internal(_)
+                | omc_protocol::protocol::SessionSource::Unknown
         )
         || !eligible_source(config.thread_source.map(Into::into).as_ref())
     {
@@ -114,7 +114,7 @@ pub(super) async fn publish(
         .as_ref()
         .map(|message| &message.item)
     {
-        Some(codex_protocol::items::TurnItem::AgentMessage(message)) => Some(message.source_text()),
+        Some(omc_protocol::items::TurnItem::AgentMessage(message)) => Some(message.source_text()),
         _ => None,
     };
     let visible = match &event.msg {
@@ -126,7 +126,7 @@ pub(super) async fn publish(
             }
             // An unfinished goal will resume automatically; it is not a terminal result.
             match db.thread_goals().get_thread_goal(id).await {
-                Ok(Some(goal)) if goal.status == codex_state::ThreadGoalStatus::Active => false,
+                Ok(Some(goal)) if goal.status == omc_state::ThreadGoalStatus::Active => false,
                 Ok(_) => !text.trim().is_empty(),
                 Err(err) => {
                     tracing::warn!("could not resolve terminal attention policy: {err}");

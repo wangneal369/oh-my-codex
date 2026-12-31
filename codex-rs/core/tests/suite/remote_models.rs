@@ -1,43 +1,43 @@
 #![cfg(not(target_os = "windows"))]
 use anyhow::Result;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::built_in_model_providers;
-use codex_models_manager::CatalogModel;
-use codex_models_manager::EtagHint;
-use codex_models_manager::ModelOrigin;
-use codex_models_manager::ModelsManagerConfig;
-use codex_models_manager::bundled_models_response;
-use codex_models_manager::cache::ModelsCache;
-use codex_models_manager::cache::ModelsCacheEntry;
-use codex_models_manager::cache::ModelsCacheError;
-use codex_models_manager::cache::ModelsCacheFuture;
-use codex_models_manager::manager::ModelCatalogSettings;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_models_manager::manager::SharedModelsManager;
-use codex_models_manager::model_info::BASE_INSTRUCTIONS;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_prompts::render_model_instructions;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ConfigShellToolType;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelMessages;
-use codex_protocol::openai_models::ModelPreset;
-use codex_protocol::openai_models::ModelVisibility;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::openai_models::ReasoningEffortPreset;
-use codex_protocol::openai_models::TruncationPolicyConfig;
-use codex_protocol::openai_models::default_input_modalities;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ExecCommandSource;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::built_in_model_providers;
+use omc_models_manager::CatalogModel;
+use omc_models_manager::EtagHint;
+use omc_models_manager::ModelOrigin;
+use omc_models_manager::ModelsManagerConfig;
+use omc_models_manager::bundled_models_response;
+use omc_models_manager::cache::ModelsCache;
+use omc_models_manager::cache::ModelsCacheEntry;
+use omc_models_manager::cache::ModelsCacheError;
+use omc_models_manager::cache::ModelsCacheFuture;
+use omc_models_manager::manager::ModelCatalogSettings;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_models_manager::manager::SharedModelsManager;
+use omc_models_manager::model_info::BASE_INSTRUCTIONS;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_prompts::render_model_instructions;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ConfigShellToolType;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelMessages;
+use omc_protocol::openai_models::ModelPreset;
+use omc_protocol::openai_models::ModelVisibility;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::ReasoningEffortPreset;
+use omc_protocol::openai_models::TruncationPolicyConfig;
+use omc_protocol::openai_models::default_input_modalities;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ExecCommandSource;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
 use core_test_support::TempDirExt;
 use core_test_support::load_default_config_for_test;
 use core_test_support::responses::ev_assistant_message;
@@ -360,7 +360,7 @@ async fn manager_with_omitted_model(
         visibility: ModelVisibility::List,
         ..model_info_from_slug("offered")
     };
-    let cache = codex_model_provider::test_support::models_cache_entry(
+    let cache = omc_model_provider::test_support::models_cache_entry(
         &provider,
         Some(&auth),
         vec![offered.clone()],
@@ -369,16 +369,16 @@ async fn manager_with_omitted_model(
         home.path().join("models_cache.json"),
         serde_json::to_vec(&cache)?,
     )?;
-    let manager = codex_core::test_support::models_manager_with_provider(
+    let manager = omc_core::test_support::models_manager_with_provider(
         home.path().to_path_buf(),
-        codex_core::test_support::auth_manager_from_auth(auth),
+        omc_core::test_support::auth_manager_from_auth(auth),
         provider,
     );
     manager.set_api_key_model_discovery_enabled(/*enabled*/ true);
     manager
         .list_models(
             RefreshStrategy::Offline,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
 
@@ -564,16 +564,16 @@ async fn remote_models_get_model_info_uses_longest_matching_prefix() -> Result<(
         base_url: Some(format!("{}/v1", server.uri())),
         ..built_in_model_providers(/* openai_base_url */ /*openai_base_url*/ None)["openai"].clone()
     };
-    let manager = codex_core::test_support::models_manager_with_provider(
+    let manager = omc_core::test_support::models_manager_with_provider(
         codex_home.path().to_path_buf(),
-        codex_core::test_support::auth_manager_from_auth(auth),
+        omc_core::test_support::auth_manager_from_auth(auth),
         provider,
     );
 
     manager
         .list_models(
             RefreshStrategy::OnlineIfUncached,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
 
@@ -1448,16 +1448,16 @@ async fn remote_models_do_not_append_removed_builtin_presets() -> Result<()> {
         base_url: Some(format!("{}/v1", server.uri())),
         ..built_in_model_providers(/* openai_base_url */ /*openai_base_url*/ None)["openai"].clone()
     };
-    let manager = codex_core::test_support::models_manager_with_provider(
+    let manager = omc_core::test_support::models_manager_with_provider(
         codex_home.path().to_path_buf(),
-        codex_core::test_support::auth_manager_from_auth(auth),
+        omc_core::test_support::auth_manager_from_auth(auth),
         provider,
     );
 
     let available = manager
         .list_models(
             RefreshStrategy::OnlineIfUncached,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
     let remote = available
@@ -1514,16 +1514,16 @@ async fn remote_models_merge_adds_new_high_priority_first() -> Result<()> {
         base_url: Some(format!("{}/v1", server.uri())),
         ..built_in_model_providers(/* openai_base_url */ /*openai_base_url*/ None)["openai"].clone()
     };
-    let manager = codex_core::test_support::models_manager_with_provider(
+    let manager = omc_core::test_support::models_manager_with_provider(
         codex_home.path().to_path_buf(),
-        codex_core::test_support::auth_manager_from_auth(auth),
+        omc_core::test_support::auth_manager_from_auth(auth),
         provider,
     );
 
     let available = manager
         .list_models(
             RefreshStrategy::OnlineIfUncached,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
     assert_eq!(
@@ -1566,16 +1566,16 @@ async fn remote_models_merge_replaces_overlapping_model() -> Result<()> {
         base_url: Some(format!("{}/v1", server.uri())),
         ..built_in_model_providers(/* openai_base_url */ /*openai_base_url*/ None)["openai"].clone()
     };
-    let manager = codex_core::test_support::models_manager_with_provider(
+    let manager = omc_core::test_support::models_manager_with_provider(
         codex_home.path().to_path_buf(),
-        codex_core::test_support::auth_manager_from_auth(auth),
+        omc_core::test_support::auth_manager_from_auth(auth),
         provider,
     );
 
     let available = manager
         .list_models(
             RefreshStrategy::OnlineIfUncached,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
     let overridden = available
@@ -1615,16 +1615,16 @@ async fn remote_models_merge_preserves_bundled_models_on_empty_response() -> Res
         base_url: Some(format!("{}/v1", server.uri())),
         ..built_in_model_providers(/* openai_base_url */ /*openai_base_url*/ None)["openai"].clone()
     };
-    let manager = codex_core::test_support::models_manager_with_provider(
+    let manager = omc_core::test_support::models_manager_with_provider(
         codex_home.path().to_path_buf(),
-        codex_core::test_support::auth_manager_from_auth(auth),
+        omc_core::test_support::auth_manager_from_auth(auth),
         provider,
     );
 
     let available = manager
         .list_models(
             RefreshStrategy::OnlineIfUncached,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
     let bundled_slug = bundled_model_slug();
@@ -1662,9 +1662,9 @@ async fn remote_models_request_times_out_after_5s() -> Result<()> {
         base_url: Some(format!("{}/v1", server.uri())),
         ..built_in_model_providers(/* openai_base_url */ /*openai_base_url*/ None)["openai"].clone()
     };
-    let manager = codex_core::test_support::models_manager_with_provider(
+    let manager = omc_core::test_support::models_manager_with_provider(
         codex_home.path().to_path_buf(),
-        codex_core::test_support::auth_manager_from_auth(auth),
+        omc_core::test_support::auth_manager_from_auth(auth),
         provider,
     );
 
@@ -1675,7 +1675,7 @@ async fn remote_models_request_times_out_after_5s() -> Result<()> {
             &None,
             /*allow_provider_model_fallback*/ false,
             RefreshStrategy::OnlineIfUncached,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         ),
     )
     .await;
@@ -1737,9 +1737,9 @@ async fn remote_models_hide_picker_only_models() -> Result<()> {
         base_url: Some(format!("{}/v1", server.uri())),
         ..built_in_model_providers(/* openai_base_url */ /*openai_base_url*/ None)["openai"].clone()
     };
-    let manager = codex_core::test_support::models_manager_with_provider(
+    let manager = omc_core::test_support::models_manager_with_provider(
         codex_home.path().to_path_buf(),
-        codex_core::test_support::auth_manager_from_auth(auth),
+        omc_core::test_support::auth_manager_from_auth(auth),
         provider,
     );
 
@@ -1748,7 +1748,7 @@ async fn remote_models_hide_picker_only_models() -> Result<()> {
             &None,
             /*allow_provider_model_fallback*/ false,
             RefreshStrategy::OnlineIfUncached,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
     assert_eq!(selected, bundled_default_model_slug());
@@ -1756,7 +1756,7 @@ async fn remote_models_hide_picker_only_models() -> Result<()> {
     let available = manager
         .list_models(
             RefreshStrategy::OnlineIfUncached,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
     let hidden = available
@@ -1782,7 +1782,7 @@ async fn wait_for_model_available(manager: &SharedModelsManager, slug: &str) -> 
             let guard = manager
                 .list_models(
                     RefreshStrategy::OnlineIfUncached,
-                    codex_core::test_support::default_http_client_factory(),
+                    omc_core::test_support::default_http_client_factory(),
                 )
                 .await;
             guard.iter().find(|model| model.model == slug).cloned()
@@ -1807,7 +1807,7 @@ fn bundled_model_slug() -> String {
 }
 
 fn bundled_default_model_slug() -> String {
-    codex_core::test_support::all_model_presets()
+    omc_core::test_support::all_model_presets()
         .iter()
         .find(|preset| preset.is_default)
         .expect("bundled models should include a default")
@@ -1944,7 +1944,7 @@ async fn model_catalog_url_supplies_conversation_model_and_instructions() -> Res
     skip_if_no_network!(Ok(()));
     let server = MockServer::start().await;
     let instructions = "Use the gateway's reviewed conversation instructions.";
-    let mut model = codex_models_manager::model_info::model_info_from_slug("gateway-conversation");
+    let mut model = omc_models_manager::model_info::model_info_from_slug("gateway-conversation");
     model.visibility = ModelVisibility::List;
     model.supported_in_api = true;
     model.support_verbosity = false;
@@ -1979,7 +1979,7 @@ async fn model_catalog_url_supplies_conversation_model_and_instructions() -> Res
                 .features
                 .enable(Feature::ApiKeyModelDiscovery)
                 .expect("enable API-key discovery");
-            config.model_verbosity = Some(codex_protocol::config_types::Verbosity::High);
+            config.model_verbosity = Some(omc_protocol::config_types::Verbosity::High);
         })
         .build_with_auto_env(&server)
         .await?;
@@ -1988,7 +1988,7 @@ async fn model_catalog_url_supplies_conversation_model_and_instructions() -> Res
         .get_models_manager()
         .raw_model_catalog(
             RefreshStrategy::OnlineIfUncached,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
     assert_eq!(received.models, catalog.models);
@@ -2004,7 +2004,7 @@ async fn model_catalog_url_supplies_conversation_model_and_instructions() -> Res
 async fn failed_catalog_refresh_preserves_tool_search_on_the_next_turn() -> Result<()> {
     skip_if_no_network!(Ok(()));
     let server = MockServer::start().await;
-    let mut model = codex_models_manager::model_info::model_info_from_slug("gateway-model");
+    let mut model = omc_models_manager::model_info::model_info_from_slug("gateway-model");
     model.visibility = ModelVisibility::List;
     model.supports_search_tool = true;
 
@@ -2062,7 +2062,7 @@ async fn failed_catalog_refresh_preserves_tool_search_on_the_next_turn() -> Resu
     manager
         .refresh_if_new_etag(
             EtagHint::Catalog("changed-etag".into()),
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
     assert_eq!(manager.get_remote_models().await, catalog.models);

@@ -3,14 +3,14 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use codex_extension_api::ExtensionMetrics;
-use codex_extension_api::FunctionCallError;
-use codex_extension_api::ToolCall;
-use codex_extension_api::ToolExecutor;
-use codex_extension_api::ToolExecutorFuture;
-use codex_extension_api::ToolName;
-use codex_extension_api::ToolSpec;
-use codex_tools::ToolExposure;
+use omc_extension_api::ExtensionMetrics;
+use omc_extension_api::FunctionCallError;
+use omc_extension_api::ToolCall;
+use omc_extension_api::ToolExecutor;
+use omc_extension_api::ToolExecutorFuture;
+use omc_extension_api::ToolName;
+use omc_extension_api::ToolSpec;
+use omc_tools::ToolExposure;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;

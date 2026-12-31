@@ -4,7 +4,7 @@
 use crate::error::ApiError;
 use crate::error::parse_terminal_provider_error;
 use crate::responses_headers::json_headers_to_http_headers;
-use codex_http_client::RetryAfter;
+use omc_http_client::RetryAfter;
 use serde::Deserialize;
 use serde_json::Value;
 use std::time::Duration;

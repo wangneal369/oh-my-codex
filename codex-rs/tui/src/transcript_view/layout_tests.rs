@@ -296,7 +296,7 @@ async fn local_markdown_images_appear_at_their_labels_in_compact_replies() {
 async fn inspected_photo_requires_its_own_local_workspace_even_with_a_cached_namesake() {
     use crate::history_cell::new_view_image_tool_call;
     use crate::image_protocol::ImageProtocol;
-    use codex_utils_path_uri::LegacyAppPathString;
+    use omc_utils_path_uri::LegacyAppPathString;
 
     let dir = tempfile::tempdir().unwrap();
     let photo = dir.path().join("photo.jpg");
@@ -329,7 +329,7 @@ async fn inspected_photo_requires_its_own_local_workspace_even_with_a_cached_nam
 async fn retained_sixel_layouts_follow_cell_size_during_selection_and_find() {
     use crate::image_protocol::ImageProtocol;
     use crate::test_support::image_generation_cell;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_absolute_path::AbsolutePathBuf;
 
     async fn load_preview(view: &mut TranscriptView) {
         let (frames, mut rx) = crate::tui::FrameRequester::test_channel();
@@ -398,8 +398,8 @@ async fn fullscreen_image_previews_follow_layout_without_entering_text_surfaces(
     use crate::history_cell::new_view_image_tool_call;
     use crate::image_protocol::ImageProtocol;
     use crate::test_support::image_generation_cell;
-    use codex_utils_absolute_path::AbsolutePathBuf;
-    use codex_utils_path_uri::LegacyAppPathString;
+    use omc_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_path_uri::LegacyAppPathString;
 
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("artifact.png");
@@ -420,7 +420,7 @@ async fn fullscreen_image_previews_follow_layout_without_entering_text_surfaces(
                 "Here is the image.".to_string(),
                 dir.path(),
             )
-            .with_phase(Some(codex_protocol::models::MessagePhase::FinalAnswer)),
+            .with_phase(Some(omc_protocol::models::MessagePhase::FinalAnswer)),
         ),
         Arc::new(image_generation_cell(
             "image-call".to_string(),
@@ -566,7 +566,7 @@ async fn fullscreen_image_previews_follow_layout_without_entering_text_surfaces(
 async fn closed_find_keeps_expanded_tool_text_when_sixel_geometry_changes() {
     use crate::image_protocol::ImageProtocol;
     use crate::test_support::image_generation_cell;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_absolute_path::AbsolutePathBuf;
     use crossterm::event::KeyCode;
 
     let dir = tempfile::tempdir().unwrap();
@@ -651,7 +651,7 @@ async fn closed_find_keeps_expanded_tool_text_when_sixel_geometry_changes() {
 async fn retained_kitty_images_follow_cell_size_during_and_after_selection() {
     use crate::image_protocol::ImageProtocol;
     use crate::test_support::image_generation_cell;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_absolute_path::AbsolutePathBuf;
     use crossterm::event::KeyCode;
 
     async fn load_preview(view: &mut TranscriptView) {
@@ -742,7 +742,7 @@ async fn retained_tool_images_reload_after_file_changes() {
 async fn check_retained_tool_image_refresh(replace_file: bool) {
     use crate::image_protocol::ImageProtocol;
     use crate::test_support::image_generation_cell;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_absolute_path::AbsolutePathBuf;
     use crossterm::event::KeyCode;
 
     async fn load_preview(view: &mut TranscriptView) {

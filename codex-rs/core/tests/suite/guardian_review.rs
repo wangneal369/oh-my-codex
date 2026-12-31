@@ -8,64 +8,64 @@ use anyhow::Result;
 use chrono::DateTime;
 use chrono::Local;
 use chrono::Utc;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_config::types::McpServerConfig;
-use codex_config::types::OtelExporterKind;
-use codex_core::SleepFuture;
-use codex_core::SleepRequest;
-use codex_core::TimeProvider;
-use codex_core::TurnInputRequest;
-use codex_core::config::Config;
-use codex_core::config::Constrained;
-use codex_core::config::CurrentTimeReminderConfig;
-use codex_core::guardian_review::RecordedReviewMode;
-use codex_core::sandboxing::SandboxPermissions;
-use codex_core::windows_sandbox::WindowsSandboxLevelExt;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ToolFinishInput;
-use codex_extension_api::ToolLifecycleContributor;
-use codex_extension_api::ToolLifecycleFuture;
-use codex_extension_api::ToolStartInput;
-use codex_features::CurrentTimeSource;
-use codex_features::Feature;
-use codex_history::RolloutItem;
-use codex_login::AuthHeaders;
-use codex_login::CodexAuth;
-use codex_models_manager::ModelOrigin;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_otel::MetricsClient;
-use codex_otel::MetricsConfig;
-use codex_prompts::TENANT_POLICY_CONFIG_PLACEHOLDER;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::AutoReviewMessages;
-use codex_protocol::openai_models::MODEL_SPECIALTY_CYBER;
-use codex_protocol::openai_models::ModelTokenBudgetConfig;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EnvironmentConfig;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::protocol::SandboxPolicy;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_protocol::user_input::UserInput;
-use codex_thread_store::LoadThreadHistoryParams;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_config::types::McpServerConfig;
+use omc_config::types::OtelExporterKind;
+use omc_core::SleepFuture;
+use omc_core::SleepRequest;
+use omc_core::TimeProvider;
+use omc_core::TurnInputRequest;
+use omc_core::config::Config;
+use omc_core::config::Constrained;
+use omc_core::config::CurrentTimeReminderConfig;
+use omc_core::guardian_review::RecordedReviewMode;
+use omc_core::sandboxing::SandboxPermissions;
+use omc_core::windows_sandbox::WindowsSandboxLevelExt;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ToolFinishInput;
+use omc_extension_api::ToolLifecycleContributor;
+use omc_extension_api::ToolLifecycleFuture;
+use omc_extension_api::ToolStartInput;
+use omc_features::CurrentTimeSource;
+use omc_features::Feature;
+use omc_history::RolloutItem;
+use omc_login::AuthHeaders;
+use omc_login::CodexAuth;
+use omc_models_manager::ModelOrigin;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_otel::MetricsClient;
+use omc_otel::MetricsConfig;
+use omc_prompts::TENANT_POLICY_CONFIG_PLACEHOLDER;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::AutoReviewMessages;
+use omc_protocol::openai_models::MODEL_SPECIALTY_CYBER;
+use omc_protocol::openai_models::ModelTokenBudgetConfig;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EnvironmentConfig;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::protocol::SandboxPolicy;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_protocol::user_input::UserInput;
+use omc_thread_store::LoadThreadHistoryParams;
 use core_test_support::fs_wait;
 use core_test_support::responses::assert_parent_turn;
 use core_test_support::responses::assert_root_turn;
@@ -219,7 +219,7 @@ async fn guardian_session_inherits_parent_http_fallback(
         config.guardian_policy_config = Some(configured_policy.to_string());
         config.guardian_policy_template = Some(configured_template.to_string());
         config.model_catalog =
-            Some(codex_models_manager::bundled_models_response().expect("valid catalog"));
+            Some(omc_models_manager::bundled_models_response().expect("valid catalog"));
     });
     let test = builder.build_with_auto_env(&server).await?;
 
@@ -331,7 +331,7 @@ async fn explicit_guardian_does_not_inherit_actor_inline_catalog_with_same_provi
     skip_if_no_network!(Ok(()));
     const MODEL: &str = "gpt-5.6-luna";
     let server = wiremock::MockServer::start().await;
-    let mut actor_model = codex_models_manager::model_info::model_info_from_slug(MODEL);
+    let mut actor_model = omc_models_manager::model_info::model_info_from_slug(MODEL);
     actor_model.context_window = Some(11_000);
     let mut guardian_model = actor_model.clone();
     guardian_model.context_window = Some(73_000);
@@ -356,7 +356,7 @@ async fn explicit_guardian_does_not_inherit_actor_inline_catalog_with_same_provi
             });
             let info = config.model_provider.clone();
             config.guardian_model_provider =
-                Some(Arc::new(codex_core::config::GuardianInferenceProvider {
+                Some(Arc::new(omc_core::config::GuardianInferenceProvider {
                     id: "host-guardian".to_owned(),
                     info,
                 }));
@@ -366,7 +366,7 @@ async fn explicit_guardian_does_not_inherit_actor_inline_catalog_with_same_provi
     let guardian = test
         .codex
         .thread_extension_data()
-        .get::<codex_core::GuardianInferenceContext>()
+        .get::<omc_core::GuardianInferenceContext>()
         .context("host Guardian route installed at thread start")?;
     guardian
         .models_manager
@@ -394,7 +394,7 @@ async fn guardian_custom_gateway_selects_reviewer_by_catalog_origin(
 ) -> Result<()> {
     skip_if_no_network!(Ok(()));
     let server = start_mock_server().await;
-    let mut reviewer_model = codex_models_manager::bundled_models_response()?
+    let mut reviewer_model = omc_models_manager::bundled_models_response()?
         .models
         .into_iter()
         .find(|model| model.slug == "codex-auto-review")
@@ -402,7 +402,7 @@ async fn guardian_custom_gateway_selects_reviewer_by_catalog_origin(
     reviewer_model.use_responses_lite = false;
     let catalog = ModelsResponse {
         models: vec![
-            codex_models_manager::model_info::model_info_from_slug("gateway-main"),
+            omc_models_manager::model_info::model_info_from_slug("gateway-main"),
             reviewer_model,
         ],
     };
@@ -565,7 +565,7 @@ for (const phase of ["before", "after"]) {
             config.permissions.approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
             config.approvals_reviewer = ApprovalsReviewer::User;
             config.model_catalog =
-                Some(codex_models_manager::bundled_models_response().expect("valid catalog"));
+                Some(omc_models_manager::bundled_models_response().expect("valid catalog"));
         })
         .build_with_auto_env(&server)
         .await?;
@@ -661,10 +661,10 @@ async fn guardian_review_recovers_after_compaction(
     let summary = "Guardian retained the user's standing authorization.";
     let with_parent_checkpoint = matches!(history, ReviewHistory::ParentCheckpoint);
     let reviewer_compacted = !with_parent_checkpoint && compaction_errors.is_empty();
-    let store = Arc::new(codex_thread_store::InMemoryThreadStore::default());
+    let store = Arc::new(omc_thread_store::InMemoryThreadStore::default());
     let mut builder = test_codex()
         .with_thread_store(store.clone())
-        .with_history_mode(codex_protocol::protocol::ThreadHistoryMode::Legacy)
+        .with_history_mode(omc_protocol::protocol::ThreadHistoryMode::Legacy)
         .with_model_info_override("gpt-5.5", move |model| {
             model.auto_review_model_override = Some(model.slug.clone());
             model.supports_experimental_context = true;
@@ -819,10 +819,10 @@ async fn guardian_review_recovers_after_compaction(
 
     let user_authorization = "Read the internal evaluation samples I have authorized.";
     if reviewer_compacted {
-        let parent = codex_protocol::AgentPath::root();
+        let parent = omc_protocol::AgentPath::root();
         test.codex
             .submit(Op::InterAgentCommunication {
-                communication: codex_protocol::protocol::InterAgentCommunication::new_encrypted(
+                communication: omc_protocol::protocol::InterAgentCommunication::new_encrypted(
                     parent.join("scoring").expect("scoring path"),
                     parent,
                     Vec::new(),
@@ -854,7 +854,7 @@ async fn guardian_review_recovers_after_compaction(
         "type": "json_schema",
         "name": "codex_output_schema",
         "strict": false,
-        "schema": codex_guardian_reviewer::guardian_output_schema(/*deny_threshold_basis_points*/ None),
+        "schema": omc_guardian_reviewer::guardian_output_schema(/*deny_threshold_basis_points*/ None),
     });
     assert_eq!(
         guardian_requests
@@ -1164,7 +1164,7 @@ async fn guardian_session_prewarms_and_is_reused_for_first_review(
 
     let credits_enabled = auth.uses_codex_backend();
     let requests_parent_credits = credits_enabled && auth.is_chatgpt_auth();
-    let bundled_models = codex_models_manager::bundled_models_response()?.models;
+    let bundled_models = omc_models_manager::bundled_models_response()?.models;
     let catalog_auto_review = bundled_models
         .iter()
         .find(|model| model.slug == expected_model)
@@ -1442,18 +1442,18 @@ async fn guardian_session_prewarms_and_is_reused_for_first_review(
     assert!(
         test.codex
             .thread_extension_data()
-            .get::<codex_guardian_reviewer::ReviewerTasks>()
+            .get::<omc_guardian_reviewer::ReviewerTasks>()
             .expect("Guardian tasks")
             .tasks
             .is_empty()
     );
     assert!(matches!(
         test.thread_store.flush_thread(guardian_thread_id).await,
-        Err(codex_thread_store::ThreadStoreError::ThreadNotFound { .. })
+        Err(omc_thread_store::ThreadStoreError::ThreadNotFound { .. })
     ));
     let guardian_rollout = fs::read_to_string(guardian_rollout_path)?
         .lines()
-        .map(codex_rollout::parse_rollout_line)
+        .map(omc_rollout::parse_rollout_line)
         .collect::<serde_json::Result<Vec<_>>>()?;
     assert_eq!(
         guardian_rollout.iter().find_map(|line| match &line.item {
@@ -1620,7 +1620,7 @@ async fn guardian_node_repl_policy_follows_production_approval_path(
         .collect::<Vec<_>>();
     assert_eq!(guardian_requests.len(), actions.len());
 
-    let bundled_policy = codex_prompts::ResolvedModelMessages::bundled()
+    let bundled_policy = omc_prompts::ResolvedModelMessages::bundled()
         .auto_review()
         .node_repl_policy;
     let policy = node_repl_policy.unwrap_or(bundled_policy);
@@ -1815,7 +1815,7 @@ async fn guardian_refreshes_missing_default_reviewer_once(
         builder = builder.with_home(Arc::clone(&seed.home));
     }
     if scenario == "resumed" {
-        builder = builder.with_history_mode(codex_protocol::protocol::ThreadHistoryMode::Paginated);
+        builder = builder.with_history_mode(omc_protocol::protocol::ThreadHistoryMode::Paginated);
     }
     let mut test = builder.build_with_auto_env(&server).await?;
     let cache_path = test.config.codex_home.join("models_cache.json");
@@ -1859,8 +1859,8 @@ async fn guardian_refreshes_missing_default_reviewer_once(
             super::guardian_checkpoint_migration::resume(&test, &test.codex, history).await?;
         let snapshot = test.codex.conversation_history_snapshot().await;
         assert_eq!(
-            codex_core::context::GuardianContextMode::from_history(snapshot.as_ref()),
-            codex_core::context::GuardianContextMode::Legacy
+            omc_core::context::GuardianContextMode::from_history(snapshot.as_ref()),
+            omc_core::context::GuardianContextMode::Legacy
         );
         assert_eq!(
             snapshot
@@ -1872,9 +1872,9 @@ async fn guardian_refreshes_missing_default_reviewer_once(
     } else if scenario == "cancel_prewarm" {
         let parent = Arc::clone(&test.codex);
         let prewarm = tokio::spawn(async move {
-            codex_core::guardian_review::prepare_review_prewarm(
+            omc_core::guardian_review::prepare_review_prewarm(
                 &parent,
-                codex_core::guardian_review::ReviewRetrieval::ConversationHistory,
+                omc_core::guardian_review::ReviewRetrieval::ConversationHistory,
             )
             .await
         });
@@ -1933,7 +1933,7 @@ async fn guardian_refreshes_missing_default_reviewer_once(
     if stalled {
         wait_for_event(&test.codex, |event| {
             matches!(event, EventMsg::GuardianAssessment(assessment)
-            if assessment.status == codex_protocol::protocol::GuardianAssessmentStatus::InProgress)
+            if assessment.status == omc_protocol::protocol::GuardianAssessmentStatus::InProgress)
         })
         .await;
         if scenario == "cancel_review" {
@@ -2038,9 +2038,9 @@ async fn guardian_reviews_delayed_and_new_actions_after_catalog_refresh() -> Res
             config.permissions.approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
             config.approvals_reviewer = ApprovalsReviewer::AutoReview;
             config.model_reasoning_effort =
-                Some(codex_protocol::openai_models::ReasoningEffort::High);
+                Some(omc_protocol::openai_models::ReasoningEffort::High);
             config.model_reasoning_summary =
-                Some(codex_protocol::config_types::ReasoningSummary::Detailed);
+                Some(omc_protocol::config_types::ReasoningSummary::Detailed);
         })
         .build_with_auto_env(&server)
         .await?;
@@ -2086,10 +2086,10 @@ async fn guardian_reviews_delayed_and_new_actions_after_catalog_refresh() -> Res
     test.codex
         .submit(Op::TurnSettings {
             turn_id,
-            update: codex_protocol::protocol::TurnSettingsUpdate {
+            update: omc_protocol::protocol::TurnSettingsUpdate {
                 model: Some("guardian-parent-b".to_string()),
-                effort: Some(Some(codex_protocol::openai_models::ReasoningEffort::Medium)),
-                summary: Some(codex_protocol::config_types::ReasoningSummary::Concise),
+                effort: Some(Some(omc_protocol::openai_models::ReasoningEffort::Medium)),
+                summary: Some(omc_protocol::config_types::ReasoningSummary::Concise),
                 ..Default::default()
             },
             reply,
@@ -2097,7 +2097,7 @@ async fn guardian_reviews_delayed_and_new_actions_after_catalog_refresh() -> Res
         .await?;
     assert_eq!(
         tokio::time::timeout(Duration::from_secs(10), outcome).await??,
-        codex_protocol::protocol::TurnSettingsUpdateOutcome::Applied
+        omc_protocol::protocol::TurnSettingsUpdateOutcome::Applied
     );
 
     // A remains paused after the B settings request. Remove the preferred reviewer
@@ -2122,7 +2122,7 @@ async fn guardian_reviews_delayed_and_new_actions_after_catalog_refresh() -> Res
         models_manager
             .raw_model_catalog(
                 RefreshStrategy::Online,
-                codex_core::test_support::default_http_client_factory(),
+                omc_core::test_support::default_http_client_factory(),
             )
             .await,
         catalog
@@ -2219,7 +2219,7 @@ async fn guardian_session_is_reused_for_consecutive_tool_reviews_without_prewarm
         })
         .with_workspace_setup(|cwd, fs| async move {
             fs.write_file(
-                &codex_utils_path_uri::PathUri::from_abs_path(&cwd.join("guardian-secret.txt")),
+                &omc_utils_path_uri::PathUri::from_abs_path(&cwd.join("guardian-secret.txt")),
                 SECRET.as_bytes().to_vec(),
                 Default::default(),
                 /*sandbox*/ None,
@@ -2603,7 +2603,7 @@ async fn interrupted_guardian_review_across_model_change_does_not_execute_the_co
     test.codex
         .submit(Op::TurnSettings {
             turn_id,
-            update: codex_protocol::protocol::TurnSettingsUpdate {
+            update: omc_protocol::protocol::TurnSettingsUpdate {
                 model: Some("guardian-parent-b".to_string()),
                 ..Default::default()
             },
@@ -2612,7 +2612,7 @@ async fn interrupted_guardian_review_across_model_change_does_not_execute_the_co
         .await?;
     assert_eq!(
         tokio::time::timeout(Duration::from_secs(10), outcome).await??,
-        codex_protocol::protocol::TurnSettingsUpdateOutcome::Applied
+        omc_protocol::protocol::TurnSettingsUpdateOutcome::Applied
     );
     test.codex.submit(Op::Interrupt).await?;
     wait_for_event(&test.codex, |event| {
@@ -2872,7 +2872,7 @@ async fn guardian_denial_rejects_tool_call_with_rationale(
     assert_eq!(guardian_request.body_json()["model"], "gpt-5.6-luna");
 
     test.codex.shutdown_and_wait().await?;
-    let state_db = codex_state::StateRuntime::init(
+    let state_db = omc_state::StateRuntime::init(
         test.config.sqlite.clone(),
         test.config.model_provider_id.clone(),
     )
@@ -3072,15 +3072,15 @@ async fn guardian_timeout_rejects_tool_call_with_acting_model_instructions(
 
     struct TimedOutReviewContributor;
 
-    impl codex_extension_api::ApprovalReviewContributor for TimedOutReviewContributor {
+    impl omc_extension_api::ApprovalReviewContributor for TimedOutReviewContributor {
         fn decide<'a>(
             &'a self,
-            input: &'a codex_extension_api::ApprovalDecisionInput<'_>,
-        ) -> codex_extension_api::ExtensionFuture<'a, Option<codex_extension_api::ApprovalDecision>>
+            input: &'a omc_extension_api::ApprovalDecisionInput<'_>,
+        ) -> omc_extension_api::ExtensionFuture<'a, Option<omc_extension_api::ApprovalDecision>>
         {
             assert_eq!(input.tool_call_id, Some("exec-call-timed-out"));
             Box::pin(async {
-                Some(codex_extension_api::ApprovalDecision::Reviewed(
+                Some(omc_extension_api::ApprovalDecision::Reviewed(
                     ReviewDecision::TimedOut,
                 ))
             })
@@ -3179,15 +3179,15 @@ enum ApprovalPath {
 
 struct AttemptCachedApproval(Arc<std::sync::atomic::AtomicUsize>);
 
-impl codex_extension_api::ApprovalReviewContributor for AttemptCachedApproval {
+impl omc_extension_api::ApprovalReviewContributor for AttemptCachedApproval {
     fn decide<'a>(
         &'a self,
-        _input: &'a codex_extension_api::ApprovalDecisionInput<'_>,
-    ) -> codex_extension_api::ExtensionFuture<'a, Option<codex_extension_api::ApprovalDecision>>
+        _input: &'a omc_extension_api::ApprovalDecisionInput<'_>,
+    ) -> omc_extension_api::ExtensionFuture<'a, Option<omc_extension_api::ApprovalDecision>>
     {
         self.0
             .fetch_add(/*val*/ 1, std::sync::atomic::Ordering::SeqCst);
-        Box::pin(async { Some(codex_extension_api::ApprovalDecision::Allow) })
+        Box::pin(async { Some(omc_extension_api::ApprovalDecision::Allow) })
     }
 }
 
@@ -3324,8 +3324,8 @@ async fn cyber_model_guardian_denial_interrupts_turn_immediately(
             .map(|event| event.status)
             .collect::<Vec<_>>(),
         vec![
-            codex_protocol::protocol::GuardianAssessmentStatus::InProgress,
-            codex_protocol::protocol::GuardianAssessmentStatus::Denied
+            omc_protocol::protocol::GuardianAssessmentStatus::InProgress,
+            omc_protocol::protocol::GuardianAssessmentStatus::Denied
         ]
     );
     assert_eq!(assessments[0].id, assessments[1].id);
@@ -3378,7 +3378,7 @@ async fn guardian_review_session_does_not_inherit_legacy_notify() -> Result<()> 
 
     let notify_dir = TempDir::new()?;
     let notify_script = notify_dir.path().join("notify.sh");
-    codex_utils_cargo_bin::write_executable(
+    omc_utils_cargo_bin::write_executable(
         &notify_script,
         r#"#!/bin/bash
 set -e
@@ -3519,7 +3519,7 @@ async fn yielded_code_mode_denials_interrupt_the_servicing_turn() -> Result<()> 
     let server = start_mock_server().await;
     let mut builder = test_codex()
         .with_model_info_override("gpt-5.4", |model| {
-            model.tool_mode = Some(codex_protocol::openai_models::ToolMode::CodeMode);
+            model.tool_mode = Some(omc_protocol::openai_models::ToolMode::CodeMode);
             model.experimental_supported_tools = vec!["test_sync_tool".to_string()];
         })
         .with_config(|config| {
@@ -3532,7 +3532,7 @@ async fn yielded_code_mode_denials_interrupt_the_servicing_turn() -> Result<()> 
         MetricsConfig::in_memory("test", "test", "1", Default::default()).with_runtime_reader(),
     )?;
     let mut options = test.start_thread_options().await;
-    options.history_mode = Some(codex_protocol::protocol::ThreadHistoryMode::Legacy);
+    options.history_mode = Some(omc_protocol::protocol::ThreadHistoryMode::Legacy);
     options.thread_extension_init.insert(metrics.clone());
     let thread = test.thread_manager.start_thread(options).await?;
     test.codex.shutdown_and_wait().await?;
@@ -3750,7 +3750,7 @@ text(await tools.exec_command({
     });
     for model in ["gpt-5.2", "gpt-5.4"] {
         builder = builder.with_model_info_override(model, |info| {
-            info.tool_mode = Some(codex_protocol::openai_models::ToolMode::CodeMode);
+            info.tool_mode = Some(omc_protocol::openai_models::ToolMode::CodeMode);
         });
     }
     let mut test = builder
@@ -3761,7 +3761,7 @@ text(await tools.exec_command({
         MetricsConfig::in_memory("test", "test", "1", Default::default()).with_runtime_reader(),
     )?;
     let mut options = test.start_thread_options().await;
-    options.history_mode = Some(codex_protocol::protocol::ThreadHistoryMode::Legacy);
+    options.history_mode = Some(omc_protocol::protocol::ThreadHistoryMode::Legacy);
     options.thread_extension_init.insert(metrics.clone());
     let thread = test.thread_manager.start_thread(options).await?;
     test.codex.shutdown_and_wait().await?;

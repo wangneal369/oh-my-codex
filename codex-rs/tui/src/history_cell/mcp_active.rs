@@ -41,7 +41,7 @@ impl ActiveMcpCalls {
         &self,
         id: &str,
         duration: Duration,
-        result: Result<codex_protocol::mcp::CallToolResult, String>,
+        result: Result<omc_protocol::mcp::CallToolResult, String>,
     ) {
         if let Some(call) = self
             .calls_mut()

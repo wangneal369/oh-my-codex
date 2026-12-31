@@ -16,12 +16,12 @@ use crate::state::RunningTurn;
 use crate::state::TurnAdmission;
 use crate::state::TurnKind;
 use crate::state::TurnState;
-use codex_features::Feature;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_protocol::turn_input::NotSubmittedReason;
+use omc_features::Feature;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_protocol::turn_input::NotSubmittedReason;
 use std::sync::Arc;
 use std::sync::Mutex as StdMutex;
 use std::sync::PoisonError;
@@ -615,7 +615,7 @@ impl TurnCoordinator {
     pub(crate) async fn record_tool_call(
         &self,
         cancellation: &CancellationToken,
-    ) -> Result<(), codex_tools::FunctionCallError> {
+    ) -> Result<(), omc_tools::FunctionCallError> {
         use crate::function_tool::OrCancelToolExt;
         let mut active = self
             .active_turn
@@ -753,10 +753,10 @@ mod tests {
     use super::*;
     use crate::session::session::Session;
     use crate::session::tests::make_session_and_context;
-    use codex_diagnostics::Gauge;
+    use omc_diagnostics::Gauge;
     static TEST_ACTIVE_TURNS: Gauge = Gauge::new("test.turns.active");
-    use codex_protocol::protocol::TurnAbortReason;
-    use codex_user_input::ResolvedUserInput;
+    use omc_protocol::protocol::TurnAbortReason;
+    use omc_user_input::ResolvedUserInput;
     use futures::FutureExt;
     use pretty_assertions::assert_eq;
     use tokio_util::task::AbortOnDropHandle;

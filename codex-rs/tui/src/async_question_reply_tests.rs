@@ -81,12 +81,12 @@ fn editable_question_keeps_literal_commands_and_user_mentions() {
         "> Re: Run `npm install @scope/pkg` in `$HOME`?\n> Use $prompt?\n\nUse $other"
     );
     assert_eq!(
-        codex_skills::extract_tool_mentions(&draft)
+        omc_skills::extract_tool_mentions(&draft)
             .plain_names()
             .collect::<Vec<_>>(),
         ["other"]
     );
-    assert!(codex_skills::extract_tool_mentions_with_sigil(&draft, '@').is_empty());
+    assert!(omc_skills::extract_tool_mentions_with_sigil(&draft, '@').is_empty());
 }
 
 #[test]

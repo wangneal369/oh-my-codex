@@ -1,11 +1,11 @@
 [package]
-name = "codex-app-server"
+name = "omc-app-server"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "codex-app-server"
+name = "omc-app-server"
 path = "src/main.rs"
 
 [[bin]]
@@ -17,7 +17,7 @@ name = "exec-server"
 path = "src/bin/exec_server.rs"
 
 [lib]
-name = "codex_app_server"
+name = "omc_app_server"
 path = "src/lib.rs"
 doctest = false
 
@@ -25,8 +25,8 @@ doctest = false
 workspace = true
 
 [dependencies]
-codex-agent-message-board-host = { workspace = true }
-codex-utils-process = { workspace = true }
+omc-agent-message-board-host = { workspace = true }
+omc-utils-process = { workspace = true }
 anyhow = { workspace = true }
 base64 = { workspace = true }
 axum = { workspace = true, default-features = false, features = [
@@ -35,63 +35,63 @@ axum = { workspace = true, default-features = false, features = [
     "tokio",
     "ws",
 ] }
-codex-analytics = { workspace = true }
-codex-api = { workspace = true }
-codex-arg0 = { workspace = true }
-codex-code-mode = { workspace = true }
-codex-config = { workspace = true }
-codex-network-proxy = { workspace = true }
-codex-core = { workspace = true }
-codex-core-plugins = { workspace = true }
-codex-diagnostics = { workspace = true }
-codex-home = { workspace = true }
-codex-exec-server = { workspace = true }
-codex-extension-api = { workspace = true }
-codex-features = { workspace = true }
-codex-multi-env-copy-file = { workspace = true }
-codex-goal-extension = { workspace = true }
-codex-git-attribution = { workspace = true }
-codex-guardian-v2 = { workspace = true }
-codex-guardian-v3 = { workspace = true }
-codex-git-utils = { workspace = true }
-codex-file-watcher = { workspace = true }
-codex-hooks = { workspace = true }
-codex-http-client = { workspace = true }
-codex-otel = { workspace = true }
-codex-plugin = { workspace = true }
-codex-shell-command = { workspace = true }
-codex-skills = { workspace = true }
-codex-skills-extension = { workspace = true }
-codex-utils-cli = { workspace = true }
-codex-utils-pty = { workspace = true }
-codex-file-search = { workspace = true }
-codex-login = { workspace = true }
-codex-runtime-agent-instance = { workspace = true }
-codex-memories-extension = { workspace = true }
-codex-web-search-extension = { workspace = true }
-codex-websocket-auth = { workspace = true }
-codex-memories-write = { workspace = true }
-codex-mcp = { workspace = true }
-codex-mcp-extension = { workspace = true }
-codex-model-provider = { workspace = true }
-codex-model-provider-info = { workspace = true }
-codex-models-manager = { workspace = true }
-codex-prompts = { workspace = true }
-codex-protocol = { workspace = true }
-codex-queue-extension = { workspace = true }
-codex-app-server-protocol = { workspace = true }
-codex-app-server-transport = { workspace = true }
-codex-rmcp-client = { workspace = true }
-codex-rollout = { workspace = true }
-codex-sandboxing = { workspace = true }
-codex-state = { workspace = true }
-codex-thread-store = { workspace = true }
-codex-tools = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-audio = { workspace = true }
-codex-utils-image = { workspace = true }
-codex-utils-json-to-toml = { workspace = true }
-codex-utils-path-uri = { workspace = true }
+omc-analytics = { workspace = true }
+omc-api = { workspace = true }
+omc-arg0 = { workspace = true }
+omc-code-mode = { workspace = true }
+omc-config = { workspace = true }
+omc-network-proxy = { workspace = true }
+omc-core = { workspace = true }
+omc-core-plugins = { workspace = true }
+omc-diagnostics = { workspace = true }
+omc-home = { workspace = true }
+omc-exec-server = { workspace = true }
+omc-extension-api = { workspace = true }
+omc-features = { workspace = true }
+omc-multi-env-copy-file = { workspace = true }
+omc-goal-extension = { workspace = true }
+omc-git-attribution = { workspace = true }
+omc-guardian-v2 = { workspace = true }
+omc-guardian-v3 = { workspace = true }
+omc-git-utils = { workspace = true }
+omc-file-watcher = { workspace = true }
+omc-hooks = { workspace = true }
+omc-http-client = { workspace = true }
+omc-otel = { workspace = true }
+omc-plugin = { workspace = true }
+omc-shell-command = { workspace = true }
+omc-skills = { workspace = true }
+omc-skills-extension = { workspace = true }
+omc-utils-cli = { workspace = true }
+omc-utils-pty = { workspace = true }
+omc-file-search = { workspace = true }
+omc-login = { workspace = true }
+omc-runtime-agent-instance = { workspace = true }
+omc-memories-extension = { workspace = true }
+omc-web-search-extension = { workspace = true }
+omc-websocket-auth = { workspace = true }
+omc-memories-write = { workspace = true }
+omc-mcp = { workspace = true }
+omc-mcp-extension = { workspace = true }
+omc-model-provider = { workspace = true }
+omc-model-provider-info = { workspace = true }
+omc-models-manager = { workspace = true }
+omc-prompts = { workspace = true }
+omc-protocol = { workspace = true }
+omc-queue-extension = { workspace = true }
+omc-app-server-protocol = { workspace = true }
+omc-app-server-transport = { workspace = true }
+omc-rmcp-client = { workspace = true }
+omc-rollout = { workspace = true }
+omc-sandboxing = { workspace = true }
+omc-state = { workspace = true }
+omc-thread-store = { workspace = true }
+omc-tools = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-audio = { workspace = true }
+omc-utils-image = { workspace = true }
+omc-utils-json-to-toml = { workspace = true }
+omc-utils-path-uri = { workspace = true }
 chrono = { workspace = true }
 clap = { workspace = true, features = ["derive"] }
 futures = { workspace = true }
@@ -124,13 +124,13 @@ tikv-jemallocator = { workspace = true }
 libc = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
-codex-windows-sandbox = { workspace = true }
+omc-windows-sandbox = { workspace = true }
 
 [dev-dependencies]
-codex-message-board = { workspace = true }
-codex-message-board-mcp = { workspace = true }
+omc-message-board = { workspace = true }
+omc-message-board-mcp = { workspace = true }
 zip = { workspace = true }
-codex-uds = { workspace = true }
+omc-uds = { workspace = true }
 app_test_support = { workspace = true }
 axum = { workspace = true, default-features = false, features = [
     "http1",
@@ -138,8 +138,8 @@ axum = { workspace = true, default-features = false, features = [
     "tokio",
 ] }
 base64 = { workspace = true }
-codex-rollout-trace = { workspace = true }
-codex-utils-cargo-bin = { workspace = true }
+omc-rollout-trace = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
 core_test_support = { workspace = true }
 flate2 = { workspace = true }
 hmac = { workspace = true }

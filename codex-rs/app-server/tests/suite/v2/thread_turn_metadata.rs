@@ -7,15 +7,15 @@ use app_test_support::TestAppServer;
 use app_test_support::create_final_assistant_message_sse_response;
 use app_test_support::create_mock_responses_server_sequence_unchecked;
 use app_test_support::write_models_cache_with_models;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::UserInput;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_protocol::openai_models::ApplyPatchToolType;
-use codex_utils_absolute_path::test_support::PathExt;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::UserInput;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_protocol::openai_models::ApplyPatchToolType;
+use omc_utils_absolute_path::test_support::PathExt;
+use omc_utils_path_uri::LegacyAppPathString;
 use core_test_support::responses;
 use core_test_support::skip_if_remote;
 use core_test_support::streaming_sse::StreamingSseChunk;
@@ -101,7 +101,7 @@ async fn resumed_summary_continues_into_metadata_list() -> Result<()> {
         .with_codex_home(home.path())
         .build()
         .await?;
-    let info = codex_app_server_protocol::ClientInfo {
+    let info = omc_app_server_protocol::ClientInfo {
         name: app_test_support::DEFAULT_CLIENT_NAME.into(),
         title: None,
         version: "0.1.0".into(),

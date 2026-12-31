@@ -120,10 +120,10 @@ async fn selected_profile_provider_is_explicit() -> Result<()> {
     std::fs::write(&profile_path, "model_provider = \"openai\"\n")?;
     let config = ConfigBuilder::default()
         .codex_home(home.path().to_path_buf())
-        .loader_overrides(codex_config::LoaderOverrides {
+        .loader_overrides(omc_config::LoaderOverrides {
             user_config_path: Some(profile_path),
             user_config_profile: Some("selected".parse()?),
-            ..codex_config::LoaderOverrides::without_managed_config_for_tests()
+            ..omc_config::LoaderOverrides::without_managed_config_for_tests()
         })
         .build()
         .await?;
@@ -154,7 +154,7 @@ async fn required_provider_overrides_oss_history_selection() -> Result<()> {
     let config = ConfigBuilder::default()
         .codex_home(home.path().to_path_buf())
         .loader_overrides(
-            codex_config::LoaderOverrides::with_managed_config_path_for_tests(
+            omc_config::LoaderOverrides::with_managed_config_path_for_tests(
                 home.path().join("managed_config.toml"),
             ),
         )

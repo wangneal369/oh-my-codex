@@ -1,6 +1,6 @@
-use codex_core::CompositePluginProvider;
-use codex_protocol::protocol::TurnEnvironmentRequest;
-use codex_protocol::protocol::TurnEnvironmentRequests;
+use omc_core::CompositePluginProvider;
+use omc_protocol::protocol::TurnEnvironmentRequest;
+use omc_protocol::protocol::TurnEnvironmentRequests;
 use std::future::Future;
 use std::io::ErrorKind;
 use std::mem::swap;
@@ -16,71 +16,71 @@ use std::time::Duration;
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::anyhow;
-use codex_agent_graph_store::AgentGraphStore;
-use codex_analytics::AnalyticsEventsClient;
-use codex_attachment_store::AttachmentStore;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLayerStack;
-use codex_core::CodexThread;
-pub use codex_core::StartThreadOptions;
-use codex_core::ThreadManager;
-use codex_core::ThreadStoreBuilder;
-use codex_core::TimeProvider;
-pub use codex_core::TurnInputRequest;
-use codex_core::config::Config;
-use codex_core::resolve_installation_id;
-use codex_core::shell::Shell;
-use codex_core::shell::get_shell_by_model_provided_path;
-use codex_core::windows_sandbox::WindowsSandboxLevelExt;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_exec_server::ExecutorFileSystem;
-use codex_exec_server::RemoveOptions;
-use codex_extension_api::ExtensionDataInit;
-use codex_extension_api::ExtensionRegistry;
-use codex_extension_api::LoadInstructionsFuture;
-use codex_extension_api::UserInstructionsProvider;
-use codex_extension_api::empty_extension_registry;
-use codex_features::Feature;
-use codex_home::CodexHomeUserInstructionsProvider;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::built_in_model_providers;
-use codex_models_manager::bundled_models_response;
-use codex_models_manager::manager::ModelCatalogSettings;
-use codex_models_manager::manager::SharedModelsManager;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::config_types::Settings;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::mcp::OPENAI_FORM_EXTENSION_ID;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::TruncationPolicyConfig;
-use codex_protocol::openai_models::WebSearchToolType;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EnvironmentConfig;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::RealtimeConversationVersion as RealtimeWsVersion;
-use codex_protocol::protocol::SandboxPolicy;
-use codex_protocol::protocol::SessionConfiguredEvent;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_protocol::protocol::TurnEnvironmentSelections;
-use codex_protocol::user_input::UserInput;
-use codex_thread_store::ThreadStore;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_agent_graph_store::AgentGraphStore;
+use omc_analytics::AnalyticsEventsClient;
+use omc_attachment_store::AttachmentStore;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLayerStack;
+use omc_core::CodexThread;
+pub use omc_core::StartThreadOptions;
+use omc_core::ThreadManager;
+use omc_core::ThreadStoreBuilder;
+use omc_core::TimeProvider;
+pub use omc_core::TurnInputRequest;
+use omc_core::config::Config;
+use omc_core::resolve_installation_id;
+use omc_core::shell::Shell;
+use omc_core::shell::get_shell_by_model_provided_path;
+use omc_core::windows_sandbox::WindowsSandboxLevelExt;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_exec_server::ExecutorFileSystem;
+use omc_exec_server::RemoveOptions;
+use omc_extension_api::ExtensionDataInit;
+use omc_extension_api::ExtensionRegistry;
+use omc_extension_api::LoadInstructionsFuture;
+use omc_extension_api::UserInstructionsProvider;
+use omc_extension_api::empty_extension_registry;
+use omc_features::Feature;
+use omc_home::CodexHomeUserInstructionsProvider;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::built_in_model_providers;
+use omc_models_manager::bundled_models_response;
+use omc_models_manager::manager::ModelCatalogSettings;
+use omc_models_manager::manager::SharedModelsManager;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::config_types::Settings;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::mcp::OPENAI_FORM_EXTENSION_ID;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::TruncationPolicyConfig;
+use omc_protocol::openai_models::WebSearchToolType;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EnvironmentConfig;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::RealtimeConversationVersion as RealtimeWsVersion;
+use omc_protocol::protocol::SandboxPolicy;
+use omc_protocol::protocol::SessionConfiguredEvent;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::protocol::TurnEnvironmentSelections;
+use omc_protocol::user_input::UserInput;
+use omc_thread_store::ThreadStore;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 use futures::future::BoxFuture;
 use serde_json::Value;
 use tempfile::TempDir;
@@ -138,7 +138,7 @@ impl UserInstructionsProvider for RecordingUserInstructionsProvider {
 /// Builds environment input without attaching any thread's capability roots.
 pub fn local_request(cwd: AbsolutePathBuf) -> TurnEnvironmentRequest {
     TurnEnvironmentRequest {
-        environment_id: codex_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
+        environment_id: omc_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
         cwd: PathUri::from_abs_path(&cwd),
         workspace_roots: vec![PathUri::from_abs_path(&cwd)],
         config: EnvironmentConfigState::FromThread,
@@ -207,7 +207,7 @@ pub fn local_requests(cwd: AbsolutePathBuf) -> TurnEnvironmentRequests {
 
 #[derive(Debug)]
 pub struct TestEnv {
-    environment: codex_exec_server::Environment,
+    environment: omc_exec_server::Environment,
     exec_server_url: Option<String>,
     cwd: AbsolutePathBuf,
     selection: TurnEnvironmentSelection,
@@ -228,7 +228,7 @@ impl TestEnv {
         let selection = match exec_server_url {
             Some(_) => TurnEnvironmentSelection {
                 selected_capability_roots: Default::default(),
-                environment_id: codex_exec_server::REMOTE_ENVIRONMENT_ID.to_string(),
+                environment_id: omc_exec_server::REMOTE_ENVIRONMENT_ID.to_string(),
                 cwd: PathUri::from_abs_path(&cwd),
                 workspace_roots: vec![PathUri::from_abs_path(&cwd)],
                 config: EnvironmentConfigState::FromThread,
@@ -236,7 +236,7 @@ impl TestEnv {
             None => local(cwd.clone()),
         };
         let environment =
-            codex_exec_server::Environment::create_for_tests(exec_server_url.clone())?;
+            omc_exec_server::Environment::create_for_tests(exec_server_url.clone())?;
         Ok(Self {
             environment,
             exec_server_url,
@@ -251,7 +251,7 @@ impl TestEnv {
         &self.cwd
     }
 
-    pub fn environment(&self) -> &codex_exec_server::Environment {
+    pub fn environment(&self) -> &omc_exec_server::Environment {
         &self.environment
     }
 
@@ -293,7 +293,7 @@ pub async fn test_env() -> Result<TestEnv> {
         remote_env @ (TestEnvironment::Docker { .. } | TestEnvironment::WineExec) => {
             let websocket_url = remote_exec_server_url()?;
             let environment =
-                codex_exec_server::Environment::create_for_tests(Some(websocket_url.clone()))?;
+                omc_exec_server::Environment::create_for_tests(Some(websocket_url.clone()))?;
             let cwd = remote_env
                 .remote_cwd(&remote_test_instance_id())?
                 .context("remote test environment should define a cwd")?;
@@ -311,7 +311,7 @@ pub async fn test_env() -> Result<TestEnv> {
                 .await?;
             let selection = TurnEnvironmentSelection {
                 selected_capability_roots: Default::default(),
-                environment_id: codex_exec_server::REMOTE_ENVIRONMENT_ID.to_string(),
+                environment_id: omc_exec_server::REMOTE_ENVIRONMENT_ID.to_string(),
                 cwd: cwd_uri.clone(),
                 workspace_roots: vec![cwd_uri.clone()],
                 config: EnvironmentConfigState::FromThread,
@@ -402,7 +402,7 @@ enum TestAuth {
 impl TestAuth {
     fn manager_for_home(&self, home: &Path) -> Arc<AuthManager> {
         match self {
-            Self::Cached(auth) => codex_core::test_support::auth_manager_from_auth_with_home(
+            Self::Cached(auth) => omc_core::test_support::auth_manager_from_auth_with_home(
                 auth.clone(),
                 home.to_path_buf(),
             ),
@@ -412,7 +412,7 @@ impl TestAuth {
 }
 
 pub struct TestCodexBuilder {
-    request_country: codex_protocol::RequestCountry,
+    request_country: omc_protocol::RequestCountry,
     config_mutators: Vec<Box<ConfigMutator>>,
     thread_manager_configurer: Option<Box<dyn FnOnce(ThreadManager) -> ThreadManager + Send>>,
     auth: TestAuth,
@@ -439,7 +439,7 @@ pub struct TestCodexBuilder {
 
 impl TestCodexBuilder {
     /// Set the initial country when creating a new thread.
-    pub fn with_request_country(mut self, request_country: codex_protocol::RequestCountry) -> Self {
+    pub fn with_request_country(mut self, request_country: omc_protocol::RequestCountry) -> Self {
         self.request_country = request_country;
         self
     }
@@ -829,18 +829,18 @@ impl TestCodexBuilder {
         );
         #[cfg(not(target_os = "linux"))]
         let codex_linux_sandbox_exe = None;
-        let local_runtime_paths = codex_exec_server::ExecServerRuntimeOptions::new(
+        let local_runtime_paths = omc_exec_server::ExecServerRuntimeOptions::new(
             crate::exec_server_helper_exe()?,
             codex_linux_sandbox_exe,
         )?;
         let environment_manager = Arc::new(if include_local_environment {
-            codex_exec_server::EnvironmentManager::create_for_tests_with_local(
+            omc_exec_server::EnvironmentManager::create_for_tests_with_local(
                 exec_server_url,
                 local_runtime_paths,
             )
             .await
         } else {
-            codex_exec_server::EnvironmentManager::create_for_tests(
+            omc_exec_server::EnvironmentManager::create_for_tests(
                 exec_server_url,
                 Some(local_runtime_paths),
             )
@@ -871,16 +871,16 @@ impl TestCodexBuilder {
         home: Arc<TempDir>,
         resume_from: Option<PathBuf>,
         mut test_env: TestEnv,
-        environment_manager: Arc<codex_exec_server::EnvironmentManager>,
+        environment_manager: Arc<omc_exec_server::EnvironmentManager>,
     ) -> anyhow::Result<TestCodex> {
-        let state_db = codex_core::init_state_db(&config).await;
+        let state_db = omc_core::init_state_db(&config).await;
         let thread_store = self.thread_store.clone().unwrap_or_else(|| {
             let sqlite = config.sqlite_config().clone();
             ThreadStoreBuilder::from_config(&config, state_db.clone())
                 .with_additional_cleanup(move |thread_ids| {
                     let sqlite = sqlite.clone();
                     Box::pin(async move {
-                        codex_agent_message_board_host::delete_agent_message_boards(
+                        omc_agent_message_board_host::delete_agent_message_boards(
                             &sqlite,
                             &thread_ids,
                         )
@@ -900,15 +900,15 @@ impl TestCodexBuilder {
         let code_mode_host_program = self
             .code_mode_host_program
             .take()
-            .or_else(|| codex_utils_cargo_bin::cargo_bin("codex-code-mode-host").ok());
+            .or_else(|| omc_utils_cargo_bin::cargo_bin("codex-code-mode-host").ok());
         let factory =
             match &self.models_manager {
-                Some(models) => codex_core::test_support::fixed_model_catalog(Arc::clone(models)),
+                Some(models) => omc_core::test_support::fixed_model_catalog(Arc::clone(models)),
                 None => Arc::new(self.model_catalog_settings.clone().unwrap_or_else(|| {
                     ModelCatalogSettings::disk(config.codex_home.to_path_buf())
                 })),
             };
-        let startup = codex_core::build_startup_models(
+        let startup = omc_core::build_startup_models(
             &config,
             Arc::clone(&auth_manager),
             installation_id,
@@ -916,7 +916,7 @@ impl TestCodexBuilder {
         );
         let thread_manager = Arc::new_cyclic(|manager| {
             let mut extensions = self.extensions.to_builder();
-            codex_agent_message_board_host::install_agent_message_board(
+            omc_agent_message_board_host::install_agent_message_board(
                 &mut extensions,
                 manager.clone(),
             );
@@ -928,14 +928,14 @@ impl TestCodexBuilder {
                     .is_some_and(|settings| settings.shadow_variant_split.is_some())
             {
                 let host = manager.clone();
-                codex_guardian_v3::install_shadow(&mut extensions, manager.clone(), move |root| {
-                    codex_agent_message_board_host::local_board_host(host.clone(), root)
+                omc_guardian_v3::install_shadow(&mut extensions, manager.clone(), move |root| {
+                    omc_agent_message_board_host::local_board_host(host.clone(), root)
                 });
             }
             if config.features.enabled(Feature::GuardianV2) {
-                codex_guardian_v2::install(&mut extensions, auth_manager.clone(), manager.clone());
+                omc_guardian_v2::install(&mut extensions, auth_manager.clone(), manager.clone());
             } else {
-                codex_guardian_v2::install_reviewer(&mut extensions, manager.clone());
+                omc_guardian_v2::install_reviewer(&mut extensions, manager.clone());
             }
             let thread_manager = ThreadManager::new(
                 &config,
@@ -949,7 +949,7 @@ impl TestCodexBuilder {
                 Arc::clone(&self.image_store),
                 Arc::clone(&thread_store),
                 self.agent_graph_store.clone().or_else(|| {
-                    codex_core::local_agent_graph_store_from_state_db(state_db.as_ref())
+                    omc_core::local_agent_graph_store_from_state_db(state_db.as_ref())
                 }),
                 /*attestation_provider*/ None,
                 /*external_time_provider*/ self.external_time_provider.clone(),
@@ -961,7 +961,7 @@ impl TestCodexBuilder {
             if config.features.enabled(Feature::CodeModeHost)
                 && let Some(code_mode_host_program) = code_mode_host_program
             {
-                codex_core::test_support::with_code_mode_host_program(
+                omc_core::test_support::with_code_mode_host_program(
                     thread_manager,
                     code_mode_host_program,
                     &config,
@@ -982,7 +982,7 @@ impl TestCodexBuilder {
             (Some(path), Some(user_shell_override)) => {
                 let auth_manager = self.auth.manager_for_home(config.codex_home.as_path());
                 Box::pin(
-                    codex_core::test_support::resume_legacy_thread_from_rollout_with_user_shell_override(
+                    omc_core::test_support::resume_legacy_thread_from_rollout_with_user_shell_override(
                         thread_manager.as_ref(),
                         config.clone(),
                         path,
@@ -1006,7 +1006,7 @@ impl TestCodexBuilder {
             }
             (None, Some(user_shell_override)) => {
                 Box::pin(
-                    codex_core::test_support::start_thread_with_user_shell_override(
+                    omc_core::test_support::start_thread_with_user_shell_override(
                         thread_manager.as_ref(),
                         config.clone(),
                         user_shell_override,
@@ -1084,9 +1084,9 @@ impl TestCodexBuilder {
         config.model = Some("gpt-5.5".to_string());
         config.cwd = cwd_override;
         config.model_provider = model_provider;
-        if let Ok(path) = codex_utils_cargo_bin::cargo_bin("omc") {
+        if let Ok(path) = omc_utils_cargo_bin::cargo_bin("omc") {
             config.codex_self_exe = Some(path);
-        } else if let Ok(path) = codex_utils_cargo_bin::cargo_bin("codex-exec") {
+        } else if let Ok(path) = omc_utils_cargo_bin::cargo_bin("codex-exec") {
             // `codex-exec` also supports `--codex-run-as-apply-patch`, so use it
             // when the multitool binary is not available in test builds.
             config.codex_self_exe = Some(path);
@@ -1662,7 +1662,7 @@ pub fn test_codex() -> TestCodexBuilder {
         model_catalog_settings: None,
         thread_store: None,
         agent_graph_store: None,
-        image_store: codex_core::passthrough_image_store(),
+        image_store: omc_core::passthrough_image_store(),
     }
 }
 

@@ -1,17 +1,17 @@
 use std::time::Duration;
 
-use codex_code_mode_protocol::CellId;
-use codex_code_mode_protocol::CodeModeNestedToolCall;
-use codex_code_mode_protocol::CodeModeOutputTruncation;
-use codex_code_mode_protocol::CodeModeToolKind;
-use codex_code_mode_protocol::ExecuteRequest;
-use codex_code_mode_protocol::FunctionCallOutputContentItem;
-use codex_code_mode_protocol::ImageDetail;
-use codex_code_mode_protocol::RuntimeResponse;
-use codex_code_mode_protocol::ToolDefinition;
-use codex_code_mode_protocol::WaitOutcome;
-use codex_code_mode_protocol::grpc;
-use codex_protocol::ToolName;
+use omc_code_mode_protocol::CellId;
+use omc_code_mode_protocol::CodeModeNestedToolCall;
+use omc_code_mode_protocol::CodeModeOutputTruncation;
+use omc_code_mode_protocol::CodeModeToolKind;
+use omc_code_mode_protocol::ExecuteRequest;
+use omc_code_mode_protocol::FunctionCallOutputContentItem;
+use omc_code_mode_protocol::ImageDetail;
+use omc_code_mode_protocol::RuntimeResponse;
+use omc_code_mode_protocol::ToolDefinition;
+use omc_code_mode_protocol::WaitOutcome;
+use omc_code_mode_protocol::grpc;
+use omc_protocol::ToolName;
 
 pub(super) fn output_budget(
     mode: CodeModeOutputTruncation,
@@ -61,7 +61,7 @@ pub(super) fn inline_namespace_instructions(request: &mut grpc::ExecuteRequest) 
             .and_then(|name| name.namespace.as_ref())
             && let Some(instructions) = request.namespace_instructions.get(namespace)
         {
-            tool.description = codex_code_mode_protocol::description_with_instructions(
+            tool.description = omc_code_mode_protocol::description_with_instructions(
                 &tool.description,
                 tool.signature.as_deref(),
                 instructions,

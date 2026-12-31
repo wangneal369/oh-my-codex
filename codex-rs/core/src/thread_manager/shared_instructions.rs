@@ -1,11 +1,11 @@
 //! Keeps one replaceable instruction provider per root while its agent tree is alive.
 //! Reusing the shared wrapper must never make it delegate to itself.
 
-use codex_extension_api::Instructions;
-use codex_extension_api::LoadInstructionsFuture;
-use codex_extension_api::LoadedUserInstructions;
-use codex_extension_api::ThreadInstructionsProvider;
-use codex_protocol::ThreadId;
+use omc_extension_api::Instructions;
+use omc_extension_api::LoadInstructionsFuture;
+use omc_extension_api::LoadedUserInstructions;
+use omc_extension_api::ThreadInstructionsProvider;
+use omc_protocol::ThreadId;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::Mutex;

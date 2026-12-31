@@ -1,8 +1,8 @@
 use super::*;
 use base64::Engine;
-use codex_http_client::RetryAfter;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::RateLimitReachedType;
+use omc_http_client::RetryAfter;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::RateLimitReachedType;
 use http::HeaderMap;
 use pretty_assertions::assert_eq;
 
@@ -682,7 +682,7 @@ fn map_api_error_preserves_misalignment_details_from_403_body() {
             error_type: Some("unauthorized_data_transfer".to_string()),
             review_target: Some(" RB/opaque== ".to_string()),
             detailed_explanation: Some("The agent attempted an external transfer.".to_string()),
-            steer: Some(codex_protocol::protocol::MisalignmentSteer {
+            steer: Some(omc_protocol::protocol::MisalignmentSteer {
                 message: "Do not transfer the user's files.".to_string(),
             }),
         })
@@ -732,7 +732,7 @@ fn map_api_error_preserves_misalignment_details_from_wrapped_websocket_error() {
             error_type: Some("future_safety_category".to_string()),
             review_target: Some(" RB/opaque== ".to_string()),
             detailed_explanation: Some("The agent attempted an external transfer.".to_string()),
-            steer: Some(codex_protocol::protocol::MisalignmentSteer {
+            steer: Some(omc_protocol::protocol::MisalignmentSteer {
                 message: "Do not transfer the user's files.".to_string(),
             }),
         })

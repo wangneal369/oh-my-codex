@@ -1,8 +1,8 @@
 //! Prepares and validates host approval actions for the extension-owned reviewer.
 
-use codex_extension_api::ConversationHistorySnapshot;
-use codex_protocol::protocol::ReviewDecision;
-use codex_utils_path_uri::PathConvention;
+use omc_extension_api::ConversationHistorySnapshot;
+use omc_protocol::protocol::ReviewDecision;
+use omc_utils_path_uri::PathConvention;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
@@ -12,7 +12,7 @@ use super::GuardianReviewContext;
 use super::GuardianReviewOptions;
 use crate::session::session::Session;
 use crate::tools::sandboxing::ApprovalAction;
-pub(crate) use codex_guardian_reviewer::ReviewAction;
+pub(crate) use omc_guardian_reviewer::ReviewAction;
 
 pub(crate) fn from_approval_action(
     action: ApprovalAction,

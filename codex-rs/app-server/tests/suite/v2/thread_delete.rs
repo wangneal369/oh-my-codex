@@ -7,39 +7,39 @@ use app_test_support::create_fake_rollout;
 use app_test_support::create_mock_responses_server_repeating_assistant;
 use app_test_support::create_mock_responses_server_sequence;
 use app_test_support::write_chatgpt_auth;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadArchiveParams;
-use codex_app_server_protocol::ThreadArchiveResponse;
-use codex_app_server_protocol::ThreadDeleteParams;
-use codex_app_server_protocol::ThreadDeleteResponse;
-use codex_app_server_protocol::ThreadDeletedNotification;
-use codex_app_server_protocol::ThreadLoadedListParams;
-use codex_app_server_protocol::ThreadLoadedListResponse;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::UserInput;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_core::find_thread_path_by_id_str;
-use codex_features::Feature;
-use codex_guardian_v3::local_board_options as guardian_board_options;
-use codex_message_board::LocalBoardOptions;
-use codex_message_board::configure_local_board;
-use codex_model_provider::DEFAULT_CHATGPT_BASE_URL;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::HistoryPosition;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadSource;
-use codex_state::DirectionalThreadSpawnEdgeStatus;
-use codex_state::SqliteConfig;
-use codex_state::StateRuntime;
-use codex_state::ThreadMetadataBuilder;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadArchiveParams;
+use omc_app_server_protocol::ThreadArchiveResponse;
+use omc_app_server_protocol::ThreadDeleteParams;
+use omc_app_server_protocol::ThreadDeleteResponse;
+use omc_app_server_protocol::ThreadDeletedNotification;
+use omc_app_server_protocol::ThreadLoadedListParams;
+use omc_app_server_protocol::ThreadLoadedListResponse;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::UserInput;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_core::find_thread_path_by_id_str;
+use omc_features::Feature;
+use omc_guardian_v3::local_board_options as guardian_board_options;
+use omc_message_board::LocalBoardOptions;
+use omc_message_board::configure_local_board;
+use omc_model_provider::DEFAULT_CHATGPT_BASE_URL;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::HistoryPosition;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadSource;
+use omc_state::DirectionalThreadSpawnEdgeStatus;
+use omc_state::SqliteConfig;
+use omc_state::StateRuntime;
+use omc_state::ThreadMetadataBuilder;
+use omc_utils_absolute_path::test_support::PathExt;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -392,26 +392,26 @@ async fn thread_delete_retries_saved_side_chat_cleanup_only_for_its_parent() -> 
     let parent = ThreadId::new();
     let child = ThreadId::new();
     let filename = format!("rollout-2026-10-01T12-00-00-{child}.jsonl");
-    let mut metadata = codex_state::ThreadMetadataBuilder::new(
+    let mut metadata = omc_state::ThreadMetadataBuilder::new(
         child,
         home.join(&filename),
         chrono::Utc::now(),
-        codex_protocol::protocol::SessionSource::Cli,
+        omc_protocol::protocol::SessionSource::Cli,
     )
     .build("mock_provider");
     metadata.attached_thread_parent_id = Some(parent);
     metadata.thread_source = Some(ThreadSource::Feature(ThreadSource::TUI_SIDE_CHAT.into()));
     state.upsert_thread(&metadata).await?;
     let item =
-        codex_rollout::RolloutItem::EventMsg(codex_protocol::protocol::EventMsg::UserMessage(
-            codex_protocol::protocol::UserMessageEvent {
+        omc_rollout::RolloutItem::EventMsg(omc_protocol::protocol::EventMsg::UserMessage(
+            omc_protocol::protocol::UserMessageEvent {
                 images: Some(vec!["data:image/png;base64,YQ==".into()]),
                 ..Default::default()
             },
         ));
-    codex_rollout::externalize_rollout_images(
+    omc_rollout::externalize_rollout_images(
         home,
-        codex_rollout::RolloutImageOwner::new(parent.into(), parent),
+        omc_rollout::RolloutImageOwner::new(parent.into(), parent),
         &mut [item],
     )
     .await?;
@@ -421,10 +421,10 @@ async fn thread_delete_retries_saved_side_chat_cleanup_only_for_its_parent() -> 
     };
 
     // A moved rollout with a different fork parent overrides the stale attachment.
-    let archive = home.join(codex_rollout::ARCHIVED_SESSIONS_SUBDIR);
+    let archive = home.join(omc_rollout::ARCHIVED_SESSIONS_SUBDIR);
     std::fs::create_dir_all(&archive)?;
     let moved = archive.join(filename);
-    let meta = codex_protocol::protocol::SessionMeta {
+    let meta = omc_protocol::protocol::SessionMeta {
         id: child,
         session_id: child.into(),
         forked_from_id: Some(ThreadId::new()),
@@ -446,7 +446,7 @@ async fn thread_delete_retries_saved_side_chat_cleanup_only_for_its_parent() -> 
     .await?;
     let error = delete_error(&mut app, params.clone()).await?.error.message;
     assert!(error.contains("failed to delete thread state"), "{error}");
-    assert!(!codex_rollout::has_thread_images(home, &[parent]).await?);
+    assert!(!omc_rollout::has_thread_images(home, &[parent]).await?);
     assert!(state.get_thread(child).await?.is_some());
     sqlx::query("DROP TRIGGER fail_delete")
         .execute(&pool)
@@ -474,7 +474,7 @@ async fn thread_delete_deletes_spawned_descendants() -> Result<()> {
         create_delete_test_rollout(codex_home.path(), /*minute*/ 2, "grandchild")?;
 
     let state_db = StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "mock_provider".into(),
     )
     .await?;
@@ -730,7 +730,7 @@ async fn thread_delete_removes_persisted_boards_even_with_agent_feature_disabled
         .await?;
     let thread = app
         .start_thread(ThreadStartParams {
-            history_mode: Some(codex_app_server_protocol::ThreadHistoryMode::Paginated),
+            history_mode: Some(omc_app_server_protocol::ThreadHistoryMode::Paginated),
             config: Some([("features.guardianv3.enabled".into(), json!(true))].into()),
             ..Default::default()
         })

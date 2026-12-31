@@ -24,10 +24,10 @@ use crate::config_update::format_config_error;
 use crate::external_agent_config_migration::flow::ExternalAgentConfigMigrationFlowOutcome;
 use crate::pager_overlay::TranscriptHistoryState;
 use crate::session_resume::cwds_differ;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::ThreadStatus;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::ThreadStatus;
 #[cfg(target_os = "windows")]
-use codex_app_server_protocol::WindowsSandboxSetupMode;
+use omc_app_server_protocol::WindowsSandboxSetupMode;
 
 pub(super) const SHUTDOWN_FIRST_EXIT_TIMEOUT: Duration = Duration::from_secs(/*secs*/ 2);
 
@@ -881,7 +881,7 @@ match action {
                             .thread_goal_set(
                                 thread_id,
                                 /*objective*/ None,
-                                Some(codex_app_server_protocol::ThreadGoalStatus::Paused),
+                                Some(omc_app_server_protocol::ThreadGoalStatus::Paused),
                                 /*token_budget*/ None,
                             )
                             .await
@@ -2073,7 +2073,7 @@ self.thread_ledger.current_mut().open_warnings();
                     match app_server.toggle_cloud_service_tier(thread_id, current, tier) {
                         Some(tier) => {
                             let label = match tier.as_str() {
-                                codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE => "standard",
+                                omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE => "standard",
                                 "priority" => "fast",
                                 tier => tier,
                             };
@@ -4379,7 +4379,7 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                             self.thread_ledger.input_states.remove(&backend_id.thread(thread_id));
                             self.threads.overview.dispatched_requests.remove(&thread_id);
                             self.track_agents_overview_notification(&ServerNotification::ThreadArchived(
-                                codex_app_server_protocol::ThreadArchivedNotification {
+                                omc_app_server_protocol::ThreadArchivedNotification {
                                     thread_id: thread_id.to_string(),
                                 },
                             ));
@@ -4662,7 +4662,7 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                     Err(err) => {
                     // Validation and unsupported-method errors leave history unchanged. Other
                     // failures can arrive after the server has already committed the revert.
-                    if matches!(&err, codex_app_server_client::TypedRequestError::Server { source, .. }
+                    if matches!(&err, omc_app_server_client::TypedRequestError::Server { source, .. }
                         if matches!(source.code, -32602..=-32600)) {
                         self.restore_backtrack_prompt_after_revert_error(prompt, err);
                         self.finish_thread_input_drain(tui, ThreadTransition::DiscardTypeahead);
@@ -5269,7 +5269,7 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                             self.enqueue_thread_notification(
                                 pending.thread_id,
                                 ServerNotification::McpServerOauthLoginCompleted(
-                                    codex_app_server_protocol::McpServerOauthLoginCompletedNotification {
+                                    omc_app_server_protocol::McpServerOauthLoginCompletedNotification {
                                         name: pending.name,
                                         thread_id: Some(pending.thread_id.to_string()),
                                         login_id: None,
@@ -6095,7 +6095,7 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
         Ok(match result {
             Ok(()) => {
                 self.track_agents_overview_notification(&ServerNotification::ThreadDeleted(
-                    codex_app_server_protocol::ThreadDeletedNotification {
+                    omc_app_server_protocol::ThreadDeletedNotification {
                         thread_id: thread_id.to_string(),
                     },
                 ));

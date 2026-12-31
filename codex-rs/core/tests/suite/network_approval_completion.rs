@@ -7,36 +7,36 @@ use anyhow::Context;
 use anyhow::Result;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::TurnInputRequest;
-use codex_exec_server::ExecParams;
-use codex_exec_server::WriteParams;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ToolCallOutcome;
-use codex_extension_api::ToolCallSource;
-use codex_extension_api::ToolFinishInput;
-use codex_extension_api::ToolLifecycleContributor;
-use codex_extension_api::ToolLifecycleFuture;
-use codex_extension_api::TurnLifecycleContributor;
-use codex_history::RolloutItem;
-use codex_network_proxy::NetworkProxyConfig;
-use codex_network_proxy::environment_policy_from_config;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::items::CommandExecutionStatus;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::sandbox::SandboxType;
-use codex_protocol::user_input::UserInput;
-use codex_rollout::RolloutRecorder;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::TurnInputRequest;
+use omc_exec_server::ExecParams;
+use omc_exec_server::WriteParams;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ToolCallOutcome;
+use omc_extension_api::ToolCallSource;
+use omc_extension_api::ToolFinishInput;
+use omc_extension_api::ToolLifecycleContributor;
+use omc_extension_api::ToolLifecycleFuture;
+use omc_extension_api::TurnLifecycleContributor;
+use omc_history::RolloutItem;
+use omc_network_proxy::NetworkProxyConfig;
+use omc_network_proxy::environment_policy_from_config;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::items::CommandExecutionStatus;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::sandbox::SandboxType;
+use omc_protocol::user_input::UserInput;
+use omc_rollout::RolloutRecorder;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_exec_command_call_with_args;
@@ -568,7 +568,7 @@ impl TurnLifecycleContributor for HistoryGate {
 #[test_case(true; "code_mode")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cancel_during_stdin_review_preserves_the_terminal(code_mode: bool) -> Result<()> {
-    use codex_features::Feature;
+    use omc_features::Feature;
     use core_test_support::fs_wait::wait_for_path_exists;
     use core_test_support::responses::ev_custom_tool_call;
     use core_test_support::responses::mount_sse_sequence;
@@ -942,7 +942,7 @@ async fn interrupt_during_exec_startup_stops_unregistered_command(
         .with_cloud_config_bundle(
             CloudConfigBundleFixture::loader_with_enterprise_requirement(requirements),
         )
-        .with_auth(codex_login::CodexAuth::create_dummy_chatgpt_auth_for_testing())
+        .with_auth(omc_login::CodexAuth::create_dummy_chatgpt_auth_for_testing())
         .with_exec_server_url(exec_server_url)
         .with_config(move |config| {
             if before_launch {

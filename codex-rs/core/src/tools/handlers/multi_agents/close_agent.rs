@@ -1,8 +1,8 @@
 use super::*;
 use crate::tools::handlers::multi_agents_spec::create_close_agent_tool_v1;
-use codex_otel::SubagentStopAction;
-use codex_protocol::error::CodexErr;
-use codex_tools::ToolSpec;
+use omc_otel::SubagentStopAction;
+use omc_protocol::error::CodexErr;
+use omc_tools::ToolSpec;
 
 pub(crate) struct Handler;
 
@@ -22,7 +22,7 @@ impl ToolExecutor<ToolInvocation> for Handler {
         )
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(async move {
             let result = handle_close_agent(invocation).await?;
             Ok(agent_tool_output("close_agent", result))

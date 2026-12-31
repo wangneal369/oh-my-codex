@@ -7,44 +7,44 @@ use crate::config::config_fixture::config_with_default_profile;
 use crate::config::config_fixture::config_with_profile_network;
 use crate::config::config_fixture::load_base_config;
 use crate::config::config_fixture::load_base_config_in_cwd;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::ConfigLayerStack;
-use codex_config::RequirementSource;
-use codex_config::Sourced;
-use codex_config::config_toml::ConfigToml;
-use codex_config::config_toml::ProjectConfig;
-use codex_config::permissions_toml::FilesystemPermissionToml;
-use codex_config::permissions_toml::FilesystemPermissionsToml;
-use codex_config::permissions_toml::NetworkDomainPermissionToml;
-use codex_config::permissions_toml::NetworkDomainPermissionsToml;
-use codex_config::permissions_toml::NetworkToml;
-use codex_config::permissions_toml::PermissionProfileToml;
-use codex_config::permissions_toml::PermissionsToml;
-use codex_config::permissions_toml::WorkspaceRootsToml;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_config::types::SandboxWorkspaceWrite;
-use codex_config::types::WindowsSandboxModeToml;
-use codex_config::types::WindowsToml;
-use codex_features::FeaturesToml;
-use codex_protocol::config_types::TrustLevel;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
-use codex_protocol::models::ManagedFileSystemPermissions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::SandboxEnforcement;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::permissions::ReadDenyMatcher;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::SandboxPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::ConfigLayerStack;
+use omc_config::RequirementSource;
+use omc_config::Sourced;
+use omc_config::config_toml::ConfigToml;
+use omc_config::config_toml::ProjectConfig;
+use omc_config::permissions_toml::FilesystemPermissionToml;
+use omc_config::permissions_toml::FilesystemPermissionsToml;
+use omc_config::permissions_toml::NetworkDomainPermissionToml;
+use omc_config::permissions_toml::NetworkDomainPermissionsToml;
+use omc_config::permissions_toml::NetworkToml;
+use omc_config::permissions_toml::PermissionProfileToml;
+use omc_config::permissions_toml::PermissionsToml;
+use omc_config::permissions_toml::WorkspaceRootsToml;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_config::types::SandboxWorkspaceWrite;
+use omc_config::types::WindowsSandboxModeToml;
+use omc_config::types::WindowsToml;
+use omc_features::FeaturesToml;
+use omc_protocol::config_types::TrustLevel;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
+use omc_protocol::models::ManagedFileSystemPermissions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::SandboxEnforcement;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::permissions::ReadDenyMatcher;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::SandboxPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use core_test_support::PathBufExt;
 use core_test_support::PathExt;
 use core_test_support::TempDirExt;
@@ -355,11 +355,11 @@ async fn persisted_permissions_initialize_proxy_with_expandable_managed_allowlis
         (&PermissionProfile::read_only(), None),
     );
 
-    let mut rules = codex_execpolicy::Policy::empty();
+    let mut rules = omc_execpolicy::Policy::empty();
     rules.add_network_rule(
         "remembered.example",
-        codex_execpolicy::NetworkRuleProtocol::Https,
-        codex_execpolicy::Decision::Allow,
+        omc_execpolicy::NetworkRuleProtocol::Https,
+        omc_execpolicy::Decision::Allow,
         /*justification*/ None,
     )?;
     let spec = config
@@ -370,10 +370,10 @@ async fn persisted_permissions_initialize_proxy_with_expandable_managed_allowlis
         .with_exec_policy_network_rules(&rules)?;
     let state = spec.build_state_with_audit_metadata(
         Default::default(),
-        codex_utils_path_uri::Platform::native(),
-        codex_network_proxy::LocalBindingPolicy::DefaultFalse,
+        omc_utils_path_uri::Platform::native(),
+        omc_network_proxy::LocalBindingPolicy::DefaultFalse,
     )?;
-    let proxy = codex_network_proxy::NetworkProxy::builder()
+    let proxy = omc_network_proxy::NetworkProxy::builder()
         .state(Arc::new(state))
         .build_for_executor()?;
     proxy.add_allowed_domain("newly-approved.example").await?;
@@ -617,14 +617,14 @@ async fn managed_unrestricted_permission_profile_still_enables_network_requireme
         .collect();
     let mut requirements = config.config_layer_stack.requirements().clone();
     requirements.network = Some(Sourced::new(
-        codex_config::NetworkConstraints {
+        omc_config::NetworkConstraints {
             enabled: Some(true),
             ..Default::default()
         },
         RequirementSource::LegacyManagedConfigTomlFromMdm,
     ));
     let mut requirements_toml = config.config_layer_stack.requirements_toml().clone();
-    requirements_toml.network = Some(codex_config::NetworkRequirementsToml {
+    requirements_toml.network = Some(omc_config::NetworkRequirementsToml {
         enabled: Some(true),
         ..Default::default()
     });
@@ -1202,7 +1202,7 @@ async fn empty_config_defaults_to_builtin_profile_for_trusted_project(
     )
     .await?;
 
-    let mxc_selected = prefer_mxc && codex_sandboxing::windows_mxc_available();
+    let mxc_selected = prefer_mxc && omc_sandboxing::windows_mxc_available();
     let policy = config.permissions.file_system_sandbox_policy();
     assert_eq!(
         config
@@ -2004,7 +2004,7 @@ exclude_slash_tmp = true
                                 },
                                 access: FileSystemAccessMode::Read,
                                 missing_path_behavior: Some(
-                                    codex_protocol::permissions::FileSystemSandboxEntryMissingPathBehavior::Skip,
+                                    omc_protocol::permissions::FileSystemSandboxEntryMissingPathBehavior::Skip,
                                 ),
                             }),
                         "case `{name}` should materialize `{subpath}` for the runtime workspace \
@@ -2335,8 +2335,8 @@ async fn derive_sandbox_policy_preserves_windows_downgrade_for_unsupported_fallb
 async fn local_mxc_preference_preserves_configured_backend(
     require_mxc: bool,
 ) -> anyhow::Result<()> {
-    use codex_sandboxing::SandboxType::WindowsMxc;
-    use codex_sandboxing::SandboxType::WindowsRestrictedToken as RestrictedToken;
+    use omc_sandboxing::SandboxType::WindowsMxc;
+    use omc_sandboxing::SandboxType::WindowsRestrictedToken as RestrictedToken;
 
     let codex_home = TempDir::new()?;
     let permission_selection = EffectivePermissionSelection {
@@ -2403,7 +2403,7 @@ async fn local_mxc_preference_preserves_configured_backend(
         if cfg!(windows)
             && require_mxc
             && mode != "mxc"
-            && !(prefer && binding && allow_mxc && codex_sandboxing::windows_mxc_available())
+            && !(prefer && binding && allow_mxc && omc_sandboxing::windows_mxc_available())
         {
             let error = result.expect_err("MXC must already be selected");
             assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
@@ -2428,7 +2428,7 @@ async fn local_mxc_preference_preserves_configured_backend(
         );
         assert_eq!(
             config.prefer_mxc,
-            prefer && binding && allow_mxc && codex_sandboxing::windows_mxc_available(),
+            prefer && binding && allow_mxc && omc_sandboxing::windows_mxc_available(),
         );
         // Exercise both resolved decisions independently of the host's native support.
         config.prefer_mxc = resolved_preference;

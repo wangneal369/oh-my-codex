@@ -1,8 +1,8 @@
 //! Reads memory context from the loaded thread's resolved version, without fallback.
 
 use super::*;
-use codex_app_server_protocol::ThreadMemoryReadParams;
-use codex_app_server_protocol::ThreadMemoryReadResponse;
+use omc_app_server_protocol::ThreadMemoryReadParams;
+use omc_app_server_protocol::ThreadMemoryReadResponse;
 
 impl ThreadRequestProcessor {
     pub(crate) async fn thread_memory_read(

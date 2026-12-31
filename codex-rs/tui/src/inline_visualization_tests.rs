@@ -68,9 +68,9 @@ async fn viewer_cache_must_be_protected() -> anyhow::Result<()> {
     let (codex_home, granted_context) = context_with_fragment("<div>chart</div>");
     let thread_id = ThreadId::new();
     use crate::legacy_core::config::ConfigBuilder;
-    use codex_config::LoaderOverrides;
-    use codex_protocol::models::PermissionProfile;
-    use codex_protocol::permissions::NetworkSandboxPolicy;
+    use omc_config::LoaderOverrides;
+    use omc_protocol::models::PermissionProfile;
+    use omc_protocol::permissions::NetworkSandboxPolicy;
 
     let mut config = ConfigBuilder::default()
         .codex_home(codex_home.path().to_path_buf())

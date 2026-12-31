@@ -1,8 +1,8 @@
 //! Trial policy for the first catalog announcement. Unknown versions cannot opt in.
 
 use crate::bottom_pane::BottomPane;
-use codex_protocol::openai_models::ModelPreset;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::ModelPreset;
+use omc_protocol::openai_models::ReasoningEffort;
 
 pub(in crate::app) const ASTRA: &str = "gpt-6.3-astra";
 

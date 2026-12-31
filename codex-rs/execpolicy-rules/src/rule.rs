@@ -4,7 +4,7 @@ use crate::error::Result;
 use crate::policy::MatchOptions;
 use crate::policy::Policy;
 use caseless::Caseless;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use serde::Deserialize;
 use serde::Serialize;
 use shlex::try_join;

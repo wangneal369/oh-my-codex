@@ -6,7 +6,7 @@
 //! Elastic makes untracked user messages optional; manual approvals remain required.
 //! The host selects line or JSON rendering; JSON keeps embedded headers inside text.
 
-use codex_protocol::protocol::TruncationPolicy;
+use omc_protocol::protocol::TruncationPolicy;
 use std::borrow::Cow;
 use std::collections::HashMap;
 
@@ -66,7 +66,7 @@ struct TranscriptEntry {
     retained_bytes: usize,
     // Native replacements need the final framing before their size is known.
     removed_text_bytes: Option<usize>,
-    source: Option<codex_history::RetainedSource>,
+    source: Option<omc_history::RetainedSource>,
     tool_priority: BudgetPriority,
 }
 
@@ -418,7 +418,7 @@ fn prepare_fixed_content<'a>(
         TranscriptContent::Record(record) => record.text(),
         TranscriptContent::NativeMessage(message) => {
             // Native ciphertext stays whole, or leaves an omission at the same position.
-            let limit = codex_protocol::protocol::TruncationPolicy::Tokens(limits.message_tokens)
+            let limit = omc_protocol::protocol::TruncationPolicy::Tokens(limits.message_tokens)
                 .byte_budget();
             let tool_call_too_large =
                 matches!(entry.kind, ConversationTranscriptEntryKind::ToolCall(_))
@@ -479,8 +479,8 @@ pub(crate) struct HeartbeatInstruction {
     instructions: String,
 }
 
-impl From<codex_history::Heartbeat<'_>> for HeartbeatInstruction {
-    fn from(value: codex_history::Heartbeat<'_>) -> Self {
+impl From<omc_history::Heartbeat<'_>> for HeartbeatInstruction {
+    fn from(value: omc_history::Heartbeat<'_>) -> Self {
         Self {
             automation_id: value.automation_id.to_owned(),
             timestamp: value.timestamp.to_owned(),

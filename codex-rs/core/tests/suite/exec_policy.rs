@@ -2,30 +2,30 @@
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::EnvironmentConfig;
-use codex_core::TurnInputRequest;
-use codex_core::config::Constrained;
-use codex_core::windows_sandbox::WindowsSandboxLevelExt;
-use codex_execpolicy::Decision;
-use codex_execpolicy::Policy;
-use codex_execpolicy::RequirementsExecPolicy;
-use codex_features::Feature;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::GranularApprovalConfig;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::EnvironmentConfig;
+use omc_core::TurnInputRequest;
+use omc_core::config::Constrained;
+use omc_core::windows_sandbox::WindowsSandboxLevelExt;
+use omc_execpolicy::Decision;
+use omc_execpolicy::Policy;
+use omc_execpolicy::RequirementsExecPolicy;
+use omc_features::Feature;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::GranularApprovalConfig;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_exec_command_call;
@@ -192,11 +192,11 @@ async fn git_status_requires_approval_under_unless_trusted(
                 awaiting_exit = false;
             }
             EventMsg::ItemCompleted(event) => {
-                if let codex_protocol::items::TurnItem::CommandExecution(item) = event.item {
+                if let omc_protocol::items::TurnItem::CommandExecution(item) = event.item {
                     if workdir.is_some() {
                         assert_eq!(
                             item.status,
-                            codex_protocol::items::CommandExecutionStatus::Failed
+                            omc_protocol::items::CommandExecutionStatus::Failed
                         );
                     }
                     assert_eq!(item.id, call_id);
@@ -615,8 +615,8 @@ async fn powershell_independent_literal_commands_preserve_url_launch_checks(
 ) -> Result<()> {
     core_test_support::skip_if_remote!(Ok(()), "requires local Windows PowerShell execution");
     let server = start_mock_server().await;
-    let user_shell = codex_shell_command::shell_detect::DetectedShell {
-        shell_type: codex_shell_command::shell_detect::ShellType::PowerShell,
+    let user_shell = omc_shell_command::shell_detect::DetectedShell {
+        shell_type: omc_shell_command::shell_detect::ShellType::PowerShell,
         shell_path: which::which("powershell.exe").context("Windows PowerShell is unavailable")?,
     }
     .into();
