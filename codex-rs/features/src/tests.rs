@@ -1126,3 +1126,9 @@ fn model_change_suppression_config_preserves_omission_and_explicit_values() {
         );
     }
 }
+
+#[test]
+fn omit_skill_descriptions_is_disabled_by_default() {
+    let features = Features::with_defaults();
+    assert!(!features.enabled(Feature::OmitSkillDescriptions));
+}

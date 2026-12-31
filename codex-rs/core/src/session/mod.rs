@@ -12,6 +12,7 @@ use std::collections::HashSet;
 use std::fmt::Debug;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::sync::atomic::AtomicU64;
 use std::time::Instant;
 use std::time::SystemTime;
@@ -1571,6 +1572,24 @@ impl SessionIo {
     }
 }
 
+/// Render Codex-owned base instructions for the active turn's tool capabilities.
+pub(super) fn render_model_prompt_instructions(
+    instructions: &str,
+    update_plan_enabled: bool,
+    model_catalog_present: bool,
+    model_info: &ModelInfo,
+) -> String {
+    let mut text = if !update_plan_enabled && !model_catalog_present {
+        omc_prompts::without_update_plan_instructions(instructions)
+    } else {
+        instructions.to_owned()
+    };
+    if model_info.apply_patch_tool_type.is_none() {
+        text = omc_prompts::without_apply_patch_instructions(&text);
+    }
+    text
+}
+
 /// Generate a core submission ID. App-server exposes submission IDs that
 /// create turns as a public-facing turn ID.
 ///
@@ -1963,6 +1982,25 @@ impl Session {
         format!("auto-compact-{id}")
     }
 
+    pub(crate) fn effective_remote_compaction_support(
+        &self,
+        turn_context: &TurnContext,
+    ) -> omc_model_provider::RemoteCompactionSupport {
+        if self
+            .remote_compaction_v2_unsupported
+            .load(std::sync::atomic::Ordering::Acquire)
+        {
+            omc_model_provider::RemoteCompactionSupport::Unsupported
+        } else {
+            turn_context.provider.capabilities().remote_compaction
+        }
+    }
+
+    pub(crate) fn mark_remote_compaction_v2_unsupported(&self) {
+        self.remote_compaction_v2_unsupported
+            .store(true, std::sync::atomic::Ordering::Release);
+    }
+
     pub(crate) async fn get_total_token_usage(&self) -> i64 {
         let state = self.state.lock().await;
         state.get_total_token_usage()
@@ -2019,23 +2057,31 @@ impl Session {
         if self.current_window_uses_incremental_tools(step).await {
             None
         } else {
-            Some(self.get_prompt_base_instructions().await)
+            Some(
+                self.get_prompt_base_instructions(&step.settings.model_info)
+                    .await,
+            )
         }
     }
 
     /// Render the request copy without changing instructions persisted or inherited by forks.
-    pub(crate) async fn get_prompt_base_instructions(&self) -> BaseInstructions {
+    pub(crate) async fn get_prompt_base_instructions(
+        &self,
+        model_info: &ModelInfo,
+    ) -> BaseInstructions {
         let config = self.get_config().await;
         let instructions = self.get_base_instructions().await;
-        if !config.update_plan_enabled
-            && config.model_catalog.is_none()
-            && matches!(
-                instructions.provenance,
-                Some(BaseInstructionsProvenance::Model { .. })
-            )
-        {
+        if matches!(
+            instructions.provenance,
+            Some(BaseInstructionsProvenance::Model { .. })
+        ) {
             BaseInstructions {
-                text: omc_prompts::without_update_plan_instructions(&instructions.text),
+                text: render_model_prompt_instructions(
+                    &instructions.text,
+                    config.update_plan_enabled,
+                    config.model_catalog.is_some(),
+                    model_info,
+                ),
                 ..instructions
             }
         } else {

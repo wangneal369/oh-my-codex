@@ -833,23 +833,34 @@ pub fn merge_configured_model_providers(
     for (key, mut provider) in configured_model_providers {
         if key == "openai" {
             // Keep the built-in identity, inference routing, and authentication.
-            // Only catalog routing is configurable through this provider entry.
-            if let Some(catalog_url) = provider.model_catalog_url.take()
-                && let Some(built_in_provider) = model_providers.get_mut(&key)
-            {
-                let allowed = catalog_url.parse::<http::Uri>().ok().is_some_and(|uri| {
-                    uri.scheme_str() == Some("https")
-                        && uri.host().is_some_and(|host| {
-                            omc_http_client::is_allowed_chatgpt_host(&host.to_ascii_lowercase())
-                        })
-                        && uri
-                            .authority()
-                            .is_some_and(|authority| !authority.as_str().contains('@'))
-                });
-                if !allowed {
-                    return Err("model_providers.openai.model_catalog_url must use an allowed ChatGPT host. If you need to use a 3rd party host, configure a custom model_provider".to_string());
+            // Only catalog routing and explicit `remote_compaction` capability
+            // overrides are configurable through this provider entry.
+            let catalog_url = provider.model_catalog_url.take();
+            let remote_compaction = provider
+                .capabilities
+                .and_then(|capabilities| capabilities.remote_compaction);
+            if let Some(built_in_provider) = model_providers.get_mut(&key) {
+                if let Some(catalog_url) = catalog_url {
+                    let allowed = catalog_url.parse::<http::Uri>().ok().is_some_and(|uri| {
+                        uri.scheme_str() == Some("https")
+                            && uri.host().is_some_and(|host| {
+                                omc_http_client::is_allowed_chatgpt_host(&host.to_ascii_lowercase())
+                            })
+                            && uri
+                                .authority()
+                                .is_some_and(|authority| !authority.as_str().contains('@'))
+                    });
+                    if !allowed {
+                        return Err("model_providers.openai.model_catalog_url must use an allowed ChatGPT host. If you need to use a 3rd party host, configure a custom model_provider".to_string());
+                    }
+                    built_in_provider.model_catalog_url = Some(catalog_url);
                 }
-                built_in_provider.model_catalog_url = Some(catalog_url);
+                if let Some(remote_compaction) = remote_compaction {
+                    built_in_provider
+                        .capabilities
+                        .get_or_insert_default()
+                        .remote_compaction = Some(remote_compaction);
+                }
             }
         } else if matches!(
             key.as_str(),

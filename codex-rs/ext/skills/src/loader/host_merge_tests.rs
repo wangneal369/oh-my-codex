@@ -561,3 +561,76 @@ async fn same_name_skills_preserve_native_path_order() {
         ]
     );
 }
+
+#[tokio::test]
+async fn same_scope_skill_name_deduplicates_with_first_root_precedence() {
+    let access = FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS);
+    let temp = TempDir::new().expect("temp dir");
+    let base = dunce::canonicalize(temp.path())
+        .expect("canonical base dir")
+        .abs();
+    let repo_omc_root = base.join("repo/.omc/skills");
+    let repo_agents_root = base.join("repo/.agents/skills");
+    let user_omc_root = base.join("home/.omc/skills");
+    let user_agents_root = base.join("home/.agents/skills");
+
+    write_skill(&repo_omc_root, "shared", "shared", "OMC repo description");
+    write_skill(
+        &repo_agents_root,
+        "shared",
+        "shared",
+        "AGENTS repo description",
+    );
+    write_skill(
+        &repo_agents_root,
+        "only-agents",
+        "only-agents",
+        "AGENTS only description",
+    );
+    write_skill(&user_omc_root, "shared", "shared", "OMC user description");
+    write_skill(
+        &user_agents_root,
+        "shared",
+        "shared",
+        "AGENTS user description",
+    );
+
+    let outcome = load_and_merge_host_skill_roots(
+        vec![
+            HostSkillRoot::host(repo_omc_root.clone(), SkillScope::Repo, &access),
+            HostSkillRoot::host(user_omc_root.clone(), SkillScope::User, &access),
+            HostSkillRoot::host(user_agents_root, SkillScope::User, &access),
+            HostSkillRoot::host(repo_agents_root.clone(), SkillScope::Repo, &access),
+        ],
+        &Semaphore::new(/*permits*/ 4),
+        /*restriction_product*/ None,
+        /*plugin_skill_snapshots*/ None,
+    )
+    .await;
+
+    assert_eq!(outcome.errors, Vec::new());
+    assert_eq!(
+        outcome
+            .skills
+            .iter()
+            .map(|skill| (skill.name.as_str(), skill.scope, skill.description.as_str()))
+            .collect::<Vec<_>>(),
+        vec![
+            ("only-agents", SkillScope::Repo, "AGENTS only description"),
+            ("shared", SkillScope::Repo, "OMC repo description"),
+            ("shared", SkillScope::User, "OMC user description"),
+        ]
+    );
+    assert_eq!(
+        outcome.skill_root_for_path(&outcome.skills[0].path_to_skills_md),
+        Some(&repo_agents_root)
+    );
+    assert_eq!(
+        outcome.skill_root_for_path(&outcome.skills[1].path_to_skills_md),
+        Some(&repo_omc_root)
+    );
+    assert_eq!(
+        outcome.skill_root_for_path(&outcome.skills[2].path_to_skills_md),
+        Some(&user_omc_root)
+    );
+}

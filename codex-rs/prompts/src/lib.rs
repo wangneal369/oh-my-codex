@@ -1,3 +1,4 @@
+mod apply_patch_instructions;
 mod compact;
 mod guardian_instructions;
 mod model_instructions;
@@ -9,6 +10,7 @@ mod review_exit;
 mod review_request;
 mod update_plan_instructions;
 
+pub use apply_patch_instructions::without_apply_patch_instructions;
 pub use compact::SUMMARIZATION_PROMPT;
 pub use compact::SUMMARY_PREFIX;
 pub use guardian_instructions::EXTRA_POLICY_PLACEHOLDER;

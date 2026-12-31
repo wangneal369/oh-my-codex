@@ -106,7 +106,7 @@ pub(super) async fn run_remote_compact_v2_attempt(
                     provenance: None,
                 }
             } else {
-                sess.get_prompt_base_instructions().await
+                sess.get_prompt_base_instructions(model_info).await
             };
             let (rewritten_outputs, estimated_deleted_tokens) =
                 trim_function_call_history_to_fit_context_window(

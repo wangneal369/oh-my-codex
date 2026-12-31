@@ -199,6 +199,22 @@ impl SystemSkillsError {
 mod tests {
     use super::SYSTEM_SKILLS_DIR;
     use super::collect_fingerprint_items;
+    use super::install_system_skills;
+    use super::system_cache_root_dir;
+    use omc_utils_absolute_path::AbsolutePathBuf;
+    use std::fs;
+    use std::path::Path;
+
+    fn collect_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in fs::read_dir(dir).expect("read dir") {
+            let path = entry.expect("dir entry").path();
+            if path.is_dir() {
+                collect_files(&path, out);
+            } else {
+                out.push(path);
+            }
+        }
+    }
 
     #[test]
     fn fingerprint_traverses_nested_entries() {
@@ -217,5 +233,78 @@ mod tests {
                 .binary_search_by(|probe| probe.as_str().cmp("skill-creator/scripts/init_skill.py"))
                 .is_ok()
         );
+    }
+
+    fn assert_no_forbidden_markers(dir: &Path) {
+        let mut files = Vec::new();
+        collect_files(dir, &mut files);
+        for file in &files {
+            if let Ok(contents) = fs::read_to_string(file) {
+                assert!(
+                    !contents.contains("image_gen"),
+                    "bundled system skill {} must not advertise image_gen",
+                    file.display()
+                );
+                assert!(
+                    !contents.contains("CODEX_HOME"),
+                    "bundled system skill {} must not reference CODEX_HOME",
+                    file.display()
+                );
+                assert!(
+                    !contents.contains(".codex/"),
+                    "bundled system skill {} must not reference .codex/",
+                    file.display()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn install_system_skills_omits_imagegen_and_targets_omc_home() {
+        let temp = tempfile::TempDir::new().expect("create temp dir");
+        let omc_home = AbsolutePathBuf::from_absolute_path(temp.path()).expect("absolute home");
+
+        install_system_skills(&omc_home).expect("install system skills");
+
+        let system_dir = system_cache_root_dir(&omc_home);
+        assert!(
+            !system_dir.as_path().join("imagegen").exists(),
+            "imagegen system skill must not be unpacked"
+        );
+        assert!(system_dir.as_path().join("skill-installer/SKILL.md").is_file());
+        assert!(system_dir.as_path().join("skill-creator/SKILL.md").is_file());
+        assert!(
+            system_dir
+                .as_path()
+                .join("skill-creator/scripts/init_skill.py")
+                .is_file()
+        );
+        assert!(
+            system_dir
+                .as_path()
+                .join("openai-docs/references/codex-self-knowledge.md")
+                .is_file()
+        );
+
+        assert_no_forbidden_markers(system_dir.as_path());
+
+        let skill_installer = fs::read_to_string(system_dir.as_path().join("skill-installer/SKILL.md"))
+            .expect("skill-installer SKILL.md");
+        assert!(skill_installer.contains("$OMC_HOME/skills"));
+        assert!(skill_installer.contains("~/.omc/skills"));
+
+        let skill_creator = fs::read_to_string(system_dir.as_path().join("skill-creator/SKILL.md"))
+            .expect("skill-creator SKILL.md");
+        assert!(skill_creator.contains("$OMC_HOME/skills"));
+        assert!(skill_creator.contains("~/.omc/skills"));
+        assert!(skill_creator.contains("${OMC_HOME:-$HOME/.omc}/skills"));
+
+        let self_knowledge = fs::read_to_string(
+            system_dir
+                .as_path()
+                .join("openai-docs/references/codex-self-knowledge.md"),
+        )
+        .expect("self-knowledge doc");
+        assert!(self_knowledge.contains(".omc/config.toml"));
     }
 }

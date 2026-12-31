@@ -1,0 +1,181 @@
+name: OMC CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+      - "feat/*"
+      - "fix/*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: omc-ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: linux
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - os: windows
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+      RUST_MIN_STACK: "8388608"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: "3.12"
+
+      - name: Ensure python3 shim and long paths on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          New-Item -ItemType Directory -Force -Path "C:\c" | Out-Null
+          "CARGO_HOME=C:\c" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "LIBSQLITE3_FLAGS=SQLITE_DISABLE_INTRINSIC" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $py = (Get-Command python).Source
+          $dir = Split-Path $py
+          if (-not (Test-Path "$dir\python3.exe")) {
+            Copy-Item $py "$dir\python3.exe"
+          }
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -y
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential pkg-config libcap-dev libasound2-dev lld bubblewrap
+          echo "RUSTFLAGS=-C link-arg=-fuse-ld=lld" >> "${GITHUB_ENV}"
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
+        with:
+          targets: ${{ matrix.target }}
+          components: clippy
+
+      - name: Configure prebuilt rusty_v8 artifacts
+        uses: ./.github/actions/setup-rusty-v8
+        with:
+          target: ${{ matrix.target }}
+
+      - name: Configure MSVC environment
+        if: runner.os == 'Windows'
+        uses: ./.github/actions/setup-msvc-env
+        with:
+          target: ${{ matrix.target }}
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: codex-rs -> target
+          cache-on-failure: true
+          shared-key: omc-ci-${{ matrix.os }}
+
+      - name: Run Python skill tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest discover -s codex-rs/skills/tests -p 'test_*.py'
+
+      - name: Run focused crate unit & integration tests
+        shell: bash
+        working-directory: codex-rs
+        run: |
+          set -euo pipefail
+          cargo test -p omc-apply-patch
+          cargo test -p omc-skills
+          cargo test -p omc-arg0
+          cargo test -p omc-protocol --lib permissions::
+          cargo test -p omc-features
+          cargo test -p omc-skills-extension --lib
+          cargo test -p omc-model-provider-info
+          cargo test -p omc-config --lib
+          cargo test -p omc-sandboxing --lib violation::
+          cargo test -p omc-api --lib sse::
+          cargo test -p omc-api --test sse_end_to_end --test responses_websocket_logging --test responses_websocket_probe
+
+      - name: Run Linux sandbox bwrap tests
+        if: runner.os == 'Linux'
+        shell: bash
+        working-directory: codex-rs
+        run: |
+          set -euo pipefail
+          cargo test -p omc-linux-sandbox --lib bwrap
+
+      - name: Run Windows sandbox isolation tests
+        if: runner.os == 'Windows'
+        shell: bash
+        working-directory: codex-rs
+        run: |
+          set -euo pipefail
+          cargo test -p omc-windows-sandbox --lib payload_deny_write_paths_merge_explicit_and_protected_children
+          cargo test -p omc-windows-sandbox --bin codex-command-runner
+
+      - name: Run omc-prompts and omc-core unit tests
+        shell: bash
+        working-directory: codex-rs
+        run: |
+          set -euo pipefail
+          cargo test -p omc-prompts -p omc-core --lib -- apply_patch_instructions
+          cargo test -p omc-core --lib -- input_budget base_instructions model_instructions compact:: compact_remote_v2:: session::async_compaction:: context_manager::history:: unified_exec:: agents_md::
+
+      - name: Run omc-core standalone E2E integration tests
+        shell: bash
+        working-directory: codex-rs
+        run: |
+          set -euo pipefail
+          cargo test -p omc-core --test omc_isolation_boundary
+          cargo test -p omc-core --test synthetic_fallback_model
+          cargo test -p omc-core --test compact_resilience
+          cargo test -p omc-core --test stream_output_item_error
+          cargo test -p omc-core --test sandbox_denial_feedback
+          cargo test -p omc-core --test skill_catalog_and_agents_md
+
+      - name: Run clippy on modified crates
+        shell: bash
+        working-directory: codex-rs
+        run: |
+          set -euo pipefail
+          cargo clippy --tests --no-deps \
+            -p omc-apply-patch \
+            -p omc-skills \
+            -p omc-arg0 \
+            -p omc-protocol \
+            -p omc-features \
+            -p omc-skills-extension \
+            -p omc-model-provider-info \
+            -p omc-sandboxing \
+            -p omc-api
+          cargo clippy --lib --no-deps -p omc-models-manager
+          if [[ "${RUNNER_OS}" == "Linux" ]]; then
+            cargo clippy --lib --no-deps -p omc-linux-sandbox
+          elif [[ "${RUNNER_OS}" == "Windows" ]]; then
+            cargo clippy --tests --no-deps -p omc-windows-sandbox
+          fi

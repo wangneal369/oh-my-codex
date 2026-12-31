@@ -14,6 +14,8 @@ use crate::session::session::Session;
 use crate::session::step_context::StepContext;
 use crate::session::turn_context::TurnContext;
 use omc_analytics::CompactionPhase;
+use omc_analytics::CompactionReason;
+use omc_async_utils::OrCancelExt;
 use omc_features::Feature;
 use omc_model_provider::RemoteCompactionSupport;
 use omc_otel::auth_storage::AuthStorageOriginator;
@@ -53,7 +55,7 @@ pub(super) fn enabled(sess: &Session, turn_context: &TurnContext) -> bool {
             && turn_context.session_source.is_non_root_agent())
         && !features.enabled(Feature::TokenBudget)
         && matches!(
-            turn_context.provider.capabilities().remote_compaction,
+            sess.effective_remote_compaction_support(turn_context),
             RemoteCompactionSupport::V2
         )
 }
@@ -90,7 +92,9 @@ pub(super) async fn maybe_start(
         return;
     }
 
-    let base_instructions = sess.get_prompt_base_instructions().await;
+    let base_instructions = sess
+        .get_prompt_base_instructions(&step_context.settings.model_info)
+        .await;
     let (prepared_input, tasks, shutdown_cancellation, launch, send) = {
         let mut state = sess.state.lock().await;
         let model_info = &step_context.settings.model_info;
@@ -138,6 +142,8 @@ pub(super) async fn maybe_start(
     let cutoff_world_state = Arc::clone(world_state);
     let storage_originator = AuthStorageOriginator::from_client_name(&turn_context.originator);
     let task = async move {
+        let local_step = Arc::clone(&task_step);
+        let local_world_state = Arc::clone(&cutoff_world_state);
         match run_background_compaction(
             &task_session,
             task_step,
@@ -152,7 +158,37 @@ pub(super) async fn maybe_start(
                 let _ = send.send(Box::new(candidate));
             }
             Err(error) => {
-                debug!(%error, "discarding unsuccessful background compaction");
+                if crate::compact_remote_v2::is_remote_compaction_v2_unsupported_error(&error) {
+                    tracing::warn!(
+                        %error,
+                        "background remote compaction v2 unsupported; downgrading session to local compaction"
+                    );
+                    task_session.mark_remote_compaction_v2_unsupported();
+                    drop(send);
+                    if !shutdown_cancellation.is_cancelled() {
+                        match crate::compact::run_inline_auto_compact_task(
+                            Arc::clone(&task_session),
+                            Arc::clone(&local_step),
+                            local_step,
+                            local_world_state,
+                            CompactionReason::ContextLimit,
+                            phase,
+                        )
+                        .or_cancel(&shutdown_cancellation)
+                        .await
+                        {
+                            Ok(Ok(_)) => {}
+                            Ok(Err(local_error)) => {
+                                debug!(%local_error, "background local compaction fallback failed");
+                            }
+                            Err(_) => {
+                                debug!("background local compaction fallback cancelled by shutdown");
+                            }
+                        }
+                    }
+                } else {
+                    debug!(%error, "discarding unsuccessful background compaction");
+                }
             }
         }
     };

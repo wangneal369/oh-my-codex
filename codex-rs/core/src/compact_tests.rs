@@ -943,3 +943,145 @@ fn assemble_compaction_history_keeps_compaction_last() {
     ];
     assert_eq!(refreshed, expected);
 }
+
+#[tokio::test]
+async fn local_compaction_overflow_retry_preserves_initial_system_and_developer_context()
+-> anyhow::Result<()> {
+    skip_if_no_network!(Ok(()));
+    let server = responses::start_mock_server().await;
+    let provider = ModelProviderInfo::create_openai_provider(Some(format!("{}/v1", server.uri())));
+    let (session, turn, _events) = make_session_and_context_with_auth_and_config_and_rx(
+        CodexAuth::create_dummy_chatgpt_auth_for_testing(),
+        Vec::new(),
+        move |config| {
+            config.compact_prompt = Some("Summarize the conversation.".to_string());
+            config.model_provider = provider;
+            config.model_provider.supports_websockets = false;
+        },
+    )
+    .await;
+
+    let developer_msg = ResponseItem::Message {
+        status: None,
+        encrypted_content: None,
+        id: None,
+        role: "developer".to_string(),
+        content: vec![ContentItem::InputText {
+            text: "DEVELOPER_CONTEXT_CANARY".to_string(),
+        }],
+        phase: None,
+        internal_chat_message_metadata_passthrough: None,
+    };
+    let assistant_msg = ResponseItem::Message {
+        status: None,
+        encrypted_content: None,
+        id: None,
+        role: "assistant".to_string(),
+        content: vec![ContentItem::OutputText {
+            text: "OLD_ASSISTANT_TURN".to_string(),
+            annotations: None,
+            logprobs: None,
+        }],
+        phase: None,
+        internal_chat_message_metadata_passthrough: None,
+    };
+    let items = vec![
+        developer_msg,
+        user_message("OLD_USER_TURN"),
+        assistant_msg,
+        ResponseItem::FunctionCall {
+            status: None,
+            encrypted_content: None,
+            id: None,
+            name: "echo".to_string(),
+            namespace: None,
+            arguments: "{}".to_string(),
+            encrypted_function_args: None,
+            call_id: "call-overflow-1".to_string(),
+            internal_chat_message_metadata_passthrough: None,
+        },
+        ResponseItem::FunctionCallOutput {
+            id: None,
+            call_id: Some("call-overflow-1".to_string()),
+            name: None,
+            namespace: None,
+            output: FunctionCallOutputPayload::from_text("tool ok".to_string()),
+            internal_chat_message_metadata_passthrough: None,
+        },
+        user_message("RECENT_USER_TURN"),
+    ];
+    session
+        .record_conversation_items(&turn, turn.model_info(), &items)
+        .await;
+
+    let failed = responses::sse_failed("failed", "context_length_exceeded", "Context too long");
+    let mock = responses::mount_sse_sequence(
+        &server,
+        vec![
+            failed.clone(),
+            failed,
+            responses::sse(vec![
+                responses::ev_assistant_message("summary", "Preserved context summary."),
+                responses::ev_completed("compact-overflow-ok"),
+            ]),
+        ],
+    )
+    .await;
+    let step = session
+        .capture_step_context(turn, &tokio_util::sync::CancellationToken::new())
+        .await?;
+    let world_state = Arc::new(
+        session
+            .build_world_state_for_step(&step, /*new_window*/ true)
+            .await?,
+    );
+    run_compact_task(Arc::clone(&session), step, world_state).await?;
+
+    let requests = mock.requests();
+    assert_eq!(requests.len(), 3);
+    assert_requests_preserve_context(&requests, "DEVELOPER_CONTEXT_CANARY", "RECENT_USER_TURN");
+    assert!(
+        requests[0]
+            .message_input_texts("user")
+            .iter()
+            .any(|t| t == "OLD_USER_TURN")
+    );
+    assert!(
+        !requests[1]
+            .message_input_texts("user")
+            .iter()
+            .any(|t| t == "OLD_USER_TURN"),
+        "retry 1 should evict oldest user message first"
+    );
+    assert!(
+        !requests[2]
+            .message_input_texts("assistant")
+            .iter()
+            .any(|t| t == "OLD_ASSISTANT_TURN"),
+        "retry 2 should evict oldest assistant message next"
+    );
+    Ok(())
+}
+
+fn assert_requests_preserve_context(
+    requests: &[responses::ResponsesRequest],
+    developer_canary: &str,
+    recent_user_turn: &str,
+) {
+    for (idx, request) in requests.iter().enumerate() {
+        assert!(
+            request
+                .message_input_texts("developer")
+                .iter()
+                .any(|t| t == developer_canary),
+            "request {idx} lost initial developer context"
+        );
+        assert!(
+            request
+                .message_input_texts("user")
+                .iter()
+                .any(|t| t == recent_user_turn),
+            "request {idx} lost recent user turn"
+        );
+    }
+}

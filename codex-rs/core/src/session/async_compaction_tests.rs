@@ -175,7 +175,7 @@ async fn cancelled_turn_skips_launch_but_preserves_existing_work(trigger: Compac
         CompactionTrigger::Auto => {
             let candidate = take_ready(&sess, &turn).await.expect("published candidate");
             let mut client_session = sess.services.model_client.new_session();
-            assert!(
+            assert_eq!(
                 crate::compact_remote_v2::run_inline_remote_auto_compact_task(
                     Arc::clone(&sess),
                     Arc::clone(&next_step),
@@ -188,7 +188,8 @@ async fn cancelled_turn_skips_launch_but_preserves_existing_work(trigger: Compac
                     crate::compact_remote_v2::CompactionFallback::Skip,
                 )
                 .await
-                .expect("optional adoption")
+                .expect("optional adoption"),
+                crate::compact_remote_v2::RemoteCompactionOutcome::Completed(true),
             );
         }
         CompactionTrigger::Manual => {
@@ -242,4 +243,130 @@ async fn root_only_controls_child_eligibility(root_only: bool) {
         turn.session_source = source;
         assert_eq!(enabled(&sess, &turn), !root_only);
     }
+}
+
+#[tokio::test]
+async fn unsupported_remote_v2_error_downgrades_and_runs_local_compaction() {
+    let phase = CompactionPhase::MidTurn;
+    let server = responses::start_mock_server().await;
+    let mut provider =
+        omc_model_provider_info::built_in_model_providers(/*openai_base_url*/ None)["openai"]
+            .clone();
+    provider.base_url = Some(format!("{}/v1", server.uri()));
+    provider.supports_websockets = false;
+    let server_uri = server.uri();
+    let (sess, turn, _events) =
+        crate::session::tests::make_session_and_context_with_auth_and_config_and_rx(
+            CodexAuth::create_dummy_chatgpt_auth_for_testing(),
+            Vec::new(),
+            move |config| {
+                config.model = Some("gpt-5.2".to_string());
+                config.model_context_window = Some(100_000);
+                config.model_auto_compact_token_limit = Some(90_000);
+                config.async_compaction_threshold_percent = 50;
+                config.model_provider = provider;
+                config.chatgpt_base_url = server_uri;
+                config.compact_prompt = Some("Summarize conversation.".to_string());
+                config.features.enable(Feature::AsyncCompaction).unwrap();
+                config.features.disable(Feature::TokenBudget).unwrap();
+            },
+        )
+        .await;
+    let request = responses::mount_response_sequence(
+        &server,
+        vec![
+            wiremock::ResponseTemplate::new(404).set_body_json(serde_json::json!({
+                "error": {
+                    "type": "invalid_request_error",
+                    "code": "model_not_found",
+                    "message": "remote compaction endpoint not available"
+                }
+            })),
+            responses::sse_response(responses::sse(vec![
+                responses::ev_assistant_message("local-bg-1", "LOCAL_BG_SUMMARY"),
+                responses::ev_completed("local-bg-done"),
+            ])),
+        ],
+    )
+    .await;
+    let turn_cancellation = CancellationToken::new();
+    let step = sess
+        .capture_step_context(Arc::clone(&turn), &turn_cancellation)
+        .await
+        .expect("capture step");
+    sess.replace_history(
+        vec![ResponseItem::Message {
+            encrypted_content: None,
+            status: None,
+            id: None,
+            role: "user".to_string(),
+            content: vec![ContentItem::InputText {
+                text: "original background turn".to_string(),
+            }],
+            phase: None,
+            internal_chat_message_metadata_passthrough: None,
+        }],
+        /*reference_context_item*/ None,
+    )
+    .await;
+    sess.update_token_usage_info(
+        &turn,
+        TokenUsage {
+            input_tokens: 60_000,
+            total_tokens: 60_000,
+            ..Default::default()
+        }
+        .into(),
+        /*includes_reasoning*/ false,
+    )
+    .await
+    .expect("record usage");
+    let status = super::super::context_window::context_window_token_status(&sess, &turn).await;
+    let world_state = Arc::new(WorldState::default());
+    let auth = sess.services.model_client.auth_owner();
+
+    maybe_start(
+        &sess,
+        &step,
+        &world_state,
+        phase,
+        &turn_cancellation,
+        &status,
+        (Some("routing".to_string()), auth),
+    )
+    .await;
+    wait_for_background_compaction_for_test(&sess).await;
+
+    assert_eq!(
+        sess.effective_remote_compaction_support(&turn),
+        RemoteCompactionSupport::Unsupported
+    );
+    assert!(!enabled(&sess, &turn));
+    let requests = request.requests();
+    assert_eq!(
+        requests.len(),
+        2,
+        "expected remote v2 attempt followed immediately by local compaction"
+    );
+    assert_eq!(requests[0].inputs_of_type("compaction_trigger").len(), 1);
+    assert!(
+        requests[1].inputs_of_type("compaction_trigger").is_empty()
+            && requests[1].has_content_kinds(&["compaction.prompt"]),
+        "fallback request should run local compaction"
+    );
+    let history = sess.clone_history().await;
+    let has_summary = history.raw_items().any(|item| match item {
+        ResponseItem::Message { content, .. } => content.iter().any(|part| match part {
+            ContentItem::InputText { text } | ContentItem::OutputText { text, .. } => {
+                text.contains("LOCAL_BG_SUMMARY")
+            }
+            _ => false,
+        }),
+        _ => false,
+    });
+    assert!(
+        has_summary,
+        "expected local compaction summary to be installed in session history"
+    );
+    shutdown(&sess).await;
 }

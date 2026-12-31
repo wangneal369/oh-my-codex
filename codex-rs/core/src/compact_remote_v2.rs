@@ -122,6 +122,28 @@ pub(crate) enum CompactionFallback {
     Skip,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RemoteCompactionOutcome {
+    Completed(bool),
+    UnsupportedFallback,
+}
+
+pub(crate) fn is_remote_compaction_v2_unsupported_error(err: &CodexErr) -> bool {
+    match err.details() {
+        CodexErrorDetails::InvalidRequest(_) => true,
+        CodexErrorDetails::ModelNotFound { status, .. } => {
+            *status == Some(http::StatusCode::NOT_FOUND)
+        }
+        CodexErrorDetails::UnexpectedStatus(response) => {
+            matches!(response.status.as_u16(), 400 | 404 | 422)
+        }
+        CodexErrorDetails::Fatal(message) => message.contains(
+            "remote compaction v2 expected exactly one compaction output item, got 0",
+        ),
+        _ => false,
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn run_inline_remote_auto_compact_task(
     sess: Arc<Session>,
@@ -133,7 +155,7 @@ pub(crate) async fn run_inline_remote_auto_compact_task(
     phase: CompactionPhase,
     candidate: Option<Box<BackgroundCompactionCandidate>>,
     fallback: CompactionFallback,
-) -> CodexResult<bool> {
+) -> CodexResult<RemoteCompactionOutcome> {
     let compaction_metadata = CompactionTurnMetadata::new(
         CompactionTrigger::Auto,
         reason,
@@ -157,7 +179,7 @@ pub(crate) async fn run_remote_compact_task(
     sess: Arc<Session>,
     step_context: Arc<StepContext>,
     world_state: Arc<WorldState>,
-) -> CodexResult<()> {
+) -> CodexResult<RemoteCompactionOutcome> {
     let compaction_metadata = CompactionTurnMetadata::new(
         CompactionTrigger::Manual,
         CompactionReason::UserRequested,
@@ -175,7 +197,6 @@ pub(crate) async fn run_remote_compact_task(
         CompactionFallback::Foreground,
     )
     .await
-    .map(|_| ())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -188,7 +209,7 @@ async fn run_remote_compact_task_inner(
     compaction_metadata: CompactionTurnMetadata,
     candidate: Option<Box<BackgroundCompactionCandidate>>,
     fallback: CompactionFallback,
-) -> CodexResult<bool> {
+) -> CodexResult<RemoteCompactionOutcome> {
     let turn_context = &step_context.turn;
     let trigger = compaction_metadata.trigger();
     let reason = compaction_metadata.reason();
@@ -251,10 +272,28 @@ async fn run_remote_compact_task_inner(
         if let Some(item) = started_item {
             sess.emit_turn_item_completed(turn_context, item).await;
         }
-        return Ok(false);
+        return Ok(RemoteCompactionOutcome::Completed(false));
     }
     let status = compaction_status_from_result(&result);
     let codex_error = result.as_ref().err();
+    if let Err(err) = &result
+        && !interrupted
+        && is_remote_compaction_v2_unsupported_error(err)
+    {
+        tracing::warn!(
+            turn_id = %turn_context.sub_id,
+            error = %err,
+            "remote compaction v2 unsupported by upstream; downgrading session to local compaction"
+        );
+        sess.mark_remote_compaction_v2_unsupported();
+        if let Some(item) = started_item {
+            sess.emit_turn_item_completed(turn_context, item).await;
+        }
+        attempt
+            .track(sess.as_ref(), status, codex_error, analytics_details)
+            .await;
+        return Ok(RemoteCompactionOutcome::UnsupportedFallback);
+    }
     if result.is_ok() && !interrupted {
         let post_compact_outcome = run_post_compact_hooks(sess, turn_context, trigger).await;
         if let PostCompactHookOutcome::Stopped = post_compact_outcome {
@@ -274,7 +313,7 @@ async fn run_remote_compact_task_inner(
     };
     let result = sess.finish_compaction(turn_context, phase, result);
     match result {
-        Ok(installed) => Ok(installed),
+        Ok(installed) => Ok(RemoteCompactionOutcome::Completed(installed)),
         Err(err)
             if crate::tasks::ends_turn_as_interrupted(&err)
                 || matches!(phase, CompactionPhase::PostTurn) =>
@@ -413,7 +452,9 @@ async fn run_remote_compaction_request_v2(
         match result {
             Ok(compaction_output) => return Ok(compaction_output),
             Err(err)
-                if submitted_audio.is_some_and(|audio| audio.matches_rejection(err.details())) =>
+                if is_remote_compaction_v2_unsupported_error(&err)
+                    || submitted_audio
+                        .is_some_and(|audio| audio.matches_rejection(err.details())) =>
             {
                 return Err(err);
             }

@@ -26,8 +26,8 @@ fn classifies_legacy_denial_keywords() {
         "operation not permitted",
         "permission denied",
         "read-only file system",
+        "read-only filesystem",
         "seccomp",
-        "sandbox",
         "landlock",
         "failed to write file",
     ] {
@@ -44,17 +44,284 @@ fn classifies_legacy_denial_keywords() {
     }
 }
 
-#[test]
-fn normalizes_backend_keywords_as_policy_denied() {
-    for keyword in ["seccomp", "sandbox", "landlock"] {
-        let output = make_exec_output(/*exit_code*/ 1, "", keyword, "");
+fn assert_not_denied(text: &str) {
+    let output = make_exec_output(/*exit_code*/ 1, text, text, text);
+    assert!(
+        SandboxDenial::detect(SandboxType::LinuxSeccomp, &output).is_none(),
+        "false positive for: {text}"
+    );
+    assert!(
+        SandboxDenial::detect(SandboxType::MacosSeatbelt, &output).is_none(),
+        "false positive for: {text}"
+    );
+    assert!(
+        SandboxDenial::detect(SandboxType::WindowsRestrictedToken, &output).is_none(),
+        "false positive for: {text}"
+    );
+    assert!(
+        !is_likely_executor_managed_sandbox_denied(&output),
+        "false positive for: {text}"
+    );
+}
 
-        let denial = SandboxDenial::detect(SandboxType::LinuxSeccomp, &output)
-            .expect("sandbox policy denial");
-        assert_eq!(denial.backend, "linux_sandbox");
-        assert_eq!(denial.reason, "policy_denied");
-        assert_eq!(denial.denied_path(), None);
-    }
+fn assert_policy_denied(keyword: &str) {
+    let output = make_exec_output(/*exit_code*/ 1, "", keyword, "");
+    let denial = SandboxDenial::detect(SandboxType::LinuxSeccomp, &output)
+        .unwrap_or_else(|| panic!("expected sandbox policy denial for: {keyword}"));
+    assert_eq!(denial.backend, "linux_sandbox");
+    assert_eq!(denial.reason(), "policy_denied");
+    assert_eq!(denial.denied_path(), None);
+    assert!(
+        is_likely_executor_managed_sandbox_denied(&output),
+        "expected executor-managed denial for: {keyword}"
+    );
+}
+
+fn assert_denial_classified(sandbox_type: SandboxType, message: &str, expected_reason: &str) {
+    let output = make_exec_output(/*exit_code*/ 1, "", message, "");
+    let denial = SandboxDenial::detect(sandbox_type, &output)
+        .unwrap_or_else(|| panic!("expected denial for: {message}"));
+    assert_eq!(denial.reason(), expected_reason, "message={message}");
+    assert!(
+        is_likely_executor_managed_sandbox_denied(&output),
+        "expected executor-managed denial for: {message}"
+    );
+    let success = make_exec_output(/*exit_code*/ 0, "", message, "");
+    assert!(SandboxDenial::detect(sandbox_type, &success).is_none());
+    assert!(SandboxDenial::detect(SandboxType::None, &output).is_none());
+}
+
+fn assert_denied_path(sandbox_type: SandboxType, message: &str, expected_path: Option<&str>) {
+    let output = make_exec_output(/*exit_code*/ 1, "", message, "");
+    let denial = SandboxDenial::detect(sandbox_type, &output)
+        .unwrap_or_else(|| panic!("expected denial for: {message}"));
+    assert_eq!(denial.denied_path(), expected_path, "message={message}");
+}
+
+#[test]
+fn ignores_bare_sandbox_mentions_in_ordinary_failures() {
+    [
+        "test sandbox_helper_formats_args ... FAILED",
+        "src/sandbox.rs:42: assertion failed: left == right",
+        "grep match: configure the sandbox option in docs/config.md",
+        "FAILED tests/test_sandbox.py::test_timeout",
+        "error[E0308]: mismatched types in omc-sandboxing",
+        "command exited while checking sandbox policy fixtures",
+    ]
+    .into_iter()
+    .for_each(assert_not_denied);
+}
+
+#[test]
+fn normalizes_contextual_policy_keywords_as_policy_denied() {
+    [
+        "seccomp",
+        "landlock",
+        "Command denied by sandbox",
+        "operation blocked by the sandbox",
+        "sandbox violation: write forbidden",
+        "sandbox policy denied",
+        "sandbox policy violation",
+        "sandbox-exec: execvp() failed",
+        "not permitted by sandbox",
+        "disallowed by sandbox",
+        "denied by seatbelt",
+        "Network access was denied by the Codex sandbox network proxy.",
+        "Network access was denied by the OMC sandbox network proxy.",
+        "bwrap: No permissions to create new namespace",
+        "bwrap: Creating new namespace failed",
+    ]
+    .into_iter()
+    .for_each(assert_policy_denied);
+}
+
+#[test]
+fn classifies_windows_and_localized_denial_signatures() {
+    let cases = [
+        (
+            SandboxType::WindowsRestrictedToken,
+            "ERROR: Access is denied.",
+            "access_denied",
+        ),
+        (
+            SandboxType::WindowsRestrictedToken,
+            r"UnauthorizedAccessException: Access to the path 'C:\secret\file.txt' is denied.",
+            "access_denied",
+        ),
+        (
+            SandboxType::WindowsRestrictedToken,
+            "拒绝访问。",
+            "access_denied",
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "bash: /etc/shadow: 权限不够",
+            "permission_denied",
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "写入失败: 权限不足",
+            "permission_denied",
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "rm: /protected: 不允许的操作",
+            "operation_not_permitted",
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "touch: /ro/file: 只读文件系统",
+            "read_only_file_system",
+        ),
+        (
+            SandboxType::WindowsRestrictedToken,
+            "存取被拒。",
+            "access_denied",
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "拒絕存取",
+            "access_denied",
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "權限不足",
+            "permission_denied",
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "不允許的操作",
+            "operation_not_permitted",
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "唯讀檔案系統",
+            "read_only_file_system",
+        ),
+        (
+            SandboxType::WindowsRestrictedToken,
+            "アクセスが拒否されました。",
+            "access_denied",
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "許可がありません",
+            "permission_denied",
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "許可されていない操作です",
+            "operation_not_permitted",
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "読み込み専用ファイルシステムです",
+            "read_only_file_system",
+        ),
+        (
+            SandboxType::WindowsRestrictedToken,
+            "액세스가 거부되었습니다.",
+            "access_denied",
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "허가 거부",
+            "permission_denied",
+        ),
+        (
+            SandboxType::WindowsRestrictedToken,
+            "Zugriff verweigert",
+            "access_denied",
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "Keine Berechtigung",
+            "permission_denied",
+        ),
+        (
+            SandboxType::WindowsRestrictedToken,
+            "Accès refusé",
+            "access_denied",
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "Opération non permise",
+            "operation_not_permitted",
+        ),
+        (
+            SandboxType::WindowsRestrictedToken,
+            "Acceso denegado",
+            "access_denied",
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "Permiso denegado",
+            "permission_denied",
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "Operación no permitida",
+            "operation_not_permitted",
+        ),
+    ];
+
+    cases
+        .into_iter()
+        .for_each(|(sandbox_type, message, expected_reason)| {
+            assert_denial_classified(sandbox_type, message, expected_reason);
+        });
+}
+
+#[test]
+fn extracts_windows_and_localized_denied_paths() {
+    let cases = [
+        (
+            SandboxType::WindowsRestrictedToken,
+            r"C:\workspace\protected.txt: Access is denied.",
+            Some(r"C:\workspace\protected.txt"),
+        ),
+        (
+            SandboxType::WindowsRestrictedToken,
+            r"C:\workspace\protected.txt - Access is denied.",
+            Some(r"C:\workspace\protected.txt"),
+        ),
+        (
+            SandboxType::WindowsRestrictedToken,
+            r"Access to the path 'C:\secret\file.txt' is denied.",
+            Some(r"C:\secret\file.txt"),
+        ),
+        (
+            SandboxType::WindowsRestrictedToken,
+            r"\\server\share\locked.txt: Access is denied.",
+            Some(r"\\server\share\locked.txt"),
+        ),
+        (
+            SandboxType::WindowsRestrictedToken,
+            r"D:\data\秘密.txt：拒绝访问",
+            Some(r"D:\data\秘密.txt"),
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "cat: /etc/secret: 权限不够",
+            Some("/etc/secret"),
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "rm: /protected/file：不允许的操作",
+            Some("/protected/file"),
+        ),
+        (
+            SandboxType::LinuxSeccomp,
+            "open: /ro/İ-file: Accès refusé",
+            Some("/ro/İ-file"),
+        ),
+    ];
+
+    cases
+        .into_iter()
+        .for_each(|(sandbox_type, message, expected_path)| {
+            assert_denied_path(sandbox_type, message, expected_path);
+        });
 }
 
 #[test]

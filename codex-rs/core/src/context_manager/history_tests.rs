@@ -2128,7 +2128,7 @@ fn remove_first_item_removes_matching_output_for_function_call() {
         },
     ];
     let mut h = create_history_with_items(items);
-    h.remove_first_item();
+    assert!(h.remove_oldest_conversational_item());
     assert_eq!(raw_items(&h), vec![]);
 }
 
@@ -2156,7 +2156,7 @@ fn remove_first_item_removes_matching_call_for_output() {
         },
     ];
     let mut h = create_history_with_items(items);
-    h.remove_first_item();
+    assert!(h.remove_oldest_conversational_item());
     assert_eq!(raw_items(&h), vec![]);
 }
 
@@ -2187,11 +2187,11 @@ fn remove_first_item_handles_local_shell_pair() {
         },
     ];
     let mut h = create_history_with_items(vec![shell.clone(), output.clone()]);
-    h.remove_first_item();
+    assert!(h.remove_oldest_conversational_item());
     assert_eq!(raw_items(&h), vec![]);
 
     let mut reversed = create_history_with_items(vec![output.clone(), shell.clone()]);
-    reversed.remove_first_item();
+    assert!(reversed.remove_oldest_conversational_item());
     assert_eq!(raw_items(&reversed), vec![]);
 
     // A function call takes precedence even if a local shell call has the same ID.
@@ -2207,8 +2207,85 @@ fn remove_first_item_handles_local_shell_pair() {
         internal_chat_message_metadata_passthrough: None,
     };
     let mut collision = create_history_with_items(vec![output, shell.clone(), function]);
-    collision.remove_first_item();
+    assert!(collision.remove_oldest_conversational_item());
     assert_eq!(raw_items(&collision), vec![shell]);
+}
+
+#[test]
+fn remove_oldest_conversational_item_preserves_initial_system_and_developer_context() {
+    let system = ResponseItem::Message {
+        status: None,
+        encrypted_content: None,
+        id: None,
+        role: "system".to_string(),
+        content: vec![ContentItem::InputText {
+            text: "system prompt".to_string(),
+        }],
+        phase: None,
+        internal_chat_message_metadata_passthrough: None,
+    };
+    let developer = ResponseItem::Message {
+        status: None,
+        encrypted_content: None,
+        id: None,
+        role: "developer".to_string(),
+        content: vec![ContentItem::InputText {
+            text: "developer prompt".to_string(),
+        }],
+        phase: None,
+        internal_chat_message_metadata_passthrough: None,
+    };
+    let user_old = user_msg("old user");
+    let assistant_old = assistant_msg("old assistant");
+    let call = ResponseItem::FunctionCall {
+        status: None,
+        encrypted_content: None,
+        id: None,
+        name: "do_it".to_string(),
+        namespace: None,
+        arguments: "{}".to_string(),
+        call_id: "call-conv-1".to_string(),
+        encrypted_function_args: None,
+        internal_chat_message_metadata_passthrough: None,
+    };
+    let output = ResponseItem::FunctionCallOutput {
+        id: None,
+        call_id: Some("call-conv-1".to_string()),
+        name: None,
+        namespace: None,
+        output: FunctionCallOutputPayload::from_text("ok".to_string()),
+        internal_chat_message_metadata_passthrough: None,
+    };
+    let prompt = user_msg("summarize");
+
+    let mut h = ContextManager::default();
+    h.replace(vec![
+        system.clone(),
+        developer.clone(),
+        user_old,
+        assistant_old.clone(),
+        call,
+        output,
+        prompt.clone(),
+    ]);
+
+    assert!(h.remove_oldest_conversational_item());
+    assert_eq!(raw_items(&h)[..2], [system.clone(), developer.clone()]);
+    assert_eq!(raw_items(&h)[2], assistant_old);
+
+    assert!(h.remove_oldest_conversational_item());
+    assert_eq!(raw_items(&h)[..2], [system.clone(), developer.clone()]);
+    assert!(matches!(
+        &raw_items(&h)[2],
+        ResponseItem::FunctionCall { call_id, .. } if call_id == "call-conv-1"
+    ));
+
+    // Removing the tool call also drops its paired output.
+    assert!(h.remove_oldest_conversational_item());
+    assert_eq!(raw_items(&h), vec![system, developer, prompt]);
+
+    // Refuses to remove the final item (compaction prompt).
+    assert!(!h.remove_oldest_conversational_item());
 }
 
 #[tokio::test]
@@ -2823,7 +2900,7 @@ fn remove_first_item_handles_custom_tool_pair() {
         },
     ];
     let mut h = create_history_with_items(items);
-    h.remove_first_item();
+    assert!(h.remove_oldest_conversational_item());
     assert_eq!(raw_items(&h), vec![]);
 }
 

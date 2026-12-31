@@ -1022,7 +1022,7 @@ async fn repo_ancestry_limits_concurrent_probes_and_preserves_order() {
 }
 
 #[tokio::test]
-async fn resolved_config_and_repo_roots_preserve_order_and_dedupe_paths_not_names() {
+async fn resolved_config_and_repo_roots_preserve_order_and_dedupe_same_scope_names() {
     let access = FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS);
     let temp_dir = TempDir::new().expect("temp dir");
     let home_folder = absolute(temp_dir.path().join("home"));
@@ -1036,7 +1036,7 @@ async fn resolved_config_and_repo_roots_preserve_order_and_dedupe_paths_not_name
     let project_dot_codex = repository.join(".codex");
     let nested_project_dot_codex = repository.join("nested/.codex");
     let user_skills = codex_home.join("skills");
-    let root_project_skill = write_skill(
+    let _root_project_skill = write_skill(
         &project_dot_codex.join("skills"),
         "root-duplicate",
         "duplicate-skill",
@@ -1096,7 +1096,6 @@ async fn resolved_config_and_repo_roots_preserve_order_and_dedupe_paths_not_name
     assert_eq!(
         outcome.skills,
         vec![
-            expected_skill(root_project_skill, "duplicate-skill", SkillScope::Repo),
             expected_skill(nested_project_skill, "duplicate-skill", SkillScope::Repo),
             expected_skill(nested_agent_skill, "nested-agent-skill", SkillScope::Repo),
             expected_skill(repo_agent_skill, "repo-agent-skill", SkillScope::Repo),

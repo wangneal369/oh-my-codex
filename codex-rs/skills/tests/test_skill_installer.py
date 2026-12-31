@@ -4,6 +4,7 @@ Run manually; these tests are not wired into CI:
     python3 -B -m unittest discover -s codex-rs/skills/tests -p 'test_*.py'
 """
 
+import importlib.util
 import os
 from pathlib import Path
 import subprocess
@@ -12,15 +13,60 @@ import tempfile
 import unittest
 
 
-INSTALLER = (
+SCRIPTS_DIR = (
     Path(__file__).resolve().parents[1]
     / "src"
     / "assets"
     / "samples"
     / "skill-installer"
     / "scripts"
-    / "install-skill-from-github.py"
 )
+INSTALLER = SCRIPTS_DIR / "install-skill-from-github.py"
+LIST_SKILLS = SCRIPTS_DIR / "list-skills.py"
+
+
+def _load_script_module(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    sys.path.insert(0, str(SCRIPTS_DIR))
+    try:
+        spec.loader.exec_module(module)
+    except Exception:
+        sys.modules.pop(name, None)
+        raise
+    finally:
+        sys.path.pop(0)
+    return module
+
+
+class SkillInstallerIsolationTests(unittest.TestCase):
+    def test_default_dest_and_installed_skills_use_omc_home_not_codex_home(self) -> None:
+        installer = _load_script_module("install_skill_from_github", INSTALLER)
+        lister = _load_script_module("list_skills", LIST_SKILLS)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            omc_home = Path(tmp) / "omc-home"
+            codex_home = Path(tmp) / "codex-home"
+            (omc_home / "skills" / "omc-installed").mkdir(parents=True)
+            (codex_home / "skills" / "codex-only").mkdir(parents=True)
+
+            saved = {k: os.environ.get(k) for k in ("OMC_HOME", "CODEX_HOME")}
+            try:
+                os.environ["OMC_HOME"] = str(omc_home)
+                os.environ["CODEX_HOME"] = str(codex_home)
+                self.assertEqual(
+                    Path(installer._default_dest()),
+                    omc_home / "skills",
+                )
+                self.assertEqual(lister._installed_skills(), {"omc-installed"})
+            finally:
+                for key, value in saved.items():
+                    if value is None:
+                        os.environ.pop(key, None)
+                    else:
+                        os.environ[key] = value
 
 
 class SkillInstallerSymlinkTests(unittest.TestCase):
