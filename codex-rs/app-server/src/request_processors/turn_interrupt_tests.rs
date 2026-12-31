@@ -7,12 +7,17 @@ use crate::bespoke_event_handling::apply_bespoke_event_handling;
 use crate::outgoing_message::OutgoingEnvelope;
 use crate::outgoing_message::OutgoingMessage;
 use app_test_support::create_mock_responses_server_repeating_assistant;
+use codex_app_server_protocol::ThreadQueueAddParams;
+use codex_app_server_protocol::ThreadQueueStartParams;
 use codex_extension_api::ExtensionFuture;
 use codex_extension_api::ExtensionRegistryBuilder;
+use codex_extension_api::NoopExtensionEventSink;
 use codex_extension_api::TurnLifecycleContributor;
 use codex_extension_api::TurnStartInput;
 use codex_extension_api::TurnStopInput;
 use codex_protocol::protocol::Event;
+use codex_queue_extension::QueuedItemService;
+use codex_thread_store::LocalQueueStore;
 use core_test_support::test_codex::test_codex;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
@@ -68,10 +73,12 @@ impl TurnLifecycleContributor for TerminalGates {
     }
 }
 
-#[test_case(false; "turn_start")]
-#[test_case(true; "inline_review_startup")]
+#[test_case(false, false; "turn_start")]
+#[test_case(true, false; "thread_queue_start")]
+#[test_case(false, true; "inline_review_startup")]
 #[tokio::test]
 async fn interrupt_reply_waits_for_the_requested_turn(
+    queued: bool,
     stop_before_delegate: bool,
 ) -> anyhow::Result<()> {
     core_test_support::skip_if_no_network!(Ok(()));
@@ -130,17 +137,50 @@ async fn interrupt_reply_waits_for_the_requested_turn(
             )
             .await
     };
-    let first = processor
-        .turn_start_inner(
-            request_id(1),
-            turn,
-            /*app_server_client_name*/ None,
-            /*app_server_client_version*/ None,
-        )
-        .await
-        .expect("start turn")
-        .turn
-        .id;
+    let first = if queued {
+        let store = LocalQueueStore::new(test.codex.state_db().expect("state DB"));
+        let service = QueuedItemService::new(
+            Arc::new(store),
+            Arc::downgrade(&test.thread_manager),
+            Arc::new(NoopExtensionEventSink),
+        );
+        let queue = ThreadQueueRequestProcessor::new(
+            test.thread_manager.clone(),
+            test.thread_store.clone(),
+            outgoing.clone(),
+            processor.config_manager.clone(),
+            Some(Arc::new(service)),
+        );
+        let add = ThreadQueueAddParams {
+            thread_id: turn.thread_id.clone(),
+            input: turn.input,
+            client_user_message_id: "queued-first".into(),
+            responsesapi_client_metadata: None,
+        };
+        queue.add(add).await.expect("enqueue");
+        let params = ThreadQueueStartParams {
+            thread_id: turn.thread_id,
+            queued_submission_id: None,
+        };
+        queue
+            .start(&request_id(1), params)
+            .await
+            .expect("start queued turn")
+            .turn
+            .id
+    } else {
+        processor
+            .turn_start_inner(
+                request_id(1),
+                turn,
+                /*app_server_client_name*/ None,
+                /*app_server_client_version*/ None,
+            )
+            .await
+            .expect("start turn")
+            .turn
+            .id
+    };
     gates.stopped.notified().await;
     assert_eq!(
         interrupt(0, "unknown").await.unwrap_err(),

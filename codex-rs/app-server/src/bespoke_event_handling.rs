@@ -51,6 +51,7 @@ use codex_app_server_protocol::RequestId;
 use codex_app_server_protocol::ServerNotification;
 use codex_app_server_protocol::ServerRequestPayload;
 use codex_app_server_protocol::StrictReviewRequiredNotification;
+use codex_app_server_protocol::ThreadGoalUpdatedNotification;
 use codex_app_server_protocol::ThreadItem;
 use codex_app_server_protocol::ThreadItemPayload;
 use codex_app_server_protocol::ThreadRealtimeClosedNotification;
@@ -1297,9 +1298,19 @@ pub(crate) async fn apply_bespoke_event_handling(
             )
             .await;
         }
-        EventMsg::ThreadRolledBack(_)
-        | EventMsg::ThreadGoalUpdated(_)
-        | EventMsg::ThreadQueueChanged(_) => {}
+        EventMsg::ThreadGoalUpdated(thread_goal_event) => {
+            let notification = ThreadGoalUpdatedNotification {
+                thread_id: thread_goal_event.thread_id.to_string(),
+                turn_id: thread_goal_event.turn_id,
+                goal: thread_goal_event.goal.clone().into(),
+            };
+            outgoing
+                .send_global_server_notification(ServerNotification::ThreadGoalUpdated(
+                    notification,
+                ))
+                .await;
+        }
+        EventMsg::ThreadRolledBack(_) | EventMsg::ThreadQueueChanged(_) => {}
         EventMsg::ThreadSettingsApplied(_) => {
             let Some(notification) =
                 thread_settings_updated_notification(conversation_id, &conversation).await

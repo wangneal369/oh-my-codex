@@ -2,6 +2,7 @@
 
 //! Checks runtime release and notification delivery across listener shutdown and reconnect.
 
+use super::super::thread_goal_processor::ThreadGoalRequestProcessor;
 use super::super::thread_processor::ThreadRequestProcessor;
 use super::super::thread_processor::ThreadResumeTarget;
 use super::*;
@@ -25,6 +26,7 @@ use codex_arg0::Arg0DispatchPaths;
 use codex_core::context::ContextualUserFragment;
 use codex_core::context::InternalContextSource;
 use codex_core::context::InternalModelContextFragment;
+use codex_goal_extension::GoalService;
 use codex_login::AuthManager;
 use codex_protocol::user_input::UserInput;
 use codex_thread_store::PersistContext;
@@ -58,6 +60,15 @@ pub(super) async fn test_processor(
         &config.codex_home,
         outgoing.clone(),
     );
+    let thread_goal_processor = ThreadGoalRequestProcessor::new(
+        test.thread_manager.clone(),
+        outgoing.clone(),
+        config.clone(),
+        thread_state_manager.clone(),
+        /*state_db*/ None,
+        Arc::new(GoalService::new()),
+        config_manager.clone(),
+    );
     let processor = ThreadRequestProcessor::new(
         auth,
         test.thread_manager.clone(),
@@ -70,6 +81,7 @@ pub(super) async fn test_processor(
         thread_state_manager,
         thread_watch_manager,
         Arc::new(ThreadListState::default()),
+        thread_goal_processor,
         /*state_db*/ None,
         /*log_db*/ None,
         skills_watcher,
