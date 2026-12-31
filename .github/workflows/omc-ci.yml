@@ -6,7 +6,9 @@ on:
       - main
   push:
     branches:
-      - "feat/spec-39-*"
+      - main
+      - "feat/*"
+      - "fix/*"
   workflow_dispatch:
 
 permissions:
@@ -94,7 +96,7 @@ jobs:
         with:
           workspaces: codex-rs -> target
           cache-on-failure: true
-          shared-key: omc-ci-spec-39-${{ matrix.os }}
+          shared-key: omc-ci-${{ matrix.os }}
 
       - name: Run Python skill tests
         shell: bash
