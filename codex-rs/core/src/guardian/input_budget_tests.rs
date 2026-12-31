@@ -152,7 +152,9 @@ async fn cancelled_startup_does_not_record_unselected_review_evidence() {
 async fn feasibility_rejects_required_evidence_inside_the_reserved_margin() {
     let (session, mut turn) = crate::session::tests::make_session_and_context().await;
     let context = required_context("required action".to_owned());
-    let base = session.get_prompt_base_instructions().await;
+    let base = session
+        .get_prompt_base_instructions(turn.model_info())
+        .await;
     let prefix = omc_protocol::protocol::TruncationPolicy::Bytes(base.text.len()).token_budget();
     let model = Arc::make_mut(&mut Arc::make_mut(&mut turn.initial_settings).model_info);
     model.effective_context_window_percent = 100;
@@ -707,7 +709,11 @@ async fn compacted_review_restores_originals_once_and_persists_the_request_prefi
     let mut prompt = build_prompt(
         vec![],
         &step,
-        Some(session.get_prompt_base_instructions().await),
+        Some(
+            session
+                .get_prompt_base_instructions(step.settings.model_info.as_ref())
+                .await,
+        ),
     );
     let metadata = session
         .responses_metadata(&step, CodexResponsesRequestKind::Turn)

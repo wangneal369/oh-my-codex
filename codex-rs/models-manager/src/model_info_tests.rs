@@ -260,6 +260,31 @@ fn unknown_model_uses_builtin_instruction_template() {
 }
 
 #[test]
+fn fallback_model_context_window_override_above_272k_is_not_clamped() {
+    let model = model_info_from_slug("unknown-model");
+    let config = ModelsManagerConfig {
+        model_context_window: Some(1_000_000),
+        ..Default::default()
+    };
+
+    let updated = with_config_overrides(model, &config);
+
+    assert_eq!(updated.context_window, Some(1_000_000));
+    assert_eq!(updated.max_context_window, None);
+}
+
+#[test]
+fn fallback_model_uses_default_context_window_without_override() {
+    let model = model_info_from_slug("unknown-model");
+    let config = ModelsManagerConfig::default();
+
+    let updated = with_config_overrides(model, &config);
+
+    assert_eq!(updated.context_window, Some(272_000));
+    assert_eq!(updated.max_context_window, None);
+}
+
+#[test]
 fn model_context_window_override_clamps_to_max_context_window() {
     let mut model = model_info_from_slug("unknown-model");
     model.context_window = Some(273_000);
