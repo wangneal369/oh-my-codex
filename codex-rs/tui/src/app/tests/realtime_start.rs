@@ -5,85 +5,6 @@ use crate::app::tests::session_lifecycle_requests::recorded_params;
 use crate::app::tests::session_lifecycle_requests::start_recording_remote_app_server;
 use pretty_assertions::assert_eq;
 
-#[tokio::test]
-async fn cloud_voice_start_waits_off_ui_and_can_be_canceled() -> Result<()> {
-    use crate::chatwidget::start_voice_attempt_for_test;
-    use futures::FutureExt;
-
-    let (mut app, _events, mut ops) = make_test_app_with_channels().await;
-    let (client, mut requests, _server_events) =
-        codex_app_server_client::CloudClient::channel(/*capacity*/ 4);
-    let mut server = AppServerSession::new(
-        crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::Cloud(client),
-        crate::ThreadParamsMode::Cloud,
-    );
-    let thread_id = ThreadId::new();
-    let cloud = server.backend_id();
-    app.backend_registry.observe(cloud, thread_id);
-    app.bind_thread_view(Some(thread_id));
-    app.configure_test_thread_quiet(thread_id);
-    start_voice_attempt_for_test(&mut app.chat_widget, thread_id, /*attempt_id*/ 1);
-    while ops.try_recv().is_ok() {}
-    let mut tui = crate::tui::test_support::make_test_tui()?;
-    let created = AppEvent::RealtimeCallCreated {
-        thread_id,
-        attempt_id: 1,
-        result: Ok(crate::realtime_call::CreatedCall {
-            live_call: None,
-            call_id: "rtc_fixture".into(),
-            voice_session_id: uuid::Uuid::new_v4(),
-            answer_sdp: String::from("v=0\r\n").into(),
-        }),
-    };
-    Box::pin(app.handle_event(&mut tui, &mut server, created))
-        .now_or_never()
-        .expect("the UI must not wait for the Cloud start response")?;
-    let mut start = requests.try_recv().expect("Cloud start request");
-    assert!(matches!(
-        start.operation,
-        codex_app_server_client::CloudOperation::Request(request)
-            if matches!(&*request, codex_app_server_protocol::ClientRequest::ThreadRealtimeStart { params, .. }
-                if params.thread_id == thread_id.to_string()
-                    && params.client_managed_handoffs == Some(false))
-    ));
-    app.chat_widget.stop_realtime_conversation();
-    let stop = AppEvent::CodexOp(ops.try_recv()?);
-    assert_eq!(app.voice_backend_for_event(&stop), Some(cloud));
-    Box::pin(app.handle_event(&mut tui, &mut server, stop))
-        .now_or_never()
-        .expect("the UI must not wait for the Cloud stop response")?;
-    let stop = requests.try_recv().expect("Cloud stop queued behind start");
-    assert!(matches!(
-        stop.operation,
-        codex_app_server_client::CloudOperation::Request(request)
-            if matches!(&*request, codex_app_server_protocol::ClientRequest::ThreadRealtimeStop { params, .. }
-                if params.thread_id == thread_id.to_string())
-    ));
-    assert!(!start.response.is_closed());
-    assert_eq!(
-        app.chat_widget.reset_realtime_conversation(),
-        Some(thread_id)
-    );
-    start.response.closed().await;
-
-    start_voice_attempt_for_test(&mut app.chat_widget, thread_id, /*attempt_id*/ 2);
-    Box::pin(app.handle_event(
-        &mut tui,
-        &mut server,
-        AppEvent::CloudRealtimeAttached {
-            thread_id,
-            attempt_id: 1,
-            result: Err(color_eyre::eyre::eyre!("old start failed")),
-        },
-    ))
-    .await?;
-    assert!(
-        app.chat_widget
-            .is_starting_realtime_attempt(thread_id, /*attempt_id*/ 2)
-    );
-    Ok(())
-}
 
 #[tokio::test]
 async fn rejected_voice_start_does_not_leave_local_capture_active() -> Result<()> {
@@ -93,12 +14,10 @@ async fn rejected_voice_start_does_not_leave_local_capture_active() -> Result<()
             start_recording_remote_app_server(&app.config).await?;
         let thread_id = ThreadId::new();
         app.configure_test_thread_quiet(thread_id);
-        crate::chatwidget::activate_voice_for_thread(&mut app.chat_widget, thread_id);
-        assert!(app.chat_widget.may_receive_realtime_transcripts());
+        crate::chatwidget::activate_voice_for_thread(&mut app.thread_ledger.current_mut().chat_widget, thread_id);
+        assert!(app.thread_ledger.current_mut().chat_widget.may_receive_realtime_transcripts());
         if replay_only {
-            app.app_server_target = AppServerTarget::Remote {
-                endpoint: crate::resolve_remote_addr("ws://127.0.0.1:9")?,
-            };
+            app.app_server_target = AppServerTarget::Embedded;
             app.bind_thread_view(Some(thread_id));
             app.ensure_thread_channel(thread_id).mark_replay_only();
             assert!(app.thread_unavailable(thread_id));
@@ -115,7 +34,7 @@ async fn rejected_voice_start_does_not_leave_local_capture_active() -> Result<()
         ))
         .await?;
 
-        assert!(!app.chat_widget.may_receive_realtime_transcripts());
+        assert!(!app.thread_ledger.current_mut().chat_widget.may_receive_realtime_transcripts());
         assert!(recorded_params(&requests, "thread/realtime/start").is_empty());
         let rendered = std::iter::from_fn(|| events.try_recv().ok())
             .filter_map(|event| match event {
@@ -149,11 +68,9 @@ async fn rejected_voice_stop_clears_the_owned_session() -> Result<()> {
             start_recording_remote_app_server(&app.config).await?;
         let thread_id = ThreadId::new();
         app.configure_test_thread_quiet(thread_id);
-        crate::chatwidget::activate_voice_for_thread(&mut app.chat_widget, thread_id);
+        crate::chatwidget::activate_voice_for_thread(&mut app.thread_ledger.current_mut().chat_widget, thread_id);
         if replay_only {
-            app.app_server_target = AppServerTarget::Remote {
-                endpoint: crate::resolve_remote_addr("ws://127.0.0.1:9")?,
-            };
+            app.app_server_target = AppServerTarget::Embedded;
             app.bind_thread_view(Some(thread_id));
             app.ensure_thread_channel(thread_id).mark_replay_only();
         }
@@ -165,7 +82,7 @@ async fn rejected_voice_stop_clears_the_owned_session() -> Result<()> {
         ))
         .await?;
 
-        assert!(!app.chat_widget.may_receive_realtime_transcripts());
+        assert!(!app.thread_ledger.current_mut().chat_widget.may_receive_realtime_transcripts());
         assert!(recorded_params(&requests, "thread/realtime/stop").is_empty());
         app_server.shutdown().await?;
         proxy.await??;
@@ -179,7 +96,7 @@ async fn background_voice_closes_with_its_owner_not_the_visible_thread() -> Resu
         let (mut app, _events, mut ops) = make_test_app_with_channels().await;
         let owner = ThreadId::new();
         let visible = ThreadId::new();
-        crate::chatwidget::activate_voice_for_thread(&mut app.chat_widget, owner);
+        crate::chatwidget::activate_voice_for_thread(&mut app.thread_ledger.current_mut().chat_widget, owner);
         let (replacement, _, _, _) =
             crate::chatwidget::tests::make_chatwidget_manual_with_sender().await;
         app.replace_chat_widget(replacement);
@@ -204,7 +121,7 @@ async fn background_voice_closes_with_its_owner_not_the_visible_thread() -> Resu
             app.enqueue_thread_notification(closed, notification)
                 .await?;
         }
-        assert_eq!(app.chat_widget.thread_id(), Some(visible));
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(visible));
         assert_eq!(
             app.voice_owner_thread_id(),
             (!owner_closed).then_some(owner)
@@ -226,11 +143,11 @@ async fn stopped_cloud_voice_replays_a_caption_queued_before_unsubscribe() -> Re
     app.bind_test_backend(source.backend_id());
     app.ensure_thread_channel(thread).backend_id = Some(source.backend_id());
     app.backend_registry.observe(source.backend_id(), thread);
-    app.chat_widget.pending_cloud_turn_settings = Some(Default::default());
-    crate::chatwidget::activate_voice_for_thread(&mut app.chat_widget, thread);
-    let _attaching = app.chat_widget.begin_cloud_realtime_attachment();
-    app.chat_widget.stop_realtime_conversation();
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.pending_cloud_turn_settings = Some(Default::default());
+    crate::chatwidget::activate_voice_for_thread(&mut app.thread_ledger.current_mut().chat_widget, thread);
+    let _attaching = app.thread_ledger.current_mut().chat_widget.begin_cloud_realtime_attachment();
+    app.thread_ledger.current_mut().chat_widget.stop_realtime_conversation();
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::ThreadRealtimeClosed(ThreadRealtimeClosedNotification {
             thread_id: thread.to_string(),
             reason: Some("requested".into()),
@@ -244,7 +161,7 @@ async fn stopped_cloud_voice_replays_a_caption_queued_before_unsubscribe() -> Re
             text: text.into(),
         })
     };
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_server_notification(caption("user", "user final"), /*replay_kind*/ None);
     assert_eq!(app.voice_owner_thread_id(), None);
     let (local_widget, _, _, _) =
@@ -280,8 +197,8 @@ async fn stopped_cloud_voice_replays_a_caption_queued_before_unsubscribe() -> Re
         /*initial_user_message*/ None,
     )
     .await?;
-    let records = app.chat_widget.realtime_transcript_cells_for_replay();
-    let cells = app.chat_widget.take_realtime_transcript_history();
+    let records = app.thread_ledger.current_mut().chat_widget.realtime_transcript_cells_for_replay();
+    let cells = app.thread_ledger.current_mut().chat_widget.take_realtime_transcript_history();
     for text in ["user final", "last words from Cloud"] {
         assert!(records.iter().any(|r| r.text == text && r.complete));
     }
@@ -308,7 +225,7 @@ async fn local_thread_removal_and_direct_voice_stop_use_their_respective_backend
     assert_ne!(local.backend_id(), parked.backend_id());
     app.backend_registry.connect(&parked);
     app.backend_registry.observe(parked.backend_id(), owner);
-    crate::chatwidget::activate_voice_for_thread(&mut app.chat_widget, owner);
+    crate::chatwidget::activate_voice_for_thread(&mut app.thread_ledger.current_mut().chat_widget, owner);
     let (visible, _, _, _) = crate::chatwidget::tests::make_chatwidget_manual_with_sender().await;
     app.replace_chat_widget(visible);
 
@@ -372,7 +289,7 @@ async fn lifecycle_actions_stop_parked_voice_before_removing_owner() -> Result<(
         } else {
             root
         };
-        crate::chatwidget::activate_voice_for_thread(&mut app.chat_widget, owner);
+        crate::chatwidget::activate_voice_for_thread(&mut app.thread_ledger.current_mut().chat_widget, owner);
         let (replacement, _, _, _) =
             crate::chatwidget::tests::make_chatwidget_manual_with_sender().await;
         app.replace_chat_widget(replacement);
@@ -387,9 +304,7 @@ async fn lifecycle_actions_stop_parked_voice_before_removing_owner() -> Result<(
             ))
             .await?;
             app.bind_thread_view(Some(root));
-            app.app_server_target = AppServerTarget::Remote {
-                endpoint: crate::resolve_remote_addr("ws://127.0.0.1:9")?,
-            };
+            app.app_server_target = AppServerTarget::Embedded;
             match action {
                 AgentsOverviewAction::Archive => {
                     Box::pin(app.archive_current_thread(&mut tui, &mut server)).await?;
@@ -425,7 +340,7 @@ async fn lifecycle_actions_stop_parked_voice_before_removing_owner() -> Result<(
 #[tokio::test]
 async fn voice_mute_shortcut_reaches_the_active_widget() -> Result<()> {
     let (mut app, mut events, _) = make_test_app_with_channels().await;
-    crate::chatwidget::activate_voice_for_thread(&mut app.chat_widget, ThreadId::new());
+    crate::chatwidget::activate_voice_for_thread(&mut app.thread_ledger.current_mut().chat_widget, ThreadId::new());
     let mut server = crate::start_embedded_app_server_for_picker(&app.config).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     app.handle_tui_event(

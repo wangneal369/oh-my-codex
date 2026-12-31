@@ -48,12 +48,12 @@ impl App {
         if self.current_displayed_thread_id() == Some(thread_id) {
             let message = if features.is_none() {
                 "Could not check whether goals are enabled. Try again."
-            } else if self.chat_widget.persistent_mode_available() {
+            } else if self.thread_ledger.current_mut().chat_widget.persistent_mode_available() {
                 PERSISTENT_GOAL_USAGE
             } else {
                 "Goal tools are disabled in this chat. Use /new to start a chat with goals."
             };
-            self.chat_widget.add_error_message(message.into());
+            self.thread_ledger.current_mut().chat_widget.add_error_message(message.into());
         }
         true
     }
@@ -71,7 +71,7 @@ impl App {
         let response = match result {
             Ok(response) => response,
             Err(err) => {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_error_message(thread_goal_error_message("read", &err));
                 return;
             }
@@ -81,17 +81,17 @@ impl App {
             if self.goal_tools_disabled(app_server, thread_id).await {
                 return;
             }
-            let usage = if self.chat_widget.persistent_mode_available() {
+            let usage = if self.thread_ledger.current_mut().chat_widget.persistent_mode_available() {
                 PERSISTENT_GOAL_USAGE
             } else {
                 GOAL_USAGE
             };
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .add_info_message(usage.into(), Some("No goal is currently set.".to_string()));
             return;
         };
 
-        self.chat_widget.show_goal_summary(goal);
+        self.thread_ledger.current_mut().chat_widget.show_goal_summary(goal);
     }
 
     pub(super) async fn maybe_prompt_resume_paused_goal_after_resume(
@@ -99,7 +99,7 @@ impl App {
         app_server: &mut AppServerSession,
         thread_id: ThreadId,
     ) {
-        if self.chat_widget.has_misalignment_policy_violation() {
+        if self.thread_ledger.current_mut().chat_widget.has_misalignment_policy_violation() {
             return;
         }
 
@@ -123,7 +123,7 @@ impl App {
             goal.status,
             ThreadGoalStatus::Paused | ThreadGoalStatus::Blocked | ThreadGoalStatus::UsageLimited
         ) {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .show_resume_paused_goal_prompt(thread_id, goal.objective);
         }
     }
@@ -146,7 +146,7 @@ impl App {
         let response = match result {
             Ok(response) => response,
             Err(err) => {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_error_message(thread_goal_error_message("read", &err));
                 return;
             }
@@ -163,13 +163,13 @@ impl App {
         {
             Ok(objective) => goal.objective = objective,
             Err(err) => {
-                self.chat_widget.add_error_message(err.to_string());
+                self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
             }
         }
         if self.current_displayed_thread_id() != Some(thread_id) {
             return;
         }
-        self.chat_widget.show_goal_edit_prompt(thread_id, goal);
+        self.thread_ledger.current_mut().chat_widget.show_goal_edit_prompt(thread_id, goal);
     }
 
     pub(super) async fn set_thread_goal_draft(
@@ -201,7 +201,7 @@ impl App {
                     None => mode,
                 },
                 Err(err) => {
-                    self.chat_widget
+                    self.thread_ledger.current_mut().chat_widget
                         .add_error_message(thread_goal_error_message("read", &err));
                     return;
                 }
@@ -220,7 +220,7 @@ impl App {
             Ok(materialized) => materialized,
             Err(err) => {
                 if self.current_displayed_thread_id() == Some(thread_id) {
-                    self.chat_widget.add_error_message(err.to_string());
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
                 }
                 return;
             }
@@ -235,7 +235,7 @@ impl App {
                 if self.current_displayed_thread_id() != Some(thread_id) {
                     return;
                 }
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_error_message(thread_goal_error_message("replace", &err));
                 return;
             }
@@ -260,11 +260,11 @@ impl App {
                 if self.current_displayed_thread_id() != Some(thread_id) {
                     return;
                 }
-                self.chat_widget.add_info_message(
+                self.thread_ledger.current_mut().chat_widget.add_info_message(
                     format!("Goal {}", goal_status_label(response.goal.status)),
                     Some(goal_usage_summary(&response.goal)),
                 );
-                self.chat_widget.maybe_send_next_queued_input();
+                self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
             }
             Err(err) => {
                 cleanup_materialized_goal_files(app_server, output_dir).await;
@@ -272,7 +272,7 @@ impl App {
                     return;
                 }
                 let action = if replacing_goal { "replace" } else { "set" };
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_error_message(thread_goal_error_message(action, &err));
             }
         }
@@ -308,18 +308,18 @@ impl App {
         }
 
         match result {
-            Ok(response) => self.chat_widget.add_info_message(
+            Ok(response) => self.thread_ledger.current_mut().chat_widget.add_info_message(
                 format!("Goal {}", goal_status_label(response.goal.status)),
                 Some(goal_usage_summary(&response.goal)),
             ),
-            Err(_) if confirmed_missing && self.chat_widget.persistent_mode_available() => {
+            Err(_) if confirmed_missing && self.thread_ledger.current_mut().chat_widget.persistent_mode_available() => {
                 self.show_missing_thread_goal();
             }
-            Err(_) if confirmed_missing => self.chat_widget.add_error_message(
+            Err(_) if confirmed_missing => self.thread_ledger.current_mut().chat_widget.add_error_message(
                 "No goal is set. Use `/goal <objective>` to create one.".to_string(),
             ),
             Err(err) => self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .add_error_message(thread_goal_error_message("update", &err)),
         }
     }
@@ -337,17 +337,17 @@ impl App {
         match result {
             Ok(response) => {
                 if response.cleared {
-                    self.chat_widget
+                    self.thread_ledger.current_mut().chat_widget
                         .add_info_message("Goal cleared".to_string(), /*hint*/ None);
                 } else {
-                    self.chat_widget.add_info_message(
+                    self.thread_ledger.current_mut().chat_widget.add_info_message(
                         "No goal to clear".to_string(),
                         Some("This thread does not currently have a goal.".to_string()),
                     );
                 }
             }
             Err(err) => self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .add_error_message(thread_goal_error_message("clear", &err)),
         }
     }
@@ -381,7 +381,7 @@ impl App {
                 ..Default::default()
             },
         ];
-        self.chat_widget.show_selection_view(SelectionViewParams {
+        self.thread_ledger.current_mut().chat_widget.show_selection_view(SelectionViewParams {
             title: Some("Replace goal?".to_string()),
             subtitle: Some(format!(
                 "New objective: {}",
@@ -394,13 +394,13 @@ impl App {
     }
 
     fn show_missing_thread_goal(&mut self) {
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .add_error_message("No goal is currently set.".to_string());
-        if self.chat_widget.persistent_mode_available() {
-            self.chat_widget
+        if self.thread_ledger.current_mut().chat_widget.persistent_mode_available() {
+            self.thread_ledger.current_mut().chat_widget
                 .add_info_message(PERSISTENT_GOAL_USAGE.into(), /*hint*/ None);
         } else {
-            self.chat_widget.add_info_message(
+            self.thread_ledger.current_mut().chat_widget.add_info_message(
                 GOAL_USAGE.to_string(),
                 Some("Create a goal before editing it.".to_string()),
             );
@@ -464,50 +464,6 @@ mod tests {
 
     use super::*;
 
-    #[tokio::test]
-    async fn thread_goal_pause_after_replacement_suggests_retry() {
-        use crate::app::tests::make_test_app_with_channels;
-        use crate::app::tests::next_history_message;
-        use codex_app_server_client::AppServerClient;
-        use codex_app_server_client::CloudClient;
-        use codex_app_server_client::CloudOperation;
-        use codex_app_server_protocol::JSONRPCErrorError;
-
-        let (mut app, mut events, _ops) = make_test_app_with_channels().await;
-        let replacement = test_goal(ThreadGoalStatus::Active);
-        let thread_id = ThreadId::from_string(&replacement.thread_id).unwrap();
-        app.activate_thread_channel(thread_id).await;
-        let (client, mut commands, _events) = CloudClient::channel(/*capacity*/ 1);
-        let mut server = AppServerSession::new(
-            crate::backend_id::BackendId::new(),
-            AppServerClient::Cloud(client),
-            crate::ThreadParamsMode::Remote,
-        );
-        let replies = tokio::spawn(async move {
-            let error = JSONRPCErrorError {
-                code: -32600,
-                message: format!("cannot update goal for thread {thread_id}: no goal exists"),
-                data: None,
-            };
-            let current = serde_json::json!({ "goal": replacement });
-            for (method, reply) in [
-                ("thread/goal/set", Err(error)),
-                ("thread/goal/get", Ok(current)),
-            ] {
-                let command = commands.recv().await.unwrap();
-                let CloudOperation::Request(request) = command.operation else {
-                    panic!("expected {method}");
-                };
-                assert_eq!(request.method_name(), method);
-                command.response.send(Ok(reply)).unwrap();
-            }
-        });
-        app.set_thread_goal_status(&mut server, thread_id, ThreadGoalStatus::Paused)
-            .await;
-        drop(server);
-        replies.await.unwrap();
-        insta::assert_snapshot!(next_history_message(&mut events), @"■ Couldn't update the goal. Use `/goal edit` to check the current objective before retrying.");
-    }
 
     #[test]
     fn thread_goal_error_message_explains_temporary_session() {

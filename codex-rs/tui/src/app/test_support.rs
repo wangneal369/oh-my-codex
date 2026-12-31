@@ -38,13 +38,13 @@ impl App {
     }
 
     pub(super) fn prepend_older_transcript_cells(&mut self, cells: Vec<Arc<dyn HistoryCell>>) {
-        self.thread_views
+        self.thread_ledger
             .current_mut()
             .prepend_older_transcript_cells(cells, self.overlay.as_mut());
     }
 
     pub(super) fn join_older_activity_group(&mut self, boundary: usize, turns: &[Turn]) {
-        self.thread_views.current_mut().join_older_activity_group(
+        self.thread_ledger.current_mut().join_older_activity_group(
             boundary,
             turns,
             self.overlay.as_mut(),
@@ -67,7 +67,7 @@ impl App {
     fn set_test_displayed_thread(&mut self, thread_id: ThreadId) {
         if self.active_thread_id().is_none() {
             self.bind_thread_view(Some(thread_id));
-            self.thread_views.detach();
+            self.thread_ledger.detach();
         }
     }
 
@@ -108,7 +108,7 @@ impl App {
 
     pub(super) fn configure_test_session(&mut self, session: ThreadSessionState) {
         self.set_test_displayed_thread(session.thread_id);
-        self.chat_widget.handle_thread_session(session);
+        self.thread_ledger.current_mut().chat_widget.handle_thread_session(session);
     }
 
     pub(super) fn configure_test_thread_quiet(&mut self, thread_id: ThreadId) {
@@ -118,7 +118,7 @@ impl App {
 
     pub(super) fn configure_test_session_quiet(&mut self, session: ThreadSessionState) {
         self.set_test_displayed_thread(session.thread_id);
-        self.chat_widget.handle_thread_session_quiet(session);
+        self.thread_ledger.current_mut().chat_widget.handle_thread_session_quiet(session);
     }
 }
 
@@ -175,7 +175,7 @@ pub(crate) async fn make_test_app() -> Box<App> {
         local_settings: chat_widget.local_settings.clone(),
         app_event_tx,
         model_offers: Default::default(),
-        thread_views: ThreadViews::new(Default::default(), chat_widget),
+        thread_ledger: ThreadLedger::new(Default::default(), chat_widget),
         workspace_command_runner: None,
         backend_preference_context: backend_selection::BackendPreferenceContext::new(
             &config,
@@ -197,7 +197,6 @@ pub(crate) async fn make_test_app() -> Box<App> {
         overlay: None,
         retained_analytics: None,
         pending_thread_switch_resets: 0,
-        pending_input_drain: None,
         enhanced_keys_supported: false,
         keymap: crate::keymap::RuntimeKeymap::defaults(),
         key_chord_matcher: crate::keymap::KeyChordMatcher::default(),
@@ -205,7 +204,6 @@ pub(crate) async fn make_test_app() -> Box<App> {
         status_line_invalid_items_warned: Arc::new(AtomicBool::new(false)),
         terminal_title_invalid_items_warned: Arc::new(AtomicBool::new(false)),
         tui_log_dir: Default::default(),
-        feedback: codex_feedback::CodexFeedback::new(),
         feedback_audience: FeedbackAudience::External,
         environment_manager: Arc::new(EnvironmentManager::default_for_tests()),
         app_server_target: crate::AppServerTarget::Embedded,
@@ -217,10 +215,7 @@ pub(crate) async fn make_test_app() -> Box<App> {
             owner: crate::terminal_capabilities::PasteOwner::Application,
         },
         reconnect: Default::default(),
-        daemon_cli_executable: None,
         pending_update_action: None,
-        daemon_restart: None,
-        remote_control_pending: false,
         pending_shutdown_exit_thread_id: None,
         windows_sandbox: WindowsSandboxState::default(),
         threads: Default::default(),
@@ -237,21 +232,12 @@ pub(crate) async fn make_test_app() -> Box<App> {
         passive_link_drag: None,
         sidebar_press: None,
         dynamic_tool_status_updates: tokio::sync::broadcast::channel(/*capacity*/ 64).0,
-        pending_startup_thread_start: false,
-        pending_server_version_notice: None,
-        pending_open_resume_picker: false,
-        pending_working_directory_change: None,
-        pending_start_managed_worktree: None,
-        pending_managed_worktree_creation: false,
-        pending_managed_worktree_created: None,
-        pending_managed_worktree_transition: None,
-        pending_managed_worktree_attach: None,
+        dispatcher: event_dispatch::EventDispatcher::default(),
         startup_protected_input_boundary: false,
         startup_pending_protected_request: false,
         account_email_request_id: None,
         rate_limit_hard_stop_generation: 0,
         rate_limit_refresh_state: Default::default(),
-        pending_mcp_login_start: None,
         active_mcp_login_ids: HashMap::new(),
         pending_toggles: Default::default(),
         _test_codex_home: test_codex_home,

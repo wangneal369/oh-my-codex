@@ -26,8 +26,6 @@ use codex_sandboxing::SandboxType;
 use codex_sandboxing::SpawnOptions;
 use codex_utils_pty::ExecCommandSession;
 use codex_utils_pty::ProcessSignal as PtyProcessSignal;
-use opentelemetry::trace::SpanContext;
-use opentelemetry::trace::TraceContextExt;
 use tokio::sync::Mutex;
 use tokio::sync::Notify;
 use tokio::sync::mpsc;
@@ -300,7 +298,6 @@ impl LocalProcess {
         params: ExecParams,
         mut telemetry: ProcessTelemetry,
     ) -> Result<(ExecResponse, watch::Sender<u64>, ExecProcessEventLog), JSONRPCErrorError> {
-        telemetry.launch_context = telemetry.launch_context.filter(SpanContext::is_valid);
         let metadata = params.metadata.as_ref();
         telemetry.thread_id = metadata
             .and_then(|metadata| metadata.thread_id.as_ref())
@@ -1129,14 +1126,8 @@ fn watch_exit(
     output_notify: Arc<Notify>,
     telemetry: ProcessTelemetry,
 ) -> impl std::future::Future<Output = ()> + Send {
-    // Set the copied OTEL parent before entering; never retain the RPC tracing span.
     let process_span = tracing::info_span!(parent: None, "codex.exec_server.process");
-    if let Some(launch_context) = &telemetry.launch_context {
-        codex_otel::set_parent_from_context(
-            &process_span,
-            opentelemetry::Context::new().with_remote_span_context(launch_context.clone()),
-        );
-    }
+    let _ = &telemetry.launch_context;
     async move {
         let exit_code = exit_rx.await.unwrap_or(-1);
         let pending_exit = {

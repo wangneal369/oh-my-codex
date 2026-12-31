@@ -12,15 +12,28 @@ use codex_protocol::error::Result as CodexResult;
 use codex_protocol::protocol::MultiAgentVersion;
 use codex_protocol::protocol::SessionSource;
 use codex_protocol::protocol::SubAgentSource;
-use std::sync::Arc;
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use tokio_util::sync::DropGuard;
 
 /// Task registration and interruption snapshot these under the active-turn lock.
 /// A task taken out of the active turn for abort can still hold its slot.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct WorkerSlots(Vec<CancellationToken>);
+
+impl WorkerSlots {
+    pub(super) fn track_new_slot(&mut self) -> DropGuard {
+        self.0.retain(|slot| !slot.is_cancelled());
+        let released = CancellationToken::new();
+        self.0.push(released.clone());
+        released.drop_guard()
+    }
+
+    #[cfg(test)]
+    pub(super) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
 
 impl SessionIo {
     pub(crate) async fn stop_worker(&self) -> CodexResult<()> {
@@ -71,22 +84,12 @@ impl Session {
     }
 
     pub(crate) fn track_worker_slot(&self) -> Option<DropGuard> {
-        if self.multi_agent_version() != Some(MultiAgentVersion::V3) {
-            return None;
-        }
-        let mut slots = self.worker_slots().0.clone();
-        slots.retain(|slot| !slot.is_cancelled());
-        let released = CancellationToken::new();
-        slots.push(released.clone());
-        self.services
-            .thread_extension_data
-            .insert(WorkerSlots(slots));
-        Some(released.drop_guard())
+        self.turn_coordinator
+            .track_worker_slot(self.multi_agent_version() == Some(MultiAgentVersion::V3))
     }
 
-    pub(super) fn worker_slots(&self) -> Arc<WorkerSlots> {
-        self.services
-            .thread_extension_data
-            .get_or_init(WorkerSlots::default)
+    #[cfg(test)]
+    pub(super) fn worker_slots(&self) -> std::sync::Arc<WorkerSlots> {
+        self.turn_coordinator.worker_slots()
     }
 }

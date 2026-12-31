@@ -22,6 +22,8 @@ use codex_protocol::openai_models::ModelInfo;
 use codex_protocol::protocol::AgentStatus;
 use codex_protocol::protocol::InterAgentCommunication;
 use codex_protocol::protocol::MultiAgentVersion;
+use codex_protocol::turn_input::InjectedResponseItem;
+use codex_protocol::turn_input::ItemRetention;
 use codex_thread_store::PersistContext;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -206,18 +208,17 @@ impl Session {
         &self,
         input: Vec<T>,
     ) -> Result<(), Vec<T>> {
-        let mut active = self.active_turn.lock().await;
-        let Some(queue) = active.as_mut().and_then(ActiveTurn::input_mut) else {
-            return Err(input);
-        };
-        self.input_queue.enqueue_and_notify(
-            queue,
-            input
-                .into_iter()
-                .map(Into::into)
-                .map(PendingTurnInput::ResponseItem),
-        );
-        Ok(())
+        self.turn_coordinator
+            .enqueue_if_input_open(input, |queue, input| {
+                self.input_queue.enqueue_and_notify(
+                    queue,
+                    input
+                        .into_iter()
+                        .map(Into::into)
+                        .map(PendingTurnInput::ResponseItem),
+                );
+            })
+            .await
     }
 
     /// Injects hook context into the running turn atomically.
@@ -225,18 +226,17 @@ impl Session {
         &self,
         input: Vec<ResponseItem>,
     ) -> Result<(), Vec<ResponseItem>> {
-        let mut active = self.active_turn.lock().await;
-        let Some(running) = active.as_mut().and_then(ActiveTurn::running_mut) else {
-            return Err(input);
-        };
-        self.input_queue.enqueue_and_notify(
-            &mut running.pending_input,
-            input
-                .into_iter()
-                .map(ResponseItemEnvelope::new)
-                .map(PendingTurnInput::ResponseItem),
-        );
-        Ok(())
+        self.turn_coordinator
+            .enqueue_if_running(input, |queue, input| {
+                self.input_queue.enqueue_and_notify(
+                    queue,
+                    input
+                        .into_iter()
+                        .map(ResponseItemEnvelope::new)
+                        .map(PendingTurnInput::ResponseItem),
+                );
+            })
+            .await
     }
 
     /// Applies client developer-message retention before queueing or recording items.
@@ -268,64 +268,71 @@ impl Session {
         mut items: Vec<ResponseItemEnvelope>,
     ) -> CodexResult<ClientDelivery> {
         let hosted = turn_context.config.multi_agent_v2.disable_native_tools;
-        let (mut active, state) = if hosted {
-            let (active, state) = self.lock_active_with(&self.state).await;
-            (active, Some(state))
-        } else {
-            (self.active_turn.lock().await, None)
-        };
-        let mut mail_ids = HashSet::new();
-        if let Some(state) = state {
-            // Completion can move mail into history after the host's retry check.
-            // Check both owners while the active turn cannot change.
-            let turn = active.as_ref();
-            let history = &state.history;
-            items.retain(|item| match &item.item {
-                ResponseItem::AgentMessage { id: Some(id), .. } => {
-                    !turn.is_some_and(|turn| turn.injected_mail_ids.contains(id))
-                        && !history
-                            .raw_items()
-                            .rev()
-                            .any(|saved| saved.id() == Some(id))
-                        && mail_ids.insert(id.clone())
+        let deliver = |active: &mut Option<ActiveTurn>,
+                       state: Option<&crate::state::SessionState>|
+         -> CodexResult<ClientDelivery> {
+            let mut mail_ids = HashSet::new();
+            if let Some(state) = state {
+                // Completion can move mail into history after the host's retry check.
+                // Check both owners while the active turn cannot change.
+                let turn = active.as_ref();
+                let history = &state.history;
+                items.retain(|item| match &item.item {
+                    ResponseItem::AgentMessage { id: Some(id), .. } => {
+                        !turn.is_some_and(|turn| turn.injected_mail_ids.contains(id))
+                            && !history
+                                .raw_items()
+                                .rev()
+                                .any(|saved| saved.id() == Some(id))
+                            && mail_ids.insert(id.clone())
+                    }
+                    _ => true,
+                });
+                if items.is_empty() {
+                    return Ok(ClientDelivery::Queued);
                 }
-                _ => true,
-            });
-            if items.is_empty() {
+            }
+            // The recording context can differ from the task that will consume these items.
+            if let Some(running) = active.as_ref().and_then(ActiveTurn::running) {
+                cyber_fallback::before_steer(&running.turn_context)
+                    .map_err(|_| cyber_fallback::steer_error())?;
+            }
+            if hosted && self.input_queue.try_enqueue_after_followup(&mut items) {
+                if let Some(turn) = active.as_mut() {
+                    turn.injected_mail_ids.extend(mail_ids);
+                }
                 return Ok(ClientDelivery::Queued);
             }
-        }
-        // The recording context can differ from the task that will consume these items.
-        if let Some(running) = active.as_ref().and_then(ActiveTurn::running) {
-            cyber_fallback::before_steer(&running.turn_context)
-                .map_err(|_| cyber_fallback::steer_error())?;
-        }
-        if hosted && self.input_queue.try_enqueue_after_followup(&mut items) {
-            if let Some(turn) = active.as_mut() {
-                turn.injected_mail_ids.extend(mail_ids);
+            // Keep hosted input with the mail that triggered this wake until a task
+            // owns it. Other reservations can already have earlier input queued.
+            let waking_for_mail = hosted
+                && active
+                    .as_ref()
+                    .is_some_and(|turn| turn.from_recorded_mail && turn.running().is_none());
+            if !waking_for_mail
+                && let Some(active_turn) = active.as_mut()
+                && let Some(queue) = active_turn.input_mut()
+            {
+                self.input_queue
+                    .enqueue_and_notify(queue, items.into_iter().map(PendingTurnInput::ResponseItem));
+                // Publish the IDs under the same lock, only after enqueue succeeds.
+                active_turn.injected_mail_ids.extend(mail_ids);
+                return Ok(ClientDelivery::Queued);
             }
-            return Ok(ClientDelivery::Queued);
+            Ok(ClientDelivery::Record {
+                items,
+                finishing: active.as_ref().and_then(ActiveTurn::input_barrier),
+            })
+        };
+        if hosted {
+            self.turn_coordinator
+                .with_active_turn_and(&self.state, |active, state| deliver(active, Some(state)))
+                .await
+        } else {
+            self.turn_coordinator
+                .update_active_turn(|active| deliver(active, None))
+                .await
         }
-        // Keep hosted input with the mail that triggered this wake until a task
-        // owns it. Other reservations can already have earlier input queued.
-        let waking_for_mail = hosted
-            && active
-                .as_ref()
-                .is_some_and(|turn| turn.from_recorded_mail && turn.running().is_none());
-        if !waking_for_mail
-            && let Some(active_turn) = active.as_mut()
-            && let Some(queue) = active_turn.input_mut()
-        {
-            self.input_queue
-                .enqueue_and_notify(queue, items.into_iter().map(PendingTurnInput::ResponseItem));
-            // Publish the IDs under the same lock, only after enqueue succeeds.
-            active_turn.injected_mail_ids.extend(mail_ids);
-            return Ok(ClientDelivery::Queued);
-        }
-        Ok(ClientDelivery::Record {
-            items,
-            finishing: active.as_ref().and_then(ActiveTurn::input_barrier),
-        })
     }
 
     #[tracing::instrument(
@@ -450,12 +457,7 @@ impl Session {
         let Err(items) = self.inject_if_running(items).await else {
             return;
         };
-        let finishing = self
-            .active_turn
-            .lock()
-            .await
-            .as_ref()
-            .and_then(ActiveTurn::input_barrier);
+        let finishing = self.turn_coordinator.input_barrier().await;
         if let Some(finishing) = finishing {
             finishing.cancelled().await;
         }
@@ -469,6 +471,69 @@ impl Session {
         };
         self.record_conversation_items(turn_context, turn_context.model_info(), &items)
             .await;
+    }
+
+    /// Injects Responses items with persisted retention policies. After the durable checkpoint,
+    /// plaintext agent mail follows the same wake policy for native and hosted roots.
+    pub(crate) async fn inject_response_items_with_retention(
+        self: &Arc<Self>,
+        items: Vec<impl Into<InjectedResponseItem>>,
+    ) -> CodexResult<()> {
+        let items: Vec<InjectedResponseItem> = items.into_iter().map(Into::into).collect();
+        let agent_mail = items
+            .iter()
+            .all(|item| item.retention == ItemRetention::Unspecified)
+            && plaintext_agent_messages(items.iter().map(|item| &item.item)).is_some();
+        let recorded_through = self.record_injected_items(items).await?;
+        self.checkpoint_client_injection(agent_mail.then_some(recorded_through))
+            .await?;
+        Ok(())
+    }
+
+    /// Validates and records raw client-injected Responses items immediately before
+    /// admitting a user turn or durable checkpoint.
+    pub(crate) async fn record_injected_items(
+        self: &Arc<Self>,
+        items: Vec<impl Into<InjectedResponseItem>>,
+    ) -> CodexResult<u64> {
+        if items.is_empty() {
+            return Err(CodexErr::InvalidRequest(
+                "items must not be empty".to_string(),
+            ));
+        }
+        let items: Vec<InjectedResponseItem> = items.into_iter().map(Into::into).collect();
+        for item in &items {
+            self.validate_injected_response_item(&item.item)?;
+        }
+        Self::validate_item_retention(&items)?;
+        let turn_context = self.history_injection_context().await?;
+        self.inject_client_response_items(items, &turn_context)
+            .await
+    }
+
+    fn validate_item_retention(items: &[InjectedResponseItem]) -> CodexResult<()> {
+        let mut indexed_items = items.iter().enumerate();
+        while let Some((index, item)) = indexed_items.next() {
+            if matches!(
+                item.retention,
+                ItemRetention::Unspecified | ItemRetention::Default
+            ) {
+                continue;
+            }
+            let needs_call = crate::tools::output_call_id(&item.item).is_some()
+                && !matches!(&item.item, ResponseItem::ToolSearchOutput { execution, .. } if execution == "server");
+            if (crate::tools::input_call_id(&item.item).is_some() || needs_call)
+                && !indexed_items.next().is_some_and(|(_, output)| {
+                    output.retention == item.retention
+                        && crate::tools::is_matching_tool_output(&item.item, &output.item)
+                })
+            {
+                return Err(CodexErr::InvalidRequest(format!(
+                    "items[{index}]: retained tool calls and outputs must be adjacent in the same request, call first, with the same retention policy"
+                )));
+            }
+        }
+        Ok(())
     }
 }
 

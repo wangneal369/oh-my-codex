@@ -41,7 +41,7 @@ impl State {
 impl App {
     /// Settings can disable Dots one event before the visible widget is replaced.
     pub(super) fn dot_is_active(&self) -> bool {
-        self.chat_widget.dot_room.is_some() && self.config.features.enabled(Feature::TuiDots)
+        self.thread_ledger.current().chat_widget.dot_room.is_some() && self.config.features.enabled(Feature::TuiDots)
     }
 
     pub(super) async fn revoke_dot_access(
@@ -50,20 +50,20 @@ impl App {
         server: &mut AppServerSession,
         id: &str,
     ) -> Result<()> {
-        if self.chat_widget.opening_dot.as_ref().is_some_and(|job| {
+        if self.thread_ledger.current_mut().chat_widget.opening_dot.as_ref().is_some_and(|job| {
             job.target
                 .as_deref()
                 .or(self.threads.dots.primary_id.as_deref())
                 == Some(id)
         }) {
-            self.chat_widget.opening_dot = None;
+            self.thread_ledger.current_mut().chat_widget.opening_dot = None;
         }
         self.threads.dots.directory.remove(id);
         self.repaint_agents_overview();
         if self.threads.dots.primary_id.as_deref() == Some(id) {
             self.threads.dots.primary_id = None;
         }
-        if self.chat_widget.dot_room.is_some()
+        if self.thread_ledger.current_mut().chat_widget.dot_room.is_some()
             && self
                 .threads
                 .dots
@@ -72,7 +72,7 @@ impl App {
                 .is_some_and(|room| room.profile.id == id)
         {
             self.leave_dot(tui, server, /*close*/ true).await?;
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .add_error_message("This Dot is unavailable.".into());
         } else {
             self.threads.dots.close_room(id);
@@ -86,7 +86,7 @@ impl App {
         let enabled = self.config.features.enabled(Feature::TuiDots);
         if enabled
             != self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .config_ref()
                 .features
                 .enabled(Feature::TuiDots)
@@ -98,7 +98,7 @@ impl App {
                 }
             } else {
                 self.threads.dots.directory = Default::default();
-                self.chat_widget.opening_dot = None;
+                self.thread_ledger.current_mut().chat_widget.opening_dot = None;
                 // Loaded has installed a widget, but it doesn't own the parked draft or
                 // history yet. Don't let a resumed worker paint that history into it.
                 if let Some(room) = &self.threads.dots.room
@@ -111,7 +111,7 @@ impl App {
             self.restart_dot_subscription();
             if !enabled
                 && let Some(room) = &self.threads.dots.room
-                && self.chat_widget.dot_room.as_ref() == Some(&room.profile.messaging_room_id)
+                && self.thread_ledger.current_mut().chat_widget.dot_room.as_ref() == Some(&room.profile.messaging_room_id)
             {
                 self.app_event_tx
                     .send(AppEvent::Dot(Event::OptOut(room.generation)));
@@ -164,8 +164,8 @@ impl App {
         if self.overview_selected_index().is_some() {
             self.discover_dot_for_agents(server);
         }
-        if self.chat_widget.opening_dot.take().is_some() {
-            self.chat_widget.request_redraw();
+        if self.thread_ledger.current_mut().chat_widget.opening_dot.take().is_some() {
+            self.thread_ledger.current_mut().chat_widget.request_redraw();
         }
         if let Some(room) = &self.threads.dots.room {
             let client = room.client.clone();
@@ -189,10 +189,10 @@ impl App {
         if self.threads.dots.room_for_generation(id).is_none() {
             return Ok(());
         }
-        self.chat_widget.opening_dot = None;
-        if self.chat_widget.dot_room.is_some() {
+        self.thread_ledger.current_mut().chat_widget.opening_dot = None;
+        if self.thread_ledger.current_mut().chat_widget.dot_room.is_some() {
             self.leave_dot(tui, server, /*close*/ true).await?;
-            self.chat_widget.add_info_message(
+            self.thread_ledger.current_mut().chat_widget.add_info_message(
                 "Your Dot connection closed. Use /dot to reconnect with the current account."
                     .into(),
                 /*hint*/ None,

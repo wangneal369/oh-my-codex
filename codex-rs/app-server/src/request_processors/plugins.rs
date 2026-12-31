@@ -1,4 +1,3 @@
-use super::apps_processor::APP_READ_MAX_IDS;
 use super::config_processor::reload_user_config;
 use super::*;
 use crate::error_code::internal_error;
@@ -42,7 +41,6 @@ use codex_mcp::resolve_oauth_callback;
 use codex_mcp::should_retry_without_scopes;
 use codex_plugin::PluginId;
 use codex_plugin::PluginTelemetryMetadata;
-use codex_protocol::auth::AuthMode as DomainAuthMode;
 use codex_rmcp_client::McpOAuthClientRegistration;
 use codex_rmcp_client::OAuthDiscoveryTimeout;
 use codex_rmcp_client::StreamableHttpRedirectMode;
@@ -1914,7 +1912,7 @@ impl PluginRequestProcessor {
         &self,
         config: &Config,
         auth: Option<&CodexAuth>,
-        plugin_id: &str,
+        _plugin_id: &str,
         plugin_app_declarations: &[codex_plugin::AppDeclaration],
     ) -> Vec<AppSummary> {
         if plugin_app_declarations.is_empty()
@@ -1935,53 +1933,15 @@ impl PluginRequestProcessor {
                     .map(|category| (app.connector_id.0.clone(), category.clone()))
             })
             .collect();
-        let environment_manager = self.thread_manager.environment_manager();
-        let (app_summaries, accessible_connectors_result) = tokio::join!(
-            load_plugin_app_summaries(
-                &self.thread_manager,
-                config,
-                auth,
-                &plugin_apps,
-                &app_category_by_id
-            ),
-            connectors::list_accessible_connectors_from_mcp_tools_with_mcp_manager(
-                config,
-                /*force_refetch*/ true,
-                Arc::clone(&environment_manager),
-                self.thread_manager.mcp_manager(),
-            ),
-        );
-
-        let (accessible_connectors, codex_apps_ready) = match accessible_connectors_result {
-            Ok(status) => (status.connectors, status.codex_apps_ready),
-            Err(err) => {
-                warn!(
-                    plugin = plugin_id,
-                    "failed to load accessible apps after plugin install: {err:#}"
-                );
-                (
-                    connectors::list_cached_accessible_connectors_from_mcp_tools(config, auth)
-                        .unwrap_or_default(),
-                    false,
-                )
-            }
-        };
-        if !codex_apps_ready {
-            warn!(
-                plugin = plugin_id,
-                "codex_apps MCP not ready after plugin install; skipping appsNeedingAuth check"
-            );
-            return Vec::new();
-        }
-
-        let accessible_ids = accessible_connectors
-            .iter()
-            .map(|connector| connector.id.as_str())
-            .collect::<HashSet<_>>();
+        let app_summaries = load_plugin_app_summaries(
+            &self.thread_manager,
+            config,
+            auth,
+            &plugin_apps,
+            &app_category_by_id,
+        )
+        .await;
         app_summaries
-            .into_iter()
-            .filter(|app| !accessible_ids.contains(app.id.as_str()))
-            .collect()
     }
 
     async fn start_plugin_mcp_oauth_logins(
@@ -2271,9 +2231,9 @@ impl PluginRequestProcessor {
 }
 
 async fn load_plugin_app_summaries(
-    thread_manager: &ThreadManager,
-    config: &Config,
-    auth: Option<&CodexAuth>,
+    _thread_manager: &ThreadManager,
+    _config: &Config,
+    _auth: Option<&CodexAuth>,
     plugin_apps: &[codex_plugin::AppConnectorId],
     app_category_by_id: &HashMap<String, String>,
 ) -> Vec<AppSummary> {
@@ -2283,64 +2243,15 @@ async fn load_plugin_app_summaries(
         .map(|app| app.0.clone())
         .filter(|app_id| seen_app_ids.insert(app_id.clone()))
         .collect::<Vec<_>>();
-    let mut metadata_by_id = HashMap::new();
-    if let Some(auth) = auth.filter(|auth| {
-        config
-            .features
-            .apps_enabled_for_auth(auth.uses_codex_backend())
-    }) {
-        metadata_by_id.extend(
-            codex_connectors::ConnectorMetadataStore::new(
-                config.chatgpt_base_url.clone(),
-                auth.get_account_id(),
-                auth.get_chatgpt_user_id(),
-                auth.is_workspace_account(),
-            )
-            .fresh_records(&app_ids, /*include_tools*/ false),
-        );
-        let runtime = thread_manager.runtime_auth_for_config(config);
-        for app_ids in app_ids.chunks(APP_READ_MAX_IDS) {
-            let runtime = match &runtime {
-                Ok(runtime) => runtime.as_ref(),
-                Err(error) => {
-                    warn!("failed to initialize app metadata authentication: {error}");
-                    break;
-                }
-            };
-            match connectors::read_connector_metadata(
-                config, auth, runtime, app_ids, /*include_tools*/ false,
-            )
-            .await
-            {
-                Ok(result) => metadata_by_id.extend(
-                    result
-                        .apps
-                        .into_iter()
-                        .map(|metadata| (metadata.id.clone(), metadata)),
-                ),
-                Err(err) => {
-                    warn!("failed to load app metadata for plugin: {err:#}");
-                    break;
-                }
-            }
-        }
-    }
-
     app_ids
         .into_iter()
         .map(|app_id| {
-            let (name, description) = metadata_by_id
-                .remove(&app_id)
-                .map(|metadata| (metadata.name, metadata.description))
-                .unwrap_or_else(|| (app_id.clone(), None));
             let category = app_category_by_id.get(&app_id).cloned();
             AppSummary {
-                install_url: Some(codex_connectors::metadata::connector_install_url(
-                    &name, &app_id,
-                )),
+                install_url: None,
+                name: app_id.clone(),
                 id: app_id,
-                name,
-                description,
+                description: None,
                 category,
             }
         })

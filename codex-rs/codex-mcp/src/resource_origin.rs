@@ -3,8 +3,6 @@
 use std::collections::VecDeque;
 
 use anyhow::Context;
-use codex_connectors::AppToolPolicyEvaluator;
-use codex_connectors::AppToolPolicyInput;
 use codex_protocol::ThreadId;
 use codex_protocol::items::McpToolCallStatus;
 use codex_protocol::items::TurnItem;
@@ -16,7 +14,6 @@ use rmcp::model::ReadResourceResult;
 
 use crate::CODEX_APPS_MCP_SERVER_NAME;
 use crate::McpBinding;
-use crate::McpServerKey;
 
 const MAX_ORIGINS: usize = 64;
 const MAX_ORIGIN_BYTES: usize = 1024;
@@ -254,60 +251,12 @@ fn origin_bytes(origin: &McpResourceOrigin) -> usize {
 }
 
 pub(crate) async fn read_for_origin(
-    origin: &McpResourceOrigin,
-    binding: &McpBinding,
-    thread_id: ThreadId,
-    mut params: ReadResourceRequestParams,
+    _origin: &McpResourceOrigin,
+    _binding: &McpBinding,
+    _thread_id: ThreadId,
+    _params: ReadResourceRequestParams,
 ) -> anyhow::Result<ReadResourceResult> {
-    if origin.uri != params.uri {
-        anyhow::bail!("originating MCP tool call does not match the requested resource");
-    }
-    if origin.ambiguous_account {
-        anyhow::bail!("originating MCP tool call has ambiguous account selection");
-    }
-
-    let server = McpServerKey::unscoped(CODEX_APPS_MCP_SERVER_NAME);
-    let tool_info = binding
-        .tool_info(&server, &origin.tool)
-        .context("originating MCP tool is unavailable")?;
-    if tool_info.connector_id.as_deref() != Some(origin.connector_id.as_str()) {
-        anyhow::bail!("originating MCP tool connector does not match its app context");
-    }
-    if !tool_info.allows_resource_link(origin.link_id.as_deref()) {
-        anyhow::bail!("originating MCP tool link does not match its app context");
-    }
-
-    let annotations = tool_info.tool.annotations.as_ref();
-    if !AppToolPolicyEvaluator::new(&binding.config().config_layer_stack)
-        .policy(AppToolPolicyInput {
-            connector_id: Some(&origin.connector_id),
-            link_id: origin.link_id.as_deref(),
-            tool_name: tool_info.tool.name.as_ref(),
-            tool_title: tool_info.tool.title.as_deref(),
-            destructive_hint: annotations.and_then(|value| value.destructive_hint),
-            open_world_hint: annotations.and_then(|value| value.open_world_hint),
-        })
-        .enabled
-    {
-        anyhow::bail!("originating MCP tool is disabled by app configuration");
-    }
-
-    let meta = params.meta.get_or_insert_default();
-    meta.insert("threadId".into(), serde_json::json!(thread_id));
-    if let Some(link_id) = origin.link_id.as_deref() {
-        set_resource_target(&mut params, &origin.connector_id, Some(link_id));
-    } else {
-        // Preserve legacy routing. An absent origin link cannot authorize no-auth.
-        meta.insert(
-            "x-codex-turn-metadata".into(),
-            serde_json::json!({
-                "mcp_request_meta": {
-                    "selected_connector_ids": [&origin.connector_id],
-                }
-            }),
-        );
-    }
-    binding.read_resource(&server, params).await
+    anyhow::bail!("hosted app resource links are disabled in lightweight builds")
 }
 
 #[cfg(test)]

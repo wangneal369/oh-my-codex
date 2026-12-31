@@ -389,7 +389,10 @@ async fn request_permissions_uses_issuing_step_policy_and_reviewer() {
         },
     )
     .await;
-    *session.active_turn.lock().await = Some(ActiveTurn::default());
+    session
+        .turn_coordinator
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
+        .await;
     let mut step = StepContext::for_test(turn);
     let captured = Arc::get_mut(&mut step).expect("unshared step");
     // The issuing step differs from the admitted Never/User turn.
@@ -466,7 +469,10 @@ async fn request_permissions_guardian_review_stops_when_cancelled(
 
     let (mut session, mut turn_context, rx_event) = make_session_and_context_with_rx().await;
     let active_turn = ActiveTurn::default();
-    *session.active_turn.lock().await = Some(active_turn);
+    session
+        .turn_coordinator
+        .update_active_turn(|active| *active = Some(active_turn))
+        .await;
     let turn_context_raw = Arc::get_mut(&mut turn_context).expect("single turn context ref");
     Arc::make_mut(&mut turn_context_raw.config)
         .permissions
@@ -814,23 +820,25 @@ async fn network_approval_uses_published_task_authority_within_same_turn(
         .start_cancellable_turn(Arc::clone(&turn), Vec::new(), TurnKind::Regular)
         .await;
     // Inject later-step authority directly while live policy changes remain gated.
-    {
-        let mut active = session.active_turn.lock().await;
-        let running = active
-            .as_mut()
-            .expect("active turn")
-            .running_mut()
-            .expect("running turn");
-        let mut settings = running.turn_context.next_step_settings().as_ref().clone();
-        update_selected_settings_for_test(&mut settings, |selected| {
-            selected
-                .approval_policy
-                .set(AskForApproval::OnRequest)
-                .expect("update policy");
-            selected.approvals_reviewer = ApprovalsReviewer::User;
-        });
-        crate::session::turn_context::publish_next_step_settings(running, settings);
-    }
+    session
+        .turn_coordinator
+        .update_active_turn(|active| {
+            let running = active
+                .as_mut()
+                .expect("active turn")
+                .running_mut()
+                .expect("running turn");
+            let mut settings = running.turn_context.next_step_settings().as_ref().clone();
+            update_selected_settings_for_test(&mut settings, |selected| {
+                selected
+                    .approval_policy
+                    .set(AskForApproval::OnRequest)
+                    .expect("update policy");
+                selected.approvals_reviewer = ApprovalsReviewer::User;
+            });
+            crate::session::turn_context::publish_next_step_settings(running, settings);
+        })
+        .await;
     let decision = session
         .services
         .network_approval

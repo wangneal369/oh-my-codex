@@ -47,7 +47,6 @@ pub(super) fn choices(command: SlashCommand) -> &'static [&'static str] {
         SlashCommand::Keymap => &["debug"],
         SlashCommand::Goal => crate::bottom_pane::slash_commands::GOAL_CONTROLS,
         SlashCommand::Mcp => &["verbose", "login"],
-        SlashCommand::Pets => &["off"],
         _ => &[],
     }
 }

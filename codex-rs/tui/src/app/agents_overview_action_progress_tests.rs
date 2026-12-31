@@ -47,7 +47,7 @@ async fn dashboard_accepts_more_archives_while_delete_stays_modal() -> color_eyr
             .collect();
         let view = app.agents_overview_view(threads, /*selected_thread_id*/ None);
         app.agents_overview.visible_thread_ids = view.thread_ids();
-        app.chat_widget.show_bottom_pane_view(Box::new(view));
+        app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
         let removed = app.agents_overview.visible_thread_ids[0];
         let mut tui = crate::tui::test_support::make_test_tui()?;
         tui.pause_events();
@@ -62,7 +62,7 @@ async fn dashboard_accepts_more_archives_while_delete_stays_modal() -> color_eyr
             assert_eq!(app.agents_overview.visible_thread_ids, ids[2..]);
             assert_eq!(app.overview_selected_thread_id(), Some(ids[2]));
             let mut terminal = Terminal::new(TestBackend::new(80, 24))?;
-            terminal.draw(|frame| app.chat_widget.render(frame.area(), frame.buffer_mut()))?;
+            terminal.draw(|frame| app.thread_ledger.current_mut().chat_widget.render(frame.area(), frame.buffer_mut()))?;
             let text = normalize_agent_center_snapshot(terminal.backend().to_string());
             let age = regex_lite::Regex::new(r" +[0-9]+d ago").unwrap();
             insta::assert_snapshot!(snapshot, age.replace_all(&text, " [age]"));
@@ -117,7 +117,7 @@ async fn dashboard_accepts_more_archives_while_delete_stays_modal() -> color_eyr
             ratatui::layout::Size::new(66, 20)
         );
         let selected = app
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .selected_index_for_active_view(AGENTS_OVERVIEW_VIEW_ID)
             .expect("dashboard stays open");
         assert_eq!(selected, app.agents_overview.visible_thread_ids.len() - 1);
@@ -129,7 +129,7 @@ async fn dashboard_accepts_more_archives_while_delete_stays_modal() -> color_eyr
             ))
         );
         let mut terminal = Terminal::new(TestBackend::new(80, 24))?;
-        terminal.draw(|frame| app.chat_widget.render(frame.area(), frame.buffer_mut()))?;
+        terminal.draw(|frame| app.thread_ledger.current_mut().chat_widget.render(frame.area(), frame.buffer_mut()))?;
         let text = normalize_agent_center_snapshot(terminal.backend().to_string());
         let age = regex_lite::Regex::new(r" +[0-9]+d ago").unwrap();
         insta::assert_snapshot!(snapshot, age.replace_all(&text, " [age]"));

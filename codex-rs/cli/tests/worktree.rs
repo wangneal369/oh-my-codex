@@ -136,19 +136,6 @@ async fn rejected_start(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn interactive_worktree_start_and_fork_bind_owner_before_turn() -> anyhow::Result<()> {
-    worktree_start_and_fork("embedded").await
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[cfg_attr(
-    windows,
-    ignore = "requires a non-elevated terminal with daemon breakaway support"
-)]
-async fn daemon_worktree_start_and_fork_bind_owner_before_turn() -> anyhow::Result<()> {
-    worktree_start_and_fork("daemon").await
-}
-
-async fn worktree_start_and_fork(backend: &str) -> anyhow::Result<()> {
     // Leave room for the local control socket on Unix platforms with short sun_path limits.
     #[cfg(unix)]
     let root = tempfile::Builder::new().tempdir_in("/tmp")?;
@@ -163,7 +150,7 @@ async fn worktree_start_and_fork(backend: &str) -> anyhow::Result<()> {
     for path in [&home, &source, &launcher, &launcher.join("extra")] {
         fs::create_dir(path)?;
     }
-    // Forking without --cd must select the daemon using the resolved project, not this launcher.
+    // Forking without --cd resolves the project, not this launcher.
     fs::create_dir(launcher.join(".codex"))?;
     fs::write(
         launcher.join(".codex/config.toml"),
@@ -193,7 +180,6 @@ cli_auth_credentials_store = "file"
 chatgpt_base_url = "{}/source/backend-api"
 analytics.enabled = false
 check_for_update_on_startup = false
-features.daemon_auto_start = {}
 features.mcp_oauth_refresh_coordination = true
 model_provider = "local"
 model = "test-model"
@@ -213,7 +199,6 @@ trust_level = "trusted"
 trust_level = "trusted"
 "#,
             server.uri(),
-            backend == "daemon",
             server.uri(),
             serde_json::to_string(&source)?,
             serde_json::to_string(&launcher)?
@@ -273,36 +258,6 @@ trust_level = "trusted"
     ] {
         env.remove(key);
     }
-    // Keep the managed package local; no installer or updater participates in this test.
-    struct StopDaemon(Command);
-    impl Drop for StopDaemon {
-        fn drop(&mut self) {
-            let _ = self.0.output();
-        }
-    }
-    let _daemon = if backend == "daemon" {
-        let bin = home.join("packages/app-server-daemon/current/bin");
-        fs::create_dir_all(&bin)?;
-        let managed = bin.join(if cfg!(windows) { "codex.exe" } else { "codex" });
-        // Hard links change the executable's ctime and invalidate Rosetta's translation cache.
-        #[cfg(unix)]
-        std::os::unix::fs::symlink(program.canonicalize()?, &managed)?;
-        #[cfg(not(unix))]
-        fs::hard_link(&program, &managed)
-            .or_else(|_| codex_utils_cargo_bin::copy_executable(&program, &managed))?;
-        fs::create_dir(home.join("app-server-daemon"))?;
-        fs::write(
-            home.join("app-server-daemon/settings.json"),
-            r#"{"shutdownGraceSeconds":0,"updater":{"autoUpdateEnabled":false}}"#,
-        )?;
-        let mut daemon_stop = Command::new(&program);
-        daemon_stop
-            .envs(&env)
-            .args(["app-server", "daemon", "stop"]);
-        Some(StopDaemon(daemon_stop))
-    } else {
-        None
-    };
     // Every launch, including rejection cases, exercises the same CLI feature opt-in.
     let worktree_args: Vec<String> = vec![
         "--worktree".into(),
@@ -312,7 +267,7 @@ trust_level = "trusted"
         "-c".into(),
         "suppress_unstable_features_warning=true".into(),
     ];
-    // The CLI and daemon both honor machine-wide search restrictions.
+    // Honor machine-wide search restrictions.
     let requested_search = codex_core::config::ConfigBuilder::default()
         .codex_home(home.clone())
         .cli_overrides(vec![("web_search".into(), "live".into())])
@@ -323,12 +278,11 @@ trust_level = "trusted"
     let mut owner = None;
     let mut previous: Vec<String> = Vec::new();
     let prompt = "describe checkout";
-    for (fork, explicit_cd, analytics, auth_failure) in [
-        (false, false, false, false),
-        (true, false, false, false),
-        (true, true, false, false),
-        (false, false, true, false),
-        (false, false, false, true),
+    for (fork, explicit_cd, auth_failure) in [
+        (false, false, false),
+        (true, false, false),
+        (true, true, false),
+        (false, false, true),
     ] {
         if auth_failure {
             fs::write(
@@ -404,9 +358,6 @@ trust_level = "trusted"
         if live_search {
             args.push("--search".into());
         }
-        if backend == "daemon" && previous.is_empty() {
-            args.extend(["-c".into(), "features.auth_elicitation=true".into()]);
-        }
         if fork {
             args.extend([
                 "--add-dir".into(),
@@ -424,21 +375,9 @@ trust_level = "trusted"
         if explicit_cd {
             args.extend(["--cd".into(), source.join(".codex").display().to_string()]);
         }
-        if analytics {
-            args.extend([
-                "-c".into(),
-                // An explicit collector is independent of built-in analytics consent.
-                "analytics.enabled=false".into(),
-                "-c".into(),
-                format!(
-                    "otel.metrics_exporter={{otlp-http={{endpoint=\"{}/metrics\",protocol=\"json\"}}}}",
-                    server.uri()
-                ),
-            ]);
-        }
         args.push(prompt.into());
         if previous.is_empty() {
-            if backend == "embedded" {
+            {
                 // Source lookup fails after backing up state. Keep the error and backup location.
                 let storage = tempfile::tempdir()?;
                 let sqlite = codex_state::SqliteConfig::new_for_testing(storage.path().try_into()?);
@@ -479,19 +418,7 @@ trust_level = "trusted"
             .await?;
             assert!(!home.join("worktrees").exists());
         }
-        let mut client_env = env.clone();
-        let client_home = root.join("fork-sqlite");
-        let client_db =
-            codex_state::SqliteConfig::new_for_testing(client_home.as_path().try_into()?)
-                .state_db_path();
-        if backend == "daemon" && fork {
-            fs::create_dir_all(&client_home)?;
-            fs::write(&client_db, "damaged sqlite file")?;
-            client_env.insert(
-                "CODEX_SQLITE_HOME".into(),
-                client_home.display().to_string(),
-            );
-        }
+        let client_env = env.clone();
         let spawned = codex_utils_pty::spawn_pty_process(
             program.as_os_str(),
             &args,
@@ -586,70 +513,6 @@ trust_level = "trusted"
         } else {
             Ok(())
         };
-        if backend == "daemon" && !analytics && matches!(observed, Ok(Ok(_))) {
-            session.writer_sender().send(b"/status\r".to_vec()).await?;
-            tokio::time::timeout(Duration::from_secs(/*secs*/ 10), async {
-                while !output.contains("Local background server") {
-                    let bytes = stdout
-                        .recv()
-                        .await
-                        .context("TUI exited before daemon status")?;
-                    output.push_str(&String::from_utf8_lossy(&bytes));
-                    let replies = queries.feed(&bytes);
-                    if !replies.is_empty() {
-                        session.writer_sender().send(replies).await?;
-                    }
-                }
-                Ok::<_, anyhow::Error>(())
-            })
-            .await
-            .with_context(|| format!("daemon status timed out: {output}"))??;
-            if fork {
-                assert_eq!(fs::read(&client_db)?, b"damaged sqlite file");
-            }
-            // Dismiss the status modal before sending /quit to the composer.
-            session.writer_sender().send(b"\x03".to_vec()).await?;
-        }
-        if analytics {
-            for reason in ["turn_start", "resize"] {
-                let started = Instant::now();
-                let wait = if reason == "resize" {
-                    session.resize(codex_utils_pty::TerminalSize {
-                        rows: 80,
-                        cols: 240,
-                    })?;
-                    Duration::from_secs(/*secs*/ 30)
-                } else {
-                    Duration::from_secs(/*secs*/ 10)
-                };
-                tokio::time::timeout(wait, async {
-                    loop {
-                        tokio::select! {
-                            body = metric_rx.recv() => {
-                                let payload: Value = serde_json::from_slice(&body.context("metric body")?)?;
-                                let found = payload["resourceMetrics"].as_array().into_iter().flatten()
-                                    .flat_map(|resource| resource["scopeMetrics"].as_array().into_iter().flatten())
-                                    .flat_map(|scope| scope["metrics"].as_array().into_iter().flatten())
-                                    .filter(|metric| metric["name"] == "codex.tui.terminal_size")
-                                    .flat_map(|metric| metric["sum"]["dataPoints"].as_array().into_iter().flatten())
-                                    .any(|point| point["attributes"].as_array().into_iter().flatten().any(|attribute|
-                                        attribute["key"] == "observation_reason" && attribute["value"]["stringValue"] == reason));
-                                if found { return Ok::<_, anyhow::Error>(()); }
-                            }
-                            bytes = stdout.recv() => {
-                                let bytes = bytes.context("TUI exited before size observation")?;
-                                output.push_str(&String::from_utf8_lossy(&bytes));
-                                let replies = queries.feed(&bytes);
-                                if !replies.is_empty() { session.writer_sender().send(replies).await?; }
-                            }
-                        }
-                    }
-                }).await.with_context(|| format!("waiting for {reason} observation"))??;
-                if reason == "resize" {
-                    assert!(started.elapsed() >= Duration::from_secs(/*secs*/ 15));
-                }
-            }
-        }
         let startup_result = observed.as_ref().map(|result| result.as_ref().map(|_| ()));
         assert!(
             !output.contains("Under-development features enabled:"),
@@ -664,29 +527,7 @@ trust_level = "trusted"
             );
         }
         if matches!(startup_result, Ok(Ok(()))) && renamed.is_ok() {
-            if !fork && backend == "embedded" {
-                for (input, expected) in [
-                    ("/daemon\r", "Install latest public stable"),
-                    ("\r", "Update and exit"),
-                    ("\x1b[B\r", "Updating the local background server..."),
-                ] {
-                    session
-                        .writer_sender()
-                        .send(input.as_bytes().to_vec())
-                        .await?;
-                    tokio::time::timeout(Duration::from_secs(/*secs*/ 10), async {
-                        while !output.contains(expected) {
-                            let bytes = stdout.recv().await.context("TUI exited before handoff")?;
-                            output.push_str(&String::from_utf8_lossy(&bytes));
-                        }
-                        Ok::<_, anyhow::Error>(())
-                    })
-                    .await
-                    .with_context(|| format!("waiting for {expected}: {output}"))??;
-                }
-            } else {
-                session.writer_sender().send(b"/quit\r".to_vec()).await?;
-            }
+            session.writer_sender().send(b"/quit\r".to_vec()).await?;
         } else {
             session.terminate();
         }
@@ -700,9 +541,7 @@ trust_level = "trusted"
             }
         })
         .await;
-        let elevated_handoff = cfg!(windows)
-            && output.contains("start the Windows daemon from a non-elevated terminal");
-        assert_eq!(exit, i32::from(elevated_handoff), "{output}");
+        assert_eq!(exit, 0, "{output}");
         assert!(!output.contains("The checkout was kept"), "{output}");
         let metrics = server
             .received_requests()
@@ -710,112 +549,8 @@ trust_level = "trusted"
             .context("requests")?
             .into_iter()
             .filter(|request| request.url.path() == "/metrics")
-            .map(|request| serde_json::from_slice::<Value>(&request.body))
-            .collect::<serde_json::Result<Vec<_>>>()?;
-        if analytics {
-            let exported = metrics
-                .iter()
-                .flat_map(|payload| payload["resourceMetrics"].as_array().into_iter().flatten())
-                .flat_map(|resource| resource["scopeMetrics"].as_array().into_iter().flatten())
-                .flat_map(|scope| scope["metrics"].as_array().into_iter().flatten())
-                .collect::<Vec<_>>();
-            if backend == "embedded" {
-                let update = exported
-                    .iter()
-                    .find(|metric| metric["name"] == "codex.daemon.update")
-                    .context("handoff metric")?;
-                let update_point = &update["sum"]["dataPoints"][0];
-                assert_eq!(update_point["asInt"], 1);
-            }
-            let point = exported
-                .iter()
-                .filter(|metric| metric["name"] == "codex.tui.start")
-                .flat_map(|metric| metric["sum"]["dataPoints"].as_array().into_iter().flatten())
-                .next()
-                .context("codex.tui.start data point")?;
-            assert_eq!(point["asInt"], 1);
-            let tags = point["attributes"]
-                .as_array()
-                .context("codex.tui.start attributes")?
-                .iter()
-                .map(|attribute| {
-                    Ok((
-                        attribute["key"].as_str().context("metric tag key")?,
-                        attribute["value"]["stringValue"]
-                            .as_str()
-                            .context("metric tag value")?,
-                    ))
-                })
-                .collect::<anyhow::Result<HashMap<_, _>>>()?;
-            let mut expected_tags = HashMap::from([
-                ("app_server_mode", "in_process"),
-                ("terminal_name", "unknown"),
-                ("terminal_columns", "120-239"),
-                ("terminal_rows", "40-79"),
-                ("multiplexer", "none"),
-                ("daemon_selection_reason", "incompatible_option"),
-                (
-                    "daemon_auto_start",
-                    if backend == "daemon" {
-                        "enabled"
-                    } else {
-                        "disabled"
-                    },
-                ),
-                ("auto_update", "enabled"),
-                ("auto_update_setting", "default"),
-                ("update_interval_setting", "default"),
-                ("shutdown_grace_setting", "default"),
-            ]);
-            #[cfg(windows)]
-            if codex_app_server_daemon::is_elevated()? {
-                expected_tags.insert("daemon_selection_reason", "elevated_windows");
-            }
-            if backend == "daemon" {
-                expected_tags.extend([
-                    ("auto_update", "disabled"),
-                    ("auto_update_setting", "configured"),
-                    ("shutdown_grace_setting", "configured"),
-                ]);
-            }
-            assert_eq!(tags, expected_tags);
-            let observations = exported
-                .iter()
-                .filter(|metric| metric["name"] == "codex.tui.terminal_size")
-                .flat_map(|metric| metric["sum"]["dataPoints"].as_array().into_iter().flatten())
-                .collect::<Vec<_>>();
-            assert_eq!(observations.len(), 2);
-            for observation in observations {
-                assert_eq!(observation["asInt"], 1);
-                let observation_tags = observation["attributes"]
-                    .as_array()
-                    .context("observation attributes")?
-                    .iter()
-                    .map(|attribute| {
-                        Ok((
-                            attribute["key"].as_str().context("observation key")?,
-                            attribute["value"]["stringValue"]
-                                .as_str()
-                                .context("observation value")?,
-                        ))
-                    })
-                    .collect::<anyhow::Result<HashMap<_, _>>>()?;
-                let reason = observation_tags["observation_reason"];
-                let mut expected = expected_tags.clone();
-                expected.insert("observation_reason", reason);
-                match reason {
-                    "turn_start" => {}
-                    "resize" => {
-                        expected.insert("terminal_columns", "240-479");
-                        expected.insert("terminal_rows", "80-119");
-                    }
-                    other => anyhow::bail!("unexpected observation: {other}"),
-                }
-                assert_eq!(observation_tags, expected);
-            }
-        } else {
-            assert!(metrics.is_empty(), "metrics exporter disabled");
-        }
+            .collect::<Vec<_>>();
+        assert!(metrics.is_empty(), "metrics exporter disabled");
         let (body, checkout, metadata) = observed
             .with_context(|| {
                 format!(

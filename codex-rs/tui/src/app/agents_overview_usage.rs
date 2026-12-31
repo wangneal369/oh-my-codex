@@ -48,9 +48,9 @@ impl App {
         frame_requester: FrameRequester,
     ) {
         if self.agents_overview.pending_usage.is_some()
-            || !self.chat_widget.has_codex_backend_auth()
+            || !self.thread_ledger.current_mut().chat_widget.has_codex_backend_auth()
             || !self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .current_plan_type()
                 .is_some_and(PlanType::supports_thread_usage)
             || crate::analytics::member_usage_hidden()

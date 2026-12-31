@@ -123,63 +123,27 @@ pub enum RemotePluginFetchError {
 }
 
 pub async fn fetch_remote_featured_plugin_ids(
-    config: &RemotePluginServiceConfig,
-    auth: Option<&CodexAuth>,
-    product: Option<Product>,
+    _config: &RemotePluginServiceConfig,
+    _auth: Option<&CodexAuth>,
+    _product: Option<Product>,
 ) -> Result<Vec<String>, RemotePluginFetchError> {
-    let base_url = config.chatgpt_base_url.trim_end_matches('/');
-    let mut url = Url::parse(&format!("{base_url}/plugins/featured"))
-        .map_err(RemotePluginFetchError::InvalidBaseUrl)?;
-    url.query_pairs_mut().append_pair(
-        "platform",
-        product.unwrap_or(Product::Codex).to_app_platform(),
-    );
-    let url = url.to_string();
-    let request = match auth.filter(|auth| auth.uses_codex_backend()) {
-        Some(auth) => config
-            .authenticated_request(Method::GET, &url, auth)
-            .await
-            .map_err(std::io::Error::other)
-            .map_err(RemotePluginFetchError::AuthToken)?,
-        None => config.http_request(Method::GET, &url),
-    }
-    .timeout(REMOTE_FEATURED_PLUGIN_FETCH_TIMEOUT);
-
-    let response = request
-        .send()
-        .await
-        .map_err(|source| RemotePluginFetchError::Request {
-            url: url.clone(),
-            source,
-        })?;
-    let status = response.status();
-    let body = response.text().await.unwrap_or_default();
-    if !status.is_success() {
-        return Err(RemotePluginFetchError::UnexpectedStatus { url, status, body });
-    }
-
-    serde_json::from_str(&body).map_err(|source| RemotePluginFetchError::Decode {
-        url: url.clone(),
-        source,
-    })
+    Ok(Vec::new())
 }
 
 pub async fn enable_remote_plugin(
-    config: &RemotePluginServiceConfig,
-    auth: Option<&CodexAuth>,
-    plugin_id: &str,
+    _config: &RemotePluginServiceConfig,
+    _auth: Option<&CodexAuth>,
+    _plugin_id: &str,
 ) -> Result<(), RemotePluginMutationError> {
-    post_remote_plugin_mutation(config, auth, plugin_id, "enable").await?;
-    Ok(())
+    Err(RemotePluginMutationError::AuthRequired)
 }
 
 pub async fn uninstall_remote_plugin(
-    config: &RemotePluginServiceConfig,
-    auth: Option<&CodexAuth>,
-    plugin_id: &str,
+    _config: &RemotePluginServiceConfig,
+    _auth: Option<&CodexAuth>,
+    _plugin_id: &str,
 ) -> Result<(), RemotePluginMutationError> {
-    post_remote_plugin_mutation(config, auth, plugin_id, "uninstall").await?;
-    Ok(())
+    Err(RemotePluginMutationError::AuthRequired)
 }
 
 fn ensure_codex_backend_auth(

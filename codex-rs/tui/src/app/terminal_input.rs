@@ -135,7 +135,7 @@ impl App {
             {
                 // A held Alt motion is one physical key, not Escape followed by a command.
                 if self
-                    .chat_widget
+                    .thread_ledger.current_mut().chat_widget
                     .consume_view_transition_key_event(key_event)
                 {
                     return Ok(AppRunControl::Continue);
@@ -181,7 +181,7 @@ impl App {
                 press,
             } => {
                 if let Err(err) = self.toggle_side_conversation(tui, app_server).await {
-                    self.chat_widget.add_error_message(err.to_string());
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
                 } else if self.current_displayed_thread_id() == Some(thread_id) {
                     self.app_event_tx.send(AppEvent::SidePanePressAfterReplay {
                         peer,
@@ -218,7 +218,7 @@ impl App {
                 self.sync_shortcut_guide_keyboard_mode(tui);
                 if overview_was_open
                     && self
-                        .chat_widget
+                        .thread_ledger.current_mut().chat_widget
                         .selected_index_for_present_view(agents_overview::AGENTS_OVERVIEW_VIEW_ID)
                         .is_none()
                 {

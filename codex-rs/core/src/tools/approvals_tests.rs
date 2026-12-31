@@ -125,7 +125,10 @@ async fn non_utf8_cwd_preserves_approval_routing(
         .context("session is uniquely owned")?
         .services
         .extensions = Arc::new(extensions.build());
-    *session.active_turn.lock().await = Some(crate::state::ActiveTurn::default());
+    session
+        .turn_coordinator
+        .update_active_turn(|active| *active = Some(crate::state::ActiveTurn::default()))
+        .await;
     let mut review_context = GuardianReviewContext::from(&turn);
     review_context.approval_policy = AskForApproval::OnRequest;
     review_context.approvals_reviewer = reviewer;

@@ -233,7 +233,7 @@ impl ChatWidget {
 
     pub(crate) fn prepare_composer_images(
         &mut self,
-        protocol: Option<crate::pets::ImageProtocol>,
+        protocol: Option<crate::image_protocol::ImageProtocol>,
         cell_size: Option<(u32, u32)>,
         frames: &crate::tui::FrameRequester,
     ) {
@@ -339,7 +339,7 @@ impl ChatWidget {
             return self.bottom_pane_renderable(options);
         }
 
-        let active_cell_right_reserve = self.ambient_pet_wrap_reserved_cols();
+        let active_cell_right_reserve = 0;
         let mut flex = FlexRenderable::new();
         for cell in live_mcp_rows.chain(self.transcript.active_cell.as_deref()) {
             let row = TranscriptAreaRenderable {
@@ -447,15 +447,7 @@ impl ChatWidget {
         {
             RenderableItem::Owned(Box::new(BlockedThreadNotice { widget: self, view }))
         } else {
-            let right_reserve = if self
-                .bottom_pane
-                .selected_index_for_active_view(crate::app::AGENTS_OVERVIEW_VIEW_ID)
-                .is_some()
-            {
-                0
-            } else {
-                self.ambient_pet_wrap_reserved_cols()
-            };
+            let right_reserve = 0;
             options.hide_questions = !self.can_show_question_editor();
             options.rendered_selection = Some(&self.rendered_selection);
             options.image_previews = self.composer_images.as_ref();
@@ -472,13 +464,6 @@ impl ChatWidget {
             }
             options.warning_count = self.warning_display_state.count;
             options.textarea_right_reserve = right_reserve;
-            if let Some(pet) = &self.ambient_pet
-                && pet.image_protocol() == Some(crate::pets::ImageProtocol::Sixel)
-                && self.bottom_pane.no_modal_or_popup_active()
-            {
-                options.surface_right_reserve =
-                    right_reserve.saturating_sub(AMBIENT_PET_WRAP_GAP_COLUMNS);
-            }
             options.separate_status_line = options.command_popup_placement
                 != crate::bottom_pane::CommandPopupPlacement::AboveComposer;
             if options.dot_reply_panel && self.dot_reply.is_some() {

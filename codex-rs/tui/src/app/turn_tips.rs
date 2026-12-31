@@ -184,14 +184,14 @@ impl App {
         frame_requester: &tui::FrameRequester,
     ) -> Option<(TipSurface, TurnTip)> {
         if !self.local_settings.tui.show_tooltips
-            || !self.chat_widget.no_modal_or_popup_active()
-            || !self.chat_widget.composer_is_empty()
-            || self.chat_widget.is_read_only_view()
-            || self.chat_widget.has_queued_follow_up_messages()
-            || self.backtrack.primed
-            || self.backtrack.overlay_preview_active
+            || !self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
+            || !self.thread_ledger.current_mut().chat_widget.composer_is_empty()
+            || self.thread_ledger.current_mut().chat_widget.is_read_only_view()
+            || self.thread_ledger.current_mut().chat_widget.has_queued_follow_up_messages()
+            || self.thread_ledger.current_mut().backtrack.primed
+            || self.thread_ledger.current_mut().backtrack.overlay_preview_active
             || self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .usage_notice(width.saturating_sub(/*rhs*/ 2))
                 .is_some()
         {
@@ -200,7 +200,7 @@ impl App {
         let current = self.threads.turn_tips.current.as_mut()?;
         // Once painted, keep the working row stable while interacting with the transcript.
         // Initial exposure and completion tips still wait for an idle, following viewport.
-        let thread_view = self.thread_views.current();
+        let thread_view = self.thread_ledger.current();
         if (!thread_view.transcript_view.is_following()
             || thread_view.transcript_view.has_active_interaction())
             && !(current.shown && matches!(current.phase, Phase::Working))

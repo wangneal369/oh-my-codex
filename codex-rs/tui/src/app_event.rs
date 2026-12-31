@@ -36,7 +36,7 @@ use codex_app_server_protocol::SkillsListResponse;
 use codex_app_server_protocol::Thread;
 use codex_app_server_protocol::ThreadGoalStatus;
 use codex_app_server_protocol::ThreadItemsListResponse;
-use codex_connectors::AppInfo;
+use codex_app_server_protocol::AppInfo;
 use codex_file_search::FileMatch;
 use codex_message_history::HistoryBatchCursor;
 use codex_protocol::ThreadId;
@@ -55,7 +55,6 @@ use crate::bottom_pane::ApprovalRequest;
 use crate::bottom_pane::StatusLineItem;
 use crate::bottom_pane::TerminalTitleItem;
 use crate::chatwidget::AstraModelPickerAction;
-use crate::chatwidget::ConfiguredPetLoadGeneration;
 use crate::chatwidget::ConnectorScopeGeneration;
 use crate::chatwidget::ThreadUsageOutcome;
 use crate::chatwidget::UserMessage;
@@ -374,20 +373,6 @@ pub(crate) enum AppEvent {
         identity: crate::security_setup::Identity,
         notice: crate::security_setup::Notice,
     },
-    OpenDaemonMenu,
-    RemoteControl(crate::app::remote_control::Action),
-    RemoteControlForBackend {
-        backend_id: crate::backend_id::BackendId,
-        action: crate::app::remote_control::Action,
-    },
-    RemoteControlFinished {
-        backend_id: crate::backend_id::BackendId,
-        result: crate::app::remote_control::Outcome,
-    },
-    ConfirmDaemonRestart,
-    RunDaemonRestart,
-    ConfirmDaemonUpdate(crate::update_action::DaemonUpdateSource),
-    RunDaemonUpdate(crate::update_action::DaemonUpdateSource),
     ReviewMisalignment(Arc<crate::chatwidget::MisalignmentReview>),
     ContinueMisalignment(Arc<crate::chatwidget::MisalignmentReview>),
     CloseMisalignmentReview,
@@ -787,7 +772,7 @@ pub(crate) enum AppEvent {
     /// Move the empty Cloud draft to the selected environment.
     StartCloudConversation {
         source: crate::backend_id::ThreadKey,
-        saved_environment: Option<codex_app_server_client::SavedEnvironment>,
+        saved_environment: Option<crate::app::backend_preferences::SavedEnvironment>,
     },
 
     /// Continue a provider-locked conversation in a fresh chat using its saved history.
@@ -839,7 +824,7 @@ pub(crate) enum AppEvent {
     StartupThreadStarted {
         backend_id: crate::backend_id::BackendId,
         result: color_eyre::Result<AppServerStartedThread>,
-        cloud_environment: Option<codex_app_server_client::SavedEnvironment>,
+        cloud_environment: Option<crate::app::backend_preferences::SavedEnvironment>,
     },
 
     /// Resolve a local read after the app has processed any pending submission.
@@ -1001,7 +986,6 @@ pub(crate) enum AppEvent {
     Logout,
 
     /// Request to exit the application due to a fatal error.
-    #[allow(dead_code)]
     FatalExitRequest(String),
 
     /// Forward a command to the Agent. Using an `AppEvent` for this avoids
@@ -1221,39 +1205,6 @@ pub(crate) enum AppEvent {
     /// Open the current thread in Codex Desktop.
     OpenDesktopThread {
         thread_id: ThreadId,
-    },
-
-    /// Persist a pet selection and reload the ambient pet.
-    PetSelected {
-        pet_id: String,
-    },
-
-    /// Persist terminal pets as disabled and remove the ambient pet.
-    PetDisabled,
-
-    /// Start loading the side preview for the pet picker.
-    PetPreviewRequested {
-        pet_id: String,
-    },
-
-    /// Result of loading the side preview for the pet picker.
-    PetPreviewLoaded {
-        request_id: u64,
-        result: Result<crate::pets::AmbientPet, String>,
-    },
-
-    /// Result of loading the selected ambient pet before config persistence.
-    PetSelectionLoaded {
-        request_id: u64,
-        pet_id: String,
-        result: Result<Option<crate::pets::AmbientPet>, String>,
-    },
-
-    /// Result of restoring the configured ambient pet during startup.
-    ConfiguredPetLoaded {
-        generation: ConfiguredPetLoadGeneration,
-        pet_id: String,
-        result: Result<Option<crate::pets::AmbientPet>, String>,
     },
 
     /// Refresh app connector state and mention bindings.
@@ -2348,6 +2299,7 @@ pub(crate) enum FeedbackConsent {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(dead_code)]
 pub(crate) enum FeedbackReceipt {
     Uploaded { thread_id: String },
     Saved { path: String },

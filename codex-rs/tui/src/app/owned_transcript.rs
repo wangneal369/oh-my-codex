@@ -240,7 +240,7 @@ impl App {
         if self.right_click_paste_environment.wsl || self.reconnect.offline {
             return None;
         }
-        let channel = self.threads.thread_event_channels.get(&source)?;
+        let channel = self.thread_ledger.channels.get(&source)?;
         let widget = &self.view_for_thread(source)?.chat_widget;
         widget
             .server_local_workspace()
@@ -266,15 +266,15 @@ impl App {
     ) -> bool {
         let can_copy = tui.is_owned_screen()
             && self.overlay.is_none()
-            && !self.transcript_view.has_active_interaction();
+            && !self.thread_ledger.current_mut().transcript_view.has_active_interaction();
         let can_copy = can_copy || self.dot_composer_focused();
         if can_copy
             && let Some((char_count, result)) = self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .copy_composer_selection(event, |text| copy(tui, text))
         {
             self.cancel_pending_key_chord();
-            self.transcript_view.show_copy_feedback(&result, char_count);
+            self.thread_ledger.current_mut().transcript_view.show_copy_feedback(&result, char_count);
             tui.frame_requester().schedule_frame();
             return true;
         }
@@ -297,7 +297,7 @@ impl App {
         if !selection_copy.copies_clipboard() && !selection_copy.publishes_primary() {
             return false;
         }
-        let Some((char_count, result)) = self.chat_widget.copy_composer_selection_on_release(
+        let Some((char_count, result)) = self.thread_ledger.current_mut().chat_widget.copy_composer_selection_on_release(
             event,
             selection_copy,
             |text, selection_copy| {
@@ -312,13 +312,13 @@ impl App {
             return false;
         };
         if let Some(result) = result {
-            self.transcript_view.show_copy_feedback(&result, char_count);
+            self.thread_ledger.current_mut().transcript_view.show_copy_feedback(&result, char_count);
         }
         true
     }
 
     pub(super) fn sync_owned_transcript(&mut self, width: u16) -> bool {
-        self.thread_views.current_mut().sync_owned_transcript(
+        self.thread_ledger.current_mut().sync_owned_transcript(
             width,
             &self.local_settings,
             &self.keymap,
@@ -339,10 +339,10 @@ impl App {
         screen_size: Size,
         preserve_pet: bool,
     ) -> Result<Rect> {
-        self.transcript_view.image_protocol = self.prepare_frame_images(tui);
-        if self.chat_widget.dot_room.is_some() {
+        self.thread_ledger.current_mut().transcript_view.image_protocol = self.prepare_frame_images(tui);
+        if self.thread_ledger.current_mut().chat_widget.dot_room.is_some() {
             // Dot pixels come from the TUI even with a remote executor.
-            self.transcript_view.image_protocol = self.preview_image_protocol(tui);
+            self.thread_ledger.current_mut().transcript_view.image_protocol = self.preview_image_protocol(tui);
         }
         let frames = tui.frame_requester();
         if self.conversation_frame.command_center.is_some()
@@ -365,7 +365,7 @@ impl App {
             pane.sync_agent_rows(
                 self.threads
                     .agents
-                    .get(self.thread_views.current().task_root),
+                    .get(self.thread_ledger.current().task_root),
             );
         }
         let viewport: Rect = screen_size.into();
@@ -413,7 +413,7 @@ impl App {
             && content.height >= 2
             && self.conversation_focus_available(tui)
             && !self.reconnect.offline
-            && self.chat_widget.sidebar_chooser_available()
+            && self.thread_ledger.current_mut().chat_widget.sidebar_chooser_available()
             && self.sidebar().is_some_and(|pane| {
                 pane.hidden_content().is_some()
                     || (self.zoomed_thread.is_none()
@@ -462,7 +462,7 @@ impl App {
         let conversation_available = conversation_available
             && !blocked
             && !center_focused
-            && !self.chat_widget.quick_dial_menu_open();
+            && !self.thread_ledger.current_mut().chat_widget.quick_dial_menu_open();
         let mut contexts = None;
         let mut focus_hint = |action, label| {
             let context = KeymapContext::Global;
@@ -509,10 +509,9 @@ impl App {
             hud.viewport = caller_inset;
         }
         prepared.floating_shortcuts = hud.is_some();
-        let virtual_pet =
-            preserve_pet && tui.terminal.virtual_image_base.is_some() && hud.is_none();
+        let _ = preserve_pet;
         let mut painted = PaintedConversation::default();
-        self.chat_widget.begin_steer_hint_draw();
+        self.thread_ledger.current_mut().chat_widget.begin_steer_hint_draw();
         tui.draw_with_shortcut_hud(screen_size.height, hud, |frame| {
             if let Some(backdrop) = backdrop {
                 let viewport = frame.area();
@@ -541,17 +540,17 @@ impl App {
                 // Links use only the current thread's cached environment. Inline images
                 // still require a live workspace check before reading their contents.
                 if conversation_available
-                    && self.chat_widget.no_modal_or_popup_active()
+                    && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
                     && !self.conversation_frame.panel_covers_transcript()
-                    && !self.transcript_view.has_active_interaction()
+                    && !self.thread_ledger.current_mut().transcript_view.has_active_interaction()
                     && files.request_handle.platform_os() == Some(std::env::consts::OS)
                     && let Some(cwd) = self.terminal_file_link_workspace(source)
                     && let Some(host) = crate::terminal_capabilities::terminal_file_link_host()
                 {
-                    self.transcript_view
+                    self.thread_ledger.current_mut().transcript_view
                         .paint_terminal_file_links(frame.buffer, &cwd, host);
                 }
-                self.transcript_view
+                self.thread_ledger.current_mut().transcript_view
                     .request_visible_images(&frames, async move {
                         files.preview_workspace(source).await.is_ok()
                     });
@@ -563,7 +562,7 @@ impl App {
                     });
                     let local_files = self.local_transcript_files(panes.passive_thread);
                     let key = self.thread_view_key(panes.passive_thread);
-                    let focused = &self.transcript_view;
+                    let focused = &self.thread_ledger.current_mut().transcript_view;
                     let preferences = (
                         focused.bidi_layout,
                         focused.agent_links,
@@ -571,7 +570,7 @@ impl App {
                         focused.cell_size,
                     );
                     if let Some(peer) = self
-                        .thread_views
+                        .thread_ledger
                         .get_including_voice_mut(key, &mut self.background_voice)
                     {
                         let view = &mut peer.transcript_view;
@@ -633,7 +632,7 @@ impl App {
                                     .divider_drag
                                     .is_some_and(super::side_pane::DividerDrag::is_live_preview),
                                 image_protocol: sidebar_image_protocol,
-                                cell_size: self.thread_views.current().transcript_view.cell_size,
+                                cell_size: self.thread_ledger.current().transcript_view.cell_size,
                             },
                         ) && hint_focus.is_active()
                         {
@@ -695,7 +694,7 @@ impl App {
                             label_style,
                             ..pane.chat_tabs()
                         };
-                        let new_chat = self.chat_widget.side_chat_creation_state();
+                        let new_chat = self.thread_ledger.current().chat_widget.side_chat_creation_state();
                         let full_path = tabs
                             .file(pane.choice)
                             .filter(|_| pane.showing_file_path)
@@ -895,19 +894,8 @@ impl App {
                 }
             }
             self.paint_centered_dialog(frame);
-            if virtual_pet
-                && let Some(pet) = self
-                    .chat_widget
-                    .ambient_pet_request(prepared.area, painted.bottom_area.bottom())
-            {
-                // The image pass replaces these cells. Keep the text pass (including
-                // clear-to-end-of-line) from erasing the currently visible frame.
-                for pos in pet.area().intersection(frame.area()).positions() {
-                    frame.buffer[pos].set_diff_option(ratatui::buffer::CellDiffOption::Skip);
-                }
-            }
         })?;
-        self.chat_widget.finish_steer_hint_draw();
+        self.thread_ledger.current_mut().chat_widget.finish_steer_hint_draw();
         // A shortcut HUD is painted after the conversation and can move over a stationary pointer.
         if hover_mouse != self.hover_pointer(tui, tui.link_hover.mouse) {
             frames.schedule_frame();
@@ -926,8 +914,8 @@ impl App {
         self.conversation_frame.chat_strip = None;
         self.conversation_frame.restore_header = None;
         let area = self.conversation_area(viewport);
-        self.resize_owned_conversation(area.width);
-        self.sync_warnings();
+        self.thread_ledger.current_mut().resize_owned_conversation(area.width);
+        self.thread_ledger.current_mut().sync_warnings();
         let motion = MotionMode::from_animations_enabled(
             self.local_settings.tui.animations && self.local_settings.tui.effects.shimmer,
         );
@@ -939,11 +927,11 @@ impl App {
         };
         self.sync_owned_transcript(area.width);
         let transcript_width = self
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .history_wrap_width(area.width)
             .min(area.width);
         let composer_hint = if self
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .rendered_selection
             .borrow()
             .view
@@ -959,7 +947,7 @@ impl App {
         };
         let now = Instant::now();
         let turn_tip = self.turn_tip(transcript_width, now, frames);
-        let thread_view = self.thread_views.current_mut();
+        let thread_view = self.thread_ledger.current_mut();
         let view = &mut thread_view.transcript_view;
         view.sync_history_tail(&thread_view.transcript_cells);
         view.prepare_width(transcript_width);
@@ -990,8 +978,8 @@ impl App {
         }
         if self.docked_agent().is_some_and(|(_, id)| {
             self.current_displayed_thread_id() == Some(id) && self.agents().is_parent_owned(id)
-        }) && self.chat_widget.no_modal_or_popup_active()
-            && !self.chat_widget.is_read_only_view()
+        }) && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
+            && !self.thread_ledger.current_mut().chat_widget.is_read_only_view()
         {
             return self.paint_agent_reader(frame, prepared);
         }
@@ -1009,8 +997,8 @@ impl App {
             Some((TipSurface::Completion, tip)) => (None, Some(tip)),
             None => (None, None),
         };
-        let mut composer_gap = (!self.chat_widget.has_active_view()
-            && !self.chat_widget.is_read_only_view())
+        let mut composer_gap = (!self.thread_ledger.current_mut().chat_widget.has_active_view()
+            && !self.thread_ledger.current_mut().chat_widget.is_read_only_view())
         .then(crate::bottom_pane::ComposerGap::default);
         let prompt_footer = if self.pane_resize.is_some() {
             Some(crate::bottom_pane::TranscriptFooter {
@@ -1041,11 +1029,11 @@ impl App {
         let hint = prepared.composer_hint.as_ref().or(compact.as_ref());
         let rows = &mut self.agents_overview.cloud_rows;
         let waiting = self
-            .thread_views
+            .thread_ledger
             .current_key()
             .is_some_and(|key| rows.preparing(key));
-        let reader = preview_reader(rows, &self.thread_views, &self.config, &self.keymap.pager);
-        let thread_view = self.thread_views.current_mut();
+        let reader = preview_reader(rows, &self.thread_ledger, &self.config, &self.keymap.pager);
+        let thread_view = self.thread_ledger.current_mut();
         let chat_widget = &thread_view.chat_widget;
         let view = &mut thread_view.transcript_view;
         let active_key = chat_widget.active_cell_transcript_key();
@@ -1252,7 +1240,7 @@ impl App {
             .keymap
             .list
             .primary_hint(ListAction::Cancel)
-            .filter(|_| hint_focus.is_active() && !self.transcript_view.has_active_interaction());
+            .filter(|_| hint_focus.is_active() && !self.thread_ledger.current_mut().transcript_view.has_active_interaction());
         let heading = back.map_or_else(
             || "Watch only".to_owned(),
             |hint| {
@@ -1276,7 +1264,7 @@ impl App {
             height: area.height.saturating_sub(1),
             ..area
         };
-        let thread_view = self.thread_views.current_mut();
+        let thread_view = self.thread_ledger.current_mut();
         let view = &mut thread_view.transcript_view;
         let footer = hint_focus
             .is_active()
@@ -1346,7 +1334,7 @@ impl App {
         let tick = (view.loading_in_footer()
             || (view.is_following()
                 && self
-                    .chat_widget
+                    .thread_ledger.current_mut().chat_widget
                     .active_cell_transcript_key()
                     .is_some_and(|key| key.animation_tick.is_some())))
             && prepared.motion == MotionMode::Animated;
@@ -1398,7 +1386,7 @@ impl App {
 
     pub(super) fn paint_centered_dialog(&mut self, frame: &mut Frame<'_>) {
         self.conversation_frame.behind_dialog = None;
-        let Some(dialog) = self.thread_views.current().chat_widget.centered_dialog() else {
+        let Some(dialog) = self.thread_ledger.current().chat_widget.centered_dialog() else {
             return;
         };
         let area = frame.area();
@@ -1439,8 +1427,8 @@ impl App {
 
     pub(super) fn refresh_owned_transcript(&mut self, tui: &mut tui::Tui) -> Result<()> {
         let size = tui.prepare_draw_size()?;
-        let rendered_area = self.render_owned_transcript(tui, size)?;
-        self.draw_pet_images(tui, size, rendered_area)
+        let _rendered_area = self.render_owned_transcript(tui, size)?;
+        Ok(())
     }
 
     /// Keep modal input ownership while allowing selection, copying, and disclosure in the visible transcript.
@@ -1450,48 +1438,48 @@ impl App {
         app_server: &mut AppServerSession,
         event: &TuiEvent,
     ) -> Result<bool> {
-        let has_modal = self.chat_widget.has_active_modal();
+        let has_modal = self.thread_ledger.current_mut().chat_widget.has_active_modal();
         let is_vertical_wheel = matches!(event, TuiEvent::Mouse(mouse)
             if matches!(mouse.kind, MouseEventKind::ScrollUp | MouseEventKind::ScrollDown));
         let modal_transcript_mouse = has_modal
             && matches!(event, TuiEvent::Mouse(_))
-            && (self.chat_widget.centered_dialog().is_none() || is_vertical_wheel);
+            && (self.thread_ledger.current_mut().chat_widget.centered_dialog().is_none() || is_vertical_wheel);
         let modal_transcript_draw = has_modal
-            && self.chat_widget.centered_dialog().is_none()
+            && self.thread_ledger.current_mut().chat_widget.centered_dialog().is_none()
             && matches!(event, TuiEvent::Draw);
         let modal_transcript_event = modal_transcript_mouse
             || modal_transcript_draw
             || (has_modal
                 && matches!(event, TuiEvent::Key(key)
                     if crate::text_selection::is_copy_key(*key)
-                        && self.transcript_view.owns_interaction_key(*key)));
+                        && self.thread_ledger.current_mut().transcript_view.owns_interaction_key(*key)));
         if !tui.is_owned_screen()
             || matches!(event, TuiEvent::FocusLost | TuiEvent::Resume)
             || self.overlay.is_some()
-            || (!self.chat_widget.no_modal_or_popup_active() && !modal_transcript_event)
+            || (!self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active() && !modal_transcript_event)
         {
-            self.transcript_view.end_drag();
+            self.thread_ledger.current_mut().transcript_view.end_drag();
         }
         if !tui.is_owned_screen()
             || matches!(event, TuiEvent::FocusLost | TuiEvent::Resume)
             || self.overlay_owns_input()
         {
-            self.chat_widget.end_composer_drag();
+            self.thread_ledger.current_mut().chat_widget.end_composer_drag();
         }
         if !tui.is_owned_screen() || self.overlay.is_some() {
             return Ok(false);
         }
         if matches!(event, TuiEvent::FocusLost)
             && self
-                .chat_widget
+                .thread_ledger.current_mut().chat_widget
                 .empty_state_animation
                 .borrow_mut()
                 .cancel_replay()
         {
             tui.frame_requester().schedule_frame();
         }
-        if self.transcript_view.history == TranscriptHistoryState::Idle {
-            self.transcript_view.history = if self.scrollback_has_older_history {
+        if self.thread_ledger.current_mut().transcript_view.history == TranscriptHistoryState::Idle {
+            self.thread_ledger.current_mut().transcript_view.history = if self.thread_ledger.current_mut().scrollback_has_older_history {
                 TranscriptHistoryState::Partial
             } else {
                 TranscriptHistoryState::Complete
@@ -1508,15 +1496,15 @@ impl App {
                 .map(|panes| panes.passive_thread)
                 .and_then(|id| self.view_for_thread_mut(id))
                 .is_some_and(advance);
-            let focused = advance(self.thread_views.current_mut());
-            if self.tick_transcript_selection() || focused || passive {
+            let focused = advance(self.thread_ledger.current_mut());
+            if self.thread_ledger.current_mut().tick_transcript_selection() || focused || passive {
                 tui.frame_requester()
                     .schedule_frame_in(crate::tui::TARGET_FRAME_INTERVAL);
             }
             return Ok(false);
         }
         if let TuiEvent::Mouse(mouse) = event {
-            let composer_ready = self.chat_widget.prepare_composer_mouse(*mouse);
+            let composer_ready = self.thread_ledger.current_mut().chat_widget.prepare_composer_mouse(*mouse);
             // Apply wheel bursts against painted geometry and schedule their accumulated movement.
             let wheel_ready = is_vertical_wheel && {
                 let passive = self
@@ -1527,10 +1515,10 @@ impl App {
                     self.view_for_thread(pane.passive_thread)
                         .is_some_and(ThreadView::can_scroll_without_refresh)
                 } else {
-                    self.can_scroll_without_refresh()
+                    self.thread_ledger.current_mut().can_scroll_without_refresh()
                 }
             };
-            let view = &self.transcript_view;
+            let view = &self.thread_ledger.current_mut().transcript_view;
             let painted_press = view.press_uses_painted_rows(*mouse, /*focusing*/ false);
             if mouse.kind != MouseEventKind::Moved && !wheel_ready && !painted_press {
                 self.refresh_owned_transcript(tui)?;
@@ -1543,7 +1531,7 @@ impl App {
                 return Ok(true);
             }
             if (is_vertical_wheel || mouse.kind == MouseEventKind::Down(MouseButton::Right))
-                && self.chat_widget.no_modal_or_popup_active()
+                && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
                 && let Some(panes) = self.conversation_frame.side_pane()
                 && panes.passive.contains((mouse.column, mouse.row).into())
             {
@@ -1563,9 +1551,9 @@ impl App {
                     return Ok(true);
                 }
             }
-            if self.chat_widget.no_modal_or_popup_active()
+            if self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
                 && self
-                    .chat_widget
+                    .thread_ledger.current_mut().chat_widget
                     .empty_state_animation
                     .borrow_mut()
                     .handle_mouse(*mouse)
@@ -1576,20 +1564,20 @@ impl App {
             if composer_ready && self.copy_composer_selection(tui, event) {
                 return Ok(true);
             }
-            if composer_ready && self.chat_widget.handle_composer_mouse(*mouse) {
+            if composer_ready && self.thread_ledger.current_mut().chat_widget.handle_composer_mouse(*mouse) {
                 self.handle_composer_selection_release(tui, *mouse);
                 if !is_vertical_wheel {
-                    self.end_transcript_selection();
-                    self.transcript_view.end_select_mode();
-                    self.transcript_view.cancel_search();
-                    self.transcript_view.clear_activity_focus();
+                    self.thread_ledger.current_mut().end_transcript_selection();
+                    self.thread_ledger.current_mut().transcript_view.end_select_mode();
+                    self.thread_ledger.current_mut().transcript_view.cancel_search();
+                    self.thread_ledger.current_mut().transcript_view.clear_activity_focus();
                 }
                 tui.frame_requester().schedule_frame();
                 return Ok(true);
             }
         }
-        if !self.chat_widget.no_modal_or_popup_active() {
-            self.chat_widget.end_composer_drag();
+        if !self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active() {
+            self.thread_ledger.current_mut().chat_widget.end_composer_drag();
             if !modal_transcript_event {
                 return Ok(false);
             }
@@ -1600,12 +1588,12 @@ impl App {
         if let TuiEvent::Key(key) = event
             && key.kind != KeyEventKind::Release
             // Route this key against the hint it arrived on, before refreshing geometry.
-            && !self.chat_widget.interrupts_acknowledged_steer(*key)
-            && (!self.chat_widget.is_in_paste_burst()
-                || self.transcript_view.is_search_editing()
-                || self.transcript_view.is_activity_focused()
-                || self.transcript_view.owns_interaction_key(*key)
-                || self.backtrack.overlay_preview_active
+            && !self.thread_ledger.current_mut().chat_widget.interrupts_acknowledged_steer(*key)
+            && (!self.thread_ledger.current_mut().chat_widget.is_in_paste_burst()
+                || self.thread_ledger.current_mut().transcript_view.is_search_editing()
+                || self.thread_ledger.current_mut().transcript_view.is_activity_focused()
+                || self.thread_ledger.current_mut().transcript_view.owns_interaction_key(*key)
+                || self.thread_ledger.current_mut().backtrack.overlay_preview_active
                 || self.keymap.app.focus_activity.is_pressed(*key)
                 || self.keymap.app.find_transcript.is_pressed(*key)
                 || match key.code {
@@ -1627,22 +1615,22 @@ impl App {
         if matches!(event, TuiEvent::Key(_))
             || matches!(event, TuiEvent::Mouse(mouse) if matches!(mouse.kind, crossterm::event::MouseEventKind::Down(_)))
         {
-            self.chat_widget.end_composer_drag();
+            self.thread_ledger.current_mut().chat_widget.end_composer_drag();
         }
         if let TuiEvent::Key(key) = event
-            && self.chat_widget.no_modal_or_popup_active()
-            && !self.transcript_view.is_select_mode()
+            && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
+            && !self.thread_ledger.current_mut().transcript_view.is_select_mode()
             && self.keymap.app.select_transcript.is_pressed(*key)
         {
-            self.begin_transcript_selection();
+            self.thread_ledger.current_mut().begin_transcript_selection();
             tui.frame_requester().schedule_frame();
             return Ok(true);
         }
         // Read-only Escape belongs to session navigation, even when the transcript is scrolled.
         // Search and selection still consume Escape first to dismiss their interaction.
         if let TuiEvent::Key(key) = event
-            && !self.transcript_view.has_active_interaction()
-            && (self.chat_widget.is_read_only_view() || self.chat_widget.has_provider_error())
+            && !self.thread_ledger.current_mut().transcript_view.has_active_interaction()
+            && (self.thread_ledger.current_mut().chat_widget.is_read_only_view() || self.thread_ledger.current_mut().chat_widget.has_provider_error())
             && crate::key_hint::plain(KeyCode::Esc).is_press(*key)
         {
             return Ok(false);
@@ -1650,30 +1638,30 @@ impl App {
         // Visible shortcut help owns Escape before returning a paused viewport to latest.
         // A transcript search or selection still owns Escape while it replaces the help footer.
         if let TuiEvent::Key(key) = event
-            && !self.transcript_view.has_active_interaction()
-            && self.chat_widget.shortcut_overlay_visible()
+            && !self.thread_ledger.current_mut().transcript_view.has_active_interaction()
+            && self.thread_ledger.current_mut().chat_widget.shortcut_overlay_visible()
             && crate::key_hint::plain(KeyCode::Esc).is_press(*key)
         {
             return Ok(false);
         }
         if let TuiEvent::Key(key) = event
-            && !self.transcript_view.has_active_interaction()
-            && self.chat_widget.should_handle_vim_insert_escape(*key)
+            && !self.thread_ledger.current_mut().transcript_view.has_active_interaction()
+            && self.thread_ledger.current_mut().chat_widget.should_handle_vim_insert_escape(*key)
         {
             return Ok(false);
         }
         // Prompt preview owns its navigation before ordinary Escape-to-latest scrolling.
         // Selection and search retain their existing priority and keep the prompt untouched.
-        if self.backtrack.overlay_preview_active
-            && !self.transcript_view.has_active_interaction()
+        if self.thread_ledger.current_mut().backtrack.overlay_preview_active
+            && !self.thread_ledger.current_mut().transcript_view.has_active_interaction()
             && self.handle_owned_backtrack_event(tui, event)?
         {
             self.request_owned_history(tui, app_server);
             return Ok(true);
         }
         // Capture the origin before the first Escape returns a paused viewport to latest.
-        if !self.backtrack.overlay_preview_active
-            && !self.transcript_view.has_active_interaction()
+        if !self.thread_ledger.current_mut().backtrack.overlay_preview_active
+            && !self.thread_ledger.current_mut().transcript_view.has_active_interaction()
             && !self.reconnect.offline
             && let TuiEvent::Key(key) = event
             && key.code == KeyCode::Esc
@@ -1683,17 +1671,17 @@ impl App {
         {
             if !self.handle_owned_backtrack_event(tui, event)? {
                 self.handle_backtrack_esc_key(tui);
-                if !self.backtrack.overlay_preview_active {
-                    self.transcript_view.jump_to_latest();
+                if !self.thread_ledger.current_mut().backtrack.overlay_preview_active {
+                    self.thread_ledger.current_mut().transcript_view.jump_to_latest();
                 }
             }
             tui.frame_requester().schedule_frame();
             return Ok(true);
         }
         if let TuiEvent::Key(key) = event
-            && !self.transcript_view.has_active_interaction()
-            && !self.backtrack.overlay_preview_active
-            && self.transcript_view.is_detailed()
+            && !self.thread_ledger.current_mut().transcript_view.has_active_interaction()
+            && !self.thread_ledger.current_mut().backtrack.overlay_preview_active
+            && self.thread_ledger.current_mut().transcript_view.is_detailed()
             && self.keymap.pager.close_transcript.is_pressed(*key)
         {
             self.close_transcript_overlay(tui);
@@ -1714,9 +1702,9 @@ impl App {
                 ..
             })
         ) && self.enter_returns_to_latest()
-            && self.transcript_view.can_return_to_latest();
+            && self.thread_ledger.current_mut().transcript_view.can_return_to_latest();
         if let TuiEvent::Key(key) = event
-            && !self.transcript_view.has_active_interaction()
+            && !self.thread_ledger.current_mut().transcript_view.has_active_interaction()
             && chat_scroll.is_none()
             && keymap_action_ids().any(|action| {
                 action.context != KeymapContext::Pager
@@ -1745,14 +1733,14 @@ impl App {
         let rows = &mut self.agents_overview.cloud_rows;
         if (is_vertical_wheel || page)
             && let Some(reader) =
-                preview_reader(rows, &self.thread_views, &self.config, &self.keymap.pager)
+                preview_reader(rows, &self.thread_ledger, &self.config, &self.keymap.pager)
             && (page
                 || matches!(event, TuiEvent::Mouse(m) if reader.content_area.contains((m.column, m.row).into())))
         {
             reader.handle_input(tui, event.clone());
             return Ok(true);
         }
-        let thread_view = self.thread_views.current_mut();
+        let thread_view = self.thread_ledger.current_mut();
         let was_select_mode = thread_view.transcript_view.is_select_mode();
         let select_exit_key = Self::transcript_select_exit_key(event);
         let action = match event {
@@ -1798,16 +1786,16 @@ impl App {
                 .transcript_view
                 .handle_mouse(*mouse, &thread_view.transcript_cells),
             TuiEvent::Paste(text) => {
-                if self.transcript_view.is_select_mode()
-                    && !self.transcript_view.is_search_editing()
+                if self.thread_ledger.current_mut().transcript_view.is_select_mode()
+                    && !self.thread_ledger.current_mut().transcript_view.is_search_editing()
                 {
                     return Ok(true);
                 }
-                self.end_transcript_selection();
-                if self.transcript_view.paste_search(text) {
+                self.thread_ledger.current_mut().end_transcript_selection();
+                if self.thread_ledger.current_mut().transcript_view.paste_search(text) {
                     Some(ViewAction::Changed)
                 } else {
-                    self.transcript_view.clear_activity_focus();
+                    self.thread_ledger.current_mut().transcript_view.clear_activity_focus();
                     None
                 }
             }
@@ -1819,13 +1807,13 @@ impl App {
         };
         let Some(action) = action else {
             if empty_enter_returns_to_latest {
-                self.transcript_view.jump_to_latest();
+                self.thread_ledger.current_mut().transcript_view.jump_to_latest();
                 tui.frame_requester().schedule_frame();
                 return Ok(true);
             }
             if self.reconnect.offline {
                 if let TuiEvent::Key(key) = event
-                    && self.transcript_view.is_detailed()
+                    && self.thread_ledger.current_mut().transcript_view.is_detailed()
                     && self.keymap.pager.close_transcript.is_pressed(*key)
                 {
                     self.close_transcript_overlay(tui);
@@ -1837,22 +1825,22 @@ impl App {
         };
         let resume_following = matches!(action, ViewAction::CopyAndFollow(_));
         if !matches!(action, ViewAction::ExitSelectMode) {
-            let thread_view = self.thread_views.current_mut();
+            let thread_view = self.thread_ledger.current_mut();
             if let Some((characters, result)) = thread_view.transcript_view.copy_action(
                 tui,
                 &thread_view.transcript_cells,
                 &action,
                 crate::clipboard_copy::CopyFormat::Markdown,
             ) {
-                self.transcript_view.show_copy_feedback(&result, characters);
+                self.thread_ledger.current_mut().transcript_view.show_copy_feedback(&result, characters);
                 if resume_following {
                     match result {
                         Ok(crate::clipboard_copy::CopyStatus::Confirmed) => {
-                            self.transcript_view.finish_select_copy();
+                            self.thread_ledger.current_mut().transcript_view.finish_select_copy();
                         }
                         Ok(crate::clipboard_copy::CopyStatus::Pending(id)) => {
                             if let Some(key) = select_exit_key {
-                                self.backtrack.pending_select_exit_key = Some((id, key));
+                                self.thread_ledger.current_mut().backtrack.pending_select_exit_key = Some((id, key));
                             }
                         }
                         Ok(
@@ -1867,7 +1855,7 @@ impl App {
             } else if let ViewAction::OpenLink(url) = action {
                 self.open_url_in_browser(url);
             } else if let ViewAction::OpenAgent(agent) = action
-                && let Some(backend) = self.transcript_view.agent_links
+                && let Some(backend) = self.thread_ledger.current_mut().transcript_view.agent_links
                 && let Some(source) = self.current_displayed_thread_id()
             {
                 self.app_event_tx.send(AppEvent::OpenSidebarAgent {
@@ -1881,9 +1869,9 @@ impl App {
                 self.open_transcript_link(tui, app_server, source, link);
             }
         }
-        if was_select_mode && !self.transcript_view.is_select_mode() {
-            self.backtrack.pending_select_exit_key = None;
-            self.backtrack.select_exit_key = select_exit_key;
+        if was_select_mode && !self.thread_ledger.current_mut().transcript_view.is_select_mode() {
+            self.thread_ledger.current_mut().backtrack.pending_select_exit_key = None;
+            self.thread_ledger.current_mut().backtrack.select_exit_key = select_exit_key;
         }
         self.request_owned_history(tui, app_server);
         tui.frame_requester().schedule_frame();
@@ -1892,10 +1880,10 @@ impl App {
 
     /// Keep the navigation hint and input guard aligned, including pending paste and attachments.
     fn enter_returns_to_latest(&self) -> bool {
-        self.chat_widget.composer_is_empty()
-            && self.chat_widget.no_modal_or_popup_active()
-            && !self.backtrack.primed
-            && !self.backtrack.overlay_preview_active
+        self.thread_ledger.current().chat_widget.composer_is_empty()
+            && self.thread_ledger.current().chat_widget.no_modal_or_popup_active()
+            && !self.thread_ledger.current().backtrack.primed
+            && !self.thread_ledger.current().backtrack.overlay_preview_active
     }
 
     pub(super) fn request_owned_history(
@@ -1903,11 +1891,11 @@ impl App {
         tui: &mut tui::Tui,
         app_server: &mut AppServerSession,
     ) {
-        if !self.scrollback_has_older_history {
+        if !self.thread_ledger.current_mut().scrollback_has_older_history {
             return;
         }
         let browsing_needs_history = self.browsing_needs_history();
-        let thread_view = self.thread_views.current_mut();
+        let thread_view = self.thread_ledger.current_mut();
         let view = &mut thread_view.transcript_view;
         if !browsing_needs_history
             && !view.needs_history(&thread_view.transcript_cells)
@@ -1915,16 +1903,16 @@ impl App {
         {
             return;
         }
-        if self.chat_widget.dot_room.is_some() {
+        if self.thread_ledger.current_mut().chat_widget.dot_room.is_some() {
             self.request_older_dot_messages();
             return;
         }
-        if let Some(thread_id) = self.chat_widget.thread_id()
+        if let Some(thread_id) = self.thread_ledger.current_mut().chat_widget.thread_id()
             && app_server.has_older_history(thread_id)
             && self.request_older_history_page(app_server, thread_id)
         {
-            if self.transcript_view.history != TranscriptHistoryState::LoadingBeginning {
-                self.transcript_view.history = TranscriptHistoryState::LoadingOlder;
+            if self.thread_ledger.current_mut().transcript_view.history != TranscriptHistoryState::LoadingBeginning {
+                self.thread_ledger.current_mut().transcript_view.history = TranscriptHistoryState::LoadingOlder;
             }
             tui.frame_requester().schedule_frame();
         }

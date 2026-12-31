@@ -265,26 +265,29 @@ impl LiveTurn {
 
 impl Session {
     pub(crate) async fn live_turn_settings(&self, turn_id: &str) -> Option<LiveTurn> {
-        let active = self.active_turn.lock().await;
-        let active = active.as_ref()?;
-        let running = active.running()?;
-        let turn = &running.turn_context;
-        if turn.sub_id != turn_id || running.cancellation_token.is_cancelled() {
-            return None;
-        }
-        // Read both values under the same lock used to apply a proposal.
-        Some(LiveTurn {
-            turn: Arc::clone(turn),
-            turn_state: Arc::downgrade(&active.turn_state),
-            current: turn.next_step_settings(),
-            subagent_limit: match turn.multi_agent_version {
-                MultiAgentVersion::Disabled => None,
-                version => self
-                    .services
-                    .local_agent_runtime
-                    .subagent_limit(&turn.config, version),
-            },
-        })
+        self.turn_coordinator
+            .read_active_turn(|active| {
+                let active = active?;
+                let running = active.running()?;
+                let turn = &running.turn_context;
+                if turn.sub_id != turn_id || running.cancellation_token.is_cancelled() {
+                    return None;
+                }
+                // Read both values under the same lock used to apply a proposal.
+                Some(LiveTurn {
+                    turn: Arc::clone(turn),
+                    turn_state: Arc::downgrade(&active.turn_state),
+                    current: turn.next_step_settings(),
+                    subagent_limit: match turn.multi_agent_version {
+                        MultiAgentVersion::Disabled => None,
+                        version => self
+                            .services
+                            .local_agent_runtime
+                            .subagent_limit(&turn.config, version),
+                    },
+                })
+            })
+            .await
     }
 
     /// Only the captured task receives this update. Later spawns can inherit
@@ -386,85 +389,88 @@ impl Session {
         });
 
         // Confirm the task we originally targeted is still running.
-        let (mut active, state) = self.lock_active_with(&self.state).await;
-        let Some(running) = active
-            .as_mut()
-            .and_then(|active| target.running_mut(active))
-        else {
-            return TurnSettingsUpdateOutcome::TargetUnavailable;
-        };
-        // Client submissions are serialized, but a confirmed tool call can
-        // publish while another update is resolving its model outside the lock.
-        if !Arc::ptr_eq(current, &running.turn_context.next_step_settings()) {
-            return TurnSettingsUpdateOutcome::Rejected {
-                reason: "Turn settings changed concurrently. Retry the update.".into(),
-            };
-        }
-        let updated_settings = match prepared {
-            Ok(settings) => settings,
-            Err(reason) => return TurnSettingsUpdateOutcome::Rejected { reason },
-        };
-        let candidate_settings = updated_settings.as_ref().unwrap_or(current.as_ref());
-
-        // Recheck the latest rules before applying the update.
-        // Managed requirements can change during model lookup. Keep the live authorization and
-        // safety checks together with applying the update under state and active_turn; no model
-        // lookup or other preparation runs under these locks.
-        // Environment configuration can arrive before its executor connects. If this update
-        // omits environments, use what the running turn's manager knows now.
-        let current_environments = self.services.turn_environments.selections();
-        let proposed = environments.as_deref().unwrap_or(&current_environments);
-        let validation = (|| {
-            if let Some(configs) = environment_config_validation {
-                validate_environment_ids_and_cwds(
-                    &self.services.turn_environments.environment_manager(),
-                    proposed
-                        .iter()
-                        .map(|selection| (selection.environment_id.as_str(), &selection.cwd)),
-                )
-                .map_err(|error| error.to_string())?;
-                ensure_configs_stay_owner_provided(&current_environments, proposed)
-                    .map_err(|error| error.to_string())?;
-                configs.map_err(|error| error.to_string())?;
-            }
-            self.validate_active_step_settings(
-                turn_context,
-                candidate_settings,
-                &state.session_configuration,
-                proposed,
-            )
-            .map_err(|error| error.to_string())?;
-            // Neither a reviewer nor an environment change changes model-owned authority.
-            if requires_model_switching {
-                check_legacy_turn_safety(
-                    turn_context,
-                    current,
-                    candidate_settings,
-                    &state.session_configuration.original_config_do_not_use,
-                )?;
-            }
-            Ok::<_, String>(())
-        })();
-        if let Err(reason) = validation {
-            return TurnSettingsUpdateOutcome::Rejected { reason };
-        }
-
-        // Save changed settings first. The manager then installs any new environment list before
-        // waking waiting work. The next step cannot read either until we release this lock.
-        if let Some(settings) = updated_settings {
-            if settings.model_info.slug != current.model_info.slug {
-                let store = &self.services.thread_extension_data;
-                store.insert_arc(Arc::clone(&settings.model_info));
-                if let Some(source) = store.get::<super::turn_context::PredictionSource>() {
-                    source.invalidate_for_model_switch(&running.turn_context.sub_id);
+        self.turn_coordinator
+            .with_active_turn_and(&self.state, |active, state| {
+                let Some(running) = active
+                    .as_mut()
+                    .and_then(|active| target.running_mut(active))
+                else {
+                    return TurnSettingsUpdateOutcome::TargetUnavailable;
+                };
+                // Client submissions are serialized, but a confirmed tool call can
+                // publish while another update is resolving its model outside the lock.
+                if !Arc::ptr_eq(current, &running.turn_context.next_step_settings()) {
+                    return TurnSettingsUpdateOutcome::Rejected {
+                        reason: "Turn settings changed concurrently. Retry the update.".into(),
+                    };
                 }
-            }
-            publish_next_step_settings(running, settings);
-        }
-        if environments.is_some() {
-            self.services.turn_environments.update_selections(proposed);
-        }
-        TurnSettingsUpdateOutcome::Applied
+                let updated_settings = match prepared {
+                    Ok(settings) => settings,
+                    Err(reason) => return TurnSettingsUpdateOutcome::Rejected { reason },
+                };
+                let candidate_settings = updated_settings.as_ref().unwrap_or(current.as_ref());
+
+                // Recheck the latest rules before applying the update.
+                // Managed requirements can change during model lookup. Keep the live authorization and
+                // safety checks together with applying the update under state and active_turn; no model
+                // lookup or other preparation runs under these locks.
+                // Environment configuration can arrive before its executor connects. If this update
+                // omits environments, use what the running turn's manager knows now.
+                let current_environments = self.services.turn_environments.selections();
+                let proposed = environments.as_deref().unwrap_or(&current_environments);
+                let validation = (|| {
+                    if let Some(configs) = environment_config_validation {
+                        validate_environment_ids_and_cwds(
+                            &self.services.turn_environments.environment_manager(),
+                            proposed
+                                .iter()
+                                .map(|selection| (selection.environment_id.as_str(), &selection.cwd)),
+                        )
+                        .map_err(|error| error.to_string())?;
+                        ensure_configs_stay_owner_provided(&current_environments, proposed)
+                            .map_err(|error| error.to_string())?;
+                        configs.map_err(|error| error.to_string())?;
+                    }
+                    self.validate_active_step_settings(
+                        turn_context,
+                        candidate_settings,
+                        &state.session_configuration,
+                        proposed,
+                    )
+                    .map_err(|error| error.to_string())?;
+                    // Neither a reviewer nor an environment change changes model-owned authority.
+                    if requires_model_switching {
+                        check_legacy_turn_safety(
+                            turn_context,
+                            current,
+                            candidate_settings,
+                            &state.session_configuration.original_config_do_not_use,
+                        )?;
+                    }
+                    Ok::<_, String>(())
+                })();
+                if let Err(reason) = validation {
+                    return TurnSettingsUpdateOutcome::Rejected { reason };
+                }
+
+                // Save changed settings first. The manager then installs any new environment list before
+                // waking waiting work. The next step cannot read either until we release this lock.
+                if let Some(settings) = updated_settings {
+                    if settings.model_info.slug != current.model_info.slug {
+                        let store = &self.services.thread_extension_data;
+                        store.insert_arc(Arc::clone(&settings.model_info));
+                        if let Some(source) = store.get::<super::turn_context::PredictionSource>() {
+                            source.invalidate_for_model_switch(&running.turn_context.sub_id);
+                        }
+                    }
+                    publish_next_step_settings(running, settings);
+                }
+                if environments.is_some() {
+                    self.services.turn_environments.update_selections(proposed);
+                }
+                TurnSettingsUpdateOutcome::Applied
+            })
+            .await
     }
 
     async fn prepare_step_settings_activation(

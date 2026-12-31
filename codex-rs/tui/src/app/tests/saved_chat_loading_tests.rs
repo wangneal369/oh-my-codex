@@ -8,12 +8,12 @@ async fn docked_replay_finishes_while_skills_refresh_is_pending() -> Result<()> 
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
     let parent = ThreadId::new();
     let side = ThreadId::new();
-    app.threads
+    app.thread_ledger
         .side_threads
         .insert(side, side::SideThreadState::new(parent));
     enable_side_retention(&mut app)?;
     let _ = app.config.features.disable(Feature::Plugins);
-    app.thread_views
+    app.thread_ledger
         .current_mut()
         .chat_widget
         .sync_plugin_mentions_config(&app.config);
@@ -24,28 +24,42 @@ async fn docked_replay_finishes_while_skills_refresh_is_pending() -> Result<()> 
     app.configure_test_session(session);
     let cwd = codex_utils_path_uri::PathUri::parse("file:///D:/workspace")?;
 
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-    let endpoint = crate::resolve_remote_addr(&format!("ws://{}", listener.local_addr()?))?;
+    let (client, mut commands, _events) =
+        codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
     let (pending_tx, mut pending_rx) = tokio::sync::mpsc::unbounded_channel();
     let proxy = tokio::spawn(async move {
-        let (stream, _) = listener.accept().await?;
-        let socket = tokio_tungstenite::accept_async(stream).await?;
-        disconnect::serve_reconnect_requests(socket, |request| {
-            assert_eq!(request.method, "skills/list");
-            let (release, wait) = tokio::sync::oneshot::channel();
-            pending_tx
-                .send((request.params, release))
-                .expect("test is running");
-            async move {
-                wait.await.expect("release the pending skills refresh");
-                Some(serde_json::json!({"result": {"data": []}}))
+        while let Some(command) = commands.recv().await {
+            match command {
+                codex_app_server_client::InProcessCommand::Request {
+                    request,
+                    response_tx,
+                } => {
+                    let codex_app_server_protocol::ClientRequest::SkillsList { params, .. } =
+                        *request
+                    else {
+                        panic!("unexpected request: {request:?}");
+                    };
+                    let (release, wait) = tokio::sync::oneshot::channel();
+                    pending_tx
+                        .send((serde_json::to_value(params).ok(), release))
+                        .expect("test is running");
+                    tokio::spawn(async move {
+                        wait.await.expect("release the pending skills refresh");
+                        let _ = response_tx.send(Ok(Ok(serde_json::json!({"data": []}))));
+                    });
+                }
+                codex_app_server_client::InProcessCommand::Shutdown { response_tx } => {
+                    let _ = response_tx.send(Ok(()));
+                    break;
+                }
+                _ => {}
             }
-        })
-        .await
+        }
+        Ok::<_, color_eyre::Report>(())
     });
     let mut app_server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        crate::connect_remote_app_server(endpoint).await?,
+        codex_app_server_client::AppServerClient::InProcess(client),
         crate::app_server_session::ThreadParamsMode::Embedded,
     );
     let deadline = std::time::Duration::from_secs(/*secs*/ 5);
@@ -122,7 +136,7 @@ async fn saved_chat_retry_and_supersession_with_pending_requests() -> Result<()>
     let parent = ThreadId::new();
     let children = std::array::from_fn::<_, 4, _>(|_| ThreadId::new());
     app.configure_test_thread(parent);
-    app.chat_widget.replay_thread_turns(
+    app.thread_ledger.current_mut().chat_widget.replay_thread_turns(
         vec![test_turn("parent-turn", TurnStatus::Completed, Vec::new())],
         crate::chatwidget::ReplayKind::ResumeInitialMessages,
     );
@@ -139,25 +153,49 @@ async fn saved_chat_retry_and_supersession_with_pending_requests() -> Result<()>
     app.local_settings.tui.animations = false;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-    let endpoint = crate::resolve_remote_addr(&format!("ws://{}", listener.local_addr()?))?;
+    let (client, mut commands, _events) =
+        codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
     let (requests, mut held) = tokio::sync::mpsc::unbounded_channel();
     let proxy = tokio::spawn(async move {
-        let (stream, _) = listener.accept().await?;
-        disconnect::serve_reconnect_requests(tokio_tungstenite::accept_async(stream).await?, |request| {
-            assert_eq!(request.method, "thread/read");
-            let (release, wait) = tokio::sync::oneshot::channel();
-            requests.send((request.params.unwrap()["threadId"].clone(), release)).unwrap();
-            async move {
-                wait.await.expect("release the read");
-                Some(serde_json::json!({"error":{"code":-32000,"message":"thread not loaded: offline"}}))
+        while let Some(command) = commands.recv().await {
+            match command {
+                codex_app_server_client::InProcessCommand::Request {
+                    request,
+                    response_tx,
+                } => {
+                    let codex_app_server_protocol::ClientRequest::ThreadRead { params, .. } =
+                        *request
+                    else {
+                        panic!("unexpected request: {request:?}");
+                    };
+                    let (release, wait) = tokio::sync::oneshot::channel();
+                    requests
+                        .send((serde_json::json!(params.thread_id), release))
+                        .unwrap();
+                    tokio::spawn(async move {
+                        wait.await.expect("release the read");
+                        let _ = response_tx.send(Ok(Err(
+                            codex_app_server_protocol::JSONRPCErrorError {
+                                code: -32000,
+                                message: "thread not loaded: offline".to_string(),
+                                data: None,
+                            },
+                        )));
+                    });
+                }
+                codex_app_server_client::InProcessCommand::Shutdown { response_tx } => {
+                    let _ = response_tx.send(Ok(()));
+                    break;
+                }
+                _ => {}
             }
-        }).await
+        }
+        Ok::<_, color_eyre::Report>(())
     });
     let mut server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        crate::connect_remote_app_server(endpoint).await?,
-        crate::app_server_session::ThreadParamsMode::Remote,
+        codex_app_server_client::AppServerClient::InProcess(client),
+        crate::app_server_session::ThreadParamsMode::Embedded,
     );
     let backend_id = server.backend_id();
     app.bind_test_backend(backend_id);

@@ -7,9 +7,7 @@ use codex_code_mode_protocol::CellId;
 use codex_code_mode_protocol::CodeModeSessionDelegate;
 use codex_code_mode_protocol::CodeModeToolResult;
 use codex_code_mode_protocol::grpc;
-use codex_protocol::protocol::W3cTraceContext;
 use futures::FutureExt;
-use opentelemetry::context::FutureExt as _;
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
@@ -143,23 +141,9 @@ impl SessionInner {
         };
         // A traced host supplies the per-tool parent. A local host without an
         // exporter still shares the originating execution's context.
-        let trace = call
-            .traceparent
-            .take()
-            .map(|traceparent| W3cTraceContext {
-                traceparent: Some(traceparent),
-                tracestate: None,
-            })
-            .or(trace);
-        let parent = trace
-            .as_ref()
-            .and_then(codex_otel::context_from_w3c_trace_context)
-            .unwrap_or_default();
-        tokio::spawn(
-            Arc::clone(self)
-                .invoke_tool(call, cancellation, delegate)
-                .with_context(parent),
-        );
+        let _ = call.traceparent.take().or(trace.as_ref().and_then(|t| t.traceparent.clone()));
+        let _ = trace;
+        tokio::spawn(Arc::clone(self).invoke_tool(call, cancellation, delegate));
         Ok(())
     }
 
@@ -259,17 +243,10 @@ impl SessionInner {
                 return Ok(());
             }
         };
-        let parent = trace
-            .as_ref()
-            .and_then(codex_otel::context_from_w3c_trace_context)
-            .unwrap_or_default();
+        let _ = trace;
         // Delegate callbacks stay outside the tracked session tasks so shutdown can cancel
         // them without waiting for arbitrary delegate work to complete.
-        tokio::spawn(
-            Arc::clone(self)
-                .deliver_notification(notification, cancellation, delegate)
-                .with_context(parent),
-        );
+        tokio::spawn(Arc::clone(self).deliver_notification(notification, cancellation, delegate));
         Ok(())
     }
 

@@ -46,9 +46,7 @@ pub(crate) async fn list_pinned_threads(
     archived: bool,
 ) -> Result<Option<Vec<(Thread, bool)>>, String> {
     let mut threads = Vec::new();
-    let cloud = matches!(handle, AppServerRequestHandle::Cloud(_));
-    // Hosted discovery filters by originator and has no separate Exec/AppServer source.
-    let other = (!cloud).then(|| vec![ThreadSourceKind::Exec, ThreadSourceKind::AppServer]);
+    let other = Some(vec![ThreadSourceKind::Exec, ThreadSourceKind::AppServer]);
     for source_kinds in std::iter::once(Vec::new()).chain(other) {
         let mut cursor = None;
         let mut seen_cursors = HashSet::new();
@@ -84,7 +82,7 @@ pub(crate) async fn list_pinned_threads(
                 Ok(page) => {
                     let next_cursor = page.next_cursor.clone();
                     threads.extend(
-                        listed_threads(page).filter(|(thread, _)| supports_pinning(thread, cloud)),
+                        listed_threads(page).filter(|(thread, _)| supports_pinning(thread, false)),
                     );
                     let Some(next_cursor) = next_cursor else {
                         break;
@@ -201,10 +199,6 @@ impl AgentsOverviewDiscovery {
             None => thread.recency_at.unwrap_or(thread.updated_at),
         };
         let [interactive, other] = &mut self.sources;
-        // Cloud does not support filtering its task list to Exec and AppServer threads.
-        if matches!(handle, AppServerRequestHandle::Cloud(_)) {
-            other.exhausted = true;
-        }
         let (left, right) = tokio::join!(
             interactive.fill(handle, Vec::new()),
             other.fill(
@@ -249,7 +243,7 @@ impl AgentsOverviewDiscovery {
         limit: usize,
         refresh_recent: bool,
     ) -> (Vec<(Thread, bool)>, bool) {
-        if !matches!(handle, AppServerRequestHandle::Cloud(_)) {
+        if true {
             if !refresh_recent {
                 let (mut rows, complete) =
                     self.next_batch(handle, limit, /*search_sort*/ None).await;
@@ -394,7 +388,6 @@ impl SourcePage {
                         return false;
                     }
                     if self.cursor.is_none()
-                        && !matches!(handle, AppServerRequestHandle::Cloud(_))
                         && let Some((first, last)) = page.data.first().zip(page.data.last())
                     {
                         let timestamp = |row: &Thread| match self.sort_key {
@@ -638,9 +631,8 @@ impl App {
             self.threads.overview.archived_pins.clear();
             overview.search_id = search.id;
         }
-        cursor.include_archived = app_server.thread_params_mode()
-            != crate::app_server_session::ThreadParamsMode::Cloud
-            && !matches!(handle, AppServerRequestHandle::Cloud(_));
+        cursor.include_archived =
+            app_server.thread_params_mode() != crate::app_server_session::ThreadParamsMode::Cloud;
         cursor.refresh_pins &= cursor.include_archived;
         let mut start = (first && limit > 0 && !cursor.refresh_pins).then(|| {
             let handle = handle.clone();

@@ -1,4 +1,3 @@
-use crate::state::ActiveTurn;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::ops::ControlFlow;
@@ -89,7 +88,6 @@ use codex_analytics::InvocationType;
 use codex_analytics::TurnResolvedConfigFact;
 use codex_analytics::build_track_events_context;
 use codex_async_utils::OrCancelExt;
-use codex_connectors::AppToolPolicyEvaluator;
 use codex_core_plugins::RecommendedPluginCandidatesInput;
 use codex_extension_api::AgentMessageRenderer;
 use codex_extension_api::ExtensionData;
@@ -201,20 +199,19 @@ async fn preserve_initial_input_during<T>(
     // Suspension can detach the task before we acquire the lock. Park the input
     // first: cleanup reads this same context after joining the task.
     turn_context.park_initial_input(std::mem::take(input));
-    let lock_active_turn = async || {
-        let active = sess.active_turn.lock().await;
-        active
-            .as_ref()
-            .and_then(ActiveTurn::running)
-            .filter(|running| Arc::ptr_eq(&running.turn_context, turn_context))
+    let ensure_running = async || {
+        sess.turn_coordinator
+            .inspect_running(|running| Arc::ptr_eq(&running.turn_context, turn_context))
+            .await
+            .filter(|matched| *matched)
             .ok_or_else(|| CodexErr::new(CodexErrorDetails::TurnAborted))?;
-        Ok::<_, CodexErr>(active)
+        Ok::<_, CodexErr>(())
     };
 
-    drop(lock_active_turn().await?);
+    ensure_running().await?;
     let result = prepare.await;
     // Reclaim under the same lock as suspension. Only the winner records the input.
-    let _active = lock_active_turn().await?;
+    ensure_running().await?;
     *input = turn_context
         .take_initial_input()
         .ok_or_else(|| CodexErr::Fatal("initial input missing after turn preparation".into()))?;
@@ -1495,16 +1492,8 @@ async fn required_mcp_servers_for_input(
                 .map(|binding| connectors::accessible_connectors_from_mcp_tools(binding.tools()))
                 .unwrap_or_default(),
         };
-        let connector_ids = current_config
-            .iter()
-            .flat_map(|config| config.connector_snapshot.connector_ids())
-            .map(|connector_id| connector_id.0.clone());
-        build_connector_slug_counts(
-            &codex_connectors::merge::merge_plugin_connectors_with_accessible(
-                connector_ids,
-                accessible_connectors,
-            ),
-        )
+        let _ = (current_config, accessible_connectors);
+        build_connector_slug_counts(&[])
     } else {
         HashMap::new()
     };
@@ -1559,27 +1548,11 @@ async fn build_skills_and_plugins(
         turn_context.originator.clone(),
         Some(turn_context.turn_metadata_state.clone()),
     );
-    let connector_snapshot = step_context.mcp.config().connector_snapshot.clone();
-    let mcp_tools = if turn_context.apps_enabled() || !mentioned_plugins.is_empty() {
-        // Plugin mentions need raw MCP/app inventory even when app tools
-        // are normally hidden so we can describe the plugin's currently
-        // usable capabilities for this turn.
+    let available_connectors: Vec<connectors::AppInfo> = Vec::new();
+    let mcp_tools = if !mentioned_plugins.is_empty() {
         step_context.mcp.tools()
     } else {
         &[]
-    };
-    let available_connectors = if turn_context.apps_enabled() {
-        let connectors = codex_connectors::merge::merge_plugin_connectors_with_accessible(
-            connector_snapshot
-                .connector_ids()
-                .iter()
-                .map(|connector_id| connector_id.0.clone()),
-            connectors::accessible_connectors_from_mcp_tools(mcp_tools),
-        );
-        AppToolPolicyEvaluator::new(&turn_context.config.config_layer_stack)
-            .apply_app_enabled_state(connectors)
-    } else {
-        Vec::new()
     };
     let skills_snapshot =
         HostSkillsSnapshot::for_step(&step_context.extension_data, &turn_context.extension_data)?;
@@ -2119,7 +2092,7 @@ pub(super) fn collect_explicit_app_ids_from_skill_items(
 
     let connector_slug_counts = build_connector_slug_counts(connectors);
     for connector in connectors {
-        let slug = codex_connectors::metadata::connector_mention_slug(connector);
+        let slug = connectors::connector_mention_slug(connector);
         let connector_count = connector_slug_counts.get(&slug).copied().unwrap_or(0);
         let skill_count = skill_name_counts_lower.get(&slug).copied().unwrap_or(0);
         if connector_count == 1 && skill_count == 0 && mention_names_lower.contains(&slug) {
@@ -2544,13 +2517,7 @@ pub(super) async fn built_tools(
         Some(PreparedToolRecommendations::Legacy(auth)) if apps_enabled => {
             let accessible_connectors =
                 connectors::accessible_connectors_from_mcp_tools(mcp.tools());
-            let loaded_plugin_app_connector_ids = mcp
-                .config()
-                .connector_snapshot
-                .connector_ids()
-                .iter()
-                .map(|connector_id| connector_id.0.clone())
-                .collect::<Vec<_>>();
+            let loaded_plugin_app_connector_ids: Vec<String> = Vec::new();
             match connectors::list_tool_suggest_discoverable_tools_with_auth(
                 &turn_context.config,
                 sess.services.plugins_manager.as_ref(),
@@ -3235,9 +3202,6 @@ async fn handle_assistant_item_done_in_plan_mode(
                 moderation,
             );
             finalized_facts = Some(finalized_turn_item.facts.clone());
-            turn_context
-                .turn_timing_state
-                .remember_sampled_assistant_item(&finalized_turn_item.turn_item);
             emit_turn_item_in_plan_mode(
                 sess,
                 step_context,
@@ -3322,7 +3286,7 @@ async fn try_run_sampling_request(
 ) -> CodexResult<SamplingRequestResult> {
     let turn_context = Arc::clone(&step_context.turn);
     #[expect(deprecated, reason = "Classify feedback using the initial turn cwd.")]
-    let diagnostic_cwd = &turn_context.cwd;
+    let _diagnostic_cwd = &turn_context.cwd;
     feedback_tags!(
         model = step_context.settings.model_info.slug.clone(),
         approval_policy = turn_context.approval_policy(),
@@ -3459,9 +3423,6 @@ async fn try_run_sampling_request(
         .map(std::string::ToString::to_string)
         .unwrap_or_else(|| "default".to_string());
     let plan_mode = turn_context.mode() == ModeKind::Plan;
-    let sampled_text = turn_context
-        .turn_timing_state
-        .track_sampled_text(&cancellation_token);
     let mut assistant_message_stream_parsers = AssistantMessageStreamParsers::new(plan_mode);
     let mut plan_mode_state =
         plan_mode.then(|| PlanModeStreamState::new(&sess.context_ids, unfinished_plan_id.clone()));
@@ -3638,9 +3599,6 @@ async fn try_run_sampling_request(
                 answer_moderation = None;
                 pending_assessment = None;
                 response_id_for_assessment.clone_from(&response_id);
-                if let Some(sampled_text) = &sampled_text {
-                    sampled_text.set_response_id(response_id.as_deref());
-                }
                 if let Some(response_id) = response_id {
                     turn_context
                         .extension_data
@@ -3886,9 +3844,6 @@ async fn try_run_sampling_request(
                         seeded_parsed = plan_mode.then_some(seeded);
                         seeded_item_id = Some(item_id);
                     }
-                    turn_context
-                        .turn_timing_state
-                        .remember_sampled_assistant_item(&turn_item);
                     if let Some(state) = plan_mode_state.as_mut()
                         && matches!(turn_item, TurnItem::AgentMessage(_))
                     {
@@ -4023,9 +3978,6 @@ async fn try_run_sampling_request(
                             tool_call_ids: std::mem::take(&mut analytics_tool_call_ids),
                         },
                     );
-                if let Some(sampled_text) = &sampled_text {
-                    sampled_text.fill_response_id(&response_id);
-                }
                 flush_assistant_text_segments_all(
                     &sess,
                     &step_context,
@@ -4079,9 +4031,6 @@ async fn try_run_sampling_request(
                     requested_drain = false;
                     response_completed = false;
                     response_id_for_assessment = None;
-                    if let Some(sampled_text) = &sampled_text {
-                        sampled_text.reset_for_retry();
-                    }
                     pending_assessment = None;
                     includes_reasoning = step_context.settings.model_info.use_responses_lite;
                     stream = match stream_request(prompt).or_cancel(&cancellation_token).await {
@@ -4260,9 +4209,7 @@ async fn try_run_sampling_request(
     }
 
     if !in_flight.is_empty() || !completed_tools.is_empty() {
-        let _tool_blocking_timing_guard = turn_context
-            .turn_timing_state
-            .begin_tool_blocking(tool_runtime.batch_timing());
+        let _tool_blocking_timing_guard = turn_context.turn_timing_state.begin_tool_blocking();
         let _tool_blocking_span = trace_span!(
             "codex.tool_blocking",
             codex.turn.phase = "tool_blocking",

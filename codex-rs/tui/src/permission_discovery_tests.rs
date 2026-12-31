@@ -1,11 +1,8 @@
 use super::*;
 use crate::legacy_core::config::ConfigBuilder;
-use futures::SinkExt;
-use futures::StreamExt;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use serde_json::json;
-use tokio_tungstenite::tungstenite::Message;
 
 #[tokio::test]
 async fn discovery_preserves_config_scope_and_bounds_server_requests() {
@@ -79,43 +76,47 @@ async fn discovery_preserves_config_scope_and_bounds_server_requests() {
         if case == "timeout" {
             replies = vec![Value::Null; 4];
         }
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let websocket_url = format!("ws://{}", listener.local_addr().unwrap());
+        let (client, mut commands, _events) =
+            codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
         let server = tokio::spawn(async move {
-            let (stream, _) = listener.accept().await.unwrap();
-            let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
             let mut replies = replies.into_iter();
             let mut requests = Vec::new();
-            while let Some(Ok(Message::Text(text))) = socket.next().await {
-                let request: Value = serde_json::from_str(&text).unwrap();
-                if request["id"].is_null() {
+            while let Some(command) = commands.recv().await {
+                let codex_app_server_client::InProcessCommand::Request {
+                    request,
+                    response_tx,
+                } = command
+                else {
+                    if let codex_app_server_client::InProcessCommand::Shutdown { response_tx } =
+                        command
+                    {
+                        let _ = response_tx.send(Ok(()));
+                        break;
+                    }
                     continue;
-                }
-                let mut response = if request["method"] == "initialize" {
-                    json!({"result": {"userAgent": "permission-discovery-test", "platformFamily": "unix", "platformOs": "linux"}})
-                } else {
-                    requests.push(request.clone());
-                    replies.next().expect("unexpected discovery request")
                 };
+                let req_json = serde_json::to_value(&*request).unwrap();
+                requests.push(req_json);
+                let response = replies.next().expect("unexpected discovery request");
                 if response.is_null() {
+                    std::mem::forget(response_tx);
                     continue;
                 }
-                response["id"] = request["id"].clone();
-                socket
-                    .send(Message::Text(response.to_string().into()))
-                    .await
-                    .unwrap();
+                let result = if let Some(err) = response.get("error") {
+                    Err(serde_json::from_value(err.clone()).unwrap())
+                } else {
+                    Ok(response["result"].clone())
+                };
+                let _ = response_tx.send(Ok(result));
             }
             requests
         });
-        let client = crate::connect_remote_app_server(crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url,
-            auth_token: None,
-        })
-        .await
-        .unwrap();
-        let session = AppServerSession::new(crate::backend_id::BackendId::new(), client, mode)
-            .with_remote_cwd_override(remote_cwd.map(std::path::PathBuf::from));
+        let session = AppServerSession::new(
+            crate::backend_id::BackendId::new(),
+            codex_app_server_client::AppServerClient::InProcess(client),
+            mode,
+        )
+        .with_remote_cwd_override(remote_cwd.map(std::path::PathBuf::from));
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         if case == "timeout" {
             tokio::time::pause();
@@ -183,34 +184,3 @@ async fn discovery_preserves_config_scope_and_bounds_server_requests() {
     }
 }
 
-#[tokio::test]
-async fn cloud_discovery_reports_server_selected_permissions_without_sending_requests() {
-    let home = tempfile::tempdir().unwrap();
-    let config = ConfigBuilder::default()
-        .codex_home(home.path().to_path_buf())
-        .build()
-        .await
-        .unwrap();
-    let (client, mut commands, _events) =
-        codex_app_server_client::CloudClient::channel(/*capacity*/ 1);
-    let session = AppServerSession::new(
-        crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::Cloud(client),
-        ThreadParamsMode::Cloud,
-    );
-    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-
-    fetch(
-        &session,
-        Uuid::new_v4(),
-        &config,
-        /*thread_cwd*/ None,
-        AppEventSender::new(tx),
-    );
-
-    let AppEvent::PermissionProfilesLoaded { result, .. } = rx.recv().await.unwrap() else {
-        panic!("expected discovery result")
-    };
-    insta::assert_snapshot!(result.unwrap_err(), @"Cloud conversations use server-selected permissions.");
-    assert!(commands.try_recv().is_err());
-}

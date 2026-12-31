@@ -17,7 +17,7 @@ fn composer() -> ChatComposer {
         "Ask Codex".to_string(),
         /*disable_paste_burst*/ true,
     );
-    composer.set_status_line_enabled(/*enabled*/ true);
+    { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
     composer.set_status_line(Some(Line::from("MODEL STATUS").into()));
     composer
 }

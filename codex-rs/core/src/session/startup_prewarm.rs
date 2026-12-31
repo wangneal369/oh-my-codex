@@ -275,14 +275,15 @@ impl Session {
         let mut state = self.state.lock().await;
         // Publish the warmup before another turn can be admitted. No network work
         // or awaits occur while these guards are held.
-        let Ok(active_turn) = self.active_turn.try_lock() else {
-            return PrewarmEligibility::Ineligible;
-        };
-        if active_turn.is_some() || self.shutting_down.is_cancelled() {
-            return PrewarmEligibility::Ineligible;
-        }
-        self.schedule_model_startup_prewarm(&mut state, input, websocket_connect_timeout);
-        PrewarmEligibility::Eligible
+        self.turn_coordinator
+            .try_read_active_turn(|active_turn| {
+                if active_turn.is_some() || self.turn_coordinator.is_admission_closed() {
+                    return PrewarmEligibility::Ineligible;
+                }
+                self.schedule_model_startup_prewarm(&mut state, input, websocket_connect_timeout);
+                PrewarmEligibility::Eligible
+            })
+            .unwrap_or(PrewarmEligibility::Ineligible)
     }
 
     fn schedule_model_startup_prewarm(

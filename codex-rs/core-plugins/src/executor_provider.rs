@@ -1,7 +1,6 @@
 //! Resolves selected plugin roots through their owning executor's filesystem.
 //! Resource locations retain that environment's authority.
 
-use crate::PluginProvider;
 use crate::manifest::parse_plugin_manifest_uri;
 use codex_exec_server::CapabilityRootDiscovery;
 use codex_exec_server::EnvironmentAccess;
@@ -237,8 +236,6 @@ impl<'a> ExecutorPluginProvider<'a> {
         }))
     }
 }
-
-impl PluginProvider for ExecutorPluginProvider<'_> {}
 
 fn selected_plugin_root(selected_root: &SelectedCapabilityRoot) -> PathUri {
     let CapabilityRootLocation::Environment { path, .. } = &selected_root.location;

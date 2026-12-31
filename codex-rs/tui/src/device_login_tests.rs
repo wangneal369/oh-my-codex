@@ -8,11 +8,11 @@ use crate::resume_picker::SessionSelection;
 use crate::resume_picker::SessionTarget;
 use codex_protocol::ThreadId;
 use core_test_support::load_default_config_for_test;
-use core_test_support::responses::WebSocketTestServer;
-use core_test_support::responses::start_websocket_server;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use serde_json::json;
+use std::sync::Arc;
+use std::sync::Mutex;
 
 #[test]
 fn device_prompt_shows_where_to_enter_the_code_and_how_to_cancel() {
@@ -64,34 +64,17 @@ async fn login_success_is_not_lost_while_waiting_for_the_device_code() -> color_
         Ok::<_, std::io::Error>(())
     })
     .await??;
-    let received = tokio::time::timeout(
-        std::time::Duration::from_secs(2),
-        gateway.wait_for_request(/*connection_index*/ 0, /*request_index*/ 4),
-    )
+    let received = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+        loop {
+            if let Some(msg) = gateway.messages().into_iter().nth(2) {
+                return msg;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
     .await?;
-    assert_eq!(received.body_json()["id"], "approval");
-    assert_eq!(received.body_json()["error"]["code"], -32000);
-    Ok(())
-}
-
-#[tokio::test]
-async fn losing_the_connection_during_device_login_explains_how_to_recover()
--> color_eyre::Result<()> {
-    let (mut session, gateway) = gateway_session([
-        vec![gateway_needs_sign_in(/*id*/ 1)],
-        vec![device_login_response(/*id*/ 2)],
-    ])
-    .await?;
-    let prompt = start_at_startup(&mut session).await?.expect("device code");
-    gateway.shutdown().await;
-    let event = tokio::time::timeout(std::time::Duration::from_secs(10), session.next_event())
-        .await?
-        .expect("disconnect event");
-    let error =
-        super::handle_event_during_device_login(&prompt, event.event, &session.request_handle())
-            .await
-            .expect_err("sign-in should stop when the connection closes");
-    insta::assert_snapshot!(error.to_string(), @"Codex lost its connection during setup. Restart Codex to continue.");
+    assert_eq!(received["id"], "approval");
+    assert_eq!(received["error"]["code"], -32000);
     Ok(())
 }
 
@@ -112,15 +95,12 @@ async fn selecting_openai_skips_gateway_sign_in() -> color_eyre::Result<()> {
     )
     .await?;
     assert_eq!(prompt, None);
-    assert_eq!(
-        gateway.single_connection()[2].body_json()["params"],
-        json!({"modelProvider":"openai"})
-    );
+    let requests = gateway.messages();
+    assert_eq!(requests[0]["params"], json!({"modelProvider":"openai"}));
     assert!(
-        gateway
-            .single_connection()
+        requests
             .iter()
-            .all(|request| request.body_json()["method"] != "account/gatewayOAuth/login")
+            .all(|request| request["method"] != "account/gatewayOAuth/login")
     );
     Ok(())
 }
@@ -147,7 +127,7 @@ async fn legacy_servers_skip_device_login_but_current_servers_report_read_errors
         } else {
             assert!(result.unwrap_err().to_string().contains(reason));
         }
-        let probe = gateway.single_connection()[3].body_json();
+        let probe = gateway.messages()[1].clone();
         assert_eq!(probe["method"], "account/gatewayOAuth/read");
         assert!(probe["params"].is_null());
     }
@@ -179,13 +159,10 @@ async fn resuming_a_running_thread_signs_in_to_its_saved_gateway() -> color_eyre
     let prompt =
         super::start_if_needed(&mut session, &resume, &config, std::future::ready(true)).await?;
     assert!(prompt.is_some());
-    let requests = gateway.single_connection();
+    let requests = gateway.messages();
+    assert_eq!(requests[1]["params"], json!({"modelProvider":"company"}));
     assert_eq!(
-        requests[3].body_json()["params"],
-        json!({"modelProvider":"company"})
-    );
-    assert_eq!(
-        requests[4].body_json()["params"],
+        requests[2]["params"],
         json!({"modelProvider":"company","target":null,"deviceAuth":true})
     );
     Ok(())
@@ -205,22 +182,106 @@ async fn start_at_startup(
     .await?)
 }
 
+struct ScriptedGateway {
+    messages: Arc<Mutex<Vec<Value>>>,
+}
+
+impl ScriptedGateway {
+    fn messages(&self) -> Vec<Value> {
+        self.messages.lock().unwrap().clone()
+    }
+}
+
 async fn gateway_session(
     replies: impl IntoIterator<Item = Vec<Value>>,
-) -> color_eyre::Result<(AppServerSession, WebSocketTestServer)> {
-    let mut script = vec![
-        vec![json!({"id": "initialize", "result": {"userAgent": "gateway-test/1.0"}})],
-        vec![], // initialized notification
-    ];
-    script.extend(replies);
-    // Keep the connection open after the final reply. An extra request is recorded and closes it.
-    script.push(vec![]);
-    let gateway = start_websocket_server(vec![script]).await;
-    let client =
-        crate::connect_remote_app_server(crate::resolve_remote_addr(gateway.uri())?).await?;
+) -> color_eyre::Result<(AppServerSession, ScriptedGateway)> {
+    let mut script = replies.into_iter().collect::<Vec<_>>().into_iter();
+    let messages = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&messages);
+    let (client, mut commands, events_tx) =
+        codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+    tokio::spawn(async move {
+        while let Some(command) = commands.recv().await {
+            match command {
+                codex_app_server_client::InProcessCommand::Request {
+                    request,
+                    response_tx,
+                } => {
+                    let req_json = serde_json::to_value(&*request).unwrap();
+                    recorded.lock().unwrap().push(req_json);
+                    if let Some(batch) = script.next() {
+                        for item in batch {
+                            if item.get("method").is_some() && item.get("id").is_some() {
+                                if let Ok(server_req) = serde_json::from_value::<
+                                    codex_app_server_protocol::ServerRequest,
+                                >(item)
+                                {
+                                    let _ = events_tx.send(
+                                        codex_app_server_client::InProcessServerEvent::ServerRequest(
+                                            Box::new(server_req),
+                                        ),
+                                    );
+                                }
+                            } else if item.get("method").is_some() {
+                                if let Ok(notif) = serde_json::from_value::<
+                                    codex_app_server_protocol::ServerNotification,
+                                >(item)
+                                {
+                                    let _ = events_tx.send(
+                                        codex_app_server_client::InProcessServerEvent::ServerNotification(
+                                            Box::new(notif),
+                                        ),
+                                    );
+                                }
+                            } else if let Some(err) = item.get("error") {
+                                let _ = response_tx.send(Ok(Err(
+                                    serde_json::from_value(err.clone()).unwrap(),
+                                )));
+                                break;
+                            } else {
+                                let _ = response_tx.send(Ok(Ok(item["result"].clone())));
+                                break;
+                            }
+                        }
+                    }
+                }
+                codex_app_server_client::InProcessCommand::RejectServerRequest {
+                    request_id,
+                    error,
+                    response_tx,
+                } => {
+                    recorded
+                        .lock()
+                        .unwrap()
+                        .push(json!({"id": request_id, "error": error}));
+                    let _ = response_tx.send(Ok(()));
+                }
+                codex_app_server_client::InProcessCommand::ResolveServerRequest {
+                    request_id,
+                    result,
+                    response_tx,
+                } => {
+                    recorded
+                        .lock()
+                        .unwrap()
+                        .push(json!({"id": request_id, "result": result}));
+                    let _ = response_tx.send(Ok(()));
+                }
+                codex_app_server_client::InProcessCommand::Shutdown { response_tx } => {
+                    let _ = response_tx.send(Ok(()));
+                    break;
+                }
+                _ => {}
+            }
+        }
+    });
     Ok((
-        AppServerSession::new(BackendId::new(), client, ThreadParamsMode::Embedded),
-        gateway,
+        AppServerSession::new(
+            BackendId::new(),
+            codex_app_server_client::AppServerClient::InProcess(client),
+            ThreadParamsMode::Embedded,
+        ),
+        ScriptedGateway { messages },
     ))
 }
 

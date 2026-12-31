@@ -122,12 +122,12 @@ async fn working_deadline_rearms_and_hidden_rows_do_not_spend_exposure() {
             .is_none()
     );
     assert!(!app.threads.turn_tips.current.as_ref().unwrap().shown);
-    app.chat_widget.apply_external_edit("draft".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("draft".into());
     assert!(
         app.turn_tip(/*width*/ 100, now + WORKING_DELAY, &frames)
             .is_none()
     );
-    app.chat_widget.apply_external_edit(String::new());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
     app.local_settings.tui.show_tooltips = false;
     assert!(
         app.turn_tip(/*width*/ 100, now + WORKING_DELAY, &frames)
@@ -159,25 +159,25 @@ async fn working_deadline_rearms_and_hidden_rows_do_not_spend_exposure() {
         &mut app,
         notification("turn/started", thread, /*turn*/ 3, "inProgress"),
     );
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("queued follow-up".into());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
     deliver(&mut app, answer(thread, /*turn*/ 3));
     deliver(
         &mut app,
         notification("turn/completed", thread, /*turn*/ 3, "completed"),
     );
-    app.transcript_cells
+    app.thread_ledger.current_mut().transcript_cells
         .push(Arc::new(history_cell::PlainHistoryCell::new(vec![
             "Done.".into(),
         ])));
     app.threads.turn_tips.ready(
         thread,
         "3",
-        app.thread_views.current_mut().transcript_cells.last(),
+        app.thread_ledger.current_mut().transcript_cells.last(),
     );
-    assert!(app.chat_widget.is_user_turn_pending_or_running());
+    assert!(app.thread_ledger.current_mut().chat_widget.is_user_turn_pending_or_running());
     assert!(
         app.turn_tip(/*width*/ 100, now + WORKING_DELAY, &frames)
             .is_none()
@@ -220,7 +220,7 @@ async fn turn_tip_placements_and_completion_barrier() -> Result<()> {
         let size = Size::new(width, height);
         tui.terminal.resize(size)?;
         while events.try_recv().is_ok() {}
-        app.transcript_cells = vec![
+        app.thread_ledger.current_mut().transcript_cells = vec![
             user_cell("Show a response."),
             Arc::new(history_cell::PlainHistoryCell::new(
                 (0..rows)
@@ -254,7 +254,7 @@ async fn turn_tip_placements_and_completion_barrier() -> Result<()> {
                     app.threads.turn_tips.ready(
                         thread_id,
                         &turn_id,
-                        app.thread_views.current_mut().transcript_cells.last(),
+                        app.thread_ledger.current_mut().transcript_cells.last(),
                     );
                     saw_barrier = true;
                 }
@@ -262,7 +262,7 @@ async fn turn_tip_placements_and_completion_barrier() -> Result<()> {
             }
         }
         assert_eq!(saw_barrier, !working);
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .set_status_line(Some("gpt-test default · /tmp/project".into()));
         let frames = tui.frame_requester();
         let mut painted = Default::default();
@@ -272,7 +272,7 @@ async fn turn_tip_placements_and_completion_barrier() -> Result<()> {
         })?;
         app.finish_conversation(&mut tui, painted)?;
         let screen = crate::chatwidget::tests::helpers::normalize_completion_timestamps(
-            app.transcript_cells.last().unwrap().as_ref(),
+            app.thread_ledger.current_mut().transcript_cells.last().unwrap().as_ref(),
             buffer_text(crate::custom_terminal::test_support::last_rendered_buffer(
                 &tui.terminal,
             )),
@@ -332,14 +332,14 @@ async fn turn_tip_placements_and_completion_barrier() -> Result<()> {
                     app.render_owned_transcript(&mut tui, size)?;
                 }
                 assert_eq!(tui.clipboard.copied_text(PasteSource::Clipboard), "/help");
-                let mut selection = app.chat_widget.rendered_selection.borrow_mut();
+                let mut selection = app.thread_ledger.current().chat_widget.rendered_selection.borrow_mut();
                 let crate::rendered_selection::RenderedSelection { view, cells, .. } =
                     &mut *selection;
                 assert_eq!(view.selected_text(cells), Some("/help".into()));
                 screens.push(format!(
                     "Completion tip selected, {width}x{height}\n{}",
                     crate::chatwidget::tests::helpers::normalize_completion_timestamps(
-                        app.transcript_cells.last().unwrap().as_ref(),
+                        app.thread_ledger.current().transcript_cells.last().unwrap().as_ref(),
                         buffer_text(crate::custom_terminal::test_support::last_rendered_buffer(
                             &tui.terminal,
                         )),
@@ -347,7 +347,7 @@ async fn turn_tip_placements_and_completion_barrier() -> Result<()> {
                 ));
             }
             assert!(
-                !app.transcript_cells
+                !app.thread_ledger.current_mut().transcript_cells
                     .iter()
                     .flat_map(|cell| cell.raw_lines())
                     .any(|line| line.to_string().contains("Try /help"))
@@ -368,7 +368,7 @@ async fn turn_tip_placements_and_completion_barrier() -> Result<()> {
                     height - 1,
                 ),
             ] {
-                let thread_view = app.thread_views.current_mut();
+                let thread_view = app.thread_ledger.current_mut();
                 thread_view.transcript_view.handle_mouse(
                     crossterm::event::MouseEvent {
                         kind,
@@ -379,16 +379,16 @@ async fn turn_tip_placements_and_completion_barrier() -> Result<()> {
                     &thread_view.transcript_cells,
                 );
             }
-            let selected = app.selected_transcript_text().unwrap();
+            let selected = app.thread_ledger.current_mut().selected_transcript_text().unwrap();
             assert!(selected.contains("Done."));
             assert!(
-                selected.contains(&app.transcript_cells.last().unwrap().raw_lines()[0].to_string())
+                selected.contains(&app.thread_ledger.current_mut().transcript_cells.last().unwrap().raw_lines()[0].to_string())
             );
             assert!(!selected.contains("Try /help"));
-            app.end_transcript_selection();
-            app.transcript_view.begin_search();
-            app.transcript_view.paste_search("Try /help");
-            let view = app.thread_views.current_mut();
+            app.thread_ledger.current_mut().end_transcript_selection();
+            app.thread_ledger.current_mut().transcript_view.begin_search();
+            app.thread_ledger.current_mut().transcript_view.paste_search("Try /help");
+            let view = app.thread_ledger.current_mut();
             while view.transcript_view.advance_search(&view.transcript_cells) {}
             app.render_owned_transcript(&mut tui, size)?;
             assert!(
@@ -397,8 +397,8 @@ async fn turn_tip_placements_and_completion_barrier() -> Result<()> {
                 ))
                 .contains("No matches")
             );
-            app.transcript_view.cancel_search();
-            app.transcript_cells
+            app.thread_ledger.current_mut().transcript_view.cancel_search();
+            app.thread_ledger.current_mut().transcript_cells
                 .push(Arc::new(history_cell::PlainHistoryCell::new(vec![
                     "Unrelated output".into(),
                 ])));
@@ -424,7 +424,7 @@ async fn working_tip_stays_put_through_mouse_selection() -> Result<()> {
     app.local_settings.tui.show_tooltips = true;
     app.local_settings.tui.animations = false;
     app.local_settings.tui.copy_on_select = CopyOnSelect::Never;
-    app.transcript_cells = vec![Arc::new(history_cell::PlainHistoryCell::new(
+    app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(history_cell::PlainHistoryCell::new(
         (0..10)
             .map(|row| format!("Response row {row}").into())
             .collect(),
@@ -510,9 +510,9 @@ async fn working_tip_stays_put_through_mouse_selection() -> Result<()> {
             );
         }
     }
-    assert_eq!(app.selected_transcript_text(), Some("ponse".into()),);
+    assert_eq!(app.thread_ledger.current_mut().selected_transcript_text(), Some("ponse".into()),);
     // Start from the usual following viewport, without an existing transcript selection.
-    app.transcript_view.jump_to_latest();
+    app.thread_ledger.current_mut().transcript_view.jump_to_latest();
     app.local_settings.tui.copy_on_select = CopyOnSelect::Always;
     app.render_owned_transcript(&mut tui, size)?;
     let before = buffer_text(crate::custom_terminal::test_support::last_rendered_buffer(
@@ -539,7 +539,7 @@ async fn working_tip_stays_put_through_mouse_selection() -> Result<()> {
             }),
         )?);
         if kind == Drag(Left) {
-            let mut selection = app.chat_widget.rendered_selection.borrow_mut();
+            let mut selection = app.thread_ledger.current_mut().chat_widget.rendered_selection.borrow_mut();
             let crate::rendered_selection::RenderedSelection { view, cells, .. } = &mut *selection;
             assert_eq!(view.selected_text(cells), Some("/help".into()));
         }
@@ -552,8 +552,8 @@ async fn working_tip_stays_put_through_mouse_selection() -> Result<()> {
             crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal),
         ))
     );
-    app.transcript_view.jump_to_latest();
-    app.chat_widget
+    app.thread_ledger.current_mut().transcript_view.jump_to_latest();
+    app.thread_ledger.current_mut().chat_widget
         .on_rate_limit_snapshot(Some(serde_json::from_value(serde_json::json!({
             "primary": {"usedPercent": 92, "windowDurationMins": 300},
         }))?));
@@ -578,7 +578,7 @@ async fn working_tip_stays_put_through_mouse_selection() -> Result<()> {
         .contains("└ Tip:")
     );
     {
-        let mut selection = app.chat_widget.rendered_selection.borrow_mut();
+        let mut selection = app.thread_ledger.current_mut().chat_widget.rendered_selection.borrow_mut();
         let crate::rendered_selection::RenderedSelection { view, cells, .. } = &mut *selection;
         assert_eq!(view.selected_text(cells), None);
     }
@@ -607,7 +607,7 @@ async fn streaming_keeps_the_working_row_and_composer_stable() -> Result<()> {
             let mut tui = crate::tui::test_support::make_test_tui_with_size(size)?;
             tui.set_owned_screen(owned)?;
             app.local_settings.transcript_mode = tui.transcript_mode();
-            app.chat_widget.local_settings.transcript_mode = tui.transcript_mode();
+            app.thread_ledger.current_mut().chat_widget.local_settings.transcript_mode = tui.transcript_mode();
             app.local_settings.tui.animations = false;
             app.local_settings.tui.show_tooltips = tips;
             while events.try_recv().is_ok() {}
@@ -627,7 +627,7 @@ async fn streaming_keeps_the_working_row_and_composer_stable() -> Result<()> {
             if draft {
                 app.render_owned_transcript(&mut tui, size)?;
                 assert!(app.threads.turn_tips.current.as_ref().unwrap().shown);
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget
                     .restore_user_message_to_composer("Next question".into());
             }
             let mut prompt_row = None;
@@ -717,7 +717,7 @@ async fn streaming_keeps_the_working_row_and_composer_stable() -> Result<()> {
             deliver(&mut app, delta("note", "Checking"));
             draw(&mut app, "partial")?;
             deliver(&mut app, delta("note", " files.\n"));
-            app.chat_widget.on_commit_tick();
+            app.thread_ledger.current_mut().chat_widget.on_commit_tick();
             draw(&mut app, "committed")?;
             deliver(
                 &mut app,
@@ -725,12 +725,12 @@ async fn streaming_keeps_the_working_row_and_composer_stable() -> Result<()> {
             );
             draw(&mut app, "commentary")?;
             deliver(&mut app, delta("answer", "First line.\n"));
-            app.chat_widget.on_commit_tick();
+            app.thread_ledger.current_mut().chat_widget.on_commit_tick();
             draw(&mut app, "first")?;
             deliver(&mut app, delta("answer", "Final line."));
             draw(&mut app, "tail")?;
             deliver(&mut app, delta("answer", "\n"));
-            app.chat_widget.on_commit_tick();
+            app.thread_ledger.current_mut().chat_widget.on_commit_tick();
             draw(&mut app, "last")?;
             deliver(
                 &mut app,
@@ -745,7 +745,7 @@ async fn streaming_keeps_the_working_row_and_composer_stable() -> Result<()> {
             draw(&mut app, "idle")?;
             if tips && width == 80 && rows == 38 {
                 // Keep the project path identical across platforms before the narrow footer wraps.
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget
                     .set_status_line(Some("gpt-test default · /tmp/project".into()));
                 for viewport in [size, Size::new(/*width*/ 12, /*height*/ 12)] {
                     tui.terminal.resize(viewport)?;
@@ -753,7 +753,7 @@ async fn streaming_keeps_the_working_row_and_composer_stable() -> Result<()> {
                     let buf =
                         crate::custom_terminal::test_support::last_rendered_buffer(&tui.terminal);
                     let screen = crate::chatwidget::tests::helpers::normalize_completion_timestamps(
-                        app.transcript_cells.last().unwrap().as_ref(),
+                        app.thread_ledger.current().transcript_cells.last().unwrap().as_ref(),
                         buffer_text(buf),
                     );
                     completions.push(format!("draft={draft}, {viewport:?}\n{screen}"));

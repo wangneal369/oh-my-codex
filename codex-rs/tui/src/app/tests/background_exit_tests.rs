@@ -4,7 +4,7 @@ use pretty_assertions::assert_eq;
 #[tokio::test]
 async fn external_writer_view_quits_with_ctrl_c_or_q() -> Result<()> {
     let (mut app, mut events, _operations) = make_test_app_with_channels().await;
-    app.chat_widget.show_external_writer_thread();
+    app.thread_ledger.current_mut().chat_widget.show_external_writer_thread();
     let mut app_server = crate::start_embedded_app_server_for_picker(&app.config).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     while events.try_recv().is_ok() {}
@@ -17,7 +17,7 @@ async fn external_writer_view_quits_with_ctrl_c_or_q() -> Result<()> {
     )
     .await;
     assert_eq!(
-        app.chat_widget.external_editor_state(),
+        app.thread_ledger.current_mut().chat_widget.external_editor_state(),
         ExternalEditorState::Closed
     );
     assert!(
@@ -44,10 +44,10 @@ async fn embedded_quit_confirms_stopping_a_running_side_conversation() -> Result
     let (mut app, mut events, mut ops) = make_test_app_with_channels().await;
     let (mut server, mut tui) = prepare_background_exit_test(&app, &mut events, &mut ops).await?;
     let id = ThreadId::new();
-    app.threads
+    app.thread_ledger
         .side_threads
         .insert(id, SideThreadState::new(ThreadId::new()));
-    app.threads.thread_event_channels.insert(
+    app.thread_ledger.channels.insert(
         id,
         ThreadEventChannel::new_with_session(
             THREAD_EVENT_CHANNEL_CAPACITY,
@@ -62,10 +62,10 @@ async fn embedded_quit_confirms_stopping_a_running_side_conversation() -> Result
     );
     insta::assert_snapshot!(
         "embedded_exit_running_sessions",
-        render_bottom_popup(&app.chat_widget, /*width*/ 90)
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90)
     );
-    app.chat_widget.handle_key_event(KeyCode::Down.into());
-    app.chat_widget.handle_key_event(KeyCode::Enter.into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Down.into());
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
     assert_matches!(
         app.handle_event(&mut tui, &mut server, events.try_recv()?)
             .await?,
@@ -84,22 +84,17 @@ async fn external_writer_view_preserves_draft_from_keys_and_paste() -> Result<()
         Vec::new(),
     )
     .await?;
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url: "wss://example.com/".to_string(),
-            auth_token: None,
-        },
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     app.ensure_thread_channel(thread_id).mark_external_writer();
-    app.transcript_cells
+    app.thread_ledger.current_mut().transcript_cells
         .push(Arc::new(history_cell::new_user_prompt(
             "Existing prompt".to_string(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
         )));
-    app.chat_widget.insert_str("Retained draft");
-    app.chat_widget.show_external_writer_thread();
+    app.thread_ledger.current_mut().chat_widget.insert_str("Retained draft");
+    app.thread_ledger.current_mut().chat_widget.show_external_writer_thread();
     let mut app_server = crate::start_embedded_app_server_for_picker(&app.config).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
 
@@ -114,7 +109,7 @@ async fn external_writer_view_preserves_draft_from_keys_and_paste() -> Result<()
         app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Paste("pasted".into()))
             .await?;
         assert_eq!(
-            app.chat_widget.composer_text_with_pending(),
+            app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
             "Retained draft"
         );
     }
@@ -136,9 +131,9 @@ async fn external_writer_view_preserves_draft_from_keys_and_paste() -> Result<()
     assert!(app.overlay.is_none());
     assert_eq!(
         (
-            app.backtrack.primed,
-            app.backtrack.overlay_preview_active,
-            app.chat_widget.composer_text_with_pending(),
+            app.thread_ledger.current_mut().backtrack.primed,
+            app.thread_ledger.current_mut().backtrack.overlay_preview_active,
+            app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         ),
         (false, false, "Retained draft".to_string()),
     );
@@ -154,16 +149,14 @@ async fn external_writer_view_opens_agents_with_left_and_vim_h() -> Result<()> {
         (true, KeyCode::Char('h')),
     ] {
         let (mut app, _, _) = make_test_app_with_channels().await;
-        app.app_server_target = AppServerTarget::Remote {
-            endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-        };
-        app.chat_widget.insert_str("Retained draft");
+        app.app_server_target = AppServerTarget::Embedded;
+        app.thread_ledger.current_mut().chat_widget.insert_str("Retained draft");
         if key == KeyCode::Char('h') {
-            app.chat_widget.toggle_vim_mode_and_notify();
+            app.thread_ledger.current_mut().chat_widget.toggle_vim_mode_and_notify();
             // Fresh Vim widgets start in Insert, even when attachment disables the composer.
-            app.chat_widget.handle_key_event(KeyCode::Char('i').into());
+            app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Char('i').into());
         }
-        app.chat_widget.show_external_writer_thread();
+        app.thread_ledger.current_mut().chat_widget.show_external_writer_thread();
         app.reconnect.offline = offline;
         let mut app_server = crate::start_embedded_app_server_for_picker(&app.config).await?;
         let mut tui = crate::tui::test_support::make_test_tui()?;
@@ -176,12 +169,12 @@ async fn external_writer_view_opens_agents_with_left_and_vim_h() -> Result<()> {
         for kind in [KeyEventKind::Repeat, KeyEventKind::Press] {
             let held = KeyEvent::new_with_kind(key, KeyModifiers::NONE, kind);
             assert_eq!(
-                app.chat_widget.consume_view_transition_key_event(held),
+                app.thread_ledger.current_mut().chat_widget.consume_view_transition_key_event(held),
                 key == KeyCode::Char('h')
             );
         }
         assert_eq!(
-            app.chat_widget.composer_text_with_pending(),
+            app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
             "Retained draft"
         );
         tui.set_owned_screen(/*owned*/ false)?;
@@ -198,21 +191,19 @@ async fn external_writer_view_respects_remapped_left() -> Result<()> {
     let keymap = RuntimeKeymap::from_config(&config).map_err(|err| color_eyre::eyre::eyre!(err))?;
     for (offline, vim) in [(false, false), (true, false), (false, true), (true, true)] {
         let (mut app, _, _) = make_test_app_with_channels().await;
-        app.app_server_target = AppServerTarget::Remote {
-            endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-        };
-        app.chat_widget.apply_keymap_update(config.clone(), &keymap);
+        app.app_server_target = AppServerTarget::Embedded;
+        app.thread_ledger.current_mut().chat_widget.apply_keymap_update(config.clone(), &keymap);
         app.keymap = keymap.clone();
         if vim {
-            app.chat_widget.toggle_vim_mode_and_notify();
+            app.thread_ledger.current_mut().chat_widget.toggle_vim_mode_and_notify();
         }
-        app.chat_widget.show_external_writer_thread();
+        app.thread_ledger.current_mut().chat_widget.show_external_writer_thread();
         app.reconnect.offline = offline;
         let mut app_server = crate::start_embedded_app_server_for_picker(&app.config).await?;
         let mut tui = crate::tui::test_support::make_test_tui()?;
 
         let allowed = |ch| {
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .blocked_thread_command_center_key_pressed(KeyCode::Char(ch).into())
         };
         assert_eq!(
@@ -220,7 +211,7 @@ async fn external_writer_view_respects_remapped_left() -> Result<()> {
             [false, false, false, vim]
         );
         if !offline && vim {
-            insta::assert_snapshot!(render_bottom_popup(&app.chat_widget, /*width*/ 96));
+            insta::assert_snapshot!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 96));
         }
         app.handle_tui_event(
             &mut tui,
@@ -228,7 +219,7 @@ async fn external_writer_view_respects_remapped_left() -> Result<()> {
             TuiEvent::Key(KeyCode::Left.into()),
         )
         .await?;
-        assert!(app.chat_widget.no_modal_or_popup_active());
+        assert!(app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
         assert_eq!(app.overlay.is_some(), !offline);
         app_server.shutdown().await?;
     }
@@ -240,10 +231,10 @@ async fn daemon_disconnect_exit_summary_before_and_after_turn_completion() -> Re
     let (mut app, _events, _ops) = make_test_app_with_channels().await;
     let thread_id = prepare_local_daemon_thread(&mut app)?;
     app.keymap.agents.stop = vec![crate::key_hint::plain(KeyCode::F(10))];
-    app.chat_widget.insert_str("Hello");
-    app.chat_widget.handle_key_event(KeyCode::Enter.into());
+    app.thread_ledger.current_mut().chat_widget.insert_str("Hello");
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
     let pending = app.exit_info(ExitReason::UserRequested).await;
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         turn_started_notification(thread_id, "turn-1"),
         /*replay_kind*/ None,
     );
@@ -276,11 +267,11 @@ async fn daemon_disconnect_exit_summary_before_and_after_turn_completion() -> Re
         .replace(&pending_id.to_string(), "PENDING_ID");
     assert_snapshot!("daemon_disconnect_exit", output);
 
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         token_usage_notification(thread_id, "turn-1", /*model_context_window*/ None),
         /*replay_kind*/ None,
     );
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         turn_completed_notification(thread_id, "turn-1", TurnStatus::Completed),
         /*replay_kind*/ None,
     );
@@ -330,36 +321,6 @@ async fn daemon_disconnect_exit_summary_before_and_after_turn_completion() -> Re
 }
 
 #[tokio::test]
-async fn remote_disconnect_exit_summary_does_not_require_a_local_rollout_or_print_credentials() {
-    let (mut app, _, _) = make_test_app_with_channels().await;
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url: "wss://user:secret@example.com:443/?token=private#secret".to_string(),
-            auth_token: Some("secret-token".to_string()),
-        },
-    };
-    let thread_id = ThreadId::from_string("123e4567-e89b-12d3-a456-426614174000").unwrap();
-    app.bind_thread_view(Some(thread_id));
-    app.chat_widget.handle_thread_session(test_thread_session(
-        thread_id,
-        test_path_buf("/tmp/project"),
-    ));
-    let exit_info = app
-        .exit_info(ExitReason::Fatal("connection lost".to_string()))
-        .await;
-    let lines = exit_info.format_exit_messages(/*color_enabled*/ false);
-    let command = shlex::split(&lines[2]).unwrap();
-    assert_eq!(
-        crate::resolve_remote_addr(&command[2]).unwrap(),
-        crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url: "wss://example.com/".to_string(),
-            auth_token: None,
-        }
-    );
-    assert_snapshot!("remote_disconnect_exit", lines.join("\n"));
-}
-
-#[tokio::test]
 async fn embedded_exit_keeps_the_session_summary() {
     let (mut app, _, _) = make_test_app_with_channels().await;
     let thread_id = prepare_local_daemon_thread(&mut app).unwrap();
@@ -386,15 +347,10 @@ async fn embedded_exit_keeps_the_session_summary() {
 }
 
 fn prepare_local_daemon_thread(app: &mut App) -> Result<ThreadId> {
-    app.app_server_target = AppServerTarget::LocalDaemon {
-        allow_embedded_fallback: true,
-        endpoint: crate::RemoteAppServerEndpoint::UnixSocket {
-            socket_path: AbsolutePathBuf::relative_to_current_dir("codex.sock")?,
-        },
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     let thread_id = ThreadId::new();
     app.bind_thread_view(Some(thread_id));
-    app.chat_widget.handle_thread_session(test_thread_session(
+    app.thread_ledger.current_mut().chat_widget.handle_thread_session(test_thread_session(
         thread_id,
         test_path_buf("/tmp/project"),
     ));
@@ -403,7 +359,7 @@ fn prepare_local_daemon_thread(app: &mut App) -> Result<ThreadId> {
 
 fn prepare_running_local_daemon(app: &mut App) -> Result<ThreadId> {
     let thread_id = prepare_local_daemon_thread(app)?;
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         turn_started_notification(thread_id, "turn-1"),
         /*replay_kind*/ None,
     );
@@ -443,8 +399,8 @@ async fn daemon_ctrl_c_shows_background_exit_menu_and_escape_dismisses_it() -> R
 
     open_running_task_exit_menu(&mut app, &mut tui, &mut app_server).await;
 
-    assert!(!app.chat_widget.no_modal_or_popup_active());
-    assert_snapshot!(render_bottom_popup(&app.chat_widget, /*width*/ 90), @r"
+    assert!(!app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
+    assert_snapshot!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90), @r"
       Task is still running
       Choose what happens to the current task.
 
@@ -463,7 +419,7 @@ async fn daemon_ctrl_c_shows_background_exit_menu_and_escape_dismisses_it() -> R
     )
     .await;
 
-    assert!(app.chat_widget.no_modal_or_popup_active());
+    assert!(app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
     assert!(op_rx.try_recv().is_err());
     assert!(app_event_rx.try_recv().is_err());
     Ok(())
@@ -477,7 +433,7 @@ async fn cancel_task_interrupts_without_exiting() -> Result<()> {
         prepare_background_exit_test(&app, &mut app_event_rx, &mut op_rx).await?;
     open_running_task_exit_menu(&mut app, &mut tui, &mut app_server).await;
 
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     let event = app_event_rx.try_recv()?;
     assert_matches!(
@@ -500,16 +456,16 @@ async fn run_in_background_detaches_without_interrupting_main_or_side_threads() 
     let (mut app, mut app_event_rx, mut op_rx) = make_test_app_with_channels().await;
     let parent_thread_id = prepare_running_local_daemon(&mut app)?;
     let side_thread_id = ThreadId::new();
-    app.threads
+    app.thread_ledger
         .side_threads
         .insert(side_thread_id, SideThreadState::new(parent_thread_id));
     let (mut app_server, mut tui) =
         prepare_background_exit_test(&app, &mut app_event_rx, &mut op_rx).await?;
     open_running_task_exit_menu(&mut app, &mut tui, &mut app_server).await;
 
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     let event = app_event_rx.try_recv()?;
     assert_matches!(
@@ -522,7 +478,7 @@ async fn run_in_background_detaches_without_interrupting_main_or_side_threads() 
     let control = app.handle_event(&mut tui, &mut app_server, event).await?;
 
     assert_matches!(control, AppRunControl::Exit(ExitReason::UserRequested));
-    assert!(app.threads.side_threads.contains_key(&side_thread_id));
+    assert!(app.thread_ledger.side_threads.contains_key(&side_thread_id));
     assert!(op_rx.try_recv().is_err());
     assert!(app_event_rx.try_recv().is_err());
     Ok(())
@@ -536,14 +492,14 @@ async fn exit_interrupts_before_requesting_shutdown() -> Result<()> {
     let cwd = tempdir()?;
     app.config.cwd = cwd.path().abs();
     prepare_running_local_daemon(&mut app)?;
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .set_feature_enabled(Feature::Goals, /*enabled*/ true);
     let (mut app_server, mut tui) =
         prepare_background_exit_test(&app, &mut app_event_rx, &mut op_rx).await?;
     let started = app_server.start_thread(&app.config).await?;
     let thread_id = started.session.thread_id;
     app.bind_thread_view(Some(thread_id));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_thread_session(started.session.clone());
     let goal = app_server
         .thread_goal_set(
@@ -554,7 +510,7 @@ async fn exit_interrupts_before_requesting_shutdown() -> Result<()> {
         )
         .await?
         .goal;
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::ThreadGoalUpdated(
             codex_app_server_protocol::ThreadGoalUpdatedNotification {
                 thread_id: thread_id.to_string(),
@@ -622,7 +578,7 @@ async fn exit_interrupts_before_requesting_shutdown() -> Result<()> {
     })
     .await
     .expect("shell command should be running before interruption");
-    app.threads.thread_event_channels.insert(
+    app.thread_ledger.channels.insert(
         thread_id,
         ThreadEventChannel::new_with_session(
             THREAD_EVENT_CHANNEL_CAPACITY,
@@ -630,7 +586,7 @@ async fn exit_interrupts_before_requesting_shutdown() -> Result<()> {
             vec![test_turn(&turn_id, TurnStatus::InProgress, Vec::new())],
         ),
     );
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         turn_started_notification(thread_id, &turn_id),
         /*replay_kind*/ None,
     );
@@ -677,10 +633,10 @@ async fn daemon_ctrl_c_closes_running_side_thread_and_returns_to_parent() -> Res
     let started = app_server.start_thread(&app.config).await?;
     let parent_thread_id = started.session.thread_id;
     app.bind_task_root(parent_thread_id);
-    app.threads
+    app.thread_ledger
         .side_threads
         .insert(side_thread_id, SideThreadState::new(parent_thread_id));
-    app.threads.thread_event_channels.insert(
+    app.thread_ledger.channels.insert(
         parent_thread_id,
         ThreadEventChannel::new_with_session(
             THREAD_EVENT_CHANNEL_CAPACITY,
@@ -691,9 +647,9 @@ async fn daemon_ctrl_c_closes_running_side_thread_and_returns_to_parent() -> Res
 
     open_running_task_exit_menu(&mut app, &mut tui, &mut app_server).await;
 
-    assert!(app.chat_widget.no_modal_or_popup_active());
+    assert!(app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
     assert_eq!(app.active_thread_id(), Some(parent_thread_id));
-    assert!(!app.threads.side_threads.contains_key(&side_thread_id));
+    assert!(!app.thread_ledger.side_threads.contains_key(&side_thread_id));
     assert!(op_rx.try_recv().is_err());
     Ok(())
 }
@@ -703,10 +659,10 @@ async fn daemon_ctrl_c_hides_background_exit_for_running_background_side_thread(
     let (mut app, mut app_event_rx, mut op_rx) = make_test_app_with_channels().await;
     let parent_thread_id = prepare_local_daemon_thread(&mut app)?;
     let side_thread_id = ThreadId::new();
-    app.threads
+    app.thread_ledger
         .side_threads
         .insert(side_thread_id, SideThreadState::new(parent_thread_id));
-    app.threads.thread_event_channels.insert(
+    app.thread_ledger.channels.insert(
         side_thread_id,
         ThreadEventChannel::new_with_session(
             THREAD_EVENT_CHANNEL_CAPACITY,
@@ -718,7 +674,7 @@ async fn daemon_ctrl_c_hides_background_exit_for_running_background_side_thread(
         prepare_background_exit_test(&app, &mut app_event_rx, &mut op_rx).await?;
 
     open_running_task_exit_menu(&mut app, &mut tui, &mut app_server).await;
-    assert_snapshot!(render_bottom_popup(&app.chat_widget, /*width*/ 90), @r"
+    assert_snapshot!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90), @r"
       Task is still running
       Choose what happens to the current task.
 
@@ -728,9 +684,9 @@ async fn daemon_ctrl_c_hides_background_exit_for_running_background_side_thread(
 
       enter select · esc back
     ");
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     let event = app_event_rx.try_recv()?;
 
@@ -749,12 +705,12 @@ async fn daemon_ctrl_c_hides_background_exit_for_running_background_side_thread(
 async fn daemon_ctrl_c_hides_background_exit_with_queued_follow_up() -> Result<()> {
     let (mut app, mut app_event_rx, mut op_rx) = make_test_app_with_channels().await;
     prepare_running_local_daemon(&mut app)?;
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("queued follow-up".to_string());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
     assert_eq!(
-        app.chat_widget.queued_user_message_texts(),
+        app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(),
         vec!["queued follow-up".to_string()]
     );
     let (mut app_server, mut tui) =
@@ -762,7 +718,7 @@ async fn daemon_ctrl_c_hides_background_exit_with_queued_follow_up() -> Result<(
 
     open_running_task_exit_menu(&mut app, &mut tui, &mut app_server).await;
 
-    assert!(!render_bottom_popup(&app.chat_widget, /*width*/ 90).contains("Run in background"));
+    assert!(!render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90).contains("Run in background"));
     assert!(op_rx.try_recv().is_err());
     assert!(app_event_rx.try_recv().is_err());
     Ok(())
@@ -770,15 +726,7 @@ async fn daemon_ctrl_c_hides_background_exit_with_queued_follow_up() -> Result<(
 
 #[tokio::test]
 async fn non_daemon_ctrl_c_keeps_interrupt_behavior() -> Result<()> {
-    for target in [
-        AppServerTarget::Embedded,
-        AppServerTarget::Remote {
-            endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-                websocket_url: "ws://127.0.0.1:4500".to_string(),
-                auth_token: None,
-            },
-        },
-    ] {
+    for target in [AppServerTarget::Embedded] {
         let (mut app, mut app_event_rx, mut op_rx) = make_test_app_with_channels().await;
         prepare_running_local_daemon(&mut app)?;
         app.app_server_target = target;
@@ -787,7 +735,7 @@ async fn non_daemon_ctrl_c_keeps_interrupt_behavior() -> Result<()> {
 
         open_running_task_exit_menu(&mut app, &mut tui, &mut app_server).await;
 
-        assert!(app.chat_widget.no_modal_or_popup_active());
+        assert!(app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
         assert_matches!(op_rx.try_recv(), Ok(Op::Interrupt));
         assert!(app_event_rx.try_recv().is_err());
     }
@@ -798,14 +746,14 @@ async fn non_daemon_ctrl_c_keeps_interrupt_behavior() -> Result<()> {
 async fn daemon_ctrl_c_with_draft_preserves_composer_cancellation() -> Result<()> {
     let (mut app, mut app_event_rx, mut op_rx) = make_test_app_with_channels().await;
     prepare_running_local_daemon(&mut app)?;
-    app.chat_widget.apply_external_edit("draft".to_string());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("draft".to_string());
     let (mut app_server, mut tui) =
         prepare_background_exit_test(&app, &mut app_event_rx, &mut op_rx).await?;
 
     open_running_task_exit_menu(&mut app, &mut tui, &mut app_server).await;
 
-    assert!(app.chat_widget.no_modal_or_popup_active());
-    assert!(app.chat_widget.composer_is_empty());
+    assert!(app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
+    assert!(app.thread_ledger.current_mut().chat_widget.composer_is_empty());
     assert!(op_rx.try_recv().is_err());
     assert_matches!(
         app_event_rx.try_recv(),
@@ -818,17 +766,17 @@ async fn daemon_ctrl_c_with_draft_preserves_composer_cancellation() -> Result<()
 async fn daemon_ctrl_c_during_paste_burst_does_not_show_exit_menu() -> Result<()> {
     let (mut app, mut app_event_rx, mut op_rx) = make_test_app_with_channels().await;
     prepare_running_local_daemon(&mut app)?;
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
-    assert!(app.chat_widget.composer_text_with_pending().is_empty());
-    assert!(!app.chat_widget.composer_is_empty());
+    assert!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending().is_empty());
+    assert!(!app.thread_ledger.current_mut().chat_widget.composer_is_empty());
     let (mut app_server, mut tui) =
         prepare_background_exit_test(&app, &mut app_event_rx, &mut op_rx).await?;
 
     open_running_task_exit_menu(&mut app, &mut tui, &mut app_server).await;
 
-    assert!(app.chat_widget.no_modal_or_popup_active());
-    assert!(!app.chat_widget.composer_is_empty());
+    assert!(app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
+    assert!(!app.thread_ledger.current_mut().chat_widget.composer_is_empty());
     assert_matches!(op_rx.try_recv(), Ok(Op::Interrupt));
     assert!(app_event_rx.try_recv().is_err());
     Ok(())
@@ -838,7 +786,7 @@ async fn daemon_ctrl_c_during_paste_burst_does_not_show_exit_menu() -> Result<()
 async fn daemon_ctrl_c_during_mcp_startup_does_not_show_background_exit_menu() -> Result<()> {
     let (mut app, mut app_event_rx, mut op_rx) = make_test_app_with_channels().await;
     let thread_id = prepare_local_daemon_thread(&mut app)?;
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::McpServerStatusUpdated(McpServerStatusUpdatedNotification {
             environment_id: None,
             thread_id: Some(thread_id.to_string()),
@@ -850,13 +798,13 @@ async fn daemon_ctrl_c_during_mcp_startup_does_not_show_background_exit_menu() -
         }),
         /*replay_kind*/ None,
     );
-    assert!(app.chat_widget.is_task_running_for_test());
+    assert!(app.thread_ledger.current_mut().chat_widget.is_task_running_for_test());
     let (mut app_server, mut tui) =
         prepare_background_exit_test(&app, &mut app_event_rx, &mut op_rx).await?;
 
     open_running_task_exit_menu(&mut app, &mut tui, &mut app_server).await;
 
-    assert!(app.chat_widget.no_modal_or_popup_active());
+    assert!(app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
     assert_matches!(op_rx.try_recv(), Ok(Op::Interrupt));
     assert!(app_event_rx.try_recv().is_err());
     Ok(())

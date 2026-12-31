@@ -190,20 +190,22 @@ async fn next_step_waits_for_environment_publication_before_capturing() {
     let cancellation = CancellationToken::new();
     let capture = session.capture_step_context(Arc::clone(&turn), &cancellation);
     tokio::pin!(capture);
-    {
-        let mut active = session.active_turn.lock().await;
-        let mut context = std::task::Context::from_waker(futures::task::noop_waker_ref());
-        assert!(std::future::Future::poll(capture.as_mut(), &mut context).is_pending());
-        let running = active
-            .as_mut()
-            .and_then(ActiveTurn::running_mut)
-            .expect("running turn");
-        publish_next_step_settings(running, next_settings);
-        session
-            .services
-            .turn_environments
-            .update_selections(&selections);
-    }
+    session
+        .turn_coordinator
+        .with_locked_async(async |active| {
+            let mut context = std::task::Context::from_waker(futures::task::noop_waker_ref());
+            assert!(std::future::Future::poll(capture.as_mut(), &mut context).is_pending());
+            let running = active
+                .as_mut()
+                .and_then(ActiveTurn::running_mut)
+                .expect("running turn");
+            publish_next_step_settings(running, next_settings);
+            session
+                .services
+                .turn_environments
+                .update_selections(&selections);
+        })
+        .await;
     {
         // Thread attachments publish under state independently of active-turn settings.
         // A capture waiting for that publication must not retain the previous attachments.
@@ -211,7 +213,7 @@ async fn next_step_waits_for_environment_publication_before_capturing() {
         let mut context = std::task::Context::from_waker(futures::task::noop_waker_ref());
         assert!(std::future::Future::poll(capture.as_mut(), &mut context).is_pending());
         assert!(
-            session.active_turn.try_lock().is_ok(),
+            session.turn_coordinator.try_read_active_turn(|_| ()).is_some(),
             "step capture must release active_turn while waiting for state"
         );
         session
@@ -939,7 +941,7 @@ async fn submitted_sparse_updates_preserve_captured_steps_and_ordering() {
     assert_eq!(turn.model_info().slug, MODEL_A);
 
     finish_active_task(&session, &finish).await;
-    assert!(session.active_turn.lock().await.is_none());
+    assert!(!session.turn_coordinator.has_turn().await);
 
     // A retained context owns its last published snapshot even after the task
     // is unregistered. Capture must not fall back to the initial turn model.
@@ -1010,12 +1012,11 @@ async fn delayed_activation_does_not_retarget_a_task(change: TaskChangeDuringLoo
     });
     lookup.wait_until_blocked().await;
     assert_eq!(desired_step_settings(&session).await, desired);
-    let cancellation_token = {
-        let active = session.active_turn.lock().await;
-        let turn = active.as_ref().expect("active turn");
-        let running = turn.running().expect("active task");
-        running.cancellation_token.clone()
-    };
+    let cancellation_token = session
+        .turn_coordinator
+        .inspect_running(|running| running.cancellation_token.clone())
+        .await
+        .expect("active task");
     let (expected_turn, expected_inputs) = match change {
         TaskChangeDuringLookup::CancelledWithRejectedDestination => {
             cancellation_token.cancel();

@@ -16,8 +16,8 @@ fn hold_older_history(app: &mut App, tui: &mut crate::tui::Tui) {
                 .collect(),
         )),
     );
-    app.jump_to_transcript_entry(/*index*/ 0);
-    assert!(!app.transcript_view.is_following());
+    app.thread_ledger.current_mut().jump_to_transcript_entry(/*index*/ 0);
+    assert!(!app.thread_ledger.current_mut().transcript_view.is_following());
 }
 
 fn transcript_buffer(app: &mut App) -> Buffer {
@@ -25,24 +25,24 @@ fn transcript_buffer(app: &mut App) -> Buffer {
         /*x*/ 0, /*y*/ 0, /*width*/ 80, /*height*/ 3,
     );
     let mut buffer = Buffer::empty(area);
-    app.render_transcript(area, &mut buffer);
+    app.thread_ledger.current_mut().render_transcript(area, &mut buffer);
     buffer
 }
 
 fn submit_local_command(app: &mut App, command: &str) {
-    app.chat_widget.apply_external_edit(command.to_owned());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit(command.to_owned());
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
     // Closing the slash popup can require one Enter before submitting. Stop as
     // soon as the command is consumed so a newly opened picker stays untouched.
     for _ in 0..2 {
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-        if app.chat_widget.composer_text_with_pending().is_empty() {
+        if app.thread_ledger.current_mut().chat_widget.composer_text_with_pending().is_empty() {
             break;
         }
     }
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "");
 }
 
 #[tokio::test]
@@ -104,8 +104,8 @@ async fn composer_modals_preserve_the_reading_anchor_through_open_and_close() ->
         while let Ok(event) = events.try_recv() {
             app.handle_event(&mut tui, &mut server, event).await?;
         }
-        assert!(app.chat_widget.has_active_view(), "{command}");
-        assert!(!app.transcript_view.is_following(), "{command} opened");
+        assert!(app.thread_ledger.current_mut().chat_widget.has_active_view(), "{command}");
+        assert!(!app.thread_ledger.current_mut().transcript_view.is_following(), "{command} opened");
         assert_eq!(transcript_buffer(&mut app), held, "{command} opened");
 
         app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(close.into()))
@@ -120,8 +120,8 @@ async fn composer_modals_preserve_the_reading_anchor_through_open_and_close() ->
         if command == "/theme" {
             assert_eq!(selected_theme, Some("base16-ocean-dark".to_string()));
         }
-        assert!(!app.chat_widget.has_active_view(), "{command}");
-        assert!(!app.transcript_view.is_following(), "{command} closed");
+        assert!(!app.thread_ledger.current_mut().chat_widget.has_active_view(), "{command}");
+        assert!(!app.thread_ledger.current_mut().transcript_view.is_following(), "{command} closed");
         assert_eq!(transcript_buffer(&mut app), held, "{command} closed");
     }
 
@@ -176,8 +176,8 @@ async fn settings_picker_save_failures_reveal_their_errors() -> Result<()> {
         },
         AppEvent::PersistPlanModeReasoningEffort(Some(ReasoningEffortConfig::High)),
         AppEvent::UpdateMemorySettings {
-            use_memories: !app.chat_widget.config_ref().memories.use_memories,
-            generate_memories: app.chat_widget.config_ref().memories.generate_memories,
+            use_memories: !app.thread_ledger.current_mut().chat_widget.config_ref().memories.use_memories,
+            generate_memories: app.thread_ledger.current_mut().chat_widget.config_ref().memories.generate_memories,
         },
         AppEvent::EnableFeatureForNewThreads(Feature::MemoryTool),
         AppEvent::KeymapCaptured {
@@ -205,8 +205,8 @@ async fn settings_picker_save_failures_reveal_their_errors() -> Result<()> {
         while let Ok(event) = events.try_recv() {
             app.handle_event(&mut tui, &mut server, event).await?;
         }
-        assert!(app.transcript_view.is_following(), "{selection}");
-        let error = app.transcript_cells.last().expect("save error");
+        assert!(app.thread_ledger.current_mut().transcript_view.is_following(), "{selection}");
+        let error = app.thread_ledger.current_mut().transcript_cells.last().expect("save error");
         assert!(
             lines_to_single_string(&error.display_lines(/*width*/ 80)).contains("Failed to"),
             "{selection}"
@@ -216,7 +216,7 @@ async fn settings_picker_save_failures_reveal_their_errors() -> Result<()> {
                 /*x*/ 0, /*y*/ 0, /*width*/ 80, /*height*/ 8,
             );
             let mut buffer = Buffer::empty(area);
-            app.render_transcript(area, &mut buffer);
+            app.thread_ledger.current_mut().render_transcript(area, &mut buffer);
             let visible = buffer
                 .content
                 .chunks(/*chunk_size*/ 80)
@@ -293,16 +293,16 @@ async fn settings_confirmations_reveal_their_history_output() -> Result<()> {
         hold_older_history(&mut app, &mut tui);
         while events.try_recv().is_ok() {}
         if matches!(event, AppEvent::UpdateLunaReserveReasoning { .. }) {
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .set_model(crate::model_catalog::LUNA_RESERVE_MODEL);
         }
-        let previous_cells = app.transcript_cells.len();
+        let previous_cells = app.thread_ledger.current_mut().transcript_cells.len();
         app.handle_event(&mut tui, &mut server, event).await?;
         while let Ok(event) = events.try_recv() {
             app.handle_event(&mut tui, &mut server, event).await?;
         }
-        assert!(app.transcript_view.is_following());
-        let messages = app.transcript_cells[previous_cells..]
+        assert!(app.thread_ledger.current_mut().transcript_view.is_following());
+        let messages = app.thread_ledger.current_mut().transcript_cells[previous_cells..]
             .iter()
             .map(|cell| lines_to_single_string(&cell.display_lines(/*width*/ 80)))
             .collect::<Vec<_>>()
@@ -311,88 +311,6 @@ async fn settings_confirmations_reveal_their_history_output() -> Result<()> {
     }
     tui.set_owned_screen(/*owned*/ false)?;
     server.shutdown().await?;
-    Ok(())
-}
-
-#[tokio::test]
-async fn keymap_daemon_validates_before_saving_or_applying_bindings() -> Result<()> {
-    use super::session_lifecycle_requests::HistoryCapabilities;
-    use super::session_lifecycle_requests::recorded_params;
-    use super::session_lifecycle_requests::start_recording_app_server_with_history;
-
-    for capabilities in [
-        HistoryCapabilities::Current,
-        HistoryCapabilities::SuperBindingsUnsupported,
-    ] {
-        let (mut app, mut events, _op_rx) = make_test_app_with_channels().await;
-        let mut tui = crate::tui::test_support::make_test_tui()?;
-        let path = app.local_settings.user_config_path.clone();
-        std::fs::write(&path, "# retained config\n")?;
-        let original_keymap = app.local_settings.tui.keymap.clone();
-        let (mut server, requests, proxy) = start_recording_app_server_with_history(
-            &app.config,
-            capabilities,
-            /*blocked_thread_list*/ None,
-            /*failed_thread_name*/ None,
-            crate::app_server_session::ThreadParamsMode::Embedded,
-            LoaderOverrides::without_managed_config_for_tests(),
-        )
-        .await?;
-        app.app_server_target = AppServerTarget::LocalDaemon {
-            endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-            allow_embedded_fallback: false,
-        };
-        app.handle_event(
-            &mut tui,
-            &mut server,
-            AppEvent::KeymapCaptured {
-                context: "editor".into(),
-                action: "move_line_start".into(),
-                key: "f12".into(),
-                intent: crate::app_event::KeymapEditIntent::AddAlternate,
-            },
-        )
-        .await?;
-        while let Ok(event) = events.try_recv() {
-            app.handle_event(&mut tui, &mut server, event).await?;
-        }
-        assert_eq!(
-            recorded_params(&requests, "config/value/write"),
-            vec![serde_json::json!({
-                "keyPath": "tui.keymap.editor.move_line_start",
-                "value": ["home", "ctrl-a", "super-left", "f12"],
-                "mergeStrategy": "replace",
-                "filePath": path.display().to_string(),
-                "expectedVersion": null,
-            })],
-        );
-        if capabilities == HistoryCapabilities::Current {
-            let saved: codex_config::config_toml::ConfigToml =
-                toml::from_str(&std::fs::read_to_string(&path)?)?;
-            assert_eq!(saved.tui.unwrap().keymap, app.local_settings.tui.keymap);
-            assert_eq!(
-                crate::keymap_setup::active_binding_specs(&app.keymap, "editor", "move_line_start")
-                    .expect("editor bindings"),
-                vec!["home", "ctrl-a", "super-left", "f12"],
-            );
-        } else {
-            assert_eq!(std::fs::read_to_string(&path)?, "# retained config\n");
-            assert_eq!(app.local_settings.tui.keymap, original_keymap);
-            assert_eq!(
-                crate::keymap_setup::active_binding_specs(&app.keymap, "editor", "move_line_start")
-                    .expect("editor bindings"),
-                vec!["home", "ctrl-a", "super-left"],
-            );
-            let error = app.transcript_cells.last().expect("save error");
-            insta::assert_snapshot!(
-                "keymap_daemon_rejected_binding",
-                lines_to_single_string(&error.display_lines(/*width*/ 80)),
-            );
-        }
-        server.start_thread(&app.config).await?;
-        server.shutdown().await?;
-        proxy.await??;
-    }
     Ok(())
 }
 
@@ -422,8 +340,8 @@ async fn local_command_and_inline_error_reveal_their_history_output() -> Result<
             app.handle_event(&mut tui, &mut server, event).await?;
         }
         assert!(inserted, "{command} should emit local history output");
-        assert!(app.transcript_view.is_following());
-        let cell = app.transcript_cells.last().expect("local command output");
+        assert!(app.thread_ledger.current_mut().transcript_view.is_following());
+        let cell = app.thread_ledger.current_mut().transcript_cells.last().expect("local command output");
         assert!(lines_to_single_string(&cell.display_lines(/*width*/ 80)).contains(output));
     }
 
@@ -456,7 +374,7 @@ async fn copy_shortcut_reveals_its_feedback_without_changing_the_draft() -> Resu
     let mut server = start_config_write_test_app_server(&app).await?;
     tui.set_owned_screen(/*owned*/ true)?;
     hold_older_history(&mut app, &mut tui);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .apply_external_edit("draft preserved".to_string());
     while events.try_recv().is_ok() {}
 
@@ -467,7 +385,7 @@ async fn copy_shortcut_reveals_its_feedback_without_changing_the_draft() -> Resu
         TuiEvent::Key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL)),
     )
     .await?;
-    assert!(!app.transcript_view.is_following());
+    assert!(!app.thread_ledger.current_mut().transcript_view.is_following());
     // The default copy shortcut is a chord; its prefix alone must not move the viewport.
     app.handle_tui_event(
         &mut tui,
@@ -479,9 +397,9 @@ async fn copy_shortcut_reveals_its_feedback_without_changing_the_draft() -> Resu
         app.handle_event(&mut tui, &mut server, event).await?;
     }
 
-    assert!(app.transcript_view.is_following());
+    assert!(app.thread_ledger.current_mut().transcript_view.is_following());
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "draft preserved"
     );
     let visible = transcript_buffer(&mut app)
@@ -509,9 +427,9 @@ async fn copy_shortcut_reveals_its_feedback_without_changing_the_draft() -> Resu
 #[tokio::test]
 async fn dynamic_service_tier_command_returns_to_latest() -> Result<()> {
     let (mut app, mut events, _op_rx) = make_test_app_with_channels().await;
-    set_fast_mode_test_catalog(&mut app.chat_widget);
-    app.chat_widget.set_model("gpt-5.4");
-    app.chat_widget
+    set_fast_mode_test_catalog(&mut app.thread_ledger.current_mut().chat_widget);
+    app.thread_ledger.current_mut().chat_widget.set_model("gpt-5.4");
+    app.thread_ledger.current_mut().chat_widget
         .set_feature_enabled(Feature::FastMode, /*enabled*/ true);
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let mut server = start_config_write_test_app_server(&app).await?;
@@ -524,7 +442,7 @@ async fn dynamic_service_tier_command_returns_to_latest() -> Result<()> {
     let follow = events.try_recv().expect("service tier follow event");
     assert_matches!(&follow, AppEvent::FollowTranscript);
     app.handle_event(&mut tui, &mut server, follow).await?;
-    assert!(app.transcript_view.is_following());
+    assert!(app.thread_ledger.current_mut().transcript_view.is_following());
     assert!(
         std::iter::from_fn(|| events.try_recv().ok()).any(|event| matches!(
             event,
@@ -541,9 +459,9 @@ async fn dynamic_service_tier_command_returns_to_latest() -> Result<()> {
 #[tokio::test]
 async fn usage_picker_opens_analytics_without_moving_the_background_transcript() -> Result<()> {
     let (mut app, mut events, _op_rx) = make_test_app_with_channels().await;
-    set_chatgpt_auth(&mut app.chat_widget);
-    let startup_request = app.chat_widget.start_rate_limit_reset_startup_check();
-    assert!(app.chat_widget.finish_rate_limit_reset_hint_refresh(
+    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
+    let startup_request = app.thread_ledger.current_mut().chat_widget.start_rate_limit_reset_startup_check();
+    assert!(app.thread_ledger.current_mut().chat_widget.finish_rate_limit_reset_hint_refresh(
         startup_request,
         Vec::new(),
         Ok(RateLimitResetCreditsSummary {
@@ -561,11 +479,11 @@ async fn usage_picker_opens_analytics_without_moving_the_background_transcript()
     let follow = events.try_recv().expect("usage command follow event");
     assert_matches!(&follow, AppEvent::FollowTranscript);
     app.handle_event(&mut tui, &mut server, follow).await?;
-    assert!(render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("View analytics"));
+    assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("View analytics"));
     while events.try_recv().is_ok() {}
-    app.jump_to_transcript_entry(/*index*/ 0);
+    app.thread_ledger.current_mut().jump_to_transcript_entry(/*index*/ 0);
 
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     let open = events.try_recv().expect("usage picker action");
     assert_matches!(&open, AppEvent::OpenAnalytics { view: None });
@@ -573,7 +491,7 @@ async fn usage_picker_opens_analytics_without_moving_the_background_transcript()
     app.handle_event(&mut tui, &mut server, open).await?;
     assert!(matches!(app.overlay.as_ref(), Some(Overlay::Analytics(_))));
     assert_eq!(transcript_buffer(&mut app), held);
-    assert!(!app.transcript_view.is_following());
+    assert!(!app.thread_ledger.current_mut().transcript_view.is_following());
 
     tui.set_owned_screen(/*owned*/ false)?;
     server.shutdown().await?;
@@ -599,8 +517,8 @@ async fn background_history_insertion_keeps_the_visible_reading_rows() -> Result
     .await?;
 
     assert_eq!(transcript_buffer(&mut app), held);
-    assert!(!app.transcript_view.is_following());
-    assert_eq!(app.transcript_cells.len(), 2);
+    assert!(!app.thread_ledger.current_mut().transcript_view.is_following());
+    assert_eq!(app.thread_ledger.current_mut().transcript_cells.len(), 2);
     tui.set_owned_screen(/*owned*/ false)?;
     server.shutdown().await?;
     Ok(())

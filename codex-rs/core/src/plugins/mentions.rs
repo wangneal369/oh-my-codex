@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::collections::HashSet;
 
-use codex_connectors::metadata::connector_mention_slug;
+use crate::connectors::connector_mention_slug;
 use codex_protocol::user_input::UserInput;
 use codex_skills::ToolMentionKind;
 use codex_skills::app_id_from_path;

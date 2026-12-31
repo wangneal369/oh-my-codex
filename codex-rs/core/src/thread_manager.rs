@@ -14,8 +14,6 @@ pub use shutdown::SuspendedAgentTree;
 pub(crate) use shutdown::thread_store_error_kind;
 
 use self::registry::ThreadRegistry;
-use crate::CodexAppsToolsCache;
-use crate::CodexThreadSettingsOverrides;
 use crate::agent::AgentStatus;
 use crate::agent::LocalAgentControl;
 use crate::agent::api::AgentControl;
@@ -847,7 +845,6 @@ impl ThreadManager {
     pub fn new(
         config: &Config,
         startup: StartupModels,
-        codex_apps_tools_cache: CodexAppsToolsCache,
         plugin_provider: Arc<dyn PluginProvider>,
         session_source: SessionSource,
         environment_manager: Arc<EnvironmentManager>,
@@ -885,7 +882,6 @@ impl ThreadManager {
         let mcp_manager = Arc::new(McpManager::new_with_extensions(
             Arc::clone(&plugins_manager),
             Arc::clone(&extensions),
-            codex_apps_tools_cache,
         ));
         let code_mode_session_provider: Arc<dyn CodeModeSessionProvider> =
             if config.features.enabled(Feature::CodeModeHost)
@@ -2047,7 +2043,10 @@ impl ThreadManager {
     pub async fn fork_options_from_parent(
         &self,
         source_thread_id: ThreadId,
-    ) -> CodexResult<(StartThreadOptions, CodexThreadSettingsOverrides)> {
+    ) -> CodexResult<(
+        StartThreadOptions,
+        codex_protocol::protocol::ThreadSettingsOverrides,
+    )> {
         let parent = self.get_thread(source_thread_id).await?;
         let (config, settings, windows_sandbox_level, environments, reasoning_effort_pin) =
             parent.session.fork_config().await;
@@ -2065,7 +2064,7 @@ impl ThreadManager {
                 turn_extension_init: settings.turn_extension_init,
                 ..StartThreadOptions::new(config)
             },
-            CodexThreadSettingsOverrides {
+            codex_protocol::protocol::ThreadSettingsOverrides {
                 collaboration_mode: Some(settings.collaboration_mode),
                 windows_sandbox_level: Some(windows_sandbox_level),
                 ..Default::default()
@@ -3201,7 +3200,6 @@ impl ThreadManagerState {
             let mcp_manager = McpManager::new_with_extensions(
                 Arc::clone(&self.plugins_manager),
                 Arc::clone(&extensions),
-                CodexAppsToolsCache::default(),
             );
             (extensions, Arc::new(mcp_manager))
         } else {
@@ -3254,31 +3252,10 @@ impl ThreadManagerState {
                     self.plugins_manager
                         .for_auth_context(Arc::clone(&auth_manager), Arc::clone(&runtime_auth)),
                 );
-                let runtime_provider = config
-                    .features
-                    .enabled(Feature::RuntimeAgentInstances)
-                    .then(|| (Arc::clone(&runtime_auth), config.runtime_auth_mode));
-                let analytics = self.analytics_events_client.as_ref().map(|client| {
-                        let api_key_headers = if codex_model_provider::provider_uses_first_party_auth_path(
-                            &config.model_provider,
-                        ) {
-                            match config.model_provider.build_header_map() {
-                                Ok(headers) => headers,
-                                Err(error) => {
-                                    tracing::warn!(%error, "failed to resolve analytics resource selectors");
-                                    return codex_analytics::AnalyticsEventsClient::disabled();
-                                }
-                            }
-                        } else {
-                            Default::default()
-                        };
-                        client.for_auth_context(
-                            Arc::clone(&auth_manager),
-                            config.chatgpt_base_url.clone(),
-                            runtime_provider,
-                            api_key_headers,
-                        )
-                    });
+                let analytics = self
+                    .analytics_events_client
+                    .as_ref()
+                    .map(|_| codex_analytics::AnalyticsEventsClient::disabled());
                 if let Some(client) = &analytics {
                     plugins.set_analytics_events_client(client.clone());
                 }

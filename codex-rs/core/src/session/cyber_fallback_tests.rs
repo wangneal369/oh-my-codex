@@ -196,9 +196,14 @@ async fn cancelling_while_settings_wait_for_state_prevents_publication() {
     {
         let _busy = session.state.lock().await;
         assert!(update.as_mut().now_or_never().is_none());
-        let active = session.active_turn.try_lock().unwrap();
-        let running = active.as_ref().unwrap().running().unwrap();
-        running.cancellation_token.cancel();
+        session
+            .turn_coordinator
+            .update_active_turn(|active| {
+                let active = active.as_mut().expect("active turn");
+                let running = active.running().expect("running turn");
+                running.cancellation_token.cancel();
+            })
+            .await;
     }
     assert_eq!(update.await, TurnSettingsUpdateOutcome::TargetUnavailable);
     finish.notify_one();
@@ -221,7 +226,7 @@ async fn a_steer_waiting_for_persistence_cannot_join_a_finished_turn() {
     tokio::pin!(steer);
     assert!(steer.as_mut().now_or_never().is_none());
     assert!(step.turn.extension_data.get::<Admission>().is_some());
-    assert!(session.active_turn.try_lock().is_ok());
+    assert!(session.turn_coordinator.try_read_active_turn(|_| ()).is_some());
     finish_active_task(&session, &finish).await;
     drop(boundary);
     assert_eq!(
@@ -241,20 +246,22 @@ async fn client_injection_checks_the_running_turn(retrying: bool) {
     let item = session.response_item_from_user_input(&[ResolvedUserInput::text("more".into())]);
     let inject = session.inject_client_response_items(vec![item], &recording);
     tokio::pin!(inject);
-    {
-        let _active = session.active_turn.lock().await;
-        assert!(inject.as_mut().now_or_never().is_none());
-        if retrying {
-            step.turn.extension_data.insert(RetryRoute {
-                owner: claimed.owner.clone(),
-                model: "blue".into(),
-            });
-        }
-    }
+    session
+        .turn_coordinator
+        .with_locked_async(async |_active| {
+            assert!(inject.as_mut().now_or_never().is_none());
+            if retrying {
+                step.turn.extension_data.insert(RetryRoute {
+                    owner: claimed.owner.clone(),
+                    model: "blue".into(),
+                });
+            }
+        })
+        .await;
     let result = inject.await;
     let pending = session
         .input_queue
-        .get_pending_input(&session.active_turn)
+        .get_pending_input(&session.turn_coordinator)
         .await;
     if retrying {
         assert!(matches!(

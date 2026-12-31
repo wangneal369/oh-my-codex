@@ -33,7 +33,7 @@ impl App {
         prompt_cancelled: tokio_util::sync::CancellationToken,
     ) -> color_eyre::Result<()> {
         if app_server.uses_remote_workspace() {
-            self.chat_widget.dismiss_app_server_request(
+            self.thread_ledger.current_mut().chat_widget.dismiss_app_server_request(
                 &ResolvedAppServerRequest::McpElicitation {
                     server_name: server_name.clone(),
                     request_id: request_id.clone(),
@@ -141,7 +141,7 @@ impl App {
             }
         };
         if self.selected_backend_id() == app_server.backend_id() {
-            self.chat_widget.dismiss_app_server_request(
+            self.thread_ledger.current_mut().chat_widget.dismiss_app_server_request(
                 &ResolvedAppServerRequest::McpElicitation {
                     server_name: server_name.clone(),
                     request_id: request_id.clone(),

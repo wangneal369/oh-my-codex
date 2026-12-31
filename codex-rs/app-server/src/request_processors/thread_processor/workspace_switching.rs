@@ -4,6 +4,7 @@
 use super::*;
 
 impl ThreadRequestProcessor {
+    #[allow(dead_code)]
     pub(crate) async fn unload_for_workspace_switch(&self) -> Result<(), JSONRPCErrorError> {
         let report = self
             .thread_manager

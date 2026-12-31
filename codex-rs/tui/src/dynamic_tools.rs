@@ -4,7 +4,6 @@ use crate::app_event::AppEvent;
 use crate::app_event_sender::AppEventSender;
 use crate::app_server_session::AppServerSession;
 use crate::app_server_session::ResumeClaim;
-use crate::task_mentions::cloud_login_is_current;
 use codex_app_server_client::AppServerRequestHandle;
 use codex_app_server_client::TypedRequestError;
 use codex_app_server_protocol::Account;
@@ -391,8 +390,8 @@ async fn execute_inner(
         Some(ToolOrigin::Mcp(events, server)) => (Some(events), Some(server)),
         None => (None, None),
     };
-    let supports_selector = !matches!(handle, AppServerRequestHandle::Remote(_))
-        || app_event_tx.is_some_and(|tx| tx.supports_model_provider_selector);
+    let _ = app_event_tx;
+    let supports_selector = true;
     match params.tool.as_str() {
         "list_threads" | "list_archived_threads" => {
             let arguments: ListArguments = parse_arguments(params.arguments)?;
@@ -466,56 +465,27 @@ async fn execute_inner(
                     "maxOutputCharsPerItem must not exceed {MAX_OUTPUT_CHARS}"
                 ));
             }
-            // Cloud's ordinary thread/read requires an active attachment. A mention
-            // must not open the target or replace the user's current Cloud session.
-            let thread = if let AppServerRequestHandle::Cloud(cloud) = &handle {
-                if !cloud_login_is_current(caller, cloud).await {
-                    return Err("Cloud sign-in changed. Reopen Cloud and try again.".into());
-                }
-                cloud
-                    .read_native_thread_for_viewing(&arguments.thread_id)
-                    .await
-                    .ok_or("Cloud thread reading is unavailable.")?
-                    .map_err(|error| error.to_string())?
-            } else {
-                read_thread(&handle, &arguments.thread_id).await?
-            };
+            let thread = read_thread(&handle, &arguments.thread_id).await?;
             let paginated = thread.history_mode == ThreadHistoryMode::Paginated;
-            let page: Result<TurnsPage, TypedRequestError> =
-                if let AppServerRequestHandle::Cloud(cloud) = &handle {
-                    Ok(cloud
-                        .read_native_thread_turns(
-                            &arguments.thread_id,
-                            arguments.cursor.clone(),
-                            turn_limit,
-                            READ_ITEMS_PER_TURN,
-                        )
-                        .await
-                        .map_err(|error| error.to_string())?)
-                } else {
-                    handle
-                        .request_typed(ClientRequest::ThreadTurnsList {
-                            request_id: RequestId::String(format!(
-                                "tui-dynamic-{}",
-                                Uuid::new_v4()
-                            )),
-                            params: ThreadTurnsListParams {
-                                thread_id: arguments.thread_id.clone(),
-                                defer_images: false,
-                                cursor: arguments.cursor.clone(),
-                                limit: Some(turn_limit),
-                                sort_direction: Some(SortDirection::Desc),
-                                items_view: Some(if paginated {
-                                    TurnItemsView::NotLoaded
-                                } else {
-                                    TurnItemsView::Full
-                                }),
-                            },
-                        })
-                        .await
-                };
+            let page: Result<TurnsPage, TypedRequestError> = handle
+                .request_typed(ClientRequest::ThreadTurnsList {
+                    request_id: RequestId::String(format!("tui-dynamic-{}", Uuid::new_v4())),
+                    params: ThreadTurnsListParams {
+                        thread_id: arguments.thread_id.clone(),
+                        defer_images: false,
+                        cursor: arguments.cursor.clone(),
+                        limit: Some(turn_limit),
+                        sort_direction: Some(SortDirection::Desc),
+                        items_view: Some(if paginated {
+                            TurnItemsView::NotLoaded
+                        } else {
+                            TurnItemsView::Full
+                        }),
+                    },
+                })
+                .await;
             let (turns, next_cursor) = match page {
-                Ok(page) if paginated && !matches!(&handle, AppServerRequestHandle::Cloud(_)) => {
+                Ok(page) if paginated => {
                     let turns =
                         futures::future::try_join_all(page.data.into_iter().map(|mut turn| {
                             let handle = &handle;
@@ -584,11 +554,7 @@ async fn execute_inner(
                 }
                 Err(error) => return Err(error.to_string()),
             };
-            if let AppServerRequestHandle::Cloud(cloud) = &handle
-                && !cloud_login_is_current(caller, cloud).await
-            {
-                return Err("Cloud sign-in changed. Reopen Cloud and try again.".into());
-            }
+            let _ = caller;
             let mut owners = HashMap::new();
             Ok(json!({
                 "schemaVersion": 1,
@@ -1648,7 +1614,7 @@ async fn background_turn_program(
         crate::app_server_session::list_models(
             handle,
             RequestId::String(format!("tui-dynamic-{}", Uuid::new_v4())),
-            (!matches!(handle, AppServerRequestHandle::Cloud(_))).then(|| provider.to_owned()),
+            Some(provider.to_owned()),
             crate::app_server_session::ModelQuery::Background {
                 target: model,
                 supports_selector,

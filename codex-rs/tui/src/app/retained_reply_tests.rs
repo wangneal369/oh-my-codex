@@ -17,58 +17,70 @@ use codex_app_server_protocol::JSONRPCResponse;
 use codex_app_server_protocol::ToolRequestUserInputParams;
 use codex_app_server_protocol::ToolRequestUserInputResponse;
 use codex_protocol::ThreadId;
-use futures::SinkExt;
-use futures::StreamExt;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio::time::Duration;
 use tokio::time::timeout;
-use tokio_tungstenite::tungstenite::Message;
 
 async fn connection() -> color_eyre::Result<(
     AppServerSession,
     mpsc::UnboundedReceiver<JSONRPCMessage>,
     JoinHandle<color_eyre::Result<()>>,
 )> {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-    let endpoint = crate::resolve_remote_addr(&format!("ws://{}", listener.local_addr()?))?;
+    let (client, mut commands, _events) =
+        codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
     let (observed, receiver) = mpsc::unbounded_channel();
     let task = tokio::spawn(async move {
-        let (stream, _) = listener.accept().await?;
-        let mut socket = tokio_tungstenite::accept_async(stream).await?;
-        while let Some(frame) = socket.next().await {
-            let Message::Text(text) = frame? else {
-                continue;
-            };
-            let message: JSONRPCMessage = serde_json::from_str(&text)?;
-            match message {
-                JSONRPCMessage::Request(request) if request.method == "initialize" => {
-                    socket
-                        .send(Message::Text(
-                            json!({"id":request.id,"result":{
-                                "userAgent":"retained-reply-test","codexHome":std::env::temp_dir(),
-                                "platformFamily":std::env::consts::FAMILY,
-                                "platformOs":std::env::consts::OS
-                            }})
-                            .to_string()
-                            .into(),
-                        ))
-                        .await?;
+        while let Some(command) = commands.recv().await {
+            match command {
+                codex_app_server_client::InProcessCommand::Request { request, .. } => {
+                    let message: JSONRPCMessage = serde_json::from_value(serde_json::to_value(&*request)?)?;
+                    observed.send(message)?;
                 }
-                JSONRPCMessage::Notification(_) => {}
-                message => observed.send(message)?,
+                codex_app_server_client::InProcessCommand::ResolveServerRequest {
+                    request_id,
+                    result,
+                    response_tx,
+                } => {
+                    observed.send(JSONRPCMessage::Response(
+                        codex_app_server_protocol::JSONRPCResponse {
+                            id: request_id,
+                            result,
+                        },
+                    ))?;
+                    let _ = response_tx.send(Ok(()));
+                }
+                codex_app_server_client::InProcessCommand::RejectServerRequest {
+                    request_id,
+                    error,
+                    response_tx,
+                } => {
+                    observed.send(JSONRPCMessage::Error(
+                        codex_app_server_protocol::JSONRPCError {
+                            id: request_id,
+                            error,
+                        },
+                    ))?;
+                    let _ = response_tx.send(Ok(()));
+                }
+                codex_app_server_client::InProcessCommand::Notify { response_tx, .. } => {
+                    let _ = response_tx.send(Ok(()));
+                }
+                codex_app_server_client::InProcessCommand::Shutdown { response_tx } => {
+                    let _ = response_tx.send(Ok(()));
+                    break;
+                }
             }
         }
         Ok(())
     });
-    let client = crate::connect_remote_app_server(endpoint).await?;
     Ok((
         AppServerSession::new(
             crate::backend_id::BackendId::new(),
-            client,
-            ThreadParamsMode::Remote,
+            codex_app_server_client::AppServerClient::InProcess(client),
+            ThreadParamsMode::Embedded,
         ),
         receiver,
         task,
@@ -210,7 +222,7 @@ async fn closed_origin_consumes_reply_without_falling_through() -> color_eyre::R
         .await?
     );
     assert!(
-        app.threads.thread_event_channels[&thread]
+        app.thread_ledger.channels[&thread]
             .store
             .lock()
             .await
@@ -237,7 +249,7 @@ async fn only_the_live_question_gets_a_reply_and_history() -> color_eyre::Result
         },
         /*animations_enabled*/ false,
     );
-    set_active_cell(&mut app.chat_widget, Box::new(call));
+    set_active_cell(&mut app.thread_ledger.current_mut().chat_widget, Box::new(call));
     let pending = &mut app.threads.pending_app_server_requests;
     for id in [8, 9] {
         let request = ServerRequest::ToolRequestUserInput {
@@ -279,10 +291,10 @@ async fn only_the_live_question_gets_a_reply_and_history() -> color_eyre::Result
     let AppEvent::ThreadViewEvent { view_id, event } = events.try_recv()? else {
         panic!("expected a result addressed to the answering editor");
     };
-    assert_eq!(&view_id, app.chat_widget.view_id());
+    assert_eq!(&view_id, app.thread_ledger.current_mut().chat_widget.view_id());
     assert!(matches!(*event, AppEvent::InsertHistoryCell(_)));
     assert!(
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .active_cell_transcript_lines(/*width*/ 80)
             .is_some()
     );

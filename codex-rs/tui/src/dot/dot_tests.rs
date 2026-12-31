@@ -32,7 +32,7 @@ fn incoming_cell(message: Message) -> DotMessageCell {
 #[tokio::test(start_paused = true)]
 async fn typing_pulse_keeps_its_phase_across_heartbeats() {
     let mut app = crate::app::test_support::make_test_app().await;
-    let widget = &mut app.chat_widget;
+    let widget = &mut app.thread_ledger.current_mut().chat_widget;
     widget.local_settings.tui.animations = true;
     widget.local_settings.tui.effects.progress = true;
     let generation = uuid::Uuid::new_v4();
@@ -406,7 +406,7 @@ async fn restored_dot_reply_shows_draft_thumbnails_above_editable_text() -> colo
     let mut app = crate::app::test_support::make_test_app().await;
     let path = app.config.codex_home.join("draft.png").to_path_buf();
     image::RgbImage::new(32, 16).save(&path)?;
-    let widget = &mut app.chat_widget;
+    let widget = &mut app.thread_ledger.current_mut().chat_widget;
     widget.dot_room = Some("room".into());
     widget.dot_reply = Some(serde_json::from_value(json!({"message_id": "parent"}))?);
     let mut draft: crate::chatwidget::UserMessage = "[Image #1]".to_owned().into();
@@ -492,7 +492,7 @@ fn attachment_pixels_clip_independently_without_becoming_message_text() {
     };
     let cells: Vec<Arc<dyn HistoryCell>> = vec![Arc::new(cell)];
     let mut view = crate::transcript_view::TranscriptView::default();
-    view.image_protocol = Some(crate::pets::ImageProtocol::Kitty);
+    view.image_protocol = Some(crate::image_protocol::ImageProtocol::Kitty);
     view.set_dot_test_size(Some((8, 16)));
     let area = Rect::new(3, 2, 42, 12);
     let mut buf = Buffer::empty(area);
@@ -576,7 +576,7 @@ fn attachment_pixels_clip_independently_without_becoming_message_text() {
     let area = Rect::new(0, 0, 42, 1);
     let mut row = Buffer::empty(area);
     let view = reader.dot_view();
-    view.image_protocol = Some(crate::pets::ImageProtocol::Kitty);
+    view.image_protocol = Some(crate::image_protocol::ImageProtocol::Kitty);
     view.render(area, &mut row, &uploading);
     view.jump_to_entry(&uploading, /*index*/ 0);
     view.scroll(&uploading, /*rows*/ 2);

@@ -27,10 +27,10 @@ enabled = false
     app.enqueue_primary_thread_session(started.session, started.turns)
         .await?;
 
-    let projection = serde_json::to_value(app.chat_widget.statusline_state())?;
+    let projection = serde_json::to_value(app.thread_ledger.current_mut().chat_widget.statusline_state())?;
     assert_eq!(projection["thread"].get("permissions"), None);
     assert!(projection["thread"]["approval"].is_object());
-    let live = serde_json::to_value(app.chat_widget.provider_statusline_state(&server).await)?;
+    let live = serde_json::to_value(app.thread_ledger.current_mut().chat_widget.provider_statusline_state(&server).await)?;
     assert_eq!(live["thread"]["permissions"]["type"], "managed");
     assert_eq!(live["thread"]["permissions"]["profile_id"], "offline");
     assert_eq!(live["thread"]["approval"], projection["thread"]["approval"]);
@@ -66,15 +66,15 @@ proxy_url = "http://127.0.0.1:43128"
         .build()
         .await?;
     assert!(proxied.permissions.network.is_some());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .set_permission_network(proxied.permissions.network);
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         turn_started_notification(thread_id, "turn-1"),
         /*replay_kind*/ None,
     );
-    assert!(app.chat_widget.is_user_turn_pending_or_running());
+    assert!(app.thread_ledger.current_mut().chat_widget.is_user_turn_pending_or_running());
     app.runtime_approvals_reviewer_override = Some(ApprovalsReviewer::AutoReview);
-    let before = RuntimePermissionProfileOverride::from_config(app.chat_widget.config_ref());
+    let before = RuntimePermissionProfileOverride::from_config(app.thread_ledger.current().chat_widget.config_ref());
     let profile_id = if before
         .active_permission_profile
         .as_ref()
@@ -96,7 +96,7 @@ proxy_url = "http://127.0.0.1:43128"
     )
     .await;
     assert_eq!(
-        RuntimePermissionProfileOverride::from_config(app.chat_widget.config_ref()),
+        RuntimePermissionProfileOverride::from_config(app.thread_ledger.current().chat_widget.config_ref()),
         before,
     );
     assert!(
@@ -107,14 +107,14 @@ proxy_url = "http://127.0.0.1:43128"
     );
     insta::assert_snapshot!(next_history_message(&mut events).replace(profile_id, "<PROFILE>"), @"• Permission selection requested: <PROFILE>");
     // Another permissions menu and prompt are queued as this selection closes.
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .set_queue_autosend_suppressed(/*suppressed*/ true);
     for text in ["/permissions", "after permissions"] {
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .restore_user_message_to_composer(text.into());
-        app.chat_widget.handle_key_event(KeyCode::Tab.into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Tab.into());
     }
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         turn_completed_notification(thread_id, "turn-1", TurnStatus::Completed),
         /*replay_kind*/ None,
     );
@@ -128,7 +128,7 @@ proxy_url = "http://127.0.0.1:43128"
     assert!(!app.threads.pending_server_profiles.contains_key(&thread_id));
     assert_eq!(
         (
-            app.chat_widget
+            app.thread_ledger.current().chat_widget
                 .config_ref()
                 .permissions
                 .active_permission_profile(),
@@ -139,7 +139,7 @@ proxy_url = "http://127.0.0.1:43128"
             ApprovalsReviewer::User
         ),
     );
-    assert_eq!(app.chat_widget.config_ref().permissions.network, None);
+    assert_eq!(app.thread_ledger.current().chat_widget.config_ref().permissions.network, None);
     assert_eq!(app.config.permissions.network, None);
     assert_eq!(
         app.runtime_permission_profile_override,
@@ -150,7 +150,7 @@ proxy_url = "http://127.0.0.1:43128"
         let event = events.try_recv().expect("queued permissions menu");
         if matches!(event, AppEvent::OpenPermissionsPopup) {
             // Neither the old picker's close nor its confirmation may release this prompt.
-            assert!(app.chat_widget.has_queued_follow_up_messages());
+            assert!(app.thread_ledger.current_mut().chat_widget.has_queued_follow_up_messages());
             break;
         }
         app.handle_event(&mut tui, &mut server, event).await?;
@@ -166,9 +166,9 @@ async fn matching_builtin_permission_selection_submits_pending_prompt() -> Resul
     let started = server.start_thread(&app.config).await?;
     app.enqueue_primary_thread_session(started.session, started.turns)
         .await?;
-    app.chat_widget.initial_user_message =
+    app.thread_ledger.current_mut().chat_widget.initial_user_message =
         create_initial_user_message(Some("review this".to_string()), Vec::new(), Vec::new());
-    let config = app.chat_widget.config_ref();
+    let config = app.thread_ledger.current().chat_widget.config_ref();
     let selection = PermissionProfileSelection {
         profile_id: config.permissions.active_permission_profile().unwrap().id,
         approval_policy: Some(config.permissions.approval_policy.value().into()),
@@ -177,7 +177,7 @@ async fn matching_builtin_permission_selection_submits_pending_prompt() -> Resul
     };
     while events.try_recv().is_ok() {}
     app.select_permission_profile(&mut server, selection).await;
-    assert!(app.chat_widget.initial_user_message.is_none());
+    assert!(app.thread_ledger.current_mut().chat_widget.initial_user_message.is_none());
     assert!(app.threads.pending_server_profiles.is_empty());
     let Op::UserTurn { items, .. } = next_user_turn_op(&mut ops) else {
         panic!("expected initial user turn");
@@ -213,8 +213,8 @@ async fn inline_server_permission_selection_holds_queued_prompt_until_confirmati
     while events.try_recv().is_ok() {}
     while ops.try_recv().is_ok() {}
 
-    app.chat_widget.select_permission_profile("server-only");
-    assert!(app.chat_widget.queue_user_message_with_options(
+    app.thread_ledger.current_mut().chat_widget.select_permission_profile("server-only");
+    assert!(app.thread_ledger.current_mut().chat_widget.queue_user_message_with_options(
         crate::chatwidget::UserMessage::from("use the selected profile"),
         crate::bottom_pane::QueuedInputAction::Plain,
         Vec::new(),
@@ -319,16 +319,16 @@ async fn custom_permission_selection_scenario() -> Result<()> {
         approvals_reviewer: None,
         display_label: "shared".into(),
     };
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         turn_started_notification(thread_id, "turn-1"),
         /*replay_kind*/ None,
     );
-    assert!(app.chat_widget.is_user_turn_pending_or_running());
-    let before = RuntimePermissionProfileOverride::from_config(app.chat_widget.config_ref());
+    assert!(app.thread_ledger.current_mut().chat_widget.is_user_turn_pending_or_running());
+    let before = RuntimePermissionProfileOverride::from_config(app.thread_ledger.current().chat_widget.config_ref());
     app.select_permission_profile(&mut server, selection.clone())
         .await;
     assert_eq!(
-        RuntimePermissionProfileOverride::from_config(app.chat_widget.config_ref()),
+        RuntimePermissionProfileOverride::from_config(app.thread_ledger.current().chat_widget.config_ref()),
         before
     );
     let settings = next_thread_settings_updated(&mut server, thread_id).await;
@@ -347,11 +347,11 @@ async fn custom_permission_selection_scenario() -> Result<()> {
     .await?;
     assert_eq!(
         (
-            app.chat_widget
+            app.thread_ledger.current().chat_widget
                 .config_ref()
                 .permissions
                 .permission_profile(),
-            app.chat_widget
+            app.thread_ledger.current().chat_widget
                 .config_ref()
                 .permissions
                 .approval_policy
@@ -381,7 +381,7 @@ async fn custom_permission_selection_scenario() -> Result<()> {
         ServerNotification::ThreadSettingsUpdated(settings),
     )
     .await?;
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         turn_completed_notification(thread_id, "turn-1", TurnStatus::Completed),
         /*replay_kind*/ None,
     );
@@ -435,9 +435,9 @@ async fn custom_permission_selection_scenario() -> Result<()> {
             .requested_permission_profiles
             .is_empty()
     );
-    let confirmed = RuntimePermissionProfileOverride::from_config(app.chat_widget.config_ref());
+    let confirmed = RuntimePermissionProfileOverride::from_config(app.thread_ledger.current().chat_widget.config_ref());
     let confirmed_config = app.config.clone();
-    let status = serde_json::to_value(app.chat_widget.statusline_state())?;
+    let status = serde_json::to_value(app.thread_ledger.current_mut().chat_widget.statusline_state())?;
     assert_eq!(status["thread"]["permissions"]["profile_id"], "other");
     app.select_permission_profile(
         &mut server,
@@ -447,14 +447,14 @@ async fn custom_permission_selection_scenario() -> Result<()> {
         },
     )
     .await;
-    let rejected = serde_json::to_value(app.chat_widget.statusline_state())?;
+    let rejected = serde_json::to_value(app.thread_ledger.current_mut().chat_widget.statusline_state())?;
     assert_eq!(
         rejected["thread"]["permissions"],
         status["thread"]["permissions"]
     );
     assert_eq!(rejected["thread"]["approval"], status["thread"]["approval"]);
     assert_eq!(
-        RuntimePermissionProfileOverride::from_config(app.chat_widget.config_ref()),
+        RuntimePermissionProfileOverride::from_config(app.thread_ledger.current().chat_widget.config_ref()),
         confirmed
     );
     assert!(!app.threads.pending_server_profiles.contains_key(&thread_id));
@@ -500,16 +500,16 @@ async fn custom_permission_selection_scenario() -> Result<()> {
     ));
     // Both the accepted request and its confirmed descendant remain server-owned.
     for _ in 0..2 {
-        let previous_thread_id = app.chat_widget.thread_id();
+        let previous_thread_id = app.thread_ledger.current_mut().chat_widget.thread_id();
         Box::pin(app.handle_event(
             &mut tui,
             &mut server,
             AppEvent::ForkCurrentSession { name: None },
         ))
         .await?;
-        assert_ne!(app.chat_widget.thread_id(), previous_thread_id);
+        assert_ne!(app.thread_ledger.current_mut().chat_widget.thread_id(), previous_thread_id);
         assert_eq!(
-            RuntimePermissionProfileOverride::from_config(app.chat_widget.config_ref()),
+            RuntimePermissionProfileOverride::from_config(app.thread_ledger.current().chat_widget.config_ref()),
             confirmed
         );
     }
@@ -568,17 +568,17 @@ async fn accepted_permissions_survive_directory_change_before_notification() -> 
         app.loader_overrides.system_requirements_path = Some(requirements.to_path_buf());
         let mut tui = crate::tui::test_support::make_test_tui()?;
         if preserve_history {
-            let original = app.chat_widget.confirmed_permissions.clone();
-            Arc::make_mut(app.chat_widget.confirmed_permissions.as_mut().unwrap())
+            let original = app.thread_ledger.current_mut().chat_widget.confirmed_permissions.clone();
+            Arc::make_mut(app.thread_ledger.current_mut().chat_widget.confirmed_permissions.as_mut().unwrap())
                 .block_directory_fork = true;
             app.change_working_directory(&mut tui, &mut server, destination.clone())
                 .await;
-            assert_eq!(app.chat_widget.thread_id(), Some(source));
-            app.chat_widget.confirmed_permissions = original;
+            assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(source));
+            app.thread_ledger.current_mut().chat_widget.confirmed_permissions = original;
         }
         app.change_working_directory(&mut tui, &mut server, destination.clone())
             .await;
-        assert_ne!(app.chat_widget.thread_id(), Some(source));
+        assert_ne!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(source));
         assert_eq!(
             (&app.config.cwd, app.config.permissions.permission_profile()),
             (&destination, &PermissionProfile::read_only())

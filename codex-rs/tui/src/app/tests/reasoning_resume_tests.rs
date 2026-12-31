@@ -31,7 +31,7 @@ async fn resumed_reasoning_without_start_accepts_deltas_and_completion() {
                 let turns = vec![test_turn("turn", TurnStatus::InProgress, items)];
                 if initial_replay {
                     app.configure_test_session(session);
-                    app.chat_widget
+                    app.thread_ledger.current_mut().chat_widget
                         .replay_thread_turns(turns, ReplayKind::ResumeInitialMessages);
                 } else {
                     // Reconnect constructs a fresh store; no start notification was retained.
@@ -54,24 +54,24 @@ async fn resumed_reasoning_without_start_accepts_deltas_and_completion() {
                         },
                     )
                 };
-                app.chat_widget.handle_server_notification(
+                app.thread_ledger.current_mut().chat_widget.handle_server_notification(
                     delta("old-turn", "Wrong turn"),
                     /*replay_kind*/ None,
                 );
                 assert!(
-                    !render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Wrong turn")
+                    !render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Wrong turn")
                 );
                 if with_delta {
-                    app.chat_widget.handle_server_notification(
+                    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
                         delta("turn", "\n**Running checks**"),
                         /*replay_kind*/ None,
                     );
                     assert!(
-                        render_bottom_popup(&app.chat_widget, /*width*/ 80)
+                        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80)
                             .contains("Running checks")
                     );
                 }
-                app.chat_widget.handle_server_notification(
+                app.thread_ledger.current_mut().chat_widget.handle_server_notification(
                     ServerNotification::ItemCompleted(ItemCompletedNotification::new(
                         thread_id.to_string(),
                         "turn".into(),
@@ -87,12 +87,12 @@ async fn resumed_reasoning_without_start_accepts_deltas_and_completion() {
                     )),
                     /*replay_kind*/ None,
                 );
-                app.chat_widget.handle_server_notification(
+                app.thread_ledger.current_mut().chat_widget.handle_server_notification(
                     delta("turn", "Stale update"),
                     /*replay_kind*/ None,
                 );
                 assert!(
-                    !render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Stale update")
+                    !render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Stale update")
                 );
                 let transcript = reasoning_transcript(&mut events);
                 insta::allow_duplicates! {
@@ -136,7 +136,7 @@ async fn resumed_trailing_reasoning_is_kept_when_no_more_reasoning_arrives() {
         );
         app.replay_thread_snapshot(store.snapshot(), /*resume_restored_queue*/ false);
         if next_item {
-            app.chat_widget.handle_server_notification(
+            app.thread_ledger.current_mut().chat_widget.handle_server_notification(
                 ServerNotification::ItemStarted(
                     codex_app_server_protocol::ItemStartedNotification::new(
                         thread_id.to_string(),
@@ -152,7 +152,7 @@ async fn resumed_trailing_reasoning_is_kept_when_no_more_reasoning_arrives() {
                 /*replay_kind*/ None,
             );
         }
-        app.chat_widget.handle_server_notification(
+        app.thread_ledger.current_mut().chat_widget.handle_server_notification(
             turn_completed_notification(thread_id, "turn", TurnStatus::Completed),
             /*replay_kind*/ None,
         );

@@ -7,18 +7,18 @@ use super::*;
 #[tokio::test]
 async fn successful_plugin_uninstall_dispatches_plugin_list_refresh() -> Result<()> {
     let (mut app, mut app_event_rx, _op_rx) = make_test_app_with_channels().await;
-    let cwd = app.chat_widget.config_ref().cwd.to_path_buf();
+    let cwd = app.thread_ledger.current().chat_widget.config_ref().cwd.to_path_buf();
     while app_event_rx.try_recv().is_ok() {}
 
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let mut app_server = Box::pin(crate::start_embedded_app_server_for_picker(
-        app.chat_widget.config_ref(),
+        app.thread_ledger.current().chat_widget.config_ref(),
     ))
     .await?;
     let peer = crate::backend_id::BackendId::new().thread(ThreadId::new());
     let widget = super::view_routing_tests::widget(&app, &mut tui);
     let generation = widget.plugin_account_generation;
-    app.insert_attached_widget(peer, widget, app.task_root);
+    app.insert_attached_widget(peer, widget, app.thread_ledger.current().task_root);
     let control = Box::pin(app.handle_event(
         &mut tui,
         &mut app_server,
@@ -32,7 +32,7 @@ async fn successful_plugin_uninstall_dispatches_plugin_list_refresh() -> Result<
     ))
     .await?;
     assert!(matches!(control, AppRunControl::Continue));
-    let parked = app.thread_views.get(peer).unwrap();
+    let parked = app.thread_ledger.get(peer).unwrap();
     assert_ne!(parked.chat_widget.plugin_account_generation, generation);
 
     let refresh_result = tokio::time::timeout(Duration::from_secs(5), async {

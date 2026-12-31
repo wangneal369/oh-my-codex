@@ -53,66 +53,13 @@ pub(crate) fn decide_approval(
     reasons: ApprovalRequestReasons,
     mut options: GuardianReviewOptions,
 ) -> futures::future::BoxFuture<'static, Option<ReviewDecision>> {
-    let mut context: GuardianReviewContext = context.into();
+    let context: GuardianReviewContext = context.into();
     let request: ReviewAction = request.into();
-    // Bind the invocation before scheduling. Async review cleanup can outlive
-    // the decision, but must not extend the time blocking this tool.
-    let review_timing = if context
-        .turn()
-        .config
-        .features
-        .enabled(codex_features::Feature::CriticalPathTiming)
-    {
-        // Network display identity differs from its owning tool invocation. Keep
-        // timing correlation separate from the reviewer's existing provenance.
-        let timing_call_id = match &request.request {
-            Ok(GuardianApprovalRequest::NetworkAccess { trigger, .. }) => {
-                trigger.as_ref().map(|trigger| trigger.call_id.as_str())
-            }
-            Ok(
-                GuardianApprovalRequest::ExecCommand { .. }
-                | GuardianApprovalRequest::WriteStdin { .. }
-                | GuardianApprovalRequest::ApplyPatch { .. }
-                | GuardianApprovalRequest::McpToolCall { .. }
-                | GuardianApprovalRequest::NativeToolCall { .. }
-                | GuardianApprovalRequest::RequestPermissions { .. },
-            )
-            | Err(_) => request.tool_call_id.as_deref(),
-        };
-        let timing = timing_call_id.and_then(|call_id| {
-            context
-                .turn()
-                .turn_timing_state
-                .direct_tool_timings
-                .start_review_for_turn(call_id, &context.turn().sub_id)
-        });
-        if timing.is_none() {
-            context
-                .turn()
-                .turn_timing_state
-                .invalidate_critical_path(&[IncompleteReason::UnattributedReview]);
-        }
-        timing
-    } else {
-        None
-    };
-    // A network decision can outlive its original tool timer. Keep overlapping
-    // Code Mode stages incomplete for the decision's full lifetime.
-    let network_review = matches!(
-        &request.request,
-        Ok(GuardianApprovalRequest::NetworkAccess { .. })
-    );
-    let review_blocker = (network_review || review_timing.is_none()).then(|| {
-        session
-            .services
-            .critical_path_blockers
-            .start(IncompleteReason::UnattributedReview)
-    });
-    context.review_execution = review_timing
-        .as_ref()
-        .and_then(codex_direct_tool_timing::ToolBlockingTimingGuard::review_execution);
+    let review_blocker = session
+        .services
+        .critical_path_blockers
+        .start(IncompleteReason::UnattributedReview);
     Box::pin(async move {
-        let _review_timing = review_timing;
         let _review_blocker = review_blocker;
         let (_, history_reset) = session.history_reset().await;
         let cancellation = match options.external_cancel.take() {

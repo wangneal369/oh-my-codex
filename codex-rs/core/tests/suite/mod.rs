@@ -55,7 +55,6 @@ mod apply_patch_serialization;
 mod apply_patch_system_aliases;
 #[cfg(not(target_os = "windows"))]
 mod approvals;
-mod apps_catalog_persistence;
 mod audio_duration_store;
 mod audio_truncation;
 mod auth_recovery_policy;
@@ -90,7 +89,6 @@ mod dynamic_tool_cancellation;
 mod exec;
 mod exec_policy;
 #[cfg(not(target_os = "windows"))]
-mod extension_sandbox;
 mod external_auth;
 mod fork_thread;
 mod gcp;

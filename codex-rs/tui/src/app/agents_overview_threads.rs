@@ -486,7 +486,7 @@ impl App {
             }
             return;
         }
-        let cloud = matches!(&request_handle, AppServerRequestHandle::Cloud(_));
+        let cloud = false;
         let refill = overview.refill_count(backend_id);
         let page_requested = initialized
             && source_has_more

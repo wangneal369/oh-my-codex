@@ -488,7 +488,7 @@ async fn document_preview_scenario() -> Result<()> {
         TuiEvent::Key(KeyCode::Char('q').into()),
     ))
     .await?;
-    let view = app.thread_views.current_mut();
+    let view = app.thread_ledger.current_mut();
     assert!(view.begin_transcript_selection());
     for key in [
         KeyEvent::new(KeyCode::Char('x'), KeyModifiers::CONTROL),
@@ -833,8 +833,8 @@ async fn document_preview_scenario() -> Result<()> {
         }
     }
     app.chat_widget
-        .set_pet_image_support_for_tests(crate::pets::PetImageSupport::Unsupported(
-            crate::pets::PetImageUnsupportedReason::Terminal,
+        .set_pet_image_support_for_tests(crate::image_protocol::PetImageSupport::Unsupported(
+            crate::image_protocol::PetImageUnsupportedReason::Terminal,
         ));
     image::RgbImage::new(24, 16).save(dir.path().join("figure.png"))?;
     app.open_document(
@@ -945,7 +945,7 @@ size 123
     app.sidebar_mut().remove_document(pointer_id);
 
     let child = ThreadId::new();
-    app.threads
+    app.thread_ledger
         .side_threads
         .insert(child, SideThreadState::new(parent));
     assert!(app.transcript_view.document_links);

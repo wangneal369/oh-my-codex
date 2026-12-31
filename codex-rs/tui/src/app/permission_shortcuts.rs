@@ -10,12 +10,12 @@ impl App {
         selection: PermissionProfileSelection,
     ) {
         if self.current_displayed_thread_id() != Some(thread_id)
-            || self.chat_widget.thread_id() != Some(thread_id)
+            || self.thread_ledger.current_mut().chat_widget.thread_id() != Some(thread_id)
         {
-            self.chat_widget.complete_permission_shortcut(thread_id);
+            self.thread_ledger.current_mut().chat_widget.complete_permission_shortcut(thread_id);
             return;
         }
         self.select_permission_profile(app_server, selection).await;
-        self.chat_widget.complete_permission_shortcut(thread_id);
+        self.thread_ledger.current_mut().chat_widget.complete_permission_shortcut(thread_id);
     }
 }

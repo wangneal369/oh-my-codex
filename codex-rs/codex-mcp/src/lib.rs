@@ -53,11 +53,6 @@ pub use tool_request_meta::McpToolRequestMetaProvider;
 pub use tools::ToolInfo;
 pub use trusted_access::TrustedAccessContext;
 
-/// Backward-compatible name for the shared Codex Apps tools runtime.
-pub type CodexAppsToolsCache = codex_connectors::ConnectorRuntimeManager<ToolInfo>;
-/// Backward-compatible name for the Codex Apps runtime context key.
-pub type CodexAppsToolsCacheKey = codex_connectors::ConnectorRuntimeContextKey;
-
 pub use catalog::McpCatalogBuilder;
 pub use catalog::McpEnvironmentAuthority;
 pub use catalog::McpPluginAttribution;
@@ -87,8 +82,6 @@ pub use auth_elicitation::build_auth_elicitation;
 pub use auth_elicitation::build_auth_elicitation_plan;
 pub use auth_elicitation::connector_auth_failure_from_tool_result;
 pub use auth_elicitation::is_connector_auth_failure_from_tool_result;
-/// Backward-compatible name for the Codex Apps runtime context key builder.
-pub use codex_connectors::connector_runtime_context_key as codex_apps_tools_cache_key;
 pub use mcp::codex_apps_mcp_server_config;
 pub use mcp::configured_mcp_servers;
 pub use mcp::effective_mcp_servers;

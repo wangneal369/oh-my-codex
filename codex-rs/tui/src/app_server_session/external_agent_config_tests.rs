@@ -4,64 +4,74 @@ use super::*;
 use crate::external_agent_config_migration::flow::ExternalAgentConfigMigrationFlowOutcome;
 use crate::external_agent_config_migration::flow::handle_external_agent_config_migration_prompt;
 use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::JSONRPCMessage;
 use codex_app_server_protocol::ServerNotification;
-use futures::SinkExt;
-use futures::StreamExt;
 use pretty_assertions::assert_eq;
 use serde_json::json;
-use tokio::net::TcpListener;
-use tokio_tungstenite::tungstenite::Message;
 
 #[tokio::test]
 async fn external_agent_config_migration_over_shared_transport() -> Result<()> {
     for mode in [ThreadParamsMode::Embedded, ThreadParamsMode::Remote] {
-        let listener = TcpListener::bind("127.0.0.1:0").await?;
-        let endpoint = crate::resolve_remote_addr(&format!("ws://{}", listener.local_addr()?))?;
+        let (client, mut commands, events_tx) =
+            codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
         let server = tokio::spawn(async move {
-            let (stream, _) = listener.accept().await?;
-            let mut socket = tokio_tungstenite::accept_async(stream).await?;
             let mut requests = Vec::new();
             let mut import_attempts = 0;
-            while let Some(Ok(Message::Text(text))) = socket.next().await {
-                let JSONRPCMessage::Request(request) = serde_json::from_str(&text)? else {
+            while let Some(command) = commands.recv().await {
+                let codex_app_server_client::InProcessCommand::Request {
+                    request,
+                    response_tx,
+                } = command
+                else {
+                    if let codex_app_server_client::InProcessCommand::Shutdown { response_tx } =
+                        command
+                    {
+                        let _ = response_tx.send(Ok(()));
+                        break;
+                    }
                     continue;
                 };
-                let mut reply = match request.method.as_str() {
-                    "initialize" => json!({"result": {"userAgent": "import-test/1.0"}}),
+                let req_json = serde_json::to_value(&*request)?;
+                let method = req_json["method"].as_str().unwrap_or_default().to_string();
+                let params = req_json["params"].clone();
+                let reply = match method.as_str() {
                     "externalAgentConfig/detect" => {
-                        requests.push((request.method, request.params.unwrap()));
-                        json!({"result": {"items": [], "connectors": []}})
+                        requests.push((method, params));
+                        Ok(json!({"items": [], "connectors": []}))
                     }
                     "externalAgentConfig/import" => {
-                        requests.push((request.method, request.params.unwrap()));
+                        requests.push((method, params));
                         import_attempts += 1;
                         if import_attempts == 1 {
-                            json!({"error": {"code": -32603, "message": "retry import"}})
+                            Err(codex_app_server_protocol::JSONRPCErrorError {
+                                code: -32603,
+                                message: "retry import".to_string(),
+                                data: None,
+                            })
                         } else {
                             // A fast completion can already be queued when the RPC returns.
                             for import_id in ["other-client", "this-client"] {
-                                let notification = json!({
+                                let notification: ServerNotification = serde_json::from_value(json!({
                                     "method": "externalAgentConfig/import/completed",
                                     "params": {"importId": import_id, "itemTypeResults": []}
-                                });
-                                socket
-                                    .send(Message::Text(notification.to_string().into()))
-                                    .await?;
+                                }))?;
+                                let _ = events_tx.send(
+                                    codex_app_server_client::InProcessServerEvent::ServerNotification(
+                                        Box::new(notification),
+                                    ),
+                                );
                             }
-                            json!({"result": {"importId": "this-client"}})
+                            Ok(json!({"importId": "this-client"}))
                         }
                     }
-                    method => panic!("unexpected request: {method}"),
+                    other => panic!("unexpected request: {other}"),
                 };
-                reply["id"] = json!(request.id);
-                socket.send(Message::Text(reply.to_string().into())).await?;
+                let _ = response_tx.send(Ok(reply));
             }
             Ok::<_, color_eyre::Report>(requests)
         });
         let mut session = AppServerSession::new(
             crate::backend_id::BackendId::new(),
-            crate::connect_remote_app_server(endpoint).await?,
+            AppServerClient::InProcess(client),
             mode,
         );
         let workspace = tempfile::tempdir()?;

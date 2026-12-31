@@ -174,7 +174,7 @@ pub(super) fn pair_layout(
     }
     let active = app.current_displayed_thread_id()?;
     let owner = app
-        .threads
+        .thread_ledger
         .side_threads
         .get(&child)
         .map(|side| side.parent_thread_id)
@@ -306,7 +306,7 @@ impl App {
                     self.exact_sidebar_width = Some((screen.width, current));
                 }
                 tui.frame_requester().schedule_frame();
-                self.chat_widget.suppress_current_view_key_until_release(
+                self.thread_ledger.current_mut().chat_widget.suppress_current_view_key_until_release(
                     crate::key_hint::KeyBinding::from_event(*key),
                     std::time::Instant::now(),
                     crate::activation_key_guard::ActivationKeySuppression::ViewTransition,
@@ -397,7 +397,7 @@ impl App {
                     .apply()
                     .await
         {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .add_error_message(format!("Could not save sidebar width: {err}"));
             return false;
         }

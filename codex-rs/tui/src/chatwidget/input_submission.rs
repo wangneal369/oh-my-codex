@@ -11,9 +11,9 @@ use std::sync::Arc;
 impl ChatWidget {
     pub(crate) fn set_task_mentions_enabled(&mut self, task_tools_available: bool) {
         // Cloud supplies its own thread tools and never registers the TUI's local tools.
-        self.bottom_pane.set_task_mentions_enabled(
-            task_tools_available || self.thread_params_mode == crate::ThreadParamsMode::Cloud,
-        );
+        self.task_mentions_enabled =
+            task_tools_available || self.thread_params_mode == crate::ThreadParamsMode::Cloud;
+        self.sync_bottom_pane_surface();
     }
 
     pub(crate) fn task_mentions_enabled(&self) -> bool {
@@ -501,7 +501,7 @@ impl ChatWidget {
 
             let app_mentions = find_app_mentions(&mentions, apps, &skill_names_lower);
             for app in app_mentions {
-                let slug = codex_connectors::metadata::connector_mention_slug(&app);
+                let slug = crate::app_info::connector_mention_slug(&app);
                 if bound_names.contains(&slug) || !selected_app_ids.insert(app.id.clone()) {
                     continue;
                 }

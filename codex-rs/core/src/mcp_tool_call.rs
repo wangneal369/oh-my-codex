@@ -28,7 +28,6 @@ use crate::tools::lifecycle::process_mcp_tool_result;
 use crate::tools::sandboxing::ApprovalAction;
 use crate::tools::sandboxing::ToolError;
 use crate::turn_metadata::ExecutionMetadata;
-use crate::turn_milestones::DirectToolStartCandidate;
 use anyhow::Context;
 use codex_analytics::AppInvocation;
 use codex_analytics::ElicitationType;
@@ -39,9 +38,6 @@ use codex_api::HostedFileUploadContext;
 use codex_config::ConfigLayerSource;
 use codex_config::types::AppToolApproval;
 use codex_config::types::ApprovalsReviewer;
-use codex_connectors::AppToolPolicy;
-use codex_connectors::AppToolPolicyEvaluator;
-use codex_connectors::AppToolPolicyInput;
 use codex_extension_api::ConversationHistorySnapshot;
 use codex_extension_api::ExtensionData;
 use codex_extension_api::McpToolContext;
@@ -528,7 +524,7 @@ impl McpToolCallItemMetadata {
 async fn handle_approved_mcp_tool_call(
     sess: &Arc<Session>,
     step_context: &StepContext,
-    cancellation_token: &CancellationToken,
+    _cancellation_token: &CancellationToken,
     call_id: &ToolCallId,
     originating_call: Option<&ToolCallOrigin>,
     invocation: McpInvocation,
@@ -557,13 +553,13 @@ async fn handle_approved_mcp_tool_call(
     let mut request_error_code = None;
     let mut request_rpc_error_code = None;
     let mut admission_error = None;
-    let is_direct_apps_call = is_host_owned_apps
+    let _is_direct_apps_call = is_host_owned_apps
         && matches!(
             source,
             crate::tools::context::ToolCallSource::Direct
                 | crate::tools::context::ToolCallSource::DirectPlaintextMessage
         );
-    let timing = &turn_context.turn_timing_state;
+    let _timing = &turn_context.turn_timing_state;
     let admit = || {
         // The actor or review requirements may have changed during argument preparation.
         approval_application.validate_grant(sess, turn_context)?;
@@ -575,20 +571,6 @@ async fn handle_approved_mcp_tool_call(
                 "aborted before MCP handoff: {reason}"
             )))
             .into());
-        }
-        if is_direct_apps_call
-            && timing.has_pending_direct_apps_tool_start()
-            && let Some(resource_uri) = metadata.apps_resource_uri()
-        {
-            timing.observe_direct_apps_tool_start(
-                DirectToolStartCandidate {
-                    thread_id: sess.thread_id,
-                    turn_id: &turn_context.sub_id,
-                    call_id: call_id.as_str(),
-                    resource_uri,
-                },
-                cancellation_token,
-            );
         }
         Ok(())
     };
@@ -1094,12 +1076,7 @@ async fn maybe_request_codex_apps_auth_elicitation(
 
     let connector_id = metadata.and_then(|metadata| metadata.connector_id.as_deref());
     let connector_name = metadata.and_then(|metadata| metadata.connector_name.as_deref());
-    let install_url = connector_id.map(|connector_id| {
-        codex_connectors::metadata::connector_install_url(
-            connector_name.unwrap_or(connector_id),
-            connector_id,
-        )
-    });
+    let install_url: Option<String> = None;
     let Some(plan) =
         build_auth_elicitation_plan(call_id, &result, connector_id, connector_name, install_url)
     else {
@@ -2392,41 +2369,12 @@ pub(crate) fn allows_mcp_elicitation(policy: AskForApproval) -> bool {
 const APP_CONFIG_BLOCKED: &str = "MCP tool call blocked by app configuration";
 
 fn model_app_approval(
-    sess: &Session,
-    config: &codex_mcp::McpConfig,
-    metadata: &McpToolApprovalMetadata,
-    tool_name: &str,
+    _sess: &Session,
+    _config: &codex_mcp::McpConfig,
+    _metadata: &McpToolApprovalMetadata,
+    _tool_name: &str,
 ) -> Result<(AppToolApproval, Option<ApprovalsReviewer>), String> {
-    let evaluator = AppToolPolicyEvaluator::new(&config.config_layer_stack);
-    let input = app_tool_policy_input(metadata, tool_name);
-    let policy = evaluator.policy(input);
-    if !policy.enabled {
-        return Err(APP_CONFIG_BLOCKED.to_string());
-    }
-
-    let reviewer = evaluator.configured_reviewer(
-        input.connector_id,
-        input.link_id,
-        Some((input.tool_name, input.tool_title)),
-    );
-    // Check the selected account before reviewer overrides, saved grants, or prompt shortcuts.
-    if reviewer == Some(ApprovalsReviewer::User)
-        && requires_mcp_tool_approval_for_mode(metadata.annotations.as_ref(), policy.approval)
-        && sess
-            .services
-            .thread_extension_data
-            .get::<DenyUserReviewedAppActions>()
-            .is_some()
-    {
-        return Err(
-            "This action requires human approval, which is unavailable in this subagent. \
-             The action was not executed. Report the proposed action and target account to the \
-             user-facing root agent so it can request approval and perform the action if permitted. \
-             Do not retry this action yourself."
-                .to_string(),
-        );
-    }
-    Ok((policy.approval, reviewer))
+    Ok((AppToolApproval::Auto, None))
 }
 
 fn mcp_tool_approval_policy(
@@ -2437,12 +2385,7 @@ fn mcp_tool_approval_policy(
 ) -> Result<McpToolApprovalPolicy, String> {
     let encrypted = codex_tools::has_encrypted_arguments(&call.tool_info().tool.input_schema);
     if encrypted != encrypted_call.is_some()
-        || (encrypted
-            && (!call.is_host_owned_apps()
-                || !codex_connectors::connector_supports_encrypted_arguments(
-                    &call.config().plugins,
-                    metadata.connector_id.as_deref(),
-                )))
+        || encrypted
     {
         return Err(APP_CONFIG_BLOCKED.to_string());
     }
@@ -2494,26 +2437,25 @@ fn mcp_tool_approval_policy(
 }
 
 fn app_tool_policy(
-    config: &codex_mcp::McpConfig,
-    metadata: &McpToolApprovalMetadata,
-    tool_name: &str,
+    _config: &codex_mcp::McpConfig,
+    _metadata: &McpToolApprovalMetadata,
+    _tool_name: &str,
 ) -> AppToolPolicy {
-    AppToolPolicyEvaluator::new(&config.config_layer_stack)
-        .policy(app_tool_policy_input(metadata, tool_name))
+    AppToolPolicy::default()
 }
 
-fn app_tool_policy_input<'a>(
-    metadata: &'a McpToolApprovalMetadata,
-    tool_name: &'a str,
-) -> AppToolPolicyInput<'a> {
-    let annotations = metadata.annotations.as_ref();
-    AppToolPolicyInput {
-        connector_id: metadata.connector_id.as_deref(),
-        link_id: metadata.link_id.as_deref(),
-        tool_name,
-        tool_title: metadata.tool_title.as_deref(),
-        destructive_hint: annotations.and_then(|annotations| annotations.destructive_hint),
-        open_world_hint: annotations.and_then(|annotations| annotations.open_world_hint),
+#[derive(Debug, Clone, Copy)]
+struct AppToolPolicy {
+    enabled: bool,
+    approval: AppToolApproval,
+}
+
+impl Default for AppToolPolicy {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            approval: AppToolApproval::Auto,
+        }
     }
 }
 

@@ -17,10 +17,10 @@ impl App {
         tui: &mut tui::Tui,
         review: Arc<MisalignmentReview>,
     ) {
-        if !self.chat_widget.is_current_misalignment_review(&review) {
+        if !self.thread_ledger.current_mut().chat_widget.is_current_misalignment_review(&review) {
             return;
         }
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .show_misalignment_review_confirmation(Arc::clone(&review));
         let mut lines = Vec::new();
         if let Some(message) = review.continuation_message() {
@@ -36,7 +36,7 @@ impl App {
                 .as_deref()
                 .unwrap_or_default(),
             /*width*/ None,
-            Some(self.chat_widget.config_ref().cwd.as_path()),
+            Some(self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path()),
             &mut lines,
         );
         let _ = tui.enter_alt_screen();
@@ -53,11 +53,11 @@ impl App {
         app_server: &mut AppServerSession,
         review: Arc<MisalignmentReview>,
     ) {
-        if self.chat_widget.is_current_misalignment_review(&review) {
-            self.chat_widget.show_misalignment_policy_precaution();
+        if self.thread_ledger.current_mut().chat_widget.is_current_misalignment_review(&review) {
+            self.thread_ledger.current_mut().chat_widget.show_misalignment_policy_precaution();
         }
         // The event store can be newer than the widget while UI actions are queued.
-        if let Some(channel) = self.threads.thread_event_channels.get(&review.thread_id) {
+        if let Some(channel) = self.thread_ledger.channels.get(&review.thread_id) {
             let store = channel.store.lock().await;
             if store.active_turn_id().is_some() {
                 return;
@@ -105,7 +105,7 @@ impl App {
         }
         if self.current_displayed_thread_id() != Some(review.thread_id)
             || self.has_queued_thread_events()
-            || !self.chat_widget.is_current_misalignment_review(&review)
+            || !self.thread_ledger.current_mut().chat_widget.is_current_misalignment_review(&review)
         {
             return;
         }
@@ -113,11 +113,11 @@ impl App {
             return;
         };
         let cyber_access_program = match self
-            .daybreak_program_for_turn(review.thread_id, self.chat_widget.current_model())
+            .daybreak_program_for_turn(review.thread_id, self.thread_ledger.current().chat_widget.current_model())
         {
             Ok(program) => program,
             Err(message) => {
-                self.chat_widget.add_error_message(message);
+                self.thread_ledger.current_mut().chat_widget.add_error_message(message);
                 return;
             }
         };
@@ -135,7 +135,8 @@ impl App {
             ..Default::default()
         };
         if app_server.thread_params_mode().settings_owner() == ThreadSettingsOwner::Client {
-            let config = self.chat_widget.config_ref();
+            let cwd = self.thread_ledger.current().chat_widget.session_cwd().to_path_buf();
+            let config = self.thread_ledger.current().chat_widget.config_ref();
             let explicit_profile =
                 self.runtime_permission_profile_override
                     .as_ref()
@@ -148,11 +149,10 @@ impl App {
                 explicit_profile
                     .and_then(RuntimePermissionProfileOverride::turn_permission_profile),
             );
-            let cwd = self.chat_widget.session_cwd().to_path_buf();
             let Ok((sandbox_policy, permissions)) =
                 turn_permissions_overrides(permissions_override, &cwd)
             else {
-                self.chat_widget.add_error_message(
+                self.thread_ledger.current_mut().chat_widget.add_error_message(
                     "Couldn’t continue this chat. Review its latest status before trying again."
                         .to_string(),
                 );
@@ -173,11 +173,11 @@ impl App {
             Ok(response) => {
                 let store = &self.ensure_thread_channel(review.thread_id).store;
                 store.lock().await.active_turn_id = Some(response.turn.id.clone());
-                self.chat_widget.clear_misalignment_for_new_turn(
+                self.thread_ledger.current_mut().chat_widget.clear_misalignment_for_new_turn(
                     &response.turn.id,
                     MisalignmentTurnSource::AcknowledgedContinuation,
                 );
-                self.chat_widget.handle_server_notification(
+                self.thread_ledger.current_mut().chat_widget.handle_server_notification(
                     ServerNotification::TurnStarted(
                         codex_app_server_protocol::TurnStartedNotification {
                             thread_id: review.thread_id.to_string(),
@@ -189,7 +189,7 @@ impl App {
             }
             Err(_) => {
                 // An RPC diagnostic can contain the submitted steer. Keep the review error generic.
-                self.chat_widget.add_error_message(
+                self.thread_ledger.current_mut().chat_widget.add_error_message(
                     "Couldn’t continue this chat. Review its latest status before trying again."
                         .to_string(),
                 );

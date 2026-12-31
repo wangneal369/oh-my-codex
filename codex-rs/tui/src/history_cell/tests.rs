@@ -17,7 +17,6 @@ use codex_protocol::ThreadId;
 use codex_protocol::account::PlanType;
 use codex_protocol::error::UnexpectedResponseError;
 use codex_protocol::parse_command::ParsedCommand;
-use codex_utils_absolute_path::AbsolutePathBuf;
 use dirs::home_dir;
 use http::StatusCode;
 use pretty_assertions::assert_eq;
@@ -34,83 +33,6 @@ use codex_protocol::mcp::Tool;
 use rmcp::model::ContentBlock;
 
 const SMALL_PNG_BASE64: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
-
-#[test]
-fn connected_server_version_notice_snapshot() {
-    let target = crate::AppServerTarget::Remote {
-        endpoint: crate::RemoteAppServerEndpoint::UnixSocket {
-            socket_path: AbsolutePathBuf::from_absolute_path(
-                std::env::temp_dir().join("codex.sock"),
-            )
-            .expect("absolute socket path"),
-        },
-    };
-    let settings = codex_config::types::Tui {
-        show_server_version_notice: true,
-        ..Default::default()
-    };
-    let (notice, _) = crate::status::remote_connection::pending_server_version_notice(
-        &settings,
-        &target,
-        /*daemon_updates_allowed*/ true,
-        /*server_home*/ None,
-        "0.153.0",
-        Some("0.152.1"),
-        /*last_shown*/ None,
-    )
-    .expect("older remote service should have a notice");
-    let cell = new_server_version_warning(notice);
-    insta::assert_snapshot!(render_lines(&cell.transcript_lines(/*width*/ 100)).join("\n"));
-}
-
-#[test]
-fn local_daemon_version_notice_snapshot() {
-    let target = crate::AppServerTarget::LocalDaemon {
-        allow_embedded_fallback: true,
-        endpoint: crate::RemoteAppServerEndpoint::UnixSocket {
-            socket_path: AbsolutePathBuf::from_absolute_path(
-                std::env::temp_dir().join("codex.sock"),
-            )
-            .expect("absolute socket path"),
-        },
-    };
-    let settings = codex_config::types::Tui {
-        show_server_version_notice: true,
-        ..Default::default()
-    };
-    for (client, server, updates_allowed, snapshot) in [
-        (
-            "0.153.0",
-            "0.152.1",
-            true,
-            "local_daemon_version_notice_snapshot",
-        ),
-        (
-            "0.155.0-alpha.12",
-            "0.156.0",
-            true,
-            "local_daemon_alpha_mismatch",
-        ),
-        ("0.0.0", "0.156.0", true, "local_daemon_source_mismatch"),
-        ("0.153.0", "0.152.1", false, "local_daemon_updates_disabled"),
-    ] {
-        let (notice, _) = crate::status::remote_connection::pending_server_version_notice(
-            &settings,
-            &target,
-            updates_allowed,
-            /*server_home*/ None,
-            client,
-            Some(server),
-            /*last_shown*/ None,
-        )
-        .expect("local service should have a notice");
-        let cell = new_server_version_warning(notice);
-        insta::assert_snapshot!(
-            snapshot,
-            render_lines(&cell.transcript_lines(/*width*/ 100)).join("\n")
-        );
-    }
-}
 
 async fn test_config() -> Config {
     let codex_home = std::env::temp_dir();

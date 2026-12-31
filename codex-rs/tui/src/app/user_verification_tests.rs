@@ -4,8 +4,6 @@ use super::*;
 use codex_app_server_protocol::McpServerElicitationRequest;
 use codex_app_server_protocol::McpServerElicitationRequestParams;
 use codex_app_server_protocol::ServerRequest;
-use futures::SinkExt;
-use futures::StreamExt;
 use pretty_assertions::assert_eq;
 
 fn verification_request() -> ServerRequest {
@@ -85,9 +83,6 @@ async fn user_verification_controller_preserves_typed_error_reasons_in_the_rpc_r
 }
 
 async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Result<()> {
-    use codex_app_server_protocol::JSONRPCMessage;
-    use tokio_tungstenite::tungstenite::Message;
-
     let (mut app, mut event_rx, _op_rx) = crate::app::tests::make_test_app_with_channels().await;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let foreground_thread_id = ThreadId::new();
@@ -98,69 +93,81 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
         unreachable!()
     };
     let thread_id = ThreadId::from_string(&params.thread_id)?;
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-    let endpoint = crate::resolve_remote_addr(&format!("ws://{}", listener.local_addr()?))?;
+    let (client, mut commands, _events) =
+        codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
     let expected_params = serde_json::json!({ "title": "Approve deployment?", "description": "Deploy the reviewed change.", "challenge": "AQID" });
     let proof =
         serde_json::json!({ "credentialId": "issued-credential", "signature": "issued-signature" });
     let (verify_started_tx, verify_started_rx) = tokio::sync::oneshot::channel();
     let server = tokio::spawn(async move {
-        let (stream, _) = listener.accept().await?;
-        let mut socket = tokio_tungstenite::accept_async(stream).await?;
         let mut verify_started_tx = Some(verify_started_tx);
-        let mut pending_verification_id = None;
+        let mut pending_verification_tx = None;
         let mut response_received = false;
-        while let Some(frame) = socket.next().await {
-            let Message::Text(text) = frame? else {
-                continue;
-            };
-            match serde_json::from_str::<JSONRPCMessage>(&text)? {
-                JSONRPCMessage::Request(request) => {
-                    let response = match request.method.as_str() {
-                        "initialize" => {
-                            serde_json::json!({ "id": request.id, "result": { "userAgent": "codex-tui-test", "codexHome": std::env::temp_dir(), "platformFamily": std::env::consts::FAMILY, "platformOs": std::env::consts::OS } })
-                        }
+        while let Some(command) = commands.recv().await {
+            match command {
+                codex_app_server_client::InProcessCommand::Request {
+                    request,
+                    response_tx,
+                } => {
+                    let req_json = serde_json::to_value(&*request)?;
+                    let method = req_json["method"].as_str().unwrap_or_default();
+                    let response = match method {
                         "userVerification/verify" => {
-                            assert_eq!(request.params, Some(expected_params.clone()));
+                            assert_eq!(req_json.get("params"), Some(&expected_params));
                             let _ = verify_started_tx
                                 .take()
                                 .expect("one verification attempt")
                                 .send(());
                             if scenario == RpcScenario::CancelWhilePending {
-                                pending_verification_id = Some(request.id);
+                                pending_verification_tx = Some(response_tx);
                                 continue;
                             }
                             if scenario == RpcScenario::MethodNotFound {
-                                serde_json::json!({ "id": request.id, "error": { "code": -32601, "message": "unknown method: private server diagnostic" } })
+                                Err(codex_app_server_protocol::JSONRPCErrorError {
+                                    code: -32601,
+                                    message: "unknown method: private server diagnostic".into(),
+                                    data: None,
+                                })
                             } else if let RpcScenario::VerificationError {
                                 error_type,
                                 reason,
                                 ..
                             } = scenario
                             {
-                                serde_json::json!({ "id": request.id, "error": { "code": -32603, "message": "private native provider diagnostic", "data": { "type": error_type, "reason": reason } } })
+                                Err(codex_app_server_protocol::JSONRPCErrorError {
+                                    code: -32603,
+                                    message: "private native provider diagnostic".into(),
+                                    data: Some(
+                                        serde_json::json!({ "type": error_type, "reason": reason }),
+                                    ),
+                                })
                             } else {
-                                serde_json::json!({ "id": request.id, "result": { "proof": proof } })
+                                Ok(serde_json::json!({ "proof": proof }))
                             }
                         }
                         "userVerification/status" => {
                             assert!(response_received);
-                            socket.send(Message::Text(serde_json::json!({ "id": request.id, "result": { "unavailableReason": null, "unavailableMessage": null, "credentialId": null } }).to_string().into())).await?;
+                            let _ = response_tx.send(Ok(Ok(serde_json::json!({
+                                "unavailableReason": null, "unavailableMessage": null, "credentialId": null
+                            }))));
                             return Ok::<_, color_eyre::Report>(());
                         }
-                        method => panic!("unexpected RPC: {method}"),
+                        other => panic!("unexpected RPC: {other}"),
                     };
-                    socket
-                        .send(Message::Text(response.to_string().into()))
-                        .await?;
+                    let _ = response_tx.send(Ok(response));
                 }
-                JSONRPCMessage::Response(response) => {
+                codex_app_server_client::InProcessCommand::ResolveServerRequest {
+                    request_id,
+                    result,
+                    response_tx,
+                } => {
+                    let _ = response_tx.send(Ok(()));
                     assert!(
                         !response_received,
                         "a cancelled verification must never send a later acceptance"
                     );
                     response_received = true;
-                    assert_eq!(response.id, RequestId::Integer(7));
+                    assert_eq!(request_id, RequestId::Integer(7));
                     let expected = match scenario {
                         RpcScenario::Success => {
                             serde_json::json!({ "action": "accept", "content": proof, "_meta": null })
@@ -179,43 +186,45 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
                             serde_json::json!({ "action": "cancel", "content": null, "_meta": {"openai/userVerificationReason": reason} })
                         }
                     };
-                    assert_eq!(response.result, expected);
-                    if let Some(id) = pending_verification_id.take() {
-                        socket
-                            .send(Message::Text(
-                                serde_json::json!({ "id": id, "result": { "proof": proof } })
-                                    .to_string()
-                                    .into(),
-                            ))
-                            .await?;
+                    assert_eq!(result, expected);
+                    if let Some(tx) = pending_verification_tx.take() {
+                        let _ = tx.send(Ok(Ok(serde_json::json!({ "proof": proof }))));
                         continue;
                     }
                     return Ok::<_, color_eyre::Report>(());
                 }
-                JSONRPCMessage::Notification(_) => {}
-                JSONRPCMessage::Error(error) => {
-                    panic!("unexpected RPC error: {}", error.error.code)
+                codex_app_server_client::InProcessCommand::RejectServerRequest {
+                    error, ..
+                } => {
+                    panic!("unexpected RPC error: {}", error.code)
+                }
+                codex_app_server_client::InProcessCommand::Notify { response_tx, .. } => {
+                    let _ = response_tx.send(Ok(()));
+                }
+                codex_app_server_client::InProcessCommand::Shutdown { response_tx } => {
+                    let _ = response_tx.send(Ok(()));
+                    break;
                 }
             }
         }
         color_eyre::eyre::bail!("connection closed before the elicitation response");
     });
-    let client = crate::connect_remote_app_server(endpoint).await?;
+    let client = codex_app_server_client::AppServerClient::InProcess(client);
     let shows_prompt = matches!(
         scenario,
         RpcScenario::Success | RpcScenario::CancelWithQueuedProof | RpcScenario::RemoteWorkspace
     );
     if shows_prompt {
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_elicitation_request_now(request_id.clone(), params.clone());
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(crossterm::event::KeyEvent::new(
                 crossterm::event::KeyCode::Enter,
                 crossterm::event::KeyModifiers::NONE,
             ));
         assert!(
             crate::chatwidget::tests::helpers::render_bottom_popup(
-                &app.chat_widget,
+                &app.thread_ledger.current_mut().chat_widget,
                 /*width*/ 80
             )
             .contains("Waiting for verification")
@@ -251,7 +260,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
     if scenario == RpcScenario::RemoteWorkspace {
         assert!(
             !crate::chatwidget::tests::helpers::render_bottom_popup(
-                &app.chat_widget,
+                &app.thread_ledger.current_mut().chat_widget,
                 /*width*/ 80
             )
             .contains("Waiting for verification")
@@ -293,7 +302,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
             AppEvent::UserVerificationFinished { .. }
         ));
         if scenario == RpcScenario::CancelWithQueuedProof {
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .handle_key_event(crossterm::event::KeyCode::Esc.into());
         }
         app.handle_event(&mut tui, &mut session, completion).await?;
@@ -306,7 +315,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
         if scenario == RpcScenario::Success {
             assert!(
                 !crate::chatwidget::tests::helpers::render_bottom_popup(
-                    &app.chat_widget,
+                    &app.thread_ledger.current_mut().chat_widget,
                     /*width*/ 80
                 )
                 .contains("Waiting for verification")
@@ -336,7 +345,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
     ) {
         // A failure for the background request must not enter the foreground transcript.
         assert!(event_rx.try_recv().is_err());
-        let snapshot = app.threads.thread_event_channels[&thread_id]
+        let snapshot = app.thread_ledger.channels[&thread_id]
             .store
             .lock()
             .await
@@ -362,7 +371,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
             }
         );
         // Render the buffered warning as it appears when the requesting thread is displayed.
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_server_notification(*notification.clone(), /*replay_kind*/ None);
         let AppEvent::InsertHistoryCell(cell) = event_rx.recv().await.expect("warning history")
         else {

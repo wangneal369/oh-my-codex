@@ -391,9 +391,11 @@ use super::effort_ignition::IgnitionStyle;
 use super::effort_status_line::EFFORT_STATUS_LINE_FRAME_TICK;
 use super::effort_status_line::EffortStatusLineTransition;
 use super::file_search_popup::FileSearchPopup;
+#[cfg(test)]
 use super::footer::CollaborationModeIndicator;
 use super::footer::FooterMode;
 use super::footer::FooterProps;
+#[cfg(test)]
 use super::footer::GoalStatusIndicator;
 use super::footer::can_show_left_with_context;
 use super::footer::context_window_line;
@@ -500,7 +502,7 @@ use crate::ui_consts::LIVE_PREFIX_COLS;
 #[cfg(test)]
 use codex_app_server_protocol::SkillInterface;
 use codex_app_server_protocol::SkillMetadata;
-use codex_connectors::AppInfo;
+use codex_app_server_protocol::AppInfo;
 use codex_file_search::FileMatch;
 #[cfg(test)]
 use codex_plugin::AppConnectorId;
@@ -602,7 +604,6 @@ fn parent_owned_command_is_allowed(command: SlashCommand, args: &str) -> bool {
                 | SlashCommand::Ide
                 | SlashCommand::DebugConfig
                 | SlashCommand::Theme
-                | SlashCommand::Pets
                 | SlashCommand::Ps
                 | SlashCommand::Stop
                 | SlashCommand::MemoryDrop
@@ -730,7 +731,6 @@ pub(crate) struct ChatComposer {
     mentions_v2_enabled: bool,
     goal_command_enabled: bool,
     persistent_command_description: Option<&'static str>,
-    pets_command_enabled: bool,
     voice_command_enabled: bool,
     worktrees_enabled: bool,
     windows_degraded_sandbox_active: bool,
@@ -895,7 +895,6 @@ impl ChatComposer {
             mentions_v2_enabled: false,
             goal_command_enabled: false,
             persistent_command_description: None,
-            pets_command_enabled: false,
             voice_command_enabled: false,
             worktrees_enabled: false,
             windows_degraded_sandbox_active: false,
@@ -987,10 +986,134 @@ impl ChatComposer {
         self.sync_popups();
     }
 
-    pub(crate) fn set_task_mentions_enabled(&mut self, enabled: bool) {
-        self.task_mentions = enabled.then(Vec::new);
-        self.refresh_mentions_v2_popup_candidates();
-        self.restart_open_search();
+    pub(crate) fn surface_config(&self) -> super::BottomPaneSurfaceConfig {
+        super::BottomPaneSurfaceConfig {
+            command_flags: self.builtin_command_flags(),
+            commands: super::ComposerCommandSurface {
+                model_command_description: self.popups.model_command_description.clone(),
+                service_tier_commands: self.service_tier_commands.clone(),
+                model_speeds: self.model_speeds.clone(),
+            },
+            mentions_v2_enabled: self.mentions_v2_enabled,
+            task_mentions_enabled: self.task_mentions_enabled(),
+            image_paste_enabled: self.config.image_paste_enabled,
+            dot_images: self.dot_images,
+            status_line_enabled: self.footer.status_line_enabled,
+            ide_context_active: self.footer.ide_context_active,
+            collaboration_mode_indicator: self.footer.collaboration_mode_indicator,
+            goal_status_indicator: self.footer.goal_status_indicator.clone(),
+        }
+    }
+
+    pub(crate) fn apply_surface_config(
+        &mut self,
+        config: super::BottomPaneSurfaceConfig,
+    ) -> bool {
+        let mut changed = false;
+        let mut needs_popup_sync = false;
+        let mut needs_command_popup_rebuild = false;
+        let mut refresh_mentions_v2 = false;
+        let mut restart_search = false;
+
+        let current_flags = self.builtin_command_flags();
+        if current_flags != config.command_flags {
+            changed = true;
+            needs_popup_sync = true;
+            if current_flags.token_activity_command_enabled
+                != config.command_flags.token_activity_command_enabled
+                || current_flags.persistent_command_description
+                    != config.command_flags.persistent_command_description
+            {
+                needs_command_popup_rebuild = true;
+            }
+            let flags = config.command_flags;
+            self.collaboration_modes_enabled = flags.collaboration_modes_enabled;
+            self.connectors_enabled = flags.connectors_enabled;
+            self.plugins_command_enabled = flags.plugins_command_enabled;
+            self.token_activity_command_enabled = flags.token_activity_command_enabled;
+            self.service_tier_commands_enabled = flags.service_tier_commands_enabled;
+            self.popups.daybreak_command_description = flags.daybreak_command_description;
+            self.goal_command_enabled = flags.goal_command_enabled;
+            self.persistent_command_description = flags.persistent_command_description;
+            self.dots_enabled = flags.dots_enabled;
+            self.voice_command_enabled = flags.voice_command_enabled;
+            self.worktrees_enabled = flags.worktrees_enabled;
+            self.windows_degraded_sandbox_active = flags.allow_elevate_sandbox;
+            self.side_conversation_active = flags.side_conversation_active;
+        }
+
+        if self.popups.model_command_description != config.commands.model_command_description
+            || self.service_tier_commands != config.commands.service_tier_commands
+            || self.model_speeds != config.commands.model_speeds
+        {
+            changed = true;
+            needs_popup_sync = true;
+            self.popups.model_command_description = config.commands.model_command_description;
+            self.service_tier_commands = config.commands.service_tier_commands;
+            self.model_speeds = config.commands.model_speeds;
+        }
+
+        if self.mentions_v2_enabled != config.mentions_v2_enabled {
+            changed = true;
+            needs_popup_sync = true;
+            self.mentions_v2_enabled = config.mentions_v2_enabled;
+            self.history
+                .set_at_mention_restore_enabled(config.mentions_v2_enabled);
+        }
+
+        if self.task_mentions_enabled() != config.task_mentions_enabled {
+            changed = true;
+            refresh_mentions_v2 = true;
+            restart_search = true;
+            self.task_mentions = config.task_mentions_enabled.then(Vec::new);
+        }
+
+        if self.config.image_paste_enabled != config.image_paste_enabled {
+            changed = true;
+            self.config.image_paste_enabled = config.image_paste_enabled;
+        }
+
+        if self.dot_images != config.dot_images {
+            changed = true;
+            self.dot_images = config.dot_images;
+        }
+
+        if self.footer.status_line_enabled != config.status_line_enabled {
+            changed = true;
+            self.footer.status_line_enabled = config.status_line_enabled;
+        }
+
+        if self.footer.ide_context_active != config.ide_context_active {
+            changed = true;
+            self.footer.ide_context_active = config.ide_context_active;
+        }
+
+        if self.footer.collaboration_mode_indicator != config.collaboration_mode_indicator {
+            changed = true;
+            self.footer.collaboration_mode_indicator = config.collaboration_mode_indicator;
+        }
+
+        if self.footer.goal_status_indicator != config.goal_status_indicator {
+            changed = true;
+            self.footer.goal_status_indicator = config.goal_status_indicator;
+        }
+
+        if !changed {
+            return false;
+        }
+
+        if refresh_mentions_v2 {
+            self.refresh_mentions_v2_popup_candidates();
+        }
+        if needs_command_popup_rebuild {
+            self.rebuild_command_popup(|_| {});
+        } else if needs_popup_sync {
+            self.sync_popups();
+        }
+        if restart_search {
+            self.restart_open_search();
+        }
+        true
     }
 
     // Reselecting an editor or discovering a backend can change the available sources.
@@ -1042,24 +1165,6 @@ impl ChatComposer {
         ));
     }
 
-    pub fn set_plugins_command_enabled(&mut self, enabled: bool) {
-        self.update_slash_command_catalog(|composer| composer.plugins_command_enabled = enabled);
-    }
-
-    pub fn set_mentions_v2_enabled(&mut self, enabled: bool) {
-        self.mentions_v2_enabled = enabled;
-        self.history.set_at_mention_restore_enabled(enabled);
-        self.sync_popups();
-    }
-
-    /// Toggle composer-side image paste handling.
-    ///
-    /// This only affects whether image-like paste content is converted into attachments; the
-    /// `ChatWidget` layer still performs capability checks before images are submitted.
-    pub fn set_image_paste_enabled(&mut self, enabled: bool) {
-        self.config.image_paste_enabled = enabled;
-    }
-
     pub fn set_connector_mentions(&mut self, connectors_snapshot: Option<ConnectorsSnapshot>) {
         self.connectors_snapshot = connectors_snapshot;
         self.sync_popups();
@@ -1082,44 +1187,6 @@ impl ChatComposer {
         }
         self.draft.mention_bindings.clear();
         ordered
-    }
-
-    pub fn set_collaboration_modes_enabled(&mut self, enabled: bool) {
-        self.update_slash_command_catalog(|composer| {
-            composer.collaboration_modes_enabled = enabled
-        });
-    }
-
-    pub fn set_connectors_enabled(&mut self, enabled: bool) {
-        self.update_slash_command_catalog(|composer| composer.connectors_enabled = enabled);
-    }
-
-    pub fn set_service_tier_commands_enabled(&mut self, enabled: bool) {
-        self.update_slash_command_catalog(|composer| {
-            composer.service_tier_commands_enabled = enabled
-        });
-    }
-
-    pub fn set_model_commands(
-        &mut self,
-        model_command_description: Option<String>,
-        commands: Vec<ServiceTierCommand>,
-        speeds: crate::slash_command_settings::ModelSpeeds,
-    ) {
-        self.update_slash_command_catalog(|composer| {
-            composer.popups.model_command_description = model_command_description;
-            composer.service_tier_commands = commands;
-            composer.model_speeds = speeds;
-        });
-    }
-
-    pub fn set_voice_command_enabled(&mut self, enabled: bool) {
-        self.update_slash_command_catalog(|composer| composer.voice_command_enabled = enabled);
-    }
-
-    fn update_slash_command_catalog(&mut self, update: impl FnOnce(&mut Self)) {
-        update(self);
-        self.sync_popups();
     }
 
     /// Refresh the event destination when a retained editor survives reconnection.
@@ -1214,28 +1281,6 @@ impl ChatComposer {
         }
     }
 
-    pub fn set_collaboration_mode_indicator(
-        &mut self,
-        indicator: Option<CollaborationModeIndicator>,
-    ) {
-        self.footer.collaboration_mode_indicator = indicator;
-    }
-
-    pub fn set_goal_status_indicator(&mut self, indicator: Option<GoalStatusIndicator>) {
-        self.footer.goal_status_indicator = indicator;
-    }
-
-    pub fn set_ide_context_active(&mut self, active: bool) {
-        self.footer.ide_context_active = active;
-    }
-
-    pub fn set_side_conversation_active(&mut self, active: bool) {
-        self.update_slash_command_catalog(|composer| composer.side_conversation_active = active);
-    }
-
-    /// Compatibility shim for tests that still toggle the removed steer mode flag.
-    #[cfg(test)]
-    pub fn set_steer_enabled(&mut self, _enabled: bool) {}
     /// Centralized feature gating keeps config checks out of call sites.
     fn popups_enabled(&self) -> bool {
         self.config.popups_enabled
@@ -1243,12 +1288,6 @@ impl ChatComposer {
 
     fn image_paste_enabled(&self) -> bool {
         self.config.image_paste_enabled
-    }
-    #[cfg(target_os = "windows")]
-    pub fn set_windows_degraded_sandbox_active(&mut self, enabled: bool) {
-        self.update_slash_command_catalog(|composer| {
-            composer.windows_degraded_sandbox_active = enabled
-        });
     }
 
     pub fn cursor_pos(&self, area: Rect) -> Option<(u16, u16)> {
@@ -4519,9 +4558,9 @@ impl ChatComposer {
                 if !connector.is_accessible || !connector.is_enabled {
                     continue;
                 }
-                let display_name = codex_connectors::metadata::connector_display_label(connector);
+                let display_name = crate::app_info::connector_display_label(connector);
                 let description = Some(Self::connector_brief_description(connector));
-                let slug = codex_connectors::metadata::connector_mention_slug(connector);
+                let slug = crate::app_info::connector_mention_slug(connector);
                 let search_terms = vec![display_name.clone(), connector.id.clone(), slug.clone()];
                 let connector_id = connector.id.as_str();
                 mentions.push(MentionItem {
@@ -5494,7 +5533,7 @@ mod tests {
             "footer_mode_shell_command_absorbs_bang",
             /*enhanced_keys_supported*/ true,
             |composer| {
-                composer.set_status_line_enabled(/*enabled*/ true);
+                { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
                 composer.set_status_line(Some(
                     Line::from("gpt-5.4 high fast · ~/code/codex-1 · Context 0% used").into(),
                 ));
@@ -5512,7 +5551,7 @@ mod tests {
             "footer_mode_shell_command_escape_exits_empty_mode",
             /*enhanced_keys_supported*/ true,
             |composer| {
-                composer.set_status_line_enabled(/*enabled*/ true);
+                { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
                 composer.set_status_line(Some(
                     Line::from("gpt-5.4 high fast · ~/code/codex-1 · Context 0% used").into(),
                 ));
@@ -5555,7 +5594,7 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_status_line_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
         composer.set_status_line(Some(
             Line::from("gpt-5.4 high fast · ~/code/codex-1 · Context 0% used").into(),
         ));
@@ -5734,7 +5773,7 @@ mod tests {
             /*disable_paste_burst*/ false,
         );
         let url = "https://github.com/openai/codex/pull/20252";
-        composer.set_status_line_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.status_line_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
         composer.set_status_line(
             crate::bottom_pane::status_line_from_segments(
                 [(
@@ -5890,8 +5929,8 @@ mod tests {
             context_percent: i64,
             indicator: Option<CollaborationModeIndicator>,
         ) {
-            composer.set_collaboration_modes_enabled(/*enabled*/ true);
-            composer.set_collaboration_mode_indicator(indicator);
+            { let mut surface = composer.surface_config(); surface.command_flags.collaboration_modes_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
+            { let mut surface = composer.surface_config(); surface.collaboration_mode_indicator = indicator; composer.apply_surface_config(surface); }
             composer.set_context_window(Some(context_percent), /*used_tokens*/ None);
         }
 
@@ -6278,7 +6317,7 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ true,
         );
-        composer.set_collaboration_modes_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.command_flags.collaboration_modes_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
         composer.set_vim_enabled(/*enabled*/ true);
 
         composer.handle_key_event(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE));
@@ -6522,7 +6561,6 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_steer_enabled(/*enabled*/ true);
         composer.set_vim_enabled(/*enabled*/ true);
 
         assert!(composer.draft.textarea.is_vim_enabled());
@@ -6557,7 +6595,6 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_steer_enabled(/*enabled*/ true);
         composer.set_task_running(/*running*/ true);
         composer.set_vim_enabled(/*enabled*/ true);
 
@@ -6588,7 +6625,6 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_steer_enabled(/*enabled*/ true);
         composer.set_vim_enabled(/*enabled*/ true);
 
         composer.handle_key_event(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE));
@@ -6855,7 +6891,6 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_steer_enabled(true);
 
         let (result, needs_redraw) =
             composer.handle_key_event(KeyEvent::new(KeyCode::Char('?'), KeyModifiers::SHIFT));
@@ -6911,7 +6946,7 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_connectors_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.command_flags.connectors_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
         composer.set_text_content("$".to_string(), Vec::new(), Vec::new());
         assert!(matches!(composer.popups.active, ActivePopup::None));
 
@@ -6955,7 +6990,7 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_connectors_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.command_flags.connectors_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
         composer.set_text_content("$".to_string(), Vec::new(), Vec::new());
         assert!(matches!(composer.popups.active, ActivePopup::None));
 
@@ -7117,7 +7152,7 @@ mod tests {
     }
 
     fn configure_bound_plugin_left_of_unbound_plugin(composer: &mut ChatComposer) {
-        composer.set_mentions_v2_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
         composer.set_plugin_mentions(Some(vec![test_plugin_summary(
             "other",
             "Plugin used to test adjacent mention targeting.",
@@ -7133,7 +7168,7 @@ mod tests {
     }
 
     fn configure_unbound_plugin_left_of_bound_plugin(composer: &mut ChatComposer) {
-        composer.set_mentions_v2_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
         composer.set_plugin_mentions(Some(vec![test_plugin_summary(
             "left",
             "Plugin used to test bound mention fallback.",
@@ -7149,7 +7184,7 @@ mod tests {
     }
 
     fn configure_plugin_target_between_bound_mentions(composer: &mut ChatComposer) {
-        composer.set_mentions_v2_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
         composer.set_plugin_mentions(Some(vec![test_plugin_summary(
             "other",
             "Plugin used to test middle mention targeting.",
@@ -7590,7 +7625,7 @@ mod tests {
     #[test]
     fn unified_popup_falls_back_when_right_skill_is_unavailable() {
         let (mut composer, _rx) = new_test_composer();
-        composer.set_mentions_v2_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
         composer.set_text_content("@src  $missing".to_string(), Vec::new(), Vec::new());
         composer.draft.textarea.set_cursor("@src ".len());
         composer.sync_popups();
@@ -7641,7 +7676,7 @@ mod tests {
     #[test]
     fn unified_popup_prefers_right_skill_over_left_at_token() {
         let (mut composer, _rx) = new_test_composer();
-        composer.set_mentions_v2_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
         composer.set_skill_mentions(Some(vec![test_skill_metadata("new")]));
         composer.set_text_content("@old  $new".to_string(), Vec::new(), Vec::new());
         composer.draft.textarea.set_cursor("@old  ".len());
@@ -7752,7 +7787,7 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_connectors_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.command_flags.connectors_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
         composer.set_text_content("$goog".to_string(), Vec::new(), Vec::new());
         composer.set_skill_mentions(Some(vec![SkillMetadata {
             name: "google-calendar:availability".to_string(),
@@ -7819,7 +7854,7 @@ mod tests {
         assert_eq!(mentions[2].category_tag, Some("[App]".to_string()));
         assert_eq!(mentions[2].path, Some("app://google_calendar".to_string()));
 
-        composer.set_mentions_v2_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
         assert_eq!(
             composer
                 .mention_items()
@@ -7881,8 +7916,8 @@ mod tests {
                 },
                 /*enhanced_keys_supported*/ false,
                 |composer| {
-                    composer.set_mentions_v2_enabled(/*enabled*/ true);
-                    composer.set_task_mentions_enabled(/*enabled*/ true);
+                    { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
+                    { let mut surface = composer.surface_config(); surface.task_mentions_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
                     composer.set_text_content("@migr".to_string(), Vec::new(), Vec::new());
                     composer.on_task_search_result(
                         Some("migr"),
@@ -7929,7 +7964,7 @@ mod tests {
     #[test]
     fn cloud_picker_queries_refresh_even_with_empty_catalog() {
         let (mut composer, mut rx) = new_test_composer();
-        composer.set_mentions_v2_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
         composer.set_cloud_plugin_refresh(/*enabled*/ true);
         for sigil in ["@", "@", "$", "$"] {
             composer.insert_str(sigil);
@@ -7946,7 +7981,7 @@ mod tests {
     #[test]
     fn bare_unified_mention_resets_an_inherited_file_search() {
         let (mut composer, mut rx) = new_test_composer();
-        composer.set_mentions_v2_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
 
         composer.insert_str("@");
         assert!(matches!(
@@ -7964,7 +7999,7 @@ mod tests {
     #[test]
     fn reopening_identical_unified_mention_restarts_file_search() {
         let (mut composer, mut rx) = new_test_composer();
-        composer.set_mentions_v2_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
         composer.set_text_content("@foo @foo".to_string(), Vec::new(), Vec::new());
         composer.draft.textarea.set_cursor("@f".len());
         composer.sync_popups();
@@ -8001,12 +8036,21 @@ mod tests {
     #[test]
     fn restored_unified_mention_restarts_file_search() {
         let (mut composer, mut rx) = new_test_composer();
-        composer.set_mentions_v2_enabled(/*enabled*/ true);
+        {
+            let mut surface = composer.surface_config();
+            surface.mentions_v2_enabled = true;
+            surface.task_mentions_enabled = true;
+            composer.apply_surface_config(surface);
+        }
 
         composer.set_text_content("@foo".to_string(), Vec::new(), Vec::new());
 
         assert!(matches!(composer.popups.active, ActivePopup::MentionV2(_)));
-        composer.set_task_mentions_enabled(/*enabled*/ false);
+        {
+            let mut surface = composer.surface_config();
+            surface.task_mentions_enabled = false;
+            composer.apply_surface_config(surface);
+        }
         let queries = std::iter::from_fn(|| rx.try_recv().ok())
             .filter_map(|event| match event {
                 AppEvent::StartFileSearch(query) => Some(query),
@@ -8023,8 +8067,8 @@ mod tests {
             /*width*/ 72,
             /*enhanced_keys_supported*/ false,
             |composer| {
-                composer.set_mentions_v2_enabled(/*enabled*/ true);
-                composer.set_connectors_enabled(/*enabled*/ true);
+                { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
+                { let mut surface = composer.surface_config(); surface.command_flags.connectors_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
                 composer.set_text_content("$goog".to_string(), Vec::new(), Vec::new());
                 composer.set_skill_mentions(Some(vec![SkillMetadata {
                     name: "google-calendar-skill".to_string(),
@@ -8680,7 +8724,7 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_mentions_v2_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
 
         let input = "npx -y @kaeawc/auto-mobile@latest";
         composer.draft.textarea.insert_str(input);
@@ -9180,7 +9224,6 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_steer_enabled(true);
         let input = "x".repeat(MAX_USER_INPUT_TEXT_CHARS);
         composer.draft.textarea.set_text_clearing_elements(&input);
 
@@ -9208,7 +9251,6 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_steer_enabled(true);
         let input = "x".repeat(MAX_USER_INPUT_TEXT_CHARS + 1);
         composer.draft.textarea.set_text_clearing_elements(&input);
 
@@ -9250,7 +9292,6 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_steer_enabled(false);
         let input = "x".repeat(MAX_USER_INPUT_TEXT_CHARS + 1);
         composer.draft.textarea.set_text_clearing_elements(&input);
 
@@ -9468,7 +9509,6 @@ mod tests {
             ("/mo", "model"),
             ("/res", "resume"),
             ("/ar", "archive"),
-            ("/pet", "pets"),
             ("/bt", "btw"),
             ("/si", "side"),
         ] {
@@ -9481,7 +9521,6 @@ mod tests {
                 "Ask Codex to do anything".to_string(),
                 /*disable_paste_burst*/ false,
             );
-            composer.set_pets_command_enabled(/*enabled*/ true);
             type_chars_humanlike(&mut composer, &input.chars().collect::<Vec<_>>());
 
             match &composer.popups.active {
@@ -9508,16 +9547,16 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_service_tier_commands_enabled(/*enabled*/ true);
-        composer.set_model_commands(
-            /*model_command_description*/ None,
-            vec![ServiceTierCommand {
-                id: "priority".to_string(),
-                name: "fast".to_string(),
-                description: "Fastest inference with increased plan usage".to_string(),
-            }],
-            Default::default(),
-        );
+        let mut surface = composer.surface_config();
+        surface.command_flags.service_tier_commands_enabled = true;
+        surface.commands.model_command_description = None;
+        surface.commands.service_tier_commands = vec![ServiceTierCommand {
+            id: "priority".to_string(),
+            name: "fast".to_string(),
+            description: "Fastest inference with increased plan usage".to_string(),
+        }];
+        surface.commands.model_speeds = Default::default();
+        composer.apply_surface_config(surface);
         type_chars_humanlike(&mut composer, &['/', 'f', 'a', 's', 't']);
 
         let (result, _needs_redraw) =
@@ -9536,11 +9575,15 @@ mod tests {
     #[test]
     fn dynamic_slash_command_becomes_editable_and_is_not_exported() {
         let (mut composer, _rx) = new_test_composer();
-        composer.set_voice_command_enabled(/*enabled*/ true);
+        let mut surface = composer.surface_config();
+        surface.command_flags.voice_command_enabled = true;
+        composer.apply_surface_config(surface);
         type_chars_humanlike(&mut composer, &['/', 'v', 'o', 'i', 'c', 'e', ' ']);
         assert_eq!(composer.draft.textarea.text_elements().len(), 1);
 
-        composer.set_voice_command_enabled(/*enabled*/ false);
+        let mut surface = composer.surface_config();
+        surface.command_flags.voice_command_enabled = false;
+        composer.apply_surface_config(surface);
 
         assert_eq!(composer.current_text(), "/voice ");
         assert!(composer.draft.textarea.text_elements().is_empty());
@@ -9635,7 +9678,6 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_steer_enabled(true);
         composer.draft.textarea.insert_str("restore me ");
         let image_path = PathBuf::from("/tmp/killed-image.png");
         composer.attach_image(image_path.clone());
@@ -10130,7 +10172,7 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_collaboration_modes_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.command_flags.collaboration_modes_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
 
         type_chars_humanlike(&mut composer, &['/', 'p', 'l', 'a', 'n', ' ']);
 
@@ -10152,7 +10194,7 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_collaboration_modes_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.command_flags.collaboration_modes_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
 
         type_chars_humanlike(&mut composer, &['/', 'U', 's', 'e', 'r', 's', ' ']);
 
@@ -10337,7 +10379,7 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_collaboration_modes_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.command_flags.collaboration_modes_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
 
         type_chars_humanlike(&mut composer, &['/', 'p', 'l', 'a', 'n', ' ']);
         let placeholder = local_image_label_text(/*label_number*/ 1);
@@ -10465,7 +10507,7 @@ mod tests {
     #[test]
     fn unified_popup_preserves_empty_at_before_existing_text() {
         let (mut composer, _rx) = new_test_composer();
-        composer.set_mentions_v2_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
         composer.set_text_content("@ word".to_string(), Vec::new(), Vec::new());
         composer.draft.textarea.set_cursor("@".len());
         composer.sync_popups();
@@ -12265,7 +12307,7 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
-        composer.set_collaboration_modes_enabled(/*enabled*/ true);
+        { let mut surface = composer.surface_config(); surface.command_flags.collaboration_modes_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
 
         composer.set_text_content("/plan investigate this".to_string(), Vec::new(), Vec::new());
         composer.popups.active = ActivePopup::None;

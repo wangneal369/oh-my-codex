@@ -61,7 +61,7 @@ fn request(thread_id: ThreadId) -> ServerRequest {
 }
 
 async fn enqueue_pending_patch(app: &mut App, thread_id: ThreadId) -> Result<()> {
-    let cwd = app.chat_widget.config_ref().cwd.to_path_buf();
+    let cwd = app.thread_ledger.current_mut().chat_widget.config_ref().cwd.to_path_buf();
     app.enqueue_primary_thread_session(test_thread_session(thread_id, cwd), Vec::new())
         .await?;
     app.enqueue_thread_notification(
@@ -90,7 +90,7 @@ async fn drain_pending_patch(app: &mut App, tui: &mut crate::tui::Tui) -> Result
 }
 
 fn open_patch(app: &mut App, rx: &mut UnboundedReceiver<AppEvent>) -> ApplyPatchApprovalRequest {
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Char('a'), KeyModifiers::CONTROL));
     let mut fullscreen = None;
     while let Ok(event) = rx.try_recv() {
@@ -169,7 +169,7 @@ async fn active_patch_approval_pager_preserves_changes_and_accepts_once() -> Res
         TuiEvent::Key(KeyCode::Enter.into()),
     )
     .await?;
-    assert!(app.chat_widget.has_active_modal());
+    assert!(app.thread_ledger.current_mut().chat_widget.has_active_modal());
     assert!(!side_frame(&mut app, &mut tui, narrow)?.contains("Open in sidebar"));
     while let Ok(event) = rx.try_recv() {
         if let AppEvent::InsertHistoryCell(cell) = event {
@@ -248,7 +248,7 @@ async fn active_patch_approval_pager_preserves_changes_and_accepts_once() -> Res
     let mut next_patch = open_patch(&mut app, &mut rx);
     assert_eq!(next_patch.changes, changes());
     next_patch.id = "next-patch".into();
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .push_approval_request(ApprovalRequest::ApplyPatch(next_patch));
     app.handle_tui_event(
         &mut tui,
@@ -284,7 +284,7 @@ async fn active_patch_approval_cancel_and_resolved_replay() -> Result<()> {
     enqueue_pending_patch(&mut app, thread_id).await?;
     drain_pending_patch(&mut app, &mut tui).await?;
     assert_eq!(open_patch(&mut app, &mut rx).changes, changes());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
     assert_decision(
         &mut app,
@@ -296,7 +296,7 @@ async fn active_patch_approval_cancel_and_resolved_replay() -> Result<()> {
     app.enqueue_thread_request(thread_id, request(thread_id))
         .await?;
     drain_pending_patch(&mut app, &mut tui).await?;
-    assert!(!app.chat_widget.has_active_view());
+    assert!(!app.thread_ledger.current_mut().chat_widget.has_active_view());
     assert!(rx.try_recv().is_err());
     Ok(())
 }
@@ -308,15 +308,15 @@ async fn active_patch_approval_preserves_deferred_startup_protection() -> Result
     let mut tui = crate::tui::test_support::make_test_tui()?;
     enqueue_pending_patch(&mut app, thread_id).await?;
     app.startup_protected_input_boundary = true;
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         agent_message_delta_notification(thread_id, TURN_ID, "agent-1", "streaming"),
         /*replay_kind*/ None,
     );
     drain_pending_patch(&mut app, &mut tui).await?;
-    assert!(!app.chat_widget.has_active_view());
+    assert!(!app.thread_ledger.current_mut().chat_widget.has_active_view());
     assert!(app.startup_pending_protected_request);
 
-    app.chat_widget.handle_server_notification(
+    app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::ItemCompleted(
             codex_app_server_protocol::ItemCompletedNotification::new(
                 thread_id.to_string(),
@@ -346,7 +346,7 @@ async fn active_patch_approval_preserves_deferred_startup_protection() -> Result
 async fn replayed_patch_approval_pager_recovers_stored_turn_changes() {
     let (mut app, mut rx, _op_rx) = make_test_app_with_channels().await;
     let thread_id = ThreadId::new();
-    let cwd = app.chat_widget.config_ref().cwd.to_path_buf();
+    let cwd = app.thread_ledger.current_mut().chat_widget.config_ref().cwd.to_path_buf();
     app.replay_thread_snapshot(
         ThreadEventSnapshot {
             delegated_turns: Vec::new(),

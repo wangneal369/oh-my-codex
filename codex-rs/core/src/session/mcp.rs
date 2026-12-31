@@ -8,7 +8,6 @@ use crate::environment_selection::combine_selected_capability_roots;
 use crate::mcp::McpRuntimeProjection;
 use crate::mcp_tool_call::McpToolApprovalContext;
 use crate::mcp_tool_call::capture_environment_permissions;
-use crate::state::ActiveTurn;
 use anyhow::Context;
 use codex_exec_server::ExecutorCapabilityDiscoveryCache;
 use codex_exec_server::ExecutorCapabilityDiscoverySnapshot;
@@ -568,16 +567,14 @@ impl Session {
         self.refresh_mcp_if_dirty_with_discovery_v2(captured_executor_discovery_v2)
             .await;
         // Prewarm and other context-only captures must not start cloud discovery.
-        let is_active_regular_turn = {
-            let active_turn = self.active_turn.lock().await;
-            active_turn
-                .as_ref()
-                .and_then(ActiveTurn::running)
-                .is_some_and(|running| {
-                    running.kind == TurnKind::Regular
-                        && running.turn_context.sub_id == turn_context.sub_id
-                })
-        };
+        let is_active_regular_turn = self
+            .turn_coordinator
+            .inspect_running(|running| {
+                running.kind == TurnKind::Regular
+                    && running.turn_context.sub_id == turn_context.sub_id
+            })
+            .await
+            .unwrap_or(false);
         if is_active_regular_turn {
             self.mark_cloud_discovery_started();
             // Refresh cloud catalogs without holding the MCP permit or active-turn lock.
@@ -888,26 +885,31 @@ impl Session {
                 .invalidate_critical_path(&[IncompleteReason::UnattributedUserWait]);
         }
         let (tx_response, rx_response) = oneshot::channel();
-        let prev_entry = {
-            let mut active = self.active_turn.lock().await;
-            // A yielded cell can outlive its turn. A task-bound confirmation
-            // must never register its reply on a different task.
-            if let Some(expected) = expected_task
-                && expected.running_mut(active.as_mut()?).is_none()
-            {
-                return None;
-            }
-            match active.as_mut() {
-                Some(at) => {
-                    let mut ts = at.turn_state.lock().await;
-                    ts.insert_pending_elicitation(
-                        server_name.clone(),
-                        request_id.clone(),
-                        tx_response,
-                    )
+        let Some(prev_entry) = self
+            .turn_coordinator
+            .with_locked_async(async |active| {
+                // A yielded cell can outlive its turn. A task-bound confirmation
+                // must never register its reply on a different task.
+                if let Some(expected) = expected_task
+                    && expected.running_mut(active.as_mut()?).is_none()
+                {
+                    return None;
                 }
-                None => None,
-            }
+                match active.as_mut() {
+                    Some(at) => {
+                        let mut ts = at.turn_state.lock().await;
+                        Some(ts.insert_pending_elicitation(
+                            server_name.clone(),
+                            request_id.clone(),
+                            tx_response,
+                        ))
+                    }
+                    None => Some(None),
+                }
+            })
+            .await
+        else {
+            return None;
         };
         if prev_entry.is_some() {
             warn!(
@@ -956,16 +958,16 @@ impl Session {
         id: RequestId,
         response: ElicitationResponse,
     ) -> anyhow::Result<()> {
-        let entry = {
-            let mut active = self.active_turn.lock().await;
-            match active.as_mut() {
+        let entry = self
+            .turn_coordinator
+            .with_locked_async(async |active| match active.as_mut() {
                 Some(at) => {
                     let mut ts = at.turn_state.lock().await;
                     ts.remove_pending_elicitation(&server_name, &id)
                 }
                 None => None,
-            }
-        };
+            })
+            .await;
         if let Some(tx_response) = entry {
             tx_response
                 .send(response)
@@ -1063,15 +1065,17 @@ async fn review_guardian_mcp_elicitation(
     session: Arc<Session>,
     request: ElicitationReviewRequest,
 ) -> anyhow::Result<Option<ElicitationResponse>> {
-    let (turn_context, cancellation_token) = {
-        let active = session.active_turn.lock().await;
-        let Some(running) = active.as_ref().and_then(ActiveTurn::running) else {
-            return Ok(None);
-        };
-        (
-            Arc::clone(&running.turn_context),
-            running.mcp_elicitation_cancellation.child_token(),
-        )
+    let Some((turn_context, cancellation_token)) = session
+        .turn_coordinator
+        .inspect_running(|running| {
+            (
+                Arc::clone(&running.turn_context),
+                running.mcp_elicitation_cancellation.child_token(),
+            )
+        })
+        .await
+    else {
+        return Ok(None);
     };
 
     let Some(mcp_config) = session.services.mcp_runtime.current_config() else {
@@ -1230,10 +1234,7 @@ async fn review_guardian_mcp_elicitation(
     if strict_auto_review
         && verified_invocation.is_none()
         && request.server_name == CODEX_APPS_MCP_SERVER_NAME
-        && codex_connectors::connector_supports_encrypted_arguments(
-            &mcp_config.plugins,
-            connector_id,
-        )
+        && false
     {
         return Ok(None);
     }
@@ -1515,6 +1516,64 @@ fn plugin_install_elicitation_telemetry_metadata(
         tool_id: metadata_owned_string(meta, TOOL_SUGGESTION_TOOL_ID_KEY)?,
         tool_name: metadata_owned_string(meta, MCP_ELICITATION_TOOL_NAME_KEY)?,
     })
+}
+
+impl Session {
+    pub(crate) async fn start_mcp_event_stream(
+        self: &Arc<Self>,
+        name: &str,
+        arguments: serde_json::Value,
+        meta: Option<serde_json::Value>,
+    ) -> anyhow::Result<codex_mcp::McpEventStream> {
+        let meta = match meta.as_ref() {
+            Some(serde_json::Value::Object(meta)) => Some(meta),
+            Some(other) => {
+                anyhow::bail!("MCP event request _meta must be a JSON object, got {other}")
+            }
+            None => None,
+        };
+        let _ = self.services.auth_manager.auth().await;
+        self.refresh_mcp_if_dirty().await;
+        codex_mcp::McpResourceClient::new(Arc::clone(&self.services.mcp_runtime))
+            .open_event_stream(name, &arguments, meta)
+            .await
+    }
+
+    pub(crate) async fn call_mcp_tool(
+        self: &Arc<Self>,
+        server: &str,
+        environment_id: Option<&str>,
+        tool: &str,
+        arguments: Option<serde_json::Value>,
+        meta: Option<serde_json::Value>,
+    ) -> anyhow::Result<codex_protocol::mcp::CallToolResult> {
+        // Direct calls skip the model's per-action approval checks.
+        if server == codex_mcp::CODEX_APPS_MCP_SERVER_NAME
+            && self
+                .services
+                .thread_extension_data
+                .get::<crate::DenyUserReviewedAppActions>()
+                .is_some()
+        {
+            return Ok(codex_protocol::mcp::CallToolResult::from_error_text(
+                "Direct app tool calls are unavailable on this thread.".into(),
+            ));
+        }
+        self.refresh_mcp_if_dirty().await;
+        if crate::search_mcp::can_route_to_web_run(
+            server,
+            tool,
+            meta.as_ref()
+                .and_then(serde_json::Value::as_object)
+                .and_then(crate::search_mcp::request_resource_uri),
+        ) {
+            crate::search_mcp::check_raw_web_run(self).await?;
+        }
+        self.services
+            .mcp_runtime
+            .latest_call_tool_without_attribution(server, environment_id, tool, arguments, meta)
+            .await
+    }
 }
 
 #[cfg(test)]

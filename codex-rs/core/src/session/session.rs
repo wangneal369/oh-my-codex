@@ -1,5 +1,6 @@
 use super::environment::environment_has_full_disk_write;
 use super::input_queue::InputQueue;
+use super::turn_coordinator::TurnCoordinator;
 use super::mcp_refresh::McpRefresh;
 use super::retained_context::CodeModeMessageTasks;
 use super::step_context::StepContext;
@@ -27,7 +28,6 @@ use crate::responses_metadata::CompactionTurnMetadata;
 use crate::runtime_auth::RuntimeAuthSlot;
 use crate::shell_snapshot::ShellSnapshot;
 use crate::shell_snapshot::SnapshotCredentialBrokerState;
-use crate::state::ActiveTurn;
 use crate::thread_manager::RequiredResumeSessionId;
 use crate::turn_metadata::ExecutionMetadata;
 use codex_analytics::ThreadProductUpdate;
@@ -83,7 +83,7 @@ pub(crate) struct Session {
     pub(crate) context_ids: ThreadContextIds,
     pub(crate) agent_runtime: AgentRuntimeServices,
     /// Stop admitting work before shutdown takes the last task and warmup.
-    pub(super) shutting_down: CancellationToken,
+    pub(crate) turn_coordinator: Arc<TurnCoordinator>,
     pub(crate) outcome_reporting: Option<AgentOutcomeReporting>,
     /// Drain accepted settings writes and command approval results before closing the rollout.
     pub(super) approval_publications: TaskTracker,
@@ -127,7 +127,6 @@ pub(crate) struct Session {
     pub(super) mcp_prewarm_task: std::sync::Mutex<Option<JoinHandle<()>>>,
     pub(crate) conversation: Arc<RealtimeConversationManager>,
     pub(crate) realtime_history: Option<Mutex<crate::realtime_history::RealtimeHistoryState>>,
-    pub(crate) active_turn: Mutex<Option<ActiveTurn>>,
     pub(crate) async_hook_results: async_channel::Receiver<HookCompletedEvent>,
     pub(crate) input_queue: InputQueue,
     pub(crate) services: SessionServices,
@@ -394,36 +393,38 @@ impl SessionConfiguration {
     pub(super) fn restorable_thread_settings(
         &self,
         environment_selections: Vec<TurnEnvironmentSelection>,
-    ) -> CodexThreadSettingsOverrides {
-        CodexThreadSettingsOverrides {
-            environments: Some(TurnEnvironmentRequests::new(
-                self.legacy_fallback_cwd.clone(),
-                environment_selections
-                    .into_iter()
-                    .map(TurnEnvironmentSelection::into_request)
-                    .collect(),
-            )),
-            runtime_workspace_roots: Some(self.runtime_workspace_roots.clone()),
-            profile_workspace_roots: Some(
-                self.permission_profile_state
-                    .profile_workspace_roots()
-                    .to_vec(),
-            ),
-            approval_policy: Some(self.step_settings.approval_policy.value()),
-            approvals_reviewer: Some(self.step_settings.approvals_reviewer),
+    ) -> ThreadSettingsUpdate {
+        ThreadSettingsUpdate {
+            overrides: ThreadSettingsOverrides {
+                environments: Some(TurnEnvironmentRequests::new(
+                    self.legacy_fallback_cwd.clone(),
+                    environment_selections
+                        .into_iter()
+                        .map(TurnEnvironmentSelection::into_request)
+                        .collect(),
+                )),
+                runtime_workspace_roots: Some(self.runtime_workspace_roots.clone()),
+                profile_workspace_roots: Some(
+                    self.permission_profile_state
+                        .profile_workspace_roots()
+                        .to_vec(),
+                ),
+                approval_policy: Some(self.step_settings.approval_policy.value()),
+                approvals_reviewer: Some(self.step_settings.approvals_reviewer),
+                permission_profile: Some(self.permission_profile()),
+                active_permission_profile: self.active_permission_profile(),
+                windows_sandbox_level: Some(self.windows_sandbox_level),
+                summary: self.step_settings.reasoning_summary,
+                service_tier: Some(self.step_settings.service_tier.clone()),
+                collaboration_mode: Some(self.step_settings.mode_on_resume()),
+                personality: self.step_settings.personality,
+                disabled_plugin_ids: Some(self.disabled_plugin_ids.clone()),
+                ..Default::default()
+            },
             requested_approvals_reviewer: self
                 .original_config_do_not_use
                 .requested_approvals_reviewer,
-            permission_profile: Some(self.permission_profile()),
-            active_permission_profile: self.active_permission_profile(),
-            windows_sandbox_level: Some(self.windows_sandbox_level),
-            summary: self.step_settings.reasoning_summary,
-            service_tier: Some(self.step_settings.service_tier.clone()),
-            collaboration_mode: Some(self.step_settings.mode_on_resume()),
-            personality: self.step_settings.personality,
-            disabled_plugin_ids: Some(self.disabled_plugin_ids.clone()),
             turn_extension_init: Some(self.turn_extension_init.clone()),
-            ..Default::default()
         }
     }
 
@@ -709,7 +710,7 @@ async fn warm_plugins_and_skills_for_session_init(
 
 impl Session {
     pub(crate) fn turn_starts_closed(&self) -> bool {
-        self.shutting_down.is_cancelled()
+        self.turn_coordinator.is_admission_closed()
             || self.conversation.history_recovery_required()
             || self
                 .services
@@ -1946,31 +1947,7 @@ impl Session {
                 }
                 AnalyticsEventsClient::disabled()
             } else {
-                analytics_events_client.unwrap_or_else(|| {
-                    let api_key_headers = if codex_model_provider::provider_uses_first_party_auth_path(
-                        &config.model_provider,
-                    ) {
-                        match config.model_provider.build_header_map() {
-                            Ok(headers) => headers,
-                            Err(error) => {
-                                tracing::warn!(%error, "failed to resolve analytics resource selectors");
-                                return AnalyticsEventsClient::disabled();
-                            }
-                        }
-                    } else {
-                        Default::default()
-                    };
-                    AnalyticsEventsClient::new_with_runtime(
-                        Arc::clone(&auth_manager),
-                        config.chatgpt_backend_url(),
-                        config.analytics_enabled,
-                        config
-                            .features
-                            .enabled(Feature::RuntimeAgentInstances)
-                            .then(|| (Arc::clone(&runtime_auth), config.runtime_auth_mode)),
-                        api_key_headers,
-                    )
-                })
+                analytics_events_client.unwrap_or_else(AnalyticsEventsClient::disabled)
             };
             analytics_events_client.update_thread_product_sku(
                 thread_id,
@@ -2248,7 +2225,7 @@ impl Session {
                 is_resumed: matches!(initial_history, InitialHistory::Resumed(_)),
                 context_ids,
                 agent_runtime,
-                shutting_down: CancellationToken::new(),
+                turn_coordinator: TurnCoordinator::new(),
                 outcome_reporting,
                 approval_publications: TaskTracker::new(),
                 preserve_review_writes: services
@@ -2283,7 +2260,6 @@ impl Session {
                     == ThreadHistoryMode::Paginated
                     && services.live_thread.is_some())
                 .then(|| Mutex::new(crate::realtime_history::RealtimeHistoryState::default())),
-                active_turn: Mutex::new(None),
                 async_hook_results,
                 input_queue: InputQueue::with_controller(
                     thread_id,

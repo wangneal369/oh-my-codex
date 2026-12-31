@@ -62,7 +62,6 @@ fn sandbox_links_are_documents_only_in_the_cloud_reader() {
 #[test]
 fn disabled_renderers_preserve_source_independently() {
     let samples = [
-        "```mermaid\nflowchart LR\nA[Request] --> B[Reply]\n```\n",
         "Inline $\\alpha_1$ and \\(x^{2}\\).\n\n\\[\n\\frac{a}{b}\n\\]\n",
         "| **Name** | Value |\n|---|---|\n| `a` | path\\_1 &amp; \\* |\n",
         "- [ ] Pending\n- [x] Done\n- Ordinary\n",
@@ -70,10 +69,6 @@ fn disabled_renderers_preserve_source_independently() {
     let defaults = samples.map(render_markdown_text);
     let mut snapshot = Vec::new();
     for rendering in [
-        TuiRendering {
-            mermaid: false,
-            ..Default::default()
-        },
         TuiRendering {
             math: false,
             ..Default::default()
@@ -90,13 +85,7 @@ fn disabled_renderers_preserve_source_independently() {
         init(rendering);
         for (index, source) in samples.iter().enumerate() {
             let rendered = render_markdown_text(source);
-            if [
-                rendering.mermaid,
-                rendering.math,
-                rendering.tables,
-                rendering.lists,
-            ][index]
-            {
+            if [rendering.math, rendering.tables, rendering.lists][index] {
                 assert_eq!(rendered, defaults[index]);
             } else {
                 snapshot.push(format!("{rendering:?}\n{rendered}"));
@@ -107,18 +96,17 @@ fn disabled_renderers_preserve_source_independently() {
 }
 
 #[test]
-fn disabled_mermaid_keeps_unsupported_source_without_notice() {
-    init(TuiRendering {
-        mermaid: false,
-        ..Default::default()
-    });
-    let source = "```mermaid\npie\n\"Cats\": 2\n```\n";
-    let rendered = render_markdown_text(source);
+fn mermaid_fences_always_render_as_plain_code() {
+    let source = "```mermaid\nflowchart LR\nA[Request] --> B[Reply]\n```\n";
+    let plain = render_markdown_text(&source.replacen("mermaid", "unknown", /*count*/ 1));
+    for mermaid in [false, true] {
+        init(TuiRendering {
+            mermaid,
+            ..Default::default()
+        });
+        assert_eq!(render_markdown_text(source).to_string(), plain.to_string());
+    }
     init(TuiRendering::default());
-    assert_eq!(
-        rendered.to_string(),
-        render_markdown_text(&source.replacen("mermaid", "unknown", /*count*/ 1)).to_string(),
-    );
 }
 
 #[test]

@@ -45,7 +45,7 @@ pub(super) struct CloudOpen {
 
 pub(super) fn preview_reader<'a>(
     rows: &'a mut super::cloud_rows::CloudRows,
-    views: &super::thread_views::ThreadViews,
+    views: &super::thread_ledger::ThreadLedger,
     config: &Config,
     pager: &PagerKeymap,
 ) -> Option<&'a mut TranscriptOverlay> {
@@ -150,7 +150,7 @@ impl App {
         // Enter can precede the draw for a newly highlighted row.
         self.bind_cloud_preview(target.thread_id, tui.frame_requester());
         let key = target.backend_id.thread(target.thread_id);
-        let parked = self.threads.parked_stores.contains_key(&key);
+        let parked = self.thread_ledger.parked_stores.contains_key(&key);
         let opening = self.cloud_reader(tui, target, title);
         self.agents_overview.cloud_open = Some(opening);
         // Leave Command Center visible during parked-root preflight. The first
@@ -168,18 +168,14 @@ impl App {
     fn handle_cloud_open_event(&mut self, tui: &mut Tui, mut event: TuiEvent) -> Result<()> {
         if let TuiEvent::Key(key) = &event
             && key.kind == KeyEventKind::Release
-            && self.chat_widget.consume_view_transition_key_event(*key)
+            && self.thread_ledger.current_mut().chat_widget.consume_view_transition_key_event(*key)
         {
             return Ok(());
         }
         let Some(opening) = self.agents_overview.cloud_open.as_mut() else {
             return Ok(());
         };
-        let snapshot = self
-            .backend_registry
-            .request_handle(opening.target.backend_id)
-            .filter(|handle| matches!(handle, codex_app_server_client::AppServerRequestHandle::Cloud(handle) if handle.model_catalog_is_current()))
-            .and_then(|_| opening.preview.as_ref()?.snapshot());
+        let snapshot: Option<Arc<Vec<ThreadItem>>> = None;
         if opening.phase == Phase::Canceled {
             return Err(Canceled.into());
         }
@@ -220,7 +216,7 @@ impl App {
         }
         opening.update_history(snapshot, &self.config, &self.keymap.pager);
         if tui.is_owned_screen() {
-            let view = self.thread_views.current();
+            let view = self.thread_ledger.current();
             opening.reader.set_presentation(
                 view.transcript_view.is_detailed(),
                 view.chat_widget.history_render_mode(),

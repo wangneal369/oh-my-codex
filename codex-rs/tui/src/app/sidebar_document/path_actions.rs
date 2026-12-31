@@ -128,7 +128,7 @@ impl App {
                     }
                     Ok(false) => return,
                     Err(error) => {
-                        self.chat_widget.add_error_message(error.to_string());
+                        self.thread_ledger.current_mut().chat_widget.add_error_message(error.to_string());
                         return;
                     }
                 }

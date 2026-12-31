@@ -112,12 +112,13 @@ async fn turn_completion_preserves_notification_budget_and_queued_user_input() {
     let late = vec![notification("late notification".to_string())];
     let _ = tokio::join!(finish, async {
         while !session
-            .active_turn
-            .lock()
+            .turn_coordinator
+            .read_active_turn(|active| {
+                active
+                    .expect("turn remains active while final recording is blocked")
+                    .is_finishing()
+            })
             .await
-            .as_ref()
-            .expect("turn remains active while final recording is blocked")
-            .is_finishing()
         {
             tokio::task::yield_now().await;
         }

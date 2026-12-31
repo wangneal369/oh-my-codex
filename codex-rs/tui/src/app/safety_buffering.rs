@@ -37,19 +37,19 @@ impl App {
             prompt,
         } = retry;
         if self.active_thread_id() != Some(thread_id)
-            || self.chat_widget.thread_id() != Some(thread_id)
-            || self.root_thread_id() != Some(thread_id)
+            || self.thread_ledger.current_mut().chat_widget.thread_id() != Some(thread_id)
+            || self.thread_ledger.current_mut().root_thread_id() != Some(thread_id)
         {
             return;
         }
-        if !self.chat_widget.can_retry_safety_buffered_turn(&turn_id)
-            || !self.chat_widget.can_retry_turn_with_model(&model, &turn)
+        if !self.thread_ledger.current_mut().chat_widget.can_retry_safety_buffered_turn(&turn_id)
+            || !self.thread_ledger.current_mut().chat_widget.can_retry_turn_with_model(&model, &turn)
         {
             return;
         }
 
-        let retry_config = self.chat_widget.config_ref().clone();
-        let input_state = self.chat_widget.capture_thread_input_state();
+        let retry_config = self.thread_ledger.current_mut().chat_widget.config_ref().clone();
+        let input_state = self.thread_ledger.current_mut().chat_widget.capture_thread_input_state();
         if self
             .threads
             .pending_server_profiles
@@ -77,7 +77,7 @@ impl App {
             ..
         } = &mut turn
         else {
-            self.chat_widget.add_error_message(
+            self.thread_ledger.current_mut().chat_widget.add_error_message(
                 "Failed to retry with a faster model: original turn is unavailable.".to_string(),
             );
             return;
@@ -91,13 +91,13 @@ impl App {
                 .and_then(RuntimePermissionProfileOverride::turn_permission_profile),
         );
         if let Err(err) = turn_permissions_overrides(permissions_override, cwd.as_path()) {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .add_error_message(format!("Failed to retry with a faster model: {err}"));
             return;
         }
         if !*daybreak_paused && let Err(message) = self.daybreak_program_for_turn(thread_id, &model)
         {
-            self.chat_widget.add_error_message(message);
+            self.thread_ledger.current_mut().chat_widget.add_error_message(message);
             return;
         }
         *turn_model = model.clone();
@@ -111,7 +111,7 @@ impl App {
         });
 
         if let Err(err) = app_server.turn_interrupt(thread_id, turn_id.clone()).await {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .add_error_message(format!("Failed to retry with a faster model: {err}"));
             return;
         }
@@ -203,7 +203,7 @@ impl App {
             .fork_thread_at(
                 &self.local_settings,
                 retry_config,
-                self.chat_widget.fork_parent_permissions().as_ref(),
+                self.thread_ledger.current_mut().chat_widget.fork_parent_permissions().as_ref(),
                 thread_id,
                 /*last_turn_id*/ None,
                 /*before_turn_id*/ Some(turn_id),
@@ -242,13 +242,13 @@ impl App {
             self.adopt_inherited_server_selection();
         }
         let failure_input_state = input_state.clone();
-        self.chat_widget.restore_thread_input_state(
+        self.thread_ledger.current_mut().chat_widget.restore_thread_input_state(
             input_state,
             ThreadInputStateRestoreMode {
                 preserve_in_flight_turn: false,
             },
         );
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .prepare_safety_buffered_retry_submission(prompt.clone());
         if let Err(err) = self
             .submit_thread_op(app_server, retry_thread_id, turn)
@@ -257,7 +257,7 @@ impl App {
             self.fail_safety_buffered_branch(failure_input_state, prompt, err);
             return;
         }
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .commit_safety_buffered_retry_submission(retry_display, client_id);
     }
 
@@ -267,15 +267,15 @@ impl App {
         prompt: UserMessage,
         err: impl std::fmt::Display,
     ) {
-        self.chat_widget.restore_thread_input_state(
+        self.thread_ledger.current_mut().chat_widget.restore_thread_input_state(
             input_state,
             ThreadInputStateRestoreMode {
                 preserve_in_flight_turn: false,
             },
         );
-        self.chat_widget.cancel_safety_buffered_retry_submission();
-        self.chat_widget.restore_user_message_to_composer(prompt);
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget.cancel_safety_buffered_retry_submission();
+        self.thread_ledger.current_mut().chat_widget.restore_user_message_to_composer(prompt);
+        self.thread_ledger.current_mut().chat_widget
             .add_error_message(format!("Failed to retry with a faster model: {err}"));
     }
 }

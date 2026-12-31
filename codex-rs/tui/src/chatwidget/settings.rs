@@ -13,8 +13,7 @@ impl ChatWidget {
     }
 
     pub(crate) fn refresh_daybreak_command(&mut self) {
-        self.bottom_pane
-            .set_daybreak_command_description(self.daybreak_command_description());
+        self.sync_bottom_pane_surface();
     }
 
     /// Command-backed bearer tokens use the same forwarding policy as API keys.
@@ -170,16 +169,11 @@ impl ChatWidget {
     pub(crate) fn set_windows_sandbox_mode(&mut self, mode: Option<WindowsSandboxSetupMode>) {
         self.windows_sandbox_config.mode = mode;
         #[cfg(target_os = "windows")]
-        {
-            let enabled = self.builtin_command_flags().allow_elevate_sandbox;
-            self.bottom_pane
-                .set_windows_degraded_sandbox_active(enabled);
-        }
+        self.sync_bottom_pane_surface();
     }
 
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub(crate) fn set_feature_enabled(&mut self, feature: Feature, enabled: bool) -> bool {
-        let was_enabled = self.config.features.enabled(feature);
         if let Err(err) = self.config.features.set_enabled(feature, enabled) {
             tracing::warn!(
                 error = %err,
@@ -188,9 +182,6 @@ impl ChatWidget {
             );
         }
         let enabled = self.config.features.enabled(feature);
-        if feature == Feature::TuiDots {
-            self.bottom_pane.set_dot_command_enabled(enabled);
-        }
         if matches!(
             feature,
             Feature::CliDaybreak | Feature::ApiKeyCyberAccessPrograms
@@ -202,25 +193,21 @@ impl ChatWidget {
             self.refresh_effective_service_tier();
             self.refresh_model_dependent_surfaces();
         }
-        if feature == Feature::Pets && was_enabled != enabled {
-            self.sync_pets_enabled();
-        }
         if feature == Feature::Plugins {
-            self.sync_plugins_command_enabled();
             self.refresh_plugin_mentions();
         }
-        if feature == Feature::Goals {
-            self.sync_goal_command_enabled();
-            if !enabled {
-                self.current_goal_status_indicator = None;
-                self.current_goal_status = None;
-                self.turn_lifecycle.goal_status_active_turn_started_at = None;
-                self.turn_lifecycle.budget_limited_turn_ids.clear();
-                self.update_collaboration_mode_indicator();
-            }
+        if feature == Feature::Goals && !enabled {
+            self.current_goal_status_indicator = None;
+            self.current_goal_status = None;
+            self.turn_lifecycle.goal_status_active_turn_started_at = None;
+            self.turn_lifecycle.budget_limited_turn_ids.clear();
+            self.update_collaboration_mode_indicator();
         }
-        if feature == Feature::MentionsV2 {
-            self.sync_mentions_v2_enabled();
+        if matches!(
+            feature,
+            Feature::TuiDots | Feature::Plugins | Feature::Goals | Feature::MentionsV2
+        ) {
+            self.sync_bottom_pane_surface();
         }
         if feature == Feature::PreventIdleSleep {
             self.turn_lifecycle.set_prevent_idle_sleep(enabled);
@@ -280,7 +267,6 @@ impl ChatWidget {
         self.status_account_display.as_ref()
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn model_catalog(&self) -> Arc<ModelCatalog> {
         self.model_catalog.clone()
     }
@@ -392,8 +378,6 @@ impl ChatWidget {
         }
         self.set_daybreak_enabled(self.daybreak_enabled);
         self.has_codex_backend_auth = has_codex_backend_auth;
-        self.bottom_pane
-            .set_connectors_enabled(self.connectors_enabled());
         self.refresh_connector_mentions(/*force_refresh*/ false);
         self.sync_usage_command_enabled();
         self.refresh_status_surfaces();
@@ -474,27 +458,32 @@ impl ChatWidget {
 
     pub(crate) fn set_local_worktree_operations(&mut self, enabled: bool) {
         self.local_worktree_operations = enabled;
-        self.sync_worktrees_enabled();
+        self.sync_bottom_pane_surface();
     }
 
-    pub(super) fn sync_worktrees_enabled(&mut self) {
-        self.bottom_pane
-            .set_worktrees_enabled(self.local_worktree_operations);
+    pub(super) fn desired_bottom_pane_surface(
+        &self,
+    ) -> crate::bottom_pane::BottomPaneSurfaceConfig {
+        let command_flags = self.builtin_command_flags();
+        let commands = self.composer_command_surface();
+        let dot_images = self.dot_room.is_some();
+        crate::bottom_pane::BottomPaneSurfaceConfig {
+            command_flags,
+            commands,
+            mentions_v2_enabled: self.config.features.enabled(Feature::MentionsV2),
+            task_mentions_enabled: self.task_mentions_enabled,
+            image_paste_enabled: dot_images || self.current_model_supports_images(),
+            dot_images,
+            status_line_enabled: self.statusline_read.is_some() || self.has_status_line_items(),
+            ide_context_active: self.ide_context.is_enabled(),
+            collaboration_mode_indicator: self.collaboration_mode_indicator(),
+            goal_status_indicator: self.current_goal_status_indicator.clone(),
+        }
     }
 
-    pub(super) fn sync_plugins_command_enabled(&mut self) {
-        self.bottom_pane
-            .set_plugins_command_enabled(self.config.features.enabled(Feature::Plugins));
-    }
-
-    pub(super) fn sync_goal_command_enabled(&mut self) {
-        self.bottom_pane
-            .set_goal_command_enabled(self.config.features.enabled(Feature::Goals));
-    }
-
-    pub(super) fn sync_mentions_v2_enabled(&mut self) {
-        self.bottom_pane
-            .set_mentions_v2_enabled(self.config.features.enabled(Feature::MentionsV2));
+    pub(crate) fn sync_bottom_pane_surface(&mut self) -> bool {
+        let config = self.desired_bottom_pane_surface();
+        self.bottom_pane.apply_surface_config(config)
     }
 
     /// Return whether the effective model currently advertises image-input support.
@@ -513,15 +502,6 @@ impl ChatWidget {
                     .map(|preset| preset.input_modalities.contains(&InputModality::Image))
             })
             .unwrap_or(true)
-    }
-
-    pub(super) fn sync_image_paste_enabled(&mut self) {
-        if self.dot_room.is_some() {
-            self.bottom_pane.enable_dot_images();
-            return;
-        }
-        let enabled = self.current_model_supports_images();
-        self.bottom_pane.set_image_paste_enabled(enabled);
     }
 
     pub(super) fn image_inputs_not_supported_message(&self) -> String {
@@ -604,9 +584,7 @@ impl ChatWidget {
         self.bottom_pane
             .stop_ineligible_sparkle(effective.model(), &self.local_settings.tui);
         self.session_header.set_model(effective.model());
-        self.refresh_daybreak_command();
-        // Keep composer paste affordances aligned with the currently effective model.
-        self.sync_image_paste_enabled();
+        // Keep composer paste affordances and slash commands aligned with the currently effective model.
         self.sync_model_commands();
         self.refresh_terminal_title();
         let effort = self.effective_reasoning_effort();
@@ -845,9 +823,8 @@ impl ChatWidget {
         } else {
             None
         };
-        self.current_goal_status_indicator = goal_indicator.clone();
-        self.bottom_pane.set_collaboration_mode_indicator(indicator);
-        self.bottom_pane.set_goal_status_indicator(goal_indicator);
+        self.current_goal_status_indicator = goal_indicator;
+        self.sync_bottom_pane_surface();
     }
 
     pub(crate) fn refresh_goal_status_indicator_for_time_tick(&mut self) {
@@ -856,8 +833,8 @@ impl ChatWidget {
         }
         let goal_indicator = self.goal_status_indicator(Instant::now());
         if goal_indicator != self.current_goal_status_indicator {
-            self.current_goal_status_indicator = goal_indicator.clone();
-            self.bottom_pane.set_goal_status_indicator(goal_indicator);
+            self.current_goal_status_indicator = goal_indicator;
+            self.sync_bottom_pane_surface();
         }
     }
 

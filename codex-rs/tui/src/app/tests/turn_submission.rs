@@ -23,7 +23,7 @@ async fn cloud_admission_keeps_tab_input_queued_until_the_admitted_turn_finishes
         let (mut app, _events, mut ops) = make_test_app_with_channels().await;
         let id = ThreadId::new();
         let session = test_thread_session(id, app.config.cwd.to_path_buf());
-        let chat = &mut app.chat_widget;
+        let chat = &mut app.thread_ledger.current_mut().chat_widget;
         chat.handle_thread_session_quiet(session);
         chat.handle_server_notification(
             turn_started_notification(id, "previous"),
@@ -152,7 +152,7 @@ async fn worktree_creation_rejects_running_agent_and_terminal_before_allocation(
         )
         .await?;
         drain_managed_worktree_start(app, &mut server).await;
-        assert!(!app.pending_managed_worktree_creation);
+        assert!(!app.dispatcher.managed_worktree_creation);
         assert!(!home.path().join("worktrees").exists());
         Ok(std::iter::from_fn(|| events.try_recv().ok())
             .find_map(|event| match event {
@@ -175,8 +175,8 @@ async fn worktree_creation_rejects_running_agent_and_terminal_before_allocation(
         cpu_percent: None,
         rss_kb: None,
     };
-    let request = app.chat_widget.begin_background_terminal_restore();
-    app.chat_widget
+    let request = app.thread_ledger.current_mut().chat_widget.begin_background_terminal_restore();
+    app.thread_ledger.current_mut().chat_widget
         .restore_background_terminals(request, vec![terminal]);
     let message = attempt(&mut app).await?;
     insta::assert_snapshot!(message.replace(&primary.to_string(), "<thread>"), @"■ A background terminal (session 42) in thread <thread> prevents changing the working directory.");
@@ -195,9 +195,9 @@ async fn turn_start_failure_is_shown_without_exiting() -> Result<()> {
     app.configure_test_thread(thread_id);
     while app_event_rx.try_recv().is_ok() {}
 
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .restore_user_message_to_composer(UserMessage::from("hello"));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     let op = next_user_turn_op(&mut op_rx);
     while let Ok(event) = app_event_rx.try_recv() {
@@ -218,7 +218,7 @@ async fn turn_start_failure_is_shown_without_exiting() -> Result<()> {
         })
         .expect("turn/start failure should be added to history");
     let transcript = app
-        .transcript_cells
+        .thread_ledger.current_mut().transcript_cells
         .iter()
         .map(|cell| lines_to_single_string(&cell.display_lines(/*width*/ 80)))
         .chain(std::iter::once(lines_to_single_string(
@@ -280,9 +280,9 @@ async fn misalignment_policy_blocks_queued_turns_and_goal_resumption() -> Result
             /*token_budget*/ None,
         )
         .await?;
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .restore_user_message_to_composer("queued before terminal failure".into());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     let queued_turn = next_user_turn_op(&mut op_rx);
     let failed_turn = Turn {
@@ -296,7 +296,7 @@ async fn misalignment_policy_blocks_queued_turns_and_goal_resumption() -> Result
     };
     app.enqueue_primary_thread_session(session, vec![failed_turn])
         .await?;
-    let precaution = render_bottom_popup(&app.chat_widget, /*width*/ 80);
+    let precaution = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80);
     let AppServerRequestId::Integer(next_request_id) = app_server.next_request_id() else {
         unreachable!("embedded app-server request IDs are integers");
     };
@@ -344,7 +344,7 @@ async fn misalignment_policy_blocks_queued_turns_and_goal_resumption() -> Result
         AppServerRequestId::Integer(next_request_id + 1)
     );
     assert_eq!(
-        render_bottom_popup(&app.chat_widget, /*width*/ 80),
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80),
         precaution
     );
     assert_eq!(
@@ -368,13 +368,13 @@ async fn misalignment_policy_in_parent_stops_active_side_conversation() -> Resul
     let side_thread_id = ThreadId::new();
     app.bind_task_root(parent_thread_id);
     app.bind_thread_view(Some(side_thread_id));
-    app.threads
+    app.thread_ledger
         .side_threads
         .insert(side_thread_id, SideThreadState::new(parent_thread_id));
     app.configure_test_thread(side_thread_id);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .restore_user_message_to_composer("pending side turn".into());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     while op_rx.try_recv().is_ok() {}
 
@@ -394,9 +394,9 @@ async fn misalignment_policy_in_parent_stops_active_side_conversation() -> Resul
     )
     .await?;
 
-    assert!(app.chat_widget.has_misalignment_policy_violation());
+    assert!(app.thread_ledger.current_mut().chat_widget.has_misalignment_policy_violation());
     assert!(
-        render_bottom_popup(&app.chat_widget, /*width*/ 80)
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80)
             .contains("Chat stopped as a precaution")
     );
     assert_matches!(op_rx.try_recv(), Ok(Op::Interrupt));
@@ -511,7 +511,7 @@ async fn unsupported_legacy_permissions_are_shown_without_exiting() -> Result<()
     app.config
         .permissions
         .set_permission_profile(permission_profile.clone())?;
-    app.chat_widget.set_permission_profile_with_active_profile(
+    app.thread_ledger.current_mut().chat_widget.set_permission_profile_with_active_profile(
         permission_profile,
         /*active_permission_profile*/ None,
     )?;
@@ -519,16 +519,16 @@ async fn unsupported_legacy_permissions_are_shown_without_exiting() -> Result<()
         Some(RuntimePermissionProfileOverride::from_config(&app.config));
     while app_event_rx.try_recv().is_ok() {}
 
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .restore_user_message_to_composer(UserMessage::from("hello"));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     let op = next_user_turn_op(&mut op_rx);
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .restore_user_message_to_composer(UserMessage::from("queued follow-up"));
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget
         .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-    assert!(app.chat_widget.has_queued_follow_up_messages());
+    assert!(app.thread_ledger.current_mut().chat_widget.has_queued_follow_up_messages());
     while let Ok(event) = app_event_rx.try_recv() {
         app.handle_event(&mut tui, &mut app_server, event).await?;
     }
@@ -538,7 +538,7 @@ async fn unsupported_legacy_permissions_are_shown_without_exiting() -> Result<()
         .await?;
 
     assert!(matches!(control, AppRunControl::Continue));
-    assert!(app.chat_widget.has_queued_follow_up_messages());
+    assert!(app.thread_ledger.current_mut().chat_widget.has_queued_follow_up_messages());
     let error_cell = std::iter::from_fn(|| app_event_rx.try_recv().ok())
         .find_map(|event| match event {
             AppEvent::InsertHistoryCell(cell) => Some(cell),
@@ -556,12 +556,12 @@ async fn unsupported_legacy_permissions_are_shown_without_exiting() -> Result<()
         AppEvent::SettingsSelectionSettled,
     )
     .await?;
-    assert!(app.chat_widget.has_queued_follow_up_messages());
+    assert!(app.thread_ledger.current_mut().chat_widget.has_queued_follow_up_messages());
 
     app.config
         .permissions
         .set_permission_profile(PermissionProfile::read_only())?;
-    app.chat_widget.set_permission_profile_with_active_profile(
+    app.thread_ledger.current_mut().chat_widget.set_permission_profile_with_active_profile(
         PermissionProfile::read_only(),
         /*active_permission_profile*/ None,
     )?;
@@ -573,7 +573,7 @@ async fn unsupported_legacy_permissions_are_shown_without_exiting() -> Result<()
         AppEvent::SettingsSelectionSettled,
     )
     .await?;
-    assert!(!app.chat_widget.has_queued_follow_up_messages());
+    assert!(!app.thread_ledger.current_mut().chat_widget.has_queued_follow_up_messages());
 
     app_server.shutdown().await?;
     Ok(())
@@ -592,7 +592,7 @@ async fn interrupt_after_steer_commit_follows_the_displayed_preview() -> Result<
             let id = ThreadId::new();
             let session = test_thread_session(id, app.config.cwd.to_path_buf());
             app.configure_test_session_quiet(session);
-            app.chat_widget.handle_server_notification(
+            app.thread_ledger.current_mut().chat_widget.handle_server_notification(
                 turn_started_notification(id, "turn"),
                 /*replay_kind*/ None,
             );
@@ -603,8 +603,8 @@ async fn interrupt_after_steer_commit_follows_the_displayed_preview() -> Result<
             let size = ratatui::layout::Size::new(/*width*/ 80, /*height*/ 24);
             tui.terminal.resize(size)?;
 
-            app.chat_widget.apply_external_edit("Focus on setup".into());
-            app.chat_widget.handle_key_event(KeyCode::Enter.into());
+            app.thread_ledger.current_mut().chat_widget.apply_external_edit("Focus on setup".into());
+            app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
             let (client_id, content) = std::iter::from_fn(|| ops.try_recv().ok())
                 .find_map(|op| match op {
                     Op::UserTurn {
@@ -616,17 +616,17 @@ async fn interrupt_after_steer_commit_follows_the_displayed_preview() -> Result<
                 })
                 .expect("submitted steer");
             if prepare_image {
-                app.chat_widget.snapshot_local_images = true;
+                app.thread_ledger.current_mut().chat_widget.snapshot_local_images = true;
                 let path = app.config.codex_home.join("image.png");
                 image::RgbImage::new(/*width*/ 2, /*height*/ 2).save(&path)?;
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget
                     .attach_images([path.into()], ClipboardPasteContext::Composer);
-                app.chat_widget.handle_key_event(KeyCode::Enter.into());
+                app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
             }
             if show_preview {
                 app.render_chat_widget_frame(&mut tui, size)?;
             }
-            app.chat_widget.handle_server_notification(
+            app.thread_ledger.current_mut().chat_widget.handle_server_notification(
                 ServerNotification::ItemCompleted(
                     codex_app_server_protocol::ItemCompletedNotification::new(
                         id.to_string(),
@@ -661,10 +661,10 @@ async fn interrupt_after_steer_commit_follows_the_displayed_preview() -> Result<
                 app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(repeat))
                     .await?;
                 assert!(!interrupted());
-                assert!(app.chat_widget.queued_user_message_texts().is_empty());
+                assert!(app.thread_ledger.current_mut().chat_widget.queued_user_message_texts().is_empty());
                 if !owned {
                     let pane = crate::chatwidget::tests::helpers::render_bottom_popup(
-                        &app.chat_widget,
+                        &app.thread_ledger.current_mut().chat_widget,
                         /*width*/ 80,
                     );
                     insta::allow_duplicates! {
@@ -676,7 +676,7 @@ async fn interrupt_after_steer_commit_follows_the_displayed_preview() -> Result<
             }
             assert!(interrupted());
             if prepare_image {
-                assert_eq!(app.chat_widget.queued_user_message_texts(), ["[Image #1]"]);
+                assert_eq!(app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(), ["[Image #1]"]);
             }
             server.shutdown().await?;
             tui.set_owned_screen(/*owned*/ false)?;

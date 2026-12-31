@@ -93,12 +93,12 @@ impl App {
         if let Some(screen) = self.main_screen() {
             return Some(Destination::Screen(screen));
         }
-        if self.chat_widget.dot_room.is_some() {
+        if self.thread_ledger.current().chat_widget.dot_room.is_some() {
             return None;
         }
-        let key = self.thread_views.current_key()?;
+        let key = self.thread_ledger.current_key()?;
         Some(Destination::Conversation {
-            root: self.task_root.unwrap_or(key),
+            root: self.thread_ledger.current().task_root.unwrap_or(key),
             focused: self
                 .displayed_docked_agent()
                 .map_or(key.thread_id, |(parent, _)| parent),
@@ -124,13 +124,13 @@ impl App {
         } else {
             return false;
         };
-        if self.chat_widget.fork_in_progress
+        if self.thread_ledger.current_mut().chat_widget.fork_in_progress
             || self.reconnect.offline
             || !self.key_chord_contexts(tui).allows_view_navigation()
             || (tui.is_owned_screen()
                 && self.main_screen().is_none()
                 && self
-                    .transcript_view
+                    .thread_ledger.current_mut().transcript_view
                     .owns_interaction_key(base_command_copy.selection_key(key)))
         {
             return false;
@@ -141,7 +141,7 @@ impl App {
                 .routed_key_activation
                 .take()
                 .unwrap_or_else(|| crate::key_hint::KeyBinding::from_event(key));
-            self.chat_widget.suppress_current_view_key_until_release(
+            self.thread_ledger.current_mut().chat_widget.suppress_current_view_key_until_release(
                 activation,
                 std::time::Instant::now(),
                 crate::activation_key_guard::ActivationKeySuppression::ReportedRepeats,
@@ -170,7 +170,7 @@ impl App {
                 self.navigation.forget(index);
                 continue;
             }
-            self.chat_widget.opening_dot = None;
+            self.thread_ledger.current_mut().chat_widget.opening_dot = None;
             if let Some(pane) = self.threads.sidebars.get_mut(&self.sidebar_parent()) {
                 pane.cancel_scrollback_cycle();
                 pane.focus_document_request = None;
@@ -234,10 +234,10 @@ impl App {
             return Ok(None);
         };
         let leaving_side = self.active_side_parent_thread_id().is_some();
-        let same_root = self.task_root == Some(root);
+        let same_root = self.thread_ledger.current_mut().task_root == Some(root);
         let key = root.backend_id.thread(focused);
-        let already_displayed = same_root && self.thread_views.current_key() == Some(key);
-        let live = same_root && self.threads.thread_event_channels.contains_key(&focused);
+        let already_displayed = same_root && self.thread_ledger.current_key() == Some(key);
+        let live = same_root && self.thread_ledger.channels.contains_key(&focused);
         self.startup_protected_input_boundary = true;
 
         // Reopening a child may first attach its root. Defer queued parent
@@ -249,19 +249,19 @@ impl App {
             if matches!(self.lookup_visit(server, focused).await, Ok(None)) {
                 return Ok(None);
             }
-            self.thread_views.linked_child = Arc::downgrade(child);
+            self.thread_ledger.linked_child = Arc::downgrade(child);
         }
         if !same_root {
             let control = Box::pin(self.revisit_root(tui, backends, slot, root.thread_id)).await?;
-            if !matches!(control, Some(AppRunControl::Continue)) || self.task_root != Some(root) {
+            if !matches!(control, Some(AppRunControl::Continue)) || self.thread_ledger.current_mut().task_root != Some(root) {
                 return Ok(control);
             }
         }
         if self.current_displayed_thread_id() != Some(focused)
-            && !self.chat_widget.has_misalignment_policy_violation()
+            && !self.thread_ledger.current_mut().chat_widget.has_misalignment_policy_violation()
         {
             let server = backends.session_at_mut(slot);
-            if live || root.thread_id == focused || self.threads.side_threads.contains_key(&focused)
+            if live || root.thread_id == focused || self.thread_ledger.side_threads.contains_key(&focused)
             {
                 crate::boxed_future!(self.select_agent_thread(tui, server, focused)).await?;
             } else if let exit @ AppRunControl::Exit(_) = crate::boxed_future!(
@@ -272,7 +272,7 @@ impl App {
                 return Ok(Some(exit));
             }
         }
-        if self.thread_views.current_key() == Some(key) {
+        if self.thread_ledger.current_key() == Some(key) {
             self.finish_main_screen();
             if self.displayed_docked_agent().is_some() {
                 self.sidebar_mut().hide();
@@ -312,7 +312,7 @@ impl App {
         // The pickers leave a visible child under its parent. History can
         // also contain a visit to that same child as a standalone task.
         let reattach_child =
-            self.thread_views.current_key() == Some(server.backend_id().thread(id));
+            self.thread_ledger.current_key() == Some(server.backend_id().thread(id));
         if !reattach_child
             && server.backend_id() == owner
             && server.thread_params_mode() != ThreadParamsMode::Cloud
@@ -320,7 +320,7 @@ impl App {
             let control =
                 crate::boxed_future!(self.select_agents_overview_thread(tui, server, id)).await?;
             if matches!(control, AppRunControl::Continue)
-                && self.root_thread_id() != Some(id)
+                && self.thread_ledger.current_mut().root_thread_id() != Some(id)
                 && matches!(self.lookup_visit(server, id).await, Ok(None))
             {
                 return Ok(None);

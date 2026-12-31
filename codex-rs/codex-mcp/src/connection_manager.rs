@@ -24,13 +24,10 @@ use startup::chatgpt_auth_provider_for_server;
 use startup::emit_update;
 use startup::mcp_init_error_display;
 use startup::mcp_startup_failure_reason;
-use startup::should_share_codex_apps_tools_cache;
 pub(crate) use tool_catalog::BindingCatalogRevision;
 pub use tool_catalog::tool_is_model_visible;
 
 use codex_config::McpServerAuth;
-use codex_connectors::AppsMcpConfig;
-use codex_connectors::ConnectorRuntimeIdentity;
 use std::cell::LazyCell;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -467,9 +464,7 @@ impl McpConnectionSet {
             tx_event,
             startup_cancellation_token,
             runtime_context,
-            codex_apps_tools_cache,
             tool_catalog_cache,
-            codex_apps_tools_cache_key,
             client_mcp_extensions,
             auth,
             auth_manager,
@@ -655,13 +650,6 @@ impl McpConnectionSet {
                 } => bearer_token_env_var.is_some(),
                 McpServerTransportConfig::Stdio { .. } => false,
             };
-            // Filtered catalogs must not read or populate an unrestricted shared cache.
-            // Shared Apps discovery does not include per-registration providers in its key.
-            let eligible_for_apps_cache = is_host_owned_codex_apps
-                && server.request_hook().is_none()
-                && server.request_auth_provider().is_none()
-                && !server.requires_read_only_mcp_tools()
-                && should_share_codex_apps_tools_cache(&server_name, uses_env_bearer_token);
             let openai_runtime = runtime_auth.as_ref().filter(|_| {
                 !uses_env_bearer_token
                     && configured_config.is_local_environment()
@@ -673,59 +661,6 @@ impl McpConnectionSet {
                                 != codex_http_client::OpenAiDestination::Other)
             });
             let runtime_auth_mode = openai_runtime.map(|(_, mode)| *mode);
-            let apps_cache_context = || {
-                if !eligible_for_apps_cache || !codex_apps_tools_cache.is_enabled() {
-                    return None;
-                }
-                // Only equivalent discovery inputs may share executable Apps tools.
-                // Host providers get the server config separately and choose which
-                // headers to include in the cache key. Including a per-connection
-                // token here would prevent cache hits across threads.
-                let mut transport = codex_apps_tools_cache
-                    .shares_account_snapshot()
-                    .then(|| configured_config.transport.clone());
-                if let Some(McpServerTransportConfig::StreamableHttp {
-                    http_headers: Some(headers),
-                    ..
-                }) = &mut transport
-                {
-                    // mcp_server_config_for_url in codex-rs/codex-mcp/src/mcp/mod.rs
-                    // adds thread attribution that threadless discovery does not carry.
-                    headers.retain(|name, _| !name.eq_ignore_ascii_case("originator"));
-                }
-                let mut scope = serde_json::json!([
-                    transport,
-                    &configured_config.auth,
-                    runtime_auth_mode,
-                    protocol_mode.preferred_protocol_version().as_str(),
-                    catalog_item_limit,
-                    &client_elicitation_capability,
-                    client_mcp_extensions
-                        .iter()
-                        .collect::<std::collections::BTreeMap<_, _>>(),
-                ]);
-                scope.sort_all_objects();
-                let context = codex_apps_tools_cache.context(
-                    ConnectorRuntimeIdentity {
-                        codex_home: codex_home.clone(),
-                        key: codex_apps_tools_cache_key.clone(),
-                    },
-                    Some(AppsMcpConfig {
-                        server: configured_config.clone(),
-                        client_scope: scope.to_string(),
-                    }),
-                )?;
-                if let Some(model) = runtime_context.apps_discovery_model.as_deref()
-                    && codex_apps_tools_cache.shares_account_snapshot()
-                    && crate::mcp::is_trusted_chatgpt_mcp_server(
-                        &configured_config.transport,
-                        &config.client.chatgpt_base_url,
-                    )
-                {
-                    return Some(context.with_discovery_model(model));
-                }
-                Some(context)
-            };
             // The reserved Codex Apps registration follows the shared
             // AuthManager across refreshes. In the hosted-plugin path, this
             // is the ChatGPT /ps/mcp connection. User-configured MCP
@@ -788,8 +723,6 @@ impl McpConnectionSet {
                 runtime_auth_provider.as_ref(),
                 runtime_auth_mode,
                 auth,
-                eligible_for_apps_cache
-                    .then(|| (codex_home.clone(), codex_apps_tools_cache_key.clone())),
                 client_elicitation_capability.clone(),
                 client_mcp_extensions.clone(),
                 previous
@@ -1070,7 +1003,6 @@ impl McpConnectionSet {
                     ConnectionKey {
                         server_name: server_name.clone(),
                         identity: connection_identity.clone(),
-                        account: codex_apps_tools_cache_key.clone(),
                         auth_state: auth_manager.as_ref().map(|manager| {
                             (
                                 Arc::clone(manager),
@@ -1089,7 +1021,6 @@ impl McpConnectionSet {
                 } else {
                     (None, None)
                 };
-            let codex_apps_tools_cache_context = apps_cache_context();
             let initial_measurement = Arc::new(OnceLock::new());
             let mut async_managed_client = AsyncManagedClient::new(
                 connection_auth,
@@ -1103,7 +1034,6 @@ impl McpConnectionSet {
                 cancel_token.clone(),
                 tx_event.clone(),
                 elicitation_requests.clone(),
-                codex_apps_tools_cache_context,
                 tool_catalog_cache_context,
                 runtime_context.clone(),
                 resolved_environment,

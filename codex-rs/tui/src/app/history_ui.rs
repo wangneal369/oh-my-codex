@@ -100,9 +100,9 @@ impl App {
         cell: &Arc<dyn HistoryCell>,
     ) {
         let width = self
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .history_wrap_width(tui.terminal.last_known_screen_size.width);
-        if self.initial_history_replay_buffer.is_some() {
+        if self.thread_ledger.current_mut().initial_history_replay_buffer.is_some() {
             self.insert_history_cell_lines_with_initial_replay_buffer(tui, cell.as_ref(), width);
         } else {
             self.insert_history_cell_lines(tui, cell.as_ref(), width);
@@ -110,15 +110,15 @@ impl App {
     }
 
     pub(super) fn pending_usage_output_insertion_blocked(&self) -> bool {
-        self.chat_widget.usage_history_insertion_blocked()
+        self.thread_ledger.current().chat_widget.usage_history_insertion_blocked()
             || self
-                .transcript_cells
+                .thread_ledger.current().transcript_cells
                 .last()
                 .is_some_and(|cell| cell.as_any().is::<history_cell::AgentMessageCell>())
     }
 
     fn insert_pending_usage_output(&mut self, tui: &mut tui::Tui) {
-        if let Some(cell) = self.chat_widget.take_pending_rate_limit_reset_hint() {
+        if let Some(cell) = self.thread_ledger.current_mut().chat_widget.take_pending_rate_limit_reset_hint() {
             self.insert_history_cell(tui, Box::new(history_cell::SessionNoticeCell(cell)));
         }
     }
@@ -131,7 +131,7 @@ impl App {
     }
 
     pub(super) fn insert_pending_usage_output_after_stream_shutdown(&mut self, tui: &mut tui::Tui) {
-        if self.chat_widget.usage_history_insertion_blocked() {
+        if self.thread_ledger.current_mut().chat_widget.usage_history_insertion_blocked() {
             return;
         }
         self.insert_pending_usage_output(tui);
@@ -144,7 +144,7 @@ impl App {
             return;
         }
         if let Err(err) = webbrowser::open(&url) {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .add_error_message(format!("Failed to open browser for {url}: {err}"));
         }
     }
@@ -152,12 +152,12 @@ impl App {
     pub(super) fn open_desktop_thread(&mut self, thread_id: ThreadId) {
         let url = format!("codex://threads/{thread_id}");
         if let Err(err) = open_desktop_thread_url(&url) {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .add_error_message(desktop_thread_open_error_message(&err));
             return;
         }
 
-        self.chat_widget.add_info_message(
+        self.thread_ledger.current_mut().chat_widget.add_info_message(
             DESKTOP_THREAD_OPENED_MESSAGE.to_string(),
             /*hint*/ None,
         );
@@ -169,7 +169,7 @@ impl App {
         version: &'static str,
     ) -> Vec<Line<'static>> {
         self.clear_ui_header_cell(version)
-            .display_lines_for_mode(width, self.chat_widget.history_render_mode())
+            .display_lines_for_mode(width, self.thread_ledger.current().chat_widget.history_render_mode())
     }
 
     /// Share the source-backed header between retained drawing and legacy terminal insertion.
@@ -178,8 +178,8 @@ impl App {
         version: &'static str,
     ) -> history_cell::SessionHeaderHistoryCell {
         history_cell::SessionHeaderHistoryCell::new(
-            self.chat_widget.model_display_name().to_string(),
-            self.chat_widget.current_reasoning_effort(),
+            self.thread_ledger.current().chat_widget.model_display_name().to_string(),
+            self.thread_ledger.current().chat_widget.current_reasoning_effort(),
             self.config.cwd.to_path_buf(),
             version,
         )
@@ -192,7 +192,7 @@ impl App {
 
     pub(super) fn start_cleared_display(&mut self, tui: &mut tui::Tui) {
         self.reset_terminal_display_state();
-        self.transcript_cells
+        self.thread_ledger.current_mut().transcript_cells
             .retain(|cell| !cell.as_any().is::<history_cell::ClearScreenHeader>());
         let header = history_cell::ClearScreenHeader(self.clear_ui_header_cell(CODEX_CLI_VERSION));
         self.insert_history_cell(tui, Box::new(header));
@@ -200,19 +200,19 @@ impl App {
 
     pub(super) fn queue_clear_ui_header(&mut self, tui: &mut tui::Tui) {
         if tui.is_owned_screen() {
-            if !self.transcript_cells.iter().any(|cell| {
+            if !self.thread_ledger.current_mut().transcript_cells.iter().any(|cell| {
                 cell.as_any().is::<history_cell::SessionInfoCell>()
                     || cell.as_any().is::<history_cell::SessionHeaderHistoryCell>()
             }) {
                 let header: Arc<dyn HistoryCell> =
                     Arc::new(self.clear_ui_header_cell(CODEX_CLI_VERSION));
-                self.transcript_cells.insert(/*index*/ 0, header);
+                self.thread_ledger.current_mut().transcript_cells.insert(/*index*/ 0, header);
             }
             tui.frame_requester().schedule_frame();
             return;
         }
         let width = self
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .history_wrap_width(tui.terminal.last_known_screen_size.width);
         let header_lines = self.clear_ui_header_lines(width);
         if !header_lines.is_empty() {
@@ -220,7 +220,7 @@ impl App {
                 header_lines,
                 self.history_line_wrap_policy(),
             );
-            self.has_emitted_history_lines = true;
+            self.thread_ledger.current_mut().has_emitted_history_lines = true;
         }
     }
 
@@ -249,7 +249,7 @@ impl App {
             area.y = 0;
             tui.terminal.set_viewport_area(area);
         }
-        self.has_emitted_history_lines = false;
+        self.thread_ledger.current_mut().has_emitted_history_lines = false;
 
         if redraw_header {
             self.queue_clear_ui_header(tui);
@@ -262,29 +262,29 @@ impl App {
     }
 
     pub(super) fn reset_transcript_state_after_clear(&mut self) {
-        self.transcript_cells.clear();
+        self.thread_ledger.current_mut().transcript_cells.clear();
         self.reset_terminal_display_state();
     }
 
     fn reset_terminal_display_state(&mut self) {
         self.overlay = None;
         self.threads.turn_tips.dismiss();
-        self.chat_widget.warning_display_state.dismissed.clear();
-        self.chat_widget.warning_display_state.transcript = Arc::default();
-        self.chat_widget.warning_display_state.synced_cells = None;
-        self.native_history = Default::default();
+        self.thread_ledger.current_mut().chat_widget.warning_display_state.dismissed.clear();
+        self.thread_ledger.current_mut().chat_widget.warning_display_state.transcript = Arc::default();
+        self.thread_ledger.current_mut().chat_widget.warning_display_state.synced_cells = None;
+        self.thread_ledger.current_mut().native_history = Default::default();
         self.cancel_pending_key_chord();
-        self.transcript_view = Default::default();
-        *self.chat_widget.rendered_selection.borrow_mut() = Default::default();
-        self.deferred_history_lines.clear();
-        self.has_emitted_history_lines = false;
-        self.transcript_reflow.clear();
-        self.chat_widget.clear_pending_rate_limit_reset_hint();
-        self.initial_history_replay_buffer = None;
-        self.scrollback_has_older_history = false;
-        self.backtrack = BacktrackState::default();
-        self.backtrack_render_pending = false;
-        self.skill_load_warnings.clear();
+        self.thread_ledger.current_mut().transcript_view = Default::default();
+        *self.thread_ledger.current_mut().chat_widget.rendered_selection.borrow_mut() = Default::default();
+        self.thread_ledger.current_mut().deferred_history_lines.clear();
+        self.thread_ledger.current_mut().has_emitted_history_lines = false;
+        self.thread_ledger.current_mut().transcript_reflow.clear();
+        self.thread_ledger.current_mut().chat_widget.clear_pending_rate_limit_reset_hint();
+        self.thread_ledger.current_mut().initial_history_replay_buffer = None;
+        self.thread_ledger.current_mut().scrollback_has_older_history = false;
+        self.thread_ledger.current_mut().backtrack = BacktrackState::default();
+        self.thread_ledger.current_mut().backtrack_render_pending = false;
+        self.thread_ledger.current_mut().skill_load_warnings.clear();
     }
 }
 

@@ -1336,12 +1336,10 @@ mod tests {
     use codex_app_server_client::DEFAULT_IN_PROCESS_CHANNEL_CAPACITY;
     use codex_app_server_client::InProcessAppServerClient;
     use codex_app_server_client::InProcessClientStartArgs;
-    use codex_app_server_client::RemoteAppServerEndpoint;
     use codex_arg0::Arg0DispatchPaths;
     use codex_config::CloudConfigBundleLoader;
     use codex_config::LoaderOverrides;
     use codex_features::Feature;
-    use codex_utils_absolute_path::AbsolutePathBuf;
     use pretty_assertions::assert_eq;
     use std::sync::Arc;
     use tempfile::TempDir;
@@ -1363,27 +1361,10 @@ mod tests {
 
     #[test]
     fn opens_login_browser_for_local_app_servers() -> color_eyre::Result<()> {
-        let endpoint = RemoteAppServerEndpoint::UnixSocket {
-            socket_path: AbsolutePathBuf::relative_to_current_dir("codex.sock")?,
-        };
         let url = "https://example.test/authorize";
         for (target, expected) in [
             (crate::AppServerTarget::Embedded, true),
-            (
-                crate::AppServerTarget::LocalDaemon {
-                    endpoint: endpoint.clone(),
-                    allow_embedded_fallback: true,
-                },
-                true,
-            ),
-            (
-                crate::AppServerTarget::LocalDaemon {
-                    endpoint: endpoint.clone(),
-                    allow_embedded_fallback: false,
-                },
-                true,
-            ),
-            (crate::AppServerTarget::Remote { endpoint }, false),
+            (crate::AppServerTarget::Cloud, false),
         ] {
             let mut opened_url = None;
             show_chatgpt_login_in_browser(
@@ -1458,7 +1439,6 @@ mod tests {
             strict_config: false,
             cloud_config_bundle: CloudConfigBundleLoader::default(),
             embedded_network_policy: Default::default(),
-            feedback: codex_feedback::CodexFeedback::new(),
             log_db: None,
             state_db: None,
             environment_manager: Arc::new(

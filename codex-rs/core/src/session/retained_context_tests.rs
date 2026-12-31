@@ -32,7 +32,10 @@ async fn guardian_retains_an_accepted_answer_when_the_tool_is_cancelled() -> any
     let (mut session, turn) = make_session_and_context().await;
     session.preserve_review_writes = true;
     let path = attach_thread_persistence(&mut session).await;
-    *session.active_turn.lock().await = Some(Default::default());
+    session
+        .turn_coordinator
+        .update_active_turn(|active| *active = Some(Default::default()))
+        .await;
     let (tx, events) = async_channel::unbounded();
     session.tx_event = tx;
     let args = serde_json::from_value(json!({

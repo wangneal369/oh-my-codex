@@ -123,18 +123,19 @@ impl PendingDeclines {
                     turn_id,
                     decision: decision @ ReviewDecision::Denied { .. },
                 }) => {
-                    let active = session.active_turn.lock().await;
-                    let Some(turn) = active
-                        .as_ref()
-                        .filter(|turn| turn.running_for(expected).is_some())
-                    else {
+                    let popped = session
+                        .turn_coordinator
+                        .with_locked_read_async(async |active| {
+                            let turn = active.filter(|turn| turn.running_for(expected).is_some())?;
+                            Some(turn.take_pending_approval(id, turn_id.as_deref()).await)
+                        })
+                        .await;
+                    let Some(pending_opt) = popped else {
                         break;
                     };
-                    if let Some(pending) = turn.take_pending_approval(id, turn_id.as_deref()).await
-                    {
+                    if let Some(pending) = pending_opt {
                         self.push(pending, decision.clone(), submission_dispatch_span(sub));
                     }
-                    drop(active);
                     submissions.next().await;
                 }
                 Some(Op::Interrupt) => {
@@ -160,7 +161,7 @@ impl PendingDeclines {
 }
 
 pub async fn interrupt(sess: &Arc<Session>) {
-    sess.interrupt_turn(sess.active_turn.lock().await).await;
+    sess.interrupt_turn().await;
 }
 
 pub async fn clean_background_terminals(sess: &Arc<Session>) {
@@ -401,23 +402,27 @@ pub async fn compact(sess: &Arc<Session>, sub_id: String) {
     if let Err(error) = admission {
         let message = format!("Cannot start /compact. {error}");
         // Keep the active turn's status and order the notice with turn registration.
-        let active = sess.active_turn.lock().await;
-        let status = sess.agent_status.borrow();
-        let turn_in_progress = active.as_ref().is_some_and(|turn| {
-            turn.running().is_some() || matches!(*status, AgentStatus::Running)
-        });
-        let msg = if turn_in_progress {
-            EventMsg::Warning(WarningEvent { message })
-        } else {
-            drop(status);
-            sess.agent_status
-                .send_replace(AgentStatus::Errored(message.clone()));
-            EventMsg::Error(ErrorEvent {
-                misalignment: None,
-                message,
-                codex_error_info: Some(CodexErrorInfo::BadRequest),
+        let msg = sess
+            .turn_coordinator
+            .read_active_turn(|active| {
+                let status = sess.agent_status.borrow();
+                let turn_in_progress = active.is_some_and(|turn| {
+                    turn.running().is_some() || matches!(*status, AgentStatus::Running)
+                });
+                if turn_in_progress {
+                    EventMsg::Warning(WarningEvent { message })
+                } else {
+                    drop(status);
+                    sess.agent_status
+                        .send_replace(AgentStatus::Errored(message.clone()));
+                    EventMsg::Error(ErrorEvent {
+                        misalignment: None,
+                        message,
+                        codex_error_info: Some(CodexErrorInfo::BadRequest),
+                    })
+                }
             })
-        };
+            .await;
         if let Err(error) = sess.tx_event.try_send(Event { id: sub_id, msg }) {
             debug!(%error, "dropping compaction rejection because the event channel is closed");
         }
@@ -484,7 +489,7 @@ pub async fn set_thread_memory_mode(sess: &Arc<Session>, sub_id: String, mode: T
 
 pub(super) async fn shutdown_session_runtime(sess: &Arc<Session>) {
     // An idle callback can resume after shutdown, even on threads without a reporter.
-    sess.shutting_down.cancel();
+    sess.turn_coordinator.close_admission();
     sess.cancel_cloud_catalog_refreshes();
     sess.approval_publications.close();
     if let Some(reporting) = &sess.outcome_reporting {

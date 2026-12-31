@@ -134,7 +134,7 @@ impl App {
     pub(super) fn can_cycle_scrollback_chats(&self) -> bool {
         self.scrollback_side_chats_enabled()
             && self.overlay.is_none()
-            && self.chat_widget.completion_can_yield_focus()
+            && self.thread_ledger.current().chat_widget.completion_can_yield_focus()
             && self.sidebar_chooser_available()
     }
 
@@ -224,19 +224,19 @@ impl App {
             .and_then(|pane| pane.closing_chats.get(&child))
             .is_some_and(|task| !task.is_finished())
             || self
-                .threads
+                .thread_ledger
                 .side_threads
                 .get(&child)
                 .is_some_and(|side| side.close_request.is_some())
         {
-            self.chat_widget.add_info_message(
+            self.thread_ledger.current_mut().chat_widget.add_info_message(
                 "Side chat is still closing. Try again in a moment.".to_string(),
                 /*hint*/ None,
             );
             return Ok(());
         }
         if self
-            .threads
+            .thread_ledger
             .side_threads
             .get(&child)
             .is_some_and(|side| side.storage == SideChatStorage::Temporary)
@@ -260,12 +260,12 @@ impl App {
                 ..side::SideThreadState::new(target.parent)
             };
             self.threads.abandoned_side_threads.remove(&child);
-            if let Some(channel) = self.threads.thread_event_channels.get(&child)
+            if let Some(channel) = self.thread_ledger.channels.get(&child)
                 && channel.backend_id.is_none_or(|id| id == target.backend_id)
                 && (channel.archived || !self.should_attach_live_thread_for_selection(child))
                 && channel.store.lock().await.session.is_some()
             {
-                self.threads.side_threads.entry(child).or_insert(side);
+                self.thread_ledger.side_threads.entry(child).or_insert(side);
                 return self.select_agent_thread(tui, server, child).await;
             }
             let request = Uuid::new_v4();
@@ -332,7 +332,7 @@ impl App {
         let current = wants
             && !flight.retired
             && incoming.owns_channel(
-                self.threads.thread_event_channels.get(&child),
+                self.thread_ledger.channels.get(&child),
                 target.backend_id,
             );
         if current
@@ -394,7 +394,7 @@ impl App {
             && let Err(message) = prepared.result
         {
             if opening.scrollback_origin.is_some() {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_error_message(format!("Failed to open side chat: {message}"));
             } else {
                 pane.opening = Some(Opening {

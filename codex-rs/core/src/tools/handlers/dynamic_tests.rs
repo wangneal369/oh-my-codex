@@ -29,7 +29,10 @@ async fn next_item(receiver: &async_channel::Receiver<Event>) -> DynamicToolCall
 #[tokio::test]
 async fn response_cancel_race_completes_once() {
     let (session, turn, receiver) = crate::session::tests::make_session_and_context_with_rx().await;
-    *session.active_turn.lock().await = Some(ActiveTurn::default());
+    session
+        .turn_coordinator
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
+        .await;
     let cancellation = CancellationToken::new();
     let lifecycle = tokio::spawn({
         let session = Arc::clone(&session);

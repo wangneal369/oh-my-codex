@@ -150,8 +150,9 @@ impl StartupDraft {
         let mut pump = StartupDraftPump::new(&tui, initial_screen, session_action);
         pump.motion = screen.welcome_motion;
         pump.max_conversation_width = screen.max_conversation_width;
-        pump.bottom_pane
-            .set_status_line_enabled(screen.status_line_enabled);
+        let mut surface = pump.bottom_pane.surface_config();
+        surface.status_line_enabled = screen.status_line_enabled;
+        pump.bottom_pane.apply_surface_config(surface);
         pump.bottom_pane.set_keymap_bindings(&screen.keymap);
         pump.bottom_pane
             .set_disable_paste_burst(screen.disable_paste_burst);
@@ -351,13 +352,13 @@ impl StartupDraftPump {
             local_settings.tui.animations && local_settings.tui.effects.welcome,
         );
         self.header = startup_session_header(Some(cwd));
-        self.bottom_pane.set_status_line_enabled(
-            local_settings
-                .tui
-                .status_line
-                .as_ref()
-                .is_none_or(|items| !items.is_empty()),
-        );
+        let mut surface = self.bottom_pane.surface_config();
+        surface.status_line_enabled = local_settings
+            .tui
+            .status_line
+            .as_ref()
+            .is_none_or(|items| !items.is_empty());
+        self.bottom_pane.apply_surface_config(surface);
         self.bottom_pane
             .set_disable_paste_burst(local_settings.tui.disable_paste_burst.unwrap_or(false));
         self.bottom_pane.request_redraw();

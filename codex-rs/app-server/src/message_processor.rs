@@ -15,8 +15,6 @@ use crate::error_code::method_not_found;
 use crate::extensions::ThreadExtensionDependencies;
 use crate::extensions::app_server_extension_event_sink;
 use crate::extensions::thread_extensions;
-use crate::external_agent_migration::ExternalAgentConfigRequestProcessor;
-use crate::external_agent_migration::ExternalAgentConfigRequestProcessorArgs;
 use crate::fs_watch::FsWatchManager;
 use crate::outgoing_message::ConnectionId;
 use crate::outgoing_message::ConnectionRequestId;
@@ -83,7 +81,6 @@ use codex_app_server_protocol::ServerNotification;
 use codex_app_server_protocol::ThreadSampleCancelResponse;
 use codex_app_server_protocol::ThreadSearchCancelResponse;
 use codex_app_server_protocol::ThreadSearchParams;
-use codex_app_server_protocol::UserVerificationCancelResponse;
 use codex_app_server_protocol::experimental_required_message;
 use codex_arg0::Arg0DispatchPaths;
 use codex_code_mode::CodeModeSessionProvider;
@@ -94,7 +91,6 @@ use codex_core::config::ThreadStoreConfig;
 use codex_exec_server::EnvironmentManager;
 use codex_extension_api::TurnStartAdmission;
 use codex_features::Feature;
-use codex_feedback::CodexFeedback;
 use codex_goal_extension::GoalService;
 use codex_home::CodexHomeUserInstructionsProvider;
 use codex_login::AuthManager;
@@ -159,7 +155,6 @@ fn reject_removed_permission_profile(request: &JSONRPCRequest) -> Result<(), JSO
 
 pub(crate) struct MessageProcessor {
     pub(crate) turn_admission: TurnAdmission,
-    user_verification: Arc<crate::user_verification::Service>,
     outgoing: Arc<OutgoingMessageSender>,
     startup_warnings: StartupWarnings,
     models_refresh_worker: ModelsRefreshWorker,
@@ -172,7 +167,6 @@ pub(crate) struct MessageProcessor {
     process_exec_processor: ProcessExecRequestProcessor,
     config_processor: ConfigRequestProcessor,
     environment_processor: EnvironmentRequestProcessor,
-    external_agent_config_processor: ExternalAgentConfigRequestProcessor,
     feedback_processor: FeedbackRequestProcessor,
     fs_processor: FsRequestProcessor,
     git_processor: GitRequestProcessor,
@@ -305,7 +299,6 @@ pub(crate) struct MessageProcessorArgs {
     pub(crate) startup_cwd: Option<std::path::PathBuf>,
     pub(crate) config_manager: ConfigManager,
     pub(crate) environment_manager: Arc<EnvironmentManager>,
-    pub(crate) feedback: CodexFeedback,
     pub(crate) log_db: Option<LogDbLayer>,
     pub(crate) state_db: Option<StateDbHandle>,
     pub(crate) config_warnings: Vec<ConfigWarningNotification>,
@@ -313,7 +306,6 @@ pub(crate) struct MessageProcessorArgs {
     pub(crate) session_source: SessionSource,
     pub(crate) auth_manager: Arc<AuthManager>,
     pub(crate) runtime_auth_slot: Option<RuntimeAuthSlot>,
-    pub(crate) user_verification: Arc<crate::user_verification::Service>,
     pub(crate) installation_id: String,
     pub(crate) code_mode_session_provider: Option<Arc<dyn CodeModeSessionProvider>>,
     pub(crate) rpc_transport: AppServerRpcTransport,
@@ -335,7 +327,6 @@ impl MessageProcessor {
             startup_cwd,
             config_manager,
             environment_manager,
-            feedback,
             log_db,
             state_db,
             config_warnings,
@@ -343,7 +334,6 @@ impl MessageProcessor {
             session_source,
             auth_manager,
             runtime_auth_slot,
-            user_verification,
             installation_id,
             code_mode_session_provider,
             rpc_transport,
@@ -355,7 +345,6 @@ impl MessageProcessor {
             codex_login::GatewayLoginControl::for_runtime(&auth_manager.runtime_config());
         gateway_login_control.require_explicit_login();
         let thread_state_manager = ThreadStateManager::new();
-        outgoing.watch_user_verification_auth(Arc::clone(&auth_manager));
         // The thread store is intentionally process-scoped. Config reloads can
         // affect per-thread behavior, but they must not move newly started,
         // resumed, or forked threads to a different persistence backend/root.
@@ -421,7 +410,6 @@ impl MessageProcessor {
             let manager = ThreadManager::new(
                 config.as_ref(),
                 startup,
-                codex_core::CodexAppsToolsCache::default(),
                 Arc::new(CompositePluginProvider::local_and_remote()),
                 session_source,
                 environment_manager,
@@ -546,15 +534,7 @@ impl MessageProcessor {
             outgoing.clone(),
             Arc::clone(&environment_manager_for_requests),
         );
-        let feedback_processor = FeedbackRequestProcessor::new(
-            auth_manager.clone(),
-            Arc::clone(&thread_manager),
-            Arc::clone(&config),
-            config_manager.clone(),
-            feedback,
-            log_db.clone(),
-            state_db.clone(),
-        );
+        let feedback_processor = FeedbackRequestProcessor::new();
         let git_processor = GitRequestProcessor::new();
         let marketplace_processor =
             MarketplaceRequestProcessor::new(config_manager.clone(), Arc::clone(&thread_manager));
@@ -656,20 +636,7 @@ impl MessageProcessor {
             analytics_events_client.clone(),
             Arc::clone(&config),
             rpc_transport,
-            Arc::clone(&user_verification),
         );
-        let external_agent_config_processor =
-            ExternalAgentConfigRequestProcessor::new(ExternalAgentConfigRequestProcessorArgs {
-                outgoing: outgoing.clone(),
-                thread_manager: Arc::clone(&thread_manager),
-                thread_store: Arc::clone(&thread_store),
-                config_manager: config_manager.clone(),
-                config_processor: config_processor.clone(),
-                state_db,
-                analytics_events_client,
-                arg0_paths,
-                codex_home: config.codex_home.to_path_buf(),
-            });
         let environment_processor =
             EnvironmentRequestProcessor::new(thread_manager.environment_manager());
         let fs_processor = FsRequestProcessor::new(
@@ -684,7 +651,6 @@ impl MessageProcessor {
 
         Self {
             turn_admission,
-            user_verification,
             outgoing,
             startup_warnings: StartupWarnings {
                 config: config_warnings,
@@ -699,7 +665,6 @@ impl MessageProcessor {
             process_exec_processor,
             config_processor,
             environment_processor,
-            external_agent_config_processor,
             feedback_processor,
             fs_processor,
             git_processor,
@@ -971,9 +936,6 @@ impl MessageProcessor {
         self.account_processor
             .gateway_connection_closed(connection_id);
         self.request_serialization_queues.discard_closed().await;
-        self.outgoing
-            .disconnect_user_verification_connection(connection_id)
-            .await;
         session_state.mcp_event_streams.clear().await;
         if timeout(
             CONNECTION_RPC_DRAIN_TIMEOUT,
@@ -1231,52 +1193,12 @@ impl MessageProcessor {
             ClientRequest::Initialize { .. } => {
                 panic!("Initialize should be handled before initialized request dispatch");
             }
-            ClientRequest::UserVerificationCancel { params, .. } => {
-                self.outgoing
-                    .cancel_user_verification_request(&ConnectionRequestId {
-                        connection_id,
-                        request_id: params.request_id,
-                    })
-                    .await;
-                Ok(Some(UserVerificationCancelResponse {}.into()))
-            }
-            request @ (ClientRequest::UserVerificationStatus { .. }
+            ClientRequest::UserVerificationCancel { .. }
+            | ClientRequest::UserVerificationStatus { .. }
             | ClientRequest::UserVerificationEnroll { .. }
             | ClientRequest::UserVerificationDelete { .. }
-            | ClientRequest::UserVerificationVerify { .. }) => {
-                return Box::pin(async {
-                    // Keep verification temporaries out of unrelated RPCs' stack frames.
-                    let operation = match request {
-                        ClientRequest::UserVerificationStatus { .. } => {
-                            crate::user_verification::Operation::Status
-                        }
-                        ClientRequest::UserVerificationEnroll { .. } => {
-                            crate::user_verification::Operation::Enroll
-                        }
-                        ClientRequest::UserVerificationDelete { .. } => {
-                            crate::user_verification::Operation::Delete
-                        }
-                        ClientRequest::UserVerificationVerify { params, .. } => {
-                            crate::user_verification::Operation::Verify(params)
-                        }
-                        _ => unreachable!("matched a user-verification request"),
-                    };
-                    let response = self
-                        .user_verification
-                        .handle(
-                            operation,
-                            Arc::clone(&session.rpc_gate),
-                            request_context.cancellation.clone(),
-                            session.origin,
-                        )
-                        .await?;
-                    let (payload, check) = response.into_parts();
-                    self.outgoing
-                        .send_response_as_checked(request_id.clone(), payload, check)
-                        .await;
-                    Ok(())
-                })
-                .await;
+            | ClientRequest::UserVerificationVerify { .. } => {
+                Err(method_not_found("user verification is not available in this build"))
             }
             ClientRequest::ServerDiagnostics { .. } => Ok(Some(read_server_diagnostics().into())),
             ClientRequest::ConfigRead { params, .. } => self
@@ -1289,26 +1211,12 @@ impl MessageProcessor {
                     .windows_sandbox_readiness(&request_id)
                     .await
             }
-            ClientRequest::ExternalAgentConfigDetect { params, .. } => self
-                .external_agent_config_processor
-                .detect(params)
-                .await
-                .map(|response| Some(response.into())),
-            ClientRequest::ExternalAgentConfigImport { params, .. } => self
-                .external_agent_config_processor
-                .import(request_id.clone(), params)
-                .await
-                .map(|()| None),
-            ClientRequest::ExternalAgentConfigImportHistoryRecord { params, .. } => self
-                .external_agent_config_processor
-                .record_import_history(params)
-                .await
-                .map(|response| Some(response.into())),
-            ClientRequest::ExternalAgentConfigImportHistoriesRead { .. } => self
-                .external_agent_config_processor
-                .read_import_histories()
-                .await
-                .map(|response| Some(response.into())),
+            ClientRequest::ExternalAgentConfigDetect { .. }
+            | ClientRequest::ExternalAgentConfigImport { .. }
+            | ClientRequest::ExternalAgentConfigImportHistoryRecord { .. }
+            | ClientRequest::ExternalAgentConfigImportHistoriesRead { .. } => {
+                Err(method_not_found("external agent migration is not available in this build"))
+            }
             ClientRequest::ConfigValueWrite { params, .. } => {
                 self.config_processor.value_write(params).await.map(Some)
             }

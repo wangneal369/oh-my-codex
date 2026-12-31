@@ -204,7 +204,7 @@ async fn settings_notifications_keep_their_commit_across_postcommit_work(
         .await?;
     let mut initial = test.codex.restorable_thread_settings().await;
     // Restore only runtime model settings, without overwriting the committed plugin selection.
-    initial.disabled_plugin_ids = None;
+    initial.overrides.disabled_plugin_ids = None;
     let thread_settings = ThreadSettingsOverrides {
         model: Some(COMMITTED_MODEL.to_string()),
         approval_policy: Some(AskForApproval::Never),

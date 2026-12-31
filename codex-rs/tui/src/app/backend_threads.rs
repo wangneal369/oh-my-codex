@@ -13,11 +13,11 @@ impl App {
         for (id, _) in self.threads.agents.get(Some(root)).visible_threads() {
             let key = root.backend_id.thread(id);
             if key != root
-                && !self.threads.side_threads.contains_key(&id)
+                && !self.thread_ledger.side_threads.contains_key(&id)
                 && !self.threads.pending_server_profiles.contains_key(&id)
                 && self.check_thread_owner(key).is_ok()
                 && self.can_park_view(id)
-                && let Some(view) = self.thread_views.get_mut(key)
+                && let Some(view) = self.thread_ledger.get_mut(key)
             {
                 view.task_root = Some(root);
                 view.parked = Some(ParkedView::Agent);
@@ -33,25 +33,35 @@ impl App {
 
     /// Return the original subscription to normal agent routing before replaying approvals.
     pub(super) fn restore_parked_agents(&mut self, root: ThreadKey) {
-        if self.task_root != Some(root) {
+        if self.thread_ledger.current_mut().task_root != Some(root) {
             return;
         }
         for (id, entry) in self.threads.agents.get(Some(root)).visible_threads() {
             let key = root.backend_id.thread(id);
             if !entry.is_closed
-                && !self.threads.thread_event_channels.contains_key(&id)
+                && !self.thread_ledger.channels.contains_key(&id)
                 && self.check_thread_owner(key).is_ok()
-                && let Some(view) = self.thread_views.get_mut(key)
-                && matches!(view.parked, Some(ParkedView::Agent))
-                && view.task_root == Some(root)
-                && let Some(parked) = self.threads.parked_stores.get(&key)
-                && view.receives_from(&parked.store)
+                && let Some((store_id, store)) = self
+                    .thread_ledger
+                    .views
+                    .get_mut(&super::thread_views::ViewAddress::Thread(key))
+                    .filter(|view| {
+                        matches!(view.parked, Some(ParkedView::Agent))
+                            && view.task_root == Some(root)
+                    })
+                    .and_then(|view| {
+                        let parked = self.thread_ledger.parked_stores.get(&key)?;
+                        view.receives_from(parked.store_id)
+                            .then(|| (parked.store_id, Arc::clone(&parked.store)))
+                    })
             {
-                let mut channel = ThreadEventChannel::with_store(Arc::clone(&parked.store));
+                let mut channel = ThreadEventChannel::with_store(store_id, store);
                 channel.backend_id = Some(key.backend_id);
-                self.threads.parked_stores.remove(&key);
-                self.threads.thread_event_channels.insert(id, channel);
-                view.parked = None;
+                self.thread_ledger.parked_stores.remove(&key);
+                self.thread_ledger.channels.insert(id, channel);
+                if let Some(view) = self.thread_ledger.get_mut(key) {
+                    view.parked = None;
+                }
             }
         }
     }
@@ -63,40 +73,7 @@ impl App {
         session: &mut AppServerSession,
         thread_id: ThreadId,
     ) -> Result<bool> {
-        if let AppServerRequestHandle::Cloud(handle) = session.request_handle() {
-            if let Some(pending) = handle.unsubscribe_if_idle(thread_id.to_string()).await? {
-                if self
-                    .backend_registry
-                    .observe(session.backend_id(), thread_id)
-                {
-                    let key = session.backend_id().thread(thread_id);
-                    let store = self
-                        .threads
-                        .thread_event_channels
-                        .get(&thread_id)
-                        .map(|channel| &channel.store)
-                        .or_else(|| {
-                            self.threads
-                                .parked_stores
-                                .get(&key)
-                                .map(|parked| &parked.store)
-                        });
-                    if let Some(store) = store {
-                        let mut store = store.lock().await;
-                        store.pending_cloud_turn = Some(pending);
-                        store.poll_cloud_turn();
-                    }
-                    self.threads
-                        .overview
-                        .dispatched_requests
-                        .entry(thread_id)
-                        .or_default();
-                }
-                return Ok(false);
-            }
-        } else {
-            session.thread_unsubscribe(thread_id).await?;
-        }
+        session.thread_unsubscribe(thread_id).await?;
         self.forget_parked_root(session.backend_id().thread(thread_id));
         Ok(true)
     }
@@ -108,9 +85,9 @@ impl App {
     ) {
         let owner = session.backend_id();
         let local_destination = (owner == destination.backend_id).then_some(destination.thread_id);
-        for (id, channel) in &self.threads.thread_event_channels {
+        for (id, channel) in &self.thread_ledger.channels {
             if Some(*id) == local_destination
-                || self.threads.side_threads.contains_key(id)
+                || self.thread_ledger.side_threads.contains_key(id)
                 || self.saved_openings.preparing(*id, Some(channel))
                 || channel.backend_id.is_some_and(|backend| backend != owner)
             {
@@ -159,14 +136,14 @@ impl App {
                 .get(&id)
                 .is_some_and(|requests| !requests.is_empty())
         };
-        for (&key, parked) in &self.threads.parked_stores {
+        for (&key, parked) in &self.thread_ledger.parked_stores {
             if key == destination
                 || self.agents_overview.cloud_rows.contains(key)
                 || key.backend_id != owner
-                || self.thread_views.current_key() == Some(key)
+                || self.thread_ledger.current_key() == Some(key)
                 || self
-                    .threads
-                    .thread_event_channels
+                    .thread_ledger
+                    .channels
                     .contains_key(&key.thread_id)
                 || has_requests(key.thread_id)
                 || self.side_pair_key(key.thread_id).is_some()
@@ -178,9 +155,9 @@ impl App {
             {
                 continue;
             }
-            let view = self.thread_views.get(key);
+            let view = self.thread_ledger.get(key);
             if let Some(view) = view
-                && (!view.receives_from(&parked.store)
+                && (!view.receives_from(parked.store_id)
                     || !view.can_park()
                     || !view.focus_updates.is_empty()
                     || view.chat_widget.has_unsent_input()
@@ -228,8 +205,8 @@ impl App {
         for (key, parent) in idle.into_iter().map(|(_, key)| (key, None)).chain(agents) {
             if let Some(root) = parent
                 && (root == destination
-                    || self.task_root == Some(root)
-                    || self.threads.parked_stores.contains_key(&root))
+                    || self.thread_ledger.current_mut().task_root == Some(root)
+                    || self.thread_ledger.parked_stores.contains_key(&root))
             {
                 continue;
             }
@@ -251,13 +228,18 @@ impl App {
 /// A connector update can discard the editor while the server is still subscribed.
 /// Keep its child activity with this exact store until unsubscribe or replacement.
 pub(super) struct ParkedSubscription {
+    pub(super) store_id: super::thread_events::StoreId,
     pub(super) store: Arc<Mutex<ThreadEventStore>>,
     pub(super) invalidated: Option<ThreadKey>,
 }
 
 impl ParkedSubscription {
-    pub(super) fn new(store: Arc<Mutex<ThreadEventStore>>) -> Self {
+    pub(super) fn new(
+        store_id: super::thread_events::StoreId,
+        store: Arc<Mutex<ThreadEventStore>>,
+    ) -> Self {
         Self {
+            store_id,
             store,
             invalidated: None,
         }
@@ -267,12 +249,6 @@ impl ParkedSubscription {
 #[derive(Default)]
 pub(super) struct BackendThreads {
     pub(super) overview: agents_overview::OverviewThreads,
-    pub(super) thread_event_channels: HashMap<ThreadId, ThreadEventChannel>,
-    /// Saved composer input for conversations that may need a fresh editor.
-    pub(super) input_states: HashMap<ThreadKey, ThreadInputState>,
-    /// Subscribed root views and replay buffers for running turns across navigation.
-    pub(super) parked_stores: HashMap<ThreadKey, ParkedSubscription>,
-    pub(super) thread_event_listener_tasks: HashMap<ThreadId, JoinHandle<()>>,
     pub(super) agents: TaskAgents,
     /// In-flight remote selections; confirmed settings live in each task's server snapshot.
     pub(super) pending_server_profiles: HashMap<ThreadId, PermissionProfileSelection>,
@@ -280,7 +256,6 @@ pub(super) struct BackendThreads {
     pub(super) pending_feedback: HashMap<ThreadKey, Vec<Box<dyn HistoryCell>>>,
     pub(super) renames:
         HashMap<ThreadKey, (super::RenameOrigin, crate::reactive::edits::Edits<String>)>,
-    pub(super) side_threads: HashMap<ThreadId, SideThreadState>,
     pub(super) sidebars: HashMap<Option<ThreadId>, sidebar::SidebarPane>,
     pub(super) abandoned_side_threads: HashSet<ThreadId>,
     pub(super) pending_realtime_speech_replay: HashMap<ThreadId, Vec<(String, ThreadItemPayload)>>,
@@ -309,66 +284,6 @@ pub(super) struct BackendThreads {
     pub(super) dots: dots::State,
 }
 
-impl BackendThreads {
-    pub(super) fn side_channel(&self, key: ThreadKey) -> Option<&ThreadEventChannel> {
-        self.thread_event_channels
-            .get(&key.thread_id)
-            .filter(|channel| {
-                channel.backend_id == Some(key.backend_id)
-                    && self.side_threads.contains_key(&key.thread_id)
-            })
-    }
-
-    pub(super) fn live_side_channel(&self, key: ThreadKey) -> Option<&ThreadEventChannel> {
-        self.side_channel(key).filter(|channel| {
-            channel.attachment() == ThreadEventAttachment::Live
-                && !channel.archived
-                && !channel.history_may_be_incomplete
-        })
-    }
-
-    pub(super) fn retains_side_view(&self, key: ThreadKey, view: &ThreadView) -> bool {
-        self.live_side_channel(key)
-            .is_some_and(|channel| view.receives_from(&channel.store) && view.can_park())
-    }
-
-    /// An outgoing Cloud probe can settle idle without another notification.
-    pub(super) async fn prune_parked_stores(&mut self, views: &ThreadViews) {
-        let mut idle = Vec::new();
-        for (key, parked) in &self.parked_stores {
-            if parked.invalidated.is_none()
-                && !views.owns_parked_view(*key, &parked.store)
-                && !parked.store.lock().await.has_parked_turn()
-            {
-                idle.push(*key);
-            }
-        }
-        for key in idle {
-            self.retire_parked_subscription(key);
-        }
-    }
-
-    /// Successful handoffs take the original store and keep the tree. All
-    /// other releases retire both, including when the editor is already gone.
-    pub(super) fn retire_parked_subscription(&mut self, key: ThreadKey) {
-        if self.parked_stores.remove(&key).is_some() {
-            self.agents.roots.remove(&key);
-        }
-    }
-
-    pub(super) fn forget_parked_stores(&mut self, owner: BackendId) {
-        let keys: Vec<_> = self
-            .parked_stores
-            .keys()
-            .copied()
-            .filter(|key| key.backend_id == owner)
-            .collect();
-        for key in keys {
-            self.retire_parked_subscription(key);
-        }
-    }
-}
-
 impl App {
     /// Update durable replay before navigation and live delivery for parked conversations.
     pub(super) async fn observe_parked_root_event(
@@ -379,45 +294,22 @@ impl App {
         use super::app_server_event_targets::ServerNotificationThreadTarget;
         use super::app_server_event_targets::server_notification_thread_target;
         self.observe_cloud_row(owner, event);
-        if let AppServerEvent::CloudInventoryChanged(Some(event)) = event
-            && let ServerNotification::ThreadClosed(closed) = event.as_ref()
-            && let Ok(id) = ThreadId::from_string(&closed.thread_id)
-            && self.agents_overview.cloud_rows.contains(owner.thread(id))
-            && let Some(channel) = self.threads.thread_event_channels.get_mut(&id)
-            && channel.backend_id.is_none_or(|backend| backend == owner)
-        {
-            // A foreground stream may predate its settings snapshot. Once
-            // parked it needs a new snapshot before local-only promotion.
-            channel.mark_history_gap();
-        }
-        if self.threads.parked_stores.is_empty() {
+        if self.thread_ledger.parked_stores.is_empty() {
             return;
         }
         let notification = match event {
-            AppServerEvent::ServerNotification(n)
-            | AppServerEvent::CloudInventoryChanged(Some(n)) => n.as_ref(),
+            AppServerEvent::ServerNotification(n) => n.as_ref(),
             AppServerEvent::Lagged { .. } | AppServerEvent::Disconnected { .. } => {
-                self.threads.forget_parked_stores(owner);
+                self.thread_ledger
+                    .forget_parked_stores(owner, &mut self.threads.agents);
                 self.invalidate_parked_views(owner);
                 return;
             }
-            AppServerEvent::ThreadStreamDisconnected(error) => {
-                if let Ok(id) = ThreadId::from_string(&error.thread_id) {
-                    self.forget_parked_root(owner.thread(id));
-                }
-                return;
-            }
-            AppServerEvent::ThreadStreamReconnected(id) => {
-                if let Ok(id) = ThreadId::from_string(id) {
-                    self.forget_parked_root(owner.thread(id));
-                }
-                return;
-            }
-            AppServerEvent::CloudInventoryChanged(None) | AppServerEvent::ServerRequest(_) => {
+            AppServerEvent::ServerRequest(_) => {
                 return;
             }
         };
-        let inventory = matches!(event, AppServerEvent::CloudInventoryChanged(_));
+        let inventory = false;
         let ServerNotificationThreadTarget::Thread(id) =
             server_notification_thread_target(notification)
         else {
@@ -431,7 +323,7 @@ impl App {
                     ServerNotification::AccountRateLimitsUpdated(update)
                         if owner != self.selected_backend_id() =>
                     {
-                        for (key, view) in self.thread_views.iter_mut() {
+                        for (key, view) in self.thread_ledger.iter_mut() {
                             if key.is_some_and(|key| key.backend_id == owner)
                                 && view.parked.is_some()
                             {
@@ -457,7 +349,7 @@ impl App {
                 ServerNotification::ThreadArchived(_) | ServerNotification::ThreadDeleted(_)
             );
         let mut live = std::borrow::Cow::Borrowed(notification);
-        if affects_stream && let Some(parked) = self.threads.parked_stores.get(&key) {
+        if affects_stream && let Some(parked) = self.thread_ledger.parked_stores.get(&key) {
             let store = parked.store.lock().await;
             if store.replays_discarded_fragment(notification) {
                 return;
@@ -469,8 +361,8 @@ impl App {
         let notification = live.as_ref();
         let receives = affects_stream
             && self
-                .threads
-                .observe_parked_notification(key, notification, &self.thread_views)
+                .thread_ledger
+                .observe_parked_notification(key, notification, &mut self.threads.agents)
                 .await;
         if affects_stream && let ServerNotification::ThreadStarted(started) = notification {
             self.observe_parked_subagent(key, &started.thread);
@@ -505,49 +397,5 @@ impl App {
         } else {
             self.handle_background_notification(key, live.into_owned());
         }
-    }
-}
-
-impl BackendThreads {
-    /// Replay-only stores end with their original turn. A subscribed root view
-    /// continues across turn boundaries until its stream detaches or loses events.
-    async fn observe_parked_notification(
-        &mut self,
-        key: ThreadKey,
-        notification: &ServerNotification,
-        views: &ThreadViews,
-    ) -> bool {
-        let Some(parked) = self.parked_stores.get(&key) else {
-            return false;
-        };
-        let has_view = views.owns_parked_view(key, &parked.store);
-        let subscribed = has_view || parked.invalidated.is_some();
-        let mut store = parked.store.lock().await;
-        store.poll_cloud_turn();
-        let ended = matches!(
-            notification,
-            ServerNotification::ThreadArchived(_)
-                | ServerNotification::ThreadClosed(_)
-                | ServerNotification::ThreadDeleted(_)
-        );
-        // A resident view can start a new turn after observing the previous completion.
-        let unexpected_start = matches!(notification, ServerNotification::TurnStarted(start)
-            if store.parked_cloud_probe.is_none()
-                && store.active_turn_id().map_or(!subscribed, |active| active != start.turn.id));
-        store.push_notification_ref(notification);
-        if unexpected_start && subscribed {
-            // A missing completion invalidates replay, but the server still owns this stream.
-            store.buffer_truncated = true;
-            return false;
-        }
-        if ended
-            || unexpected_start
-            || (!subscribed && (store.buffer_truncated || !store.has_parked_turn()))
-        {
-            drop(store);
-            self.retire_parked_subscription(key);
-            return false;
-        }
-        has_view
     }
 }

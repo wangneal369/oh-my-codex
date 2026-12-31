@@ -13,7 +13,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-codex-backend-client = { workspace = true }
 codex-extension-api = { workspace = true }
 codex-features = { workspace = true }
 codex-http-client = { workspace = true }

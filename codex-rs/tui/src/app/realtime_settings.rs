@@ -87,7 +87,7 @@ impl App {
                 .apply()
                 .await
         {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .add_error_message(format!("Failed to save audio setting: {error}"));
             return;
         }
@@ -103,22 +103,22 @@ impl App {
                     .and_then(|audio| audio.get(key).cloned());
                 let channel_overridden = key == "microphone" && audio.microphone_channel.is_some();
                 self.local_settings.audio = Ok(audio);
-                self.chat_widget.local_settings.audio = self.local_settings.audio.clone();
+                self.thread_ledger.current_mut().chat_widget.local_settings.audio = self.local_settings.audio.clone();
                 if channel_overridden {
-                    self.chat_widget.add_error_message("Input device saved, but the input channel is overridden by another configuration layer. Update that override before starting voice.".into());
+                    self.thread_ledger.current_mut().chat_widget.add_error_message("Input device saved, but the input channel is overridden by another configuration layer. Update that override before starting voice.".into());
                 } else if effective == value {
-                    self.chat_widget.add_info_message(
+                    self.thread_ledger.current_mut().chat_widget.add_info_message(
                         "Audio setting saved. Applies to your next voice conversation.".to_string(),
                         /*hint*/ None,
                     );
                 } else {
-                    self.chat_widget.add_error_message(
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(
                         "Audio setting was saved but is overridden by another configuration layer."
                             .to_string(),
                     );
                 }
             }
-            Err(error) => self.chat_widget.add_error_message(format!(
+            Err(error) => self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                 "Audio setting was saved, but effective settings could not be read: {error}"
             )),
         }
@@ -156,7 +156,7 @@ impl App {
 
     pub(super) async fn ensure_voice_account(&mut self) -> bool {
         if let Err(error) = self.realtime_call_client.voice_provider(&self.config).await {
-            self.chat_widget.add_error_message(error.to_string());
+            self.thread_ledger.current_mut().chat_widget.add_error_message(error.to_string());
             return false;
         }
         true

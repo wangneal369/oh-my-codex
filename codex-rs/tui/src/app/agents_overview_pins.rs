@@ -130,31 +130,13 @@ impl OverviewPins {
 
     pub(super) async fn load_device(
         &mut self,
-        handle: &AppServerRequestHandle,
-        codex_home: &Path,
-        known: HashSet<ThreadId>,
-        threads: &mut OverviewThreads,
-        discovery: Option<&mut AgentsOverviewDiscovery>,
-        refresh_older_pins: bool,
+        _handle: &AppServerRequestHandle,
+        _codex_home: &Path,
+        _known: HashSet<ThreadId>,
+        _threads: &mut OverviewThreads,
+        _discovery: Option<&mut AgentsOverviewDiscovery>,
+        _refresh_older_pins: bool,
     ) {
-        let AppServerRequestHandle::Cloud(cloud) = handle else {
-            return;
-        };
-        let Some(viewer) = cloud.viewer() else {
-            self.device = None;
-            self.retry_device_read = false;
-            return;
-        };
-        if let Err(error) = self.read_device(pin_file(codex_home, viewer)).await {
-            tracing::warn!(%error, "failed to load cloud pins from this device");
-        }
-        if let (Some(device), Some(page)) = (&mut self.device, discovery) {
-            device
-                .resolve(known, threads, page, refresh_older_pins, |id| async move {
-                    cloud.discover_thread(&id.to_string()).await
-                })
-                .await;
-        }
     }
 
     async fn read_device(&mut self, file: PathBuf) -> color_eyre::Result<()> {

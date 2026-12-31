@@ -108,6 +108,17 @@ pub(super) struct CachedProjectRootName {
 }
 
 impl ChatWidget {
+    pub(super) fn has_status_line_items(&self) -> bool {
+        let (items, _) = self.status_line_items_with_invalids();
+        if self.dot_room.is_some() {
+            items
+                .into_iter()
+                .any(|item| visible_in_dot(item.preview_item()))
+        } else {
+            !items.is_empty()
+        }
+    }
+
     fn status_surface_selections(&self) -> StatusSurfaceSelections {
         let (status_line_items, invalid_status_line_items) = self.status_line_items_with_invalids();
         let (terminal_title_items, invalid_terminal_title_items) =
@@ -214,7 +225,7 @@ impl ChatWidget {
             return;
         }
         let enabled = !selections.status_line_items.is_empty();
-        self.bottom_pane.set_status_line_enabled(enabled);
+        self.sync_bottom_pane_surface();
         if !enabled {
             self.set_status_line(/*status_line*/ None);
             return;

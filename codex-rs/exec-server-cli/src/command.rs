@@ -17,7 +17,6 @@ use codex_websocket_auth::WebsocketAuthArgs;
 use crate::config::load_exec_server_config;
 use crate::config::load_exec_server_remote_auth_provider;
 use crate::config::read_chatgpt_stdin_auth;
-use crate::exec_server_auth;
 use crate::exec_server_credential::ExecutorCredentialPipe;
 use crate::exec_server_telemetry;
 use crate::exec_server_telemetry::ParentLifetime;
@@ -279,15 +278,7 @@ impl ExecServerCommand {
                 );
                 codex_model_provider::auth_provider_from_auth(&auth)
             } else if self.aws_sigv4 {
-                exec_server_auth::aws_sigv4_auth_provider(
-                    codex_aws_auth::AwsAuthConfig {
-                        profile: self.aws_profile,
-                        region: self.aws_region,
-                        service: self.aws_service,
-                    },
-                    config.http_client_factory(),
-                )
-                .await?
+                anyhow::bail!("AWS SigV4 authentication is not available in this build")
             } else if let Some(provider) = registration_auth {
                 provider
             } else {
@@ -331,16 +322,6 @@ impl ExecServerCommand {
             }
             remote_config.request_dispatch_mode = self.request_dispatch_mode;
             let remote_config = remote_config.with_telemetry(telemetry);
-            let statsig = if self.command.is_none() {
-                config
-                    .start_statsig(
-                        codex_core::statsig::StatsigSurface::RemoteExecutor,
-                        codex_core::statsig::HostIdentity::Installation,
-                    )
-                    .await
-            } else {
-                None
-            };
             let (shutdown_sender, shutdown_receiver) = tokio::sync::oneshot::channel();
             #[cfg(target_os = "macos")]
             let runtime_paths = runtime_paths.with_allowed_symlinked_codex_home(
@@ -378,7 +359,6 @@ impl ExecServerCommand {
                 exec_server_telemetry::ShutdownBehavior::Graceful(shutdown_sender),
             )
             .await;
-            codex_core::statsig::StatsigRuntime::finish(statsig).await;
             if let Some(provider) = credential_provider {
                 provider.check_pipe_failure()?;
             }
@@ -398,22 +378,6 @@ impl ExecServerCommand {
                 config_result.ok()
             };
             let (_otel, telemetry) = exec_server_telemetry::init(config.as_ref());
-            let statsig = match &config {
-                Some(config)
-                    if config
-                        .config_layer_stack
-                        .ensure_config_server_applied()
-                        .is_ok() =>
-                {
-                    config
-                        .start_statsig(
-                            codex_core::statsig::StatsigSurface::ExecServer,
-                            codex_core::statsig::HostIdentity::LocalAccount,
-                        )
-                        .await
-                }
-                Some(_) | None => None,
-            };
             #[cfg(target_os = "macos")]
             let runtime_paths = runtime_paths.with_allowed_symlinked_codex_home(
                 config.as_ref().and_then(|config| {
@@ -442,9 +406,7 @@ impl ExecServerCommand {
                 ParentLifetime::Independent,
                 exec_server_telemetry::ShutdownBehavior::Immediate,
             );
-            let result = run.await.map_err(anyhow::Error::from_boxed);
-            codex_core::statsig::StatsigRuntime::finish(statsig).await;
-            result
+            run.await.map_err(anyhow::Error::from_boxed)
         }
     }
 

@@ -40,7 +40,7 @@ async fn confirm_permission_selection(
 fn trust_launch_folder(app: &mut App) {
     for cwd in [
         app.config.cwd.to_path_buf(),
-        app.chat_widget.config_ref().cwd.to_path_buf(),
+        app.thread_ledger.current().chat_widget.config_ref().cwd.to_path_buf(),
     ] {
         crate::legacy_core::config::set_project_trust_level(
             &app.config.codex_home,
@@ -51,7 +51,7 @@ fn trust_launch_folder(app: &mut App) {
     }
     let projects = serde_json::json!({
         app.config.cwd.display().to_string(): {"trust_level": "trusted"},
-        app.chat_widget.config_ref().cwd.display().to_string(): {"trust_level": "trusted"},
+        app.thread_ledger.current().chat_widget.config_ref().cwd.display().to_string(): {"trust_level": "trusted"},
     });
     app.cli_kv_overrides.push((
         "projects".into(),
@@ -90,7 +90,7 @@ async fn command_center_new_keeps_startup_draft_visible_through_handoff() -> Res
         assert!(screen_text.contains("draft during startup"));
         assert!(!screen_text.contains("Loading task"));
         assert_eq!(
-            app.chat_widget.composer_text_with_pending(),
+            app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
             "draft during startup"
         );
 
@@ -161,28 +161,28 @@ async fn review_regression_agents_overview_creation_is_fresh_but_returning_is_no
         tui.pause_events();
         app.new_agents_overview_session(&mut tui, &mut server, /*cwd*/ None)
             .await?;
-        let original = app.chat_widget.thread_id().expect("new dashboard task");
-        assert_eq!(app.chat_widget.current_model(), model);
-        let created = render(&app.chat_widget);
+        let original = app.thread_ledger.current_mut().chat_widget.thread_id().expect("new dashboard task");
+        assert_eq!(app.thread_ledger.current().chat_widget.current_model(), model);
+        let created = render(&app.thread_ledger.current_mut().chat_widget);
         assert_eq!(has_stars(&created), model == "gpt-6-astra", "{model}");
         if model != "gpt-6-astra" {
-            app.chat_widget.set_model("gpt-6-astra");
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget.set_model("gpt-6-astra");
+            app.thread_ledger.current_mut().chat_widget
                 .on_sparkle_model_selected_from_picker("gpt-6-astra");
-            assert!(has_stars(&render(&app.chat_widget)));
+            assert!(has_stars(&render(&app.thread_ledger.current_mut().chat_widget)));
         }
         app.harness_overrides.model = Some("gpt-6-astra".into());
         app.new_agents_overview_session(&mut tui, &mut server, /*cwd*/ None)
             .await?;
-        assert_ne!(app.chat_widget.thread_id(), Some(original));
+        assert_ne!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(original));
         app.select_agents_overview_thread(&mut tui, &mut server, original)
             .await?;
-        assert_eq!(app.chat_widget.thread_id(), Some(original));
-        let returned = render(&app.chat_widget);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(original));
+        let returned = render(&app.thread_ledger.current_mut().chat_widget);
         assert!(!has_stars(&returned));
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .on_sparkle_model_selected_from_picker("gpt-6-astra");
-        assert!(!has_stars(&render(&app.chat_widget)));
+        assert!(!has_stars(&render(&app.thread_ledger.current_mut().chat_widget)));
         if model == "gpt-6-astra" {
             let before_footer = |output: &str| {
                 output
@@ -285,7 +285,7 @@ async fn command_center_new_reads_server_defaults_for_actual_destination() -> Re
         if mode == "local-cli-model" {
             app.harness_overrides.model = Some("cli-model".into());
         }
-        app.chat_widget.set_service_tier(Some("priority".into()));
+        app.thread_ledger.current_mut().chat_widget.set_service_tier(Some("priority".into()));
         app.harness_overrides.cwd = Some(launch.path().to_path_buf());
         app.config = ConfigBuilder::default()
             .codex_home(client_home.path().to_path_buf())
@@ -327,12 +327,7 @@ async fn command_center_new_reads_server_defaults_for_actual_destination() -> Re
             server = server.with_remote_cwd_override(Some(launch.path().to_path_buf()));
         }
         if mode.starts_with("remote") && !launch_override {
-            app.app_server_target = AppServerTarget::Remote {
-                endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-                    websocket_url: "ws://127.0.0.1:1".into(),
-                    auth_token: None,
-                },
-            };
+            app.app_server_target = AppServerTarget::Embedded;
             let mut restored = app.config.clone();
             restored
                 .permissions
@@ -392,7 +387,7 @@ async fn command_center_new_reads_server_defaults_for_actual_destination() -> Re
         assert_eq!(starts.len(), 1, "{mode} {expected_cwd}");
         assert!(starts[0]["approvalsReviewer"].is_null());
         assert_eq!(
-            app.chat_widget.config_ref().approvals_reviewer,
+            app.thread_ledger.current().chat_widget.config_ref().approvals_reviewer,
             ApprovalsReviewer::User
         );
         assert_eq!(
@@ -491,7 +486,7 @@ async fn command_center_new_preserves_explicit_choices_and_managed_defaults() ->
         trust_launch_folder(&mut app);
         for cwd in [
             app.config.cwd.as_path(),
-            app.chat_widget.config_ref().cwd.as_path(),
+            app.thread_ledger.current().chat_widget.config_ref().cwd.as_path(),
         ] {
             crate::legacy_core::config::set_project_trust_level(
                 server_home.path(),
@@ -555,18 +550,12 @@ async fn command_center_new_read_failure_keeps_overview_and_does_not_start() -> 
     ] {
         let (mut app, mut events, _) = make_test_app_with_channels().await;
         if capability == HistoryCapabilities::ThreadStartDuringLegacyShutdown {
-            app.app_server_target = AppServerTarget::LocalDaemon {
-                endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-                    websocket_url: "ws://127.0.0.1:1".into(),
-                    auth_token: None,
-                },
-                allow_embedded_fallback: false,
-            };
+            app.app_server_target = AppServerTarget::Embedded;
         }
         trust_launch_folder(&mut app);
         app.harness_overrides.model = Some("local-model".into());
         let view = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
-        app.chat_widget.show_bottom_pane_view(Box::new(view));
+        app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
         let (mut server, requests, proxy) = start_recording_app_server_with_history(
             &app.config,
             capability,
@@ -594,7 +583,7 @@ async fn command_center_new_read_failure_keeps_overview_and_does_not_start() -> 
         assert_eq!(app.local_settings.tui.status_line_use_colors, source_colors);
         assert!(app.threads.overview.dispatched_requests.is_empty());
         assert!(
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .selected_index_for_present_view(AGENTS_OVERVIEW_VIEW_ID)
                 .is_some()
         );
@@ -625,7 +614,7 @@ async fn command_center_new_read_failure_keeps_overview_and_does_not_start() -> 
                     "command_center_daemon_shutting_down"
                 },
                 crate::chatwidget::tests::helpers::render_bottom_popup(
-                    &app.chat_widget,
+                    &app.thread_ledger.current_mut().chat_widget,
                     /*width*/ 80,
                 )
             );
@@ -633,7 +622,7 @@ async fn command_center_new_read_failure_keeps_overview_and_does_not_start() -> 
             insta::assert_snapshot!(
                 "command_center_session_start_error",
                 crate::chatwidget::tests::helpers::render_bottom_popup(
-                    &app.chat_widget,
+                    &app.thread_ledger.current_mut().chat_widget,
                     /*width*/ 80,
                 )
             );
@@ -672,21 +661,21 @@ async fn command_center_new_preserves_permissions_across_sessions() -> Result<()
         app.new_agents_overview_session(&mut tui, &mut server, /*cwd*/ None)
             .await?;
         assert_eq!(
-            app.chat_widget.config_ref().approvals_reviewer,
+            app.thread_ledger.current().chat_widget.config_ref().approvals_reviewer,
             ApprovalsReviewer::User
         );
         assert_eq!(
             (
-                app.chat_widget
+                app.thread_ledger.current().chat_widget
                     .config_ref()
                     .permissions
                     .permission_profile(),
-                app.chat_widget
+                app.thread_ledger.current().chat_widget
                     .config_ref()
                     .permissions
                     .approval_policy
                     .value(),
-                app.chat_widget
+                app.thread_ledger.current().chat_widget
                     .config_ref()
                     .permissions
                     .active_permission_profile(),
@@ -723,9 +712,7 @@ async fn command_center_new_preserves_only_selected_server_profiles() -> Result<
         .codex_home(home.path().into())
         .build()
         .await?;
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:8765")?,
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     let client = crate::start_embedded_app_server(
         codex_arg0::Arg0DispatchPaths::default(),
         server_config,
@@ -733,7 +720,6 @@ async fn command_center_new_preserves_only_selected_server_profiles() -> Result<
         LoaderOverrides::default(),
         /*strict_config*/ false,
         CloudConfigBundleLoader::default(),
-        codex_feedback::CodexFeedback::new(),
         Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
         Default::default(),
         &mut codex_app_server_client::EmbeddedStorage::default(),
@@ -762,20 +748,20 @@ async fn command_center_new_preserves_only_selected_server_profiles() -> Result<
     app.enqueue_primary_thread_session(started.session, started.turns)
         .await?;
     app.runtime_permission_profile_override = Some(
-        RuntimePermissionProfileOverride::from_restored_config(app.chat_widget.config_ref()),
+        RuntimePermissionProfileOverride::from_restored_config(app.thread_ledger.current().chat_widget.config_ref()),
     );
     let mut tui = make_test_tui()?;
     tui.pause_events();
     app.new_agents_overview_session(&mut tui, &mut server, /*cwd*/ None)
         .await?;
     assert_eq!(
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .config_ref()
             .permissions
             .active_permission_profile(),
         Some(ActivePermissionProfile::new(":workspace"))
     );
-    let thread_id = app.chat_widget.thread_id().expect("new session");
+    let thread_id = app.thread_ledger.current_mut().chat_widget.thread_id().expect("new session");
     let other = server.start_thread(&app.config).await?.session.thread_id;
     // Exercise the persisted-history attachment path rather than blank-task reuse.
     app.threads.overview.blank_sessions.remove(&thread_id);
@@ -807,12 +793,12 @@ async fn command_center_new_preserves_only_selected_server_profiles() -> Result<
     )
     .await;
     let view = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
-    app.chat_widget.show_bottom_pane_view(Box::new(view));
+    app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
     app.new_agents_overview_session(&mut tui, &mut server, /*cwd*/ None)
         .await?;
-    assert_ne!(app.chat_widget.thread_id(), Some(thread_id));
+    assert_ne!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(thread_id));
     assert_eq!(
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .config_ref()
             .permissions
             .active_permission_profile(),
@@ -823,12 +809,12 @@ async fn command_center_new_preserves_only_selected_server_profiles() -> Result<
     );
     assert_eq!(
         (
-            app.chat_widget
+            app.thread_ledger.current().chat_widget
                 .config_ref()
                 .permissions
                 .approval_policy
                 .value(),
-            app.chat_widget.config_ref().approvals_reviewer,
+            app.thread_ledger.current().chat_widget.config_ref().approvals_reviewer,
         ),
         (AskForApproval::OnRequest.to_core(), ApprovalsReviewer::User)
     );
@@ -847,21 +833,21 @@ async fn command_center_new_preserves_only_selected_server_profiles() -> Result<
             Some(home.path()),
         );
         assert_eq!(
-            app.chat_widget.thread_id(),
+            app.thread_ledger.current_mut().chat_widget.thread_id(),
             Some(target),
             "{}",
             crate::chatwidget::tests::helpers::render_bottom_popup(
-                &app.chat_widget,
+                &app.thread_ledger.current_mut().chat_widget,
                 /*width*/ 120
             )
         );
     }
     for attempt in 0..3 {
-        let previous_thread_id = app.chat_widget.thread_id();
+        let previous_thread_id = app.thread_ledger.current_mut().chat_widget.thread_id();
         app.new_agents_overview_session(&mut tui, &mut server, /*cwd*/ None)
             .await?;
-        assert_ne!(app.chat_widget.thread_id(), previous_thread_id);
-        let config = app.chat_widget.config_ref();
+        assert_ne!(app.thread_ledger.current_mut().chat_widget.thread_id(), previous_thread_id);
+        let config = app.thread_ledger.current().chat_widget.config_ref();
         assert_eq!(
             (
                 config.permissions.active_permission_profile(),
@@ -881,7 +867,7 @@ async fn command_center_new_preserves_only_selected_server_profiles() -> Result<
             app.threads
                 .overview
                 .selected_permission_profiles
-                .remove(&app.chat_widget.thread_id().unwrap());
+                .remove(&app.thread_ledger.current_mut().chat_widget.thread_id().unwrap());
             app.select_permission_profile(&mut server, selection.clone())
                 .await;
             assert!(!app.reject_pending_permission_change());
@@ -895,9 +881,7 @@ async fn command_center_new_preserves_only_selected_server_profiles() -> Result<
 async fn command_center_new_restores_blank_drafts_and_builtin_permissions() -> Result<()> {
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
     trust_launch_folder(&mut app);
-    app.app_server_target = AppServerTarget::Remote {
-        endpoint: crate::resolve_remote_addr("ws://127.0.0.1:8765")?,
-    };
+    app.app_server_target = AppServerTarget::Embedded;
     app.cli_kv_overrides.push((
         "approvals_reviewer".into(),
         TomlValue::String("auto_review".into()),
@@ -916,17 +900,17 @@ async fn command_center_new_restores_blank_drafts_and_builtin_permissions() -> R
     tui.pause_events();
     let started = server.start_thread(&app.config).await?;
     let startup = started.session.thread_id;
-    app.pending_startup_thread_start = true;
+    app.dispatcher.startup_thread_start = true;
     app.handle_startup_thread_started(&mut server, Ok(started))
         .await?;
-    app.chat_widget.insert_str("Background draft");
+    app.thread_ledger.current_mut().chat_widget.insert_str("Background draft");
     app.new_agents_overview_session(&mut tui, &mut server, /*cwd*/ None)
         .await?;
     assert_eq!(app.threads.overview.unused_startup_thread, None);
     app.select_agents_overview_thread(&mut tui, &mut server, startup)
         .await?;
-    assert_eq!(app.chat_widget.thread_id(), Some(startup));
-    app.chat_widget.set_model("gpt-local-choice");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(startup));
+    app.thread_ledger.current_mut().chat_widget.set_model("gpt-local-choice");
     app.start_fresh_session(
         &mut tui,
         &mut server,
@@ -935,22 +919,22 @@ async fn command_center_new_restores_blank_drafts_and_builtin_permissions() -> R
         /*new_thread_name*/ None,
     )
     .await;
-    let first = app.chat_widget.thread_id().unwrap();
+    let first = app.thread_ledger.current_mut().chat_widget.thread_id().unwrap();
     server
         .thread_set_name(first, "Blank session".into())
         .await?;
-    app.chat_widget.insert_str("Keep this unsent draft");
+    app.thread_ledger.current_mut().chat_widget.insert_str("Keep this unsent draft");
     app.new_agents_overview_session(&mut tui, &mut server, /*cwd*/ None)
         .await?;
-    let other = app.chat_widget.thread_id().unwrap();
+    let other = app.thread_ledger.current_mut().chat_widget.thread_id().unwrap();
     app.select_agents_overview_thread(&mut tui, &mut server, startup)
         .await?;
-    assert_eq!(app.chat_widget.current_model(), "gpt-local-choice");
+    assert_eq!(app.thread_ledger.current().chat_widget.current_model(), "gpt-local-choice");
     app.select_agents_overview_thread(&mut tui, &mut server, first)
         .await?;
-    assert_eq!(app.chat_widget.thread_id(), Some(first));
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(first));
     assert_eq!(
-        app.chat_widget.thread_name().as_deref(),
+        app.thread_ledger.current_mut().chat_widget.thread_name().as_deref(),
         Some("Blank session")
     );
     assert!(recorded_params(&requests, "thread/resume").is_empty());
@@ -962,11 +946,11 @@ async fn command_center_new_restores_blank_drafts_and_builtin_permissions() -> R
             })
     );
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "Keep this unsent draft"
     );
     insta::assert_snapshot!(
-        crate::chatwidget::tests::helpers::render_bottom_popup(&app.chat_widget, /*width*/ 80)
+        crate::chatwidget::tests::helpers::render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80)
             .lines().next().unwrap(), @"› Keep this unsent draft");
     // Seed persisted history without sending the user's draft. Subsequent navigation
     // must exercise thread/resume, including its restoration of permission settings.
@@ -981,9 +965,9 @@ async fn command_center_new_restores_blank_drafts_and_builtin_permissions() -> R
     for profile_id in [":read-only", ":workspace"] {
         app.select_agents_overview_thread(&mut tui, &mut server, first)
             .await?;
-        assert_eq!(app.chat_widget.thread_id(), Some(first));
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(first));
         assert_eq!(
-            app.chat_widget.composer_text_with_pending(),
+            app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
             "Keep this unsent draft"
         );
         app.select_permission_profile(
@@ -1008,7 +992,7 @@ async fn command_center_new_restores_blank_drafts_and_builtin_permissions() -> R
                 for target in [other, first] {
                     app.select_agents_overview_thread(&mut tui, &mut server, target)
                         .await?;
-                    assert_eq!(app.chat_widget.thread_id(), Some(target));
+                    assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(target));
                 }
             }
             app.new_agents_overview_session(&mut tui, &mut server, /*cwd*/ None)
@@ -1022,11 +1006,11 @@ async fn command_center_new_restores_blank_drafts_and_builtin_permissions() -> R
             );
             assert_eq!(
                 (
-                    app.chat_widget
+                    app.thread_ledger.current_mut().chat_widget
                         .config_ref()
                         .permissions
                         .active_permission_profile(),
-                    app.chat_widget.config_ref().approvals_reviewer
+                    app.thread_ledger.current().chat_widget.config_ref().approvals_reviewer
                 ),
                 (
                     Some(ActivePermissionProfile::new(profile_id)),
@@ -1038,7 +1022,7 @@ async fn command_center_new_restores_blank_drafts_and_builtin_permissions() -> R
     app.select_agents_overview_thread(&mut tui, &mut server, first)
         .await?;
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "Keep this unsent draft"
     );
     assert!(recorded_params(&requests, "turn/start").is_empty());
@@ -1069,12 +1053,12 @@ async fn command_center_new_restores_blank_drafts_and_builtin_permissions() -> R
     app.select_agents_overview_thread(&mut tui, &mut server, startup)
         .await?;
     assert_eq!(
-        app.chat_widget.composer_text_with_pending(),
+        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
         "Background draft"
     );
-    assert_eq!(app.chat_widget.current_model(), "gpt-5.5");
+    assert_eq!(app.thread_ledger.current().chat_widget.current_model(), "gpt-5.5");
     let op = app
-        .chat_widget
+        .thread_ledger.current_mut().chat_widget
         .submit_user_message_as_plain_user_turn(crate::chatwidget::UserMessage::from("Hello"))
         .expect("submit the first turn");
     app.submit_thread_op(&mut server, startup, op).await?;
@@ -1197,7 +1181,7 @@ async fn command_center_new_checkout_and_worktree_preserve_source_and_default_br
         let (mut app, mut events, _) = make_test_app_with_channels().await;
         app.config.codex_home = home.clone().abs();
         app.config.cwd = selected.cwd.clone().abs();
-        app.chat_widget.windows_sandbox_local_server = cfg!(target_os = "windows");
+        app.thread_ledger.current_mut().chat_widget.windows_sandbox_local_server = cfg!(target_os = "windows");
         app.harness_overrides.cwd = Some(selected.cwd.clone());
         trust_launch_folder(&mut app);
         let (mut server, requests, proxy) = start_recording_app_server_with_history(
@@ -1219,9 +1203,9 @@ async fn command_center_new_checkout_and_worktree_preserve_source_and_default_br
             "new-session wrapper future is {size} bytes"
         );
         new_session.await?;
-        let first = app.chat_widget.thread_id().expect("new checkout session");
+        let first = app.thread_ledger.current_mut().chat_widget.thread_id().expect("new checkout session");
         assert!(!crate::session_resume::cwds_differ(
-            app.chat_widget.config_ref().cwd.as_path(),
+            app.thread_ledger.current().chat_widget.config_ref().cwd.as_path(),
             &selected.cwd
         ));
         assert_eq!(
@@ -1229,7 +1213,7 @@ async fn command_center_new_checkout_and_worktree_preserve_source_and_default_br
             Some("existing-owner".into())
         );
         // Exercise the menu's ordered events, not the separate profile-selection API.
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .set_feature_enabled(Feature::GuardianApproval, /*enabled*/ true);
         Box::pin(app.handle_event(&mut tui, &mut server, AppEvent::OpenPermissionsPopup)).await?;
         tokio::time::timeout(Duration::from_secs(3), async {
@@ -1243,19 +1227,19 @@ async fn command_center_new_checkout_and_worktree_preserve_source_and_default_br
             color_eyre::eyre::bail!("permissions menu event stream closed");
         })
         .await??;
-        app.chat_widget.handle_key_event(KeyCode::Up.into());
-        app.chat_widget.handle_key_event(KeyCode::Enter.into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Up.into());
+        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
         while let Ok(event) = events.try_recv() {
             Box::pin(app.handle_event(&mut tui, &mut server, event)).await?;
         }
         confirm_permission_selection(&mut app, &mut server, first).await?;
         assert_eq!(
-            app.chat_widget.config_ref().approvals_reviewer,
+            app.thread_ledger.current().chat_widget.config_ref().approvals_reviewer,
             ApprovalsReviewer::User
         );
         app.new_agents_overview_worktree(&mut tui, &mut server, Some(selected.cwd.clone().abs()))
             .await;
-        assert!(app.pending_managed_worktree_creation);
+        assert!(app.dispatcher.managed_worktree_creation);
         let result = tokio::time::timeout(Duration::from_secs(30), async {
             loop {
                 if let Some(AppEvent::AgentsOverviewWorktreeCreated(result)) = events.recv().await {
@@ -1278,14 +1262,14 @@ async fn command_center_new_checkout_and_worktree_preserve_source_and_default_br
             AppEvent::AgentsOverviewWorktreeCreated(Ok(result)),
         ))
         .await?;
-        let second = app.chat_widget.thread_id().expect("new worktree session");
+        let second = app.thread_ledger.current_mut().chat_widget.thread_id().expect("new worktree session");
         assert_ne!(first, second);
         assert_eq!(
             recorded_params(&requests, "thread/start").last().unwrap()["approvalsReviewer"],
             serde_json::json!("user")
         );
         assert_eq!(
-            app.chat_widget.config_ref().approvals_reviewer,
+            app.thread_ledger.current().chat_widget.config_ref().approvals_reviewer,
             ApprovalsReviewer::User
         );
         assert_eq!(
@@ -1316,7 +1300,7 @@ async fn command_center_new_checkout_and_worktree_preserve_source_and_default_br
             )
             .await?;
             let view = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
-            app.chat_widget.show_bottom_pane_view(Box::new(view));
+            app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
             let host_project = app.backend_preference_context.local_cwd.clone();
             app.start_agents_overview_session(
                 &mut tui,
@@ -1326,12 +1310,12 @@ async fn command_center_new_checkout_and_worktree_preserve_source_and_default_br
                 /*startup_draft*/ None,
             )
             .await?;
-            assert_eq!(app.chat_widget.thread_id(), Some(second));
+            assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(second));
             assert_eq!(app.backend_preference_context.local_cwd, host_project);
             assert_eq!(manager.owner(&unused.root).unwrap(), None);
             assert!(unused.root.exists());
             let rendered = crate::chatwidget::tests::helpers::render_bottom_popup(
-                &app.chat_widget,
+                &app.thread_ledger.current_mut().chat_widget,
                 /*width*/ 500,
             );
             insta::assert_snapshot!(
@@ -1373,7 +1357,7 @@ async fn command_center_new_checkout_and_worktree_preserve_source_and_default_br
                 .await?;
                 assert!(recorded_params(&log, "thread/start").is_empty());
                 let rendered = crate::chatwidget::tests::helpers::render_bottom_popup(
-                    &app.chat_widget,
+                    &app.thread_ledger.current_mut().chat_widget,
                     /*width*/ 500,
                 );
                 let rendered = rendered

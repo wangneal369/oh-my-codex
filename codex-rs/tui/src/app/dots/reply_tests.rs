@@ -68,11 +68,11 @@ async fn conversation_only_returns_from_dot_navigation_without_typing_a_held_key
     }
     assert!(!app.agents_overview.workspace.is_open());
     assert!(
-        !app.chat_widget
+        !app.thread_ledger.current_mut().chat_widget
             .active_view_is(crate::dot::reactions::PICKER_ID)
     );
 
-    app.chat_widget.insert_str("draft");
+    app.thread_ledger.current_mut().chat_widget.insert_str("draft");
     // Ctrl+7 is a terminal alias for Ctrl+/. With no panes, the Dot switch wins.
     for (suffix, pane_open) in [
         (KeyCode::Char('o').into(), true),
@@ -83,10 +83,10 @@ async fn conversation_only_returns_from_dot_navigation_without_typing_a_held_key
             app.open_agents_overview(&server);
             app.focus_workspace_composer(&mut tui);
         }
-        let view = app.thread_views.current_mut();
+        let view = app.thread_ledger.current_mut();
         view.transcript_view
             .focus_dot_entry(&view.transcript_cells, /*index*/ 0);
-        assert!(app.transcript_view.has_dot_focus());
+        assert!(app.thread_ledger.current_mut().transcript_view.has_dot_focus());
         for stroke in [ctrl('x'), suffix] {
             Box::pin(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(stroke))).await?;
         }
@@ -103,9 +103,9 @@ async fn conversation_only_returns_from_dot_navigation_without_typing_a_held_key
             Box::pin(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(stroke))).await?;
         }
         assert!(!app.agents_overview.workspace.is_open());
-        assert!(!app.transcript_view.has_dot_focus());
-        app.chat_widget.flush_pending_composer_input();
-        assert_eq!(app.chat_widget.composer_text_with_pending(), "draft");
+        assert!(!app.thread_ledger.current_mut().transcript_view.has_dot_focus());
+        app.thread_ledger.current_mut().chat_widget.flush_pending_composer_input();
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "draft");
     }
     server.shutdown().await?;
     Ok(())
@@ -160,7 +160,7 @@ async fn a_draw_during_an_edit_keeps_copy_and_reply_on_the_focused_message() -> 
     ] {
         Box::pin(app.handle_tui_event(&mut tui, &mut server, event)).await?;
     }
-    let addressed = &app.chat_widget.dot_reply.as_ref().unwrap().message_id;
+    let addressed = &app.thread_ledger.current_mut().chat_widget.dot_reply.as_ref().unwrap().message_id;
     assert_eq!(
         (
             tui.clipboard.copied_text(PasteSource::Clipboard),
@@ -213,7 +213,7 @@ async fn nested_quote_refreshes_when_only_its_child_is_loaded() -> Result<()> {
     }))?]);
     app.update_exchange();
     app.dot_message_action(&mut tui, MessageAction::Reply("parent".into()));
-    assert!(app.chat_widget.dot_reply.is_none());
+    assert!(app.thread_ledger.current_mut().chat_widget.dot_reply.is_none());
     Box::pin(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Draw)).await?;
     let screen = buffer_text(tui.terminal.previous_buffer());
     assert!(!screen.contains("Before edit"), "{screen}");
@@ -265,7 +265,7 @@ async fn uninterrupted_dot_replies_keep_the_exchange_accessible() -> Result<()> 
         ],
     );
     let transcript = |app: &App| {
-        app.transcript_cells
+        app.thread_ledger.current().transcript_cells
             .iter()
             .flat_map(|cell| cell.display_lines(/*width*/ 80))
             .map(|line| {
@@ -332,7 +332,7 @@ async fn uninterrupted_dot_replies_keep_the_exchange_accessible() -> Result<()> 
     let room = app.threads.dots.room.as_mut().unwrap();
     room.pending_sends.push(Arc::new(pending).into());
     app.paint_dot_messages(&mut tui, /*history_page*/ false);
-    let last = app.transcript_cells.last().unwrap();
+    let last = app.thread_ledger.current_mut().transcript_cells.last().unwrap();
     assert!(
         last.display_hyperlink_lines(/*width*/ 80)
             .iter()
@@ -420,10 +420,10 @@ async fn hidden_dot_rows_stay_out_of_replies_and_read_targets() -> Result<()> {
     app.paint_dot_messages(&mut tui, /*history_page*/ false);
     let room = app.threads.dots.room.as_ref().unwrap();
     assert_eq!(room.last_visible_message().unwrap().id, "4");
-    assert_eq!(app.transcript_cells.len(), 2);
+    assert_eq!(app.thread_ledger.current_mut().transcript_cells.len(), 2);
     for id in ["2", "3", "5"] {
         app.dot_message_action(&mut tui, MessageAction::Reply(id.into()));
-        assert!(app.chat_widget.dot_reply.is_none());
+        assert!(app.thread_ledger.current_mut().chat_widget.dot_reply.is_none());
     }
     app.dot_message_action(&mut tui, MessageAction::Exchange("1".into()));
     let Some(Overlay::Transcript(reader)) = &app.overlay else {
@@ -506,7 +506,7 @@ async fn opened_reply_stays_selected_after_scrolling_into_the_panel() -> Result<
             TuiEvent::Key(KeyCode::Char('r').into()),
         ))
         .await?;
-        assert_eq!(app.chat_widget.dot_reply.as_ref().unwrap().message_id, "6");
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.dot_reply.as_ref().unwrap().message_id, "6");
         for event in [
             TuiEvent::Key(KeyCode::Char('r').into()),
             TuiEvent::Key(KeyCode::Char('j').into()),
@@ -565,14 +565,14 @@ async fn replies_composer_copies_a_dragged_selection_on_explicit_request() -> Re
         }
         let area = ratatui::layout::Rect::new(0, 0, 80, 1);
         let mut feedback = ratatui::buffer::Buffer::empty(area);
-        app.transcript_view.render_composer_gap(
+        app.thread_ledger.current_mut().transcript_view.render_composer_gap(
             Some(area),
             /*hint*/ None,
             &mut feedback,
             std::time::Instant::now(),
         );
         assert_eq!(buffer_text(&feedback).trim(), "Copying 5 chars…");
-        assert_eq!(app.chat_widget.composer_text_with_pending(), draft);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), draft);
         server.shutdown().await?;
     }
     Ok(())
@@ -620,7 +620,7 @@ async fn sixel_geometry_changes_keep_dot_find_in_place_and_the_draft_intact() ->
     use ratatui::style::Modifier;
 
     let (mut app, server, mut tui) = fixture(/*owned*/ true).await?;
-    app.chat_widget.apply_external_edit("unfinished".into());
+    app.thread_ledger.current_mut().chat_widget.apply_external_edit("unfinished".into());
     let room = app.threads.dots.room.as_mut().unwrap();
     let message = Arc::make_mut(&mut room.messages[3]);
     message.content.attachments.push(Attachment::File {
@@ -635,10 +635,10 @@ async fn sixel_geometry_changes_keep_dot_find_in_place_and_the_draft_intact() ->
     });
     app.paint_dot_messages(&mut tui, /*history_page*/ false);
     let area = Rect::new(0, 0, 80, 10);
-    let thread = app.thread_views.current_mut();
+    let thread = app.thread_ledger.current_mut();
     let view = &mut thread.transcript_view;
     let cells = &thread.transcript_cells;
-    view.image_protocol = Some(crate::pets::ImageProtocol::Sixel);
+    view.image_protocol = Some(crate::image_protocol::ImageProtocol::Sixel);
     view.set_dot_test_size(Some((8, 16)));
     view.render(area, &mut Buffer::empty(area), cells);
     view.begin_search();
@@ -676,7 +676,7 @@ async fn sixel_geometry_changes_keep_dot_find_in_place_and_the_draft_intact() ->
             size
         );
     }
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "unfinished");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "unfinished");
     server.shutdown().await?;
     Ok(())
 }
@@ -770,7 +770,7 @@ async fn replies_keep_quotes_to_earlier_replies_but_not_the_root() -> Result<()>
             app.handle_dot(&mut tui, &mut server, result).await?;
         }
         app.dot_message_action(&mut tui, MessageAction::Reply("1".into()));
-        assert!(app.chat_widget.dot_reply.is_none());
+        assert!(app.thread_ledger.current_mut().chat_widget.dot_reply.is_none());
         if deleted {
             // The child keeps the tombstone independently of its parent's window.
             let room = app.threads.dots.room.as_ref().unwrap();
@@ -845,7 +845,7 @@ async fn returning_from_replies_preserves_the_accepted_find_hit() -> Result<()> 
     ] {
         Box::pin(app.handle_tui_event(&mut tui, &mut server, event)).await?;
     }
-    assert_eq!(app.chat_widget.dot_reply.as_ref().unwrap().message_id, "8");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.dot_reply.as_ref().unwrap().message_id, "8");
     server.shutdown().await?;
     Ok(())
 }

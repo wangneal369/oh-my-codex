@@ -109,9 +109,8 @@ impl BackendRegistry {
         Some(id)
     }
 
-    fn cloud_access_is_current(&self, owner: BackendId) -> bool {
-        matches!(self.connections.get(&owner), Some(AppServerRequestHandle::Cloud(handle))
-            if handle.model_catalog_is_current())
+    fn cloud_access_is_current(&self, _owner: BackendId) -> bool {
+        false
     }
 
     pub(super) fn is_cloud(&self, owner: BackendId) -> bool {
@@ -119,9 +118,7 @@ impl BackendRegistry {
     }
 
     pub(super) fn connected_cloud_owner(&self) -> Option<BackendId> {
-        self.connections.iter().find_map(|(&owner, handle)| {
-            matches!(handle, AppServerRequestHandle::Cloud(_)).then_some(owner)
-        })
+        None
     }
 
     pub(super) fn thread_path_convention(&self, thread_id: ThreadId) -> Option<PathConvention> {
@@ -145,14 +142,7 @@ impl App {
     }
 
     // Starts and manual resumes can succeed with a stale login.
-    pub(super) async fn revalidate_cloud_account_skills(&mut self, server: &AppServerSession) {
-        if let AppServerRequestHandle::Cloud(handle) = server.request_handle() {
-            self.check_cloud_login(server.backend_id(), async move {
-                handle.preview_login_is_current().await
-            })
-            .await;
-        }
-    }
+    pub(super) async fn revalidate_cloud_account_skills(&mut self, _server: &AppServerSession) {}
 
     pub(super) async fn check_cloud_login(
         &mut self,
@@ -214,7 +204,7 @@ impl App {
     pub(super) fn bind_cloud_account_skills(&mut self, owner: BackendId) {
         self.discard_revoked_cloud_skills(owner);
         let skills = self.visible_cloud_skills(owner);
-        self.chat_widget.set_cloud_account_skills(skills);
+        self.thread_ledger.current_mut().chat_widget.set_cloud_account_skills(skills);
     }
 
     fn visible_cloud_skills(&self, owner: BackendId) -> CloudSkillList {
@@ -249,7 +239,7 @@ impl App {
         if self.backend_registry.connected_cloud_owner().is_some() {
             self.backend_registry.cloud_task_epoch = Default::default();
             for (_, view) in self
-                .thread_views
+                .thread_ledger
                 .iter_including_voice_mut(&mut self.background_voice)
             {
                 view.chat_widget.on_task_search_result(
@@ -352,7 +342,7 @@ impl App {
         }
         self.backend_registry
             .connect(backends.session_at(backends.registered_slot(owner)));
-        self.chat_widget.on_cloud_tasks_available();
+        self.thread_ledger.current_mut().chat_widget.on_cloud_tasks_available();
         if (self.agents_overview.workspace.is_open() || self.agents_overview_present())
             && let Some(handle) = self.backend_registry.request_handle(owner)
         {

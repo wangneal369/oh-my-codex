@@ -14,7 +14,6 @@ use crate::app_server_session::HISTORY_ITEM_PAGE_LIMIT;
 use crate::app_server_session::ThreadParamsMode;
 use crate::app_server_session::thread_items_page_params;
 use crate::backend_id::ThreadKey;
-use codex_app_server_client::AppServerRequestHandle;
 use codex_app_server_protocol::ClientRequest;
 use codex_app_server_protocol::ServerNotification;
 use codex_app_server_protocol::SortDirection;
@@ -265,20 +264,8 @@ impl Receipts {
 }
 
 impl App {
-    pub(super) fn cloud_task_receipts(&self, caller: ThreadId) -> Option<Receipts> {
-        if self.config.ephemeral {
-            return None;
-        }
-        let owner = self.backend_registry.connected_cloud_owner()?;
-        let AppServerRequestHandle::Cloud(cloud) = self.backend_registry.request_handle(owner)?
-        else {
-            return None;
-        };
-        Some(Receipts::new(
-            self.local_settings.codex_home.as_path(),
-            cloud.viewer()?,
-            caller,
-        ))
+    pub(super) fn cloud_task_receipts(&self, _caller: ThreadId) -> Option<Receipts> {
+        None
     }
 
     pub(super) fn resolve_cloud_task_read(
@@ -302,8 +289,8 @@ impl App {
         let epoch =
             cloud_epoch.unwrap_or_else(|| Arc::downgrade(&self.backend_registry.cloud_task_epoch));
         let Some(store) = self
-            .threads
-            .thread_event_channels
+            .thread_ledger
+            .channels
             .get(&caller.thread_id)
             .filter(|channel| {
                 channel
@@ -312,7 +299,7 @@ impl App {
             })
             .map(|channel| &channel.store)
             .or_else(|| {
-                self.threads
+                self.thread_ledger
                     .parked_stores
                     .get(&caller)
                     .map(|parked| &parked.store)

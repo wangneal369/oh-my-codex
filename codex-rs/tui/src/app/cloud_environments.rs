@@ -4,7 +4,7 @@ use crate::app_event::AppEvent;
 use crate::backend_id::ThreadKey;
 use crate::bottom_pane::SelectionItem;
 use crate::bottom_pane::SelectionViewParams;
-use codex_app_server_client::SavedEnvironment;
+use crate::app::backend_preferences::SavedEnvironment;
 
 pub(super) const LOADING_VIEW_ID: &str = "cloud_environment_loading";
 
@@ -68,7 +68,3 @@ pub(super) fn cloud_environment_picker(
         ..SelectionViewParams::picker()
     }
 }
-
-#[cfg(test)]
-#[path = "cloud_environments_tests.rs"]
-mod tests;

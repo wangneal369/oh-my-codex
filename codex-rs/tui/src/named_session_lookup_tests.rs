@@ -1,10 +1,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use codex_app_server_client::RemoteAppServerClient;
-use codex_app_server_client::RemoteAppServerConnectArgs;
-use codex_app_server_client::RemoteAppServerEndpoint;
-use codex_app_server_protocol::JSONRPCMessage;
+use codex_app_server_client::InProcessAppServerClient;
+use codex_app_server_client::InProcessCommand;
 use codex_protocol::ThreadId;
 use codex_protocol::protocol::SessionMeta;
 use codex_protocol::protocol::SessionMetaLine;
@@ -12,12 +10,9 @@ use codex_protocol::protocol::SessionSource;
 use codex_protocol::protocol::ThreadHistoryMode;
 use codex_state::ThreadMetadataBuilder;
 use codex_utils_absolute_path::test_support::PathExt;
-use futures::SinkExt;
-use futures::StreamExt;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use tempfile::TempDir;
-use tokio_tungstenite::tungstenite::Message;
 
 use super::LabelVerification;
 use super::SessionCollection;
@@ -524,8 +519,7 @@ async fn verifies_name_uniqueness_across_server_pages() -> color_eyre::Result<()
         let unverified_pagination = next_cursor
             .as_ref()
             .is_some_and(|cursor| !cursor.contains('|'));
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-        let url = format!("ws://{}", listener.local_addr()?);
+        let (client, mut commands, _events) = InProcessAppServerClient::channel(/*capacity*/ 8);
         let listed_for_server = listed.clone();
         let mut unreadable = listed.clone();
         let unreadable_id = ThreadId::new();
@@ -533,30 +527,30 @@ async fn verifies_name_uniqueness_across_server_pages() -> color_eyre::Result<()
         let paginated = next_cursor.is_some();
         let duplicate = next_cursor.as_deref() == Some("duplicate");
         let server = tokio::spawn(async move {
-            let (stream, _) = listener.accept().await.unwrap();
-            let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
-            while let Some(Ok(Message::Text(text))) = socket.next().await {
-                let JSONRPCMessage::Request(request) = serde_json::from_str(&text).unwrap() else {
+            while let Some(command) = commands.recv().await {
+                let InProcessCommand::Request {
+                    request,
+                    response_tx,
+                } = command
+                else {
+                    if let InProcessCommand::Shutdown { response_tx } = command {
+                        let _ = response_tx.send(Ok(()));
+                        break;
+                    }
                     continue;
                 };
-                let last_page = request.method == "thread/list"
-                    && request
-                        .params
-                        .as_ref()
-                        .is_some_and(|params| params["cursor"].is_string());
-                let response = match request.method.as_str() {
-                    "initialize" => {
-                        json!({"id": request.id, "result": {"userAgent": "lookup-test"}})
-                    }
+                let req_json = serde_json::to_value(&*request).unwrap();
+                let method = req_json["method"].as_str().unwrap_or_default();
+                let params = req_json.get("params");
+                let last_page = method == "thread/list"
+                    && params.is_some_and(|params| params["cursor"].is_string());
+                let response = match method {
                     "thread/list" => {
                         assert_eq!(
-                            request.params.as_ref().unwrap()["sortKey"],
+                            params.unwrap()["sortKey"],
                             json!(codex_app_server_protocol::ThreadSortKey::CreatedAt)
                         );
-                        assert_eq!(
-                            request.params.as_ref().unwrap()["useStateDbOnly"],
-                            json!(true)
-                        );
+                        assert_eq!(params.unwrap()["useStateDbOnly"], json!(true));
                         let data = if mode == ThreadParamsMode::Cloud && !last_page {
                             vec![listed_for_server.clone()]
                         } else if last_page && duplicate {
@@ -567,52 +561,32 @@ async fn verifies_name_uniqueness_across_server_pages() -> color_eyre::Result<()
                             vec![unreadable.clone(), listed_for_server.clone()]
                         };
                         let cursor = if last_page { None } else { next_cursor.clone() };
-                        json!({"id": request.id, "result": {"data": data, "nextCursor": cursor}})
+                        Ok(json!({"data": data, "nextCursor": cursor}))
                     }
                     "thread/read" if mode == ThreadParamsMode::Cloud => panic!("unattached read"),
-                    "thread/read"
-                        if request.params.as_ref().unwrap()["threadId"] == unreadable.id =>
-                    {
-                        json!({"id": request.id, "error": {
-                            "code": -32603,
-                            "message": format!("thread not loaded: {unreadable_id}")
-                        }})
+                    "thread/read" if params.unwrap()["threadId"] == unreadable.id => {
+                        Err(codex_app_server_protocol::JSONRPCErrorError {
+                            code: -32603,
+                            message: format!("thread not loaded: {unreadable_id}"),
+                            data: None,
+                        })
                     }
-                    "thread/read" => {
-                        json!({"id": request.id, "result": {"thread": listed_for_server}})
-                    }
+                    "thread/read" => Ok(json!({"thread": listed_for_server})),
                     other => panic!("unexpected request: {other}"),
                 };
-                socket
-                    .send(Message::Text(response.to_string().into()))
-                    .await
-                    .unwrap();
+                let _ = response_tx.send(Ok(response));
                 if last_page
                     || (!paginated
-                        && request.method == "thread/read"
-                        && request.params.as_ref().unwrap()["threadId"] == listed_for_server.id)
+                        && method == "thread/read"
+                        && params.unwrap()["threadId"] == listed_for_server.id)
                 {
                     break;
                 }
             }
         });
-        let client = RemoteAppServerClient::connect(RemoteAppServerConnectArgs {
-            required_human_approval: true,
-            endpoint: RemoteAppServerEndpoint::WebSocket {
-                websocket_url: url,
-                auth_token: None,
-            },
-            client_name: "lookup-test".to_string(),
-            client_version: "0.0.0".to_string(),
-            experimental_api: true,
-            mcp_server_openai_form_elicitation: false,
-            opt_out_notification_methods: Vec::new(),
-            channel_capacity: 8,
-        })
-        .await?;
         let mut remote = AppServerSession::new(
             crate::backend_id::BackendId::new(),
-            codex_app_server_client::AppServerClient::Remote(client),
+            codex_app_server_client::AppServerClient::InProcess(client),
             mode,
         );
         if mode == ThreadParamsMode::Cloud {

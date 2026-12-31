@@ -37,7 +37,7 @@ impl App {
             match action {
                 KeyAction::Handled => return,
                 KeyAction::Recover(thread_id) => {
-                    if !self.chat_widget.is_archived_view() {
+                    if !self.thread_ledger.current_mut().chat_widget.is_archived_view() {
                         archived_thread::resume_displayed_thread(self, tui, app_server, thread_id)
                             .await;
                         return;
@@ -62,7 +62,7 @@ impl App {
                             .await
                             .is_ok();
                         if !already_unarchived {
-                            self.chat_widget.add_error_message(format!(
+                            self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                                 "Failed to unarchive thread: {error:#}"
                             ));
                             return;
@@ -88,8 +88,7 @@ impl App {
                     continue;
                 }
                 KeyAction::OpenWarnings => {
-                    self.verify_managed_daemon().await;
-                    self.open_warnings();
+                    self.thread_ledger.current_mut().open_warnings();
                 }
                 KeyAction::AdvanceConversation => self.advance_conversation(tui, app_server).await,
             }
@@ -97,29 +96,15 @@ impl App {
         }
     }
 
-    async fn confirm_running_task_exit(&mut self, key_event: KeyEvent) -> bool {
-        if matches!(self.app_server_target, AppServerTarget::LocalDaemon { .. })
-            && self.overlay.is_none()
-            && self.chat_widget.no_modal_or_popup_active()
-            && self.chat_widget.composer_is_empty()
-            && self.active_side_parent_thread_id().is_none()
-            && matches!(
-                key_event,
-                KeyEvent {
-                    code: KeyCode::Char(c),
-                    modifiers,
-                    kind: KeyEventKind::Press,
-                    ..
-                } if modifiers.contains(KeyModifiers::CONTROL) && c.eq_ignore_ascii_case(&'c')
-            )
-        {
-            let mut running_thread_id = if self.chat_widget.is_agent_turn_running() {
-                self.chat_widget.thread_id()
+    async fn confirm_running_task_exit(&mut self, _key_event: KeyEvent) -> bool {
+        if false {
+            let mut running_thread_id = if self.thread_ledger.current_mut().chat_widget.is_agent_turn_running() {
+                self.thread_ledger.current_mut().chat_widget.thread_id()
             } else {
                 None
             };
             let mut running_side_thread_id = running_thread_id
-                .filter(|thread_id| self.threads.side_threads.contains_key(thread_id));
+                .filter(|thread_id| self.thread_ledger.side_threads.contains_key(thread_id));
             if running_side_thread_id.is_none() {
                 running_side_thread_id = self.running_side_thread_id().await;
             }
@@ -129,8 +114,8 @@ impl App {
 
             if let Some(thread_id) = running_thread_id {
                 let allow_background = running_side_thread_id.is_none()
-                    && !self.chat_widget.has_queued_follow_up_messages();
-                self.chat_widget.show_selection_view(SelectionViewParams {
+                    && !self.thread_ledger.current_mut().chat_widget.has_queued_follow_up_messages();
+                self.thread_ledger.current_mut().chat_widget.show_selection_view(SelectionViewParams {
                     title: Some("Task is still running".to_string()),
                     subtitle: Some("Choose what happens to the current task.".to_string()),
                     footer_hint: Some(standard_popup_hint_line()),

@@ -285,11 +285,22 @@ id = "slack@openai-curated"
 
 #[test]
 fn install_requires_every_requested_connector_to_be_accessible() {
-    let mut calendar =
-        codex_connectors::merge::plugin_connector_to_app_info("calendar".to_string());
+    let mut calendar = crate::connectors::AppInfo {
+        id: "calendar".to_string(),
+        name: "calendar".to_string(),
+        is_enabled: false,
+        is_accessible: true,
+        ..Default::default()
+    };
     calendar.is_enabled = false;
     calendar.is_accessible = true;
-    let gmail = codex_connectors::merge::plugin_connector_to_app_info("gmail".to_string());
+    let gmail = crate::connectors::AppInfo {
+        id: "gmail".to_string(),
+        name: "gmail".to_string(),
+        is_enabled: true,
+        is_accessible: false,
+        ..Default::default()
+    };
     let connectors = [calendar, gmail];
 
     assert!(all_requested_connectors_picked_up(

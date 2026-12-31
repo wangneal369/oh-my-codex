@@ -2,7 +2,6 @@
 
 use super::ConfigManager;
 use super::config_server_login_failed;
-use super::startup_error;
 use crate::error_code::invalid_params;
 use crate::error_code::invalid_request;
 use crate::error_code::method_not_found;
@@ -36,33 +35,10 @@ use tokio_util::sync::CancellationToken;
 // The policy read already reported that sign-in is required. Use the local
 // bootstrap settings to resolve the grant without fetching policy again.
 async fn discover_session(
-    manager: &ConfigManager,
-    resolution: &mut Option<ConfigServerResolution>,
+    _manager: &ConfigManager,
+    _resolution: &mut Option<ConfigServerResolution>,
 ) -> Result<Option<OAuthSessionManager>, JSONRPCErrorError> {
-    let bootstrap = manager
-        .load_startup_config(std::env::current_dir().ok())
-        .await
-        .map_err(startup_error)?
-        .config;
-    let previous = resolution.take();
-    let Some(server) = &bootstrap
-        .config_layer_stack
-        .requirements_toml()
-        .config_server
-    else {
-        return Ok(None);
-    };
-    let auth = bootstrap.auth_config();
-    let (resolved, session) = codex_cloud_config::config_server_auth_manager(
-        server,
-        auth.codex_home,
-        &auth.auth_route_config,
-        previous.as_ref(),
-    )
-    .await
-    .map_err(|_| config_server_login_failed("Could not initialize configuration server sign-in"))?;
-    *resolution = Some(resolved);
-    Ok(session)
+    Ok(None)
 }
 
 struct Attempt {

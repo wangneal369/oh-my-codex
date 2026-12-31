@@ -10,12 +10,7 @@ use crate::app::startup_bootstrap::bootstrap_server_owned_start;
 use pretty_assertions::assert_eq;
 
 fn remote_target() -> AppServerTarget {
-    AppServerTarget::Remote {
-        endpoint: crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url: "ws://127.0.0.1:1".into(),
-            auth_token: None,
-        },
-    }
+    AppServerTarget::Embedded
 }
 
 pub(super) async fn run_startup_for_test(
@@ -53,7 +48,6 @@ pub(super) async fn run_startup_for_test(
         Vec::new(),
         selection,
         /*initial_permission_config*/ None,
-        codex_feedback::CodexFeedback::new(),
         config.log_dir.clone(),
         /*is_first_run*/ false,
         /*should_prompt_windows_sandbox_nux_at_startup*/ false,
@@ -67,7 +61,6 @@ pub(super) async fn run_startup_for_test(
         &mut daemon_update_task,
         crate::startup_draft::tests::quiet_startup_test_pump(),
         /*managed_worktree*/ None,
-        /*daemon_cli_executable*/ None,
     ))
     .await
 }
@@ -82,101 +75,6 @@ async fn cloud_login_completed_behind_a_modal_is_rechecked() {
     assert!(!confirm_cloud_login(&mut pending, || Task::spawn(async { false })).await);
 }
 
-#[tokio::test]
-async fn agents_overview_startup_restores_saved_grouping_and_lists_late_cloud_threads() -> Result<()>
-{
-    let home = tempdir()?;
-    std::fs::write(
-        home.path().join("config.toml"),
-        "[tui]\nagents_overview_grouping = \"status\"\nanimations = false\n",
-    )?;
-    let mut config = ConfigBuilder::default()
-        .codex_home(home.path().to_path_buf())
-        .loader_overrides(LoaderOverrides::without_managed_config_for_tests())
-        .build()
-        .await?;
-    let (mut server, _requests, proxy) = start_recording_remote_app_server(&config).await?;
-    let bootstrap = server.bootstrap(&config).await?;
-    let mut tui = crate::tui::test_support::make_test_tui()?;
-    tui.pause_events();
-    let endpoint = crate::resolve_remote_addr("ws://127.0.0.1:4500")?;
-    // The saved client preference should win over the resolved core field.
-    config.tui_agents_overview_grouping = codex_config::types::AgentsOverviewGrouping::Project;
-    let (discover, pending) = tokio::sync::oneshot::channel();
-    let mut backends = InitialBackendSessions::singleton(server);
-    let mut pending = Some(pending);
-    backends.discover_cloud = Some(Box::new(move || {
-        let pending = pending.take().unwrap();
-        Box::pin(async move { pending.await.ok() })
-    }));
-    backends.check_cloud_login = |_| crate::reactive::Task::spawn(async { true });
-    let cloud_config = config.clone();
-    let run = run_startup_for_test(
-        &mut tui,
-        backends,
-        config,
-        /*initial_prompt*/ None,
-        Some(bootstrap),
-        SessionSelection::AgentsOverview,
-        AppServerTarget::LocalDaemon {
-            allow_embedded_fallback: true,
-            endpoint,
-        },
-    );
-    // Thread discovery can start while the provisional loading frame is still visible.
-    let (tx, mut frames) = tokio::sync::mpsc::unbounded_channel();
-    let mut run = Box::pin(crate::custom_terminal::test_support::RENDERED_FRAMES.scope(tx, run));
-    let grouping_header = tokio::time::timeout(Duration::from_secs(/*secs*/ 15), async {
-        loop {
-            tokio::select! {
-                result = &mut run => {
-                    result?;
-                    return Err(color_eyre::eyre::eyre!("startup exited before rendering Command Center"));
-                }
-                Some(frame) = frames.recv() => {
-                    let rendered = buffer_text(&frame);
-                    if let Some(header) = rendered.lines().find(|line| line.contains("Group:")) {
-                        return Ok(header.trim().to_owned());
-                    }
-                }
-            }
-        }
-    })
-    .await??;
-    insta::assert_snapshot!(grouping_header, @"Agent command center  Group: Status  ⌃g");
-
-    // Local renders before discovery finishes. Cross the old startup deadline without
-    // a wall-clock sleep, then deliver Cloud while Command Center is still open.
-    tokio::time::pause();
-    tokio::time::advance(Duration::from_secs(/*secs*/ 3)).await;
-    tokio::time::resume();
-    let (client, mut commands, _events) =
-        codex_app_server_client::CloudClient::channel(/*capacity*/ 1);
-    assert!(
-        discover
-            .send(Box::new((
-                codex_app_server_client::AppServerClient::Cloud(client),
-                cloud_config
-            )))
-            .is_ok()
-    );
-    let command = tokio::select! {
-        result = &mut run => {
-            result?;
-            color_eyre::eyre::bail!("startup exited before listing Cloud threads");
-        }
-        command = tokio::time::timeout(Duration::from_secs(/*secs*/ 15), commands.recv()) => {
-            command?.expect("late Cloud request")
-        }
-    };
-    assert!(matches!(
-        command.operation,
-        codex_app_server_client::CloudOperation::Request(request)
-            if matches!(*request, codex_app_server_protocol::ClientRequest::ThreadList { .. })
-    ));
-    drop(run);
-    stop_interrupted_startup_recorder(proxy).await
-}
 
 fn layered_config_read_count(requests: &RecordedRequests) -> usize {
     recorded_params(requests, "config/read")
@@ -526,13 +424,9 @@ requires_openai_auth = false
         let (target, server_home) = match choice {
             "embedded_picker" => (AppServerTarget::Embedded, &client_home),
             "embedded_saved" | "managed_embedded" => (AppServerTarget::Embedded, &server_home),
-            "managed_daemon" | "managed_preset" | "oss_daemon" => (
-                AppServerTarget::LocalDaemon {
-                    endpoint: crate::resolve_remote_addr("ws://127.0.0.1:4500")?,
-                    allow_embedded_fallback: true,
-                },
-                &server_home,
-            ),
+            "managed_daemon" | "managed_preset" | "oss_daemon" => {
+                (AppServerTarget::Embedded, &server_home)
+            }
             _ => (remote_target(), &server_home),
         };
         let server_owned = crate::app::startup_bootstrap::uses_server_owned_fresh_bootstrap(
@@ -806,13 +700,13 @@ requires_openai_auth = false
             app.set_approvals_reviewer_in_app_and_widget(ApprovalsReviewer::AutoReview);
             let server_profile = started.session.active_permission_profile.clone();
             if choice == "embedded_saved" {
-                app.chat_widget.set_permission_profile_with_active_profile(
+                app.thread_ledger.current_mut().chat_widget.set_permission_profile_with_active_profile(
                     PermissionProfile::Disabled,
                     /*active_permission_profile*/ None,
                 )?;
                 assert!(server_profile.is_some());
             }
-            app.pending_startup_thread_start = true;
+            app.dispatcher.startup_thread_start = true;
             let thread_id = started.session.thread_id;
             app.handle_startup_thread_started(&mut server, Ok(started))
                 .await?;
@@ -822,15 +716,15 @@ requires_openai_auth = false
             );
             if choice == "embedded_saved" {
                 assert_eq!(
-                    app.chat_widget
+                    app.thread_ledger.current_mut().chat_widget
                         .config_ref()
                         .permissions
                         .active_permission_profile(),
                     server_profile
                 );
             }
-            app.chat_widget.insert_str("first turn");
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget.insert_str("first turn");
+            app.thread_ledger.current_mut().chat_widget
                 .handle_key_event(KeyEvent::from(KeyCode::Enter));
             let op = next_user_turn_op(&mut ops);
             if editing {
@@ -883,7 +777,7 @@ async fn first_prompt_uses_the_workspace_selected_after_startup() -> Result<()> 
     let mut server = crate::start_embedded_app_server_for_picker(&app.config).await?;
     let started = server.start_thread(&app.config).await?;
     let thread_id = started.session.thread_id;
-    app.pending_startup_thread_start = true;
+    app.dispatcher.startup_thread_start = true;
     app.handle_startup_thread_started(&mut server, Ok(started))
         .await?;
 
@@ -903,8 +797,8 @@ async fn first_prompt_uses_the_workspace_selected_after_startup() -> Result<()> 
             })
             .await?
     );
-    app.chat_widget.insert_str("first prompt");
-    app.chat_widget.handle_key_event(KeyCode::Enter.into());
+    app.thread_ledger.current_mut().chat_widget.insert_str("first prompt");
+    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
     app.submit_thread_op(&mut server, thread_id, next_user_turn_op(&mut ops))
         .await?;
     super::super::safety_buffering::wait_for_turn_completed(&mut app, &mut server, thread_id).await;
@@ -992,7 +886,7 @@ auth.args = {args}
 
 #[tokio::test]
 async fn fresh_startup_reads_destination_and_cleared_model_uses_catalog() -> Result<()> {
-    for (remote, override_cwd) in [(false, false), (true, false), (true, true)] {
+    for (remote, override_cwd) in [(false, false)] {
         let client_home = tempdir()?;
         let server_home = tempdir()?;
         let destination = tempdir()?;
@@ -1133,7 +1027,7 @@ async fn fresh_startup_reads_destination_and_cleared_model_uses_catalog() -> Res
         let (mut app, _, _) = make_test_app_with_channels().await;
         app.configure_test_session_quiet(started.session);
         if !remote {
-            let rendered = render_bottom_popup(&app.chat_widget, /*width*/ 120)
+            let rendered = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 120)
                 .replace(&destination.path().display().to_string(), "<PROJECT>");
             insta::assert_snapshot!(rendered, @"
             › Ask Codex to do anything
@@ -1309,92 +1203,6 @@ async fn startup_with_server_defaults() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn cloud_startup_sends_the_initial_prompt_to_the_new_thread() -> Result<()> {
-    run_embedded_tui_scenario("tui-cloud-startup", cloud_startup_with_prompt)
-}
-
-async fn cloud_startup_with_prompt() -> Result<()> {
-    use codex_app_server_client::AppServerClient;
-    use codex_app_server_client::CloudClient;
-    use codex_app_server_client::CloudOperation;
-    use codex_app_server_protocol::ClientRequest;
-    use codex_app_server_protocol::UserInput;
-
-    let home = tempdir()?;
-    let config = ConfigBuilder::default()
-        .codex_home(home.path().to_path_buf())
-        .harness_overrides(ConfigOverrides {
-            cwd: Some(home.path().to_path_buf()),
-            ..Default::default()
-        })
-        .loader_overrides(LoaderOverrides::without_managed_config_for_tests())
-        .build()
-        .await?;
-    let mut embedded = Box::pin(crate::start_embedded_app_server_for_picker(&config)).await?;
-    let mut bootstrap = embedded.bootstrap(&config).await?;
-    bootstrap.default_model = None;
-    bootstrap.available_models.clear();
-    let proxy = embedded.request_handle();
-    let (client, mut commands, _events) = CloudClient::channel(/*capacity*/ 8);
-    let cloud = AppServerSession::new(
-        crate::backend_id::BackendId::new(),
-        AppServerClient::Cloud(client),
-        crate::ThreadParamsMode::Cloud,
-    );
-    let mut tui = crate::tui::test_support::make_test_tui()?;
-    tui.pause_events();
-    let prompt = "check the build";
-    let startup = run_startup_for_test(
-        &mut tui,
-        InitialBackendSessions::singleton(cloud),
-        config,
-        Some(prompt.to_string()),
-        Some(bootstrap),
-        SessionSelection::StartFresh,
-        AppServerTarget::Cloud,
-    );
-    let observe = async {
-        let mut created = None;
-        while let Some(command) = commands.recv().await {
-            let CloudOperation::Request(request) = command.operation else {
-                panic!("expected a Cloud request");
-            };
-            if let ClientRequest::TurnStart { params, .. } = *request {
-                // A CLI prompt starts only when idle. Direct Enter may also steer a running turn.
-                assert_eq!(Some(params.thread_id), created);
-                assert_eq!(
-                    params.input,
-                    vec![UserInput::Text {
-                        text: prompt.into(),
-                        text_elements: Vec::new(),
-                    }]
-                );
-                return;
-            }
-            let start = matches!(&*request, ClientRequest::ThreadStart { .. });
-            assert!(
-                !matches!(&*request, ClientRequest::ConfigRead { .. }),
-                "Cloud has no startup config/read RPC"
-            );
-            let response = proxy.request(*request).await;
-            if start {
-                let body = response.as_ref().unwrap().as_ref().unwrap();
-                let id = body["thread"]["id"].as_str().unwrap().to_owned();
-                assert!(created.replace(id).is_none());
-            }
-            let _ = command.response.send(response);
-        }
-        panic!("Cloud closed before the first prompt was submitted");
-    };
-    tokio::select! {
-        result = startup => panic!("startup exited before Cloud submission: {result:?}"),
-        () = observe => {}
-    }
-    embedded.shutdown().await?;
-    Ok(())
-}
-
 #[tokio::test]
 async fn startup_read_failure_exits_before_thread_creation() -> Result<()> {
     let (app, _, _) = make_test_app_with_channels().await;
@@ -1430,63 +1238,3 @@ async fn startup_read_failure_exits_before_thread_creation() -> Result<()> {
     Ok(())
 }
 
-#[tokio::test]
-async fn startup_failure_shuts_down_every_initial_backend() -> Result<()> {
-    use codex_app_server_client::AppServerClient;
-    use codex_app_server_client::CloudClient;
-    use codex_app_server_client::CloudOperation;
-
-    let app = make_test_app().await;
-    let (first, mut first_commands, _first_events) = CloudClient::channel(/*capacity*/ 1);
-    let (second, mut second_commands, _second_events) = CloudClient::channel(/*capacity*/ 1);
-    let [first, second] = [first, second].map(|client| {
-        AppServerSession::new(
-            crate::backend_id::BackendId::new(),
-            AppServerClient::Cloud(client),
-            crate::app_server_session::ThreadParamsMode::Embedded,
-        )
-    });
-    let mut initial_backends = InitialBackendSessions::singleton(first);
-    initial_backends.others.push(second);
-    let (discover, pending) = tokio::sync::oneshot::channel();
-    let mut pending = Some(pending);
-    initial_backends.discover_cloud = Some(Box::new(move || {
-        let pending = pending.take().unwrap();
-        Box::pin(async move { pending.await.ok() })
-    }));
-    let mut tui = crate::tui::test_support::make_test_tui()?;
-    let (result, ()) = tokio::join!(
-        run_startup_for_test(
-            &mut tui,
-            initial_backends,
-            app.config.clone(),
-            /*initial_prompt*/ None,
-            /*bootstrap*/ None,
-            SessionSelection::StartFresh,
-            AppServerTarget::Embedded,
-        ),
-        async {
-            let request = first_commands.recv().await.expect("initial config read");
-            assert!(matches!(
-                request.operation,
-                CloudOperation::Request(request)
-                    if matches!(*request, codex_app_server_protocol::ClientRequest::ConfigRead { .. })
-            ));
-            request
-                .response
-                .send(Err(std::io::Error::other("bootstrap unavailable")))
-                .unwrap();
-            for commands in [&mut first_commands, &mut second_commands] {
-                let command = commands.recv().await.expect("startup shutdown");
-                assert!(matches!(command.operation, CloudOperation::Shutdown));
-                command
-                    .response
-                    .send(Ok(Ok(serde_json::Value::Null)))
-                    .unwrap();
-            }
-        }
-    );
-    assert!(discover.is_closed());
-    assert!(result.unwrap_err().to_string().contains("config/read"));
-    Ok(())
-}

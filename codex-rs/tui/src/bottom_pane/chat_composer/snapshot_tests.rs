@@ -137,7 +137,7 @@ fn plugin_mention_uses_display_name_for_opaque_id() {
         /*enhanced_keys_supported*/ false,
         |composer| {
             let plugin_name = "app-6a6b12e06c5c8191ac5d5252fa5f92c8";
-            composer.set_mentions_v2_enabled(/*enabled*/ true);
+            { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
             composer.set_plugin_mentions(Some(vec![PluginCapabilitySummary {
                 display_name: "Postman".to_string(),
                 ..test_plugin_summary(plugin_name, "")

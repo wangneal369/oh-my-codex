@@ -33,8 +33,8 @@ impl App {
     pub(super) fn sidebar_chooser_available(&self) -> bool {
         !self.reconnect.offline
             && !self.conversation_frame.has_caller_inset()
-            && !self.chat_widget.has_active_modal()
-            && self.chat_widget.sidebar_chooser_available()
+            && !self.thread_ledger.current().chat_widget.has_active_modal()
+            && self.thread_ledger.current().chat_widget.sidebar_chooser_available()
     }
 
     pub(super) async fn open_sidebar_tabs(
@@ -61,7 +61,7 @@ impl App {
         if pane.creation.is_none()
             && let Some(parent) = parent
         {
-            let view = self.thread_views.current();
+            let view = self.thread_ledger.current();
             if view.root_thread_id() == Some(parent) {
                 pane.sync_agent_rows(self.threads.agents.get(view.task_root));
                 if pane.agents.rows.iter().any(|agent| !agent.selectable) {
@@ -272,7 +272,7 @@ impl App {
                     .routed_key_activation
                     .take()
                     .unwrap_or_else(|| KeyBinding::from_event(key));
-                self.chat_widget.suppress_current_view_key_until_release(
+                self.thread_ledger.current_mut().chat_widget.suppress_current_view_key_until_release(
                     activation,
                     Instant::now(),
                     ActivationKeySuppression::ViewTransition,
@@ -323,7 +323,7 @@ impl App {
                 if self.docked_agent().is_some_and(|(_, agent)| id == agent) {
                     Some(SidebarTab::Subagents)
                 } else {
-                    self.threads
+                    self.thread_ledger
                         .side_threads
                         .contains_key(&id)
                         .then_some(SidebarTab::Chat(id))
@@ -420,8 +420,8 @@ impl App {
         let on_child = child.is_some_and(|id| previous_thread == Some(id));
         let leaves_transcript = (main || hide_all)
             && !on_child
-            && (self.transcript_view.has_active_interaction()
-                || self.backtrack.overlay_preview_active);
+            && (self.thread_ledger.current_mut().transcript_view.has_active_interaction()
+                || self.thread_ledger.current_mut().backtrack.overlay_preview_active);
         let result = if hide_all {
             self.hide_sidebar(tui, app_server).await
         } else if conversation_only {
@@ -508,10 +508,10 @@ impl App {
         };
         let navigated = navigation.is_some() && result.is_ok();
         if let Err(err) = result {
-            self.chat_widget.add_error_message(err.to_string());
+            self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
         } else if hide_all && !self.sidebar_has_focus() {
             // A blocked parent switch can leave a side chat or agent focused.
-            self.transcript_view.end_dot_navigation();
+            self.thread_ledger.current_mut().transcript_view.end_dot_navigation();
             if self.agents_overview.workspace.is_open() {
                 self.close_command_center(tui, app_server).await;
             } else if leaves_transcript {
@@ -527,7 +527,7 @@ impl App {
         if conversation_only
             && (view_changed || !self.chord_completion_inserts_text(tui, activation))
         {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .set_view_transition_key_guard(ActivationKeyGuard::for_task_action(
                     activation,
                     Instant::now(),
@@ -545,7 +545,7 @@ impl App {
             // A direct tab shortcut can be pressed repeatedly to cycle through several tabs.
             ActivationKeySuppression::ReportedRepeats
         };
-        self.chat_widget.suppress_current_view_key_until_release(
+        self.thread_ledger.current_mut().chat_widget.suppress_current_view_key_until_release(
             activation,
             Instant::now(),
             suppression,
@@ -565,7 +565,7 @@ impl App {
             return false;
         }
 
-        let (prompt, draft) = self.chat_widget.side_draft();
+        let (prompt, draft) = self.thread_ledger.current().chat_widget.side_draft();
         let target = draft.edit_target();
         if target.replaces_text() || draft.is_vim_normal_mode() || draft.is_vim_replace_mode() {
             return false;
@@ -573,7 +573,7 @@ impl App {
 
         // The shortcut guide only opens on an empty prompt. Editor bindings still apply.
         let contexts = if self.keymap.composer.toggle_shortcuts.is_pressed(key)
-            && !self.chat_widget.composer_is_empty()
+            && !self.thread_ledger.current().chat_widget.composer_is_empty()
         {
             crate::keymap::KeymapContextSet::new(KeymapContext::Editor)
         } else {
@@ -592,7 +592,7 @@ impl App {
                         && !draft.text_element_ranges().any(|range| range.end == start)
                 }
                 KeyCode::Char('+') => {
-                    !self.chat_widget.composer_is_empty() || self.latest_reaction_target().is_none()
+                    !self.thread_ledger.current().chat_widget.composer_is_empty() || self.latest_reaction_target().is_none()
                 }
                 _ => true,
             }
@@ -622,7 +622,7 @@ impl App {
             pane.agents.pending_link = None;
         }
         self.cancel_transcript_browsing(tui);
-        let current = self.thread_views.current_mut();
+        let current = self.thread_ledger.current_mut();
         clear_transcript_interaction(&mut current.transcript_view, &current.transcript_cells);
         self.cancel_pending_key_chord();
     }

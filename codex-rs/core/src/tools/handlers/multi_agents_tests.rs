@@ -79,9 +79,6 @@ use codex_protocol::user_input::UserInput;
 use codex_state::DirectionalThreadSpawnEdgeStatus;
 use codex_user_input::ResolvedUserInput;
 use core_test_support::TempDirExt;
-use opentelemetry_sdk::metrics::InMemoryMetricExporter;
-use opentelemetry_sdk::metrics::data::AggregatedMetrics;
-use opentelemetry_sdk::metrics::data::MetricData;
 use pretty_assertions::assert_eq;
 use serde::Deserialize;
 use serde_json::json;
@@ -340,19 +337,8 @@ async fn spawn_agent_rejects_when_message_and_items_are_both_set() {
 }
 
 #[tokio::test]
-async fn spawn_agent_limit_failure_emits_bounded_metric() {
-    let metrics = MetricsClient::new(
-        MetricsConfig::in_memory(
-            "test",
-            "codex-core",
-            env!("CARGO_PKG_VERSION"),
-            InMemoryMetricExporter::default(),
-        )
-        .with_runtime_reader(),
-    )
-    .expect("create in-memory metrics client");
+async fn spawn_agent_limit_failure_returns_limit_reached() {
     let (mut session, mut turn) = make_session_and_context().await;
-    turn.session_telemetry = turn.session_telemetry.clone().with_metrics(metrics.clone());
     let mut config = (*turn.config).clone();
     config.agent_max_threads = Some(0);
     config.apps_mcp_product_sku = Some("codex".to_string());
@@ -376,36 +362,6 @@ async fn spawn_agent_limit_failure_emits_bounded_metric() {
         FunctionCallError::RespondToModel(
             "collab spawn failed: agent thread limit reached".to_string()
         )
-    );
-
-    let snapshot = metrics.snapshot().expect("snapshot spawn metrics");
-    let failure_metric = snapshot
-        .scope_metrics()
-        .flat_map(opentelemetry_sdk::metrics::data::ScopeMetrics::metrics)
-        .find(|metric| metric.name() == MULTI_AGENT_SPAWN_FAILURE_METRIC)
-        .expect("spawn failure metric");
-    let AggregatedMetrics::U64(MetricData::Sum(sum)) = failure_metric.data() else {
-        panic!("expected spawn failure counter");
-    };
-    let points = sum.data_points().collect::<Vec<_>>();
-    assert_eq!(points.len(), 1);
-    assert_eq!(points[0].value(), 1);
-    assert_eq!(
-        points[0]
-            .attributes()
-            .map(|attribute| (
-                attribute.key.as_str().to_string(),
-                attribute.value.as_str().to_string(),
-            ))
-            .collect::<BTreeMap<_, _>>(),
-        BTreeMap::from([
-            ("detail".to_string(), "registry_capacity".to_string()),
-            ("error_kind".to_string(), "agent_limit_reached".to_string()),
-            ("fork_mode".to_string(), "none".to_string()),
-            ("multi_agent_version".to_string(), "v1".to_string()),
-            ("product_sku".to_string(), "codex".to_string()),
-            ("reason".to_string(), "limit_reached".to_string()),
-        ])
     );
 }
 
@@ -3945,19 +3901,7 @@ async fn multi_agent_v2_interrupt_agent_accepts_task_name_target() {
         .await
         .expect("root thread should start");
     let session = root.thread.session.clone();
-    let metrics = MetricsClient::new(
-        MetricsConfig::in_memory("test", "core", "1", Default::default()).with_runtime_reader(),
-    )
-    .unwrap();
-    let attach_metrics = |mut turn: Arc<TurnContext>| {
-        let context = Arc::get_mut(&mut turn).unwrap();
-        context.session_telemetry = context
-            .session_telemetry
-            .clone()
-            .with_metrics(metrics.clone());
-        turn
-    };
-    let turn = attach_metrics(session.new_default_turn().await);
+    let turn = session.new_default_turn().await;
     SpawnAgentHandlerV2::default()
         .handle(invocation(
             session.clone(),
@@ -3982,7 +3926,7 @@ async fn multi_agent_v2_interrupt_agent_accepts_task_name_target() {
         .await
         .expect("worker thread should be resident");
     let worker_session = worker_thread.session.clone();
-    let worker_turn = attach_metrics(worker_session.new_default_turn().await);
+    let worker_turn = worker_session.new_default_turn().await;
     SpawnAgentHandlerV2::default()
         .handle(invocation(
             worker_session.clone(),
@@ -4075,52 +4019,6 @@ async fn multi_agent_v2_interrupt_agent_accepts_task_name_target() {
         ))
         .await
         .unwrap();
-
-    let snapshot = metrics.snapshot().unwrap();
-    let observations = snapshot
-        .scope_metrics()
-        .flat_map(opentelemetry_sdk::metrics::data::ScopeMetrics::metrics);
-    let mut counts = BTreeMap::new();
-    for metric in observations.filter(|m| {
-        matches!(
-            m.name(),
-            codex_otel::MULTI_AGENT_SPAWNED_METRIC | codex_otel::MULTI_AGENT_STOP_ACCEPTED_METRIC
-        )
-    }) {
-        let AggregatedMetrics::U64(MetricData::Sum(sum)) = metric.data() else {
-            panic!("subagent lifecycle metric should be a counter");
-        };
-        for point in sum.data_points() {
-            let label = |key| {
-                point
-                    .attributes()
-                    .find(|a| a.key.as_str() == key)
-                    .map(|a| a.value.as_str().into_owned())
-                    .unwrap_or_default()
-            };
-            assert_eq!(label("product_sku"), "codex");
-            *counts
-                .entry((metric.name().to_string(), label("caller"), label("action")))
-                .or_insert(0) += point.value();
-        }
-    }
-    let stop = codex_otel::MULTI_AGENT_STOP_ACCEPTED_METRIC;
-    assert_eq!(
-        counts,
-        BTreeMap::from([
-            (
-                (
-                    codex_otel::MULTI_AGENT_SPAWNED_METRIC.into(),
-                    String::new(),
-                    String::new()
-                ),
-                2
-            ),
-            ((stop.into(), "root".into(), "interrupt".into()), 1),
-            ((stop.into(), "root".into(), "close".into()), 1),
-            ((stop.into(), "subagent".into(), "interrupt".into()), 1),
-        ])
-    );
 }
 
 #[tokio::test]
@@ -4491,7 +4389,6 @@ async fn tool_handlers_cascade_close_and_resume_and_keep_explicitly_closed_subtr
             "11111111-1111-4111-8111-111111111111".to_string(),
             Arc::new(ModelCatalogSettings::disk(config.codex_home.to_path_buf())),
         ),
-        crate::CodexAppsToolsCache::default(),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
         Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),

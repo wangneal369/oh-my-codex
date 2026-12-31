@@ -32,8 +32,8 @@ impl App {
                 doc.path_actions.set_local_file(/*file*/ None);
             }
         }
-        let selected = self.thread_views.current_key();
-        for (key, view) in self.thread_views.iter_mut() {
+        let selected = self.thread_ledger.current_key();
+        for (key, view) in self.thread_ledger.iter_mut() {
             if key != selected && key.is_some_and(|key| key.backend_id == owner) {
                 view.retire_subscription();
             }
@@ -42,11 +42,19 @@ impl App {
 
     fn invalidate_side_subscriptions(&mut self, owner: BackendId) {
         // Owned side channels survive navigation, even if the editor was dropped.
-        for (id, channel) in &mut self.threads.thread_event_channels {
-            if channel.backend_id == Some(owner) && self.threads.side_threads.contains_key(id) {
+        let selected = self.thread_ledger.current_key();
+        for (id, channel) in &mut self.thread_ledger.channels {
+            if channel.backend_id == Some(owner) && self.thread_ledger.side_threads.contains_key(id) {
                 channel.mark_history_gap();
-                self.thread_views
-                    .retire_passive_subscription(owner.thread(*id));
+                let key = owner.thread(*id);
+                if selected != Some(key)
+                    && let Some(view) = self
+                        .thread_ledger
+                        .views
+                        .get_mut(&super::thread_views::ViewAddress::Thread(key))
+                {
+                    view.retire_subscription();
+                }
             }
         }
     }
@@ -60,7 +68,7 @@ impl App {
         if matches!(notification, ServerNotification::ServerRequestResolved(_)) {
             return;
         }
-        let Some(channel) = self.threads.side_channel(key) else {
+        let Some(channel) = self.thread_ledger.side_channel(key) else {
             return;
         };
         channel
@@ -76,12 +84,17 @@ impl App {
         ) {
             self.note_thread_stream_gap(key);
         }
-        if let Some(view) = self.thread_views.get_mut(key) {
-            if self.threads.retains_side_view(key, view) {
-                self.handle_background_notification(key, notification.clone());
-            } else {
-                view.retire_subscription();
+        let retain = self.thread_ledger.get(key).map(|view| {
+            self.thread_ledger.retains_side_view(key, view)
+        });
+        match retain {
+            Some(true) => self.handle_background_notification(key, notification.clone()),
+            Some(false) => {
+                if let Some(view) = self.thread_ledger.get_mut(key) {
+                    view.retire_subscription();
+                }
             }
+            None => {}
         }
     }
 
@@ -97,8 +110,8 @@ impl App {
             if let ServerNotification::ExternalAgentConfigImportCompleted(_) = notification {
                 self.refresh_parked_plugin_inventory(event.backend_id);
             } else if let ServerNotification::SkillsChanged(_) = notification {
-                let selected = self.thread_views.current_key();
-                for (key, view) in self.thread_views.iter_mut() {
+                let selected = self.thread_ledger.current_key();
+                for (key, view) in self.thread_ledger.iter_mut() {
                     if key != selected && key.is_some_and(|key| key.backend_id == event.backend_id)
                     {
                         view.chat_widget.handle_server_notification(
@@ -118,10 +131,6 @@ impl App {
             }
             self.observe_parked_root_event(event.backend_id, &event.event)
                 .await;
-            if let AppServerEvent::CloudInventoryChanged(lifecycle) = &event.event {
-                self.invalidate_cloud_inventory(app_server, lifecycle.as_deref());
-                return;
-            }
             let notification = match &event.event {
                 AppServerEvent::ServerNotification(notification) => Some(notification.as_ref()),
                 _ => None,
@@ -172,7 +181,7 @@ impl App {
                     self.threads
                         .pending_app_server_requests
                         .resolve_notification(&resolved.thread_id, &resolved.request_id);
-                    if let Some(channel) = self.threads.thread_event_channels.get(&thread_id) {
+                    if let Some(channel) = self.thread_ledger.channels.get(&thread_id) {
                         channel
                             .store
                             .lock()
@@ -199,7 +208,7 @@ impl App {
                     thread_id,
                     /*displayed*/ false,
                 ) {
-                    self.threads.input_states.remove(&key);
+                    self.thread_ledger.input_states.remove(&key);
                 }
                 self.observe_background_side_notification(
                     event.backend_id.thread(thread_id),
@@ -216,7 +225,7 @@ impl App {
                             client_id: Some(client_id),
                             ..
                         } = &item.item.payload
-                        && let Some(input) = self.threads.input_states.get_mut(&key)
+                        && let Some(input) = self.thread_ledger.input_states.get_mut(&key)
                     {
                         input.reconcile_confirmed_messages(std::slice::from_ref(client_id));
                     }

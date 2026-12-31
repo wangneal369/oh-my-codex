@@ -23,7 +23,6 @@ fn tui_startup_future_stays_bounded() {
         Cli::parse_from(["codex"]),
         Arg0DispatchPaths::default(),
         LoaderOverrides::default(),
-        /*explicit_remote_endpoint*/ None,
     );
     let size = std::mem::size_of_val(&future);
 
@@ -38,80 +37,7 @@ async fn build_config(temp_dir: &TempDir) -> std::io::Result<Config> {
         .await
 }
 
-#[tokio::test]
-async fn cloud_startup_by_id_selects_the_unattached_thread() -> color_eyre::Result<()> {
-    let home = TempDir::new()?;
-    let config = build_config(&home).await?;
-    let (client, commands, _events) =
-        codex_app_server_client::CloudClient::channel(/*capacity*/ 1);
-    // An unattached Cloud client cannot serve metadata for this ID.
-    drop(commands);
-    let backend = backend_id::BackendId::new();
-    let mut server = AppServerSession::new(
-        backend,
-        AppServerClient::Cloud(client),
-        ThreadParamsMode::Cloud,
-    );
-    let id = ThreadId::new();
-    use resume_picker::SessionPickerAction;
-    let key = id.to_string();
-    let fork = lookup_startup_session_target(SessionPickerAction::Fork, &mut server, &config, &key)
-        .await?
-        .expect("thread/fork resolves the target");
-    assert_eq!((fork.backend_id, fork.thread_id), (backend, id));
-    let target =
-        lookup_startup_session_target(SessionPickerAction::Resume, &mut server, &config, &key)
-            .await?
-            .expect("thread/resume resolves the target");
-    assert_eq!(
-        (
-            target.backend_id,
-            target.thread_id,
-            target.path,
-            target.cwd,
-            target.history_mode
-        ),
-        (backend, id, None, None, None),
-    );
-    Ok(())
-}
 
-#[tokio::test]
-async fn startup_account_errors_preserve_typed_diagnostics() -> color_eyre::Result<()> {
-    let home = TempDir::new()?;
-    let config = build_config(&home).await?;
-    let (client, mut commands, _events) =
-        codex_app_server_client::CloudClient::channel(/*capacity*/ 1);
-    let mut server = AppServerSession::new(
-        backend_id::BackendId::new(),
-        AppServerClient::Cloud(client),
-        ThreadParamsMode::Cloud,
-    );
-    let mut messages = Vec::new();
-    for reply in [
-        Ok(Err(codex_app_server_protocol::JSONRPCErrorError {
-            code: -32603,
-            message: "workspace routing discovery timed out".into(),
-            data: None,
-        })),
-        Err(std::io::Error::other("connection closed")),
-        Ok(Ok(serde_json::json!({}))),
-    ] {
-        let (result, ()) = tokio::join!(get_login_status(&mut server, &config), async {
-            let command = commands.recv().await.expect("account/read request");
-            command.response.send(reply).unwrap();
-        });
-        let error = result.unwrap_err();
-        assert!(error.is::<TypedRequestError>());
-        messages.push(error.to_string());
-    }
-    insta::assert_snapshot!(messages.join("\n"), @"
-        account/read failed: workspace routing discovery timed out (code -32603)
-        account/read transport error: connection closed
-        account/read response decode error: missing field `requiresOpenaiAuth`
-    ");
-    Ok(())
-}
 
 #[tokio::test]
 async fn server_account_requirement_controls_login_screen() -> color_eyre::Result<()> {
@@ -155,10 +81,6 @@ requires_openai_auth = {requires_openai_auth}
 
 #[tokio::test]
 async fn provider_setup_wizards_require_eligible_onboarding() -> color_eyre::Result<()> {
-    let shared_endpoint = RemoteAppServerEndpoint::WebSocket {
-        websocket_url: "ws://127.0.0.1:4500/".to_string(),
-        auth_token: None,
-    };
     let enabled = "[features]\nbedrock_setup_wizard = true\ngcp_setup_wizard = true\ngateway_setup_wizard = true\n";
     let wizards = [
         Feature::BedrockSetupWizard,
@@ -247,25 +169,6 @@ gateway_setup_wizard = true
             enabled,
             LoginStatus::AuthMode(AuthMode::Chatgpt),
             AppServerTarget::Embedded,
-            [false, false, false],
-        ),
-        (
-            "shared local daemon",
-            enabled,
-            LoginStatus::NotAuthenticated,
-            AppServerTarget::LocalDaemon {
-                allow_embedded_fallback: true,
-                endpoint: shared_endpoint.clone(),
-            },
-            [true, false, false],
-        ),
-        (
-            "remote app server",
-            enabled,
-            LoginStatus::NotAuthenticated,
-            AppServerTarget::Remote {
-                endpoint: shared_endpoint,
-            },
             [false, false, false],
         ),
     ] {
@@ -397,20 +300,6 @@ pub(crate) fn write_session_rollout(
     Ok(thread_id)
 }
 
-#[test]
-fn startup_removes_legacy_tui_log_file() -> std::io::Result<()> {
-    let temp_dir = TempDir::new()?;
-    let legacy_log_dir = temp_dir.path().join("log");
-    std::fs::create_dir_all(&legacy_log_dir)?;
-    let legacy_log = legacy_log_dir.join(TUI_LOG_FILE_NAME);
-    std::fs::write(&legacy_log, "legacy log")?;
-
-    remove_legacy_tui_log_file(temp_dir.path());
-
-    assert!(!legacy_log.exists());
-    Ok(())
-}
-
 #[tokio::test]
 async fn startup_services_use_final_cloud_managed_http_policy() -> color_eyre::Result<()> {
     for (configured_respect_system_proxy, managed_respect_system_proxy) in
@@ -492,7 +381,6 @@ pub(crate) async fn start_test_embedded_app_server(
         LoaderOverrides::default(),
         /*strict_config*/ false,
         CloudConfigBundleLoader::default(),
-        codex_feedback::CodexFeedback::new(),
         Arc::new(EnvironmentManager::default_for_tests()),
         Default::default(),
         &mut codex_app_server_client::EmbeddedStorage::default(),
@@ -814,215 +702,6 @@ fn session_target_display_label_falls_back_to_thread_id() {
     assert_eq!(target.display_label(), format!("thread {thread_id}"));
 }
 
-#[tokio::test]
-async fn default_daemon_auto_connect_skips_missing_socket() -> color_eyre::Result<()> {
-    let codex_home = TempDir::new()?;
-    assert!(
-        maybe_probe_default_daemon_socket(codex_home.path())
-            .await
-            .is_none()
-    );
-    Ok(())
-}
-
-#[tokio::test]
-async fn default_daemon_auto_connect_probes_socket_only() -> color_eyre::Result<()> {
-    let codex_home = TempDir::new()?;
-    let socket_path = codex_app_server_client::app_server_control_socket_path(codex_home.path())?;
-    #[cfg(windows)]
-    {
-        let parent = socket_path.as_path().parent().expect("socket parent");
-        std::fs::create_dir_all(parent)?;
-        let listener = codex_uds::UnixListener::bind(socket_path.as_path()).await?;
-        assert!(
-            maybe_probe_default_daemon_socket(codex_home.path())
-                .await
-                .is_none()
-        );
-        drop(listener);
-        std::fs::remove_dir_all(parent)?;
-    }
-    codex_uds::prepare_private_socket_directory(
-        socket_path.as_path().parent().expect("socket parent"),
-    )
-    .await?;
-    let _listener = codex_uds::UnixListener::bind(socket_path.as_path()).await?;
-
-    let expected = Some(socket_path);
-    #[cfg(windows)]
-    let expected = {
-        // Existing Windows CI may run elevated; an elevated listener must
-        // never be selected implicitly, even when its directory is private.
-        let output = std::process::Command::new("powershell.exe")
-                .args(["-NoProfile", "-NonInteractive", "-Command", "([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)"])
-                .output()?;
-        assert!(output.status.success());
-        match String::from_utf8(output.stdout)?.trim() {
-            "True" => None,
-            "False" => expected,
-            other => panic!("unexpected elevation result: {other}"),
-        }
-    };
-    assert_eq!(
-        maybe_probe_default_daemon_socket(codex_home.path()).await,
-        expected
-    );
-    Ok(())
-}
-
-#[test]
-fn app_server_target_for_launch_uses_local_daemon_for_default_socket() -> color_eyre::Result<()> {
-    let socket_path = AbsolutePathBuf::relative_to_current_dir("codex.sock")?;
-    let endpoint = RemoteAppServerEndpoint::UnixSocket {
-        socket_path: socket_path.clone(),
-    };
-    for explicit in [false, true] {
-        let target = app_server_target_for_launch(
-            /*cloud*/ false,
-            explicit.then_some(endpoint.clone()),
-            Some(socket_path.clone()),
-            /*can_reuse_implicit_local_daemon*/ !explicit,
-            /*workload_identity_selected*/ false,
-            /*exec_server_url*/ None,
-        )?;
-        assert_eq!(
-            target,
-            AppServerTarget::LocalDaemon {
-                allow_embedded_fallback: !explicit,
-                endpoint: endpoint.clone(),
-            }
-        );
-        assert!(!target.uses_remote_workspace());
-        assert_eq!(target.thread_params_mode(), ThreadParamsMode::Embedded);
-    }
-    Ok(())
-}
-
-#[test]
-fn app_server_target_for_launch_preserves_executor_selection() -> color_eyre::Result<()> {
-    let socket_path = AbsolutePathBuf::relative_to_current_dir("codex.sock")?;
-    for executor in ["none", "ws://127.0.0.1:4501"] {
-        assert_eq!(
-            app_server_target_for_launch(
-                /*cloud*/ false,
-                /*explicit_remote_endpoint*/ None,
-                Some(socket_path.clone()),
-                /*can_reuse_implicit_local_daemon*/ true,
-                /*workload_identity_selected*/ false,
-                Some(std::ffi::OsStr::new(executor)),
-            )?,
-            AppServerTarget::Embedded,
-        );
-    }
-    Ok(())
-}
-
-#[test]
-fn explicit_cloud_launch_skips_the_available_local_daemon() -> color_eyre::Result<()> {
-    let socket = AbsolutePathBuf::relative_to_current_dir("default.sock")?;
-    let target = app_server_target_for_launch(
-        /*cloud*/ true,
-        /*explicit_remote_endpoint*/ None,
-        Some(socket),
-        /*can_reuse_implicit_local_daemon*/ true,
-        /*workload_identity_selected*/ false,
-        /*exec_server_url*/ None,
-    )?;
-    assert_eq!(target, AppServerTarget::Cloud);
-    Ok(())
-}
-
-#[test]
-fn app_server_target_for_launch_prefers_explicit_remote_endpoint() -> color_eyre::Result<()> {
-    let explicit_endpoint = RemoteAppServerEndpoint::UnixSocket {
-        socket_path: AbsolutePathBuf::relative_to_current_dir("explicit.sock")?,
-    };
-    let target = app_server_target_for_launch(
-        /*cloud*/ false,
-        Some(explicit_endpoint.clone()),
-        Some(AbsolutePathBuf::relative_to_current_dir("default.sock")?),
-        /*can_reuse_implicit_local_daemon*/ false,
-        /*workload_identity_selected*/ false,
-        Some(std::ffi::OsStr::new("none")),
-    )?;
-
-    assert_eq!(
-        target,
-        AppServerTarget::Remote {
-            endpoint: explicit_endpoint,
-        }
-    );
-    assert!(target.uses_remote_workspace());
-    assert_eq!(target.thread_params_mode(), ThreadParamsMode::Remote);
-    Ok(())
-}
-
-#[test]
-fn app_server_target_for_launch_skips_local_daemon_when_launch_config_is_not_replayable()
--> color_eyre::Result<()> {
-    let socket_path = AbsolutePathBuf::relative_to_current_dir("codex.sock")?;
-    let target = app_server_target_for_launch(
-        /*cloud*/ false,
-        /*explicit_remote_endpoint*/ None,
-        Some(socket_path),
-        /*can_reuse_implicit_local_daemon*/ false,
-        /*workload_identity_selected*/ false,
-        /*exec_server_url*/ None,
-    )?;
-
-    assert_eq!(target, AppServerTarget::Embedded);
-    Ok(())
-}
-
-#[test]
-fn workload_identity_requires_an_embedded_app_server() -> color_eyre::Result<()> {
-    let default_socket = AbsolutePathBuf::relative_to_current_dir("default.sock")?;
-    assert_eq!(
-        app_server_target_for_launch(
-            /*cloud*/ false,
-            /*explicit_remote_endpoint*/ None,
-            Some(default_socket),
-            /*can_reuse_implicit_local_daemon*/ true,
-            /*workload_identity_selected*/ true,
-            /*exec_server_url*/ None,
-        )?,
-        AppServerTarget::Embedded
-    );
-
-    let explicit_endpoint = RemoteAppServerEndpoint::UnixSocket {
-        socket_path: AbsolutePathBuf::relative_to_current_dir("explicit.sock")?,
-    };
-    let error = app_server_target_for_launch(
-        /*cloud*/ false,
-        Some(explicit_endpoint),
-        /*default_daemon_socket*/ None,
-        /*can_reuse_implicit_local_daemon*/ false,
-        /*workload_identity_selected*/ true,
-        /*exec_server_url*/ None,
-    )
-    .expect_err("remote hosts must own workload identity");
-    assert_eq!(
-        error.to_string(),
-        "workload identity must be configured on the remote app-server host"
-    );
-    Ok(())
-}
-
-#[test]
-fn should_load_configured_environments_for_local_daemon() -> color_eyre::Result<()> {
-    let target = AppServerTarget::LocalDaemon {
-        allow_embedded_fallback: true,
-        endpoint: RemoteAppServerEndpoint::UnixSocket {
-            socket_path: AbsolutePathBuf::relative_to_current_dir("codex.sock")?,
-        },
-    };
-
-    assert!(should_load_configured_environments(
-        &LoaderOverrides::default(),
-        &target,
-    ));
-    Ok(())
-}
 
 #[tokio::test]
 async fn latest_session_lookup_params_keep_local_filters_for_embedded_sessions()
@@ -1323,64 +1002,9 @@ async fn latest_session_lookup_falls_back_for_rollout_missing_from_state_db()
 }
 
 #[tokio::test]
-async fn config_cwd_for_app_server_target_omits_cwd_for_remote_sessions() -> std::io::Result<()> {
-    let remote_only_cwd = if cfg!(windows) {
-        Path::new(r"C:\definitely\not\local\to\this\test")
-    } else {
-        Path::new("/definitely/not/local/to/this/test")
-    };
-    let target = AppServerTarget::Remote {
-        endpoint: RemoteAppServerEndpoint::UnixSocket {
-            socket_path: AbsolutePathBuf::relative_to_current_dir("codex.sock")?,
-        },
-    };
-    let environment_manager = EnvironmentManager::default_for_tests();
-
-    let config_cwd = config_cwd_for_app_server_target(
-        Some(remote_only_cwd),
-        &target,
-        environment_manager
-            .default_environment()
-            .is_some_and(|environment| environment.is_remote()),
-    )?;
-
-    assert_eq!(config_cwd, None);
-    Ok(())
-}
-
-#[tokio::test]
 async fn config_cwd_for_app_server_target_canonicalizes_embedded_cli_cwd() -> std::io::Result<()> {
     let temp_dir = TempDir::new()?;
     let target = AppServerTarget::Embedded;
-    let environment_manager = EnvironmentManager::default_for_tests();
-
-    let config_cwd = config_cwd_for_app_server_target(
-        Some(temp_dir.path()),
-        &target,
-        environment_manager
-            .default_environment()
-            .is_some_and(|environment| environment.is_remote()),
-    )?;
-
-    assert_eq!(
-        config_cwd,
-        Some(AbsolutePathBuf::from_absolute_path(dunce::canonicalize(
-            temp_dir.path()
-        )?)?)
-    );
-    Ok(())
-}
-
-#[tokio::test]
-async fn config_cwd_for_app_server_target_canonicalizes_local_daemon_cli_cwd() -> std::io::Result<()>
-{
-    let temp_dir = TempDir::new()?;
-    let target = AppServerTarget::LocalDaemon {
-        allow_embedded_fallback: true,
-        endpoint: RemoteAppServerEndpoint::UnixSocket {
-            socket_path: AbsolutePathBuf::relative_to_current_dir("codex.sock")?,
-        },
-    };
     let environment_manager = EnvironmentManager::default_for_tests();
 
     let config_cwd = config_cwd_for_app_server_target(
@@ -1469,16 +1093,6 @@ async fn config_cwd_for_app_server_target_omits_cwd_for_remote_exec_server() -> 
     ));
     assert!(uses_remote_workspace_or_environment(
         &target,
-        &environment_manager
-    ));
-    let local_daemon = AppServerTarget::LocalDaemon {
-        allow_embedded_fallback: true,
-        endpoint: RemoteAppServerEndpoint::UnixSocket {
-            socket_path: AbsolutePathBuf::relative_to_current_dir("codex.sock")?,
-        },
-    };
-    assert!(uses_remote_workspace_or_environment(
-        &local_daemon,
         &environment_manager
     ));
     Ok(())
@@ -1634,7 +1248,6 @@ async fn embedded_app_server_start_failure_is_returned() -> color_eyre::Result<(
         LoaderOverrides::default(),
         /*strict_config*/ false,
         CloudConfigBundleLoader::default(),
-        codex_feedback::CodexFeedback::new(),
         Arc::new(EnvironmentManager::default_for_tests()),
         Default::default(),
         |_args| async { Err(std::io::Error::other("boom")) },
@@ -1805,8 +1418,6 @@ async fn theme_warning_uses_final_config() -> std::io::Result<()> {
     Ok(())
 }
 
-#[path = "daemon_startup_tests.rs"]
-mod daemon_startup_tests;
 #[path = "test_backend.rs"]
 pub(crate) mod test_backend;
 #[path = "test_support.rs"]

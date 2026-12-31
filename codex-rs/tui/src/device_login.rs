@@ -15,31 +15,8 @@ use codex_app_server_protocol::GatewayOAuthReadResponse;
 use codex_app_server_protocol::GatewayOAuthStatus;
 use codex_app_server_protocol::ServerNotification;
 use codex_app_server_protocol::ThreadStatus;
-use codex_cloud_config::ConfigServerLoginMethod;
 pub(crate) use codex_login::prefer_device_login;
 use std::io;
-
-#[allow(clippy::print_stdout)]
-pub(crate) async fn config_server_login_method(
-    supports_device_auth: bool,
-) -> ConfigServerLoginMethod {
-    if should_use_device_auth(supports_device_auth, prefer_device_login()).await {
-        ConfigServerLoginMethod::DeviceCode {
-            browser_fallback: Some(|url| {
-                println!("{}", codex_cloud_config::config_server_sign_in_message(url));
-                let _ = webbrowser::open(url);
-            }),
-            present: |prompt| {
-                println!(
-                    "{}",
-                    codex_cloud_config::config_server_device_code_message(prompt)
-                )
-            },
-        }
-    } else {
-        ConfigServerLoginMethod::Browser
-    }
-}
 
 async fn should_use_device_auth(
     supports_device_auth: bool,
@@ -196,10 +173,7 @@ pub(crate) async fn handle_event_during_device_login(
                 .await?;
             Ok(false)
         }
-        AppServerEvent::ServerNotification(_)
-        | AppServerEvent::CloudInventoryChanged(_)
-        | AppServerEvent::ThreadStreamDisconnected(_)
-        | AppServerEvent::ThreadStreamReconnected(_) => Ok(false),
+        AppServerEvent::ServerNotification(_) => Ok(false),
     }
 }
 

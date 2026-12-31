@@ -48,16 +48,16 @@ impl App {
 
     /// Reapply UI-owned edits after replaying older server metadata.
     pub(super) fn restore_thread_rename(&mut self) {
-        let Some(id) = self.chat_widget.thread_id() else {
+        let Some(id) = self.thread_ledger.current_mut().chat_widget.thread_id() else {
             return;
         };
         let key = self.thread_view_key(id);
         if let Some((_, edits)) = self.threads.renames.get(&key) {
             let name = edits.value().cloned();
-            self.chat_widget.display_thread_name(id, name);
+            self.thread_ledger.current_mut().chat_widget.display_thread_name(id, name);
         }
         if let Some(error) = self.threads.rename_errors.remove(&key) {
-            self.chat_widget.add_error_message(error);
+            self.thread_ledger.current_mut().chat_widget.add_error_message(error);
         }
     }
 
@@ -76,9 +76,9 @@ impl App {
         self.cancel_thread_title_generation(thread_id);
         let tx = self.backend_completion_sender(key.backend_id);
         let shutdown = self.cloud_title_shutdown.subscribe();
-        let frames = self.chat_widget.frame_requester();
-        let confirmed = if self.chat_widget.thread_id() == Some(thread_id) {
-            self.chat_widget.thread_name()
+        let frames = self.thread_ledger.current_mut().chat_widget.frame_requester();
+        let confirmed = if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id) {
+            self.thread_ledger.current_mut().chat_widget.thread_name()
         } else {
             let overview = &self.threads.overview;
             overview
@@ -105,7 +105,7 @@ impl App {
                 drop(shutdown);
             },
         );
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .display_thread_name(thread_id, name.clone());
         self.track_side_chat_title(thread_id, &name_update(thread_id, Some(name)));
         self.repaint_agents_overview();
@@ -141,8 +141,8 @@ impl App {
             (draft, format!("Failed to rename {target}: {error}"))
         });
         self.settle_rename(key, origin, name, failure);
-        if self.chat_widget.thread_id() == Some(key.thread_id) {
-            self.chat_widget.maybe_send_next_queued_input();
+        if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(key.thread_id) {
+            self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
         }
     }
 
@@ -150,11 +150,11 @@ impl App {
     async fn remember_name(&mut self, key: ThreadKey, name: Option<String>) {
         let id = key.thread_id;
         let update = name_update(id, name.clone());
-        let channel = self.threads.thread_event_channels.get(&id);
+        let channel = self.thread_ledger.channels.get(&id);
         self.saved_openings
             .observe(key.backend_id, id, channel, &update);
         let live = channel.map(|c| &c.store);
-        let parked = self.threads.parked_stores.get(&key);
+        let parked = self.thread_ledger.parked_stores.get(&key);
         if let Some(store) = live.or_else(|| parked.map(|p| &p.store)) {
             let mut store = store.lock().await;
             if let Some(session) = &mut store.session {
@@ -189,9 +189,9 @@ impl App {
     ) {
         let thread_id = key.thread_id;
         let update = name_update(thread_id, name.clone());
-        if self.chat_widget.thread_id() == Some(thread_id) {
-            self.chat_widget.display_thread_name(thread_id, name);
-        } else if let Some(view) = self.thread_views.get_mut(key) {
+        if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id) {
+            self.thread_ledger.current_mut().chat_widget.display_thread_name(thread_id, name);
+        } else if let Some(view) = self.thread_ledger.get_mut(key) {
             view.chat_widget.display_thread_name(thread_id, name);
         }
         let matches = &self.threads.overview.search_matches;

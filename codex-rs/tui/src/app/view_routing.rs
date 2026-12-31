@@ -11,30 +11,33 @@ impl App {
     pub(super) fn local_thread_event_store(
         &mut self,
         thread_id: ThreadId,
-    ) -> Arc<Mutex<ThreadEventStore>> {
-        self.thread_views
+    ) -> (super::thread_events::StoreId, Arc<Mutex<ThreadEventStore>>) {
+        self.thread_ledger
             .get(self.thread_view_key(thread_id))
-            .and_then(ThreadView::event_store)
-            .unwrap_or_else(|| Arc::clone(&self.ensure_thread_channel(thread_id).store))
+            .and_then(|view| view.event_store_with_id())
+            .unwrap_or_else(|| {
+                let channel = self.ensure_thread_channel(thread_id);
+                (channel.store_id, Arc::clone(&channel.store))
+            })
     }
 
     pub(super) fn deliver_view_event(
         &mut self,
         thread_id: ThreadId,
-        store: &Arc<Mutex<ThreadEventStore>>,
+        store_id: super::thread_events::StoreId,
         event: ThreadBufferedEvent,
     ) {
         if self.active_thread_id() == Some(thread_id)
-            && let Some(channel) = self.threads.thread_event_channels.get_mut(&thread_id)
-            && Arc::ptr_eq(&channel.store, store)
+            && let Some(channel) = self.thread_ledger.channels.get_mut(&thread_id)
+            && channel.store_id == store_id
         {
             channel.pending_events.push_back(event);
             return;
         }
-        let Some(key) = self.inactive_view_key_from_store(thread_id, Some(store)) else {
+        let Some(key) = self.inactive_view_key_from_store(thread_id, Some(store_id)) else {
             return;
         };
-        let Some(view) = self.thread_views.get_mut(key) else {
+        let Some(view) = self.thread_ledger.get_mut(key) else {
             return;
         };
         match event {
@@ -76,12 +79,12 @@ impl App {
                 | ServerNotification::ThreadDeleted(_)
         ) {
             self.invalidate_thread_view(key);
-            if let Some(peer) = self.thread_views.get_mut(key) {
+            if let Some(peer) = self.thread_ledger.get_mut(key) {
                 peer.chat_widget.finish_closed_turn();
             }
             return;
         }
-        let Some(view) = self.thread_views.get_mut(key) else {
+        let Some(view) = self.thread_ledger.get_mut(key) else {
             return;
         };
         if let ServerNotification::TurnCompleted(event) = &notification {
@@ -96,36 +99,36 @@ impl App {
     pub(super) fn inactive_view_key(&self, thread_id: ThreadId) -> Option<ThreadKey> {
         self.inactive_view_key_from_store(
             thread_id,
-            self.threads
-                .thread_event_channels
+            self.thread_ledger
+                .channels
                 .get(&thread_id)
-                .map(|channel| &channel.store),
+                .map(|channel| channel.store_id),
         )
     }
 
     pub(super) fn inactive_view_key_from_store(
         &self,
         thread_id: ThreadId,
-        store: Option<&Arc<Mutex<ThreadEventStore>>>,
+        store_id: Option<super::thread_events::StoreId>,
     ) -> Option<ThreadKey> {
         let key = self.thread_view_key(thread_id);
-        if Some(key) == self.thread_views.current_key() {
+        if Some(key) == self.thread_ledger.current_key() {
             return None;
         }
-        let view = self.thread_views.get(key)?;
-        let attached = store.is_some_and(|store| view.receives_from(store));
+        let view = self.thread_ledger.get(key)?;
+        let attached = store_id.is_some_and(|store_id| view.receives_from(store_id));
         let paired = self.side_pair_key(thread_id).is_some()
-            && store.is_none_or(|store| {
-                self.threads
-                    .thread_event_channels
+            && store_id.is_none_or(|store_id| {
+                self.thread_ledger
+                    .channels
                     .get(&thread_id)
-                    .is_some_and(|channel| Arc::ptr_eq(&channel.store, store))
+                    .is_some_and(|channel| channel.store_id == store_id)
             });
         (attached || paired).then_some(key)
     }
 
     pub(super) fn request_follow_transcript(&self) {
-        self.chat_widget
+        self.thread_ledger.current().chat_widget
             .event_sender()
             .send(AppEvent::FollowTranscript);
     }
@@ -141,13 +144,13 @@ impl App {
         let AppEvent::ThreadViewEvent { view_id, mut event } = event else {
             return Some(event);
         };
-        if self.chat_widget.view_id() == &view_id {
+        if self.thread_ledger.current_mut().chat_widget.view_id() == &view_id {
             if let AppEvent::CodexOp(AppCommand::UserTurn {
                 client_user_message_id,
                 ..
             }) = &*event
                 && !self
-                    .chat_widget
+                    .thread_ledger.current_mut().chat_widget
                     .accept_user_turn_dispatch(client_user_message_id)
             {
                 return None;
@@ -170,7 +173,7 @@ impl App {
         }
         let key = view_id.parked_key()?;
         if self
-            .thread_views
+            .thread_ledger
             .get_including_voice_mut(key, &mut self.background_voice)?
             .chat_widget
             .view_id()
@@ -182,7 +185,7 @@ impl App {
             if key.backend_id == server.backend_id() {
                 self.prepare_collab_history(server, cell.as_mut());
                 self.link_viewed_image(cell.as_mut(), self.app_server_target.thread_params_mode());
-            } else if let Some(view) = self.thread_views.get(key)
+            } else if let Some(view) = self.thread_ledger.get(key)
                 && let Some(parked) = &view.parked
             {
                 let origin = match parked {
@@ -192,15 +195,15 @@ impl App {
                 self.link_viewed_image(cell.as_mut(), origin);
             }
         }
-        self.thread_views
+        self.thread_ledger
             .get_including_voice_mut(key, &mut self.background_voice)?
             .apply_background_event(tui, *event);
         None
     }
 
     pub(super) fn pop_deferred_view_event(&mut self) -> Option<AppEvent> {
-        let event = self.focus_updates.pop_front()?;
-        Some(self.chat_widget.event_sender().scope_event(event))
+        let event = self.thread_ledger.current_mut().focus_updates.pop_front()?;
+        Some(self.thread_ledger.current_mut().chat_widget.event_sender().scope_event(event))
     }
 
     /// Replay just the interactive requests still awaiting a reply. Pending requests
@@ -209,12 +212,12 @@ impl App {
         let Some(id) = self.active_thread_id() else {
             return;
         };
-        if !self.focus_updates.is_empty() && self.chat_widget.has_queued_follow_up_messages() {
-            let hold = self.chat_widget.pause_input_for_resume_handoff();
-            self.focus_updates
+        if !self.thread_ledger.current_mut().focus_updates.is_empty() && self.thread_ledger.current_mut().chat_widget.has_queued_follow_up_messages() {
+            let hold = self.thread_ledger.current_mut().chat_widget.pause_input_for_resume_handoff();
+            self.thread_ledger.current_mut().focus_updates
                 .push_back(AppEvent::ResumeQueuedInput(hold));
         }
-        if let Some(channel) = self.threads.thread_event_channels.get(&id) {
+        if let Some(channel) = self.thread_ledger.channels.get(&id) {
             let requests = {
                 let store = channel.store.lock().await;
                 if store.side_parent_pending_status().is_some() {
@@ -231,11 +234,11 @@ impl App {
             }
         }
         if !self.rate_limit_refresh_state.has_pending_recovery()
-            && !self.chat_widget.schedule_backend_banner_fallback(id)
+            && !self.thread_ledger.current_mut().chat_widget.schedule_backend_banner_fallback(id)
         {
-            self.chat_widget.finish_rate_limit_recovery();
+            self.thread_ledger.current_mut().chat_widget.finish_rate_limit_recovery();
         }
-        self.chat_widget.maybe_send_next_queued_input();
+        self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
     }
 }
 
@@ -315,14 +318,6 @@ impl ThreadView {
             } => {
                 self.chat_widget
                     .finish_thread_usage_refresh(thread_id, request_id, result);
-            }
-            AppEvent::ConfiguredPetLoaded {
-                generation,
-                pet_id,
-                result,
-            } => {
-                self.chat_widget
-                    .finish_configured_pet_load(generation, pet_id, result);
             }
             // A superseded load can finish after the current one. Check its
             // scope before coalescing so it cannot evict the valid completion.

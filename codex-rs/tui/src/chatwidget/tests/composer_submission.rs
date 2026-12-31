@@ -553,7 +553,7 @@ async fn dot_reply_accepts_clipboard_and_file_images_with_a_text_only_coding_mod
     }
     set_test_model_catalog(&mut chat, models);
     chat.dot_room = Some("review-room".into());
-    chat.sync_image_paste_enabled();
+    chat.sync_bottom_pane_surface();
     chat.dot_reply =
         Some(serde_json::from_value(serde_json::json!({"message_id":"original"})).unwrap());
     chat.attach_clipboard_images(
@@ -1046,7 +1046,7 @@ async fn handoff_image_survives_model_rejection_and_submission_failure() {
             .retain(|modality| *modality != InputModality::Image);
     }
     set_test_model_catalog(&mut source, models);
-    source.sync_image_paste_enabled();
+    source.sync_bottom_pane_surface();
     source
         .attach_clipboard_images(
             std::iter::once_with(|| panic!("a rejected paste should not process the batch")),

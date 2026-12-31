@@ -24,10 +24,10 @@ pub(super) fn fallback_response() -> GetAccountRateLimitsResponse {
 }
 
 fn configure_fallback_model(app: &mut App) {
-    set_chatgpt_auth(&mut app.chat_widget);
-    set_fast_mode_test_catalog_for_models(&mut app.chat_widget, "gpt-5.5", "gpt-5.6-terra");
-    app.model_catalog = app.chat_widget.model_catalog();
-    app.chat_widget.set_model("gpt-5.5");
+    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
+    set_fast_mode_test_catalog_for_models(&mut app.thread_ledger.current_mut().chat_widget, "gpt-5.5", "gpt-5.6-terra");
+    app.model_catalog = app.thread_ledger.current_mut().chat_widget.model_catalog();
+    app.thread_ledger.current_mut().chat_widget.set_model("gpt-5.5");
 }
 
 pub(super) async fn start_fallback_thread(
@@ -52,19 +52,19 @@ async fn backend_banner_fallback_updates_task_settings_and_keeps_notice() -> Res
         let (mut app, mut events, mut ops) = make_test_app_with_channels().await;
         let (mut server, requests, proxy) = start_fallback_thread(&mut app).await?;
         let thread_id = app.active_thread_id().expect("active fallback thread");
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .set_reasoning_effort(Some(ReasoningEffortConfig::Medium));
         if mode_kind == ModeKind::Plan {
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .handle_key_event(KeyEvent::from(KeyCode::BackTab));
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .set_plan_mode_reasoning_effort(Some(ReasoningEffortConfig::High));
         }
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .set_feature_enabled(Feature::FastMode, /*enabled*/ true);
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .set_service_tier(Some(ServiceTier::Fast.request_value().to_string()));
-        let mut expected_mode = app.chat_widget.effective_collaboration_mode();
+        let mut expected_mode = app.thread_ledger.current_mut().chat_widget.effective_collaboration_mode();
         assert_eq!(expected_mode.mode, mode_kind);
         expected_mode.settings.model = "gpt-5.6-terra".into();
         expected_mode.settings.reasoning_effort = Some(ReasoningEffortConfig::Medium);
@@ -93,9 +93,9 @@ async fn backend_banner_fallback_updates_task_settings_and_keeps_notice() -> Res
         )
         .await?;
 
-        let actual_mode = app.chat_widget.effective_collaboration_mode();
+        let actual_mode = app.thread_ledger.current_mut().chat_widget.effective_collaboration_mode();
         assert_eq!(actual_mode, expected_mode);
-        assert_eq!(app.chat_widget.current_service_tier(), None);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.current_service_tier(), None);
         let sent = requests.lock().unwrap().clone();
         let methods: Vec<_> = sent.iter().map(|request| request.method.as_str()).collect();
         assert_eq!(methods, ["thread/settings/update"]);
@@ -110,7 +110,7 @@ async fn backend_banner_fallback_updates_task_settings_and_keeps_notice() -> Res
                 ..Default::default()
             }
         );
-        let rendered = render_bottom_popup(&app.chat_widget, /*width*/ 72);
+        let rendered = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 72);
         assert!(rendered.contains("Selected model usage exhausted"));
         if mode_kind == ModeKind::Default {
             insta::assert_snapshot!(
@@ -118,7 +118,7 @@ async fn backend_banner_fallback_updates_task_settings_and_keeps_notice() -> Res
                 normalize_snapshot_paths(rendered)
             );
         }
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::NONE));
         let queued = std::iter::from_fn(|| events.try_recv().ok()).collect::<Vec<_>>();
         assert!(queued.iter().any(|event| matches!(event, AppEvent::OpenUrlInBrowser { url } if url == "https://chatgpt.com/settings/usage")));
@@ -138,19 +138,19 @@ async fn backend_banner_fallback_updates_task_settings_and_keeps_notice() -> Res
             AppEvent::PersistModelSelection { .. } | AppEvent::CodexOp(_)
         )));
         assert!(ops.try_recv().is_err(), "switch must not replay a turn");
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
-        app.chat_widget.update_backend_banner(&response);
+        app.thread_ledger.current_mut().chat_widget.update_backend_banner(&response);
         app.apply_backend_banner_fallback(&mut server).await;
         assert!(
-            !render_bottom_popup(&app.chat_widget, /*width*/ 72)
+            !render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 72)
                 .contains("Selected model usage exhausted")
         );
         let mut healthy = response;
         healthy.rate_limit_upsell = None;
-        app.chat_widget.update_backend_banner(&healthy);
+        app.thread_ledger.current_mut().chat_widget.update_backend_banner(&healthy);
         app.apply_backend_banner_fallback(&mut server).await;
-        assert_eq!(app.chat_widget.current_model(), "gpt-5.6-terra");
+        assert_eq!(app.thread_ledger.current().chat_widget.current_model(), "gpt-5.6-terra");
         assert_eq!(requests.lock().unwrap().len(), 1);
         assert!(
             !std::iter::from_fn(|| events.try_recv().ok())
@@ -160,14 +160,14 @@ async fn backend_banner_fallback_updates_task_settings_and_keeps_notice() -> Res
         assert_eq!(app.config.plan_mode_reasoning_effort, default_plan_effort);
         assert_eq!(std::fs::read(&config_path).ok(), saved_config);
         if mode_kind == ModeKind::Plan {
-            let chat = &mut app.chat_widget;
+            let chat = &mut app.thread_ledger.current_mut().chat_widget;
             chat.handle_key_event(KeyEvent::from(KeyCode::BackTab));
             assert_eq!(chat.active_collaboration_mode_kind(), ModeKind::Default);
             chat.handle_key_event(KeyEvent::from(KeyCode::BackTab));
         }
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .restore_user_message_to_composer(UserMessage::from("continue"));
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
         assert_matches!(next_user_turn_op(&mut ops), AppCommand::UserTurn { model, collaboration_mode: Some(mode), .. }
             if model == "gpt-5.6-terra" && mode == expected_mode);
@@ -214,7 +214,7 @@ async fn backend_banner_fallback_uses_current_task_and_accepted_generation() -> 
         )
         .await?;
         if generation == read_generation {
-            assert_eq!(app.chat_widget.current_model(), "gpt-5.5");
+            assert_eq!(app.thread_ledger.current().chat_widget.current_model(), "gpt-5.5");
             assert!(requests.lock().unwrap().is_empty());
         }
     }
@@ -224,7 +224,7 @@ async fn backend_banner_fallback_uses_current_task_and_accepted_generation() -> 
         sent[0].params.as_ref().unwrap()["threadId"],
         active_id.to_string()
     );
-    assert_eq!(app.chat_widget.current_model(), "gpt-5.6-terra");
+    assert_eq!(app.thread_ledger.current().chat_widget.current_model(), "gpt-5.6-terra");
     server.shutdown().await?;
     proxy.await??;
     Ok(())
@@ -239,16 +239,16 @@ async fn returning_to_a_parked_task_releases_its_first_prompt_on_the_recovered_m
         let mut tui = crate::tui::test_support::make_test_tui()?;
         let id = app.active_thread_id().expect("active task");
         let key = app.thread_view_key(id);
-        app.chat_widget.hold_rate_limit_recovery();
-        app.chat_widget.initial_user_message = Some(UserMessage::from("continue"));
+        app.thread_ledger.current_mut().chat_widget.hold_rate_limit_recovery();
+        app.thread_ledger.current_mut().chat_widget.initial_user_message = Some(UserMessage::from("continue"));
 
         let second = app.thread_view_key(ThreadId::new());
         let widget = super::view_routing_tests::widget(&app, &mut tui);
-        app.insert_attached_widget(second, widget, app.task_root);
+        app.insert_attached_widget(second, widget, app.thread_ledger.current().task_root);
         app.select_loaded_view(second);
         configure_fallback_model(&mut app);
         if fallback {
-            app.chat_widget.update_backend_banner(&fallback_response());
+            app.thread_ledger.current_mut().chat_widget.update_backend_banner(&fallback_response());
         }
         while events.try_recv().is_ok() {}
         while ops.try_recv().is_ok() {}
@@ -257,7 +257,7 @@ async fn returning_to_a_parked_task_releases_its_first_prompt_on_the_recovered_m
         app.finish_resident_selection(&mut tui, &mut server, id)
             .await;
         if fallback {
-            assert!(app.chat_widget.initial_user_message.is_some());
+            assert!(app.thread_ledger.current_mut().chat_widget.initial_user_message.is_some());
             let event = std::iter::from_fn(|| events.try_recv().ok())
                 .find(|event| matches!(event, AppEvent::ApplyBackendBannerFallback { thread_id } if *thread_id == id))
                 .expect("reconcile the account banner before releasing the prompt");
@@ -283,10 +283,10 @@ async fn backend_banner_fallback_keeps_existing_recovery_without_candidate() -> 
     ] {
         let mut response = fallback_response();
         response.rate_limit_upsell.as_mut().unwrap()["fallback_model_slugs"] = replacement;
-        app.chat_widget.update_backend_banner(&response);
+        app.thread_ledger.current_mut().chat_widget.update_backend_banner(&response);
         app.apply_backend_banner_fallback(&mut server).await;
-        assert_eq!(app.chat_widget.current_model(), "gpt-5.5");
-        let rendered = render_bottom_popup(&app.chat_widget, /*width*/ 72);
+        assert_eq!(app.thread_ledger.current().chat_widget.current_model(), "gpt-5.5");
+        let rendered = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 72);
         assert_eq!(rendered.contains("View usage"), expect_legacy_banner);
         if !expect_legacy_banner {
             insta::assert_snapshot!(
@@ -295,12 +295,12 @@ async fn backend_banner_fallback_keeps_existing_recovery_without_candidate() -> 
             );
         }
     }
-    app.chat_widget.set_model("gpt-5.6-terra");
-    app.chat_widget.update_backend_banner(&fallback_response());
+    app.thread_ledger.current_mut().chat_widget.set_model("gpt-5.6-terra");
+    app.thread_ledger.current_mut().chat_widget.update_backend_banner(&fallback_response());
     app.apply_backend_banner_fallback(&mut server).await;
-    assert_eq!(app.chat_widget.current_model(), "gpt-5.6-terra");
+    assert_eq!(app.thread_ledger.current().chat_widget.current_model(), "gpt-5.6-terra");
     assert!(
-        render_bottom_popup(&app.chat_widget, /*width*/ 72)
+        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 72)
             .contains("Selected model usage exhausted")
     );
     assert!(requests.lock().unwrap().is_empty());
@@ -312,9 +312,6 @@ async fn backend_banner_fallback_keeps_existing_recovery_without_candidate() -> 
 #[tokio::test]
 async fn backend_banner_fallback_handles_settings_failure_and_queued_manual_selection() -> Result<()>
 {
-    use futures::SinkExt;
-    use futures::StreamExt;
-    use tokio_tungstenite::tungstenite::Message;
 
     for (use_reserve, error_code) in [false, true]
         .into_iter()
@@ -332,59 +329,57 @@ async fn backend_banner_fallback_handles_settings_failure_and_queued_manual_sele
         } else {
             configure_fallback_model(&mut app);
         }
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-        let websocket_url = format!("ws://{}", listener.local_addr()?);
-        let codex_home = app.config.codex_home.display().to_string();
+        let (client, mut commands, _events) =
+            codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
         let manual_selection_tx = app.app_event_tx.clone();
         let fake = tokio::spawn(async move {
-            let (stream, _) = listener.accept().await?;
-            let mut socket = tokio_tungstenite::accept_async(stream).await?;
             let mut settings_requests = 0;
-            while let Some(frame) = socket.next().await {
-                let Message::Text(text) = frame? else {
-                    continue;
-                };
-                let request: serde_json::Value = serde_json::from_str(&text)?;
-                if request["id"].is_null() {
-                    continue;
-                }
-                let response = if request["method"] == "initialize" {
-                    json!({"id": request["id"], "result": {"userAgent": "test", "codexHome": codex_home}})
-                } else {
-                    assert_eq!(request["method"], "thread/settings/update");
-                    settings_requests += 1;
-                    if let Some(error_code) = error_code {
-                        json!({"id": request["id"], "error": {"code": error_code, "message": "settings unavailable"}})
-                    } else {
-                        if settings_requests == 1 {
-                            // A manual selection arriving while the RPC is pending must win afterward.
-                            manual_selection_tx.send(AppEvent::UpdateModel("gpt-5.5".into()));
-                        }
-                        json!({"id": request["id"], "result": {}})
+            while let Some(command) = commands.recv().await {
+                match command {
+                    codex_app_server_client::InProcessCommand::Request {
+                        request,
+                        response_tx,
+                    } => {
+                        assert!(matches!(
+                            *request,
+                            codex_app_server_protocol::ClientRequest::ThreadSettingsUpdate { .. }
+                        ));
+                        settings_requests += 1;
+                        let reply = if let Some(error_code) = error_code {
+                            Err(codex_app_server_protocol::JSONRPCErrorError {
+                                code: error_code,
+                                message: "settings unavailable".to_string(),
+                                data: None,
+                            })
+                        } else {
+                            if settings_requests == 1 {
+                                // A manual selection arriving while the RPC is pending must win afterward.
+                                manual_selection_tx.send(AppEvent::UpdateModel("gpt-5.5".into()));
+                            }
+                            Ok(json!({}))
+                        };
+                        let _ = response_tx.send(Ok(reply));
                     }
-                };
-                socket
-                    .send(Message::Text(response.to_string().into()))
-                    .await?;
+                    codex_app_server_client::InProcessCommand::Shutdown { response_tx } => {
+                        let _ = response_tx.send(Ok(()));
+                        break;
+                    }
+                    _ => {}
+                }
             }
             Result::<()>::Ok(())
         });
-        let client = crate::connect_remote_app_server(crate::RemoteAppServerEndpoint::WebSocket {
-            websocket_url,
-            auth_token: None,
-        })
-        .await?;
         let mut server = AppServerSession::new(
             crate::backend_id::BackendId::new(),
-            client,
+            codex_app_server_client::AppServerClient::InProcess(client),
             crate::app_server_session::ThreadParamsMode::Embedded,
         );
         assert!(!crate::app::safety_recourse::supports_server(&server));
         while events.try_recv().is_ok() {}
         let pending_turn = if use_reserve && error_code.is_some() {
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .restore_user_message_to_composer(UserMessage::from("queued before usage reply"));
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .handle_key_event(KeyEvent::from(KeyCode::Enter));
             Some(
                 std::iter::from_fn(|| events.try_recv().ok())
@@ -399,7 +394,7 @@ async fn backend_banner_fallback_handles_settings_failure_and_queued_manual_sele
         } else {
             fallback_response()
         };
-        app.chat_widget.update_backend_banner(&response);
+        app.thread_ledger.current_mut().chat_widget.update_backend_banner(&response);
         app.apply_backend_banner_fallback(&mut server).await;
         let queued = std::iter::from_fn(|| events.try_recv().ok()).collect::<Vec<_>>();
         let switch_notices = queued
@@ -415,7 +410,7 @@ async fn backend_banner_fallback_handles_settings_failure_and_queued_manual_sele
         assert_eq!(switch_notices, usize::from(error_code.is_none()));
         if error_code.is_none() {
             assert_eq!(
-                app.chat_widget.current_model(),
+                app.thread_ledger.current().chat_widget.current_model(),
                 if use_reserve {
                     "gpt-reserve"
                 } else {
@@ -430,10 +425,10 @@ async fn backend_banner_fallback_handles_settings_failure_and_queued_manual_sele
             app.handle_event(&mut tui, &mut server, manual_selection)
                 .await?;
         }
-        assert_eq!(app.chat_widget.current_model(), "gpt-5.5");
-        assert!(!render_bottom_popup(&app.chat_widget, /*width*/ 72).contains("View usage"));
+        assert_eq!(app.thread_ledger.current().chat_widget.current_model(), "gpt-5.5");
+        assert!(!render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 72).contains("View usage"));
         if use_reserve && error_code.is_some() {
-            let rendered = render_bottom_popup(&app.chat_widget, /*width*/ 90);
+            let rendered = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 90);
             assert!(rendered.contains("Add credits"));
             assert!(!rendered.contains("You’re now using Luna"));
             if error_code == Some(-32601) {
@@ -442,7 +437,7 @@ async fn backend_banner_fallback_handles_settings_failure_and_queued_manual_sele
                     normalize_snapshot_paths(rendered)
                 );
             }
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .handle_key_event(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::NONE));
             assert!(
                 std::iter::from_fn(|| events.try_recv().ok())
@@ -452,16 +447,16 @@ async fn backend_banner_fallback_handles_settings_failure_and_queued_manual_sele
             app.handle_event(&mut tui, &mut server, pending_turn.unwrap())
                 .await?;
             assert_eq!(
-                app.chat_widget.queued_user_message_texts(),
+                app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(),
                 vec!["queued before usage reply"]
             );
-            app.chat_widget.finish_rate_limit_recovery();
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget.finish_rate_limit_recovery();
+            app.thread_ledger.current_mut().chat_widget
                 .restore_user_message_to_composer(UserMessage::from("after recovery"));
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .handle_key_event(KeyEvent::from(KeyCode::Enter));
             assert_eq!(
-                app.chat_widget.queued_user_message_texts(),
+                app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(),
                 vec!["queued before usage reply", "after recovery"]
             );
             assert!(
@@ -517,9 +512,9 @@ async fn backend_banner_fallback_preserves_permissions_for_first_eligible_cyber_
     init.model_catalog = app.model_catalog.clone();
     app.replace_chat_widget(ChatWidget::new_with_app_event(init));
     let session = app.root_session().await.unwrap();
-    app.chat_widget.handle_thread_session(session);
-    app.chat_widget.set_model("gpt-5.5");
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.handle_thread_session(session);
+    app.thread_ledger.current_mut().chat_widget.set_model("gpt-5.5");
+    app.thread_ledger.current_mut().chat_widget
         .set_reasoning_effort(Some(ReasoningEffortConfig::Medium));
     let mut response = fallback_response();
     response.rate_limit_upsell.as_mut().unwrap()["fallback_model_slugs"] = json!([
@@ -528,9 +523,9 @@ async fn backend_banner_fallback_preserves_permissions_for_first_eligible_cyber_
         cyber_model.model,
         "gpt-5.6-terra"
     ]);
-    app.chat_widget.update_backend_banner(&response);
+    app.thread_ledger.current_mut().chat_widget.update_backend_banner(&response);
     app.apply_backend_banner_fallback(&mut server).await;
-    assert_eq!(app.chat_widget.current_model(), cyber_model.model);
+    assert_eq!(app.thread_ledger.current().chat_widget.current_model(), cyber_model.model);
     let settings = next_thread_settings_updated(&mut server, thread_id)
         .await
         .thread_settings;

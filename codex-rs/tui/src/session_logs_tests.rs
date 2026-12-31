@@ -1,18 +1,14 @@
 #![cfg(test)]
 
 use super::*;
-use codex_feedback::CodexFeedback;
 use pretty_assertions::assert_eq;
 use tracing_subscriber::layer::SubscriberExt;
 
 #[test]
-fn memory_and_file_logs_filter_events_and_spans_independently() -> io::Result<()> {
+fn file_logs_filter_events_and_spans() -> io::Result<()> {
     let root = tempfile::tempdir()?;
-    let feedback = CodexFeedback::new();
     let (files, mut guard) = start(root.path().to_owned());
-    let subscriber = tracing_subscriber::registry()
-        .with(feedback.logger_layer())
-        .with(files);
+    let subscriber = tracing_subscriber::registry().with(files);
     tracing::subscriber::with_default(subscriber, || {
         tracing::debug!(target: "codex_tui::streaming::controller", "shared");
         tracing::trace!(target: "codex_tui::markdown_stream", "raw response");
@@ -27,24 +23,16 @@ fn memory_and_file_logs_filter_events_and_spans_independently() -> io::Result<()
         shared.record("client", "test-client");
         shared.in_scope(|| tracing::info!("child event"));
     });
-    // Wait for the actual drain instead of the production shutdown deadline.
     drop(guard.sender.take());
     guard.finished.recv().unwrap();
-    let memory = feedback
-        .snapshot(/*session_id*/ None)
-        .log_attachment(/*logs_override*/ None);
-    let memory = String::from_utf8(memory.buffer).unwrap();
     let file = root.path().join("tui").read_dir()?.next().unwrap()?;
     let disk = std::fs::read_to_string(file.path())?;
-    for log in [&memory, &disk] {
-        assert_eq!(log.matches("test-client").count(), 1);
-        assert!(log.contains("shared"), "{log}");
-        assert!(log.contains("raw response"), "{log}");
-        assert!(log.contains("raw diff"), "{log}");
-        assert!(log.contains("child event"), "{log}");
-    }
+    assert_eq!(disk.matches("test-client").count(), 1);
+    assert!(disk.contains("shared"), "{disk}");
+    assert!(disk.contains("raw response"), "{disk}");
+    assert!(disk.contains("raw diff"), "{disk}");
+    assert!(disk.contains("child event"), "{disk}");
     for private in ["server error", "unrelated crate", "provider body", "hidden"] {
-        assert!(memory.contains(private), "{memory}");
         assert!(!disk.contains(private), "{disk}");
     }
     Ok(())

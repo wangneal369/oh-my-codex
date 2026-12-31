@@ -30,7 +30,6 @@ async fn start_feature_server(
         loader,
         /*strict_config*/ false,
         Default::default(),
-        codex_feedback::CodexFeedback::new(),
         Arc::new(EnvironmentManager::default_for_tests()),
         Default::default(),
         &mut codex_app_server_client::EmbeddedStorage::default(),
@@ -57,7 +56,7 @@ async fn experimental_features_use_selected_server_profile_and_preserve_task_set
     let (server, started) = start_feature_server(home.path(), &selected, &managed).await?;
     let thread = started.session.thread_id;
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
-    let before = (app.config.clone(), app.chat_widget.config_ref().clone());
+    let before = (app.config.clone(), app.thread_ledger.current_mut().chat_widget.config_ref().clone());
     let updates = vec![
         ("network_proxy".to_string(), false),
         ("multi_agent".to_string(), false),
@@ -89,7 +88,7 @@ async fn experimental_features_use_selected_server_profile_and_preserve_task_set
         serde_json::json!({"features": {"multi_agent": false, "memories": true}})
     );
     assert_eq!(
-        (app.config.clone(), app.chat_widget.config_ref().clone()),
+        (app.config.clone(), app.thread_ledger.current_mut().chat_widget.config_ref().clone()),
         before
     );
     assert_eq!(
@@ -98,7 +97,7 @@ async fn experimental_features_use_selected_server_profile_and_preserve_task_set
     );
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let notice_text = |app: &App| {
-        app.transcript_cells
+        app.thread_ledger.current().transcript_cells
             .last()
             .unwrap()
             .transcript_lines(/*width*/ 120)
@@ -125,7 +124,7 @@ async fn experimental_features_use_selected_server_profile_and_preserve_task_set
     assert_eq!(saved["features"]["memories"].as_bool(), Some(true));
     assert_eq!(saved["features"]["memory_tool"].as_bool(), Some(true));
     assert_eq!(
-        (app.config.clone(), app.chat_widget.config_ref().clone()),
+        (app.config.clone(), app.thread_ledger.current_mut().chat_widget.config_ref().clone()),
         before
     );
     assert_eq!(
@@ -147,12 +146,12 @@ async fn experimental_features_use_selected_server_profile_and_preserve_task_set
         app.config.clone(),
         /*initial_user_message*/ None,
     );
-    let replacement = std::mem::replace(&mut app.chat_widget, ChatWidget::new_with_app_event(init));
+    let replacement = std::mem::replace(&mut app.thread_ledger.current_mut().chat_widget, ChatWidget::new_with_app_event(init));
     while events.try_recv().is_ok() {}
     let (tx, rx) = oneshot::channel();
     drop(rx);
     app.save_experimental_features(&server, thread, vec![("missing_feature".into(), true)], tx);
-    app.chat_widget = replacement;
+    app.thread_ledger.current_mut().chat_widget = replacement;
     assert!(matches!(
         events.recv().await,
         Some(AppEvent::InsertHistoryCell(_))
@@ -247,8 +246,8 @@ async fn statusline_uses_the_startup_flag_until_restart() -> Result<()> {
         .await?;
         Ok(statusline_enabled(&bootstrap, Some(&defaults), &[]))
     };
-    app.chat_widget.statusline_feature_enabled = read_flag(&server).await?;
-    assert!(app.chat_widget.statusline_feature_enabled);
+    app.thread_ledger.current_mut().chat_widget.statusline_feature_enabled = read_flag(&server).await?;
+    assert!(app.thread_ledger.current_mut().chat_widget.statusline_feature_enabled);
     let mut tui = crate::tui::test_support::make_test_tui()?;
     std::fs::write(
         &app.local_settings.user_config_path,
@@ -263,14 +262,14 @@ async fn statusline_uses_the_startup_flag_until_restart() -> Result<()> {
     )
     .await?;
     let provider = app
-        .chat_widget
+        .thread_ledger.current_mut().chat_widget
         .selected_statusline_provider()
         .unwrap()
         .clone();
 
     std::fs::write(&selected, "[features]\ntui_extensions_statusline = false\n")?;
     assert_eq!(
-        app.chat_widget.selected_statusline_provider(),
+        app.thread_ledger.current_mut().chat_widget.selected_statusline_provider(),
         Some(&provider)
     );
 
@@ -283,7 +282,7 @@ async fn statusline_uses_the_startup_flag_until_restart() -> Result<()> {
     )
     .await?;
     assert_eq!(
-        app.chat_widget.selected_statusline_provider(),
+        app.thread_ledger.current_mut().chat_widget.selected_statusline_provider(),
         Some(&provider)
     );
     assert!(!read_flag(&server).await?);

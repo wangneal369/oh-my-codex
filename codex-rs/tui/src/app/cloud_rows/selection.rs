@@ -16,8 +16,8 @@ impl Drop for Admission {
     }
 }
 
-pub(super) fn start(handle: CloudRequestHandle, id: ThreadId) -> (Admission, Reply) {
-    let request = async move { handle.select_visible_thread(id.to_string()).await };
+pub(super) fn start(_handle: (), _id: ThreadId) -> (Admission, Reply) {
+    let request = async move { Ok(false) };
     let admission = Admission(Arc::new(std::sync::Mutex::new(Some(Box::pin(request)))));
     let reply = Arc::clone(&admission.0);
     // One poll of the local command and reply channels. Never hold the lock across a wait.
@@ -34,13 +34,13 @@ impl App {
     pub(super) fn prompt_cloud_retry(&mut self, key: ThreadKey) {
         use crate::bottom_pane::SelectionItem;
         use crate::bottom_pane::SelectionViewParams;
-        let subtitle = if self.chat_widget.cloud_submission_pending() {
+        let subtitle = if self.thread_ledger.current_mut().chat_widget.cloud_submission_pending() {
             "Your message will send when you reconnect. Press Esc twice to cancel."
         } else {
-            self.chat_widget.fail_cloud_connection();
+            self.thread_ledger.current_mut().chat_widget.fail_cloud_connection();
             "Your draft is still here."
         };
-        self.chat_widget.show_selection_view(SelectionViewParams {
+        self.thread_ledger.current_mut().chat_widget.show_selection_view(SelectionViewParams {
             title: Some("Couldn’t connect to Cloud".into()),
             subtitle: Some(subtitle.into()),
             allow_input_when_disconnected: true,
@@ -55,8 +55,8 @@ impl App {
     }
 
     pub(in crate::app) fn retry_cloud_task(&mut self, key: ThreadKey) {
-        let selected = self.thread_views.current_key() == Some(key)
-            && self.chat_widget.cloud_connection_pending();
+        let selected = self.thread_ledger.current_key() == Some(key)
+            && self.thread_ledger.current_mut().chat_widget.cloud_connection_pending();
         if selected && self.check_cloud_access(key.backend_id).is_ok() {
             self.accept_cloud_row(key);
         }
@@ -76,12 +76,12 @@ impl App {
         tui: &mut tui::Tui,
         backends: &mut BackendSessions,
         focus: &CloudTaskFocus,
-        verify: impl AsyncFnOnce(&CloudRequestHandle) -> bool,
+        verify: impl AsyncFnOnce(&()) -> bool,
     ) -> Result<(), AppRunControl> {
         let target = &focus.target;
         let key = target.backend_id.thread(target.thread_id);
         let close_dock_id = focus.close_dock_id.filter(|_| {
-            self.workspace_center_owns_input() && self.thread_views.current_key() != Some(key)
+            self.workspace_center_owns_input() && self.thread_ledger.current_key() != Some(key)
         });
         self.focus_cloud_editor(tui, backends, target, verify)
             .await?;
@@ -89,7 +89,7 @@ impl App {
         // the editor accepts input while its Cloud subscription is still pending.
         if let Some(id) = close_dock_id
             && self.agents_overview.workspace.dock_id() == Some(id)
-            && self.thread_views.current_key() == Some(key)
+            && self.thread_ledger.current_key() == Some(key)
             && let Some(server) = backends.session(key.backend_id)
         {
             self.close_command_center(tui, server).await;
@@ -103,14 +103,14 @@ impl App {
         tui: &mut tui::Tui,
         backends: &mut BackendSessions,
         target: &SessionTarget,
-        verify: impl AsyncFnOnce(&CloudRequestHandle) -> bool,
+        verify: impl AsyncFnOnce(&()) -> bool,
     ) -> Result<(), AppRunControl> {
         let (owner, id) = (target.backend_id, target.thread_id);
         let key = owner.thread(id);
         let same_backend = self.selected_backend_id() == owner;
         if self.windows_sandbox_blocks_thread_switch()
             || self.reject_pending_permission_root_switch()
-            || self.chat_widget.fork_in_progress
+            || self.thread_ledger.current_mut().chat_widget.fork_in_progress
         {
             return Ok(());
         }
@@ -129,8 +129,8 @@ impl App {
             self.add_session_picker_error(reason.into());
             return Ok(());
         }
-        let current = self.thread_views.current_key() == Some(key);
-        let _guard = self.chat_widget.pause_input_for_resume_handoff();
+        let current = self.thread_ledger.current_key() == Some(key);
+        let _guard = self.thread_ledger.current_mut().chat_widget.pause_input_for_resume_handoff();
         let server = backends.session_at_mut(slot);
         let mut resident = None;
         if !current {
@@ -152,9 +152,9 @@ impl App {
             }
             self.drain_outgoing_thread_events(/*reattached*/ None).await;
         }
-        let saved = self.thread_views.get(key).is_some()
-            || self.threads.input_states.contains_key(&key)
-            || self.threads.thread_event_channels.contains_key(&id);
+        let saved = self.thread_ledger.get(key).is_some()
+            || self.thread_ledger.input_states.contains_key(&key)
+            || self.thread_ledger.channels.contains_key(&id);
         let rows = &mut self.agents_overview.cloud_rows;
         if saved && !matches!(&rows.handle, Some(h) if Box::pin(verify(h)).await) {
             rows.login_revoked.cancel();
@@ -164,26 +164,26 @@ impl App {
             return Ok(());
         }
         let login = Arc::downgrade(&rows.login);
-        if let Some(view) = self.thread_views.get_mut(key) {
+        if let Some(view) = self.thread_ledger.get_mut(key) {
             if !view.chat_widget.cloud_task_login.ptr_eq(&login) {
                 view.chat_widget.cancel_startup_submission();
             }
             view.chat_widget.cloud_task_login = login.clone();
         }
         let listed = self.threads.overview.listed(id).map(|row| row.name.clone());
-        let name = listed.unwrap_or_else(|| self.thread_views.get(key)?.chat_widget.thread_name());
+        let name = listed.unwrap_or_else(|| self.thread_ledger.get(key)?.chat_widget.thread_name());
         self.accept_cloud_row(key);
         if current {
-            if (self.thread_unavailable(id) || self.chat_widget.cloud_connection_pending())
-                && !self.chat_widget.is_external_writer_view()
+            if (self.thread_unavailable(id) || self.thread_ledger.current_mut().chat_widget.cloud_connection_pending())
+                && !self.thread_ledger.current_mut().chat_widget.is_external_writer_view()
             {
-                self.chat_widget.begin_cloud_connection(id, name);
+                self.thread_ledger.current_mut().chat_widget.begin_cloud_connection(id, name);
                 self.restore_thread_rename();
             }
             if !self.agents_overview.workspace.is_open() {
                 self.agents_overview.view().completion =
                     Some(crate::bottom_pane::ViewCompletion::Accepted);
-                self.chat_widget.pre_draw_tick();
+                self.thread_ledger.current_mut().chat_widget.pre_draw_tick();
             }
             self.focus_workspace_composer(tui);
             return Ok(());
@@ -206,7 +206,7 @@ impl App {
         }
         let server = backends.session_at_mut(slot);
         if let Some(root) = resident {
-            if let Some(view) = self.thread_views.get_mut(key) {
+            if let Some(view) = self.thread_ledger.get_mut(key) {
                 view.chat_widget.begin_cloud_connection(id, name);
             }
             self.activate_loaded_root(tui, server, key, root).await;
@@ -223,7 +223,7 @@ impl App {
         self.config = settings.config;
         self.overlay = None;
         self.cancel_pending_key_chord();
-        let retained = self.thread_views.get_mut(key);
+        let retained = self.thread_ledger.get_mut(key);
         if let Some(view) = retained.filter(|v| v.chat_widget.cloud_connection_pending()) {
             view.chat_widget.display_thread_name(id, name);
         } else {
@@ -247,19 +247,19 @@ impl App {
             let mut widget = ChatWidget::new_with_app_event(init);
             widget.cloud_task_login = login;
             widget.begin_cloud_connection(id, name);
-            if let Some(mut input) = self.threads.input_states.remove(&key) {
+            if let Some(mut input) = self.thread_ledger.input_states.remove(&key) {
                 // Hold interrupted submissions until history supplies their receipts.
                 input.reconnect_pending = true;
                 widget.restore_reconnected_input(Some(input), &[]);
             }
             let mut view = ThreadView::new(widget);
             view.task_root = Some(key);
-            self.thread_views.insert(key, view);
+            self.thread_ledger.insert(key, view);
         }
         self.switch_resident_view(tui, key, keep_source);
         self.restore_thread_rename();
         self.bind_backend_workspace(server, self.config.cwd.to_path_buf());
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .note_rendered_width(tui.terminal.last_known_screen_size.width);
         self.refresh_status_line();
         tui.clear_pending_history_lines();
@@ -273,9 +273,9 @@ impl App {
     }
 
     pub(in crate::app) fn archived_cloud_selection(&self) -> Option<ThreadKey> {
-        let key = self.thread_views.current_key()?;
+        let key = self.thread_ledger.current_key()?;
         let overview = &self.threads.overview;
-        (self.chat_widget.cloud_connection_pending()
+        (self.thread_ledger.current().chat_widget.cloud_connection_pending()
             && overview.archived_threads.contains(&key.thread_id)
             && self.agents_overview.cloud_rows.contains(key))
         .then_some(key)
@@ -286,7 +286,7 @@ impl App {
         tui: &mut tui::Tui,
         backends: &mut BackendSessions,
         key: ThreadKey,
-        verify: impl AsyncFn(&CloudRequestHandle) -> bool,
+        verify: impl AsyncFn(&()) -> bool,
     ) {
         let id = key.thread_id;
         let mut view = ThreadOpenState::read_only(crate::chatwidget::ReadOnlyThread::Archived);
@@ -305,11 +305,11 @@ impl App {
             verify(handle).await
         };
         if let Ok(true) = tokio::time::timeout(Duration::from_secs(15), load).await {
-            view.prepare_widget(&mut self.chat_widget);
+            view.prepare_widget(&mut self.thread_ledger.current_mut().chat_widget);
             if let Some(history) = history {
                 let install = async {
                     let thread = history?;
-                    self.scrollback_has_older_history = server.has_older_history(id);
+                    self.thread_ledger.current_mut().scrollback_has_older_history = server.has_older_history(id);
                     self.enqueue_primary_thread_session(thread.session, thread.turns)
                         .await
                 };
@@ -317,13 +317,13 @@ impl App {
                     self.add_session_picker_error(err.to_string());
                 }
             }
-            self.chat_widget.archive_cloud_connection();
+            self.thread_ledger.current_mut().chat_widget.archive_cloud_connection();
             view.apply(self, id);
         } else {
             self.cloud_account_access_lost(key.backend_id);
             // Don't offer unarchive against an unverified account.
-            self.chat_widget.cloud_task_login = std::sync::Weak::new();
-            self.chat_widget.fail_cloud_connection();
+            self.thread_ledger.current_mut().chat_widget.cloud_task_login = std::sync::Weak::new();
+            self.thread_ledger.current_mut().chat_widget.fail_cloud_connection();
             self.add_session_picker_error("Check your Cloud sign-in and reopen Codex.".into());
         }
         self.finish_thread_input_drain(tui, ThreadTransition::DiscardTypeahead);
@@ -340,15 +340,15 @@ impl App {
         if let Some(bootstrap) = self.agents_overview.cloud_rows.bootstrap.get().cloned() {
             self.bind_account(server, bootstrap);
             let catalog = Arc::clone(&self.model_catalog);
-            self.chat_widget.refresh_retained_model_catalog(catalog);
+            self.thread_ledger.current_mut().chat_widget.refresh_retained_model_catalog(catalog);
         }
-        if self.root_channel().is_some() || !self.transcript_cells.is_empty() {
+        if self.root_channel().is_some() || !self.thread_ledger.current_mut().transcript_cells.is_empty() {
             // Keep the reading anchor. Pagination belongs to the new snapshot.
-            let mut reading = self.thread_views.current_mut().take_reading_for_replay();
+            let mut reading = self.thread_ledger.current_mut().take_reading_for_replay();
             reading.history = crate::pager_overlay::TranscriptHistoryState::Idle;
             self.reset_transcript_state_after_clear();
-            self.before_replay = Some(reading);
-            self.thread_views.detach();
+            self.thread_ledger.current_mut().before_replay = Some(reading);
+            self.thread_ledger.detach();
             tui.defer_thread_switch_clear();
         }
         server.install_attachment_metadata(id, cache.metadata, /*observed_receipt*/ true);
@@ -362,20 +362,22 @@ impl App {
             overview.blank_sessions.remove(&id);
             overview.draft_cloud_environments.remove(&id);
         }
-        self.threads.input_states.remove(&key);
+        self.thread_ledger.input_states.remove(&key);
         self.upsert_agent_picker_thread(
             id, /*agent_nickname*/ None, /*agent_role*/ None, /*is_closed*/ false,
         );
         self.sync_agent_picker_thread(id);
-        let mut channel = ThreadEventChannel::with_store(Arc::new(Mutex::new(cache.store)));
+        let store_id = cache.store.id;
+        let mut channel =
+            ThreadEventChannel::with_store(store_id, Arc::new(Mutex::new(cache.store)));
         channel.backend_id = Some(key.backend_id);
-        self.threads.thread_event_channels.insert(id, channel);
+        self.thread_ledger.channels.insert(id, channel);
         self.activate_thread_channel(id).await;
         if cache.blocks_direct_input {
             self.mark_primary_thread_parent_owned(id);
         }
-        self.scrollback_has_older_history = server.has_older_history(id);
-        self.recap.seed_from_turns(&snapshot.turns, Instant::now());
+        self.thread_ledger.current_mut().scrollback_has_older_history = server.has_older_history(id);
+        self.thread_ledger.current_mut().recap.seed_from_turns(&snapshot.turns, Instant::now());
         self.clear_runtime_permission_overrides();
         self.replay_thread_snapshot(snapshot, /*resume_restored_queue*/ false);
         self.queue_thread_replay_finished(id);

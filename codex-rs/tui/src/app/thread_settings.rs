@@ -41,9 +41,9 @@ impl App {
     ) -> bool {
         let defaulted_to_auto_review = params.approvals_reviewer
             == Some(AppServerApprovalsReviewer::AutoReview)
-            && (self.chat_widget.config_ref().approvals_reviewer != ApprovalsReviewer::AutoReview
+            && (self.thread_ledger.current_mut().chat_widget.config_ref().approvals_reviewer != ApprovalsReviewer::AutoReview
                 || AppServerAskForApproval::from(
-                    self.chat_widget
+                    self.thread_ledger.current_mut().chat_widget
                         .config_ref()
                         .permissions
                         .approval_policy
@@ -91,7 +91,7 @@ impl App {
         let mut params = ThreadSettingsUpdateParams {
             thread_id: thread_id.to_string(),
             model: Some(model),
-            collaboration_mode: Some(self.chat_widget.effective_collaboration_mode()),
+            collaboration_mode: Some(self.thread_ledger.current().chat_widget.effective_collaboration_mode()),
             ..ThreadSettingsUpdateParams::default()
         };
 
@@ -137,7 +137,7 @@ impl App {
         Some(ThreadSettingsUpdateParams {
             thread_id: thread_id.to_string(),
             effort,
-            collaboration_mode: Some(self.chat_widget.current_collaboration_mode().clone()),
+            collaboration_mode: Some(self.thread_ledger.current().chat_widget.current_collaboration_mode().clone()),
             ..ThreadSettingsUpdateParams::default()
         })
     }
@@ -151,7 +151,7 @@ impl App {
         };
         let params = ThreadSettingsUpdateParams {
             thread_id: thread_id.to_string(),
-            collaboration_mode: Some(self.chat_widget.effective_collaboration_mode()),
+            collaboration_mode: Some(self.thread_ledger.current_mut().chat_widget.effective_collaboration_mode()),
             ..ThreadSettingsUpdateParams::default()
         };
         self.send_thread_settings_update(app_server, params).await;
@@ -209,13 +209,13 @@ impl App {
             .overview
             .blank_sessions
             .contains_key(&thread_id)
-            || self.threads.thread_event_channels.contains_key(&thread_id)
+            || self.thread_ledger.channels.contains_key(&thread_id)
         {
             return;
         }
         self.apply_thread_settings_to_cached_session(thread_id, &notification.thread_settings)
             .await;
-        if let Some(input) = self.threads.input_states.get_mut(&key) {
+        if let Some(input) = self.thread_ledger.input_states.get_mut(&key) {
             input.pending_thread_settings = Some(notification.clone());
         }
     }
@@ -234,7 +234,7 @@ impl App {
         if let Some(blank) = self.threads.overview.blank_sessions.get_mut(&thread_id) {
             apply_thread_settings_to_session(&mut blank.session, settings, &cwd);
         }
-        if let Some(channel) = self.threads.thread_event_channels.get(&thread_id) {
+        if let Some(channel) = self.thread_ledger.channels.get(&thread_id) {
             let mut store = channel.store.lock().await;
             if let Some(session) = store.session.as_mut() {
                 apply_thread_settings_to_session(session, settings, &cwd);
@@ -262,9 +262,9 @@ impl App {
             return false;
         }
         let track = thread_id == self.active_thread_id()
-            && thread_id == self.chat_widget.thread_id()
+            && thread_id == self.thread_ledger.current_mut().chat_widget.thread_id()
             && self.selected_backend_id() == app_server.backend_id()
-            && self.chat_widget.model_welcome.is_some();
+            && self.thread_ledger.current_mut().chat_widget.model_welcome.is_some();
         let sent = track.then(|| Box::new(params.clone()));
         match app_server.thread_settings_update(params).await {
             Ok(settings_updated) => {
@@ -284,7 +284,7 @@ impl App {
             }
             Err(err) => {
                 tracing::warn!("failed to update app-server thread settings from TUI: {err}");
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_error_message(format!("Failed to update thread settings: {err}"));
                 false
             }

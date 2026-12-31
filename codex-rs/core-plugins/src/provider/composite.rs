@@ -4,7 +4,6 @@ use super::LocalMarketplaceProvider;
 use super::MarketplaceQuery;
 use super::MarketplaceSources;
 use super::PluginProvider;
-use super::RemoteMarketplaceProvider;
 use crate::ConfiguredMarketplaceListOutcome;
 use crate::PluginMarketplaceContext;
 use crate::PluginsConfigInput;
@@ -25,13 +24,10 @@ pub struct CompositePluginProvider {
 }
 
 impl CompositePluginProvider {
-    /// Use configured marketplaces alongside the account catalog when available.
+    /// Use configured local/Git marketplaces only (ChatGPT remote catalog removed).
     pub fn local_and_remote() -> Self {
         Self {
-            layers: vec![
-                Arc::new(LocalMarketplaceProvider),
-                Arc::new(RemoteMarketplaceProvider),
-            ],
+            layers: vec![Arc::new(LocalMarketplaceProvider)],
         }
     }
 

@@ -185,22 +185,22 @@ impl App {
             return;
         }
         let mut ready = Vec::new();
-        while let Some(entry) = self.native_history.pending.front() {
+        while let Some(entry) = self.thread_ledger.current_mut().native_history.pending.front() {
             if entry.owner.strong_count() == 0 {
-                self.native_history.pending.pop_front();
+                self.thread_ledger.current_mut().native_history.pending.pop_front();
                 continue;
             }
             if ready.len() == CELLS_PER_FRAME || entry.source.is_pending_tool() {
                 break;
             }
             ready.push(Arc::clone(&entry.source));
-            self.native_history.pending.pop_front();
+            self.thread_ledger.current_mut().native_history.pending.pop_front();
         }
         for cell in ready {
             self.render_inserted_history_cell(tui, &cell);
         }
         if self
-            .native_history
+            .thread_ledger.current_mut().native_history
             .pending
             .front()
             .is_some_and(|entry| !entry.source.is_pending_tool())

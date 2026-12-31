@@ -80,13 +80,13 @@ impl App {
             && self.backend_registry.is_cloud(owner)
         {
             let key = owner.thread(thread_id);
-            let channel = self.threads.thread_event_channels.get(&thread_id);
-            let view = self.thread_views.get(key);
+            let channel = self.thread_ledger.channels.get(&thread_id);
+            let view = self.thread_ledger.get(key);
             let attached = channel.is_some_and(|c| match c.backend_id {
                 Some(id) => id == owner,
-                None => view.is_some_and(|v| v.receives_from(&c.store)),
+                None => view.is_some_and(|v| v.receives_from(c.store_id)),
             });
-            if !attached && !self.threads.parked_stores.contains_key(&key) {
+            if !attached && !self.thread_ledger.parked_stores.contains_key(&key) {
                 return;
             }
         }
@@ -178,8 +178,8 @@ impl App {
             let has_detail = ThreadId::from_string(&thread.id).is_ok_and(|id| match group {
                 AgentsOverviewGroup::NeedsYou => self.agents_overview_request_preview(id).is_some(),
                 AgentsOverviewGroup::Working => {
-                    self.threads
-                        .thread_event_channels
+                    self.thread_ledger
+                        .channels
                         .get(&id)
                         .is_none_or(|channel| channel.attachment() == ThreadEventAttachment::Live)
                         && self
@@ -206,7 +206,7 @@ impl App {
         let Ok(thread_id) = ThreadId::from_string(&source.id) else {
             return AgentsOverviewDetails::default();
         };
-        let channel = self.threads.thread_event_channels.get(&thread_id);
+        let channel = self.thread_ledger.channels.get(&thread_id);
         let is_child = source.id != root.id;
         if is_child {
             let name = source
@@ -277,7 +277,7 @@ impl App {
                 .map(|usage| {
                     super::agents_overview_usage::usage_lines(
                         usage,
-                        self.chat_widget.current_plan_type(),
+                        self.thread_ledger.current().chat_widget.current_plan_type(),
                     )
                 })
                 .unwrap_or_default(),
@@ -297,8 +297,8 @@ impl App {
             })
             .or_else(|| {
                 let channel = self
-                    .threads
-                    .thread_event_channels
+                    .thread_ledger
+                    .channels
                     .get(&thread_id)
                     .filter(|channel| channel.attachment() == ThreadEventAttachment::Live)?;
                 let store = channel.store.try_lock().ok()?;

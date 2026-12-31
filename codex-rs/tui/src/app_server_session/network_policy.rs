@@ -28,6 +28,7 @@ pub(crate) struct NetworkPolicy {
 }
 
 impl NetworkPolicy {
+    #[cfg(test)]
     pub(crate) fn new(rules: Option<&ApplicationRequirementsToml>) -> Self {
         Self {
             controller: NetworkPolicyController::default(),

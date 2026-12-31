@@ -43,7 +43,7 @@ impl App {
         loaded_only: bool,
     ) -> Result<(), String> {
         let thread_id = self
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .thread_id()
             .ok_or_else(|| "No active conversation to export.".to_string())?;
         let visibility = if self.config.show_raw_agent_reasoning {
@@ -51,22 +51,22 @@ impl App {
         } else {
             RawReasoningVisibility::Hidden
         };
-        let running = self.chat_widget.is_user_turn_pending_or_running();
+        let running = self.thread_ledger.current_mut().chat_widget.is_user_turn_pending_or_running();
         if running && !loaded_only {
             return Err(
                 "A turn started. Wait for it to finish to export the full conversation.".into(),
             );
         }
         let cells = if loaded_only {
-            self.chat_widget
-                .live_export_snapshot(&self.transcript_cells)
+            let view = self.thread_ledger.current_mut();
+            view.chat_widget.live_export_snapshot(&view.transcript_cells)
         } else {
             load_export_transcript(
                 app_server,
                 thread_id,
                 visibility,
                 Some(&self.config),
-                self.transcript_cells.clone(),
+                self.thread_ledger.current_mut().transcript_cells.clone(),
             )
             .await?
         };
@@ -78,9 +78,9 @@ impl App {
                     crate::clipboard_copy::CopyFormat::PlainText,
                 );
                 if running {
-                    self.chat_widget.show_selection_copy_result(result);
+                    self.thread_ledger.current_mut().chat_widget.show_selection_copy_result(result);
                 } else {
-                    self.chat_widget.show_copy_result("conversation", result);
+                    self.thread_ledger.current_mut().chat_widget.show_copy_result("conversation", result);
                 }
                 return Ok(());
             }
@@ -88,12 +88,12 @@ impl App {
                 let cwd = if self.app_server_target.uses_remote_workspace() {
                     self.launch_cwd.as_path()
                 } else {
-                    self.chat_widget.config_ref().cwd.as_path()
+                    self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path()
                 };
                 match write_transcript(cwd, &path, &markdown)? {
                     SaveOutcome::Saved(path) => path,
                     SaveOutcome::AlreadyExists(conflict) => {
-                        self.chat_widget
+                        self.thread_ledger.current_mut().chat_widget
                             .show_transcript_export_conflict(conflict, loaded_only);
                         return Ok(());
                     }
@@ -111,7 +111,7 @@ impl App {
         } else {
             "conversation"
         };
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .add_command_feedback(Ok(format!("Saved {what} to {}", path.display())));
         Ok(())
     }

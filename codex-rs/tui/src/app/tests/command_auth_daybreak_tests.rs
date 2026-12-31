@@ -40,9 +40,9 @@ async fn loaded_threads_keep_their_own_model_access_metadata() -> Result<()> {
         if id == parent {
             app.bind_thread_view(Some(id));
             app.model_catalog = widget.model_catalog();
-            app.chat_widget = widget;
+            app.thread_ledger.current_mut().chat_widget = widget;
         } else {
-            app.insert_attached_widget(app.thread_view_key(id), widget, app.task_root);
+            app.insert_attached_widget(app.thread_view_key(id), widget, app.thread_ledger.current().task_root);
         }
     }
 
@@ -50,7 +50,7 @@ async fn loaded_threads_keep_their_own_model_access_metadata() -> Result<()> {
         assert!(app.can_select_resident_view(id));
         app.show_resident_thread_view(&mut tui, &mut server, id)
             .await;
-        let catalog = app.chat_widget.model_catalog();
+        let catalog = app.thread_ledger.current_mut().chat_widget.model_catalog();
         assert_eq!(
             catalog.models()[0].available_access_programs.is_some(),
             id == agent
@@ -94,7 +94,7 @@ async fn command_auth_daybreak_refresh_respects_server_forwarding() -> Result<()
         client.model_providers.insert("proxy".into(), provider);
         client.features.enable(Feature::CliDaybreak)?;
         client.features.enable(Feature::ApiKeyCyberAccessPrograms)?;
-        app.chat_widget = ChatWidget::new_with_app_event(ChatWidgetInit {
+        app.thread_ledger.current_mut().chat_widget = ChatWidget::new_with_app_event(ChatWidgetInit {
             requires_openai_auth: false,
             model_catalog: Arc::new(ModelCatalog::new(vec![model.clone()], Some("proxy".into()))),
             ..app.chatwidget_init_for_forked_or_resumed_thread(
@@ -103,15 +103,15 @@ async fn command_auth_daybreak_refresh_respects_server_forwarding() -> Result<()
         });
         let mut previous = session.clone();
         previous.thread_id = ThreadId::new();
-        app.chat_widget.handle_thread_session(previous);
+        app.thread_ledger.current_mut().chat_widget.handle_thread_session(previous);
         assert!(
-            app.chat_widget.model_catalog().models()[0]
+            app.thread_ledger.current_mut().chat_widget.model_catalog().models()[0]
                 .available_access_programs
                 .is_some()
         );
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .set_queue_autosend_suppressed(/*suppressed*/ true);
-        assert!(app.chat_widget.queue_user_message_with_options(
+        assert!(app.thread_ledger.current_mut().chat_widget.queue_user_message_with_options(
             "queued prompt".into(),
             crate::bottom_pane::QueuedInputAction::Plain,
             Vec::new(),
@@ -120,14 +120,14 @@ async fn command_auth_daybreak_refresh_respects_server_forwarding() -> Result<()
         app.bind_thread_view(Some(thread_id));
         let mut store =
             ThreadEventStore::new_with_session(/*capacity*/ 1, session, Vec::new());
-        store.input_state = app.chat_widget.capture_thread_input_state();
+        store.input_state = app.thread_ledger.current_mut().chat_widget.capture_thread_input_state();
         app.replay_thread_snapshot(store.snapshot(), /*resume_restored_queue*/ true);
         assert_eq!(
-            app.chat_widget.queued_user_message_texts(),
+            app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(),
             ["queued prompt"]
         );
         assert_eq!(
-            app.chat_widget.model_catalog().models()[0].available_access_programs,
+            app.thread_ledger.current_mut().chat_widget.model_catalog().models()[0].available_access_programs,
             None
         );
 
@@ -154,7 +154,7 @@ async fn command_auth_daybreak_refresh_respects_server_forwarding() -> Result<()
         })
         .await?;
         assert_eq!(
-            app.chat_widget.queued_user_message_texts(),
+            app.thread_ledger.current_mut().chat_widget.queued_user_message_texts(),
             ["queued prompt"]
         );
         Box::pin(app.handle_event(&mut tui, &mut server, checked)).await?;

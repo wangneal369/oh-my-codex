@@ -26,9 +26,9 @@ async fn a_late_download_failure_cannot_erase_a_recovered_upload() -> Result<()>
     }))?;
     let generation = room.generation;
     app.merge_dot_messages(&mut tui, generation, vec![message]);
-    app.transcript_view.image_protocol = Some(crate::pets::ImageProtocol::Kitty);
+    app.thread_ledger.current_mut().transcript_view.image_protocol = Some(crate::image_protocol::ImageProtocol::Kitty);
     let area = ratatui::layout::Rect::new(0, 0, 80, 80);
-    let thread = app.thread_views.current_mut();
+    let thread = app.thread_ledger.current_mut();
     thread.transcript_view.render(
         area,
         &mut ratatui::buffer::Buffer::empty(area),

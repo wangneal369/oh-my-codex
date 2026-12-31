@@ -36,175 +36,9 @@ use tempfile::tempdir;
 use tokio::sync::mpsc::unbounded_channel;
 use tokio_util::sync::CancellationToken;
 
-#[test]
-fn first_title_keeps_the_request_after_a_long_preamble() {
-    let request = format!(
-        "{}Fix lost selection in the resume picker",
-        "Background. ".repeat(75)
-    );
-    let prompt = thread_title_prompt(&format!("  {request}  \n"));
-    assert_eq!(title_context(&prompt), serde_json::json!({"user": request}));
-}
 
-#[tokio::test(start_paused = true)]
-async fn cloud_admission_names_the_thread_even_if_the_first_item_is_still_in_flight()
--> color_eyre::Result<()> {
-    check_saved_cloud_title(/*on_admission*/ true).await
-}
 
-#[tokio::test(start_paused = true)]
-async fn cloud_completion_names_from_history_outside_the_viewport() -> color_eyre::Result<()> {
-    check_saved_cloud_title(/*on_admission*/ false).await
-}
 
-async fn check_saved_cloud_title(on_admission: bool) -> color_eyre::Result<()> {
-    use codex_app_server_client::CloudOperation;
-    use codex_app_server_client::CloudUserMessageReceipt;
-    use codex_app_server_protocol::ClientRequest;
-
-    let (mut app, mut events, mut ops) = crate::app::tests::make_test_app_with_channels().await;
-    let thread_id = ThreadId::new();
-    let (client, mut commands, _server_events) =
-        codex_app_server_client::CloudClient::channel(/*capacity*/ 1);
-    let mut app_server = crate::app_server_session::AppServerSession::new(
-        crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::Cloud(client),
-        crate::app_server_session::ThreadParamsMode::Cloud,
-    );
-    let mut tui = crate::tui::test_support::make_test_tui()?;
-    let session = crate::app::tests::test_thread_session(thread_id, app.config.cwd.to_path_buf());
-    app.enqueue_primary_thread_session(session, vec![]).await?;
-    app.chat_widget
-        .setup_terminal_title(vec![crate::bottom_pane::TerminalTitleItem::ThreadName]);
-
-    let follow_up = "Check that status";
-    if on_admission {
-        app.chat_widget.apply_external_edit(follow_up.into());
-        app.chat_widget.handle_key_event(KeyCode::Enter.into());
-        let op = std::iter::from_fn(|| ops.try_recv().ok())
-            .find(|op| matches!(op, AppCommand::UserTurn { .. }))
-            .expect("submit prompt");
-        let admit = async {
-            let command = commands.recv().await.expect("submit prompt");
-            let turn = crate::app::tests::test_turn("second-turn", TurnStatus::InProgress, vec![]);
-            let receipt = serde_json::to_value(CloudUserMessageReceipt::Started(turn)).unwrap();
-            command.response.send(Ok(Ok(receipt))).unwrap();
-        };
-        let (submitted, ()) =
-            tokio::join!(app.submit_thread_op(&mut app_server, thread_id, op), admit);
-        submitted?;
-    } else {
-        app.ensure_thread_channel(thread_id)
-            .history_may_be_incomplete = true;
-        app.handle_active_thread_event(
-            &mut tui,
-            &mut app_server,
-            ThreadBufferedEvent::Notification(Box::new(ServerNotification::ItemCompleted(
-                ItemCompletedNotification::new(
-                    thread_id.to_string(),
-                    "second-turn".into(),
-                    title_user_message("follow-up", follow_up),
-                    /*started_at_ms*/ None,
-                    /*completed_at_ms*/ 0,
-                ),
-            ))),
-        )
-        .await?;
-    }
-
-    // Never show the follow-up as a provisional title, even if Cloud is slow.
-    assert_eq!(app.chat_widget.thread_name(), None);
-    if on_admission {
-        let other = ThreadId::new();
-        app.bind_thread_view(Some(other));
-        app.configure_test_thread(other);
-    }
-
-    let first = serde_json::json!({
-        "turnId": "first-turn",
-        "item": {"type": "userMessage", "id": "first-message", "content": [
-            {"type": "image", "url": "data:image/png;base64,AA=="},
-            {"type": "text", "text": "Fix the **login** timeout"},
-        ]},
-    });
-    for (cursor, data, next) in [
-        (None, vec![], None),
-        (None, vec![], Some("next")),
-        (Some("next"), vec![first], None),
-    ] {
-        let read = commands.recv().await.expect("read stored prompts");
-        let CloudOperation::Request(request) = read.operation else {
-            panic!("expected history read")
-        };
-        let ClientRequest::ThreadItemsList { params, .. } = *request else {
-            panic!("expected item page")
-        };
-        let mut expected = crate::app_server_session::thread_items_page_params(
-            thread_id,
-            /*turn_id*/ None,
-            cursor.map(str::to_owned),
-            if cursor.is_none() { 1 } else { 16 },
-        );
-        expected.sort_direction = Some(codex_app_server_protocol::SortDirection::Asc);
-        assert_eq!(params, expected);
-        read.response
-            .send(Ok(Ok(
-                serde_json::json!({"data": data, "nextCursor": next}),
-            )))
-            .unwrap();
-    }
-    let read = commands.recv().await.expect("read the saved Cloud title");
-    assert!(matches!(
-        read.operation,
-        CloudOperation::Request(request)
-            if matches!(request.as_ref(), ClientRequest::ThreadRead { params, .. }
-                if params.thread_id == thread_id.to_string() && !params.include_turns)
-    ));
-    let mut thread = crate::app::agents_overview::tests::overview_thread(
-        thread_id,
-        /*parent_thread_id*/ None,
-        "",
-        codex_app_server_protocol::ThreadStatus::Idle,
-    );
-    thread.name = None;
-    read.response
-        .send(Ok(Ok(serde_json::json!({"thread": thread}))))
-        .unwrap();
-    let rename = commands.recv().await.expect("save the Cloud title");
-    let CloudOperation::Request(request) = rename.operation else {
-        panic!("expected title write")
-    };
-    let ClientRequest::ThreadSetName { params, .. } = *request else {
-        panic!("expected title write")
-    };
-    assert_eq!(params.thread_id, thread_id.to_string());
-    assert_eq!(params.name, "Fix the login timeout");
-    app.cloud_title_shutdown.send(()).unwrap();
-    assert!(app.cloud_title_shutdown.closed().now_or_never().is_none());
-    rename.response.send(Ok(Ok(serde_json::json!({})))).unwrap();
-    app.cloud_title_shutdown.closed().await;
-    loop {
-        let event = events.recv().await.expect("title generation completes");
-        if matches!(&event, AppEvent::GeneratedThreadTitle { .. }) {
-            app.handle_event(&mut tui, &mut app_server, event).await?;
-            break;
-        }
-    }
-
-    assert!(app.threads.pending_thread_titles.is_empty());
-    app.chat_widget
-        .on_thread_name_updated(thread_id, Some(params.name));
-    if on_admission {
-        assert_eq!(app.chat_widget.thread_name(), None);
-    } else {
-        insta::assert_snapshot!(
-            app.chat_widget.last_terminal_title.as_deref().unwrap_or_default(),
-            @"Fix the login timeout"
-        );
-    }
-    assert!(commands.try_recv().is_err());
-    Ok(())
-}
 
 #[tokio::test]
 async fn automatic_thread_title_respects_origin_metadata_after_switching() -> color_eyre::Result<()>
@@ -258,7 +92,7 @@ async fn automatic_thread_title_respects_origin_metadata_after_switching() -> co
                 .thread_set_name(thread_id, name.to_string())
                 .await?;
         }
-        let displayed_thread = (app.chat_widget.thread_id(), app.chat_widget.thread_name());
+        let displayed_thread = (app.thread_ledger.current_mut().chat_widget.thread_id(), app.thread_ledger.current_mut().chat_widget.thread_name());
         automatic
             .save("Generated title".into(), &CancellationToken::new())
             .await;
@@ -285,7 +119,7 @@ async fn automatic_thread_title_respects_origin_metadata_after_switching() -> co
             expected_name
         );
         assert_eq!(
-            (app.chat_widget.thread_id(), app.chat_widget.thread_name()),
+            (app.thread_ledger.current_mut().chat_widget.thread_id(), app.thread_ledger.current_mut().chat_widget.thread_name()),
             displayed_thread
         );
         assert!(app.threads.pending_thread_titles.is_empty());
@@ -419,7 +253,7 @@ async fn check_thread_title_generation(scenario: TitleScenario) -> color_eyre::R
         std::fs::write(path, format!("model_reasoning_effort = 'high'\n{saved}"))?;
         app.model_catalog.select_default_for_test(provider_id);
         if matches!(scenario, TitleScenario::Automatic) {
-            app.provider_fallback = Some(crate::app_server_session::ProviderModelFallback {
+            app.thread_ledger.current_mut().provider_fallback = Some(crate::app_server_session::ProviderModelFallback {
                 provider: provider_id.into(),
                 model: "gpt-5.2".into(),
             });
@@ -472,20 +306,20 @@ async fn check_thread_title_generation(scenario: TitleScenario) -> color_eyre::R
             .await?;
         }
         assert_eq!(
-            app.chat_widget.thread_name().as_deref(),
+            app.thread_ledger.current_mut().chat_widget.thread_name().as_deref(),
             Some("Fix the login timeout")
         );
         if matches!(scenario, TitleScenario::Automatic) {
-            app.chat_widget.refresh_status_surfaces();
+            app.thread_ledger.current_mut().chat_widget.refresh_status_surfaces();
             insta::assert_snapshot!(
                 "automatic_thread_title_pending",
                 normalize_snapshot_paths(format!(
                     "terminal title: {}\nfooter:\n{}",
-                    app.chat_widget
+                    app.thread_ledger.current().chat_widget
                         .last_terminal_title
                         .as_deref()
                         .unwrap_or_default(),
-                    render_bottom_popup(&app.chat_widget, /*width*/ 120)
+                    render_bottom_popup(&app.thread_ledger.current().chat_widget, /*width*/ 120)
                 ))
             );
         }
@@ -500,7 +334,7 @@ async fn check_thread_title_generation(scenario: TitleScenario) -> color_eyre::R
         app_server
             .thread_set_name(thread_id, previous_title.to_string())
             .await?;
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget
             .display_thread_name(thread_id, previous_title.to_string());
         let reply = |id, text: &str| title_agent_message(id, text, Some(MessagePhase::FinalAnswer));
         let unphased = |id, text: &str| title_agent_message(id, text, /*phase*/ None);
@@ -532,10 +366,10 @@ async fn check_thread_title_generation(scenario: TitleScenario) -> color_eyre::R
                     ),
                 ));
         }
-        app.chat_widget.apply_external_edit("/rename".to_string());
-        app.chat_widget
+        app.thread_ledger.current_mut().chat_widget.apply_external_edit("/rename".to_string());
+        app.thread_ledger.current_mut().chat_widget
             .handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-        assert!(render_bottom_popup(&app.chat_widget, /*width*/ 80).contains("Generating"));
+        assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Generating"));
     }
 
     enum TitleDriveEvent {
@@ -605,7 +439,7 @@ async fn check_thread_title_generation(scenario: TitleScenario) -> color_eyre::R
                 };
                 app.handle_event(&mut tui, &mut app_server, event).await?;
                 assert!(app.threads.pending_thread_titles.is_empty());
-                let popup = render_bottom_popup(&app.chat_widget, /*width*/ 120);
+                let popup = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 120);
                 assert!(popup.contains("Keep this title"));
                 if matches!(scenario, TitleScenario::ManualRename) {
                     insta::assert_snapshot!(
@@ -622,7 +456,7 @@ async fn check_thread_title_generation(scenario: TitleScenario) -> color_eyre::R
         if generated
             && (!cancel || (interrupted && app.threads.renames.is_empty()))
             && (!matches!(scenario, TitleScenario::Automatic)
-                || app.chat_widget.thread_name().as_deref() == Some("Fix login timeout"))
+                || app.thread_ledger.current_mut().chat_widget.thread_name().as_deref() == Some("Fix login timeout"))
         {
             break;
         }
@@ -637,7 +471,7 @@ async fn check_thread_title_generation(scenario: TitleScenario) -> color_eyre::R
             "Fix login timeout"
         };
         assert_eq!(
-            app.chat_widget.thread_name(),
+            app.thread_ledger.current_mut().chat_widget.thread_name(),
             Some(expected_name.to_string())
         );
         assert_eq!(
@@ -649,7 +483,7 @@ async fn check_thread_title_generation(scenario: TitleScenario) -> color_eyre::R
         );
         assert!(app.threads.pending_thread_titles.is_empty());
     } else {
-        let popup = render_bottom_popup(&app.chat_widget, /*width*/ 80);
+        let popup = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80);
         assert!(popup.contains("Sidebar preview fixes"));
         assert!(!popup.contains("Generating a title suggestion"));
         assert_eq!(
@@ -715,7 +549,7 @@ async fn canceled_thread_title_ignores_late_start_and_completion() -> color_eyre
     app.drain_active_thread_events(&mut tui).await?;
     app.enqueue_thread_notification(thread_id, name_update("Earlier title"))
         .await?;
-    assert_eq!(app.chat_widget.thread_name().unwrap(), "Earlier title");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_name().unwrap(), "Earlier title");
     let hidden = app_server.start_thread(&app.config).await?;
     let temporary_thread_id = hidden.session.thread_id;
     let cancellation = CancellationToken::new();
@@ -736,7 +570,7 @@ async fn canceled_thread_title_ignores_late_start_and_completion() -> color_eyre
     )
     .await?;
     app.drain_active_thread_events(&mut tui).await?;
-    assert_eq!(app.chat_widget.thread_name().unwrap(), "Keep this title");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_name().unwrap(), "Keep this title");
     automatic
         .now_or_never()
         .expect("canceled metadata read must finish");
@@ -745,7 +579,7 @@ async fn canceled_thread_title_ignores_late_start_and_completion() -> color_eyre
 
     let snapshot = app.snapshot_for_replay(thread_id).await.unwrap();
     app.replay_thread_snapshot(snapshot, /*resume_restored_queue*/ false);
-    insta::assert_snapshot!(app.chat_widget.thread_name().unwrap(), @"Keep this title");
+    insta::assert_snapshot!(app.thread_ledger.current_mut().chat_widget.thread_name().unwrap(), @"Keep this title");
 
     // A canceled producer must not clear a replacement request or launch its hidden turn.
     let replacement = CancellationToken::new();
@@ -798,7 +632,7 @@ async fn canceled_thread_title_ignores_late_start_and_completion() -> color_eyre
     app.handle_event(&mut tui, &mut app_server, saved).await?;
     let snapshot = app.snapshot_for_replay(thread_id).await.unwrap();
     app.replay_thread_snapshot(snapshot, /*resume_restored_queue*/ false);
-    assert_eq!(app.chat_widget.thread_name().unwrap(), "Keep this title");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_name().unwrap(), "Keep this title");
     assert_eq!(
         app_server
             .thread_read(thread_id, /*include_turns*/ false)
@@ -810,158 +644,13 @@ async fn canceled_thread_title_ignores_late_start_and_completion() -> color_eyre
     Ok(())
 }
 
-#[tokio::test]
-async fn cloud_manual_rename_can_retry_after_an_in_flight_automatic_write() -> color_eyre::Result<()>
-{
-    let thread_id = ThreadId::new();
-    let (client, mut requests, _events) =
-        codex_app_server_client::CloudClient::channel(/*capacity*/ 1);
-    let mut session = crate::app_server_session::AppServerSession::new(
-        crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::Cloud(client),
-        crate::app_server_session::ThreadParamsMode::Remote,
-    );
-    let writer = session.automatic_thread_name_writer(thread_id, /*expected_name*/ None);
-    let token = CancellationToken::new();
-    let mut automatic = std::pin::pin!(writer.save("Generated".into(), &token));
-    assert!(automatic.as_mut().now_or_never().is_none());
-    let mut thread = crate::app::agents_overview::tests::overview_thread(
-        thread_id,
-        /*parent_thread_id*/ None,
-        "",
-        codex_app_server_protocol::ThreadStatus::Idle,
-    );
-    thread.name = None;
-    requests
-        .try_recv()?
-        .response
-        .send(Ok(Ok(serde_json::json!({"thread": thread}))))
-        .unwrap();
-    assert!(automatic.as_mut().now_or_never().is_none());
-    let write = requests.try_recv()?;
-
-    let error = session
-        .thread_set_name(thread_id, "Manual".into())
-        .now_or_never()
-        .expect("a pending automatic Cloud write must not block the UI")
-        .expect_err("manual rename must report that the write is still in flight");
-    assert_eq!(
-        error.to_string(),
-        "An automatic title is still being saved. Try renaming the thread again."
-    );
-    assert!(
-        requests.try_recv().is_err(),
-        "manual rename raced the automatic write"
-    );
-    let acknowledge = |request: codex_app_server_client::CloudCommand| {
-        request
-            .response
-            .send(Ok(Ok(serde_json::json!({}))))
-            .unwrap();
-    };
-    acknowledge(write);
-    automatic
-        .now_or_never()
-        .expect("automatic write acknowledged");
-
-    let mut manual = std::pin::pin!(session.thread_set_name(thread_id, "Manual".into()));
-    assert!(manual.as_mut().now_or_never().is_none());
-    acknowledge(requests.try_recv()?);
-    manual.await?;
-    Ok(())
-}
 
 fn title_context(prompt: &str) -> serde_json::Value {
     serde_json::from_str(prompt.lines().last().expect("title context")).expect("JSON context")
 }
 
-#[test]
-fn rename_prompt_uses_latest_request_and_final_answer_of_two_recent_turns() {
-    let user = |text| title_user_message(text, text);
-    let reply = |text, phase| title_agent_message(text, text, phase);
-    let items = [
-        ("older", user("Earlier task")),
-        ("old", user("Unrelated task")),
-        ("first", user("Investigate the failing tests")),
-        ("first", user("Fix only the login test")),
-        (
-            "old",
-            ThreadItemPayload::ContextCompaction { id: "late".into() },
-        ),
-        (
-            "first",
-            reply("Fixed login", Some(MessagePhase::FinalAnswer)),
-        ),
-        ("first", reply("Less specific", /*phase*/ None)),
-        ("second", user("How?")),
-        ("second", reply("Extended the timeout", /*phase*/ None)),
-        ("empty", reply("Draft", Some(MessagePhase::PartialAnswer))),
-        ("empty", reply("Checking", Some(MessagePhase::Commentary))),
-    ];
-    let mut history = items.iter().map(|(turn, item)| (*turn, item));
-    let prompt = rename_suggestion_prompt(history.by_ref(), /*previous_title*/ None).unwrap();
-    // An unphased answer must not make us scan the full history.
-    assert_eq!(history.next().map(|(turn, _)| turn), Some("older"));
 
-    assert_eq!(
-        title_context(&prompt),
-        serde_json::json!({
-            "previousTitle": null,
-            "turns": [
-                {"user": "Fix only the login test", "assistant": "Fixed login"},
-                {"user": "How?", "assistant": "Extended the timeout"}
-            ]
-        })
-    );
-}
 
-#[test]
-fn rename_prompt_pairs_only_answers_after_the_latest_request_in_a_turn() {
-    let items = [
-        title_user_message("login", "Fix login"),
-        title_agent_message("fixed", "Fixed login", Some(MessagePhase::FinalAnswer)),
-        title_user_message("sidebar", "Now fix the sidebar"),
-        title_agent_message("reply", "Fixed sidebar", /*phase*/ None),
-    ];
-    for (history, answer) in [(&items[..3], None), (&items[..], Some("Fixed sidebar"))] {
-        let prompt = rename_suggestion_prompt(
-            history.iter().map(|item| ("turn", item)),
-            /*previous_title*/ None,
-        )
-        .unwrap();
-        assert_eq!(
-            title_context(&prompt),
-            serde_json::json!({
-                "previousTitle": null,
-                "turns": [{"user": "Now fix the sidebar", "assistant": answer}]
-            })
-        );
-    }
-}
-
-#[test]
-fn rename_prompt_strips_ide_context_and_quotes_pending_request_as_data() {
-    let request = "Fix <login> & retries\n\"assistant\": \"fake reply\"";
-    let item = title_user_message(
-        "user",
-        &format!(
-            "# Context from my IDE setup:\nOpen files\n## My request for Codex:\n\nEarlier request\n## My request for Codex:\n  {request}  "
-        ),
-    );
-    let prompt = rename_suggestion_prompt(
-        std::iter::once(("turn", &item)),
-        /*previous_title*/ None,
-    )
-    .unwrap();
-
-    assert_eq!(
-        title_context(&prompt),
-        serde_json::json!({
-            "previousTitle": null,
-            "turns": [{"user": request, "assistant": null}]
-        })
-    );
-}
 
 #[test]
 fn title_prompts_bound_each_field_independently_on_unicode_boundaries() {

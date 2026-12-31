@@ -74,7 +74,7 @@ async fn split_links(remote: Option<PaneFocus>) -> Result<SplitLinks> {
         .lock()
         .await
         .set_session(side.session, side.turns);
-    app.threads
+    app.thread_ledger
         .side_threads
         .insert(child, SideThreadState::new(parent));
     let size = Size::new(/*width*/ 109, /*height*/ 12);
@@ -323,7 +323,7 @@ async fn file_path_test_app() -> Result<(Box<App>, tui::Tui, AppServerSession)> 
         vec![test_turn("parent-turn", TurnStatus::Completed, Vec::new())],
     )
     .await?;
-    app.thread_views
+    app.thread_ledger
         .current_mut()
         .transcript_cells
         .push(Arc::new(crate::history_cell::AgentMarkdownCell::new(
@@ -360,7 +360,7 @@ async fn sidebar_file_path_escape_requires_focus_but_mouse_back_does_not() -> Re
     }
     insta::assert_snapshot!(footer(&frame), @"back · ⌃x s focus sidebar");
     Box::pin(press(&mut app, &mut tui, &mut server, esc)).await?;
-    assert!(app.backtrack.primed);
+    assert!(app.thread_ledger.current_mut().backtrack.primed);
     assert_eq!(app.chooser_focus(), Some(PaneFocus::Main));
     assert!(app.sidebar().unwrap().showing_file_path);
 
@@ -408,7 +408,7 @@ async fn sidebar_file_path_escape_requires_focus_but_mouse_back_does_not() -> Re
 #[tokio::test]
 async fn sidebar_file_path_body_click_focuses_without_bypassing_pending_chord() -> Result<()> {
     let (mut app, mut tui, mut server) = file_path_test_app().await?;
-    app.chat_widget.insert_str("parent draft");
+    app.thread_ledger.current_mut().chat_widget.insert_str("parent draft");
     let choice = app.sidebar().unwrap().choice;
     app.focus_workspace_composer(&mut tui);
     let size = Size::new(/*width*/ 140, /*height*/ 18);
@@ -439,7 +439,7 @@ async fn sidebar_file_path_body_click_focuses_without_bypassing_pending_chord() 
         assert_eq!(app.chooser_focus(), Some(focus));
         assert_eq!(app.sidebar().unwrap().choice, choice);
         assert!(app.sidebar().unwrap().showing_file_path);
-        assert_eq!(app.chat_widget.composer_text_with_pending(), "parent draft");
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "parent draft");
         side_frame(&mut app, &mut tui, size)?;
     }
 
@@ -452,7 +452,7 @@ async fn sidebar_file_path_body_click_focuses_without_bypassing_pending_chord() 
     assert!(app.sidebar().unwrap().showing_file_path);
     Box::pin(press(&mut app, &mut tui, &mut server, esc)).await?;
     assert!(!app.sidebar().unwrap().showing_file_path);
-    assert_eq!(app.chat_widget.composer_text_with_pending(), "parent draft");
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "parent draft");
     server.shutdown().await?;
     Ok(())
 }
@@ -471,7 +471,7 @@ async fn parking_preserves_link_rows_under_the_current_preview_policy() -> Resul
     let cwd = std::env::current_dir()?;
     let mut app = make_test_app().await;
     let app = app.as_mut();
-    let pane = app.thread_views.current_mut();
+    let pane = app.thread_ledger.current_mut();
 
     let area = Rect::new(
         /*x*/ 0, /*y*/ 0, /*width*/ 20, /*height*/ 16,

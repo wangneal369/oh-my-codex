@@ -320,5 +320,9 @@ async fn mark_thread_interrupted(thread: &CodexThread) {
 
 async fn clear_active_turn(thread: &CodexThread) {
     // The fixture has no task runner to clear the turn after the terminal event.
-    *thread.session.active_turn.lock().await = None;
+    thread
+        .session
+        .turn_coordinator
+        .update_active_turn(|active| *active = None)
+        .await;
 }

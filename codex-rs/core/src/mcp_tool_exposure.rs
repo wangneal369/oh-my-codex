@@ -8,8 +8,6 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::Weak;
 
-use codex_connectors::AppToolPolicyEvaluator;
-use codex_connectors::AppToolPolicyInput;
 use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
 use codex_mcp::McpBinding;
 use codex_mcp::McpServerExposure;
@@ -247,36 +245,10 @@ fn filter_non_codex_apps_mcp_tools_only(
 
 fn filter_codex_apps_mcp_tools<'a>(
     mcp_tools: &'a [McpToolInfo],
-    config: &'a Config,
-    mcp_server_catalog: &'a ResolvedMcpCatalog,
+    _config: &'a Config,
+    _mcp_server_catalog: &'a ResolvedMcpCatalog,
 ) -> impl Iterator<Item = &'a McpToolInfo> + 'a {
-    let app_tool_policy = AppToolPolicyEvaluator::new(&config.config_layer_stack);
-
-    mcp_tools.iter().filter(move |tool| {
-        if tool.server_name() != CODEX_APPS_MCP_SERVER_NAME {
-            return false;
-        }
-        if !tool_is_model_visible(tool) {
-            return false;
-        }
-        let Some(connector_id) = tool.connector_id.as_deref() else {
-            return false;
-        };
-        if is_search_web_run(tool, mcp_server_catalog) && !should_expose_web_run(config) {
-            return false;
-        }
-        let annotations = tool.tool.annotations.as_ref();
-        app_tool_policy
-            .policy(AppToolPolicyInput {
-                connector_id: Some(connector_id),
-                link_id: None,
-                tool_name: &tool.tool.name,
-                tool_title: tool.tool.title.as_deref(),
-                destructive_hint: annotations.and_then(|annotations| annotations.destructive_hint),
-                open_world_hint: annotations.and_then(|annotations| annotations.open_world_hint),
-            })
-            .enabled
-    })
+    mcp_tools.iter().filter(|_| false)
 }
 
 pub(crate) fn is_search_web_run(tool: &McpToolInfo, catalog: &ResolvedMcpCatalog) -> bool {

@@ -76,8 +76,6 @@ use crate::text_formatting::proper_join;
 use crate::token_usage::TokenUsage;
 use crate::token_usage::TokenUsageInfo;
 use crate::version::CODEX_CLI_VERSION;
-use codex_app_server_client::CloudRecoverySignInChanged;
-use codex_app_server_client::TypedRequestError;
 use codex_app_server_protocol::AddCreditsNudgeCreditType;
 use codex_app_server_protocol::AddCreditsNudgeEmailStatus;
 use codex_app_server_protocol::AppSummary;
@@ -119,7 +117,7 @@ use codex_config::Constrained;
 use codex_config::ConstraintResult;
 use codex_config::types::ApprovalsReviewer;
 use codex_config::types::Notifications;
-use codex_connectors::AppInfo;
+use codex_app_server_protocol::AppInfo;
 use codex_features::Feature;
 use codex_git_utils::current_branch_name;
 use codex_git_utils::get_git_repo_root;
@@ -164,6 +162,7 @@ use ratatui::widgets::Clear;
 use ratatui::widgets::Paragraph;
 use ratatui::widgets::Widget;
 use ratatui::widgets::Wrap;
+#[cfg(test)]
 use tokio::sync::mpsc::UnboundedSender;
 use tracing::debug;
 use tracing::warn;
@@ -176,8 +175,6 @@ const PLAN_MODE_REASONING_SCOPE_TITLE: &str = "Apply reasoning change";
 const PLAN_MODE_REASONING_SCOPE_PLAN_ONLY: &str = "Apply to Plan mode override";
 const PLAN_MODE_REASONING_SCOPE_ALL_MODES: &str = "Apply to global default and Plan mode override";
 const CONNECTORS_SELECTION_VIEW_ID: &str = "connectors-selection";
-const PET_SELECTION_LOADING_VIEW_ID: &str = "pet-selection-loading";
-const AMBIENT_PET_WRAP_GAP_COLUMNS: u16 = 2;
 const TUI_STUB_MESSAGE: &str = "Not available in TUI yet.";
 const PARENT_OWNED_INPUT_MESSAGE: &str =
     "This sub-agent is controlled by its parent. Direct input is disabled.";
@@ -299,8 +296,6 @@ use self::mcp_startup::McpStartupStatus;
 mod misalignment_policy;
 pub(crate) use misalignment_policy::MisalignmentReview;
 pub(crate) use misalignment_policy::MisalignmentTurnSource;
-mod pets;
-pub(crate) use self::pets::ConfiguredPetLoadGeneration;
 mod session_flow;
 mod session_header;
 use self::session_header::SessionHeader;
@@ -512,7 +507,6 @@ pub(crate) struct ChatWidgetInit {
     pub(crate) requires_openai_auth: bool,
     pub(crate) has_codex_backend_auth: bool,
     pub(crate) model_catalog: Arc<ModelCatalog>,
-    pub(crate) feedback: codex_feedback::CodexFeedback,
     pub(crate) is_first_run: bool,
     pub(crate) status_account_display: Option<StatusAccountDisplay>,
     pub(crate) initial_plan_type: Option<PlanType>,
@@ -732,18 +726,6 @@ pub(crate) struct ChatWidget {
     review: ReviewState,
     // Active hook runs render in a dedicated live cell so they can run alongside tools.
     active_hook_cell: Option<HookCell>,
-    // Reused for built-in pet CDN requests so redirects remain route-aware.
-    pub(crate) pet_http_client: codex_http_client::RouteAwareClientPool,
-    // Ambient companion rendered over the transcript area, never inside the footer rows.
-    ambient_pet: Option<crate::pets::AmbientPet>,
-    configured_pet_load_generation: Option<ConfiguredPetLoadGeneration>,
-    pet_picker_preview_state: crate::pets::PetPickerPreviewState,
-    pet_picker_preview_pet: Option<crate::pets::AmbientPet>,
-    pet_picker_preview_request_id: Option<u64>,
-    pet_picker_preview_image_visible: std::cell::Cell<bool>,
-    pet_selection_load_request_id: Option<u64>,
-    #[cfg(test)]
-    pet_image_support_override: Option<crate::pets::PetImageSupport>,
     thread_id: Option<ThreadId>,
     /// Selected Cloud thread before its first session arrives. Keep the configured ID
     /// empty so startup and queued input continue to wait for server settings.
@@ -752,6 +734,7 @@ pub(crate) struct ChatWidget {
     thread_name: Option<String>,
     thread_rename_block_message: Option<String>,
     active_side_conversation: bool,
+    task_mentions_enabled: bool,
     pub(crate) opening_dot: Option<crate::dot::Opening>,
     pub(crate) dot_room: Option<String>,
     dot_typing: Option<crate::dot::cell::TypingIndicator>,
@@ -816,8 +799,6 @@ pub(crate) struct ChatWidget {
     // Runtime metrics accumulated across delta snapshots for the active turn.
     turn_runtime_metrics: RuntimeMetricsSummary,
     last_rendered_width: std::cell::Cell<Option<u16>>,
-    // Feedback sink for /feedback
-    feedback: codex_feedback::CodexFeedback,
     // Current session rollout path (if known)
     current_rollout_path: Option<PathBuf>,
     // Working directory of the displayed session.
@@ -894,8 +875,8 @@ pub(crate) struct ChatWidget {
     pub(crate) test_codex_home: Option<tempfile::TempDir>,
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 enum CodexOpTarget {
+    #[cfg(test)]
     Direct(UnboundedSender<AppCommand>),
     AppEvent,
 }
@@ -1161,7 +1142,7 @@ impl ChatWidget {
             }
             return;
         }
-        let snapshot = self.feedback.snapshot(self.thread_id);
+        let diagnostics = crate::bottom_pane::FeedbackDiagnostics::default();
         #[cfg(target_os = "windows")]
         let include_windows_sandbox_log =
             codex_windows_sandbox::current_log_file_path_for_codex_home(
@@ -1178,7 +1159,7 @@ impl ChatWidget {
                 .map(|thread_id| format!("auto-review-rollout-{thread_id}.jsonl")),
             include_windows_sandbox_log,
             mode == crate::ThreadParamsMode::Embedded,
-            snapshot.feedback_diagnostics(),
+            &diagnostics,
         );
         self.bottom_pane.show_selection_view(params);
         self.request_redraw();
@@ -1316,7 +1297,6 @@ impl ChatWidget {
         }
         self.flush_realtime_transcript_history();
         self.refresh_realtime_microphone_level();
-        self.tick_ambient_pet();
         self.refresh_goal_status_indicator_for_time_tick();
         if self.terminal_title_shows_action_required() != self.last_terminal_title_requires_action {
             self.refresh_terminal_title();
@@ -2076,6 +2056,7 @@ impl ChatWidget {
             self.bottom_pane.set_task_running(/*running*/ true);
         }
         match &self.codex_op_target {
+            #[cfg(test)]
             CodexOpTarget::Direct(codex_op_tx) => {
                 let is_review = op.is_review();
                 if let Err(e) = codex_op_tx.send(op) {
@@ -2144,12 +2125,8 @@ impl ChatWidget {
         self.app_event_tx.send(AppEvent::RefreshPluginMentions);
     }
 
-    pub(crate) fn cloud_sign_in_changed(error: &color_eyre::Report) -> bool {
-        matches!(
-            error.downcast_ref::<TypedRequestError>(),
-            Some(TypedRequestError::Transport { source, .. })
-                if matches!(source.get_ref(), Some(cause) if cause.is::<CloudRecoverySignInChanged>())
-        )
+    pub(crate) fn cloud_sign_in_changed(_error: &color_eyre::Report) -> bool {
+        false
     }
 
     pub(crate) fn on_plugin_mentions_loaded(
@@ -2178,17 +2155,19 @@ impl ChatWidget {
     }
 
     pub(crate) fn sync_plugin_mentions_config(&mut self, config: &Config) {
-        let pets_were_enabled = self.pets_enabled();
         self.config.features = config.features.clone();
-        if self.pets_enabled() != pets_were_enabled {
-            self.sync_pets_enabled();
-        }
-        self.bottom_pane
-            .set_dot_command_enabled(config.features.enabled(Feature::TuiDots));
         self.needs_config_rebuild |= self.config.config_layer_stack != config.config_layer_stack;
         self.config.config_layer_stack = config.config_layer_stack.clone();
         self.config.memories = config.memories.clone();
-        self.sync_mentions_v2_enabled();
+        self.sync_bottom_pane_surface();
+    }
+
+    pub(crate) fn pet_image_support(&self) -> crate::image_protocol::PetImageSupport {
+        crate::image_protocol::detect_pet_image_support()
+    }
+
+    pub(crate) fn history_wrap_width(&self, width: u16) -> u16 {
+        self.local_settings.conversation_width(width).max(1)
     }
 
     pub(crate) fn token_usage(&self) -> TokenUsage {

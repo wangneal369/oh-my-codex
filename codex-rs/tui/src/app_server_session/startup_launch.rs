@@ -19,7 +19,7 @@ pub(crate) struct StartupLaunchChoices {
     pub(crate) service_tier: Option<Option<String>>,
     pub(crate) model: Option<String>,
     pub(crate) effort: Option<serde_json::Value>,
-    pub(crate) cloud_environment: Option<codex_app_server_client::EnvironmentSelection>,
+    pub(crate) cloud_environment: Option<()>,
     pub(crate) accepted_model_migration: bool,
     pub(crate) persistent_available: bool,
     pub(super) additional_dirs: Vec<std::path::PathBuf>,

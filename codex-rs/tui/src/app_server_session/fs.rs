@@ -10,7 +10,9 @@ use codex_app_server_client::TypedRequestError;
 use codex_app_server_protocol::ClientRequest;
 use codex_app_server_protocol::FsCreateDirectoryParams;
 use codex_app_server_protocol::FsCreateDirectoryResponse;
+#[cfg(test)]
 use codex_app_server_protocol::FsGetMetadataParams;
+#[cfg(test)]
 use codex_app_server_protocol::FsGetMetadataResponse;
 use codex_app_server_protocol::FsReadFileParams;
 use codex_app_server_protocol::FsReadFileResponse;
@@ -18,7 +20,6 @@ use codex_app_server_protocol::FsRemoveParams;
 use codex_app_server_protocol::FsRemoveResponse;
 use codex_app_server_protocol::FsWriteFileParams;
 use codex_app_server_protocol::FsWriteFileResponse;
-use codex_app_server_protocol::JSONRPCRequest;
 use codex_app_server_protocol::RequestId;
 use codex_protocol::ThreadId;
 use codex_utils_absolute_path::AbsolutePathBuf;
@@ -37,6 +38,7 @@ pub(crate) use cloud_preview::ResolvedDocument;
 
 // The socket client accepts 128 MiB messages. Reserve 1 KiB for the JSON-RPC
 // envelope, then allow three source bytes per four base64 characters.
+#[cfg(test)]
 const MAX_SOCKET_PREVIEW_BYTES: u64 = ((128 << 20) - 1024) / 4 * 3;
 
 const MAX_SNAPSHOT_BYTES: u64 = 8 * 1024 * 1024;
@@ -184,9 +186,6 @@ impl AppServerSession {
             .await?;
         // fs/readFile follows symlinks. Only a server-side open can enforce no-follow.
         let path = AppServerPath::from_app_server(resolved_path.inferred_native_path_string());
-        if matches!(self.request_handle, AppServerRequestHandle::Remote(_)) {
-            self.check_preview_size(&path).await?;
-        }
         let bytes = fs.fs_read_file_path(&path).await?;
         color_eyre::eyre::ensure!(
             fs.preview_workspace(source).await? == workspace,
@@ -195,6 +194,7 @@ impl AppServerSession {
         Ok(bytes)
     }
 
+    #[cfg(test)]
     async fn check_preview_size(&self, path: &AppServerPath) -> Result<()> {
         let metadata = self
             .file_system()
@@ -475,39 +475,14 @@ impl AppServerFileSystem {
         remote_params: impl FnOnce() -> serde_json::Value,
     ) -> Result<T> {
         let request_id = RequestId::String(format!("tui-fs-{}", Uuid::new_v4()));
-        match &self.request_handle {
-            AppServerRequestHandle::Cloud(_) => Err(color_eyre::eyre::eyre!(
-                "{method} is unavailable for this backend"
-            )),
-            AppServerRequestHandle::Remote(handle) => {
-                let response = handle
-                    .request_json_rpc(JSONRPCRequest {
-                        id: request_id,
-                        method: method.to_string(),
-                        params: Some(remote_params()),
-                        trace: None,
-                    })
-                    .await
-                    .wrap_err_with(|| format!("{method} failed in TUI"))?;
-                serde_json::from_value(response.map_err(|mut source| {
-                    // Callers log these errors. Keep raw server diagnostics out of the logs.
-                    source.data = None;
-                    TypedRequestError::Server {
-                        method: method.to_string(),
-                        source,
-                    }
-                })?)
-                .wrap_err_with(|| format!("{method} returned invalid data"))
-            }
-            AppServerRequestHandle::InProcess(_) => {
-                let path = AbsolutePathBuf::from_absolute_path_checked(path.as_str())
-                    .wrap_err_with(|| format!("invalid local app-server fs path {path}"))?;
-                self.request_handle
-                    .request_typed(local_request(request_id, path))
-                    .await
-                    .wrap_err_with(|| format!("{method} failed in TUI"))
-            }
-        }
+        let _ = remote_params;
+        let AppServerRequestHandle::InProcess(_) = &self.request_handle;
+        let path = AbsolutePathBuf::from_absolute_path_checked(path.as_str())
+            .wrap_err_with(|| format!("invalid local app-server fs path {path}"))?;
+        self.request_handle
+            .request_typed(local_request(request_id, path))
+            .await
+            .wrap_err_with(|| format!("{method} failed in TUI"))
     }
 }
 

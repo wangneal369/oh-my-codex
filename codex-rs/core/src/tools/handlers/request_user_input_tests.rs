@@ -100,7 +100,10 @@ async fn request_user_input_sets_non_blocking_outside_plan_mode(
         .thread_extension_data
         .insert(GuardianReviewEvidence::default());
     let original_history = session.conversation_history_snapshot().await;
-    *session.active_turn.lock().await = Some(ActiveTurn::default());
+    session
+        .turn_coordinator
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
+        .await;
 
     let request = tokio::spawn({
         let session = Arc::clone(&session);
@@ -223,7 +226,10 @@ async fn request_user_input_sets_blocking_from_turn_mode() {
             });
         },
     );
-    *session.active_turn.lock().await = Some(ActiveTurn::default());
+    session
+        .turn_coordinator
+        .update_active_turn(|active| *active = Some(ActiveTurn::default()))
+        .await;
 
     let request = tokio::spawn({
         let session = Arc::clone(&session);

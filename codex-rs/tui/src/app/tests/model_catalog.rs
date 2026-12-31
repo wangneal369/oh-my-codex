@@ -38,7 +38,7 @@ async fn queued_model_choice_expires_when_the_default_provider_changes() -> Resu
     let thread_id = started.session.thread_id;
     app.enqueue_primary_thread_session(started.session, started.turns)
         .await?;
-    let original = app.chat_widget.current_model().to_string();
+    let original = app.thread_ledger.current_mut().chat_widget.current_model().to_string();
     while events.try_recv().is_ok() {}
     // An old row may arrive after a local switch, or after a different chat became active.
     for (origin, switched) in [(thread_id, true), (ThreadId::new(), false)] {
@@ -57,7 +57,7 @@ async fn queued_model_choice_expires_when_the_default_provider_changes() -> Resu
             }),
         };
         Box::pin(app.handle_event(&mut tui, &mut server, queued)).await?;
-        assert_eq!(app.chat_widget.current_model(), original);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.current_model(), original);
         assert!(
             !std::iter::from_fn(|| events.try_recv().ok())
                 .any(|event| matches!(event, AppEvent::InsertHistoryCell(_)))
@@ -75,7 +75,7 @@ async fn queued_model_choice_expires_when_the_default_provider_changes() -> Resu
 async fn model_picker_refresh_updates_app_catalog_from_app_server() -> Result<()> {
     let (mut app, mut rx, _op_rx) = make_test_app_with_channels().await;
     let mut app_server = start_config_write_test_app_server(&app).await?;
-    app_server.catalogs = app.chat_widget.model_catalog().catalogs.clone();
+    app_server.catalogs = app.thread_ledger.current_mut().chat_widget.model_catalog().catalogs.clone();
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let fast = Some(ServiceTier::Fast.request_value());
     let thread_id = ThreadId::new();
@@ -83,14 +83,14 @@ async fn model_picker_refresh_updates_app_catalog_from_app_server() -> Result<()
     session.model = "gpt-5.5".to_string();
     app.bind_task_root(thread_id);
     app.bind_thread_view(Some(thread_id));
-    app.threads.thread_event_channels.insert(
+    app.thread_ledger.channels.insert(
         thread_id,
         ThreadEventChannel::new_with_session(/*capacity*/ 4, session.clone(), Vec::new()),
     );
-    app.chat_widget.handle_thread_session(session.clone());
-    app.chat_widget
+    app.thread_ledger.current_mut().chat_widget.handle_thread_session(session.clone());
+    app.thread_ledger.current_mut().chat_widget
         .set_feature_enabled(Feature::FastMode, /*enabled*/ true);
-    app.chat_widget.open_model_popup();
+    app.thread_ledger.current_mut().chat_widget.open_model_popup();
     let request_id = std::iter::from_fn(|| rx.try_recv().ok())
         .find_map(|event| match event {
             AppEvent::FetchModels { request_id } => Some(request_id),
@@ -110,8 +110,8 @@ async fn model_picker_refresh_updates_app_catalog_from_app_server() -> Result<()
         },
     ))
     .await?;
-    app.chat_widget.open_model_popup();
-    assert!(app.chat_widget.no_modal_or_popup_active());
+    app.thread_ledger.current_mut().chat_widget.open_model_popup();
+    assert!(app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
     let request = std::iter::from_fn(|| rx.try_recv().ok())
         .find(|event| matches!(event, AppEvent::FetchModels { .. }))
         .expect("catalog request");
@@ -146,20 +146,20 @@ async fn model_picker_refresh_updates_app_catalog_from_app_server() -> Result<()
     }
     let expected = models.clone();
     Box::pin(app.handle_event(&mut tui, &mut app_server, loaded)).await?;
-    assert!(app.chat_widget.no_modal_or_popup_active());
-    app.chat_widget.open_model_popup();
-    assert!(!app.chat_widget.no_modal_or_popup_active());
+    assert!(app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
+    app.thread_ledger.current_mut().chat_widget.open_model_popup();
+    assert!(!app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
 
     session.service_tier = fast.map(str::to_string);
-    let channel = &app.threads.thread_event_channels[&thread_id];
+    let channel = &app.thread_ledger.channels[&thread_id];
     let cached = channel.store.lock().await.session.clone();
     assert_eq!(cached.as_ref(), Some(&session));
-    app.chat_widget.handle_thread_session(test_thread_session(
+    app.thread_ledger.current_mut().chat_widget.handle_thread_session(test_thread_session(
         ThreadId::new(),
         test_path_buf("/tmp/other"),
     ));
-    app.chat_widget.handle_thread_session(cached.unwrap());
-    assert_eq!(app.chat_widget.current_service_tier(), fast);
+    app.thread_ledger.current_mut().chat_widget.handle_thread_session(cached.unwrap());
+    assert_eq!(app.thread_ledger.current_mut().chat_widget.current_service_tier(), fast);
     let stale = AppEvent::ModelsLoaded {
         request_id: uuid::Uuid::new_v4(),
         result: Ok(all_model_presets()),
@@ -168,11 +168,11 @@ async fn model_picker_refresh_updates_app_catalog_from_app_server() -> Result<()
     assert_eq!(
         (
             app.model_catalog.try_list_models().unwrap(),
-            app.chat_widget.model_catalog().try_list_models().unwrap(),
+            app.thread_ledger.current_mut().chat_widget.model_catalog().try_list_models().unwrap(),
         ),
         (expected.clone(), expected)
     );
-    app.chat_widget.update_account_state(
+    app.thread_ledger.current_mut().chat_widget.update_account_state(
         Some(StatusAccountDisplay::ApiKey),
         /*plan_type*/ None,
         /*has_chatgpt_account*/ false,
@@ -185,7 +185,7 @@ async fn model_picker_refresh_updates_app_catalog_from_app_server() -> Result<()
         })
         .last()
         .expect("account-scoped model refresh");
-    let stripped = app.chat_widget.model_catalog().try_list_models()?;
+    let stripped = app.thread_ledger.current_mut().chat_widget.model_catalog().try_list_models()?;
     Box::pin(app.handle_event(
         &mut tui,
         &mut app_server,
@@ -200,7 +200,7 @@ async fn model_picker_refresh_updates_app_catalog_from_app_server() -> Result<()
     // Refreshing a resumed provider changes the picker, but not the defaults used below.
     let mut other = test_thread_session(ThreadId::new(), test_path_buf("/tmp/other"));
     other.model_provider_id = "alternate".into();
-    app.chat_widget.handle_thread_session(other);
+    app.thread_ledger.current_mut().chat_widget.handle_thread_session(other);
     let request_id = std::iter::from_fn(|| rx.try_recv().ok())
         .find_map(|event| match event {
             AppEvent::FetchModels { request_id } => Some(request_id),
@@ -826,7 +826,7 @@ fn set_cached_chatgpt_model(app: &mut App) {
     use codex_app_server_protocol::AuthMode;
     use codex_protocol::account::PlanType;
 
-    app.chat_widget.update_account_state(
+    app.thread_ledger.current_mut().chat_widget.update_account_state(
         crate::app_server_session::status_account_display_from_auth_mode(
             Some(AuthMode::Chatgpt),
             Some(PlanType::Plus),
@@ -839,8 +839,8 @@ fn set_cached_chatgpt_model(app: &mut App) {
         .into_iter()
         .filter(|preset| preset.model == "gpt-5.5")
         .collect();
-    crate::chatwidget::tests::helpers::set_test_model_catalog(&mut app.chat_widget, cached);
-    app.model_catalog = app.chat_widget.model_catalog();
+    crate::chatwidget::tests::helpers::set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, cached);
+    app.model_catalog = app.thread_ledger.current_mut().chat_widget.model_catalog();
 }
 
 #[tokio::test]
@@ -865,9 +865,9 @@ async fn routing_ready_catalog_enables_reasoning_before_first_prompt() -> Result
 
         set_cached_chatgpt_model(&mut app);
         if !cached {
-            app.chat_widget
+            app.thread_ledger.current_mut().chat_widget
                 .clear_account_models(/*except_provider*/ None);
-            app.model_catalog = app.chat_widget.model_catalog();
+            app.model_catalog = app.thread_ledger.current_mut().chat_widget.model_catalog();
         }
         if !routing_first {
             app.configure_test_session(session.clone());
@@ -897,7 +897,7 @@ async fn routing_ready_catalog_enables_reasoning_before_first_prompt() -> Result
             app.configure_test_session(session);
         }
         let request_id = if routing_first && !cached {
-            assert!(!app.chat_widget.model_popup_request_is_current(request_id));
+            assert!(!app.thread_ledger.current_mut().chat_widget.model_popup_request_is_current(request_id));
             std::iter::from_fn(|| events.try_recv().ok())
                 .find_map(|event| match event {
                     AppEvent::FetchModels { request_id } => Some(request_id),
@@ -907,10 +907,10 @@ async fn routing_ready_catalog_enables_reasoning_before_first_prompt() -> Result
         } else {
             request_id
         };
-        assert!(app.chat_widget.model_popup_request_is_current(request_id));
+        assert!(app.thread_ledger.current_mut().chat_widget.model_popup_request_is_current(request_id));
         let shortcut =
             |app: &mut App, events: &mut tokio::sync::mpsc::UnboundedReceiver<AppEvent>, key| {
-                app.chat_widget
+                app.thread_ledger.current_mut().chat_widget
                     .handle_key_event(KeyEvent::new(KeyCode::Char(key), KeyModifiers::ALT));
                 std::iter::from_fn(|| events.try_recv().ok())
                     .find(|event| matches!(event, AppEvent::UpdateReasoningEffort(_)))
@@ -921,7 +921,7 @@ async fn routing_ready_catalog_enables_reasoning_before_first_prompt() -> Result
             let update = shortcut(&mut app, &mut events, '.');
             Box::pin(app.handle_event(&mut tui, &mut server, update)).await?;
             assert_eq!(
-                app.chat_widget.current_reasoning_effort(),
+                app.thread_ledger.current_mut().chat_widget.current_reasoning_effort(),
                 Some(ReasoningEffort::High)
             );
 
@@ -948,7 +948,7 @@ async fn routing_ready_catalog_enables_reasoning_before_first_prompt() -> Result
             // Refresh preserves the explicit selection. With High no longer
             // advertised, the next shortcut steps down from the new default.
             assert_eq!(
-                app.chat_widget.current_reasoning_effort(),
+                app.thread_ledger.current_mut().chat_widget.current_reasoning_effort(),
                 Some(ReasoningEffort::High)
             );
             (',', ReasoningEffort::Low)
@@ -957,7 +957,7 @@ async fn routing_ready_catalog_enables_reasoning_before_first_prompt() -> Result
         };
         let update = shortcut(&mut app, &mut events, key);
         Box::pin(app.handle_event(&mut tui, &mut server, update)).await?;
-        assert_eq!(app.chat_widget.current_reasoning_effort(), Some(expected));
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.current_reasoning_effort(), Some(expected));
         server.shutdown().await?;
     }
     Ok(())
@@ -983,7 +983,7 @@ async fn startup_catalog_reply_expires_on_account_or_provider_change() -> Result
             catalog.set_models(all_model_presets());
             catalog.select_provider(initial_provider);
             let catalog = app.model_catalog.clone();
-            app.chat_widget.refresh_retained_model_catalog(catalog);
+            app.thread_ledger.current_mut().chat_widget.refresh_retained_model_catalog(catalog);
         }
         let account_updated = |reason| {
             AppServerEvent::ServerNotification(Box::new(ServerNotification::AccountUpdated(
@@ -1020,15 +1020,15 @@ async fn startup_catalog_reply_expires_on_account_or_provider_change() -> Result
         let current = std::iter::from_fn(|| events.try_recv().ok())
             .find_map(|event| match event {
                 AppEvent::FetchModels { request_id }
-                    if app.chat_widget.model_popup_request_is_current(request_id) =>
+                    if app.thread_ledger.current_mut().chat_widget.model_popup_request_is_current(request_id) =>
                 {
                     Some(request_id)
                 }
                 _ => None,
             })
             .expect("new catalog request for the changed account or provider");
-        assert!(!app.chat_widget.model_popup_request_is_current(stale));
-        assert!(app.chat_widget.model_popup_request_is_current(current));
+        assert!(!app.thread_ledger.current_mut().chat_widget.model_popup_request_is_current(stale));
+        assert!(app.thread_ledger.current_mut().chat_widget.model_popup_request_is_current(current));
 
         Box::pin(app.handle_event(
             &mut tui,
@@ -1039,7 +1039,7 @@ async fn startup_catalog_reply_expires_on_account_or_provider_change() -> Result
             },
         ))
         .await?;
-        assert!(app.chat_widget.model_catalog().models().is_empty());
+        assert!(app.thread_ledger.current_mut().chat_widget.model_catalog().models().is_empty());
 
         let fresh = all_model_presets();
         Box::pin(app.handle_event(
@@ -1051,7 +1051,7 @@ async fn startup_catalog_reply_expires_on_account_or_provider_change() -> Result
             },
         ))
         .await?;
-        assert_eq!(app.chat_widget.model_catalog().models(), fresh);
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.model_catalog().models(), fresh);
         server.shutdown().await?;
     }
     Ok(())

@@ -10,7 +10,7 @@ use codex_app_server_protocol::AppsReadParams;
 use codex_app_server_protocol::AppsReadResponse;
 use codex_app_server_protocol::ClientRequest;
 use codex_app_server_protocol::RequestId;
-use codex_connectors::AppInfo;
+use codex_app_server_protocol::AppInfo;
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -32,9 +32,9 @@ impl App {
         generation: ConnectorScopeGeneration,
     ) {
         let request_handle = app_server.request_handle();
-        let app_event_tx = self.chat_widget.event_sender().clone();
+        let app_event_tx = self.thread_ledger.current_mut().chat_widget.event_sender().clone();
         let thread_id = self.current_displayed_thread_id();
-        let cwd = self.chat_widget.config_ref().cwd.to_path_buf();
+        let cwd = self.thread_ledger.current_mut().chat_widget.config_ref().cwd.to_path_buf();
         tokio::spawn(async move {
             let result = fetch_installed_connector_mentions(
                 request_handle,

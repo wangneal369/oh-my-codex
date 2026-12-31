@@ -114,7 +114,7 @@ impl Session {
             notify_contributors.then(|| Self::build_effective_session_config(configuration));
         let outcome = match validation {
             Ok(()) => {
-                if was_blocked && !self.shutting_down.is_cancelled() {
+                if was_blocked && !self.turn_coordinator.is_admission_closed() {
                     self.input_queue.pending_work_wake.notify_one();
                 }
                 ConfigRefreshOutcome::Published

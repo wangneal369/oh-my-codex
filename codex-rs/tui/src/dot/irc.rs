@@ -266,7 +266,7 @@ pub(crate) struct AttachmentRows {
 pub(crate) struct MessageFrame {
     pub message_id: String,
     pub files: Vec<AttachmentRows>,
-    pub protocol: Option<crate::pets::ImageProtocol>,
+    pub protocol: Option<crate::image_protocol::ImageProtocol>,
     pub cell_size: Option<(u32, u32)>,
     pub text_left: usize,
     pub focus_column: usize,
@@ -277,7 +277,7 @@ impl DotMessageCell {
     pub(crate) fn layout(
         &self,
         width: u16,
-        protocol: Option<crate::pets::ImageProtocol>,
+        protocol: Option<crate::image_protocol::ImageProtocol>,
         cell_size: Option<(u32, u32)>,
     ) -> TextLayout {
         let gutter = Gutter::new(width);

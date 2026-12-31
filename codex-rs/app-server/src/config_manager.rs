@@ -1,10 +1,7 @@
-use codex_api::SEARCH_MCP_CONNECTOR_ID;
 use codex_app_server_protocol::JSONRPCErrorError;
 use codex_app_server_protocol::ModelProviderError;
 use codex_app_server_protocol::SandboxPolicy;
 use codex_arg0::Arg0DispatchPaths;
-use codex_cloud_config::configured_discovery_url;
-use codex_cloud_config::managed_config_bundle_loader;
 use codex_config::CloudConfigBundleLoader;
 use codex_config::ConfigLayerStack;
 use codex_config::ConfigRequirementsToml;
@@ -16,8 +13,6 @@ use codex_config::apply_default_gcp_auth;
 use codex_config::config_toml::ConfigToml;
 use codex_config::loader::load_config_layers_state;
 use codex_config::loader::load_managed_requirements_state;
-use codex_connectors::AppToolPolicyEvaluator;
-use codex_connectors::AppToolPolicyInput;
 use codex_core::GuardianPolicyLoader;
 use codex_core::config::Config;
 use codex_core::config::ConfigBuilder;
@@ -73,6 +68,7 @@ pub(crate) struct ConfigManager {
     pub(crate) guardian_refresh: Arc<tokio::sync::Semaphore>,
     loader_overrides: LoaderOverrides,
     strict_config: bool,
+    #[allow(dead_code)]
     device_url: Arc<OnceLock<Option<String>>>,
     cloud_config_bundle: Arc<RwLock<CloudConfigBundleLoader>>,
     arg0_paths: Arg0DispatchPaths,
@@ -280,44 +276,11 @@ impl ConfigManager {
 
     async fn update_managed_config_loader_with_resolution(
         &self,
-        auth_manager: Arc<AuthManager>,
-        config: &Config,
-        previous: Option<&ConfigServerResolution>,
+        _auth_manager: Arc<AuthManager>,
+        _config: &Config,
+        _previous: Option<&ConfigServerResolution>,
     ) {
-        // Keep config-server settings and their refresh worker when only
-        // ChatGPT/API-key credentials change.
-        if self
-            .current_managed_config_loader()
-            .config_server()
-            .is_some()
-        {
-            self.revoke_mcp_ema();
-            return;
-        }
-        let loader = managed_config_bundle_loader(
-            auth_manager,
-            self.device_discovery_url(config),
-            self.codex_home.clone(),
-            config
-                .http_client_factory()
-                .with_network_policy(self.local_network_policy.policy()),
-            config.config_layer_stack.requirements_toml(),
-            previous,
-        )
-        .await;
-        if let Ok(mut guard) = self.cloud_config_bundle.write() {
-            guard.retire_ema_policy();
-            *guard = loader;
-        } else {
-            warn!("failed to update cloud config bundle loader");
-        }
         self.revoke_mcp_ema();
-    }
-
-    fn device_discovery_url(&self, config: &Config) -> Option<String> {
-        self.device_url
-            .get_or_init(|| configured_discovery_url(&config.config_layer_stack).map(str::to_owned))
-            .clone()
     }
 
     pub(crate) fn clear_chatgpt_config_loader(&self) {
@@ -367,23 +330,12 @@ impl ConfigManager {
         inactive: Option<codex_login::CodexAuth>,
         config: &Config,
     ) -> std::io::Result<Config> {
-        let Some(auth) = inactive else {
+        let Some(_auth) = inactive else {
             self.update_managed_config_loader(Arc::clone(manager), config)
                 .await;
             return self.load_latest_config(/*fallback_cwd*/ None).await;
         };
-        let current = self.current_managed_config_loader();
-        let loader = if current.config_server().is_some() {
-            current
-        } else {
-            codex_cloud_config::saved_account_config_bundle_loader(
-                auth,
-                self.device_discovery_url(config),
-                config
-                    .http_client_factory()
-                    .with_network_policy(self.local_network_policy.policy()),
-            )
-        };
+        let loader = CloudConfigBundleLoader::default();
         self.non_project_config_builder()
             .cloud_config_bundle(loader)
             .build()
@@ -480,6 +432,7 @@ impl ConfigManager {
 
     /// Session flags and project layers stay local to this session. Recheck every other input
     /// before using its validated provider and URLs, without inspecting project files.
+    #[allow(dead_code)]
     pub(crate) async fn routing_layers_unchanged(
         &self,
         snapshot: &WorkspaceRoutingSession,
@@ -671,13 +624,6 @@ impl ConfigManager {
         cwd: &AbsolutePathBuf,
     ) -> std::io::Result<Config> {
         let startup = self.load_startup_config(Some(cwd.to_path_buf())).await?;
-        let loader = self.current_managed_config_loader();
-        if !startup.used_defaults && loader.config_server().is_none() {
-            let probe = self.startup_probe();
-            let local = probe.load_config_layers(Some(cwd.clone())).await?;
-            self.device_url
-                .get_or_init(|| configured_discovery_url(&local).map(str::to_owned));
-        }
         Ok(startup.config)
     }
 
@@ -1113,16 +1059,8 @@ fn supports_search_mcp(config: &Config) -> bool {
         return false;
     }
 
-    AppToolPolicyEvaluator::new(&config.config_layer_stack)
-        .policy(AppToolPolicyInput {
-            connector_id: Some(SEARCH_MCP_CONNECTOR_ID),
-            tool_name: "search_service.web_run",
-            tool_title: Some("web_run"),
-            link_id: None,
-            destructive_hint: Some(false),
-            open_world_hint: Some(true),
-        })
-        .enabled
+    let _ = config;
+    false
 }
 
 impl GuardianPolicyLoader for ConfigManager {

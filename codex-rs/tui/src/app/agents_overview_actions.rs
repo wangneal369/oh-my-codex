@@ -22,9 +22,6 @@ use crate::bottom_pane::SelectionViewParams;
 use crate::render::renderable::Renderable;
 use crate::tui;
 use crate::wrapping::word_wrap_lines;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_client::CloudRecoverySignInChanged;
-use codex_app_server_client::CloudRequestHandle;
 use codex_app_server_client::TypedRequestError;
 use codex_app_server_protocol::ClientRequest;
 use codex_app_server_protocol::RequestId;
@@ -88,7 +85,7 @@ pub(super) async fn run_lifecycle_modal<T>(
                     app.cancel_pending_key_chord();
                 }
                 let dock_owns_input = app.workspace_center_owns_input();
-                let dashboard_active = dock_owns_input || app.chat_widget
+                let dashboard_active = dock_owns_input || app.thread_ledger.current_mut().chat_widget
                     .selected_index_for_active_view(AGENTS_OVERVIEW_VIEW_ID)
                     .is_some();
                 match event {
@@ -101,13 +98,13 @@ pub(super) async fn run_lifecycle_modal<T>(
                                 if let Some(view) = &mut app.agents_overview.workspace.view {
                                     super::conversation_workspace::dispatch_docked_key(
                                         view,
-                                        &mut app.thread_views.current_mut().chat_widget,
+                                        &mut app.thread_ledger.current_mut().chat_widget,
                                         key,
                                         app.routed_key_activation,
                                     );
                                 }
                             } else {
-                                app.thread_views.current_mut().chat_widget.handle_key_event_with_activation_key(key, app.routed_key_activation);
+                                app.thread_ledger.current_mut().chat_widget.handle_key_event_with_activation_key(key, app.routed_key_activation);
                             }
                         }
                         tui.frame_requester().schedule_frame();
@@ -118,7 +115,7 @@ pub(super) async fn run_lifecycle_modal<T>(
                                 view.handle_paste(text);
                             }
                         } else {
-                            app.chat_widget.handle_paste(text);
+                            app.thread_ledger.current_mut().chat_widget.handle_paste(text);
                         }
                         tui.frame_requester().schedule_frame();
                     }
@@ -165,7 +162,7 @@ impl App {
         thread_id: ThreadId,
         pinned: bool,
         target: PinTarget,
-        verify: impl FnOnce(CloudRequestHandle) -> F + Send + 'static,
+        _verify: impl FnOnce(()) -> F + Send + 'static,
     ) {
         if self.agents_overview.pending_pin_change.is_some() {
             return;
@@ -204,11 +201,6 @@ impl App {
         let app_event_tx = self.backend_completion_sender(backend_id);
         tokio::spawn(async move {
             let result = async {
-                if let AppServerRequestHandle::Cloud(cloud) = &request_handle
-                    && !verify(cloud.clone()).await
-                {
-                    return Err(PinError::SignIn);
-                }
                 if target != PinTarget::Device {
                     let request = ClientRequest::ThreadSectionMove {
                         request_id: RequestId::String(request_id.to_string()),
@@ -273,7 +265,7 @@ impl App {
             Ok(target) => Some(target),
             Err(PinError::SignIn) => {
                 self.repaint_agents_overview();
-                return self.add_agents_overview_error(CloudRecoverySignInChanged.to_string());
+                return self.add_agents_overview_error("Cloud sign-in changed.".to_string());
             }
             Err(PinError::DeviceCleanup) => {
                 self.show_agents_overview_error(
@@ -360,7 +352,7 @@ impl App {
             ),
         };
         let app_event_tx = self.app_event_tx.clone();
-        self.chat_widget.show_selection_view(SelectionViewParams {
+        self.thread_ledger.current_mut().chat_widget.show_selection_view(SelectionViewParams {
             view_id: Some(ACTION_VIEW_ID),
             header: Box::new(LifecycleHeader(vec![
                 title.bold().into(),
@@ -431,7 +423,7 @@ impl App {
         app_server: &mut AppServerSession,
         thread_id: ThreadId,
         action: AgentsOverviewAction,
-        verify: impl FnOnce(CloudRequestHandle) -> F + Send + 'static,
+        _verify: impl FnOnce(()) -> F + Send + 'static,
     ) -> color_eyre::Result<()> {
         let key = app_server.backend_id().thread(thread_id);
         let overview = &self.threads.overview;
@@ -445,7 +437,7 @@ impl App {
                 != crate::app_server_session::ThreadParamsMode::Cloud;
         // The overview may lack intermediate ancestors, or even the primary's metadata.
         let root_thread_id = self
-            .task_root
+            .thread_ledger.current_mut().task_root
             .filter(|root| root.backend_id == app_server.backend_id())
             .map(|root| root.thread_id);
         let mut removes_primary = root_thread_id == Some(thread_id);
@@ -502,16 +494,6 @@ impl App {
                 voice_result?;
                 // Check in the queued job so a slow keyring never holds up another row.
                 let login_revoked = || revoked.as_ref().is_some_and(CancellationToken::is_cancelled);
-                if archive
-                    && let AppServerRequestHandle::Cloud(cloud) = app_server.request_handle()
-                {
-                    let current = tokio::time::timeout_at(verify_by, verify(cloud))
-                        .await
-                        .unwrap_or(false);
-                    if !current || login_revoked() {
-                        return Err(CloudRecoverySignInChanged.into());
-                    }
-                }
                 if let Some((owner, mut shutdown)) = voice {
                     let reset_voice = if removes_subtree {
                         owner != thread_id
@@ -530,7 +512,7 @@ impl App {
                         Self::stop_thread_voice(app_server.request_handle(), owner).await;
                     }
                     if login_revoked() {
-                        return Err(CloudRecoverySignInChanged.into());
+                        return Err(color_eyre::eyre::eyre!("Cloud sign-in changed."));
                     }
                 }
                 if removes_subtree
@@ -556,13 +538,6 @@ impl App {
                     }
                 };
                 // A rejected dispatch never touched the attachment.
-                if archive
-                    && let Err(err) = &result
-                    && let Some(TypedRequestError::Transport { source, .. }) = err.downcast_ref()
-                    && matches!(source.get_ref(), Some(e) if e.is::<CloudRecoverySignInChanged>())
-                {
-                    return Err(CloudRecoverySignInChanged.into());
-                }
                 attempted = true;
                 result
             }
@@ -602,9 +577,6 @@ impl App {
             self.queue_archive(key, targets, unchecked_primary, async move {
                 let (result, removal) = operation(&mut server).await;
                 let result = result.map_err(|mut err| {
-                    if err.is::<CloudRecoverySignInChanged>() {
-                        return ARCHIVE_SIGN_IN_ERROR.into();
-                    }
                     let Some(TypedRequestError::Server { source, .. }) = err.downcast_mut() else {
                         return "No valid response from the server.".into();
                     };
@@ -652,7 +624,7 @@ impl App {
                 self.threads.overview.last_messages.remove(&removed_id);
                 self.threads.overview.usage.remove(&removed_id);
                 self.threads.overview.refresh_thread_ids.remove(&removed_id);
-                self.threads
+                self.thread_ledger
                     .input_states
                     .remove(&app_server.backend_id().thread(removed_id));
                 self.threads
@@ -677,12 +649,12 @@ impl App {
         let (action, attempted) = (removal.action, removal.attempted);
         let mut detach_primary = backend_id == app_server.backend_id()
             && removal.detached.is_some()
-            && removal.detached == self.root_thread_id();
+            && removal.detached == self.thread_ledger.current_mut().root_thread_id();
         if attempted {
             // Discard reads started before the mutation after recording the removed threads.
             self.cancel_agents_overview_refresh(backend_id);
         }
-        if detach_primary && self.chat_widget.dot_room.is_some() {
+        if detach_primary && self.thread_ledger.current_mut().chat_widget.dot_room.is_some() {
             self.detach_current_thread_for_navigation(app_server, /*destination*/ None)
                 .await;
             self.threads.dots.origin = None;
@@ -696,13 +668,13 @@ impl App {
                 .or_else(|| self.overview_selected_thread_id());
             self.reset_for_thread_switch(tui)?;
             let action_views: Vec<_> =
-                std::iter::from_fn(|| self.chat_widget.take_active_view(ACTION_VIEW_ID)).collect();
+                std::iter::from_fn(|| self.thread_ledger.current_mut().chat_widget.take_active_view(ACTION_VIEW_ID)).collect();
             self.detach_current_thread_for_navigation(app_server, /*destination*/ None)
                 .await;
             self.reset_after_leaving_thread(tui).await;
             self.open_agents_overview(app_server);
             for view in action_views.into_iter().rev() {
-                self.chat_widget.show_bottom_pane_view(view);
+                self.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(view);
             }
         } else {
             self.repaint_agents_overview();
@@ -716,9 +688,9 @@ impl App {
                 AgentsOverviewAction::Delete => "delete",
             };
             let in_overview =
-                self.agents_overview_has_focus() || self.chat_widget.active_view_is(ACTION_VIEW_ID);
+                self.agents_overview_has_focus() || self.thread_ledger.current_mut().chat_widget.active_view_is(ACTION_VIEW_ID);
             if action == AgentsOverviewAction::Archive && !in_overview {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .add_error_message(format!("Could not archive task {error}"));
                 return Ok(());
             }
@@ -733,7 +705,7 @@ impl App {
                         .into(),
                 );
             }
-            self.chat_widget.show_selection_view(SelectionViewParams {
+            self.thread_ledger.current_mut().chat_widget.show_selection_view(SelectionViewParams {
                 view_id: Some(ACTION_VIEW_ID),
                 header: Box::new(LifecycleHeader(header)),
                 items: vec![SelectionItem {

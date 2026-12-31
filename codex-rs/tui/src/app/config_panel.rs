@@ -32,7 +32,7 @@ impl App {
 
     pub(super) async fn load_local_settings(&self) -> Result<(LocalSettings, bool)> {
         // TUI preferences are local, so remote sessions reload them from the launch directory.
-        let active_cwd = &self.chat_widget.config_ref().cwd;
+        let active_cwd = &self.thread_ledger.current().chat_widget.config_ref().cwd;
         let cwd = if crate::uses_remote_workspace_or_environment(
             &self.app_server_target,
             &self.environment_manager,
@@ -91,7 +91,7 @@ impl App {
                     .await?;
             }
             let cwd = super::startup::startup_config_cwd(
-                self.chat_widget.config_ref(),
+                self.thread_ledger.current_mut().chat_widget.config_ref(),
                 server,
                 &self.app_server_target,
                 /*resumed_cwd*/ None,
@@ -104,10 +104,7 @@ impl App {
                     )
                 })?;
             let server_summary = effective.config.model_reasoning_summary;
-            let (summary, fallback) = if matches!(
-                &self.app_server_target,
-                crate::AppServerTarget::Remote { .. } | crate::AppServerTarget::LocalDaemon { .. }
-            ) {
+            let (summary, fallback) = if false {
                 // /new falls back to cached launch layers if execution settings fail to load.
                 let projected = |layers: &ConfigLayerStack| {
                     launch_value(layers, "model_reasoning_summary")
@@ -116,7 +113,7 @@ impl App {
                 };
                 let fallback = projected(&self.config.config_layer_stack);
                 let summary = self
-                    .load_local_config(Some(&self.chat_widget.config_ref().cwd))
+                    .load_local_config(Some(&self.thread_ledger.current().chat_widget.config_ref().cwd))
                     .await
                     .map_or(fallback, |local| projected(&local.config_layer_stack));
                 (summary, fallback)
@@ -130,7 +127,7 @@ impl App {
         .and_then(std::convert::identity);
         match result {
             Ok((effective, fallback)) => {
-                self.chat_widget.config_panel_reasoning_summary =
+                self.thread_ledger.current_mut().chat_widget.config_panel_reasoning_summary =
                     Some((server.backend_id(), effective));
                 let notice = requested.map(|summary| {
                     if effective != Some(summary) {
@@ -141,19 +138,19 @@ impl App {
                         "Saved · applies to new chats".into()
                     }
                 });
-                self.chat_widget.refresh_config_panel(notice);
+                self.thread_ledger.current_mut().chat_widget.refresh_config_panel(notice);
             }
             Err(error) => {
                 let error = format!(
                     "Could not confirm reasoning summary setting: {}",
                     format_config_error(&error)
                 );
-                self.chat_widget.config_panel_reasoning_summary = None;
+                self.thread_ledger.current_mut().chat_widget.config_panel_reasoning_summary = None;
                 let updated = self
-                    .chat_widget
+                    .thread_ledger.current_mut().chat_widget
                     .refresh_config_panel(requested.map(|_| error.clone()));
                 if requested.is_some() && !updated {
-                    self.chat_widget.add_error_message(error);
+                    self.thread_ledger.current_mut().chat_widget.add_error_message(error);
                 }
             }
         }
@@ -170,7 +167,7 @@ impl App {
                 .apply()
                 .await;
         if let Err(error) = result {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .refresh_config_panel(/*notice*/ Some(format!(
                     "Could not save: {}",
                     format_config_error(&error)
@@ -181,7 +178,7 @@ impl App {
         let resolved = match self.load_local_settings().await {
             Ok((settings, _)) => settings,
             Err(error) => {
-                self.chat_widget
+                self.thread_ledger.current_mut().chat_widget
                     .refresh_config_panel(
                         /*notice*/ Some(format!("Saved, but could not reload: {error}")),
                     );
@@ -190,7 +187,7 @@ impl App {
         };
 
         preference.adopt(&mut self.local_settings.tui, &resolved.tui);
-        self.chat_widget
+        self.thread_ledger.current_mut().chat_widget
             .apply_config_preference(preference, &resolved.tui);
         if matches!(
             preference,
@@ -200,13 +197,13 @@ impl App {
             }
         ) && !ConfigToggle::Notifications.enabled(&resolved.tui)
         {
-            self.chat_widget.pending_notification = None;
+            self.thread_ledger.current_mut().chat_widget.pending_notification = None;
             self.config_notification_test_pending = None;
         }
         self.local_settings.custom_notification_filters = resolved.custom_notification_filters;
-        self.chat_widget.local_settings.custom_notification_filters =
+        self.thread_ledger.current_mut().chat_widget.local_settings.custom_notification_filters =
             resolved.custom_notification_filters;
-        preference.adopt(&mut self.chat_widget.config_panel_tui, &resolved.tui);
+        preference.adopt(&mut self.thread_ledger.current_mut().chat_widget.config_panel_tui, &resolved.tui);
         if matches!(
             preference,
             ConfigPreference::Toggle {
@@ -251,10 +248,10 @@ impl App {
         };
         let notice = notice.map(str::to_string);
         if effective {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .refresh_config_panel_after_effective_save(notice, preference);
         } else {
-            self.chat_widget.refresh_config_panel(notice);
+            self.thread_ledger.current_mut().chat_widget.refresh_config_panel(notice);
         }
         tui.frame_requester().schedule_frame();
     }
@@ -263,7 +260,7 @@ impl App {
 impl App {
     pub(super) fn schedule_config_notification_test(&mut self) {
         if self.config_notification_test_pending.is_some() {
-            self.chat_widget.refresh_config_panel(/*notice*/ Some(
+            self.thread_ledger.current_mut().chat_widget.refresh_config_panel(/*notice*/ Some(
                 "Test already scheduled · switch apps".into(),
             ));
             return;
@@ -273,7 +270,7 @@ impl App {
             .wrapping_add(/*rhs*/ 1);
         let generation = self.config_notification_test_generation;
         self.config_notification_test_pending = Some(generation);
-        self.chat_widget.refresh_config_panel(
+        self.thread_ledger.current_mut().chat_widget.refresh_config_panel(
             /*notice*/ Some("Test scheduled in 5s · switch apps".into()),
         );
         let tx = self.app_event_tx.clone();
@@ -299,10 +296,10 @@ impl App {
             "Test sent · check terminal/system settings"
         };
         if !self
-            .chat_widget
+            .thread_ledger.current_mut().chat_widget
             .refresh_config_panel(/*notice*/ Some(notice.into()))
         {
-            self.chat_widget
+            self.thread_ledger.current_mut().chat_widget
                 .add_info_message(notice.into(), /*hint*/ None);
         }
         tui.frame_requester().schedule_frame();
