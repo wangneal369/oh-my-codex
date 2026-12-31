@@ -728,3 +728,88 @@ async fn retryable_failed_response_preserves_advice_before_sse_eof() {
         Some(Duration::from_secs(2))
     );
 }
+
+#[tokio::test]
+async fn malformed_output_item_done_surfaces_stream_error() {
+    let cases = [
+        (
+            "message_invalid_content",
+            json!({
+                "type": "response.output_item.done",
+                "item": {
+                    "type": "message",
+                    "role": "assistant",
+                    "content": "not-an-array"
+                }
+            }),
+            Some("message"),
+        ),
+        (
+            "function_call_missing_fields",
+            json!({
+                "type": "response.output_item.done",
+                "item": {
+                    "type": "function_call",
+                    "name": "shell"
+                }
+            }),
+            Some("function_call"),
+        ),
+        (
+            "non_object_item",
+            json!({
+                "type": "response.output_item.done",
+                "item": "unexpected-string"
+            }),
+            None,
+        ),
+    ];
+
+    for (name, malformed, expected_type) in cases {
+        let completed = json!({"type": "response.completed", "response": {"id": "resp-after"}});
+        let bytes = stream::iter([Ok(Bytes::from(format!(
+            "data: {malformed}\n\ndata: {completed}\n\n"
+        )))]);
+        let mut response = spawn_response_stream(
+            StreamResponse {
+                status: StatusCode::OK,
+                headers: HeaderMap::new(),
+                bytes: Box::pin(bytes),
+            },
+            Duration::from_secs(5),
+            /*telemetry*/ None,
+            /*turn_state*/ None,
+        );
+
+        let err = loop {
+            match response.next().await {
+                Some(Ok(ResponseEvent::RateLimits(_))) => {}
+                Some(Err(err)) => break err,
+                other => panic!("case {name}: expected stream error, got {other:?}"),
+            }
+        };
+        let msg = match &err {
+            crate::ApiError::Stream(msg) => msg,
+            other => panic!("case {name}: expected ApiError::Stream, got {other:?}"),
+        };
+        assert!(
+            msg.contains("response.output_item.done"),
+            "case {name}: missing event name in {msg:?}"
+        );
+        if let Some(ty) = expected_type {
+            assert!(
+                msg.contains(ty),
+                "case {name}: missing item type {ty:?} in {msg:?}"
+            );
+        }
+        assert!(
+            response.next().await.is_none(),
+            "case {name}: stream should terminate after malformed output_item.done"
+        );
+    }
+
+    // Missing `item` stays ignored so early-close handling in stream_no_completed is preserved.
+    let missing_item = serde_json::from_value(json!({"type": "response.output_item.done"})).unwrap();
+    assert!(process_responses_event(missing_item).unwrap().is_none());
+}
+

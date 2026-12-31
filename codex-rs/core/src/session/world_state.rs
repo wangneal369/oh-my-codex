@@ -167,16 +167,19 @@ impl Session {
         );
         let render_current_instructions = || {
             let instructions = render_model_instructions(model_info);
-            if !turn_context.config.update_plan_enabled
-                && turn_context.config.model_catalog.is_none()
-                && (incremental_tools
-                    || turn_context.config.base_instructions.is_none()
-                    || matches!(
-                        turn_context.config.base_instructions_provenance,
-                        Some(BaseInstructionsProvenance::Model { .. })
-                    ))
+            if incremental_tools
+                || turn_context.config.base_instructions.is_none()
+                || matches!(
+                    turn_context.config.base_instructions_provenance,
+                    Some(BaseInstructionsProvenance::Model { .. })
+                )
             {
-                omc_prompts::without_update_plan_instructions(&instructions)
+                super::render_model_prompt_instructions(
+                    &instructions,
+                    turn_context.config.update_plan_enabled,
+                    turn_context.config.model_catalog.is_some(),
+                    model_info,
+                )
             } else {
                 instructions
             }
@@ -197,7 +200,7 @@ impl Session {
             )
         } else {
             let model_instructions = render_current_instructions();
-            let base_instructions = self.get_prompt_base_instructions().await.text;
+            let base_instructions = self.get_prompt_base_instructions(model_info).await.text;
             let previous_model = {
                 let state = self.state.lock().await;
                 state
