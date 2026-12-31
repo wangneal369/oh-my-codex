@@ -1,0 +1,228 @@
+name: OMC Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without leading v (e.g. 0.0.1)"
+        required: true
+        default: "0.0.1"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: omc-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    name: Resolve release version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+    steps:
+      - name: Determine version and tag
+        id: ver
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            tag="${GITHUB_REF_NAME}"
+            version="${tag#v}"
+          else
+            version="${{ inputs.version }}"
+            version="${version#v}"
+            tag="v${version}"
+          fi
+          if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
+            echo "Invalid semver version: ${version}" >&2
+            exit 1
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "Resolved release version=${version}, tag=${tag}"
+
+  build:
+    name: Build omc (${{ matrix.target }})
+    needs: meta
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: zip
+            ext: .exe
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            archive: tar.gz
+            ext: ""
+          - runner: macos-14
+            target: aarch64-apple-darwin
+            archive: tar.gz
+            ext: ""
+
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+      CARGO_PROFILE_RELEASE_DEBUG: "0"
+      CARGO_PROFILE_RELEASE_STRIP: "symbols"
+      RELEASE_VERSION: ${{ needs.meta.outputs.version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: "3.12"
+
+      - name: Ensure python3 shim on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $py = (Get-Command python).Source
+          $dir = Split-Path $py
+          if (-not (Test-Path "$dir\python3.exe")) {
+            Copy-Item $py "$dir\python3.exe"
+          }
+
+      - name: Stamp workspace package version
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, pathlib, re
+
+          version = os.environ["RELEASE_VERSION"]
+          cargo_toml = pathlib.Path("codex-rs/Cargo.toml")
+          text = cargo_toml.read_text(encoding="utf-8")
+          updated, count = re.subn(
+              r'(\[workspace\.package\]\r?\nversion\s*=\s*)"[^"]+"',
+              rf'\1"{version}"',
+              text,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Failed to update [workspace.package].version in codex-rs/Cargo.toml")
+          cargo_toml.write_text(updated, encoding="utf-8")
+          print(f"Stamped codex-rs/Cargo.toml version = {version}")
+          PY
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -y
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential pkg-config libcap-dev libasound2-dev lld
+          echo "RUSTFLAGS=-C link-arg=-fuse-ld=lld" >> "${GITHUB_ENV}"
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Configure prebuilt rusty_v8 artifacts
+        uses: ./.github/actions/setup-rusty-v8
+        with:
+          target: ${{ matrix.target }}
+
+      - name: Configure MSVC environment
+        if: runner.os == 'Windows'
+        uses: ./.github/actions/setup-msvc-env
+        with:
+          target: ${{ matrix.target }}
+
+      - name: Build omc release binary
+        shell: bash
+        working-directory: codex-rs
+        run: |
+          set -euo pipefail
+          if [[ "${{ matrix.target }}" == "x86_64-pc-windows-msvc" ]]; then
+            export LIBSQLITE3_FLAGS=SQLITE_DISABLE_INTRINSIC
+          fi
+          export STABLE_GIT_COMMIT="${GITHUB_SHA}"
+          cargo build --release --target "${{ matrix.target }}" --bin omc
+
+      - name: Smoke test omc binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          bin="codex-rs/target/${{ matrix.target }}/release/omc${{ matrix.ext }}"
+          "${bin}" --version
+          "${bin}" --help | head -n 15
+
+      - name: Package release archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          bin="codex-rs/target/${{ matrix.target }}/release/omc${{ matrix.ext }}"
+          base="omc-${RELEASE_VERSION}-${{ matrix.target }}"
+          if [[ "${{ matrix.archive }}" == "zip" ]]; then
+            python3 - "${bin}" "dist/${base}.zip" "omc${{ matrix.ext }}" <<'PY'
+          import sys, zipfile
+          src, dst, arcname = sys.argv[1], sys.argv[2], sys.argv[3]
+          with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+              zf.write(src, arcname=arcname)
+          PY
+          else
+            tar -C "$(dirname "${bin}")" -czf "dist/${base}.tar.gz" "omc${{ matrix.ext }}"
+          fi
+          ls -lh dist/
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: omc-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [meta, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        working-directory: release-assets
+        run: |
+          set -euo pipefail
+          sha256sum omc-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" release-assets/* --clobber --repo "${GITHUB_REPOSITORY}"
+          else
+            gh release create "${TAG}" release-assets/* \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "Oh My Codex ${TAG}" \
+              --generate-notes
+          fi
