@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::exec_policy::prompt_is_rejected_by_policy;
 use crate::function_tool::FunctionCallError;
 use crate::maybe_emit_implicit_skill_invocation;
 use crate::session::session::Session;
@@ -327,9 +328,15 @@ impl ExecCommandHandler {
                 output_omitted_bytes,
                 ..
             }) => {
-                let output_text = output.aggregated_output.text;
-                let original_token_count =
-                    original_token_count.unwrap_or_else(|| approx_token_count(&output_text));
+                let output_text = format_sandbox_denied_output(
+                    &output,
+                    step_context.settings.approval_policy(),
+                    self.options.exec_permission_approvals_enabled
+                        || session.features().enabled(Feature::ExecPermissionApprovals),
+                );
+                let original_token_count = original_token_count
+                    .map(|count| count.max(approx_token_count(&output_text)))
+                    .unwrap_or_else(|| approx_token_count(&output_text));
                 Ok(boxed_tool_output(ExecCommandToolOutput {
                     event_call_id: context.call_id.clone(),
                     chunk_id: generate_chunk_id(),
@@ -480,6 +487,46 @@ fn shell_snapshot_mode_tag(session: &Session) -> (&'static str, &'static str) {
         "disabled"
     };
     ("shell_snapshot_mode", mode)
+}
+
+fn format_sandbox_denied_output(
+    output: &omc_protocol::exec_output::ExecToolCallOutput,
+    approval_policy: omc_protocol::protocol::AskForApproval,
+    exec_permission_approvals_enabled: bool,
+) -> String {
+    let denial = omc_sandboxing::SandboxDenial::from_confirmed_denial_output(output);
+    let reason = denial
+        .as_ref()
+        .map_or("policy_denied", omc_sandboxing::SandboxDenial::reason);
+    let denied_path = denial
+        .as_ref()
+        .and_then(omc_sandboxing::SandboxDenial::denied_path);
+    let detail = match denied_path {
+        Some(path) => format!("reason: {reason}, path: {path}"),
+        None => format!("reason: {reason}"),
+    };
+    let recovery = if prompt_is_rejected_by_policy(approval_policy, /*prompt_is_rule*/ false)
+        .is_none()
+    {
+        if exec_permission_approvals_enabled {
+            "Recovery: stay within allowed workspace paths, or retry with sandbox_permissions=\"with_additional_permissions\" (with additional_permissions) or sandbox_permissions=\"require_escalated\" (with justification) if broader access is needed."
+        } else {
+            "Recovery: stay within allowed workspace paths, or retry with sandbox_permissions=\"require_escalated\" (with justification) if broader access is needed."
+        }
+    } else {
+        "Recovery: escalation prompts are disabled by the current approval policy; stay within allowed workspace paths or ask the user to relax sandbox permissions."
+    };
+    let diagnostic = format!(
+        "Sandbox denial diagnostic: command was blocked by the sandbox ({detail}).\n{recovery}"
+    );
+    let base = &output.aggregated_output.text;
+    if base.is_empty() {
+        diagnostic
+    } else if base.ends_with('\n') {
+        format!("{base}\n{diagnostic}")
+    } else {
+        format!("{base}\n\n{diagnostic}")
+    }
 }
 
 fn emit_unified_exec_tty_metric(session_telemetry: &SessionTelemetry, tty: bool) {
