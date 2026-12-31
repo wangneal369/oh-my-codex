@@ -182,17 +182,23 @@ async fn read_agents_md(
         };
         let size = data.len();
         if size > remaining {
-            data.truncate(remaining);
+            let truncate_at = utf8_truncate_len(&data, remaining);
+            data.truncate(truncate_at);
+            let loaded_bytes = data.len();
             warnings.push(format!(
-                "Loaded only {remaining} of {size} bytes from `{}` in environment `{environment_id}` under the {}-byte project instruction budget. {PROJECT_DOC_BUDGET_GUIDANCE}",
+                "Loaded only {loaded_bytes} of {size} bytes from `{}` in environment `{environment_id}` under the {}-byte project instruction budget. {PROJECT_DOC_BUDGET_GUIDANCE}",
                 p.inferred_native_path_string(),
                 config.project_doc_max_bytes
             ));
             tracing::warn!(
                 path = %p,
+                loaded_bytes,
                 remaining_bytes = remaining,
                 "project doc exceeds remaining budget; truncating"
             );
+            if loaded_bytes == 0 {
+                break;
+            }
         }
 
         let text = String::from_utf8_lossy(&data).to_string();
@@ -210,6 +216,39 @@ async fn read_agents_md(
     }
 
     Ok(loaded)
+}
+
+/// Returns the largest byte index `<= max_bytes` that does not split a valid UTF-8
+/// character sequence in `data`, leaving genuinely invalid interior bytes untouched.
+fn utf8_truncate_len(data: &[u8], max_bytes: usize) -> usize {
+    if max_bytes >= data.len() {
+        return data.len();
+    }
+    let mut start = max_bytes;
+    while start > 0 && (data[start] & 0b1100_0000) == 0b1000_0000 {
+        start -= 1;
+    }
+    if start == max_bytes || max_bytes - start >= 4 {
+        return max_bytes;
+    }
+    let tail_end = (start + 4).min(data.len());
+    let valid_prefix = match std::str::from_utf8(&data[start..tail_end]) {
+        Ok(s) => s,
+        Err(err) => {
+            let valid = err.valid_up_to();
+            if valid == 0 {
+                return max_bytes;
+            }
+            match std::str::from_utf8(&data[start..start + valid]) {
+                Ok(s) => s,
+                Err(_) => return max_bytes,
+            }
+        }
+    };
+    match valid_prefix.chars().next() {
+        Some(ch) if start + ch.len_utf8() > max_bytes => start,
+        _ => max_bytes,
+    }
 }
 
 /// Discovers AGENTS.md files from the project root to the current working
