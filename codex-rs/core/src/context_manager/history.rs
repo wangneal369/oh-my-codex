@@ -1107,6 +1107,34 @@ impl ContextManager {
         Some(base_tokens.saturating_add(items_tokens))
     }
 
+    fn is_initial_context_message(item: &ResponseItem) -> bool {
+        matches!(item, ResponseItem::Message { role, .. } if role == "system" || role == "developer")
+    }
+
+    /// Removes the oldest conversational item (and any paired tool call/output)
+    /// while preserving leading `system`/`developer` context items and never
+    /// dropping the final item (such as the compaction prompt). Returns `true`
+    /// if an item was removed.
+    pub(crate) fn remove_oldest_conversational_item(&mut self) -> bool {
+        let Some(index) = self
+            .items
+            .iter()
+            .position(|entry| !Self::is_initial_context_message(&entry.item))
+        else {
+            return false;
+        };
+        if index + 1 >= self.items.len() {
+            return false;
+        }
+        let items = Arc::make_mut(&mut self.items);
+        let removed = items.remove(index);
+        normalize::remove_corresponding_for(items, &removed.item);
+        self.reset_last_usage_boundary();
+        self.world_state_baseline = None;
+        true
+    }
+
+    #[cfg(test)]
     pub(crate) fn remove_first_item(&mut self) {
         if !self.items.is_empty() {
             // Remove the oldest item (front of the list). Items are ordered from

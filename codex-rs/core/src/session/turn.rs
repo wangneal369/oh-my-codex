@@ -14,6 +14,7 @@ use crate::client_common::SamplingStream;
 use crate::compact::run_inline_auto_compact_task;
 use crate::compact_remote_v2::BackgroundCompactionCandidate;
 use crate::compact_remote_v2::CompactionFallback;
+use crate::compact_remote_v2::RemoteCompactionOutcome;
 use crate::compact_remote_v2::run_inline_remote_auto_compact_task as run_inline_remote_auto_compact_task_v2;
 use crate::connectors;
 use crate::context::ContextualUserFragment;
@@ -387,7 +388,7 @@ pub(crate) async fn run_turn(
             .await;
         // Publish the failure only after prompt hooks finish, so clients cannot react to
         // an error by steering follow-up input into a turn still preserving its prompt.
-        let message_prefix = match turn_context.provider.capabilities().remote_compaction {
+        let message_prefix = match sess.effective_remote_compaction_support(turn_context.as_ref()) {
             RemoteCompactionSupport::V2 => Some("Error running remote compact task".to_string()),
             RemoteCompactionSupport::Unsupported => None,
         };
@@ -2002,7 +2003,7 @@ async fn run_auto_compact(
         return Ok(true);
     }
 
-    match turn_context.provider.capabilities().remote_compaction {
+    match sess.effective_remote_compaction_support(turn_context) {
         RemoteCompactionSupport::V2 => {
             let has_candidate = candidate.is_some();
             if !has_candidate {
@@ -2012,26 +2013,46 @@ async fn run_auto_compact(
                     /*manual*/ false,
                 );
             }
-            let installed = run_inline_remote_auto_compact_task_v2(
+            match run_inline_remote_auto_compact_task_v2(
                 Arc::clone(sess),
-                step_context,
-                replacement_step_context,
+                Arc::clone(&step_context),
+                Arc::clone(&replacement_step_context),
                 client_session,
-                world_state,
+                Arc::clone(&world_state),
                 reason,
                 phase,
                 candidate,
                 fallback,
             )
-            .await?;
-            if has_candidate && installed {
-                emit_compact_metric(
-                    &sess.services.session_telemetry,
-                    "remote_v2",
-                    /*manual*/ false,
-                );
+            .await?
+            {
+                RemoteCompactionOutcome::Completed(installed) => {
+                    if has_candidate && installed {
+                        emit_compact_metric(
+                            &sess.services.session_telemetry,
+                            "remote_v2",
+                            /*manual*/ false,
+                        );
+                    }
+                    Ok(installed)
+                }
+                RemoteCompactionOutcome::UnsupportedFallback => {
+                    emit_compact_metric(
+                        &sess.services.session_telemetry,
+                        "local",
+                        /*manual*/ false,
+                    );
+                    run_inline_auto_compact_task(
+                        Arc::clone(sess),
+                        step_context,
+                        replacement_step_context,
+                        world_state,
+                        reason,
+                        phase,
+                    )
+                    .await
+                }
             }
-            Ok(installed)
         }
         RemoteCompactionSupport::Unsupported => {
             emit_compact_metric(

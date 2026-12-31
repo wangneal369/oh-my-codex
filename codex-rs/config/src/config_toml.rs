@@ -1020,9 +1020,17 @@ pub fn validate_reserved_model_provider_ids(
         .filter(|key| {
             if key.as_str() == "openai" {
                 let provider = &model_providers[*key];
+                let allowed_capabilities = provider.capabilities.filter(|capabilities| {
+                    *capabilities
+                        == omc_model_provider_info::ModelProviderCapabilities {
+                            remote_compaction: capabilities.remote_compaction,
+                            ..Default::default()
+                        }
+                });
                 return provider
                     != &ModelProviderInfo {
                         model_catalog_url: provider.model_catalog_url.clone(),
+                        capabilities: allowed_capabilities,
                         ..Default::default()
                     };
             }

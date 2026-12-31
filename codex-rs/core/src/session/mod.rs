@@ -12,6 +12,7 @@ use std::collections::HashSet;
 use std::fmt::Debug;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::sync::atomic::AtomicU64;
 use std::time::Instant;
 use std::time::SystemTime;
@@ -1979,6 +1980,25 @@ impl Session {
             .next_internal_sub_id
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         format!("auto-compact-{id}")
+    }
+
+    pub(crate) fn effective_remote_compaction_support(
+        &self,
+        turn_context: &TurnContext,
+    ) -> omc_model_provider::RemoteCompactionSupport {
+        if self
+            .remote_compaction_v2_unsupported
+            .load(std::sync::atomic::Ordering::Acquire)
+        {
+            omc_model_provider::RemoteCompactionSupport::Unsupported
+        } else {
+            turn_context.provider.capabilities().remote_compaction
+        }
+    }
+
+    pub(crate) fn mark_remote_compaction_v2_unsupported(&self) {
+        self.remote_compaction_v2_unsupported
+            .store(true, std::sync::atomic::Ordering::Release);
     }
 
     pub(crate) async fn get_total_token_usage(&self) -> i64 {

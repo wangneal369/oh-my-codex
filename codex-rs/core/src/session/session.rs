@@ -135,6 +135,9 @@ pub(crate) struct Session {
     pub(super) history_initialization: HistoryInitialization,
     pub(super) forked_from_ordinal_exclusive: Option<u64>,
     pub(super) next_internal_sub_id: AtomicU64,
+    /// Cached per-session downgrade when Remote V2 compaction fails with HTTP
+    /// 400/404/422 or completes with zero compaction output items.
+    pub(super) remote_compaction_v2_unsupported: AtomicBool,
 }
 
 #[derive(Clone)]
@@ -2271,6 +2274,7 @@ impl Session {
                 history_initialization,
                 forked_from_ordinal_exclusive,
                 next_internal_sub_id: AtomicU64::new(0),
+                remote_compaction_v2_unsupported: AtomicBool::new(false),
             });
             let _ = hook_mcp_executor.session.set(Arc::downgrade(&sess));
             if let Some(startup) = &startup {
