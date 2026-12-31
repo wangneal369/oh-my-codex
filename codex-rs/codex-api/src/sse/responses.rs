@@ -34,6 +34,7 @@ use tokio::time::Instant;
 use tokio::time::timeout;
 use tracing::debug;
 use tracing::trace;
+use tracing::warn;
 
 #[path = "cyber_refusal.rs"]
 mod cyber_refusal;
@@ -453,10 +454,25 @@ pub fn process_responses_event(
         }
         "response.output_item.done" => {
             if let Some(item_val) = event.item {
-                if let Ok(item) = serde_json::from_value::<ResponseItem>(item_val) {
-                    return Ok(Some(ResponseEvent::OutputItemDone(item)));
+                let item_type = item_val
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .map(|ty| ty.chars().take(64).collect::<String>());
+                match serde_json::from_value::<ResponseItem>(item_val) {
+                    Ok(item) => return Ok(Some(ResponseEvent::OutputItemDone(item))),
+                    Err(err) => {
+                        let error = match item_type {
+                            Some(ty) => format!(
+                                "failed to parse ResponseItem from response.output_item.done (type={ty}): {err}"
+                            ),
+                            None => format!(
+                                "failed to parse ResponseItem from response.output_item.done: {err}"
+                            ),
+                        };
+                        warn!("{error}");
+                        return Err(ResponsesEventError::Api(ApiError::Stream(error)));
+                    }
                 }
-                debug!("failed to parse ResponseItem from output_item.done");
             }
         }
         "response.output_text.delta" => {
