@@ -774,6 +774,12 @@ fn legacy_workspace_write_projection_preserves_symbolic_project_root() {
             ),
             FileSystemSandboxEntry::skip_missing_path(
                 FileSystemPath::Special {
+                    value: FileSystemSpecialPath::project_roots(Some(".omc".into())),
+                },
+                FileSystemAccessMode::Read,
+            ),
+            FileSystemSandboxEntry::skip_missing_path(
+                FileSystemPath::Special {
                     value: FileSystemSpecialPath::project_roots(Some(".aws".into())),
                 },
                 FileSystemAccessMode::Read,
@@ -895,6 +901,7 @@ fn filesystem_policy_blocks_protected_metadata_path_writes_by_default() {
             ".git".to_string(),
             ".agents".to_string(),
             ".codex".to_string(),
+            ".omc".to_string(),
             ".aws".to_string(),
         ]
     );
@@ -972,6 +979,10 @@ fn legacy_workspace_write_projection_accepts_relative_cwd() {
     assert!(
         !file_system_policy
             .can_write_local_path_with_cwd(Path::new(".codex/config.toml"), relative_cwd,)
+    );
+    assert!(
+        !file_system_policy
+            .can_write_local_path_with_cwd(Path::new(".omc/config.toml"), relative_cwd,)
     );
     assert!(
         !file_system_policy.can_write_local_path_with_cwd(
@@ -1604,7 +1615,7 @@ fn compatibility_writable_roots_preserve_the_output_only_fallback() -> io::Resul
             },
             WritableRoot {
                 root: cwd.clone(),
-                read_only_subpaths: vec![cwd.join(".codex")],
+                read_only_subpaths: vec![cwd.join(".codex"), cwd.join(".omc")],
                 protected_metadata_names: Vec::new(),
                 protected_entries: Default::default(),
             },
@@ -1996,6 +2007,12 @@ fn workspace_write_with_extra_root_protects_metadata() {
             FileSystemSandboxEntry::skip_missing_path(
                 FileSystemPath::Special {
                     value: FileSystemSpecialPath::project_roots(Some(".codex".to_string())),
+                },
+                FileSystemAccessMode::Read,
+            ),
+            FileSystemSandboxEntry::skip_missing_path(
+                FileSystemPath::Special {
+                    value: FileSystemSpecialPath::project_roots(Some(".omc".to_string())),
                 },
                 FileSystemAccessMode::Read,
             ),

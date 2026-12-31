@@ -985,6 +985,13 @@ fn missing_project_root_metadata_carveouts_use_metadata_path_masks() {
             access: FileSystemAccessMode::Read,
             missing_path_behavior: None,
         },
+        FileSystemSandboxEntry {
+            path: FileSystemPath::Special {
+                value: FileSystemSpecialPath::project_roots(Some(".omc".into())),
+            },
+            access: FileSystemAccessMode::Read,
+            missing_path_behavior: None,
+        },
     ]);
 
     let args = create_filesystem_args(&policy, temp_dir.path(), BwrapOptions::default())
@@ -992,15 +999,18 @@ fn missing_project_root_metadata_carveouts_use_metadata_path_masks() {
     let dot_git = path_to_string(&temp_dir.path().join(".git"));
     let dot_agents = path_to_string(&temp_dir.path().join(".agents"));
     let dot_codex = path_to_string(&temp_dir.path().join(".codex"));
+    let dot_omc = path_to_string(&temp_dir.path().join(".omc"));
 
     assert_empty_directory_mounted_read_only(&args.args, Path::new(&dot_git));
     assert_empty_directory_mounted_read_only(&args.args, Path::new(&dot_agents));
     assert_empty_directory_mounted_read_only(&args.args, Path::new(&dot_codex));
+    assert_empty_directory_mounted_read_only(&args.args, Path::new(&dot_omc));
     assert_preserved_mount_fds(&args, /*data_mounts*/ 0);
     let synthetic_targets = synthetic_mount_target_paths(&args);
     assert!(synthetic_targets.contains(&PathBuf::from(&dot_git)));
     assert!(synthetic_targets.contains(&PathBuf::from(&dot_agents)));
     assert!(synthetic_targets.contains(&PathBuf::from(&dot_codex)));
+    assert!(synthetic_targets.contains(&PathBuf::from(&dot_omc)));
 }
 
 #[test]
@@ -1064,9 +1074,11 @@ fn mounts_dev_before_writable_dev_binds() {
             PathBuf::from("/.git"),
             PathBuf::from("/.agents"),
             PathBuf::from("/.codex"),
+            PathBuf::from("/.omc"),
             PathBuf::from("/dev/.git"),
             PathBuf::from("/dev/.agents"),
             PathBuf::from("/dev/.codex"),
+            PathBuf::from("/dev/.omc"),
             PathBuf::from("/dev/.aws"),
         ]
     );
@@ -1327,7 +1339,7 @@ fn split_policy_reenables_nested_writable_subpaths_after_read_only_parent() {
         FileSystemSandboxEntry::new(docs.clone().into(), FileSystemAccessMode::Read),
         FileSystemSandboxEntry::new(docs_public.clone().into(), FileSystemAccessMode::Write),
     ];
-    for name in [".git", ".agents", ".codex", ".aws"] {
+    for name in [".git", ".agents", ".codex", ".omc", ".aws"] {
         entries.push(FileSystemSandboxEntry::skip_missing_path(
             docs_public.join(name).into(),
             FileSystemAccessMode::Read,
@@ -1355,7 +1367,7 @@ fn split_policy_reenables_nested_writable_subpaths_after_read_only_parent() {
         "expected read-only parent remount before nested writable bind: {:#?}",
         args.args
     );
-    for name in [".git", ".agents", ".codex", ".aws"] {
+    for name in [".git", ".agents", ".codex", ".omc", ".aws"] {
         let metadata_path = path_to_string(docs_public.join(name).as_path());
         let mount_indices = args
             .args

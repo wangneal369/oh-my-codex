@@ -212,7 +212,7 @@ fn prepare_path_env_var_with_aliases(
 /// `codex-linux-sandbox` we *directly* execute
 /// [`omc_linux_sandbox::run_main`] (which never returns). Otherwise we:
 ///
-/// 1.  Load `.env` values from `~/.codex/.env` before creating any threads.
+/// 1.  Load `.env` values from `~/.omc/.env` before creating any threads.
 /// 2.  Spawn a main runtime thread with a controlled stack size.
 /// 3.  Construct a Tokio multi-thread runtime.
 /// 4.  Capture the current executable path and derive the
@@ -311,7 +311,7 @@ fn build_runtime() -> anyhow::Result<tokio::runtime::Runtime> {
 
 const ILLEGAL_ENV_VAR_PREFIX: &str = "CODEX_";
 
-/// Load env vars from ~/.codex/.env.
+/// Load env vars from ~/.omc/.env.
 ///
 /// Security: Do not allow `.env` files to create or modify any variables
 /// with names starting with `CODEX_`.
@@ -377,7 +377,7 @@ fn validate_codex_home_for_aliases(codex_home: &Path, temp_root: &Path) -> std::
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             format!(
-                "Cannot create Codex helper binaries because CODEX_HOME resolves to {codex_home:?} under the system temporary directory {temp_root:?}. Set CODEX_HOME to an existing writable directory outside the system temporary directory."
+                "Cannot create Codex helper binaries because OMC_HOME resolves to {codex_home:?} under the system temporary directory {temp_root:?}. Set OMC_HOME to an existing writable directory outside the system temporary directory."
             ),
         ));
     }
@@ -669,7 +669,7 @@ mod tests {
     fn windows_batch_alias_preserves_unicode_executable_paths() -> anyhow::Result<()> {
         let root = TempDir::new()?;
         let profile = root.path().join("用户");
-        let alias_directory = profile.join(".codex").join("tmp").join("arg0");
+        let alias_directory = profile.join(".omc").join("tmp").join("arg0");
         let executable_directory = profile.join("bin");
         fs::create_dir_all(&alias_directory)?;
         fs::create_dir_all(&executable_directory)?;
@@ -702,7 +702,7 @@ mod tests {
         assert_eq!(
             super::windows_batch_executable_path(
                 Path::new(r"D:\Tools\codex.exe"),
-                Path::new(r"C:\Users\person\.codex\tmp\arg0"),
+                Path::new(r"C:\Users\person\.omc\tmp\arg0"),
             ),
             r"D:\Tools\codex.exe",
         );
@@ -760,7 +760,7 @@ mod tests {
         )
         .expect_err("temporary Codex home should be rejected");
         assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
-        insta::assert_snapshot!(error.to_string(), @r#"Cannot create Codex helper binaries because CODEX_HOME resolves to "/system-temp/codex" under the system temporary directory "/system-temp". Set CODEX_HOME to an existing writable directory outside the system temporary directory."#);
+        insta::assert_snapshot!(error.to_string(), @r#"Cannot create Codex helper binaries because OMC_HOME resolves to "/system-temp/codex" under the system temporary directory "/system-temp". Set OMC_HOME to an existing writable directory outside the system temporary directory."#);
     }
 
     #[test]
