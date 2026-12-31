@@ -862,7 +862,10 @@ impl App {
         }
         #[cfg(unix)]
         if let Some(message) = tui.event_broker.take_suspend_timeout_message() {
-            self.chat_widget.add_error_message(message.into());
+            self.thread_ledger
+                .current_mut()
+                .chat_widget
+                .add_error_message(message.into());
         }
         let base_command_copy = if let TuiEvent::Key(key) = &mut event {
             let (resolved, base_command_copy) = self.resolve_key_layout(tui, *key);
