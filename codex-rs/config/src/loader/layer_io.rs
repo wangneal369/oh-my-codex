@@ -17,7 +17,7 @@ use std::path::PathBuf;
 use toml::Value as TomlValue;
 
 #[cfg(unix)]
-const CODEX_MANAGED_CONFIG_SYSTEM_PATH: &str = "/etc/codex/managed_config.toml";
+const CODEX_MANAGED_CONFIG_SYSTEM_PATH: &str = "/etc/omc/managed_config.toml";
 
 #[derive(Debug, Clone)]
 pub(super) struct MangedConfigFromFile {
@@ -82,7 +82,7 @@ pub(super) async fn load_config_layers_internal(
             .await
         {
             Ok(_) => vec![format!(
-                "Ignoring deprecated managed config file at {}; CODEX_HOME/managed_config.toml is no longer supported on Windows. Use %ProgramData%\\OpenAI\\Codex\\requirements.toml for enforced settings or config.toml for defaults.",
+                "Ignoring deprecated managed config file at {}; OMC_HOME/managed_config.toml is no longer supported on Windows. Use %ProgramData%\\omc\\requirements.toml for enforced settings or config.toml for defaults.",
                 managed_config_path.as_path().display()
             )],
             Err(err) if err.kind() == io::ErrorKind::NotFound => Vec::new(),

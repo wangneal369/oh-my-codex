@@ -78,7 +78,7 @@ async fn startup_color_reply_consumed_inside_paste_does_not_delay_escape() -> Re
 async fn prepare_consumed_color_paste() -> Result<(PtyCodex, Instant)> {
     let repo_root = codex_utils_cargo_bin::repo_root()?;
     let codex = codex_utils_cargo_bin::cargo_bin("codex-tui")
-        .or_else(|_| codex_utils_cargo_bin::cargo_bin("codex"))?;
+        .or_else(|_| codex_utils_cargo_bin::cargo_bin("omc"))?;
     let home = tempfile::tempdir()?;
     prepare_timed_startup(home.path(), &repo_root).await?;
     let mut terminal = PtyCodex::start_binary(
@@ -130,7 +130,7 @@ async fn prepare_consumed_color_paste() -> Result<(PtyCodex, Instant)> {
 fn check_split_color_reply(continuation: Continuation) -> Result<()> {
     let repo_root = codex_utils_cargo_bin::repo_root()?;
     let codex = codex_utils_cargo_bin::cargo_bin("codex-tui")
-        .or_else(|_| codex_utils_cargo_bin::cargo_bin("codex"))?;
+        .or_else(|_| codex_utils_cargo_bin::cargo_bin("omc"))?;
     let slots: &[u8] = if matches!(continuation, Continuation::EntirelyLate) {
         &[10, 11]
     } else {

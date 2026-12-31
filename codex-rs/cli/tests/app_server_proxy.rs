@@ -48,11 +48,11 @@ async fn pipes_stdin_and_stdout_through_socket() -> anyhow::Result<()> {
         let stdin =
             std::fs::File::open(&request_path).context("failed to open child stdin fixture")?;
         let command =
-            codex_utils_process::background_command(codex_utils_cargo_bin::cargo_bin("codex")?);
+            codex_utils_process::background_command(codex_utils_cargo_bin::cargo_bin("omc")?);
         let output = Command::from(command)
             .args(["app-server", "proxy", "--sock"])
             .arg(&socket_path)
-            .env("CODEX_HOME", dir.path())
+            .env("OMC_HOME", dir.path())
             .stdin(stdin)
             .kill_on_drop(true)
             .output()

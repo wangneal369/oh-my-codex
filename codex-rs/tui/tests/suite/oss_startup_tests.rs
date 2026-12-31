@@ -41,7 +41,7 @@ async fn ollama_pull_waits_for_embedded_storage() -> Result<()> {
             std::fs::create_dir(sqlite.state_db_path())?;
         }
         let binary = codex_utils_cargo_bin::cargo_bin("codex-tui")
-            .or_else(|_| codex_utils_cargo_bin::cargo_bin("codex"))?;
+            .or_else(|_| codex_utils_cargo_bin::cargo_bin("omc"))?;
         let mut command = Command::new(binary);
         command.env("CODEX_OSS_BASE_URL", format!("{}/v1", server.uri()));
         let mut terminal = PtyCodex::start_command(

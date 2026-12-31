@@ -103,7 +103,7 @@ credential_masking = true
     }]}});
     let read = r#"printf '%s\n' "$GH_TOKEN"; cat "$1""#;
     let Some((_, output)) = run_cloud_sandbox_command(
-        &cargo_bin("codex")?,
+        &cargo_bin("omc")?,
         &["-P", "managed-cloud", "--include-managed-config"],
         bundle,
         |cmd| {
@@ -177,7 +177,7 @@ files = [{{ path = {file:?}, url_prefixes = ["https://api.example/"] }}]
         }
         dir.path().join("codex")
     } else {
-        cargo_bin("codex")?
+        cargo_bin("omc")?
     };
     let Some((_, output)) = run_cloud_sandbox_command(
         &codex,
@@ -236,9 +236,9 @@ files = [
 "#
         ),
     )?;
-    let mut cli = Command::new(cargo_bin("codex")?);
+    let mut cli = Command::new(cargo_bin("omc")?);
     cli.current_dir(home.path())
-        .env("CODEX_HOME", home.path())
+        .env("OMC_HOME", home.path())
         .args(["sandbox", "-P", "build", "--", "true"]);
     let output = cli.output()?;
     assert!(!output.status.success());
@@ -251,7 +251,7 @@ files = [
 }
 
 async fn run_cloud_sandbox(args: &[&str], bundle: Value) -> Result<Option<TempDir>> {
-    let codex = cargo_bin("codex")?;
+    let codex = cargo_bin("omc")?;
     let Some((home, output)) = run_cloud_sandbox_command(&codex, args, bundle, |cmd| {
         cmd.arg(&codex).arg("--version");
     })
@@ -331,7 +331,7 @@ async fn run_cloud_sandbox_command(
     let chatgpt_base_url_override = format!("chatgpt_base_url=\"{chatgpt_base_url}\"");
     let mut cli = Command::new(codex);
     cli.current_dir(codex_home.path())
-        .env("CODEX_HOME", codex_home.path())
+        .env("OMC_HOME", codex_home.path())
         .env("NO_PROXY", "127.0.0.1,localhost")
         .env("no_proxy", "127.0.0.1,localhost")
         .env_remove("CODEX_ACCESS_TOKEN")

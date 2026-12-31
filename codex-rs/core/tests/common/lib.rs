@@ -298,7 +298,7 @@ fn default_test_overrides() -> ConfigOverrides {
 // starts. Use the CLI and sandbox binaries that Bazel provides as runfiles.
 pub fn exec_server_helper_exe() -> std::io::Result<PathBuf> {
     if cfg!(target_env = "musl")
-        && let Ok(exe) = codex_utils_cargo_bin::cargo_bin("codex")
+        && let Ok(exe) = codex_utils_cargo_bin::cargo_bin("omc")
     {
         return Ok(exe);
     }

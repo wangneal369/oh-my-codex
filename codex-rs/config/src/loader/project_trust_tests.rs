@@ -27,9 +27,9 @@ async fn project_layers_disabled_when_untrusted_or_unknown() -> std::io::Result<
     let tmp = tempdir()?;
     let project_root = tmp.path().join("project");
     let nested = project_root.join("child");
-    tokio::fs::create_dir_all(nested.join(".codex")).await?;
+    tokio::fs::create_dir_all(nested.join(".omc")).await?;
     tokio::fs::write(
-        nested.join(".codex").join(CONFIG_TOML_FILE),
+        nested.join(".omc").join(CONFIG_TOML_FILE),
         r#"model = "child"
 profile = "ignored"
 "#,
@@ -133,7 +133,7 @@ profile = "ignored"
 async fn project_layer_ignores_unsupported_config_keys() -> std::io::Result<()> {
     let tmp = tempdir()?;
     let project_root = tmp.path().join("project");
-    let dot_codex = project_root.join(".codex");
+    let dot_codex = project_root.join(".omc");
     tokio::fs::create_dir_all(&dot_codex).await?;
     // `model_instructions_file` is intentionally allowed from project config:
     // it is the control case that should still be resolved relative to this
@@ -274,10 +274,10 @@ async fn project_trust_does_not_match_configured_alias_for_canonical_cwd() -> st
     let tmp = tempdir()?;
     let project_root = tmp.path().join("project");
     let alias_root = tmp.path().join("project_alias");
-    tokio::fs::create_dir_all(project_root.join(".codex")).await?;
+    tokio::fs::create_dir_all(project_root.join(".omc")).await?;
     tokio::fs::write(project_root.join(".git"), "gitdir: here").await?;
     tokio::fs::write(
-        project_root.join(".codex").join(CONFIG_TOML_FILE),
+        project_root.join(".omc").join(CONFIG_TOML_FILE),
         r#"foo = "project"
 "#,
     )
@@ -320,9 +320,9 @@ async fn invalid_project_config_ignored_when_untrusted_or_unknown() -> std::io::
     let tmp = tempdir()?;
     let project_root = tmp.path().join("project");
     let nested = project_root.join("child");
-    tokio::fs::create_dir_all(nested.join(".codex")).await?;
+    tokio::fs::create_dir_all(nested.join(".omc")).await?;
     tokio::fs::write(project_root.join(".git"), "gitdir: here").await?;
-    tokio::fs::write(nested.join(".codex").join(CONFIG_TOML_FILE), "foo =").await?;
+    tokio::fs::write(nested.join(".omc").join(CONFIG_TOML_FILE), "foo =").await?;
 
     let cwd = AbsolutePathBuf::from_absolute_path(&nested)?;
     let cases = [
@@ -394,7 +394,7 @@ async fn project_layer_without_config_toml_is_disabled_when_untrusted_or_unknown
     let tmp = tempdir()?;
     let project_root = tmp.path().join("project");
     let nested = project_root.join("child");
-    tokio::fs::create_dir_all(nested.join(".codex")).await?;
+    tokio::fs::create_dir_all(nested.join(".omc")).await?;
     tokio::fs::write(project_root.join(".git"), "gitdir: here").await?;
 
     let cwd = AbsolutePathBuf::from_absolute_path(&nested)?;
@@ -709,7 +709,7 @@ async fn credential_masking_preserves_project_protections_in_both_loaders() {
         let tmp = tempdir().expect("tempdir");
         let codex_home = tmp.path().join("codex-home");
         let project = tmp.path().join("project");
-        let dot_codex = project.join(".codex");
+        let dot_codex = project.join(".omc");
         std::fs::create_dir_all(&codex_home).expect("create Codex home");
         std::fs::create_dir_all(&dot_codex).expect("create project config directory");
         std::fs::write(project.join(".project-root"), "").expect("write project marker");

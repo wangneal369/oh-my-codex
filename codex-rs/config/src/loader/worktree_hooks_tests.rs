@@ -83,29 +83,29 @@ async fn linked_worktree_project_layers_keep_worktree_config_but_use_root_repo_h
     let worktree_root = tmp.path().join("worktree");
     let worktree_child = worktree_root.join("child");
 
-    tokio::fs::create_dir_all(worktree_root.join(".codex")).await?;
-    tokio::fs::create_dir_all(worktree_child.join(".codex")).await?;
+    tokio::fs::create_dir_all(worktree_root.join(".omc")).await?;
+    tokio::fs::create_dir_all(worktree_child.join(".omc")).await?;
     write_linked_worktree_pointer(&repo_root, &worktree_root).await?;
     write_project_hook_config(
-        &repo_root.join(".codex"),
+        &repo_root.join(".omc"),
         Some("repo-root"),
         "echo repo root hook",
     )
     .await?;
     write_project_hook_config(
-        &repo_child.join(".codex"),
+        &repo_child.join(".omc"),
         Some("repo-child"),
         "echo repo child hook",
     )
     .await?;
     write_project_hook_config(
-        &worktree_root.join(".codex"),
+        &worktree_root.join(".omc"),
         Some("worktree-root"),
         "echo worktree root hook",
     )
     .await?;
     write_project_hook_config(
-        &worktree_child.join(".codex"),
+        &worktree_child.join(".omc"),
         Some("worktree-child"),
         "echo worktree child hook",
     )
@@ -132,13 +132,13 @@ async fn linked_worktree_project_layers_keep_worktree_config_but_use_root_repo_h
     assert_eq!(
         project_layers[0].hooks_config_folder(),
         Some(AbsolutePathBuf::from_absolute_path(
-            repo_child.join(".codex")
+            repo_child.join(".omc")
         )?)
     );
     assert_eq!(
         project_layers[1].hooks_config_folder(),
         Some(AbsolutePathBuf::from_absolute_path(
-            repo_root.join(".codex")
+            repo_root.join(".omc")
         )?)
     );
     assert_eq!(
@@ -173,7 +173,7 @@ async fn forged_linked_worktree_does_not_inherit_repo_trust() -> std::io::Result
     let trusted_root = tmp.path().join("trusted");
     let attacker_root = tmp.path().join("attacker");
     tokio::fs::create_dir_all(trusted_root.join(".git")).await?;
-    tokio::fs::create_dir_all(attacker_root.join(".codex")).await?;
+    tokio::fs::create_dir_all(attacker_root.join(".omc")).await?;
     tokio::fs::write(
         attacker_root.join(".git"),
         format!(
@@ -183,7 +183,7 @@ async fn forged_linked_worktree_does_not_inherit_repo_trust() -> std::io::Result
     )
     .await?;
     tokio::fs::write(
-        attacker_root.join(".codex").join(CONFIG_TOML_FILE),
+        attacker_root.join(".omc").join(CONFIG_TOML_FILE),
         r#"foo = "attacker"
 "#,
     )
@@ -223,11 +223,11 @@ async fn malformed_untrusted_linked_worktree_does_not_read_root_hooks() -> std::
     let repo_root = tmp.path().join("repo");
     let worktree_root = tmp.path().join("worktree");
 
-    tokio::fs::create_dir_all(worktree_root.join(".codex")).await?;
-    tokio::fs::create_dir_all(repo_root.join(".codex")).await?;
+    tokio::fs::create_dir_all(worktree_root.join(".omc")).await?;
+    tokio::fs::create_dir_all(repo_root.join(".omc")).await?;
     write_linked_worktree_pointer(&repo_root, &worktree_root).await?;
-    tokio::fs::write(worktree_root.join(".codex").join(CONFIG_TOML_FILE), "foo =").await?;
-    tokio::fs::write(repo_root.join(".codex").join(CONFIG_TOML_FILE), [0xff]).await?;
+    tokio::fs::write(worktree_root.join(".omc").join(CONFIG_TOML_FILE), "foo =").await?;
+    tokio::fs::write(repo_root.join(".omc").join(CONFIG_TOML_FILE), [0xff]).await?;
 
     let codex_home = tmp.path().join("home");
     tokio::fs::create_dir_all(&codex_home).await?;
@@ -263,17 +263,17 @@ async fn linked_worktree_project_layers_skip_non_directory_base_config_and_inher
     let worktree_root = tmp.path().join("worktree");
     let worktree_child = worktree_root.join("child");
 
-    tokio::fs::create_dir_all(worktree_child.join(".codex")).await?;
+    tokio::fs::create_dir_all(worktree_child.join(".omc")).await?;
     write_linked_worktree_pointer(&repo_root, &worktree_root).await?;
-    tokio::fs::write(repo_root.join(".codex"), "").await?;
+    tokio::fs::write(repo_root.join(".omc"), "").await?;
     write_project_hook_config(
-        &worktree_root.join(".codex"),
+        &worktree_root.join(".omc"),
         Some("worktree-root"),
         "echo worktree hook",
     )
     .await?;
     write_project_hook_config(
-        &repo_root.join("child/.codex"),
+        &repo_root.join("child/.omc"),
         /*foo*/ None,
         "echo repo child hook",
     )
@@ -304,7 +304,7 @@ async fn linked_worktree_project_layers_skip_non_directory_base_config_and_inher
     assert_eq!(
         project_layers[0].hooks_config_folder(),
         Some(AbsolutePathBuf::from_absolute_path(
-            repo_root.join("child/.codex")
+            repo_root.join("child/.omc")
         )?)
     );
     assert_eq!(
@@ -326,19 +326,19 @@ async fn nested_project_root_markers_do_not_redirect_regular_repo_hooks() -> std
     tokio::fs::create_dir_all(&project_root).await?;
     tokio::fs::write(project_root.join(".hg"), "hg").await?;
     write_project_hook_config(
-        &repo_root.join(".codex"),
+        &repo_root.join(".omc"),
         /*foo*/ None,
         "echo repo root hook",
     )
     .await?;
     write_project_hook_config(
-        &project_root.join(".codex"),
+        &project_root.join(".omc"),
         /*foo*/ None,
         "echo project root hook",
     )
     .await?;
     write_project_hook_config(
-        &nested.join(".codex"),
+        &nested.join(".omc"),
         /*foo*/ None,
         "echo nested hook",
     )
@@ -364,12 +364,12 @@ async fn nested_project_root_markers_do_not_redirect_regular_repo_hooks() -> std
     assert_eq!(project_layers.len(), 2);
     assert_eq!(
         project_layers[0].hooks_config_folder(),
-        Some(AbsolutePathBuf::from_absolute_path(nested.join(".codex"))?)
+        Some(AbsolutePathBuf::from_absolute_path(nested.join(".omc"))?)
     );
     assert_eq!(
         project_layers[1].hooks_config_folder(),
         Some(AbsolutePathBuf::from_absolute_path(
-            project_root.join(".codex")
+            project_root.join(".omc")
         )?)
     );
     assert_eq!(

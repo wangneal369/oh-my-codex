@@ -369,7 +369,7 @@ impl ChatWidget {
         // Audio devices are local even when the thread lives on a remote app server.
         let Some(lock_path) = dirs::runtime_dir()
             .or_else(dirs::data_local_dir)
-            .map(|dir| dir.join("com.openai.codex").join("voice.lock"))
+            .map(|dir| dir.join("com.ohmycodex.omc").join("voice.lock"))
         else {
             self.add_realtime_error("Could not locate the local data directory for voice.".into());
             return;

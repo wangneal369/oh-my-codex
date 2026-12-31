@@ -22,7 +22,7 @@ fn start(base_url: Option<&str>, editor: Option<&Path>) -> Result<(PtyCodex, Tem
     let image_path = fixture.path().join("sixel-check.png");
     image::RgbaImage::from_pixel(32, 24, image::Rgba([255, 0, 0, 255])).save(&image_path)?;
     let codex = codex_utils_cargo_bin::cargo_bin("codex-tui")
-        .or_else(|_| codex_utils_cargo_bin::cargo_bin("codex"))?;
+        .or_else(|_| codex_utils_cargo_bin::cargo_bin("omc"))?;
     let mut command = Command::new(codex);
     command
         .env("TERM_PROGRAM", "WindowsTerminal")

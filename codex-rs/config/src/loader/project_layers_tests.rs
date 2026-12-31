@@ -25,11 +25,11 @@ async fn project_layers_prefer_closest_cwd(
     let tmp = tempdir()?;
     let project_root = tmp.path().join("project");
     let nested = project_root.join("middle/child");
-    let project_dot_codex = project_root.join(".codex");
-    let nested_dot_codex = nested.join(".codex");
+    let project_dot_codex = project_root.join(".omc");
+    let nested_dot_codex = nested.join(".omc");
     tokio::fs::create_dir_all(&project_dot_codex).await?;
     tokio::fs::create_dir_all(&nested_dot_codex).await?;
-    tokio::fs::write(project_root.join("middle/.codex"), "not a directory").await?;
+    tokio::fs::write(project_root.join("middle/.omc"), "not a directory").await?;
     tokio::fs::write(project_root.join(marker), marker_contents).await?;
     tokio::fs::write(project_dot_codex.join(CONFIG_TOML_FILE), "foo = \"root\"\n").await?;
     tokio::fs::write(nested_dot_codex.join(CONFIG_TOML_FILE), "foo = \"child\"\n").await?;
@@ -75,7 +75,7 @@ async fn project_layer_is_added_when_dot_codex_exists_without_config_toml() -> s
     let project_root = tmp.path().join("project");
     let nested = project_root.join("child");
     tokio::fs::create_dir_all(&nested).await?;
-    tokio::fs::create_dir_all(project_root.join(".codex")).await?;
+    tokio::fs::create_dir_all(project_root.join(".omc")).await?;
     tokio::fs::write(project_root.join(".git"), "gitdir: here").await?;
 
     let codex_home = tmp.path().join("home");
@@ -101,7 +101,7 @@ async fn project_layer_is_added_when_dot_codex_exists_without_config_toml() -> s
         .collect();
     let expected_project_layer = ConfigLayerEntry::new(
         ConfigLayerSource::Project {
-            dot_codex_folder: AbsolutePathBuf::from_absolute_path(project_root.join(".codex"))?,
+            dot_codex_folder: AbsolutePathBuf::from_absolute_path(project_root.join(".omc"))?,
         },
         TomlValue::Table(toml::map::Map::new()),
     );
@@ -114,7 +114,7 @@ async fn project_layer_is_added_when_dot_codex_exists_without_config_toml() -> s
 async fn codex_home_is_not_loaded_as_project_layer_from_home_dir() -> std::io::Result<()> {
     let tmp = tempdir()?;
     let home_dir = tmp.path().join("home");
-    let codex_home = home_dir.join(".codex");
+    let codex_home = home_dir.join(".omc");
     tokio::fs::create_dir_all(&codex_home).await?;
     tokio::fs::write(
         codex_home.join(CONFIG_TOML_FILE),
@@ -150,8 +150,8 @@ async fn codex_home_within_project_tree_is_not_double_loaded() -> std::io::Resul
     let tmp = tempdir()?;
     let project_root = tmp.path().join("project");
     let nested = project_root.join("child");
-    let project_dot_codex = project_root.join(".codex");
-    let nested_dot_codex = nested.join(".codex");
+    let project_dot_codex = project_root.join(".omc");
+    let nested_dot_codex = nested.join(".omc");
 
     tokio::fs::create_dir_all(&nested_dot_codex).await?;
     tokio::fs::create_dir_all(project_root.join(".git")).await?;

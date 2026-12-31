@@ -39,7 +39,7 @@ printf 'λ edited' > "$1"
 "#,
     )?;
     let codex = codex_utils_cargo_bin::cargo_bin("codex-tui")
-        .or_else(|_| codex_utils_cargo_bin::cargo_bin("codex"))?;
+        .or_else(|_| codex_utils_cargo_bin::cargo_bin("omc"))?;
     let mut command = Command::new(codex);
     command.env("TERM_PROGRAM", term_program);
     let mut terminal = PtyCodex::start_command(

@@ -221,12 +221,12 @@ trust_level = "trusted"
             .plan_type("enterprise"),
         codex_config::types::AuthCredentialsStoreMode::File,
     )?;
-    let program = codex_utils_cargo_bin::cargo_bin("codex")?;
+    let program = codex_utils_cargo_bin::cargo_bin("omc")?;
     // Keep cold Rosetta translation outside the timed startup assertions.
     #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
     anyhow::ensure!(
         Command::new(&program)
-            .env("CODEX_HOME", &home)
+            .env("OMC_HOME", &home)
             .arg("--version")
             .output()?
             .status
@@ -234,8 +234,8 @@ trust_level = "trusted"
         "failed to prepare CLI test executable"
     );
     let mut env: HashMap<String, String> = std::env::vars().collect();
-    env.insert("CODEX_HOME".into(), home.display().to_string());
-    env.insert("CODEX_SQLITE_HOME".into(), home.display().to_string());
+    env.insert("OMC_HOME".into(), home.display().to_string());
+    env.insert("OMC_SQLITE_HOME".into(), home.display().to_string());
     env.insert("NO_PROXY".into(), "127.0.0.1,localhost".into());
     env.insert("no_proxy".into(), "127.0.0.1,localhost".into());
     env.insert("TERM".into(), "xterm-256color".into());
@@ -387,7 +387,7 @@ trust_level = "trusted"
                 fork.extend(["fork".into(), "missing-session".into()]);
                 let mut isolated = env.clone();
                 isolated.insert(
-                    "CODEX_SQLITE_HOME".into(),
+                    "OMC_SQLITE_HOME".into(),
                     storage.path().display().to_string(),
                 );
                 let output = rejected_start(

@@ -138,7 +138,7 @@ async fn multi_agent_warns_for_explicit_user_and_project_settings() -> std::io::
     let workspace = tempdir()?;
     let cwd = AbsolutePathBuf::try_from(workspace.path())?;
     let trust_key = TomlValue::String(project_trust_key(workspace.path()));
-    let project_config_dir = workspace.path().join(".codex");
+    let project_config_dir = workspace.path().join(".omc");
     std::fs::create_dir(&project_config_dir)?;
     let session_flags = [(
         "features.multi_agent".to_string(),

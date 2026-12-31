@@ -52,7 +52,7 @@ fn external_editors_keep_the_screen_and_return_the_draft() -> Result<()> {
             ]
         };
         let codex = codex_utils_cargo_bin::cargo_bin("codex-tui")
-            .or_else(|_| codex_utils_cargo_bin::cargo_bin("codex"))?;
+            .or_else(|_| codex_utils_cargo_bin::cargo_bin("omc"))?;
         let mut terminal = PtyCodex::start_binary(&codex, &repo_root, home, &args, Some(&editor))?;
         terminal.wait_for_startup()?;
         terminal.answer_handoff_queries = true;

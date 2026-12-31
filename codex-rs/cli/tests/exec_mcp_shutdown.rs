@@ -51,7 +51,7 @@ else:
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn exec_cleans_up_stdio_mcp_grandchildren() -> anyhow::Result<()> {
-    let codex = codex_utils_cargo_bin::cargo_bin("codex")?;
+    let codex = codex_utils_cargo_bin::cargo_bin("omc")?;
     let completed = responses::sse_completed("resp_1");
     let failed = responses::sse_failed("resp_1", "invalid_prompt", "test failure");
     for (mode, response, exit_code, expected) in [
@@ -77,8 +77,8 @@ required = true"#
             .write(home.path())?;
         let result = assert_cmd::Command::new(&codex)
             .current_dir(home.path())
-            .env("CODEX_HOME", home.path())
-            .env("CODEX_SQLITE_HOME", home.path())
+            .env("OMC_HOME", home.path())
+            .env("OMC_SQLITE_HOME", home.path())
             .env("CODEX_API_KEY", "dummy")
             .env_remove("CODEX_ACCESS_TOKEN")
             .env("TOKIO_WORKER_THREADS", "2")
