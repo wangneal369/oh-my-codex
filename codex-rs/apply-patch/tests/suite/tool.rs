@@ -96,7 +96,7 @@ fn test_apply_patch_cli_rejects_overlapping_end_of_file_chunks() -> anyhow::Resu
     run_apply_patch_in_dir(tmp.path(), patch)?
         .failure()
         .stderr(format!(
-            "Failed to find expected lines in {}:\none\n",
+            "Failed to find expected lines in {} (searching from line 2; file has 1 line):\none\nNearest candidate at line 1 (before cursor):\n  1: one\n",
             expected_target_path.display()
         ));
 
@@ -226,7 +226,7 @@ fn test_apply_patch_cli_reports_missing_context() -> anyhow::Result<()> {
         .assert()
         .failure()
         .stderr(format!(
-            "Failed to find expected lines in {}:\nmissing\n",
+            "Failed to find expected lines in {} (searching from line 1):\nmissing\nNearest candidate at line 1:\n  1: line1\n",
             expected_target_path.display()
         ));
     assert_eq!(fs::read_to_string(&target_path)?, "line1\nline2\n");
