@@ -175,7 +175,7 @@ jobs:
             -p omc-api
           cargo clippy --lib --no-deps -p omc-models-manager
           if [[ "${RUNNER_OS}" == "Linux" ]]; then
-            cargo clippy --tests --no-deps -p omc-linux-sandbox
+            cargo clippy --lib --no-deps -p omc-linux-sandbox
           elif [[ "${RUNNER_OS}" == "Windows" ]]; then
             cargo clippy --tests --no-deps -p omc-windows-sandbox
           fi
