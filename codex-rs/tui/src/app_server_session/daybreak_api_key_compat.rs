@@ -5,15 +5,15 @@
 use super::AppServerSession;
 use super::thread_cwd_from_config;
 use crate::legacy_core::config::Config;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ConfigReadParams;
-use codex_app_server_protocol::ConfigReadResponse;
-use codex_app_server_protocol::ConfigRequirements;
-use codex_app_server_protocol::RequestId;
-use codex_config::ConfigLayerSource;
-use codex_features::Feature;
-use codex_protocol::ThreadId;
-use codex_protocol::openai_models::ModelPreset;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ConfigReadParams;
+use omc_app_server_protocol::ConfigReadResponse;
+use omc_app_server_protocol::ConfigRequirements;
+use omc_app_server_protocol::RequestId;
+use omc_config::ConfigLayerSource;
+use omc_features::Feature;
+use omc_protocol::ThreadId;
+use omc_protocol::openai_models::ModelPreset;
 use std::sync::Arc;
 
 impl AppServerSession {

@@ -1,8 +1,8 @@
-use codex_tools::LIST_AVAILABLE_PLUGINS_TO_INSTALL_TOOL_NAME;
-use codex_tools::ListAvailablePluginsToInstallResult;
-use codex_tools::RequestPluginInstallEntry;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
+use omc_tools::LIST_AVAILABLE_PLUGINS_TO_INSTALL_TOOL_NAME;
+use omc_tools::ListAvailablePluginsToInstallResult;
+use omc_tools::RequestPluginInstallEntry;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
 
 use crate::function_tool::FunctionCallError;
 use crate::tools::context::FunctionToolOutput;
@@ -67,7 +67,7 @@ impl ToolExecutor<ToolInvocation> for ListAvailablePluginsToInstallHandler {
         true
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(self.handle_call(invocation))
     }
 }
@@ -112,7 +112,7 @@ fn truncate_to_char_boundary(value: &str, max_chars: usize) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use codex_tools::DiscoverableToolType;
+    use omc_tools::DiscoverableToolType;
     use pretty_assertions::assert_eq;
 
     #[test]

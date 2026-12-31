@@ -19,13 +19,13 @@ use crate::keymap::KeymapContext;
 #[cfg(unix)]
 use crate::pager_overlay::TranscriptHistoryState;
 use crate::tui::Tui;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ToolRequestUserInputOption;
-use codex_app_server_protocol::ToolRequestUserInputQuestion;
-use codex_app_server_protocol::TurnStatus;
-use codex_config::types::KeybindingSpec;
-use codex_config::types::KeybindingsSpec;
-use codex_config::types::TuiKeymap;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ToolRequestUserInputOption;
+use omc_app_server_protocol::ToolRequestUserInputQuestion;
+use omc_app_server_protocol::TurnStatus;
+use omc_config::types::KeybindingSpec;
+use omc_config::types::KeybindingsSpec;
+use omc_config::types::TuiKeymap;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
 use crossterm::event::KeyEventKind;
@@ -194,7 +194,7 @@ async fn kitty_physical_ctrl_c_cancels_approval_with_safe_layout_accept_binding(
         decisions,
         vec![(
             thread_id,
-            codex_app_server_protocol::CommandExecutionApprovalDecision::Cancel
+            omc_app_server_protocol::CommandExecutionApprovalDecision::Cancel
         )]
     );
     assert!(!app.thread_ledger.current_mut().chat_widget.has_active_modal());
@@ -218,7 +218,7 @@ async fn kitty_physical_ctrl_c_cannot_confirm_full_access_through_list_binding()
         let mut tui = crate::tui::test_support::make_test_tui()?;
         assert!(apply_keymap(&mut app, toml::from_str("[list]\naccept = 'ctrl-с'")?).is_err());
         apply_keymap(&mut app, toml::from_str("[list]\naccept = 'alt-y'")?)?;
-        let preset = codex_utils_approval_presets::builtin_approval_presets()
+        let preset = omc_utils_approval_presets::builtin_approval_presets()
             .into_iter()
             .find(|preset| preset.id == "full-access")
             .expect("full access preset");
@@ -268,7 +268,7 @@ async fn kitty_physical_ctrl_c_cannot_confirm_full_access_through_list_binding()
 
 #[tokio::test]
 async fn kitty_physical_ctrl_c_cannot_approve_guardian_denial_through_list_binding() -> Result<()> {
-    use codex_app_server_protocol as protocol;
+    use omc_app_server_protocol as protocol;
 
     for (base_layout, modifiers, expected_approvals, remains_open) in [
         (
@@ -568,7 +568,7 @@ async fn global_chord_keeps_hints_and_completes_before_deadline() -> Result<()> 
     // This test exercises the legacy inline HUD as well as the owned-screen HUD.
     app.config
         .features
-        .disable(codex_features::Feature::TuiWorkspace)?;
+        .disable(omc_features::Feature::TuiWorkspace)?;
 
     let config = toml::from_str(
         r#"
@@ -1369,8 +1369,8 @@ async fn physical_chords_route_list_and_mixed_request_input_modals() -> Result<(
 
     app.thread_ledger.current_mut().chat_widget
         .handle_request_user_input_now(crate::bottom_pane::UserInputRequest {
-            thread_id: codex_protocol::ThreadId::new(),
-            request_id: codex_app_server_protocol::RequestId::Integer(1),
+            thread_id: omc_protocol::ThreadId::new(),
+            request_id: omc_app_server_protocol::RequestId::Integer(1),
             questions: vec![ToolRequestUserInputQuestion {
                 id: "choice".to_string(),
                 header: "Pick one".to_string(),
@@ -2001,7 +2001,7 @@ async fn conversation_only_allows_fresh_typing_but_guards_action_keys() -> Resul
     let f12 = KeyEvent::from(KeyCode::F(12));
     let bang = KeyEvent::new(KeyCode::Char('!'), KeyModifiers::SHIFT);
     app.thread_ledger.current_mut().chat_widget
-        .set_feature_enabled(codex_features::Feature::MentionsV2, /*enabled*/ true);
+        .set_feature_enabled(omc_features::Feature::MentionsV2, /*enabled*/ true);
     let at = KeyEvent::new(KeyCode::Char('@'), KeyModifiers::SHIFT);
     for (prefix, suffix, text, expected) in [
         (ctrl('x'), only, "draft", "draft"),
@@ -2879,7 +2879,7 @@ async fn key_capture_receives_voice_shortcut_and_chord_prefix() -> Result<()> {
         app.bind_thread_view(Some(thread));
         app.config
             .features
-            .set_enabled(codex_features::Feature::TuiWorkspace, enabled)?;
+            .set_enabled(omc_features::Feature::TuiWorkspace, enabled)?;
         tui.set_owned_screen(owned)?;
         app.reconnect.offline = offline;
         app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());

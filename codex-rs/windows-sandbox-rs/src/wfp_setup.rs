@@ -1,10 +1,10 @@
 use crate::install_wfp_filters_for_account;
 use crate::setup_error::sanitize_setup_metric_tag_value;
 use anyhow::Result;
-use codex_otel::BlockingHttpService;
-use codex_otel::BlockingMetricsDestination;
-use codex_otel::OtelProvider;
-use codex_otel::StatsigMetricsSettings;
+use omc_otel::BlockingHttpService;
+use omc_otel::BlockingMetricsDestination;
+use omc_otel::OtelProvider;
+use omc_otel::StatsigMetricsSettings;
 
 const WFP_SETUP_SERVICE_NAME: &str = "codex-windows-sandbox-setup";
 const WFP_SETUP_SUCCESS_METRIC: &str = "codex.windows_sandbox.wfp_setup_success";

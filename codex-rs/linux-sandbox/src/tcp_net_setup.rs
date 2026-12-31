@@ -4,8 +4,8 @@
 use crate::exec_util::make_files_inheritable;
 use crate::mounts::Mount;
 use crate::mounts::Op;
-use codex_protocol::protocol::FileSystemSandboxPolicy;
-use codex_sandboxing::linux::CODEX_LINUX_SANDBOX_ARG0;
+use omc_protocol::protocol::FileSystemSandboxPolicy;
+use omc_sandboxing::linux::CODEX_LINUX_SANDBOX_ARG0;
 use std::ffi::OsStr;
 use std::ffi::OsString;
 use std::io;
@@ -90,7 +90,7 @@ fn resolver_readable(
     logical: &Path,
     target: &Path,
 ) -> io::Result<bool> {
-    let denied = codex_protocol::permissions::ReadDenyMatcher::try_new_for_local_paths(policy, cwd)
+    let denied = omc_protocol::permissions::ReadDenyMatcher::try_new_for_local_paths(policy, cwd)
         .map_err(io::Error::other)?;
     Ok([logical, target].into_iter().all(|path| {
         !denied
@@ -122,10 +122,10 @@ pub(super) fn receive(fds: Vec<std::os::fd::RawFd>) -> io::Result<[OwnedFd; 3]> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use codex_protocol::protocol::FileSystemAccessMode;
-    use codex_protocol::protocol::FileSystemPath;
-    use codex_protocol::protocol::FileSystemSandboxEntry;
-    use codex_protocol::protocol::FileSystemSpecialPath;
+    use omc_protocol::protocol::FileSystemAccessMode;
+    use omc_protocol::protocol::FileSystemPath;
+    use omc_protocol::protocol::FileSystemSandboxEntry;
+    use omc_protocol::protocol::FileSystemSpecialPath;
 
     #[test]
     fn minimal_resolver_mount_respects_explicit_denials_and_symlink_targets() {
@@ -140,7 +140,7 @@ mod tests {
         assert!(resolver_readable(&policy, cwd, path, path).unwrap());
         assert!(!resolver_readable(&policy, cwd, path, Path::new("/private/resolv.conf")).unwrap());
         policy.entries.push(FileSystemSandboxEntry::new(
-            codex_utils_absolute_path::AbsolutePathBuf::try_from(path)
+            omc_utils_absolute_path::AbsolutePathBuf::try_from(path)
                 .unwrap()
                 .into(),
             FileSystemAccessMode::Deny,

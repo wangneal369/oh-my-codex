@@ -3,10 +3,10 @@
 use super::*;
 use crate::context::ContextualUserFragment;
 use crate::context::world_state::WorldStateUpdateContent;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::InternalChatMessageMetadataPassthrough;
-use codex_protocol::models::input_text;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::InternalChatMessageMetadataPassthrough;
+use omc_protocol::models::input_text;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::sync::Arc;

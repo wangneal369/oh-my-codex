@@ -1,10 +1,10 @@
 //! Provider capability defaults and resolution of custom provider overrides.
 
-use codex_api::is_azure_responses_provider;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::RemoteCompactionSupport;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_api::is_azure_responses_provider;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::RemoteCompactionSupport;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ReasoningEffort;
 
 /// Bedrock and Vertex don't support the `disabled` reasoning effort used by Persistent.
 pub(crate) fn remove_persistent_effort(model: &mut ModelInfo) {

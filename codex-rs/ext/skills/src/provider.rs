@@ -7,11 +7,11 @@ mod frozen_cloud;
 mod host;
 
 use crate::HostSkillsSnapshot;
-use codex_exec_server::EnvironmentAccess;
-use codex_exec_server::ExecutorCapabilityDiscoverySnapshot;
-use codex_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
-use codex_extension_api::AccessedSelectedCapabilityRoot;
-use codex_mcp::McpResourceClient;
+use omc_exec_server::EnvironmentAccess;
+use omc_exec_server::ExecutorCapabilityDiscoverySnapshot;
+use omc_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
+use omc_extension_api::AccessedSelectedCapabilityRoot;
+use omc_mcp::McpResourceClient;
 
 use crate::catalog::SkillAuthority;
 use crate::catalog::SkillCatalog;

@@ -7,74 +7,74 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use codex_core::AgentConfigUpdate;
-use codex_core::AgentControl;
-use codex_core::AgentExecutionGuard;
-use codex_core::AgentInfo;
-use codex_core::AgentRef;
-use codex_core::AgentTarget;
-use codex_core::AgentTurnOutcome;
-use codex_core::AgentTurnOutcomeReporter;
-use codex_core::DeliveryReceipt;
-use codex_core::ForkSnapshot;
-use codex_core::GuardianRootSnapshot;
-use codex_core::InheritedSessionId;
-use codex_core::LiveAgent;
-use codex_core::PendingAgentMessage;
-use codex_core::RestrictRootCapabilities;
-use codex_core::RolloutBudgetReminder;
-use codex_core::SendRequest;
-use codex_core::SpawnRequest;
-use codex_core::StartThreadOptions;
-use codex_core::ThreadConfigSnapshot;
-use codex_core::TurnInput;
-use codex_core::TurnInputRequest;
-use codex_core::TurnInputSubmission;
-use codex_core::TurnStartOptions;
-use codex_core::compact::content_items_to_text;
-use codex_core::config::Config;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ThreadStartInput;
-use codex_extension_api::ThreadStopInput;
-use codex_extension_api::TurnLifecycleContributor;
-use codex_extension_api::TurnStopInput;
-use codex_features::Feature;
-use codex_history::CodexHarnessMetadata;
-use codex_history::InitialHistory;
-use codex_history::ResponseItemEnvelope;
-use codex_history::ResumedHistory;
-use codex_history::RetainedContextEntry;
-use codex_history::RetainedContextEvent;
-use codex_history::RetainedContextOrder;
-use codex_history::RolloutItem;
-use codex_history::SenderUserMessages;
-use codex_history::VerifiedAnswer;
-use codex_history::VerifiedQuestionAnswer;
-use codex_message_board::PostMetadata;
-use codex_protocol::AgentPath;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AgentStatus;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::protocol::TokenUsage;
-use codex_protocol::user_input::UserInput;
-use codex_rollout_trace::ThreadTraceContext;
-use codex_thread_store::ForkBoundary;
-use codex_thread_store::LoadThreadHistoryParams;
-use codex_thread_store::PrepareForkParams;
+use omc_core::AgentConfigUpdate;
+use omc_core::AgentControl;
+use omc_core::AgentExecutionGuard;
+use omc_core::AgentInfo;
+use omc_core::AgentRef;
+use omc_core::AgentTarget;
+use omc_core::AgentTurnOutcome;
+use omc_core::AgentTurnOutcomeReporter;
+use omc_core::DeliveryReceipt;
+use omc_core::ForkSnapshot;
+use omc_core::GuardianRootSnapshot;
+use omc_core::InheritedSessionId;
+use omc_core::LiveAgent;
+use omc_core::PendingAgentMessage;
+use omc_core::RestrictRootCapabilities;
+use omc_core::RolloutBudgetReminder;
+use omc_core::SendRequest;
+use omc_core::SpawnRequest;
+use omc_core::StartThreadOptions;
+use omc_core::ThreadConfigSnapshot;
+use omc_core::TurnInput;
+use omc_core::TurnInputRequest;
+use omc_core::TurnInputSubmission;
+use omc_core::TurnStartOptions;
+use omc_core::compact::content_items_to_text;
+use omc_core::config::Config;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ThreadStartInput;
+use omc_extension_api::ThreadStopInput;
+use omc_extension_api::TurnLifecycleContributor;
+use omc_extension_api::TurnStopInput;
+use omc_features::Feature;
+use omc_history::CodexHarnessMetadata;
+use omc_history::InitialHistory;
+use omc_history::ResponseItemEnvelope;
+use omc_history::ResumedHistory;
+use omc_history::RetainedContextEntry;
+use omc_history::RetainedContextEvent;
+use omc_history::RetainedContextOrder;
+use omc_history::RolloutItem;
+use omc_history::SenderUserMessages;
+use omc_history::VerifiedAnswer;
+use omc_history::VerifiedQuestionAnswer;
+use omc_message_board::PostMetadata;
+use omc_protocol::AgentPath;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AgentStatus;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::protocol::TokenUsage;
+use omc_protocol::user_input::UserInput;
+use omc_rollout_trace::ThreadTraceContext;
+use omc_thread_store::ForkBoundary;
+use omc_thread_store::LoadThreadHistoryParams;
+use omc_thread_store::PrepareForkParams;
 use core_test_support::ThreadIdle;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
@@ -94,10 +94,10 @@ use wiremock::MockServer;
 
 pub(super) struct HostRuntime;
 
-impl codex_core::AgentTurnAdmission for HostRuntime {
+impl omc_core::AgentTurnAdmission for HostRuntime {
     fn admit_turn(
         &self,
-        _: codex_core::AgentTurnAdmissionRequest,
+        _: omc_core::AgentTurnAdmissionRequest,
     ) -> BoxFuture<'_, CodexResult<AgentExecutionGuard>> {
         Box::pin(async { Ok(AgentExecutionGuard::new(())) })
     }
@@ -109,7 +109,7 @@ pub(super) struct HostSessionReader {
     pub(super) children_reads: AtomicUsize,
 }
 
-impl codex_core::AgentSessionReader for HostSessionReader {
+impl omc_core::AgentSessionReader for HostSessionReader {
     fn root(&self) -> BoxFuture<'_, CodexResult<AgentRef>> {
         Box::pin(async {
             Ok(AgentRef {
@@ -135,22 +135,22 @@ impl codex_core::AgentSessionReader for HostSessionReader {
     }
 }
 
-pub(super) fn install_host_runtime(data: &codex_extension_api::ExtensionData) {
-    data.insert(codex_core::AgentRuntimeOwnership::Host);
+pub(super) fn install_host_runtime(data: &omc_extension_api::ExtensionData) {
+    data.insert(omc_core::AgentRuntimeOwnership::Host);
     let reader = data.get_or_init(|| HostSessionReader {
         root: ThreadId::from_string(data.level_id()).expect("test thread identity"),
         children: Mutex::new(Some(Vec::new())),
         children_reads: AtomicUsize::new(0),
     });
-    data.get_or_init(|| reader as Arc<dyn codex_core::AgentSessionReader>);
-    data.get_or_init(|| Arc::new(HostRuntime) as Arc<dyn codex_core::AgentTurnAdmission>);
+    data.get_or_init(|| reader as Arc<dyn omc_core::AgentSessionReader>);
+    data.get_or_init(|| Arc::new(HostRuntime) as Arc<dyn omc_core::AgentTurnAdmission>);
 }
 
-impl codex_extension_api::ThreadLifecycleContributor<codex_core::config::Config> for HostRuntime {
+impl omc_extension_api::ThreadLifecycleContributor<omc_core::config::Config> for HostRuntime {
     fn on_thread_start<'a>(
         &'a self,
-        input: codex_extension_api::ThreadStartInput<'a, codex_core::config::Config>,
-    ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+        input: omc_extension_api::ThreadStartInput<'a, omc_core::config::Config>,
+    ) -> omc_extension_api::ExtensionFuture<'a, ()> {
         install_host_runtime(input.thread_store);
         Box::pin(async {})
     }
@@ -455,7 +455,7 @@ async fn host_threads_preserve_lineage_settings_and_resume_routing() -> anyhow::
         (controller.identity(), Some(root_id))
     );
     assert_eq!(controller.service_tier(), Some("priority".to_string()));
-    let message = codex_protocol::protocol::InterAgentCommunication::new(
+    let message = omc_protocol::protocol::InterAgentCommunication::new(
         AgentPath::root(),
         AgentPath::root().join("worker").expect("valid child path"),
         Vec::new(),
@@ -482,7 +482,7 @@ async fn host_threads_preserve_lineage_settings_and_resume_routing() -> anyhow::
     child.thread.flush_rollout().await?;
     let saved = test
         .thread_store
-        .load_latest_model_context(codex_thread_store::LoadThreadHistoryParams {
+        .load_latest_model_context(omc_thread_store::LoadThreadHistoryParams {
             thread_id: child.thread_id,
             include_archived: false,
         })
@@ -791,7 +791,7 @@ async fn hosted_child_persists_inherited_session_id(
                 .fork_prepared_thread(
                     child_options,
                     prepared,
-                    codex_thread_store::InheritedHistoryVisibility::Full,
+                    omc_thread_store::InheritedHistoryVisibility::Full,
                 )
                 .await?
         }
@@ -1237,8 +1237,8 @@ async fn collaboration_tools_dispatch_to_the_host_controller() -> anyhow::Result
     test.codex.shutdown_and_wait().await?;
     Ok(())
 }
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::InternalSessionSource;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn host_mailbox_notifies_waiting_agent_and_delivers_once() -> anyhow::Result<()> {
@@ -1266,7 +1266,7 @@ async fn host_mailbox_notifies_waiting_agent_and_delivers_once() -> anyhow::Resu
         .await?;
     wait_for_event(&test.codex, |event| matches!(event,
         EventMsg::ItemStarted(event) if matches!(&event.item,
-            codex_protocol::items::TurnItem::CollabAgentToolCall(call) if call.id == "wait-mail")
+            omc_protocol::items::TurnItem::CollabAgentToolCall(call) if call.id == "wait-mail")
     )).await;
     let next = responses::mount_sse_once(
         &server,
@@ -1278,7 +1278,7 @@ async fn host_mailbox_notifies_waiting_agent_and_delivers_once() -> anyhow::Resu
     )
     .await;
     controller.mail.lock().expect("mail lock").push(
-        codex_protocol::protocol::InterAgentCommunication::new(
+        omc_protocol::protocol::InterAgentCommunication::new(
             AgentPath::root().join("worker").expect("valid worker path"),
             AgentPath::root(),
             Vec::new(),
@@ -1407,7 +1407,7 @@ async fn host_start_requires_turn_admission() -> anyhow::Result<()> {
                 self.0.lock().unwrap().push("start");
                 input
                     .thread_store
-                    .insert(codex_core::AgentRuntimeOwnership::Host);
+                    .insert(omc_core::AgentRuntimeOwnership::Host);
             })
         }
 

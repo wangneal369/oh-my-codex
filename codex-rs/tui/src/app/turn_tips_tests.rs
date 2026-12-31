@@ -5,7 +5,7 @@ use crate::app::owned_transcript::tests::attach_thread;
 use crate::app::owned_transcript::tests::buffer_text;
 use crate::app::owned_transcript::tests::user_cell;
 use crate::clipboard_copy::worker::PasteSource;
-use codex_config::types::CopyOnSelect;
+use omc_config::types::CopyOnSelect;
 use crossterm::event::MouseButton::Left;
 use crossterm::event::MouseEvent;
 use crossterm::event::MouseEventKind::Down;
@@ -692,7 +692,7 @@ async fn streaming_keeps_the_working_row_and_composer_stable() -> Result<()> {
             };
             let delta = |id: &str, text: &str| {
                 ServerNotification::AgentMessageDelta(
-                    codex_app_server_protocol::AgentMessageDeltaNotification {
+                    omc_app_server_protocol::AgentMessageDeltaNotification {
                         thread_id: thread.to_string(),
                         turn_id: "1".into(),
                         item_id: id.into(),

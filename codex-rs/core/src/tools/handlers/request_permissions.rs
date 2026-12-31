@@ -1,8 +1,8 @@
-use codex_protocol::permissions::FileSystemSandboxPolicyContext;
-use codex_protocol::request_permissions::RequestPermissionProfile;
-use codex_protocol::request_permissions::RequestPermissionsArgs;
-use codex_sandboxing::policy_transforms::normalize_additional_permissions_with_context;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_protocol::permissions::FileSystemSandboxPolicyContext;
+use omc_protocol::request_permissions::RequestPermissionProfile;
+use omc_protocol::request_permissions::RequestPermissionsArgs;
+use omc_sandboxing::policy_transforms::normalize_additional_permissions_with_context;
+use omc_utils_path_uri::LegacyAppPathString;
 use serde_json::Value;
 
 use crate::function_tool::FunctionCallError;
@@ -22,8 +22,8 @@ use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::ToolExecutor;
 use crate::tools::registry::with_updated_function_input;
 use crate::tools::sandboxing::ApprovalAction;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
 use serde::Deserialize;
 
 #[derive(Default)]
@@ -98,7 +98,7 @@ impl ToolExecutor<ToolInvocation> for RequestPermissionsHandler {
         create_request_permissions_tool(self.per_environment_context)
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(self.handle_call(invocation))
     }
 }

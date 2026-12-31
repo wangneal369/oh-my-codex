@@ -78,12 +78,12 @@ async fn archived_thread_notice_blocks_input_and_unarchives_with_draft() -> Resu
         crate::legacy_core::config::set_project_trust_level(
             app.config.codex_home.as_path(),
             app.config.cwd.as_path(),
-            codex_protocol::config_types::TrustLevel::Trusted,
+            omc_protocol::config_types::TrustLevel::Trusted,
         )
         .map_err(std::io::Error::other)?;
         app.harness_overrides.cwd = Some(app.config.cwd.to_path_buf());
         if recovery == "archived writer" {
-            let writer = std::sync::Arc::new(codex_rollout::WriterLockCoordinator::new(
+            let writer = std::sync::Arc::new(omc_rollout::WriterLockCoordinator::new(
                 app.config.codex_home.as_path(),
             ));
             let lock = writer.acquire(thread_id)?;
@@ -189,7 +189,7 @@ async fn archived_thread_notice_retains_draft_when_recovery_fails() -> Result<()
     app.enqueue_thread_notification(
         thread_id,
         ServerNotification::ThreadUnarchived(
-            codex_app_server_protocol::ThreadUnarchivedNotification {
+            omc_app_server_protocol::ThreadUnarchivedNotification {
                 thread_id: thread_id.to_string(),
             },
         ),
@@ -249,14 +249,14 @@ async fn unarchived_child_writer_conflict_preserves_retry_notice_and_draft() -> 
     app.enqueue_thread_notification(
         child,
         ServerNotification::ThreadUnarchived(
-            codex_app_server_protocol::ThreadUnarchivedNotification {
+            omc_app_server_protocol::ThreadUnarchivedNotification {
                 thread_id: child.to_string(),
             },
         ),
     )
     .await?;
     // Another client wins the writer lease between unarchive and our resume.
-    let writer = std::sync::Arc::new(codex_rollout::WriterLockCoordinator::new(
+    let writer = std::sync::Arc::new(omc_rollout::WriterLockCoordinator::new(
         app.config.codex_home.as_path(),
     ));
     let _lock = writer.acquire(child)?;

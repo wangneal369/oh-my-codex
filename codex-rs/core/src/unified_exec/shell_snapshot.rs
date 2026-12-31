@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use codex_exec_server::ExecParams;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_exec_server::ShellInfo;
-use codex_exec_server::ShellSnapshotRequest;
-use codex_features::Feature;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::sandbox::SandboxOverride;
-use codex_sandboxing::SandboxManager;
-use codex_sandboxing::SandboxablePreference;
-use codex_tools::ToolName;
+use omc_exec_server::ExecParams;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_exec_server::ShellInfo;
+use omc_exec_server::ShellSnapshotRequest;
+use omc_features::Feature;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::sandbox::SandboxOverride;
+use omc_sandboxing::SandboxManager;
+use omc_sandboxing::SandboxablePreference;
+use omc_tools::ToolName;
 use tokio_util::task::AbortOnDropHandle;
 use uuid::Uuid;
 

@@ -1,10 +1,10 @@
 use std::sync::Arc;
 use std::sync::Weak;
 
-use codex_core::ThreadManager;
-use codex_core::config::Config;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_login::AuthManager;
+use omc_core::ThreadManager;
+use omc_core::config::Config;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_login::AuthManager;
 
 mod async_scorer;
 mod sync_reviewer;

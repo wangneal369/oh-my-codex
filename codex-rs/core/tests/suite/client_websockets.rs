@@ -1,65 +1,65 @@
 #![allow(clippy::unwrap_used)]
 use super::model_request::BudgetCache;
-use codex_api::WS_REQUEST_HEADER_TRACEPARENT_CLIENT_METADATA_KEY;
-use codex_api::WS_REQUEST_HEADER_TRACESTATE_CLIENT_METADATA_KEY;
-use codex_core::CodexResponsesMetadata;
-use codex_core::ModelClient;
-use codex_core::ModelClientSession;
-use codex_core::Prompt;
-use codex_core::ResponseEvent;
-use codex_core::TurnInputRequest;
-use codex_core::X_CODEX_ROUTING_HINT_HEADER;
-use codex_core::X_RESPONSESAPI_INCLUDE_TIMING_METRICS_HEADER;
-use codex_core::test_support::EmptyUserInstructionsProvider;
-use codex_core::test_support::with_parent_turn;
-use codex_extension_api::ExtensionDataInit;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ModelRequestContributor;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ThreadReattachInput;
-use codex_features::Feature;
-use codex_http_client::OutboundProxyPolicy;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::auth::AgentIdentityAuthPolicy;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::WireApi;
-use codex_otel::MetricsClient;
-use codex_otel::MetricsConfig;
-use codex_otel::SessionTelemetry;
-use codex_otel::TelemetryAuthMode;
-use codex_otel::current_span_w3c_trace_context;
-use codex_protocol::ResponseItemId;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::account::PlanType;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ExecutedToolCall;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ResponseInputItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::ToolResultMetadata;
-use codex_protocol::models::ToolResultSource;
-use codex_protocol::models::ToolResultSources;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelServiceTier;
-use codex_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::W3cTraceContext;
-use codex_protocol::user_input::UserInput;
-use codex_rollout_trace::ConversationPart;
-use codex_rollout_trace::InferenceTraceContext;
-use codex_rollout_trace::RawTraceEventPayload;
-use codex_rollout_trace::TraceWriter;
-use codex_rollout_trace::replay_bundle;
+use omc_api::WS_REQUEST_HEADER_TRACEPARENT_CLIENT_METADATA_KEY;
+use omc_api::WS_REQUEST_HEADER_TRACESTATE_CLIENT_METADATA_KEY;
+use omc_core::CodexResponsesMetadata;
+use omc_core::ModelClient;
+use omc_core::ModelClientSession;
+use omc_core::Prompt;
+use omc_core::ResponseEvent;
+use omc_core::TurnInputRequest;
+use omc_core::X_CODEX_ROUTING_HINT_HEADER;
+use omc_core::X_RESPONSESAPI_INCLUDE_TIMING_METRICS_HEADER;
+use omc_core::test_support::EmptyUserInstructionsProvider;
+use omc_core::test_support::with_parent_turn;
+use omc_extension_api::ExtensionDataInit;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ModelRequestContributor;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ThreadReattachInput;
+use omc_features::Feature;
+use omc_http_client::OutboundProxyPolicy;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::auth::AgentIdentityAuthPolicy;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::WireApi;
+use omc_otel::MetricsClient;
+use omc_otel::MetricsConfig;
+use omc_otel::SessionTelemetry;
+use omc_otel::TelemetryAuthMode;
+use omc_otel::current_span_w3c_trace_context;
+use omc_protocol::ResponseItemId;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::account::PlanType;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ExecutedToolCall;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ResponseInputItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::ToolResultMetadata;
+use omc_protocol::models::ToolResultSource;
+use omc_protocol::models::ToolResultSources;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelServiceTier;
+use omc_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::W3cTraceContext;
+use omc_protocol::user_input::UserInput;
+use omc_rollout_trace::ConversationPart;
+use omc_rollout_trace::InferenceTraceContext;
+use omc_rollout_trace::RawTraceEventPayload;
+use omc_rollout_trace::TraceWriter;
+use omc_rollout_trace::replay_bundle;
 use core_test_support::TestCodexResponsesRequestKind;
 use core_test_support::ThreadIdle;
 use core_test_support::load_default_config_for_test;
@@ -223,7 +223,7 @@ async fn responses_websocket_preserves_credit_usage_metadata() {
     }
     assert_eq!(
         usage_metadata,
-        Some(codex_protocol::ResponseUsageMetadata {
+        Some(omc_protocol::ResponseUsageMetadata {
             amount: Some("0.12345678901234567890".to_string()),
             metadata: Some(expected_metadata),
         }),
@@ -329,7 +329,7 @@ async fn responses_websocket_streams_request() {
     );
     assert_eq!(
         handshake.header(USER_AGENT_HEADER),
-        Some(codex_login::default_client::get_codex_user_agent())
+        Some(omc_login::default_client::get_codex_user_agent())
     );
     assert_eq!(
         body["client_metadata"]["x-codex-installation-id"].as_str(),
@@ -519,7 +519,7 @@ async fn responses_websocket_reuses_connection_with_per_turn_trace_payloads() {
     assert_eq!(server.handshakes().len(), 1);
     assert_eq!(
         server.single_handshake().header(USER_AGENT_HEADER),
-        Some(codex_login::default_client::get_codex_user_agent())
+        Some(omc_login::default_client::get_codex_user_agent())
     );
     let connection = server.single_connection();
     assert_eq!(connection.len(), 2);
@@ -576,7 +576,7 @@ async fn responses_websocket_preconnect_reuses_connection_without_replacing_turn
     let handshake = server.single_handshake();
     assert_eq!(
         handshake.header(USER_AGENT_HEADER),
-        Some(codex_login::default_client::get_codex_user_agent())
+        Some(omc_login::default_client::get_codex_user_agent())
     );
     assert_eq!(
         handshake.header("x-codex-window-id"),
@@ -622,7 +622,7 @@ struct ReattachProbe {
     finish_callback: CancellationToken,
 }
 
-impl ThreadLifecycleContributor<codex_core::config::Config> for ReattachProbe {
+impl ThreadLifecycleContributor<omc_core::config::Config> for ReattachProbe {
     fn on_thread_reattach<'a>(&'a self, input: ThreadReattachInput<'a>) -> ExtensionFuture<'a, ()> {
         Box::pin(async move {
             self.started
@@ -733,7 +733,7 @@ async fn responses_websocket_resume_prewarm_reuses_and_repairs_connection(
     assert_eq!(server.handshakes().len(), 1);
     assert_eq!(
         server.single_handshake().header(USER_AGENT_HEADER),
-        Some(codex_login::default_client::get_codex_user_agent())
+        Some(omc_login::default_client::get_codex_user_agent())
     );
     assert_eq!(
         server.single_handshake().header("x-codex-window-id"),
@@ -822,7 +822,7 @@ async fn responses_websocket_request_prewarm_reuses_connection() {
         /*enabled_features*/ &[],
         /*auth*/ None,
         vec![budget.clone()],
-        codex_model_provider::create_model_provider,
+        omc_model_provider::create_model_provider,
     )
     .await;
     let mut client_session = harness.client.new_session();
@@ -873,7 +873,7 @@ async fn responses_websocket_request_prewarm_reuses_connection() {
     let handshake = server.single_handshake();
     assert_eq!(
         handshake.header(USER_AGENT_HEADER),
-        Some(codex_login::default_client::get_codex_user_agent())
+        Some(omc_login::default_client::get_codex_user_agent())
     );
     assert_eq!(
         handshake.header(OPENAI_BETA_HEADER),
@@ -1095,7 +1095,7 @@ async fn responses_websocket_request_prewarm_traces_logical_request() {
 
     writer.flush().expect("publish the live trace");
     let rollout = replay_bundle(trace_dir.path()).expect("replay trace");
-    let mut reader = codex_rollout_trace::PayloadReader::new(trace_dir.path());
+    let mut reader = omc_rollout_trace::PayloadReader::new(trace_dir.path());
     assert_eq!(rollout.inference_calls.len(), 2);
     for (index, response_id, previous, wire_items, prepared_items) in
         [(1, "resp-1", "warm-1", 0, 1), (2, "resp-2", "resp-1", 1, 2)]
@@ -1309,13 +1309,13 @@ async fn responses_websocket_reconnects_after_account_switch() {
             .expect("metrics snapshot");
         assert_counter(
             &snapshot,
-            codex_otel::WEBSOCKET_CONNECT_COUNT_METRIC,
+            omc_otel::WEBSOCKET_CONNECT_COUNT_METRIC,
             ["reauth", "success"],
             &[(["false", "true"], 1), (["true", "true"], 1)],
         );
         assert_counter(
             &snapshot,
-            codex_otel::WEBSOCKET_CONTINUATION_COUNT_METRIC,
+            omc_otel::WEBSOCKET_CONTINUATION_COUNT_METRIC,
             CONTINUATION_TAGS,
             &[
                 (["full", "other", "generation", "none", "none"], 1),
@@ -1765,7 +1765,7 @@ async fn responses_websocket_includes_timing_metrics_header_when_runtime_metrics
             harness.summary,
             /*service_tier*/ None,
             &responses_metadata,
-            &codex_rollout_trace::InferenceTraceContext::disabled(),
+            &omc_rollout_trace::InferenceTraceContext::disabled(),
         )
         .await
         .expect("stream");
@@ -1782,17 +1782,17 @@ async fn responses_websocket_includes_timing_metrics_header_when_runtime_metrics
     assert_eq!(response_id, "resp-1");
     assert_eq!(
         engine_timing,
-        Some(codex_api::ResponseEngineTiming {
+        Some(omc_api::ResponseEngineTiming {
             response_id: "resp-1".into(),
-            completed: Some(codex_api::ResponseEngineDurations {
+            completed: Some(omc_api::ResponseEngineDurations {
                 ttft: Duration::from_millis(20),
                 generation: Duration::from_millis(60),
             }),
-            pre_visible: Some(codex_protocol::protocol::EngineTiming {
+            pre_visible: Some(omc_protocol::protocol::EngineTiming {
                 version: 1,
                 complete: true,
                 boundary:
-                    codex_protocol::protocol::InferenceTimingBoundary::FirstOutputTextOrRefusal,
+                    omc_protocol::protocol::InferenceTimingBoundary::FirstOutputTextOrRefusal,
                 num_engine_calls: 1,
                 engine_service_ttft_ms: Some(100.0),
                 engine_service_sampling_ms: Some(700.0),
@@ -1873,7 +1873,7 @@ async fn responses_websocket_emits_reasoning_included_event() {
             harness.summary,
             /*service_tier*/ None,
             &responses_metadata,
-            &codex_rollout_trace::InferenceTraceContext::disabled(),
+            &omc_rollout_trace::InferenceTraceContext::disabled(),
         )
         .await
         .expect("websocket stream failed");
@@ -1949,7 +1949,7 @@ async fn responses_websocket_emits_rate_limit_events() {
             harness.summary,
             /*service_tier*/ None,
             &responses_metadata,
-            &codex_rollout_trace::InferenceTraceContext::disabled(),
+            &omc_rollout_trace::InferenceTraceContext::disabled(),
         )
         .await
         .expect("websocket stream failed");
@@ -2192,8 +2192,8 @@ async fn responses_websocket_connection_limit_error_reconnects_and_completes() {
     assert_eq!(
         handshake_user_agents,
         vec![
-            Some(codex_login::default_client::get_codex_user_agent()),
-            Some(codex_login::default_client::get_codex_user_agent()),
+            Some(omc_login::default_client::get_codex_user_agent()),
+            Some(omc_login::default_client::get_codex_user_agent()),
         ]
     );
 
@@ -2727,7 +2727,7 @@ async fn responses_websocket_v2_after_error_uses_full_create_without_previous_re
             harness.summary,
             /*service_tier*/ None,
             &responses_metadata,
-            &codex_rollout_trace::InferenceTraceContext::disabled(),
+            &omc_rollout_trace::InferenceTraceContext::disabled(),
         )
         .await
         .expect("websocket stream failed");
@@ -2869,7 +2869,7 @@ async fn responses_websocket_v2_surfaces_terminal_error_without_close_handshake(
             harness.summary,
             /*service_tier*/ None,
             &responses_metadata,
-            &codex_rollout_trace::InferenceTraceContext::disabled(),
+            &omc_rollout_trace::InferenceTraceContext::disabled(),
         )
         .await
         .expect("websocket stream failed");
@@ -3099,7 +3099,7 @@ async fn websocket_harness_with_provider_options_and_auth(
         enabled_features,
         auth,
         Vec::new(),
-        codex_model_provider::create_model_provider,
+        omc_model_provider::create_model_provider,
     )
     .await
 }
@@ -3114,7 +3114,7 @@ async fn websocket_harness_with_provider_factory(
     provider_factory: impl FnOnce(
         ModelProviderInfo,
         Option<Arc<AuthManager>>,
-    ) -> codex_model_provider::SharedModelProvider,
+    ) -> omc_model_provider::SharedModelProvider,
 ) -> WebsocketTestHarness {
     let codex_home = TempDir::new().unwrap();
     let mut config = load_default_config_for_test(&codex_home).await;
@@ -3141,17 +3141,17 @@ async fn websocket_harness_with_provider_factory(
     let http_client_factory = config.http_client_factory();
     let outbound_proxy_policy = http_client_factory.outbound_proxy_policy();
     let config = Arc::new(config);
-    let model_info = codex_core::test_support::construct_model_info_offline(MODEL, &config);
+    let model_info = omc_core::test_support::construct_model_info_offline(MODEL, &config);
     let thread_id = ThreadId::new();
     let session_id = SessionId::new();
     let client_auth_manager = auth.map(|auth| {
-        codex_core::test_support::auth_manager_from_auth_with_home(
+        omc_core::test_support::auth_manager_from_auth_with_home(
             auth,
             codex_home.path().to_path_buf(),
         )
     });
     let auth_manager = client_auth_manager.clone().unwrap_or_else(|| {
-        codex_core::test_support::auth_manager_from_auth(CodexAuth::from_api_key("Test API Key"))
+        omc_core::test_support::auth_manager_from_auth(CodexAuth::from_api_key("Test API Key"))
     });
     let exporter = InMemoryMetricExporter::default();
     let metrics = MetricsClient::new(
@@ -3179,7 +3179,7 @@ async fn websocket_harness_with_provider_factory(
         .as_ref()
         .filter(|config| !config.uses_credential_export())
         .map(|_| {
-            codex_model_provider::test_support::seed_gateway_auth(
+            omc_model_provider::test_support::seed_gateway_auth(
                 &provider,
                 &auth_manager,
                 serde_json::json!({
@@ -3193,7 +3193,7 @@ async fn websocket_harness_with_provider_factory(
         provider_factory(provider.clone(), client_auth_manager),
         AgentIdentityAuthPolicy::JwtOnly,
         thread_id,
-        codex_thread_context_ids_test_support::thread_context_ids(),
+        omc_thread_context_ids_test_support::thread_context_ids(),
         SessionSource::Exec,
         "test_originator".to_string(),
         config.model_verbosity,
@@ -3246,16 +3246,16 @@ async fn responses_websocket_restored_history_metric(fork: bool) -> anyhow::Resu
     initial.codex.shutdown_and_wait().await?;
 
     let manager = &initial.thread_manager;
-    let mut options = codex_core::StartThreadOptions::new(initial.config.clone());
+    let mut options = omc_core::StartThreadOptions::new(initial.config.clone());
     options.config.apps_mcp_product_sku = Some("codex".to_string());
     options.thread_extension_init.insert(metrics);
     let restored = if fork {
         manager
-            .fork_legacy_thread(codex_core::ForkSnapshot::Interrupted, options, rollout_path)
+            .fork_legacy_thread(omc_core::ForkSnapshot::Interrupted, options, rollout_path)
             .await?
     } else {
         options.initial_history =
-            codex_rollout::RolloutRecorder::get_rollout_history(&rollout_path).await?;
+            omc_rollout::RolloutRecorder::get_rollout_history(&rollout_path).await?;
         manager.start_thread(options).await?
     };
     initial.codex = restored.thread;
@@ -3264,13 +3264,13 @@ async fn responses_websocket_restored_history_metric(fork: bool) -> anyhow::Resu
     let snapshot = initial.codex.session_telemetry().snapshot_metrics()?;
     assert_counter(
         &snapshot,
-        codex_otel::WEBSOCKET_CONNECT_COUNT_METRIC,
+        omc_otel::WEBSOCKET_CONNECT_COUNT_METRIC,
         ["product_sku", "reauth", "success"],
         &[(["codex", "false", "true"], 1)],
     );
     assert_counter(
         &snapshot,
-        codex_otel::WEBSOCKET_CONTINUATION_COUNT_METRIC,
+        omc_otel::WEBSOCKET_CONTINUATION_COUNT_METRIC,
         CONTINUATION_TAGS,
         &[
             (["full", "restored_history", "warmup", "none", "none"], 1),
@@ -3312,7 +3312,7 @@ fn assert_continuation_metrics_with_item_types(
 ) {
     assert_counter(
         &telemetry.snapshot_metrics().expect("metrics snapshot"),
-        codex_otel::WEBSOCKET_CONTINUATION_COUNT_METRIC,
+        omc_otel::WEBSOCKET_CONTINUATION_COUNT_METRIC,
         CONTINUATION_TAGS,
         expected,
     );
@@ -3389,7 +3389,7 @@ async fn stream_until_complete_with_model_info(
             harness.summary,
             /*service_tier*/ None,
             &responses_metadata,
-            &codex_rollout_trace::InferenceTraceContext::disabled(),
+            &omc_rollout_trace::InferenceTraceContext::disabled(),
         )
         .await
         .expect("websocket stream failed");
@@ -3438,7 +3438,7 @@ async fn stream_until_complete_with_metadata(
             harness.summary,
             service_tier.map(|service_tier| service_tier.request_value().to_string()),
             responses_metadata,
-            &codex_rollout_trace::InferenceTraceContext::disabled(),
+            &omc_rollout_trace::InferenceTraceContext::disabled(),
         )
         .await
         .expect("websocket stream failed");
@@ -3491,7 +3491,7 @@ async fn aggregate_audio_budget_restores_incremental_sampling_after_tool_audio(
         .with_model_info_override("gpt-5.5", |model| {
             model
                 .input_modalities
-                .push(codex_protocol::openai_models::InputModality::Audio);
+                .push(omc_protocol::openai_models::InputModality::Audio);
         })
         .build_with_prewarmed_websocket(&server)
         .await?;
@@ -3508,7 +3508,7 @@ async fn aggregate_audio_budget_restores_incremental_sampling_after_tool_audio(
         ],
     }))?;
     for input in [
-        TurnInputRequest::new(codex_protocol::turn_input::TurnInput::ResponseItem(tool)),
+        TurnInputRequest::new(omc_protocol::turn_input::TurnInput::ResponseItem(tool)),
         TurnInputRequest::user_input(vec![UserInput::Audio {
             audio: AudioReference::File {
                 file_id: "file_user_recording".into(),

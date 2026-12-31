@@ -53,7 +53,7 @@ pub(crate) enum UpdatePromptOutcome {
 pub(crate) async fn run_update_prompt_if_needed(
     tui: &mut Tui,
     config: &LocalSettings,
-    policy: &codex_http_client::NetworkPolicy,
+    policy: &omc_http_client::NetworkPolicy,
 ) -> Result<UpdatePromptOutcome> {
     let Some(latest_version) = updates::get_upgrade_version_for_popup(config, policy) else {
         return Ok(UpdatePromptOutcome::Continue);

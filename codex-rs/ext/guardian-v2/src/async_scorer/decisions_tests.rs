@@ -1,20 +1,20 @@
 use super::super::startup::decisions_api_key as select_api_key;
 use super::*;
 use crate::async_scorer::sampler::LunaSampler;
-use codex_context_fragments::AnnotatedContent;
-use codex_context_fragments::ContextualUserFragment;
-use codex_context_fragments::RenderedFragment;
-use codex_features::Feature::RuntimeAgentInstances;
-use codex_guardian_context::TrustedTool;
-use codex_guardian_context::TrustedToolSource;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_model_provider::ProviderAuthContext;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol_test_support::ContentItemTestExt;
+use omc_context_fragments::AnnotatedContent;
+use omc_context_fragments::ContextualUserFragment;
+use omc_context_fragments::RenderedFragment;
+use omc_features::Feature::RuntimeAgentInstances;
+use omc_guardian_context::TrustedTool;
+use omc_guardian_context::TrustedToolSource;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_model_provider::ProviderAuthContext;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol_test_support::ContentItemTestExt;
 use pretty_assertions::assert_eq;
 use wiremock::Mock;
 use wiremock::MockServer;
@@ -118,14 +118,14 @@ fn current_key(credential: DecisionsCredential) -> Result<String, DecisionsError
 #[tokio::test]
 async fn decisions_key_lookup_honors_override_or_reloaded_login() {
     let home = tempfile::tempdir().unwrap();
-    let manager = codex_login::AuthManager::from_auth_for_testing_with_home(
-        codex_login::CodexAuth::from_api_key("old-account-key"),
+    let manager = omc_login::AuthManager::from_auth_for_testing_with_home(
+        omc_login::CodexAuth::from_api_key("old-account-key"),
         home.path().to_path_buf(),
     );
     let mut config = core_test_support::load_default_config_for_test(&home).await;
     config.features.enable(RuntimeAgentInstances).unwrap();
     let runtime =
-        codex_core::build_runtime_auth_manager(&config, manager.clone(), "installation").unwrap();
+        omc_core::build_runtime_auth_manager(&config, manager.clone(), "installation").unwrap();
     let mut context = ProviderAuthContext {
         credentials: manager.clone(),
         runtime_auth: Some((runtime, config.runtime_auth_mode)),
@@ -134,11 +134,11 @@ async fn decisions_key_lookup_honors_override_or_reloaded_login() {
     let pinned = select_api_key("openai", /*base_url*/ None, Some(&context), &harness);
     context.runtime_auth = None;
     let live = select_api_key("openai", /*base_url*/ None, Some(&context), &harness);
-    codex_login::login_with_api_key(
+    omc_login::login_with_api_key(
         home.path(),
         "synthetic-key",
-        codex_login::AuthCredentialsStoreMode::File,
-        codex_login::AuthKeyringBackendKind::default(),
+        omc_login::AuthCredentialsStoreMode::File,
+        omc_login::AuthKeyringBackendKind::default(),
     )
     .unwrap();
     manager.reload().await;
@@ -365,9 +365,9 @@ async fn decisions_admits_newest_request_by_cancelling_oldest() {
         .unwrap();
     let oldest = sampler.start_conversation_comparison(&input);
     let stale = sampler.start_conversation_comparison(&input);
-    let store = codex_login::AuthCredentialsStoreMode::File;
-    let keyring = codex_login::AuthKeyringBackendKind::default();
-    let login = |key| codex_login::login_with_api_key(home.path(), key, store, keyring).unwrap();
+    let store = omc_login::AuthCredentialsStoreMode::File;
+    let keyring = omc_login::AuthKeyringBackendKind::default();
+    let login = |key| omc_login::login_with_api_key(home.path(), key, store, keyring).unwrap();
     login("replacement-key");
     manager.reload().await;
     let mut remaining = (2..MAX_CONCURRENT_REQUESTS)
@@ -494,12 +494,12 @@ async fn cancelling_a_decisions_request_releases_thread_capacity() {
 async fn decisions_reuses_saved_runtime_and_isolates_an_identical_explicit_key()
 -> anyhow::Result<()> {
     use base64::Engine;
-    use codex_features::RuntimeAuthMode;
-    use codex_model_provider::ProviderAuthContext;
-    use codex_runtime_agent_instance::AgentHostAuthorization;
-    use codex_runtime_agent_instance::RuntimeAuthManager;
-    use codex_runtime_agent_instance::RuntimeRegistrationMetadata;
-    use codex_runtime_agent_instance::RuntimeRole;
+    use omc_features::RuntimeAuthMode;
+    use omc_model_provider::ProviderAuthContext;
+    use omc_runtime_agent_instance::AgentHostAuthorization;
+    use omc_runtime_agent_instance::RuntimeAuthManager;
+    use omc_runtime_agent_instance::RuntimeRegistrationMetadata;
+    use omc_runtime_agent_instance::RuntimeRole;
     use core_test_support::runtime_auth::PROBE_SERVER;
     use core_test_support::runtime_auth::run_harness_through_proxy;
     use std::sync::atomic::AtomicUsize;

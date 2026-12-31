@@ -1,11 +1,11 @@
 use super::session::Session;
 use super::turn_context::TurnContext;
 use crate::config::Config;
-use codex_features::Feature;
-use codex_protocol::ContextWindowId;
-use codex_protocol::config_types::AutoCompactTokenLimitScope;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ModelInfo;
+use omc_features::Feature;
+use omc_protocol::ContextWindowId;
+use omc_protocol::config_types::AutoCompactTokenLimitScope;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ModelInfo;
 
 // A worker can stop between calling new_context and taking its next step.
 // Keep the request on that execution so the next turn cannot reset its own history.

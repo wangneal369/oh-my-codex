@@ -30,7 +30,7 @@ pub(crate) struct TranscriptOverlay {
     pending_notice_id: Option<u64>,
     pub(crate) dot_panel: DotPanel,
     pub(crate) dot_action: Option<crate::dot::MessageAction>,
-    pub(crate) pending_thread_link: Option<codex_protocol::ThreadId>,
+    pub(crate) pending_thread_link: Option<omc_protocol::ThreadId>,
     pub(crate) browsing_footer: Option<Line<'static>>,
     find_transcript: Vec<crate::key_hint::KeyBinding>,
     select_transcript: Vec<crate::key_hint::KeyBinding>,

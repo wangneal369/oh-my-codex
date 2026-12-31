@@ -1,12 +1,12 @@
-use codex_config::ConfigRequirements;
-use codex_config::RequirementSource;
-use codex_config::Sourced;
-use codex_config::config_toml::ConfigToml;
-use codex_config::types::ApprovalsReviewer;
-use codex_config::types::FeedbackConfigToml;
-use codex_features::FeatureToml;
-use codex_login::default_client::RESIDENCY_HEADER_NAME;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::ConfigRequirements;
+use omc_config::RequirementSource;
+use omc_config::Sourced;
+use omc_config::config_toml::ConfigToml;
+use omc_config::types::ApprovalsReviewer;
+use omc_config::types::FeedbackConfigToml;
+use omc_features::FeatureToml;
+use omc_login::default_client::RESIDENCY_HEADER_NAME;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -70,7 +70,7 @@ pub(super) fn apply_to_config(
     }
     if let Some(Sourced { value, source }) = requirements.otel.as_deref() {
         let conflict =
-            codex_config::apply_otel_requirements(config.otel.get_or_insert_default(), value);
+            omc_config::apply_otel_requirements(config.otel.get_or_insert_default(), value);
         push_structured_requirement_override_warning("otel", conflict, source, startup_warnings);
     }
 }

@@ -3,10 +3,10 @@
 use super::super::config::DEFAULT_PARENT_COMPACTION_TOKENS;
 use super::*;
 use anyhow::Result;
-use codex_history::CompactionCheckpoint;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::ResponseItemId;
-use codex_protocol::models::InternalChatMessageMetadataPassthrough;
+use omc_history::CompactionCheckpoint;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::ResponseItemId;
+use omc_protocol::models::InternalChatMessageMetadataPassthrough;
 use pretty_assertions::assert_eq;
 
 #[test]
@@ -174,7 +174,7 @@ fn encrypted_parent_compaction_rejects_oversized_latest_item() -> Result<()> {
             .repeat(TruncationPolicy::Tokens(MAX_MODEL_CONTEXT_ITEM_TOKENS).byte_budget()),
         internal_chat_message_metadata_passthrough: None,
     };
-    assert!(codex_guardian_context::estimate_input_tokens(&item) < MAX_MODEL_CONTEXT_ITEM_TOKENS);
+    assert!(omc_guardian_context::estimate_input_tokens(&item) < MAX_MODEL_CONTEXT_ITEM_TOKENS);
     assert_eq!(
         encrypted_checkpoint(std::iter::once(&item), MAX_MODEL_CONTEXT_ITEM_TOKENS),
         Err(ParentCompactionError::Oversized),

@@ -1,12 +1,12 @@
 //! Informational gateway announcements. The TUI presents these in its shared
 //! dismissible banner; only explicit dismissal is saved through app-server.
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::DismissOrganizationMessageParams;
-use codex_app_server_protocol::DismissOrganizationMessageResponse;
-use codex_app_server_protocol::GetWorkspaceMessagesResponse;
-use codex_app_server_protocol::RequestId;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::DismissOrganizationMessageParams;
+use omc_app_server_protocol::DismissOrganizationMessageResponse;
+use omc_app_server_protocol::GetWorkspaceMessagesResponse;
+use omc_app_server_protocol::RequestId;
 use color_eyre::Result;
 use uuid::Uuid;
 

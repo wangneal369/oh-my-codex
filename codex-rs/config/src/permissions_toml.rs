@@ -1,17 +1,17 @@
 use std::collections::BTreeMap;
 
 use crate::merge::merge_toml_values;
-use codex_network_proxy::InjectedHeaderConfig;
-use codex_network_proxy::MitmHookActionsConfig;
-use codex_network_proxy::MitmHookBodyConfig;
-use codex_network_proxy::MitmHookConfig;
-use codex_network_proxy::MitmHookMatchConfig;
-use codex_network_proxy::NetworkDomainPermission as ProxyNetworkDomainPermission;
-use codex_network_proxy::NetworkMode;
-use codex_network_proxy::NetworkProxyConfig;
-use codex_network_proxy::NetworkUnixSocketPermission as ProxyNetworkUnixSocketPermission;
-use codex_network_proxy::normalize_host;
-use codex_protocol::permissions::FileSystemAccessMode;
+use omc_network_proxy::InjectedHeaderConfig;
+use omc_network_proxy::MitmHookActionsConfig;
+use omc_network_proxy::MitmHookBodyConfig;
+use omc_network_proxy::MitmHookConfig;
+use omc_network_proxy::MitmHookMatchConfig;
+use omc_network_proxy::NetworkDomainPermission as ProxyNetworkDomainPermission;
+use omc_network_proxy::NetworkMode;
+use omc_network_proxy::NetworkProxyConfig;
+use omc_network_proxy::NetworkUnixSocketPermission as ProxyNetworkUnixSocketPermission;
+use omc_network_proxy::normalize_host;
+use omc_protocol::permissions::FileSystemAccessMode;
 use indexmap::IndexMap;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -453,8 +453,8 @@ enum NetworkModeSchema {
 #[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq, Eq, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct NetworkMitmActionToml {
-    pub body_secret_substitution: Option<codex_network_proxy::BodySecretSubstitutionConfig>,
-    pub aws_sigv4: Option<codex_network_proxy::AwsSigV4Config>,
+    pub body_secret_substitution: Option<omc_network_proxy::BodySecretSubstitutionConfig>,
+    pub aws_sigv4: Option<omc_network_proxy::AwsSigV4Config>,
     pub strip_request_headers: Vec<String>,
     pub inject_request_headers: Vec<NetworkMitmInjectedHeaderToml>,
 }

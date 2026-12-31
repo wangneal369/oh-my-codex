@@ -1,36 +1,36 @@
 //! Captured originals preserve attribution, complete contents and a fixed history boundary.
 
-use codex_context_fragments::AnnotatedContent;
-use codex_context_fragments::message_from_parts;
-use codex_guardian_v3::EvidenceCursor;
-use codex_guardian_v3::OriginalEvidence;
-use codex_history::AcceptedFileAudio;
-use codex_history::CodexHarnessMetadata;
-use codex_history::HistoryInitialization;
-use codex_history::ResponseItemEnvelope;
-use codex_history::RetainedContextEvent;
-use codex_history::RetainedUserMessage;
-use codex_history::RolloutItem;
-use codex_history::UserInputOrigin;
-use codex_history::VerifiedAnswer;
-use codex_history::VerifiedQuestionAnswer;
-use codex_protocol::ThreadId;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::local_image_content_items;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadMemoryMode;
-use codex_state::SqliteConfig;
-use codex_thread_store::AppendThreadItemsParams;
-use codex_thread_store::CreateThreadParams;
-use codex_thread_store::LocalThreadStore;
-use codex_thread_store::LocalThreadStoreConfig;
-use codex_thread_store::PersistContext;
-use codex_thread_store::ThreadPersistenceMetadata;
-use codex_thread_store::ThreadStore;
+use omc_context_fragments::AnnotatedContent;
+use omc_context_fragments::message_from_parts;
+use omc_guardian_v3::EvidenceCursor;
+use omc_guardian_v3::OriginalEvidence;
+use omc_history::AcceptedFileAudio;
+use omc_history::CodexHarnessMetadata;
+use omc_history::HistoryInitialization;
+use omc_history::ResponseItemEnvelope;
+use omc_history::RetainedContextEvent;
+use omc_history::RetainedUserMessage;
+use omc_history::RolloutItem;
+use omc_history::UserInputOrigin;
+use omc_history::VerifiedAnswer;
+use omc_history::VerifiedQuestionAnswer;
+use omc_protocol::ThreadId;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::local_image_content_items;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadMemoryMode;
+use omc_state::SqliteConfig;
+use omc_thread_store::AppendThreadItemsParams;
+use omc_thread_store::CreateThreadParams;
+use omc_thread_store::LocalThreadStore;
+use omc_thread_store::LocalThreadStoreConfig;
+use omc_thread_store::PersistContext;
+use omc_thread_store::ThreadPersistenceMetadata;
+use omc_thread_store::ThreadStore;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::path::Path;
@@ -68,7 +68,7 @@ async fn create_store(path: &Path, owner: ThreadId) -> anyhow::Result<LocalThrea
             last_inherited_turn_id: None,
             inherited_history_visibility: Default::default(),
             subagent_history_start_ordinal: None,
-            initial_window_id: codex_protocol::ContextWindowId::new_uuid_v7(),
+            initial_window_id: omc_protocol::ContextWindowId::new_uuid_v7(),
             runtime_workspace_roots: None,
             metadata: ThreadPersistenceMetadata {
                 cwd: Some(path.to_path_buf()),

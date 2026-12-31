@@ -6,27 +6,27 @@ use std::sync::Weak;
 
 use anyhow::Context;
 use anyhow::ensure;
-use codex_api::ApiError;
-use codex_api::Reasoning;
-use codex_api::ReasoningContext;
-use codex_api::ResponseEvent;
-use codex_api::ResponsesApiRequest;
-use codex_context_fragments::AnnotatedContent;
-use codex_context_fragments::message_from_parts;
-use codex_core::CodexThread;
-use codex_core::ThreadManager;
-use codex_guardian_context::effective_input_token_limit;
-use codex_guardian_context::estimate_input_tokens;
-use codex_protocol::ThreadId;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::CatalogModel;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::TruncationPolicy;
-use codex_utils_string::serialized_json_bytes;
+use omc_api::ApiError;
+use omc_api::Reasoning;
+use omc_api::ReasoningContext;
+use omc_api::ResponseEvent;
+use omc_api::ResponsesApiRequest;
+use omc_context_fragments::AnnotatedContent;
+use omc_context_fragments::message_from_parts;
+use omc_core::CodexThread;
+use omc_core::ThreadManager;
+use omc_guardian_context::effective_input_token_limit;
+use omc_guardian_context::estimate_input_tokens;
+use omc_protocol::ThreadId;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::CatalogModel;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::TruncationPolicy;
+use omc_utils_string::serialized_json_bytes;
 use serde_json::Value;
 
 use crate::housekeeper::NEW_CHANNEL_NAME_GUIDANCE;
@@ -314,7 +314,7 @@ impl HousekeeperSampler {
             service_tier: self.service_tier.clone(),
             prompt_cache_key: Some(self.conversation.to_string()),
             prompt_cache_options: None,
-            text: codex_api::create_text_param_for_request(
+            text: omc_api::create_text_param_for_request(
                 /*verbosity*/ None,
                 &self.schema,
                 /*output_schema_strict*/ true,
@@ -362,7 +362,7 @@ impl HousekeeperSampler {
                             phase: None | Some(MessagePhase::FinalAnswer),
                             content,
                             ..
-                        } if role == "assistant" => codex_core::content_items_to_text(content),
+                        } if role == "assistant" => omc_core::content_items_to_text(content),
                         _ => None,
                     });
                     return Ok(text

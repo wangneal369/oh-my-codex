@@ -35,16 +35,16 @@ use crate::proxy_routing::prepare_host_proxy_route_spec;
 use crate::proxy_routing::start_host_proxy_bridges;
 use crate::seccomp::ProxyRouting;
 use crate::seccomp::apply_seccomp_to_current_thread;
-use codex_network_proxy::ManagedNetworkSandboxContext;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::FileSystemAccessMode;
-use codex_protocol::protocol::FileSystemPath;
-use codex_protocol::protocol::FileSystemSandboxEntry;
-use codex_protocol::protocol::FileSystemSandboxPolicy;
-use codex_protocol::protocol::FileSystemSpecialPath;
-use codex_protocol::protocol::NetworkSandboxPolicy;
-use codex_sandboxing::linux::CODEX_LINUX_SANDBOX_ARG0;
+use omc_network_proxy::ManagedNetworkSandboxContext;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::FileSystemAccessMode;
+use omc_protocol::protocol::FileSystemPath;
+use omc_protocol::protocol::FileSystemSandboxEntry;
+use omc_protocol::protocol::FileSystemSandboxPolicy;
+use omc_protocol::protocol::FileSystemSpecialPath;
+use omc_protocol::protocol::NetworkSandboxPolicy;
+use omc_sandboxing::linux::CODEX_LINUX_SANDBOX_ARG0;
 use rustix::fs::Mode;
 use rustix::fs::OFlags;
 use std::io;
@@ -448,7 +448,7 @@ pub fn run_main() -> ! {
         });
         if inner_exe_fd.is_some() || (transparent_tcp && inherit_pid_namespace) {
             // Keep the pinned executable and relay descriptors private through /proc/<pid>.
-            codex_process_hardening::disable_process_dumping()
+            omc_process_hardening::disable_process_dumping()
                 .unwrap_or_else(|err| panic!("failed to protect the sandbox supervisor: {err}"));
         }
         let supervisor_pid = unsafe { libc::getpid() };
@@ -672,7 +672,7 @@ impl fmt::Display for ResolvePermissionProfileError {
 #[derive(Clone, Debug, serde::Deserialize)]
 pub(crate) struct LinuxLaunchPermissions {
     #[serde(default, rename = "ambient_tmpdir")]
-    pub(crate) implicit_tmpdir_root: Option<codex_utils_absolute_path::AbsolutePathBuf>,
+    pub(crate) implicit_tmpdir_root: Option<omc_utils_absolute_path::AbsolutePathBuf>,
     #[serde(flatten)]
     pub(crate) profile: PermissionProfile,
 }
@@ -899,8 +899,8 @@ fn build_bwrap_argv(
     })
 }
 
-pub(crate) fn exit_with_bwrap_build_error(err: codex_protocol::error::CodexErr) -> ! {
-    if matches!(err.details(), codex_protocol::error::CodexErrorDetails::Io(e) if e.raw_os_error() == Some(libc::EMFILE))
+pub(crate) fn exit_with_bwrap_build_error(err: omc_protocol::error::CodexErr) -> ! {
+    if matches!(err.details(), omc_protocol::error::CodexErrorDetails::Io(e) if e.raw_os_error() == Some(libc::EMFILE))
     {
         eprintln!(
             "Bubblewrap needs an open descriptor for each pinned bind. Increase RLIMIT_NOFILE or reduce the number of grants."

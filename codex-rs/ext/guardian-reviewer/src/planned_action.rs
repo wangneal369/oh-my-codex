@@ -3,11 +3,11 @@
 
 use crate::GuardianApprovalRequest;
 use crate::format_guardian_action_pretty;
-use codex_guardian_context::ElasticBudgetConfig;
-use codex_guardian_context::ElasticSection;
-use codex_guardian_context::GuardianToolDescriptions;
-use codex_guardian_context::PlannedAction;
-use codex_guardian_context::PlannedActionKind;
+use omc_guardian_context::ElasticBudgetConfig;
+use omc_guardian_context::ElasticSection;
+use omc_guardian_context::GuardianToolDescriptions;
+use omc_guardian_context::PlannedAction;
+use omc_guardian_context::PlannedActionKind;
 
 pub fn build_guardian_planned_action(
     request: &GuardianApprovalRequest,

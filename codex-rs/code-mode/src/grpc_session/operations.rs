@@ -4,18 +4,18 @@ use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use codex_code_mode_protocol::CellId;
-use codex_code_mode_protocol::CodeModeSessionDelegate;
-use codex_code_mode_protocol::DEFAULT_EXEC_YIELD_TIME_MS;
-use codex_code_mode_protocol::ExecuteRequest;
-use codex_code_mode_protocol::RuntimeResponse;
-use codex_code_mode_protocol::StartedCell;
-use codex_code_mode_protocol::TerminateRequest;
-use codex_code_mode_protocol::WaitOutcome;
-use codex_code_mode_protocol::WaitRequest;
-use codex_code_mode_protocol::grpc;
-use codex_code_mode_protocol::host::MAX_FRAME_BYTES;
-use codex_protocol::protocol::W3cTraceContext;
+use omc_code_mode_protocol::CellId;
+use omc_code_mode_protocol::CodeModeSessionDelegate;
+use omc_code_mode_protocol::DEFAULT_EXEC_YIELD_TIME_MS;
+use omc_code_mode_protocol::ExecuteRequest;
+use omc_code_mode_protocol::RuntimeResponse;
+use omc_code_mode_protocol::StartedCell;
+use omc_code_mode_protocol::TerminateRequest;
+use omc_code_mode_protocol::WaitOutcome;
+use omc_code_mode_protocol::WaitRequest;
+use omc_code_mode_protocol::grpc;
+use omc_code_mode_protocol::host::MAX_FRAME_BYTES;
+use omc_protocol::protocol::W3cTraceContext;
 use prost::Message;
 use tokio::sync::OwnedMutexGuard;
 use tokio::sync::oneshot;
@@ -93,7 +93,7 @@ impl SessionInner {
             execution.id = %execution_id,
             call_id = %request.tool_call_id,
         );
-        let trace = codex_otel::span_w3c_trace_context(&execute_span);
+        let trace = omc_otel::span_w3c_trace_context(&execute_span);
         let admission = self.catalog.as_ref().and_then(|cache| {
             crate::tool_catalog::CatalogAdmission::prepare(
                 cache,

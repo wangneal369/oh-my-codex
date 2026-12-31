@@ -7,9 +7,9 @@ use std::time::Duration;
 
 use anyhow::Result;
 use anyhow::ensure;
-use codex_install_context::CodexPackageLayout;
-use codex_utils_pty::ProcessHandle;
-use codex_utils_pty::SpawnedProcess;
+use omc_install_context::CodexPackageLayout;
+use omc_utils_pty::ProcessHandle;
+use omc_utils_pty::SpawnedProcess;
 use tokio::sync::oneshot;
 use tokio::time::timeout;
 
@@ -228,7 +228,7 @@ impl VoiceHost {
             stdout_rx,
             stderr_rx,
             exit_rx,
-        } = codex_utils_pty::spawn_pipe_process(
+        } = omc_utils_pty::spawn_pipe_process(
             &path,
             &[],
             &root,

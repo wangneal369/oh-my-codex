@@ -1,13 +1,13 @@
-use codex_utils_plugins::PluginIndex;
+use omc_utils_plugins::PluginIndex;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
-use codex_utils_plugins::PluginIdentity;
-use codex_utils_plugins::PluginSkillRoot;
-use codex_utils_plugins::SkillDiscoveryMode;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
+use omc_utils_plugins::PluginIdentity;
+use omc_utils_plugins::PluginSkillRoot;
+use omc_utils_plugins::SkillDiscoveryMode;
 
 use crate::AppConnectorId;
 use crate::AppDeclaration;

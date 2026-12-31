@@ -15,10 +15,12 @@ use wiremock::matchers::method;
 use wiremock::matchers::path;
 
 fn codex_cmd(home: &Path) -> Result<assert_cmd::Command> {
-    let mut cmd = assert_cmd::Command::new(codex_utils_cargo_bin::cargo_bin("codex")?);
+    let mut cmd = assert_cmd::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?);
     cmd.current_dir(home)
-        .env("CODEX_HOME", home)
-        .env("CODEX_SQLITE_HOME", home)
+        .env("OMC_HOME", home)
+        .env("OMC_SQLITE_HOME", home)
+        .env_remove("CODEX_HOME")
+        .env_remove("CODEX_SQLITE_HOME")
         .env("CODEX_API_KEY", "dummy")
         .env_remove("CODEX_ACCESS_TOKEN")
         .env_remove("OPENAI_API_KEY")
@@ -109,6 +111,7 @@ fn retained_cli_help_surfaces_succeed() -> Result<()> {
     assert_help_succeeds(home.path(), &["app-server", "--help"])?;
     assert_help_succeeds(home.path(), &["sandbox", "--help"])?;
 
+    assert!(root_help.contains("Usage: omc"));
     assert!(!has_top_level_command(&root_help, "cloud"));
     assert!(has_top_level_command(&root_help, "queue"));
     assert!(!has_top_level_command(&root_help, "tcp-tunnel"));
@@ -250,5 +253,41 @@ async fn exec_triggers_compaction_and_continues_turn_when_prompt_exceeds_limit()
     assert!(!stderr.contains("codex-cloud-client"));
     assert!(!stderr.contains("codex-connectors"));
     assert!(!stderr.contains("codex-feedback"));
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn ignores_codex_home_and_uses_omc_home_config() -> Result<()> {
+    let omc_home = TempDir::new()?;
+    let poisoned_codex_home = TempDir::new()?;
+    std::fs::write(poisoned_codex_home.path().join("config.toml"), "model = [")?;
+
+    let server = responses::start_mock_server().await;
+    let body = responses::sse(vec![
+        responses::ev_response_created("resp_omc_isolated_1"),
+        responses::ev_assistant_message("msg_omc_isolated_1", "OMC_ISOLATED_OK"),
+        responses::ev_completed_with_tokens("resp_omc_isolated_1", 12),
+    ]);
+    let mock = responses::mount_sse_once(&server, body).await;
+    MockResponsesConfig::new(&server.uri())
+        .with_provider_config("supports_websockets = false")
+        .write(omc_home.path())?;
+
+    codex_cmd(omc_home.path())?
+        .env("CODEX_HOME", poisoned_codex_home.path())
+        .args([
+            "exec",
+            "--ephemeral",
+            "--skip-git-repo-check",
+            "--color",
+            "never",
+            "verify omc home isolation",
+        ])
+        .timeout(Duration::from_secs(30))
+        .assert()
+        .success()
+        .stdout(contains("OMC_ISOLATED_OK"));
+
+    let _req = mock.single_request();
     Ok(())
 }

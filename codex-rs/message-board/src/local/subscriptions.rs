@@ -5,8 +5,8 @@ use super::storage_error;
 use super::target_key;
 use crate::SubscriptionChange;
 use crate::SubscriptionTarget;
-use codex_protocol::ThreadId;
-use codex_protocol::error::Result;
+use omc_protocol::ThreadId;
+use omc_protocol::error::Result;
 use sqlx::Sqlite;
 use sqlx::Transaction;
 

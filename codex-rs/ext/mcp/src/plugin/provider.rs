@@ -1,14 +1,14 @@
-use codex_config::McpServerConfig;
-use codex_core_plugins::ResolvedExecutorPlugin;
-use codex_exec_server::ExecutorFileSystem;
-use codex_exec_server::ReadFileOptions;
-use codex_mcp::parse_executor_plugin_mcp_config;
-use codex_plugin::PluginResourceLocator;
-use codex_plugin::ResolvedPlugin;
-use codex_plugin::ResolvedPluginLocation;
-use codex_plugin::manifest::PluginManifestMcpServers;
-use codex_utils_path_uri::PathUri;
-use codex_utils_path_uri::PathUriParseError;
+use omc_config::McpServerConfig;
+use omc_core_plugins::ResolvedExecutorPlugin;
+use omc_exec_server::ExecutorFileSystem;
+use omc_exec_server::ReadFileOptions;
+use omc_mcp::parse_executor_plugin_mcp_config;
+use omc_plugin::PluginResourceLocator;
+use omc_plugin::ResolvedPlugin;
+use omc_plugin::ResolvedPluginLocation;
+use omc_plugin::manifest::PluginManifestMcpServers;
+use omc_utils_path_uri::PathUri;
+use omc_utils_path_uri::PathUriParseError;
 use std::io;
 use thiserror::Error;
 

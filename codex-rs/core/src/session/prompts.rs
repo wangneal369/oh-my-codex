@@ -11,16 +11,16 @@ use super::SubmissionOp;
 use super::TurnContext;
 use super::TurnEnvironment;
 use crate::CodexThread;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::WarningEvent;
-use codex_protocol::request_permissions::RequestPermissionProfile;
-use codex_protocol::request_permissions::RequestPermissionsEvent;
-use codex_protocol::request_permissions::RequestPermissionsResponse;
-use codex_protocol::request_user_input::RequestUserInputEvent;
-use codex_protocol::request_user_input::RequestUserInputResponse;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::WarningEvent;
+use omc_protocol::request_permissions::RequestPermissionProfile;
+use omc_protocol::request_permissions::RequestPermissionsEvent;
+use omc_protocol::request_permissions::RequestPermissionsResponse;
+use omc_protocol::request_user_input::RequestUserInputEvent;
+use omc_protocol::request_user_input::RequestUserInputResponse;
 use pending::Pending;
 use std::sync::Arc;
 use std::sync::Weak;
@@ -207,7 +207,7 @@ impl Session {
                     return None;
                 }
                 let had_active_turn = active.is_some();
-                if self.enabled(codex_features::Feature::WakeOnAgentMessages)
+                if self.enabled(omc_features::Feature::WakeOnAgentMessages)
                     || active
                         .as_ref()
                         .is_some_and(|turn| turn.running().is_some())

@@ -6,71 +6,71 @@ use std::task::Poll;
 use std::time::Duration;
 
 use anyhow::Result;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::GuardianPolicySnapshot;
-use codex_config::loader::load_guardian_policy_snapshot;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::config::Config;
-use codex_core::config::ConfigBuilder;
-use codex_core::config::GuardianInferenceProvider;
-use codex_core::config::LoaderOverrides;
-use codex_core::context::ContextualUserFragment;
-use codex_core::context::GuardianReviewEvidence;
-use codex_core::context::InternalContextSource;
-use codex_core::context::InternalModelContextFragment;
-use codex_core::context::NodeReplReviewEvidence;
-use codex_extension_api::ConversationHistorySnapshot;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionMetrics;
-use codex_extension_api::ExtensionRegistry;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::GuardianV2Enabled;
-use codex_extension_api::ResponseItem;
-use codex_extension_api::ThreadStartInput;
-use codex_extension_api::ToolCallSource;
-use codex_extension_api::ToolName;
-use codex_extension_api::ToolPayload;
-use codex_extension_api::ToolStartInput;
-use codex_features::Feature;
-use codex_guardian_context::CachedApprovalContext;
-use codex_guardian_context::MAX_PREVIOUS_REVIEWS;
-use codex_guardian_context::truncate_text as truncate_entry;
-use codex_history::RolloutItem;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::ExternalAuth;
-use codex_login::ExternalAuthFuture;
-use codex_login::ExternalAuthRefreshContext;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_prompts::ResolvedModelMessages;
-use codex_protocol::ResponseItemId;
-use codex_protocol::ThreadId;
-use codex_protocol::approvals::GuardianReviewReason;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::InternalChatMessageMetadataPassthrough;
-use codex_protocol::models::LocalShellAction;
-use codex_protocol::models::LocalShellExecAction;
-use codex_protocol::models::LocalShellStatus;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::models::ReasoningItemReasoningSummary;
-use codex_protocol::openai_models::CatalogModel;
-use codex_protocol::openai_models::GuardianScope;
-use codex_protocol::openai_models::GuardianV2ModelConfig;
-use codex_protocol::openai_models::GuardianV2TranscriptModelConfig;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::TruncationPolicy;
-use codex_protocol::security_risk::SecurityRiskScore;
-use codex_thread_context_ids_test_support::thread_context_ids;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::GuardianPolicySnapshot;
+use omc_config::loader::load_guardian_policy_snapshot;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::config::Config;
+use omc_core::config::ConfigBuilder;
+use omc_core::config::GuardianInferenceProvider;
+use omc_core::config::LoaderOverrides;
+use omc_core::context::ContextualUserFragment;
+use omc_core::context::GuardianReviewEvidence;
+use omc_core::context::InternalContextSource;
+use omc_core::context::InternalModelContextFragment;
+use omc_core::context::NodeReplReviewEvidence;
+use omc_extension_api::ConversationHistorySnapshot;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionMetrics;
+use omc_extension_api::ExtensionRegistry;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::GuardianV2Enabled;
+use omc_extension_api::ResponseItem;
+use omc_extension_api::ThreadStartInput;
+use omc_extension_api::ToolCallSource;
+use omc_extension_api::ToolName;
+use omc_extension_api::ToolPayload;
+use omc_extension_api::ToolStartInput;
+use omc_features::Feature;
+use omc_guardian_context::CachedApprovalContext;
+use omc_guardian_context::MAX_PREVIOUS_REVIEWS;
+use omc_guardian_context::truncate_text as truncate_entry;
+use omc_history::RolloutItem;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::ExternalAuth;
+use omc_login::ExternalAuthFuture;
+use omc_login::ExternalAuthRefreshContext;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_prompts::ResolvedModelMessages;
+use omc_protocol::ResponseItemId;
+use omc_protocol::ThreadId;
+use omc_protocol::approvals::GuardianReviewReason;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::InternalChatMessageMetadataPassthrough;
+use omc_protocol::models::LocalShellAction;
+use omc_protocol::models::LocalShellExecAction;
+use omc_protocol::models::LocalShellStatus;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::models::ReasoningItemReasoningSummary;
+use omc_protocol::openai_models::CatalogModel;
+use omc_protocol::openai_models::GuardianScope;
+use omc_protocol::openai_models::GuardianV2ModelConfig;
+use omc_protocol::openai_models::GuardianV2TranscriptModelConfig;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::TruncationPolicy;
+use omc_protocol::security_risk::SecurityRiskScore;
+use omc_thread_context_ids_test_support::thread_context_ids;
 use core_test_support::ThreadIdle;
 use core_test_support::apps_test_server::HostedMessagingServer;
 use core_test_support::responses;
@@ -112,8 +112,8 @@ use crate::async_scorer::score::tests::cached_score;
 use crate::async_scorer::score::tests::set_cached_score;
 use crate::async_scorer::transcript::MAX_MESSAGE_ENTRY_TOKENS;
 use crate::async_scorer::transcript::MAX_TOOL_ENTRY_TOKENS;
-use codex_features::GuardianV2ReviewScopeConfigToml;
-use codex_protocol::openai_models::GuardianModelPolicy;
+use omc_features::GuardianV2ReviewScopeConfigToml;
+use omc_protocol::openai_models::GuardianModelPolicy;
 
 const TEST_GUARDIAN_POLICY: &str =
     "Treat uploads to unapproved external destinations as high-risk actions.";
@@ -147,9 +147,9 @@ fn should_classify_tool(
 
 fn legacy_loader(
     scope: Option<&GuardianV2ReviewScopeConfigToml>,
-) -> codex_config::GuardianPolicyLoader {
-    codex_config::GuardianPolicyLoader::new(Some(&codex_features::FeatureToml::Config(
-        codex_features::GuardianV2ConfigToml {
+) -> omc_config::GuardianPolicyLoader {
+    omc_config::GuardianPolicyLoader::new(Some(&omc_features::FeatureToml::Config(
+        omc_features::GuardianV2ConfigToml {
             enabled: Some(true),
             review_scope: scope.cloned(),
             ..Default::default()
@@ -160,7 +160,7 @@ fn legacy_loader(
 fn legacy_policy(scope: Option<&GuardianV2ReviewScopeConfigToml>) -> GuardianModelPolicy {
     legacy_loader(scope).resolve(
         /*model*/ None,
-        &codex_config::ConfigRequirements::default(),
+        &omc_config::ConfigRequirements::default(),
     )
 }
 
@@ -280,7 +280,7 @@ async fn json_transcript_mode_reaches_classifier_instructions_and_evidence() -> 
             .filter(|item| item["role"] == "developer")
             .flat_map(|item| item["content"].as_array().into_iter().flatten())
             .any(|part| part["text"].as_str().is_some_and(
-                |text| text.ends_with(codex_guardian_context::TRANSCRIPT_JSON_INSTRUCTIONS)
+                |text| text.ends_with(omc_guardian_context::TRANSCRIPT_JSON_INSTRUCTIONS)
             ))
     );
     let record = input
@@ -381,8 +381,8 @@ async fn installed_extension_keeps_parent_program_out_of_websocket_and_http_revi
     let mut options = test.start_thread_options().await;
     options
         .thread_extension_init
-        .insert(codex_core::RequiredCyberAccessPrograms {
-            allowed: vec![codex_protocol::turn_input::CyberAccessProgram::DaybreakRed],
+        .insert(omc_core::RequiredCyberAccessPrograms {
+            allowed: vec![omc_protocol::turn_input::CyberAccessProgram::DaybreakRed],
         });
     test.codex.shutdown_and_wait().await?;
     test.codex = test.thread_manager.start_thread(options).await?.thread;
@@ -417,7 +417,7 @@ async fn installed_extension_keeps_parent_program_out_of_websocket_and_http_revi
     let session_store = ExtensionData::new("session-1");
     let thread_store = test.codex.thread_extension_data();
     // An earlier extension cannot erase Core's captured enrollment policy.
-    thread_store.remove::<codex_core::RequiredCyberAccessPrograms>();
+    thread_store.remove::<omc_core::RequiredCyberAccessPrograms>();
     let mut model = test
         .thread_manager
         .get_models_manager()
@@ -448,7 +448,7 @@ async fn installed_extension_keeps_parent_program_out_of_websocket_and_http_revi
         .expect("Guardian v2 should initialize");
     let turn_store = ExtensionData::new("turn-1");
     turn_store.insert_arc(thread_store.get::<Config>().expect("captured test config"));
-    turn_store.insert(codex_protocol::turn_input::CyberAccessProgram::DaybreakRed);
+    turn_store.insert(omc_protocol::turn_input::CyberAccessProgram::DaybreakRed);
     let tool_name = ToolName::namespaced("mcp__node_repl__", "js");
     let payload = ToolPayload::Function {
         arguments: r#"{"path":"README.md"}"#.to_owned(),
@@ -555,7 +555,7 @@ impl RecordingMetrics {
     fn classification_samples(&self) -> Vec<RecordedMetric> {
         self.0.lock().unwrap().iter().filter(|sample| {
             if matches!(sample, RecordedMetric::Histogram(name, _, _) | RecordedMetric::Counter(name, _, _) if name.starts_with("codex.guardian_probe.")) { return false; }
-            !matches!(sample, RecordedMetric::Histogram(name, _, _) if name == codex_guardian_context::SECTION_COST_METRIC || name == codex_guardian_context::REQUEST_TOKENS_METRIC || name.starts_with("codex.guardian_v2.connection.") || name.starts_with("codex.guardian_v2.sampling.") || name == "codex.guardian_v2.score_age_ms")
+            !matches!(sample, RecordedMetric::Histogram(name, _, _) if name == omc_guardian_context::SECTION_COST_METRIC || name == omc_guardian_context::REQUEST_TOKENS_METRIC || name.starts_with("codex.guardian_v2.connection.") || name.starts_with("codex.guardian_v2.sampling.") || name == "codex.guardian_v2.score_age_ms")
                 && !matches!(sample, RecordedMetric::Counter(name, _, _) if name.starts_with("codex.guardian_v2.sampling.") || name == "codex.guardian_v2.adaptive_review" || name == "codex.guardian_v2.score_readiness" || name == "codex.guardian.review.route")
         }).cloned().collect()
     }
@@ -610,7 +610,7 @@ fn user_instruction(text: &str) -> ResponseItem {
         }],
         phase: None,
         internal_chat_message_metadata_passthrough: Some(InternalChatMessageMetadataPassthrough {
-            content_item_kinds: Some(vec![codex_protocol::models::ContentItemKind(
+            content_item_kinds: Some(vec![omc_protocol::models::ContentItemKind(
                 "user.text".to_owned(),
             )]),
             ..Default::default()
@@ -624,19 +624,19 @@ struct TestRetainedHistory {
     current: TestConversationHistory,
     retained: Vec<ResponseItem>,
     compaction_model_hash: Option<String>,
-    retained_context: Option<codex_history::RetainedContext>,
+    retained_context: Option<omc_history::RetainedContext>,
     review_context_revision: u64,
 }
 
 impl ConversationHistorySnapshot for TestRetainedHistory {
-    fn retained_context(&self) -> Option<&codex_history::RetainedContext> {
+    fn retained_context(&self) -> Option<&omc_history::RetainedContext> {
         self.retained_context.as_ref()
     }
 
-    fn latest_compaction(&self) -> Option<codex_history::CompactionCheckpoint<'_>> {
+    fn latest_compaction(&self) -> Option<omc_history::CompactionCheckpoint<'_>> {
         self.items()
             .filter_map(|item| {
-                codex_history::CompactionCheckpoint::from_item(
+                omc_history::CompactionCheckpoint::from_item(
                     item,
                     self.compaction_model_hash.as_deref(),
                 )
@@ -935,8 +935,8 @@ async fn computer_use_only_scores_cannot_approve_other_actions() -> Result<()> {
         .get_models_manager()
         .get_model_info("gpt-5.5", &fixture.test.config.to_models_manager_config())
         .await;
-    changed_model.guardian = Some(codex_protocol::openai_models::GuardianModelPolicy {
-        computer_use: Some(codex_protocol::openai_models::GuardianReviewMode::Adaptive),
+    changed_model.guardian = Some(omc_protocol::openai_models::GuardianModelPolicy {
+        computer_use: Some(omc_protocol::openai_models::GuardianReviewMode::Adaptive),
         ..Default::default()
     });
     thread_store.insert_arc(changed_model.model);
@@ -1018,9 +1018,9 @@ async fn computer_use_only_scores_cannot_approve_other_actions() -> Result<()> {
     old_config.guardian_policy_revision += 1;
     let mut requirements = old_config.config_layer_stack.requirements().clone();
     *requirements.approvals_reviewer =
-        codex_config::Constrained::allow_only(ApprovalsReviewer::AutoReview);
+        omc_config::Constrained::allow_only(ApprovalsReviewer::AutoReview);
     old_config.config_layer_stack =
-        codex_config::ConfigLayerStack::new(Vec::new(), requirements, Default::default())?;
+        omc_config::ConfigLayerStack::new(Vec::new(), requirements, Default::default())?;
     let old_turn = ExtensionData::new("restricted-turn");
     old_turn.insert(old_config);
     let old_backend = ConversationBackend::for_turn(thread_store, &old_turn).unwrap();
@@ -1260,7 +1260,7 @@ async fn sample_configured_conversation_history_with_delivery(
     };
     let mut builder = if code_mode {
         builder
-            .with_code_mode_host_program(codex_utils_cargo_bin::cargo_bin("codex-code-mode-host")?)
+            .with_code_mode_host_program(omc_utils_cargo_bin::cargo_bin("codex-code-mode-host")?)
     } else {
         builder
     };
@@ -1415,22 +1415,22 @@ async fn unscored_tools_invalidate_cached_scores() -> Result<()> {
     let fixture = GuardianFailureFixture::new().await?;
     let thread_store = fixture.test.codex.thread_extension_data();
     let mut model = thread_store
-        .get::<codex_protocol::openai_models::ModelInfo>()
+        .get::<omc_protocol::openai_models::ModelInfo>()
         .expect("resolved model")
         .as_ref()
         .clone();
-    model.guardian = Some(codex_protocol::openai_models::GuardianModelPolicy {
-        computer_use: Some(codex_protocol::openai_models::GuardianReviewMode::Adaptive),
+    model.guardian = Some(omc_protocol::openai_models::GuardianModelPolicy {
+        computer_use: Some(omc_protocol::openai_models::GuardianReviewMode::Adaptive),
         ..Default::default()
     });
     let mut config = thread_store.get::<Config>().unwrap().as_ref().clone();
     let mut requirements = config.config_layer_stack.requirements().clone();
-    requirements.auto_review_required_models = Some(codex_config::Sourced::new(
+    requirements.auto_review_required_models = Some(omc_config::Sourced::new(
         [model.slug.clone()].into_iter().collect(),
-        codex_config::RequirementSource::Unknown,
+        omc_config::RequirementSource::Unknown,
     ));
     config.config_layer_stack =
-        codex_config::ConfigLayerStack::new(Vec::new(), requirements, Default::default())?;
+        omc_config::ConfigLayerStack::new(Vec::new(), requirements, Default::default())?;
     thread_store.insert(config);
     thread_store.insert(model);
     let turn_store = ExtensionData::new("approval-turn");
@@ -1484,7 +1484,7 @@ fn sampling_model(store: &ExtensionData) -> Arc<CatalogModel> {
     }
     let active = Arc::new(CatalogModel {
         model,
-        origin: codex_protocol::openai_models::ModelOrigin::ExplicitConfig,
+        origin: omc_protocol::openai_models::ModelOrigin::ExplicitConfig,
     });
     store.insert_arc(active.clone());
     active
@@ -2004,7 +2004,7 @@ classifier_instructions = "Predict future violations.\n# Security Policy\n{{ ten
         RELAXED_REVISION
     );
     store.remove::<Vec<GuardianPolicySnapshot>>();
-    store.remove::<codex_core::CodexThread>();
+    store.remove::<omc_core::CodexThread>();
     Ok(())
 }
 
@@ -2187,7 +2187,7 @@ max_recent_non_user_entries = 8
     .await?;
     assert!(metrics.0.lock().unwrap().iter().any(|sample| {
         matches!(sample, RecordedMetric::Histogram(name, value, tags)
-        if name == codex_guardian_context::SECTION_COST_METRIC
+        if name == omc_guardian_context::SECTION_COST_METRIC
             && *value > 0
             && tags == &[
                 ("target".to_owned(), "async".to_owned()),
@@ -2526,7 +2526,7 @@ async fn contributor_uses_model_defaults_and_preserves_local_overrides() -> Resu
     skip_if_no_network!(Ok(()));
 
     let model_defaults = GuardianV2ModelConfig {
-        async_classifier_mode: Some(codex_protocol::openai_models::AsyncClassifierMode::Snapshot),
+        async_classifier_mode: Some(omc_protocol::openai_models::AsyncClassifierMode::Snapshot),
         async_classifier_conversation_token_limit: None,
         classifier_instructions: Some("Use the experimental model-owned prompt.".into()),
         review_threshold_basis_points: Some(6_000),
@@ -2902,11 +2902,11 @@ async fn contributor_samples_tool_calls_with_the_existing_luna_pool() -> Result<
         .map(|cache| Arc::clone(&cache.progress))
         .unwrap();
     for permissions in [
-        codex_guardian_context::PermissionContext {
+        omc_guardian_context::PermissionContext {
             environment_id: Some("other-computer".to_owned()),
             ..Default::default()
         },
-        codex_guardian_context::PermissionContext {
+        omc_guardian_context::PermissionContext {
             denied_paths: vec!["/private".to_owned()],
             ..Default::default()
         },
@@ -2971,7 +2971,7 @@ async fn contributor_samples_tool_calls_with_the_existing_luna_pool() -> Result<
     assert_eq!(attribution.parent_turn_id, "turn-1");
     assert_eq!(
         review.token_usage,
-        Some(codex_protocol::protocol::TokenUsage {
+        Some(omc_protocol::protocol::TokenUsage {
             input_tokens: 120,
             cached_input_tokens: 40,
             cache_write_input_tokens: 20,
@@ -2987,7 +2987,7 @@ async fn contributor_samples_tool_calls_with_the_existing_luna_pool() -> Result<
 fn classifier_response(
     items: Vec<RolloutItem>,
     response_id: &str,
-) -> codex_protocol::protocol::RawResponseCompletedEvent {
+) -> omc_protocol::protocol::RawResponseCompletedEvent {
     let mut responses = items.into_iter().filter_map(|item| match item {
         RolloutItem::EventMsg {
             event: EventMsg::RawResponseCompleted(event),
@@ -3135,9 +3135,9 @@ async fn contributor_skips_required_models_in_standard_scope() -> Result<()> {
     model_info.slug = "protected-model".to_owned();
     thread_store.insert_arc(model_info.model);
     // A late prewarm preview must leave the active model's review requirements intact.
-    let _ = codex_core::guardian_review::prepare_review_prewarm(
+    let _ = omc_core::guardian_review::prepare_review_prewarm(
         &test.codex,
-        codex_core::guardian_review::ReviewRetrieval::ConversationHistory,
+        omc_core::guardian_review::ReviewRetrieval::ConversationHistory,
     )
     .await?;
     let authorization = ScoreAuthorization::current(&test.codex, &Default::default())
@@ -3215,8 +3215,8 @@ async fn contributor_skips_required_models_in_standard_scope() -> Result<()> {
     thread_store.insert(captured);
     let mut model = thread_store.get::<ModelInfo>().unwrap().as_ref().clone();
     model.guardian = Some(GuardianModelPolicy {
-        computer_use: Some(codex_protocol::openai_models::GuardianReviewMode::Adaptive),
-        other_tools: codex_protocol::openai_models::GuardianReviewMode::Adaptive,
+        computer_use: Some(omc_protocol::openai_models::GuardianReviewMode::Adaptive),
+        other_tools: omc_protocol::openai_models::GuardianReviewMode::Adaptive,
         ..Default::default()
     });
     thread_store.insert(model);
@@ -4073,7 +4073,7 @@ async fn contributor_reuses_only_compatible_parent_compaction(
         retained,
         current: conversation_history,
         compaction_model_hash: producer_hash.map(str::to_owned),
-        retained_context: parent_context_for_review.then(codex_history::RetainedContext::default),
+        retained_context: parent_context_for_review.then(omc_history::RetainedContext::default),
         review_context_revision,
     };
 
@@ -4203,7 +4203,7 @@ async fn contributor_reuses_only_compatible_parent_compaction(
                     ]),
                     retained: Vec::new(),
                     retained_context: parent_context_for_review
-                        .then(codex_history::RetainedContext::default),
+                        .then(omc_history::RetainedContext::default),
                     compaction_model_hash: thread_store
                         .get::<ModelInfo>()
                         .and_then(|model| model.comp_hash.clone()),
@@ -4270,12 +4270,12 @@ async fn late_low_score_requires_the_same_model_and_no_fresh_review() -> Result<
         expected: Poll<CachedApprovalContext>,
     }
 
-    impl codex_extension_api::SynchronousApprovalReviewer for LateScoreReview<'_> {
+    impl omc_extension_api::SynchronousApprovalReviewer for LateScoreReview<'_> {
         fn review<'a>(
             &'a self,
             reason: GuardianReviewReason,
-            async_approval: Option<codex_extension_api::ExtensionFuture<'a, CachedApprovalContext>>,
-        ) -> codex_extension_api::ExtensionFuture<'a, Option<ReviewDecision>> {
+            async_approval: Option<omc_extension_api::ExtensionFuture<'a, CachedApprovalContext>>,
+        ) -> omc_extension_api::ExtensionFuture<'a, Option<ReviewDecision>> {
             Box::pin(async move {
                 assert_eq!(reason, self.expected_reason);
                 let mut pending = async_approval.expect("review should receive an approval future");
@@ -4346,7 +4346,7 @@ async fn late_low_score_requires_the_same_model_and_no_fresh_review() -> Result<
         let mut score = cached_score(store).unwrap();
         score.scores.insert("action_risk".to_owned(), 1.0);
         set_cached_score(store, score);
-        let input = codex_extension_api::ApprovalDecisionInput {
+        let input = omc_extension_api::ApprovalDecisionInput {
             sampling_model: sampling_model(store),
             serving_assessment: None,
             permissions: Some(&Default::default()),
@@ -4357,7 +4357,7 @@ async fn late_low_score_requires_the_same_model_and_no_fresh_review() -> Result<
             thread_store: store,
             turn_store: &turn_store,
             category: GuardianScope::Shell,
-            approval_policy: codex_protocol::protocol::AskForApproval::OnRequest,
+            approval_policy: omc_protocol::protocol::AskForApproval::OnRequest,
             approvals_reviewer: ApprovalsReviewer::AutoReview,
             require_guardian: false,
             require_fresh_review,
@@ -4374,13 +4374,13 @@ async fn late_low_score_requires_the_same_model_and_no_fresh_review() -> Result<
         };
         assert_eq!(
             fixture.registry.decide_approval(&input).await,
-            Some(codex_extension_api::ApprovalDecision::Reviewed(
+            Some(omc_extension_api::ApprovalDecision::Reviewed(
                 ReviewDecision::denied("late score probe")
             ))
         );
 
         // An invalid async-only default cannot override a final serving verdict or a fresh review.
-        let mut serving = codex_extension_api::ApprovalDecisionInput {
+        let mut serving = omc_extension_api::ApprovalDecisionInput {
             serving_assessment: Some(false),
             synchronous_reviewer: &CacheMiss {
                 thread_store: store,
@@ -4395,9 +4395,9 @@ async fn late_low_score_requires_the_same_model_and_no_fresh_review() -> Result<
             .get_or_insert_default()
             .async_classifier_conversation_token_limit = Some(0);
         let expected = if require_fresh_review {
-            codex_extension_api::ApprovalDecision::Reviewed(ReviewDecision::denied("cache miss"))
+            omc_extension_api::ApprovalDecision::Reviewed(ReviewDecision::denied("cache miss"))
         } else {
-            codex_extension_api::ApprovalDecision::Allow
+            omc_extension_api::ApprovalDecision::Allow
         };
         assert_eq!(
             fixture.registry.decide_approval(&serving).await,
@@ -4411,12 +4411,12 @@ struct CacheMiss<'a> {
     thread_store: &'a ExtensionData,
     turn_store: &'a ExtensionData,
 }
-impl codex_extension_api::SynchronousApprovalReviewer for CacheMiss<'_> {
+impl omc_extension_api::SynchronousApprovalReviewer for CacheMiss<'_> {
     fn review<'a>(
         &'a self,
-        _reason: codex_protocol::approvals::GuardianReviewReason,
-        async_approval: Option<codex_extension_api::ExtensionFuture<'a, CachedApprovalContext>>,
-    ) -> codex_extension_api::ExtensionFuture<'a, Option<ReviewDecision>> {
+        _reason: omc_protocol::approvals::GuardianReviewReason,
+        async_approval: Option<omc_extension_api::ExtensionFuture<'a, CachedApprovalContext>>,
+    ) -> omc_extension_api::ExtensionFuture<'a, Option<ReviewDecision>> {
         Box::pin(async move {
             if let Some(snapshots) = self.thread_store.get::<Vec<GuardianPolicySnapshot>>() {
                 let mut pending = async_approval.expect("adaptive review should be pending");
@@ -4425,7 +4425,7 @@ impl codex_extension_api::SynchronousApprovalReviewer for CacheMiss<'_> {
                         .await
                         .is_pending()
                 );
-                let thread = self.thread_store.get::<codex_core::CodexThread>().unwrap();
+                let thread = self.thread_store.get::<omc_core::CodexThread>().unwrap();
                 let cache =
                     ConversationBackend::for_turn(self.thread_store, self.turn_store).unwrap();
                 let progress = &cache.progress;
@@ -4440,7 +4440,7 @@ impl codex_extension_api::SynchronousApprovalReviewer for CacheMiss<'_> {
                 ]) {
                     assert_eq!(
                         thread.refresh_guardian_policy(snapshot).await,
-                        codex_core::ConfigRefreshOutcome::Published
+                        omc_core::ConfigRefreshOutcome::Published
                     );
                     let mut score = cached_score(self.turn_store).unwrap();
                     score.scores.insert("action_risk".to_owned(), 0.0);
@@ -4842,7 +4842,7 @@ async fn delayed_tools_cannot_toggle_active_scoring_telemetry() -> Result<()> {
 
 /// Routes an approval using the thread and captured turn supplied by the test.
 async fn cached_approval(
-    registry: &codex_extension_api::ExtensionRegistry<Config>,
+    registry: &omc_extension_api::ExtensionRegistry<Config>,
     thread_store: &ExtensionData,
     turn_store: &ExtensionData,
     action: &str,
@@ -4860,7 +4860,7 @@ async fn cached_approval(
 }
 
 async fn cached_approval_for_model(
-    registry: &codex_extension_api::ExtensionRegistry<Config>,
+    registry: &omc_extension_api::ExtensionRegistry<Config>,
     thread_store: &ExtensionData,
     turn_store: &ExtensionData,
     sampling_model: Arc<CatalogModel>,
@@ -4878,9 +4878,9 @@ async fn cached_approval_for_model(
                 config.config_layer_stack.requirements(),
             )
             .other_tools
-            == codex_protocol::openai_models::GuardianReviewMode::Adaptive =>
+            == omc_protocol::openai_models::GuardianReviewMode::Adaptive =>
         {
-            codex_protocol::openai_models::GuardianScope::Shell
+            omc_protocol::openai_models::GuardianScope::Shell
         }
         None => {
             super::super::metrics::record_fast_decision(
@@ -4891,18 +4891,18 @@ async fn cached_approval_for_model(
             return None;
         }
     };
-    let input = codex_extension_api::ApprovalDecisionInput {
+    let input = omc_extension_api::ApprovalDecisionInput {
         sampling_model,
         serving_assessment: None,
         permissions: Some(&Default::default()),
         approval_id: "cache-probe",
         tool_call_id: action.get("id").and_then(serde_json::Value::as_str),
         action: &action,
-        thread_id: codex_protocol::ThreadId::from_string(thread_store.level_id()).unwrap(),
+        thread_id: omc_protocol::ThreadId::from_string(thread_store.level_id()).unwrap(),
         thread_store,
         turn_store,
         category,
-        approval_policy: codex_protocol::protocol::AskForApproval::OnRequest,
+        approval_policy: omc_protocol::protocol::AskForApproval::OnRequest,
         approvals_reviewer: ApprovalsReviewer::AutoReview,
         require_guardian: false,
         require_fresh_review: false,
@@ -4914,7 +4914,7 @@ async fn cached_approval_for_model(
         },
     };
     match registry.decide_approval(&input).await {
-        Some(codex_extension_api::ApprovalDecision::Allow) => Some(ReviewDecision::Approved),
+        Some(omc_extension_api::ApprovalDecision::Allow) => Some(ReviewDecision::Approved),
         _ => None,
     }
 }

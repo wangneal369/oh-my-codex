@@ -3,14 +3,14 @@ use super::ConfigTomlLoadResult;
 use super::ManagedFeatures;
 use super::bootstrap_http_client_factory;
 use super::configured_chatgpt_base_url;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_features::Feature;
-use codex_features::FeatureConfigSource;
-use codex_features::FeatureOverrides;
-use codex_features::Features;
-use codex_login::AuthConfig;
-use codex_login::AuthRouteConfig;
-use codex_model_provider::ChatgptBaseUrl;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_features::Feature;
+use omc_features::FeatureConfigSource;
+use omc_features::FeatureOverrides;
+use omc_features::Features;
+use omc_login::AuthConfig;
+use omc_login::AuthRouteConfig;
+use omc_model_provider::ChatgptBaseUrl;
 use std::path::Path;
 
 impl Config {

@@ -2,15 +2,15 @@
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::AppsInstalledParams;
-use codex_app_server_protocol::AppsInstalledResponse;
-use codex_app_server_protocol::AppsReadParams;
-use codex_app_server_protocol::AppsReadResponse;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::AppInfo;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::AppsInstalledParams;
+use omc_app_server_protocol::AppsInstalledResponse;
+use omc_app_server_protocol::AppsReadParams;
+use omc_app_server_protocol::AppsReadResponse;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::AppInfo;
 use std::collections::HashMap;
 use uuid::Uuid;
 

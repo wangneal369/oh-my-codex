@@ -1,8 +1,8 @@
 //! Approval conversions for permissions and scoped MCP server labels.
 
-use codex_app_server_protocol::AdditionalNetworkPermissions;
-use codex_app_server_protocol::GrantedPermissionProfile;
-use codex_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
+use omc_app_server_protocol::AdditionalNetworkPermissions;
+use omc_app_server_protocol::GrantedPermissionProfile;
+use omc_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
 
 pub(crate) fn mcp_server_label(server_name: &str, environment_id: Option<&str>) -> String {
     match environment_id {
@@ -25,16 +25,16 @@ pub(crate) fn granted_permission_profile_from_request(
 #[cfg(test)]
 mod tests {
     use super::granted_permission_profile_from_request;
-    use codex_app_server_protocol::AdditionalFileSystemPermissions;
-    use codex_app_server_protocol::AdditionalNetworkPermissions;
-    use codex_app_server_protocol::FileSystemAccessMode;
-    use codex_app_server_protocol::FileSystemPath;
-    use codex_app_server_protocol::FileSystemSandboxEntry;
-    use codex_app_server_protocol::FileSystemSpecialPath;
-    use codex_app_server_protocol::GrantedPermissionProfile;
-    use codex_app_server_protocol::RequestPermissionProfile;
-    use codex_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_app_server_protocol::AdditionalFileSystemPermissions;
+    use omc_app_server_protocol::AdditionalNetworkPermissions;
+    use omc_app_server_protocol::FileSystemAccessMode;
+    use omc_app_server_protocol::FileSystemPath;
+    use omc_app_server_protocol::FileSystemSandboxEntry;
+    use omc_app_server_protocol::FileSystemSpecialPath;
+    use omc_app_server_protocol::GrantedPermissionProfile;
+    use omc_app_server_protocol::RequestPermissionProfile;
+    use omc_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
+    use omc_utils_absolute_path::AbsolutePathBuf;
     use pretty_assertions::assert_eq;
     use std::path::PathBuf;
 

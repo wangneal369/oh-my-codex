@@ -4,19 +4,19 @@
 
 use super::*;
 use anyhow::Context;
-use codex_config::McpEmaRegistration;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_mcp::ema_auth_scope;
-use codex_rmcp_client::EmaErrorDetail;
-use codex_rmcp_client::EnterpriseOAuthLoginRequest;
-use codex_rmcp_client::perform_enterprise_oauth_login_return_url;
+use omc_config::McpEmaRegistration;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_mcp::ema_auth_scope;
+use omc_rmcp_client::EmaErrorDetail;
+use omc_rmcp_client::EnterpriseOAuthLoginRequest;
+use omc_rmcp_client::perform_enterprise_oauth_login_return_url;
 use futures::FutureExt;
 use tokio::sync::watch;
 
 pub(crate) struct EnterpriseLoginTarget {
     pub(crate) thread_id: String,
-    pub(crate) server_key: codex_mcp::McpServerKey,
+    pub(crate) server_key: omc_mcp::McpServerKey,
     pub(crate) registration: McpEmaRegistration,
 }
 
@@ -146,7 +146,7 @@ impl EnterpriseLoginState {
         };
         let config = thread.runtime_mcp_config_and_context(&config).await.0;
         let auth = self.auth_manager.auth_cached();
-        let servers = codex_mcp::effective_mcp_servers(&config, auth.as_ref());
+        let servers = omc_mcp::effective_mcp_servers(&config, auth.as_ref());
         config.xaa_enabled
             && config.mcp_oauth_credentials_store_mode != OAuthCredentialsStoreMode::Disabled
             && config.auth_keyring_backend_kind == keyring_backend
@@ -163,7 +163,7 @@ impl EnterpriseLoginState {
     pub(crate) async fn start(
         self: &Arc<Self>,
         request: EnterpriseOAuthLoginRequest<'_>,
-        scope: codex_config::McpEmaAuthScope,
+        scope: omc_config::McpEmaAuthScope,
         target: EnterpriseLoginTarget,
     ) -> Result<EnterpriseLogin, JSONRPCErrorError> {
         // MCP requests are not in the account request queue. Serialize start and

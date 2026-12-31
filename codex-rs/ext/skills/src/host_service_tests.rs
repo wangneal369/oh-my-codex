@@ -1,21 +1,21 @@
 use super::*;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::ConfigLayerEntry;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLayerStack;
-use codex_config::ConfigRequirementsToml;
-use codex_exec_server::LOCAL_FS;
-use codex_skills::ImplicitSkillLookup;
-use codex_skills::LoadedSkillRoot;
-use codex_skills::SkillRootSnapshotCache;
-use codex_skills::SkillRootSnapshots;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_absolute_path::test_support::PathBufExt;
-use codex_utils_absolute_path::test_support::PathExt;
-use codex_utils_path_uri::PathUri;
-use codex_utils_plugins::PluginIdentity;
-use codex_utils_plugins::PluginSkillRoot;
-use codex_utils_plugins::SkillDiscoveryMode;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::ConfigLayerEntry;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLayerStack;
+use omc_config::ConfigRequirementsToml;
+use omc_exec_server::LOCAL_FS;
+use omc_skills::ImplicitSkillLookup;
+use omc_skills::LoadedSkillRoot;
+use omc_skills::SkillRootSnapshotCache;
+use omc_skills::SkillRootSnapshots;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::test_support::PathBufExt;
+use omc_utils_absolute_path::test_support::PathExt;
+use omc_utils_path_uri::PathUri;
+use omc_utils_plugins::PluginIdentity;
+use omc_utils_plugins::PluginSkillRoot;
+use omc_utils_plugins::SkillDiscoveryMode;
 use pretty_assertions::assert_eq;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -178,7 +178,7 @@ async fn skills_for_config_with_stack(
     skills_service
         .snapshot_for_config(
             &skills_input,
-            Some(&codex_exec_server::FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS)),
+            Some(&omc_exec_server::FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS)),
         )
         .await
         .outcome()
@@ -254,7 +254,7 @@ async fn skills_for_config_bounds_plugin_generations_and_preserves_live_snapshot
         let snapshot = skills_service
             .snapshot_for_config(
                 &input,
-                Some(&codex_exec_server::FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS)),
+                Some(&omc_exec_server::FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS)),
             )
             .await;
 
@@ -270,7 +270,7 @@ async fn skills_for_config_bounds_plugin_generations_and_preserves_live_snapshot
                 .snapshot_for_config(
                     input,
                     Some(
-                        &codex_exec_server::FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS),
+                        &omc_exec_server::FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS),
                     ),
                 )
                 .await;
@@ -364,7 +364,7 @@ async fn snapshot_for_config_merges_extension_host_and_legacy_plugin_roots() {
     let snapshot = skills_service
         .snapshot_for_config(
             &input,
-            Some(&codex_exec_server::FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS)),
+            Some(&omc_exec_server::FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS)),
         )
         .await;
     let skills = snapshot
@@ -418,7 +418,7 @@ async fn snapshot_for_config_preserves_host_precedence_for_symlinked_plugin_root
 
     assert_eq!(
         outcome.skills,
-        vec![codex_skills::SkillMetadata {
+        vec![omc_skills::SkillMetadata {
             name: "sample:search".to_string(),
             description: "shared skill".to_string(),
             short_description: None,
@@ -531,7 +531,7 @@ async fn skills_for_config_refreshes_cache_when_remote_plugin_id_changes() {
     let plugin_snapshot = skills_service
         .snapshot_for_config(
             &plugin_input,
-            Some(&codex_exec_server::FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS)),
+            Some(&omc_exec_server::FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS)),
         )
         .await;
     fs::write(
@@ -814,8 +814,8 @@ async fn skills_for_cwd_loads_repo_and_user_roots_with_local_fs() {
         .collect::<HashSet<_>>();
     assert!(loaded_names.contains("user-skill"));
     assert!(loaded_names.contains("repo-skill"));
-    let other_file_system: Arc<dyn codex_exec_server::ExecutorFileSystem> =
-        Arc::new(codex_exec_server::LocalFileSystem::unsandboxed());
+    let other_file_system: Arc<dyn omc_exec_server::ExecutorFileSystem> =
+        Arc::new(omc_exec_server::LocalFileSystem::unsandboxed());
     let other_access = FileSystemEnvironmentAccessor::unrestricted(&other_file_system);
     let other_snapshot = skills_service
         .snapshot_for_config(&skills_input, Some(&other_access))
@@ -1002,7 +1002,7 @@ async fn skills_for_cwd_uses_cached_result_until_force_reload() {
         .clone()
         .with_plugin_skill_snapshots(Some(test_plugin_skill_snapshots()));
     let request = skills_service.for_request();
-    let access = codex_exec_server::FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS);
+    let access = omc_exec_server::FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS);
     let (config_snapshot, snapshot_a) = tokio::join!(
         skills_service.snapshot_for_config(&config_input, Some(&access)),
         request.snapshot_for_cwd(

@@ -16,18 +16,18 @@ use crate::environment_selection::TurnEnvironmentState;
 use crate::session::turn_context::TurnContext;
 use crate::session::turn_context::TurnEnvironment;
 use crate::shell::ShellType;
-use codex_environment_id::ModelEnvironmentId;
-use codex_environment_id::RegisteredEnvironmentId;
-use codex_features::Feature;
-use codex_protocol::AgentPath;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::input_text;
-use codex_protocol::protocol::NetworkAccess;
-use codex_state::SessionModelIdMapping;
-use codex_utils_output_truncation::ErrorContextBudget;
-use codex_utils_path_uri::PathUri;
+use omc_environment_id::ModelEnvironmentId;
+use omc_environment_id::RegisteredEnvironmentId;
+use omc_features::Feature;
+use omc_protocol::AgentPath;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::input_text;
+use omc_protocol::protocol::NetworkAccess;
+use omc_state::SessionModelIdMapping;
+use omc_utils_output_truncation::ErrorContextBudget;
+use omc_utils_path_uri::PathUri;
 use entries::Environments;
 use serde::Deserialize;
 use serde::Serialize;
@@ -898,8 +898,8 @@ fn is_legacy_single(environments: &Environments, mode: EnvironmentStatusMode) ->
 
 fn environment_context_markers() -> (&'static str, &'static str) {
     (
-        codex_protocol::protocol::ENVIRONMENT_CONTEXT_OPEN_TAG,
-        codex_protocol::protocol::ENVIRONMENT_CONTEXT_CLOSE_TAG,
+        omc_protocol::protocol::ENVIRONMENT_CONTEXT_OPEN_TAG,
+        omc_protocol::protocol::ENVIRONMENT_CONTEXT_CLOSE_TAG,
     )
 }
 
@@ -915,12 +915,12 @@ pub(crate) fn network_from_turn_context(turn_context: &TurnContext) -> Option<Ne
         network
             .domains
             .as_ref()
-            .and_then(codex_config::NetworkDomainPermissionsToml::allowed_domains)
+            .and_then(omc_config::NetworkDomainPermissionsToml::allowed_domains)
             .unwrap_or_default(),
         network
             .domains
             .as_ref()
-            .and_then(codex_config::NetworkDomainPermissionsToml::denied_domains)
+            .and_then(omc_config::NetworkDomainPermissionsToml::denied_domains)
             .unwrap_or_default(),
     ))
 }

@@ -7,7 +7,7 @@ use crate::markdown_render::local_links::local_image_path;
 use crate::markdown_render::render_markdown_text;
 use crate::markdown_render::sidebar_file_link;
 use crate::terminal_hyperlinks::visible_lines;
-use codex_config::types::TuiRendering;
+use omc_config::types::TuiRendering;
 use pretty_assertions::assert_eq;
 use ratatui::text::Text;
 

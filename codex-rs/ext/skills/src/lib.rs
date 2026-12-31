@@ -31,10 +31,10 @@ mod warnings;
 mod world_state;
 mod world_state_catalogs;
 
-use codex_analytics::SkillInvocation;
-use codex_exec_server::ExecutorFileSystem;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_extension_api::ExtensionFuture;
+use omc_analytics::SkillInvocation;
+use omc_exec_server::ExecutorFileSystem;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_extension_api::ExtensionFuture;
 use std::sync::Arc;
 
 pub use catalog::merge_catalogs;
@@ -83,7 +83,7 @@ pub struct TurnSkillFilesystemGrants {
 
 /// Recognizes persisted explicit skill prompts without exposing their fragment implementation.
 pub fn is_skill_prompt_fragment(text: &str) -> bool {
-    <fragments::SkillInstructions as codex_extension_api::ContextualUserFragment>::matches_text(
+    <fragments::SkillInstructions as omc_extension_api::ContextualUserFragment>::matches_text(
         text,
     )
 }

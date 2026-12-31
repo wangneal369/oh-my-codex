@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use codex_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SessionSource;
 use serde::de::Error as _;
 use serde_json::Value;
 
@@ -27,21 +27,21 @@ mod sqlite_metrics;
 pub mod state_db;
 mod writer_lock;
 
-pub use codex_context_fragments::UNAVAILABLE_IMAGE_TEXT;
-pub use codex_history::CompactedItem;
-pub use codex_history::CompactionResumeMetadata;
-pub use codex_history::InitialHistory;
-pub use codex_history::ResponseItemEnvelope;
-pub use codex_history::ResumedHistory;
-pub use codex_history::RetainedContextEntry;
-pub use codex_history::RetainedContextEvent;
-pub use codex_history::RetainedInputSource;
-pub use codex_history::RolloutItem;
-pub use codex_history::RolloutLine;
-pub use codex_history::next_model_id_ordinals;
-pub use codex_history::resume_multi_agent_version;
-pub use codex_history::stamp_item_ordinals;
-pub(crate) use codex_protocol::protocol;
+pub use omc_context_fragments::UNAVAILABLE_IMAGE_TEXT;
+pub use omc_history::CompactedItem;
+pub use omc_history::CompactionResumeMetadata;
+pub use omc_history::InitialHistory;
+pub use omc_history::ResponseItemEnvelope;
+pub use omc_history::ResumedHistory;
+pub use omc_history::RetainedContextEntry;
+pub use omc_history::RetainedContextEvent;
+pub use omc_history::RetainedInputSource;
+pub use omc_history::RolloutItem;
+pub use omc_history::RolloutLine;
+pub use omc_history::next_model_id_ordinals;
+pub use omc_history::resume_multi_agent_version;
+pub use omc_history::stamp_item_ordinals;
+pub(crate) use omc_protocol::protocol;
 
 /// Parse a single item without the timestamp and ordinal of a rollout line.
 /// Use this for history reads, imports and exports that need the complete record.
@@ -107,7 +107,7 @@ pub static INTERACTIVE_SESSION_SOURCES: LazyLock<Vec<SessionSource>> = LazyLock:
     ]
 });
 
-pub use codex_protocol::protocol::SessionMeta;
+pub use omc_protocol::protocol::SessionMeta;
 pub use compression::RolloutCompressionTrigger;
 pub use compression::RolloutLineReader;
 pub use compression::existing_rollout_path;
@@ -134,12 +134,12 @@ pub fn is_rollout_image_reference(value: impl AsRef<[u8]>) -> bool {
         .starts_with(images::IMAGE_REFERENCE_PREFIX.as_bytes())
 }
 
-pub use codex_state::rollout_images::FILENAME as IMAGE_DB_FILENAME;
-pub use codex_state::rollout_images::FeedbackImages;
-pub use codex_state::rollout_images::RolloutImageDb;
-pub use codex_state::rollout_images::RolloutImageOwner;
-pub use codex_state::rollout_images::has_thread_images;
-pub use codex_state::rollout_images::image_db_path;
+pub use omc_state::rollout_images::FILENAME as IMAGE_DB_FILENAME;
+pub use omc_state::rollout_images::FeedbackImages;
+pub use omc_state::rollout_images::RolloutImageDb;
+pub use omc_state::rollout_images::RolloutImageOwner;
+pub use omc_state::rollout_images::has_thread_images;
+pub use omc_state::rollout_images::image_db_path;
 pub use config::Config;
 pub use config::RolloutConfig;
 pub use config::RolloutConfigView;

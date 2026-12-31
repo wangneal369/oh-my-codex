@@ -29,90 +29,90 @@ use crate::tools::sandboxing::ApprovalAction;
 use crate::tools::sandboxing::ToolError;
 use crate::turn_metadata::ExecutionMetadata;
 use anyhow::Context;
-use codex_analytics::AppInvocation;
-use codex_analytics::ElicitationType;
-use codex_analytics::InvocationType;
-use codex_analytics::McpToolCallElicitation;
-use codex_analytics::build_track_events_context;
-use codex_api::HostedFileUploadContext;
-use codex_config::ConfigLayerSource;
-use codex_config::types::AppToolApproval;
-use codex_config::types::ApprovalsReviewer;
-use codex_extension_api::ConversationHistorySnapshot;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::McpToolContext;
-use codex_extension_api::ToolLifecycleContributor;
-use codex_features::Feature;
-use codex_file_system::FileSystemSandboxContext;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_mcp::MCP_TOOL_CODEX_APPS_META_KEY;
-use codex_mcp::McpPermissionPromptAutoApproveContext;
-use codex_mcp::McpPermissionSource;
-use codex_mcp::McpServerKey;
-use codex_mcp::McpToolRequestMetaHook;
-use codex_mcp::PreparedMcpCall;
-use codex_mcp::SandboxState;
-use codex_mcp::ToolInfo;
-use codex_mcp::auth_elicitation_completed_result;
-use codex_mcp::build_auth_elicitation_plan;
-use codex_mcp::is_connector_auth_failure_from_tool_result;
-use codex_mcp::mcp_permission_prompt_is_auto_approved;
-use codex_prompts::ResolvedModelMessages;
-use codex_protocol::ThreadId;
-use codex_protocol::approvals::ElicitationRequest;
-use codex_protocol::items::McpAppDisplayMode;
-use codex_protocol::items::McpAppUi;
-use codex_protocol::items::McpToolCallError;
-use codex_protocol::items::McpToolCallItem;
-use codex_protocol::items::McpToolCallStatus;
-use codex_protocol::items::TurnItem;
-use codex_protocol::mcp::CONFIRMATION_POLICIES_META_KEY;
-use codex_protocol::mcp::CallToolResult;
-use codex_protocol::mcp::is_node_repl_backed_connector;
-use codex_protocol::mcp::is_node_repl_backed_server;
-use codex_protocol::mcp_approval_meta::APPROVAL_KIND_KEY as MCP_TOOL_APPROVAL_KIND_KEY;
-use codex_protocol::mcp_approval_meta::APPROVAL_KIND_MCP_TOOL_CALL as MCP_TOOL_APPROVAL_KIND_MCP_TOOL_CALL;
-use codex_protocol::mcp_approval_meta::CANCELLATION_REASON_KEY;
-use codex_protocol::mcp_approval_meta::CONNECTOR_DESCRIPTION_KEY as MCP_TOOL_APPROVAL_CONNECTOR_DESCRIPTION_KEY;
-use codex_protocol::mcp_approval_meta::CONNECTOR_ID_KEY as MCP_TOOL_APPROVAL_CONNECTOR_ID_KEY;
-use codex_protocol::mcp_approval_meta::CONNECTOR_NAME_KEY as MCP_TOOL_APPROVAL_CONNECTOR_NAME_KEY;
-use codex_protocol::mcp_approval_meta::CONVERSATION_GRANT_KEY;
-use codex_protocol::mcp_approval_meta::McpApprovalCancellationReason;
-use codex_protocol::mcp_approval_meta::PERSIST_ALWAYS as MCP_TOOL_APPROVAL_PERSIST_ALWAYS;
-use codex_protocol::mcp_approval_meta::PERSIST_KEY as MCP_TOOL_APPROVAL_PERSIST_KEY;
-use codex_protocol::mcp_approval_meta::PERSIST_SESSION as MCP_TOOL_APPROVAL_PERSIST_SESSION;
-use codex_protocol::mcp_approval_meta::SOURCE_CONNECTOR as MCP_TOOL_APPROVAL_SOURCE_CONNECTOR;
-use codex_protocol::mcp_approval_meta::SOURCE_KEY as MCP_TOOL_APPROVAL_SOURCE_KEY;
-use codex_protocol::mcp_approval_meta::TOOL_ANNOTATIONS_KEY as MCP_TOOL_APPROVAL_TOOL_ANNOTATIONS_KEY;
-use codex_protocol::mcp_approval_meta::TOOL_DESCRIPTION_KEY as MCP_TOOL_APPROVAL_TOOL_DESCRIPTION_KEY;
-use codex_protocol::mcp_approval_meta::TOOL_NAME_KEY as MCP_TOOL_APPROVAL_TOOL_NAME_KEY;
-use codex_protocol::mcp_approval_meta::TOOL_PARAMS_DISPLAY_KEY as MCP_TOOL_APPROVAL_TOOL_PARAMS_DISPLAY_KEY;
-use codex_protocol::mcp_approval_meta::TOOL_PARAMS_KEY as MCP_TOOL_APPROVAL_TOOL_PARAMS_KEY;
-use codex_protocol::mcp_approval_meta::TOOL_TITLE_KEY as MCP_TOOL_APPROVAL_TOOL_TITLE_KEY;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::McpInvocation;
-use codex_protocol::protocol::McpToolCallProgressEvent;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::request_user_input::RequestUserInputAnswer;
-use codex_protocol::request_user_input::RequestUserInputArgs;
-use codex_protocol::request_user_input::RequestUserInputQuestion;
-use codex_protocol::request_user_input::RequestUserInputQuestionOption;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_rmcp_client::ElicitationAction;
-use codex_rmcp_client::ElicitationResponse;
-use codex_rmcp_client::TaskProgress;
-use codex_rollout::state_db;
-use codex_tool_call_id::ToolCallId;
-use codex_tools::ToolName;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_output_truncation::TruncationPolicy;
-use codex_utils_output_truncation::truncate_mcp_tool_result;
-use codex_utils_output_truncation::truncate_text;
-use codex_utils_path_uri::PathUri;
-use codex_utils_pty::DEFAULT_OUTPUT_BYTES_CAP;
-use codex_utils_string::truncate_middle_with_marker;
+use omc_analytics::AppInvocation;
+use omc_analytics::ElicitationType;
+use omc_analytics::InvocationType;
+use omc_analytics::McpToolCallElicitation;
+use omc_analytics::build_track_events_context;
+use omc_api::HostedFileUploadContext;
+use omc_config::ConfigLayerSource;
+use omc_config::types::AppToolApproval;
+use omc_config::types::ApprovalsReviewer;
+use omc_extension_api::ConversationHistorySnapshot;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::McpToolContext;
+use omc_extension_api::ToolLifecycleContributor;
+use omc_features::Feature;
+use omc_file_system::FileSystemSandboxContext;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_mcp::MCP_TOOL_CODEX_APPS_META_KEY;
+use omc_mcp::McpPermissionPromptAutoApproveContext;
+use omc_mcp::McpPermissionSource;
+use omc_mcp::McpServerKey;
+use omc_mcp::McpToolRequestMetaHook;
+use omc_mcp::PreparedMcpCall;
+use omc_mcp::SandboxState;
+use omc_mcp::ToolInfo;
+use omc_mcp::auth_elicitation_completed_result;
+use omc_mcp::build_auth_elicitation_plan;
+use omc_mcp::is_connector_auth_failure_from_tool_result;
+use omc_mcp::mcp_permission_prompt_is_auto_approved;
+use omc_prompts::ResolvedModelMessages;
+use omc_protocol::ThreadId;
+use omc_protocol::approvals::ElicitationRequest;
+use omc_protocol::items::McpAppDisplayMode;
+use omc_protocol::items::McpAppUi;
+use omc_protocol::items::McpToolCallError;
+use omc_protocol::items::McpToolCallItem;
+use omc_protocol::items::McpToolCallStatus;
+use omc_protocol::items::TurnItem;
+use omc_protocol::mcp::CONFIRMATION_POLICIES_META_KEY;
+use omc_protocol::mcp::CallToolResult;
+use omc_protocol::mcp::is_node_repl_backed_connector;
+use omc_protocol::mcp::is_node_repl_backed_server;
+use omc_protocol::mcp_approval_meta::APPROVAL_KIND_KEY as MCP_TOOL_APPROVAL_KIND_KEY;
+use omc_protocol::mcp_approval_meta::APPROVAL_KIND_MCP_TOOL_CALL as MCP_TOOL_APPROVAL_KIND_MCP_TOOL_CALL;
+use omc_protocol::mcp_approval_meta::CANCELLATION_REASON_KEY;
+use omc_protocol::mcp_approval_meta::CONNECTOR_DESCRIPTION_KEY as MCP_TOOL_APPROVAL_CONNECTOR_DESCRIPTION_KEY;
+use omc_protocol::mcp_approval_meta::CONNECTOR_ID_KEY as MCP_TOOL_APPROVAL_CONNECTOR_ID_KEY;
+use omc_protocol::mcp_approval_meta::CONNECTOR_NAME_KEY as MCP_TOOL_APPROVAL_CONNECTOR_NAME_KEY;
+use omc_protocol::mcp_approval_meta::CONVERSATION_GRANT_KEY;
+use omc_protocol::mcp_approval_meta::McpApprovalCancellationReason;
+use omc_protocol::mcp_approval_meta::PERSIST_ALWAYS as MCP_TOOL_APPROVAL_PERSIST_ALWAYS;
+use omc_protocol::mcp_approval_meta::PERSIST_KEY as MCP_TOOL_APPROVAL_PERSIST_KEY;
+use omc_protocol::mcp_approval_meta::PERSIST_SESSION as MCP_TOOL_APPROVAL_PERSIST_SESSION;
+use omc_protocol::mcp_approval_meta::SOURCE_CONNECTOR as MCP_TOOL_APPROVAL_SOURCE_CONNECTOR;
+use omc_protocol::mcp_approval_meta::SOURCE_KEY as MCP_TOOL_APPROVAL_SOURCE_KEY;
+use omc_protocol::mcp_approval_meta::TOOL_ANNOTATIONS_KEY as MCP_TOOL_APPROVAL_TOOL_ANNOTATIONS_KEY;
+use omc_protocol::mcp_approval_meta::TOOL_DESCRIPTION_KEY as MCP_TOOL_APPROVAL_TOOL_DESCRIPTION_KEY;
+use omc_protocol::mcp_approval_meta::TOOL_NAME_KEY as MCP_TOOL_APPROVAL_TOOL_NAME_KEY;
+use omc_protocol::mcp_approval_meta::TOOL_PARAMS_DISPLAY_KEY as MCP_TOOL_APPROVAL_TOOL_PARAMS_DISPLAY_KEY;
+use omc_protocol::mcp_approval_meta::TOOL_PARAMS_KEY as MCP_TOOL_APPROVAL_TOOL_PARAMS_KEY;
+use omc_protocol::mcp_approval_meta::TOOL_TITLE_KEY as MCP_TOOL_APPROVAL_TOOL_TITLE_KEY;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::McpInvocation;
+use omc_protocol::protocol::McpToolCallProgressEvent;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::request_user_input::RequestUserInputAnswer;
+use omc_protocol::request_user_input::RequestUserInputArgs;
+use omc_protocol::request_user_input::RequestUserInputQuestion;
+use omc_protocol::request_user_input::RequestUserInputQuestionOption;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_rmcp_client::ElicitationAction;
+use omc_rmcp_client::ElicitationResponse;
+use omc_rmcp_client::TaskProgress;
+use omc_rollout::state_db;
+use omc_tool_call_id::ToolCallId;
+use omc_tools::ToolName;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_output_truncation::TruncationPolicy;
+use omc_utils_output_truncation::truncate_mcp_tool_result;
+use omc_utils_output_truncation::truncate_text;
+use omc_utils_path_uri::PathUri;
+use omc_utils_pty::DEFAULT_OUTPUT_BYTES_CAP;
+use omc_utils_string::truncate_middle_with_marker;
 use futures::future::BoxFuture;
 use rmcp::model::ToolAnnotations;
 use serde::Deserialize;
@@ -774,7 +774,7 @@ async fn handle_approved_mcp_tool_call(
                                 &step_context.extension_data,
                                 &mcp_tool,
                                 &mut request_meta,
-                                codex_api::SEARCH_MCP_CONTEXT_KEY,
+                                omc_api::SEARCH_MCP_CONTEXT_KEY,
                             )
                             .inspect_err(|_| crate::search_mcp::record_execution_denied(sess))?;
                         }
@@ -789,11 +789,11 @@ async fn handle_approved_mcp_tool_call(
                         message
                     }
                     Err(error) => {
-                        request_error_code = codex_rmcp_client::request_error_code(&error);
+                        request_error_code = omc_rmcp_client::request_error_code(&error);
                         // Preserve only the numeric protocol code, never the server's
                         // message or arbitrary data (which may contain user content).
                         request_rpc_error_code =
-                            codex_rmcp_client::mcp_error(&error).map(|error| error.code.0);
+                            omc_rmcp_client::mcp_error(&error).map(|error| error.code.0);
                         format!("tool call error: {error:?}")
                     }
                 });
@@ -1179,7 +1179,7 @@ fn sandbox_cwd_for_mcp_server(step_context: &StepContext, environment_id: &str) 
         return Some(environment.cwd().clone());
     }
 
-    if environment_id == codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID {
+    if environment_id == omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID {
         #[allow(deprecated)]
         return Some(PathUri::from_abs_path(&step_context.turn.cwd));
     }
@@ -1470,7 +1470,7 @@ impl McpToolApprovalMetadata {
 
 pub(crate) struct McpToolApprovalContext {
     pub(crate) invocation: Option<McpInvocation>,
-    pub(crate) invocation_trace: Option<codex_otel::SpanLink>,
+    pub(crate) invocation_trace: Option<omc_otel::SpanLink>,
     pub(crate) metadata: McpToolApprovalMetadata,
     pub(crate) review_context: GuardianReviewContext,
     pub(crate) requested_reviewer: ApprovalsReviewer,
@@ -1511,7 +1511,7 @@ impl Session {
                 &invocation.server,
                 metadata.connector_id.as_deref(),
             )
-            .then(|| codex_otel::SpanLink::capture(&Span::current()))
+            .then(|| omc_otel::SpanLink::capture(&Span::current()))
             .flatten(),
             metadata,
             review_context,
@@ -1590,7 +1590,7 @@ fn build_mcp_tool_call_request_meta(
         if is_node_repl_backed_connector(
             server,
             metadata.and_then(|metadata| metadata.connector_id.as_deref()),
-        ) && let Some(sku) = codex_otel::bounded_product_sku(
+        ) && let Some(sku) = omc_otel::bounded_product_sku(
             step_context.turn.config.apps_mcp_product_sku.as_deref(),
         ) {
             turn_metadata.insert("product_sku".to_string(), serde_json::json!(sku));
@@ -1859,7 +1859,7 @@ async fn prepare_mcp_tool_approval(
     invocation: &McpInvocation,
     hook_tool_name: &HookToolName,
     metadata: &McpToolApprovalMetadata,
-    config: &codex_mcp::McpConfig,
+    config: &omc_mcp::McpConfig,
     permission_source: McpPermissionSource<'_>,
     environment_id: &str,
     server_key: &McpServerKey,
@@ -1987,7 +1987,7 @@ async fn maybe_request_mcp_tool_approval(
     invocation_tool_name: &ToolName,
     hook_tool_name: &HookToolName,
     metadata: &McpToolApprovalMetadata,
-    config: &codex_mcp::McpConfig,
+    config: &omc_mcp::McpConfig,
     permission_source: McpPermissionSource<'_>,
     environment_id: &str,
     server_key: &McpServerKey,
@@ -2370,7 +2370,7 @@ const APP_CONFIG_BLOCKED: &str = "MCP tool call blocked by app configuration";
 
 fn model_app_approval(
     _sess: &Session,
-    _config: &codex_mcp::McpConfig,
+    _config: &omc_mcp::McpConfig,
     _metadata: &McpToolApprovalMetadata,
     _tool_name: &str,
 ) -> Result<(AppToolApproval, Option<ApprovalsReviewer>), String> {
@@ -2383,7 +2383,7 @@ fn mcp_tool_approval_policy(
     metadata: &McpToolApprovalMetadata,
     encrypted_call: Option<crate::guardian::EncryptedMcpCall>,
 ) -> Result<McpToolApprovalPolicy, String> {
-    let encrypted = codex_tools::has_encrypted_arguments(&call.tool_info().tool.input_schema);
+    let encrypted = omc_tools::has_encrypted_arguments(&call.tool_info().tool.input_schema);
     if encrypted != encrypted_call.is_some()
         || encrypted
     {
@@ -2437,7 +2437,7 @@ fn mcp_tool_approval_policy(
 }
 
 fn app_tool_policy(
-    _config: &codex_mcp::McpConfig,
+    _config: &omc_mcp::McpConfig,
     _metadata: &McpToolApprovalMetadata,
     _tool_name: &str,
 ) -> AppToolPolicy {
@@ -3115,7 +3115,7 @@ fn user_mcp_server_is_configured(config: &Config, server: &str) -> anyhow::Resul
         return Ok(false);
     };
     let servers =
-        HashMap::<String, codex_config::types::McpServerConfig>::deserialize(mcp_servers_toml)?;
+        HashMap::<String, omc_config::types::McpServerConfig>::deserialize(mcp_servers_toml)?;
     Ok(servers.contains_key(server))
 }
 
@@ -3137,7 +3137,7 @@ fn project_mcp_tool_approval_config_folder(
                 .and_then(|table| table.get("mcp_servers"))
                 .cloned()
                 .and_then(|value| {
-                    HashMap::<String, codex_config::types::McpServerConfig>::deserialize(value).ok()
+                    HashMap::<String, omc_config::types::McpServerConfig>::deserialize(value).ok()
                 })?;
             if servers.contains_key(server) {
                 layer.config_folder()

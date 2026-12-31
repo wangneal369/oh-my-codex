@@ -9,26 +9,26 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 
 use anyhow::Context;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_exec_server::Environment;
-use codex_exec_server::ExecServerError;
-use codex_exec_server::HttpClient;
-use codex_exec_server::HttpRedirectPolicy;
-use codex_exec_server::HttpRequestParams;
-use codex_exec_server::HttpRequestResponse;
-use codex_exec_server::HttpResponseBodyStream;
-use codex_rmcp_client::McpProtocolMode;
-use codex_rmcp_client::RmcpClient;
-use codex_rmcp_client::StoredOAuthCredentialSnapshot;
-use codex_rmcp_client::StoredOAuthTokens;
-use codex_rmcp_client::StreamableHttpBearerToken;
-use codex_rmcp_client::StreamableHttpRedirectMode;
-use codex_rmcp_client::WrappedOAuthTokenResponse;
-use codex_rmcp_client::delete_enterprise_oauth_tokens;
-use codex_rmcp_client::delete_oauth_tokens;
-use codex_rmcp_client::save_oauth_tokens;
-use codex_rmcp_client::stored_oauth_credential_snapshot;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_exec_server::Environment;
+use omc_exec_server::ExecServerError;
+use omc_exec_server::HttpClient;
+use omc_exec_server::HttpRedirectPolicy;
+use omc_exec_server::HttpRequestParams;
+use omc_exec_server::HttpRequestResponse;
+use omc_exec_server::HttpResponseBodyStream;
+use omc_rmcp_client::McpProtocolMode;
+use omc_rmcp_client::RmcpClient;
+use omc_rmcp_client::StoredOAuthCredentialSnapshot;
+use omc_rmcp_client::StoredOAuthTokens;
+use omc_rmcp_client::StreamableHttpBearerToken;
+use omc_rmcp_client::StreamableHttpRedirectMode;
+use omc_rmcp_client::WrappedOAuthTokenResponse;
+use omc_rmcp_client::delete_enterprise_oauth_tokens;
+use omc_rmcp_client::delete_oauth_tokens;
+use omc_rmcp_client::save_oauth_tokens;
+use omc_rmcp_client::stored_oauth_credential_snapshot;
 use futures::future::BoxFuture;
 use keyring::credential::Credential;
 use keyring::credential::CredentialApi;
@@ -211,7 +211,7 @@ async fn transport_provided_bearer_token_avoids_placeholder_headers_and_redirect
         /*auth_provider*/ None,
         McpProtocolMode::Legacy,
         StreamableHttpRedirectMode::AgentPluginV1,
-        codex_rmcp_client::McpOAuthRefreshMode::Legacy,
+        omc_rmcp_client::McpOAuthRefreshMode::Legacy,
         /*request_hook*/ None,
     )
     .await?;

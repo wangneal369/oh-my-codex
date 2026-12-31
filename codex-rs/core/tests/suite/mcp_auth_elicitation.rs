@@ -1,38 +1,38 @@
 //! Exercise MCP analytics with real Core sessions and a mock analytics backend.
 
 use anyhow::Result;
-use codex_analytics::AnalyticsEventsClient;
-use codex_analytics::AppServerRpcTransport;
-use codex_app_server_protocol as app;
-use codex_core::McpRefreshReason;
-use codex_core::RestrictRootCapabilities;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_core::TurnInputSubmission;
-use codex_core::config::Constrained;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::McpToolResultInput;
-use codex_extension_api::ToolLifecycleContributor;
-use codex_extension_api::ToolLifecycleFuture;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_mcp::McpSnapshotDetail;
-use codex_protocol::SessionId;
-use codex_protocol::approvals::ElicitationRequest;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::items::McpToolCallStatus;
-use codex_protocol::items::TurnItem;
-use codex_protocol::mcp::CallToolResult;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::ElicitationAction;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
+use omc_analytics::AnalyticsEventsClient;
+use omc_analytics::AppServerRpcTransport;
+use omc_app_server_protocol as app;
+use omc_core::McpRefreshReason;
+use omc_core::RestrictRootCapabilities;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_core::TurnInputSubmission;
+use omc_core::config::Constrained;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::McpToolResultInput;
+use omc_extension_api::ToolLifecycleContributor;
+use omc_extension_api::ToolLifecycleFuture;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_mcp::McpSnapshotDetail;
+use omc_protocol::SessionId;
+use omc_protocol::approvals::ElicitationRequest;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::items::McpToolCallStatus;
+use omc_protocol::items::TurnItem;
+use omc_protocol::mcp::CallToolResult;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::ElicitationAction;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
 use core_test_support::AnswerPrompt;
 use core_test_support::PathExt;
 use core_test_support::apps_test_server::AppsTestServer;
@@ -155,7 +155,7 @@ pub(super) async fn analytics_client(server: &MockServer) -> AnalyticsEventsClie
         .await;
 
     AnalyticsEventsClient::new(
-        codex_core::test_support::auth_manager_from_auth(
+        omc_core::test_support::auth_manager_from_auth(
             CodexAuth::create_dummy_chatgpt_auth_for_testing(),
         ),
         server.uri(),
@@ -427,7 +427,7 @@ approvals_reviewer = "user"
                             assert_eq!(recorded_apps_tool_calls(&server).await.len(), 1);
                             assert_eq!(
                                 request.id,
-                                codex_protocol::mcp::RequestId::String(format!(
+                                omc_protocol::mcp::RequestId::String(format!(
                                     "codex_apps_auth_{CALL_ID}"
                                 ))
                             );

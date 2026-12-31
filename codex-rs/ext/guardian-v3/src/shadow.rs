@@ -8,16 +8,16 @@ use std::sync::PoisonError;
 use std::sync::Weak;
 
 use anyhow::Context;
-use codex_core::CodexThread;
-use codex_core::config::Config;
-use codex_core::guardian_review::ShadowReviewer;
-use codex_core::guardian_review::ShadowVariant;
-use codex_extension_api::ConfigContributor;
-use codex_extension_api::ExtensionData;
-use codex_features::GuardianV3ShadowVariantSplit;
-use codex_guardian_reviewer::routes_approval_policy_to_guardian;
-use codex_protocol::AgentPath;
-use codex_protocol::ThreadId;
+use omc_core::CodexThread;
+use omc_core::config::Config;
+use omc_core::guardian_review::ShadowReviewer;
+use omc_core::guardian_review::ShadowVariant;
+use omc_extension_api::ConfigContributor;
+use omc_extension_api::ExtensionData;
+use omc_features::GuardianV3ShadowVariantSplit;
+use omc_guardian_reviewer::routes_approval_policy_to_guardian;
+use omc_protocol::AgentPath;
+use omc_protocol::ThreadId;
 use sha2::Digest;
 use sha2::Sha256;
 use tokio_util::task::TaskTracker;
@@ -77,8 +77,8 @@ impl Enrollment {
             variant,
             counted: Once::new(),
             state: Mutex::new(State::PendingStart(IntakeStart::Initial(
-                codex_protocol::protocol::ThreadHistoryMode::Paginated,
-                codex_history::HistoryInitialization::New,
+                omc_protocol::protocol::ThreadHistoryMode::Paginated,
+                omc_history::HistoryInitialization::New,
             ))),
             tasks: TaskTracker::new(),
         }

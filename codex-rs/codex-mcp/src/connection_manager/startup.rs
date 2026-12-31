@@ -2,16 +2,16 @@ use std::collections::HashMap;
 
 use anyhow::Result;
 use async_channel::Sender;
-use codex_api::SharedAuthProvider;
-use codex_config::McpServerAuth;
-use codex_config::McpServerConfig;
-use codex_config::McpServerTransportConfig;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::McpStartupFailureReason;
-use codex_protocol::protocol::McpStartupUpdateEvent;
-use codex_rmcp_client::McpAuthState;
-use codex_rmcp_client::McpLoginRequirement;
+use omc_api::SharedAuthProvider;
+use omc_config::McpServerAuth;
+use omc_config::McpServerConfig;
+use omc_config::McpServerTransportConfig;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::McpStartupFailureReason;
+use omc_protocol::protocol::McpStartupUpdateEvent;
+use omc_rmcp_client::McpAuthState;
+use omc_rmcp_client::McpLoginRequirement;
 
 use crate::mcp::CODEX_APPS_MCP_SERVER_NAME;
 use crate::rmcp_client::DEFAULT_STARTUP_TIMEOUT;

@@ -5,8 +5,8 @@
 //! both answers because removing rollback markers must not change what the next resume sends to
 //! the model.
 
-use codex_protocol::protocol::EventMsg;
-use codex_rollout::RolloutItem;
+use omc_protocol::protocol::EventMsg;
+use omc_rollout::RolloutItem;
 
 use super::rollback;
 

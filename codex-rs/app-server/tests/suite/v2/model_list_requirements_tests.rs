@@ -5,18 +5,18 @@ use anyhow::Result;
 use app_test_support::ChatGptAuthFixture;
 use app_test_support::TestAppServer;
 use app_test_support::write_chatgpt_auth;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ConfigWriteResponse;
-use codex_app_server_protocol::LoginAccountResponse;
-use codex_app_server_protocol::LogoutAccountResponse;
-use codex_app_server_protocol::ModelListParams;
-use codex_app_server_protocol::ModelListResponse;
-use codex_app_server_protocol::ModelProviderConfigWriteResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::WriteStatus;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelsResponse;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ConfigWriteResponse;
+use omc_app_server_protocol::LoginAccountResponse;
+use omc_app_server_protocol::LogoutAccountResponse;
+use omc_app_server_protocol::ModelListParams;
+use omc_app_server_protocol::ModelListResponse;
+use omc_app_server_protocol::ModelProviderConfigWriteResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::WriteStatus;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelsResponse;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::time::Duration;
@@ -131,11 +131,11 @@ requires_openai_auth = true
             "model_provider = 'gateway'\n[features]\napi_key_model_discovery = true\n{providers}"
         ),
     )?;
-    codex_login::login_with_api_key(
+    omc_login::login_with_api_key(
         home.path(),
         "sk-initial-catalog-test",
         AuthCredentialsStoreMode::File,
-        codex_login::AuthKeyringBackendKind::default(),
+        omc_login::AuthKeyringBackendKind::default(),
     )?;
     let requirements_path = home.path().join("requirements.toml");
     std::fs::write(

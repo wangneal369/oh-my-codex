@@ -1,18 +1,18 @@
 //! Active settings keep environment selection and model changes scoped to the running turn.
 
 use super::*;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_extension_api::ExtensionDataInit;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ThreadStartInput;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_protocol::capabilities::EnvironmentCapabilityRoots;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::TurnEnvironmentRequests;
-use codex_protocol::protocol::TurnEnvironmentSelection;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_extension_api::ExtensionDataInit;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ThreadStartInput;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_protocol::capabilities::EnvironmentCapabilityRoots;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::TurnEnvironmentRequests;
+use omc_protocol::protocol::TurnEnvironmentSelection;
 use core_test_support::submit_thread_settings;
 use core_test_support::test_codex::environment_config_for_selection;
 use pretty_assertions::assert_eq;

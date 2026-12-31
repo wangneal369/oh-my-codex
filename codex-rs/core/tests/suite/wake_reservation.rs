@@ -5,38 +5,38 @@ use std::sync::atomic::AtomicBool;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 
-use codex_config::CloudConfigBundleLoader;
-use codex_config::LoaderOverrides;
-use codex_config::loader::load_guardian_policy_snapshot;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::ConfigRefreshOutcome;
-use codex_core::TurnInputRequest;
-use codex_core::config::Config;
-use codex_exec_server::LOCAL_FS;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::TurnLifecycleContributor;
-use codex_extension_api::TurnStartInput;
-use codex_extension_api::TurnStopInput;
-use codex_extension_items::sleep::SleepItem;
-use codex_http_client::HttpClientFactory;
-use codex_login::AuthManager;
-use codex_models_manager::ModelsManagerConfig;
-use codex_models_manager::bundled_models_response;
-use codex_models_manager::manager::ModelsManager;
-use codex_models_manager::manager::ModelsManagerFuture;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_models_manager::manager::StaticModelsManager;
-use codex_protocol::AgentPath;
-use codex_protocol::config_types::CollaborationModeMask;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::Op;
-use codex_protocol::user_input::UserInput;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::LoaderOverrides;
+use omc_config::loader::load_guardian_policy_snapshot;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::ConfigRefreshOutcome;
+use omc_core::TurnInputRequest;
+use omc_core::config::Config;
+use omc_exec_server::LOCAL_FS;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::TurnLifecycleContributor;
+use omc_extension_api::TurnStartInput;
+use omc_extension_api::TurnStopInput;
+use omc_extension_items::sleep::SleepItem;
+use omc_http_client::HttpClientFactory;
+use omc_login::AuthManager;
+use omc_models_manager::ModelsManagerConfig;
+use omc_models_manager::bundled_models_response;
+use omc_models_manager::manager::ModelsManager;
+use omc_models_manager::manager::ModelsManagerFuture;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_models_manager::manager::StaticModelsManager;
+use omc_protocol::AgentPath;
+use omc_protocol::config_types::CollaborationModeMask;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::Op;
+use omc_protocol::user_input::UserInput;
 use core_test_support::responses;
 use core_test_support::test_codex::test_codex;
 use core_test_support::wait_for_event;
@@ -68,7 +68,7 @@ impl GatedModelsManager {
             inner: StaticModelsManager::new(
                 /*auth_manager*/ None,
                 catalog,
-                codex_models_manager::ModelOrigin::ExplicitConfig,
+                omc_models_manager::ModelOrigin::ExplicitConfig,
             ),
             gate_next_lookup: AtomicBool::new(false),
             context_build: Gate::default(),
@@ -90,7 +90,7 @@ impl ModelsManager for GatedModelsManager {
         &self,
         strategy: RefreshStrategy,
         factory: HttpClientFactory,
-    ) -> ModelsManagerFuture<'_, Vec<codex_models_manager::CatalogModel>> {
+    ) -> ModelsManagerFuture<'_, Vec<omc_models_manager::CatalogModel>> {
         self.inner.model_catalog_with_origins(strategy, factory)
     }
 
@@ -112,7 +112,7 @@ impl ModelsManager for GatedModelsManager {
 
     fn refresh_if_new_etag(
         &self,
-        hint: codex_models_manager::EtagHint,
+        hint: omc_models_manager::EtagHint,
         factory: HttpClientFactory,
     ) -> ModelsManagerFuture<'_, ()> {
         self.inner.refresh_if_new_etag(hint, factory)
@@ -122,7 +122,7 @@ impl ModelsManager for GatedModelsManager {
         &'a self,
         model: &'a str,
         config: &'a ModelsManagerConfig,
-    ) -> ModelsManagerFuture<'a, codex_models_manager::CatalogModel> {
+    ) -> ModelsManagerFuture<'a, omc_models_manager::CatalogModel> {
         Box::pin(async move {
             if self.gate_next_lookup.swap(/*val*/ false, Ordering::SeqCst) {
                 self.context_build.entered.notify_one();
@@ -195,7 +195,7 @@ async fn interrupt_during_wake_context_construction_does_not_start_turn() -> any
         .environment_selections()
         .await
         .iter()
-        .any(|selection| selection.environment_id == codex_exec_server::LOCAL_ENVIRONMENT_ID)
+        .any(|selection| selection.environment_id == omc_exec_server::LOCAL_ENVIRONMENT_ID)
         .then(|| test.config.cwd.as_path().to_path_buf());
     #[cfg(unix)]
     if let Some(root) = &git_root {
@@ -225,7 +225,7 @@ async fn interrupt_during_wake_context_construction_does_not_start_turn() -> any
     sleeping_turn.stop.entered.notified().await;
     #[cfg(unix)]
     if let Some(root) = &git_root {
-        codex_git_utils::get_worktree_status_in_repo(root, root)
+        omc_git_utils::get_worktree_status_in_repo(root, root)
             .await
             .ok_or_else(|| anyhow::anyhow!("initial status should complete"))?;
         std::fs::create_dir_all(root.join(".git/info"))?;

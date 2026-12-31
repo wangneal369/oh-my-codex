@@ -1,6 +1,6 @@
 use super::*;
 use chrono::TimeDelta;
-use codex_login::AuthHeaders;
+use omc_login::AuthHeaders;
 use pretty_assertions::assert_eq;
 
 #[test]
@@ -62,7 +62,7 @@ fn global_catalog_cache_reuses_legacy_cache_file() {
         "schema_version": REMOTE_PLUGIN_CATALOG_DISK_CACHE_SCHEMA_VERSION,
         "plugins": [],
     });
-    codex_utils_path::write_atomically(&legacy_cache_path, &legacy_cache.to_string())
+    omc_utils_path::write_atomically(&legacy_cache_path, &legacy_cache.to_string())
         .expect("write legacy cache");
 
     let cached = load_cached_directory_plugins::<RemotePluginDirectoryItem>(
@@ -128,7 +128,7 @@ fn freshness_probe_defers_plugin_validation_until_full_read() {
             r#"{{"schema_version":{version},"fetched_at":"{expired_at}","plugins":{{}}}}{padding}"#
         ),
     ] {
-        codex_utils_path::write_atomically(&path, &contents).expect("write invalid cache");
+        omc_utils_path::write_atomically(&path, &contents).expect("write invalid cache");
         assert!(
             !probe(RemotePluginCatalogCacheMode::PreferFreshCache),
             "{contents}"
@@ -139,7 +139,7 @@ fn freshness_probe_defers_plugin_validation_until_full_read() {
     let expired = format!(
         r#"{{"note":"[","fetched\u005fat":"{expired_at}","schema_version":{version},"plugins":[{padding}"#
     );
-    codex_utils_path::write_atomically(&path, &expired).expect("write expired cache");
+    omc_utils_path::write_atomically(&path, &expired).expect("write expired cache");
     assert!(!probe(RemotePluginCatalogCacheMode::PreferFreshCache));
     assert!(path.exists());
     assert!(!probe(RemotePluginCatalogCacheMode::PreferCache));
@@ -147,7 +147,7 @@ fn freshness_probe_defers_plugin_validation_until_full_read() {
 
     let reordered =
         format!(r#"{{"plugins":[{padding}],"schema_version":{version},"fetched_at":{now}}}"#);
-    codex_utils_path::write_atomically(&path, &reordered).expect("write reordered cache");
+    omc_utils_path::write_atomically(&path, &reordered).expect("write reordered cache");
     assert!(probe(RemotePluginCatalogCacheMode::PreferFreshCache));
 
     let contents = serde_json::json!({
@@ -155,7 +155,7 @@ fn freshness_probe_defers_plugin_validation_until_full_read() {
         "fetched_at": Utc::now(),
         "plugins": [{}],
     });
-    codex_utils_path::write_atomically(&path, &contents.to_string()).expect("write invalid plugin");
+    omc_utils_path::write_atomically(&path, &contents.to_string()).expect("write invalid plugin");
     assert!(probe(RemotePluginCatalogCacheMode::PreferFreshCache));
     assert!(
         load_cached_directory_plugins::<RemotePluginDirectoryItem>(
@@ -228,7 +228,7 @@ fn header_auth_does_not_cache_private_catalogs_without_a_stable_identity() {
             plugins: Vec::<RemotePluginDirectoryItem>::new(),
         };
         let contents = serde_json::to_string_pretty(&insecure_cache).expect("serialize cache");
-        codex_utils_path::write_atomically(&insecure_cache_path, &contents)
+        omc_utils_path::write_atomically(&insecure_cache_path, &contents)
             .expect("write insecure cache");
 
         assert!(

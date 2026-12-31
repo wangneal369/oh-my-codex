@@ -8,15 +8,15 @@ use std::time::Duration;
 
 use anyhow::Result;
 use base64::Engine;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_http_client::HttpClientBuilder;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::LoginCallbackResult;
-use codex_login::LoginOnboardingEntrypoint;
-use codex_login::LoginSuccessPage;
-use codex_login::LoginSuccessPageBrand;
-use codex_login::ServerOptions;
-use codex_login::run_login_server;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_http_client::HttpClientBuilder;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::LoginCallbackResult;
+use omc_login::LoginOnboardingEntrypoint;
+use omc_login::LoginSuccessPage;
+use omc_login::LoginSuccessPageBrand;
+use omc_login::ServerOptions;
+use omc_login::run_login_server;
 use core_test_support::skip_if_no_network;
 use pretty_assertions::assert_eq;
 use tempfile::tempdir;
@@ -123,17 +123,17 @@ async fn end_to_end_login_flow_persists_auth_json() -> Result<()> {
 
     // Run server in background
     let server_home = codex_home.clone();
-    let content = codex_http_client::NetworkPolicyController::default();
-    let local = codex_http_client::NetworkPolicyController::default();
+    let content = omc_http_client::NetworkPolicyController::default();
+    let local = omc_http_client::NetworkPolicyController::default();
     let local_policy = local.policy();
     local.publish(
         local_policy.revision(),
-        codex_http_client::DestinationPolicy::Unrestricted,
+        omc_http_client::DestinationPolicy::Unrestricted,
     );
-    let factory = codex_http_client::HttpClientFactory::new(
-        codex_http_client::OutboundProxyPolicy::ReqwestDefault,
+    let factory = omc_http_client::HttpClientFactory::new(
+        omc_http_client::OutboundProxyPolicy::ReqwestDefault,
     );
-    let routes = codex_login::AuthRouteConfig::from_http_client_factory(
+    let routes = omc_login::AuthRouteConfig::from_http_client_factory(
         factory.clone().with_network_policy(content.policy()),
     )
     .with_local_bootstrap_factory(factory.with_network_policy(local_policy));
@@ -142,7 +142,7 @@ async fn end_to_end_login_flow_persists_auth_json() -> Result<()> {
         codex_home: server_home,
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
         auth_route_config: routes,
-        client_id: codex_login::CLIENT_ID.to_string(),
+        client_id: omc_login::CLIENT_ID.to_string(),
         issuer: issuer.clone(),
         port: 0,
         open_browser: false,
@@ -238,7 +238,7 @@ async fn end_to_end_login_flow_persists_auth_json() -> Result<()> {
     assert!(!login_owner_id.is_empty());
     assert_eq!(
         json["tokens"]["oauth_provenance"],
-        serde_json::json!({ "issuer": issuer, "client_id": codex_login::CLIENT_ID })
+        serde_json::json!({ "issuer": issuer, "client_id": omc_login::CLIENT_ID })
     );
 
     // Stop mock issuer
@@ -256,8 +256,8 @@ async fn hosted_login_redirects_to_configured_open_app_url() -> Result<()> {
     let server = run_login_server(ServerOptions {
         codex_home: tmp.path().to_path_buf(),
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
-        auth_route_config: codex_login::test_support::transport_default_auth_route_config(),
-        client_id: codex_login::CLIENT_ID.to_string(),
+        auth_route_config: omc_login::test_support::transport_default_auth_route_config(),
+        client_id: omc_login::CLIENT_ID.to_string(),
         issuer,
         port: 0,
         open_browser: false,
@@ -312,8 +312,8 @@ async fn creates_missing_codex_home_dir() -> Result<()> {
     let opts = ServerOptions {
         codex_home: server_home,
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
-        auth_route_config: codex_login::test_support::transport_default_auth_route_config(),
-        client_id: codex_login::CLIENT_ID.to_string(),
+        auth_route_config: omc_login::test_support::transport_default_auth_route_config(),
+        client_id: omc_login::CLIENT_ID.to_string(),
         issuer,
         port: 0,
         open_browser: false,
@@ -358,8 +358,8 @@ async fn login_server_includes_forced_workspaces_as_one_query_param() -> Result<
     let opts = ServerOptions {
         codex_home,
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
-        auth_route_config: codex_login::test_support::transport_default_auth_route_config(),
-        client_id: codex_login::CLIENT_ID.to_string(),
+        auth_route_config: omc_login::test_support::transport_default_auth_route_config(),
+        client_id: omc_login::CLIENT_ID.to_string(),
         issuer,
         port: 0,
         open_browser: false,
@@ -405,8 +405,8 @@ async fn forced_chatgpt_workspace_id_mismatch_blocks_login() -> Result<()> {
     let opts = ServerOptions {
         codex_home: codex_home.clone(),
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
-        auth_route_config: codex_login::test_support::transport_default_auth_route_config(),
-        client_id: codex_login::CLIENT_ID.to_string(),
+        auth_route_config: omc_login::test_support::transport_default_auth_route_config(),
+        client_id: omc_login::CLIENT_ID.to_string(),
         issuer,
         port: 0,
         open_browser: false,
@@ -471,8 +471,8 @@ async fn oauth_access_denied_missing_entitlement_blocks_login_with_clear_error()
     let opts = ServerOptions {
         codex_home: codex_home.clone(),
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
-        auth_route_config: codex_login::test_support::transport_default_auth_route_config(),
-        client_id: codex_login::CLIENT_ID.to_string(),
+        auth_route_config: omc_login::test_support::transport_default_auth_route_config(),
+        client_id: omc_login::CLIENT_ID.to_string(),
         issuer,
         port: 0,
         open_browser: false,
@@ -545,8 +545,8 @@ async fn oauth_access_denied_unknown_reason_uses_generic_error_page() -> Result<
     let opts = ServerOptions {
         codex_home: codex_home.clone(),
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
-        auth_route_config: codex_login::test_support::transport_default_auth_route_config(),
-        client_id: codex_login::CLIENT_ID.to_string(),
+        auth_route_config: omc_login::test_support::transport_default_auth_route_config(),
+        client_id: omc_login::CLIENT_ID.to_string(),
         issuer,
         port: 0,
         open_browser: false,
@@ -655,11 +655,11 @@ async fn falls_back_to_registered_fallback_port_when_default_port_is_in_use() ->
 
     let mut opts = ServerOptions::new(
         tmp.path().to_path_buf(),
-        codex_login::CLIENT_ID.to_string(),
+        omc_login::CLIENT_ID.to_string(),
         /*forced_chatgpt_workspace_id*/ None,
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
-        codex_login::test_support::transport_default_auth_route_config(),
+        omc_login::test_support::transport_default_auth_route_config(),
     );
     opts.issuer = issuer;
     opts.open_browser = false;
@@ -699,8 +699,8 @@ async fn cancels_previous_login_server_when_port_is_in_use() -> Result<()> {
     let first_opts = ServerOptions {
         codex_home: first_codex_home,
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
-        auth_route_config: codex_login::test_support::transport_default_auth_route_config(),
-        client_id: codex_login::CLIENT_ID.to_string(),
+        auth_route_config: omc_login::test_support::transport_default_auth_route_config(),
+        client_id: omc_login::CLIENT_ID.to_string(),
         issuer: issuer.clone(),
         port: 0,
         open_browser: false,
@@ -726,8 +726,8 @@ async fn cancels_previous_login_server_when_port_is_in_use() -> Result<()> {
     let second_opts = ServerOptions {
         codex_home: second_codex_home,
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
-        auth_route_config: codex_login::test_support::transport_default_auth_route_config(),
-        client_id: codex_login::CLIENT_ID.to_string(),
+        auth_route_config: omc_login::test_support::transport_default_auth_route_config(),
+        client_id: omc_login::CLIENT_ID.to_string(),
         issuer,
         port: login_port,
         open_browser: false,

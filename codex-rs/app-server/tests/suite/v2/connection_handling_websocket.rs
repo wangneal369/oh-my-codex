@@ -7,26 +7,26 @@ use app_test_support::create_mock_responses_server_sequence_unchecked;
 use app_test_support::to_response;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use codex_app_server_protocol::ClientInfo;
-use codex_app_server_protocol::ConfigWarningNotification;
-use codex_app_server_protocol::InitializeParams;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::JSONRPCNotification;
-use codex_app_server_protocol::JSONRPCRequest;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::MESSAGE_BOARD_CLIENT_NAME;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadLoadedListParams;
-use codex_app_server_protocol::ThreadLoadedListResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_core::config::set_project_trust_level;
-use codex_features::Feature;
-use codex_http_client::HttpClient;
-use codex_http_client::HttpClientBuilder;
-use codex_http_client::HttpResponse;
-use codex_protocol::config_types::TrustLevel;
+use omc_app_server_protocol::ClientInfo;
+use omc_app_server_protocol::ConfigWarningNotification;
+use omc_app_server_protocol::InitializeParams;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::JSONRPCNotification;
+use omc_app_server_protocol::JSONRPCRequest;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::MESSAGE_BOARD_CLIENT_NAME;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadLoadedListParams;
+use omc_app_server_protocol::ThreadLoadedListResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_core::config::set_project_trust_level;
+use omc_features::Feature;
+use omc_http_client::HttpClient;
+use omc_http_client::HttpClientBuilder;
+use omc_http_client::HttpResponse;
+use omc_protocol::config_types::TrustLevel;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_function_call_with_namespace;
 use core_test_support::responses::sse;
@@ -710,7 +710,7 @@ async fn idle_child_unloads_while_observer_and_message_board_stay_connected(
             "thread/closed",
         )
         .await?;
-        let response: codex_app_server_protocol::McpResourceReadResponse = to_response(read)?;
+        let response: omc_app_server_protocol::McpResourceReadResponse = to_response(read)?;
         assert_eq!(
             response,
             super::mcp_resource::expected_resource_read_response()
@@ -749,7 +749,7 @@ pub(super) async fn spawn_websocket_server_with_env(
     extra_args: &[String],
     env_overrides: &[(&str, &std::ffi::OsStr)],
 ) -> Result<(Child, SocketAddr)> {
-    let program = codex_utils_cargo_bin::cargo_bin("codex-app-server")
+    let program = omc_utils_cargo_bin::cargo_bin("codex-app-server")
         .context("should find app-server binary")?;
     let mut cmd = Command::new(program);
     cmd.arg("--listen")
@@ -890,7 +890,7 @@ async fn run_websocket_server_to_completion_with_args(
     listen_url: &str,
     extra_args: &[String],
 ) -> Result<std::process::Output> {
-    let program = codex_utils_cargo_bin::cargo_bin("codex-app-server")
+    let program = omc_utils_cargo_bin::cargo_bin("codex-app-server")
         .context("should find app-server binary")?;
     let mut cmd = Command::new(program);
     cmd.arg("--listen")

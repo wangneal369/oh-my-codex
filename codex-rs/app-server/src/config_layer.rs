@@ -1,9 +1,9 @@
-use codex_app_server_protocol::ConfigLayer as ApiConfigLayer;
-use codex_app_server_protocol::ConfigLayerMetadata as ApiConfigLayerMetadata;
-use codex_app_server_protocol::ConfigLayerSource as ApiConfigLayerSource;
-use codex_config::ConfigLayer;
-use codex_config::ConfigLayerMetadata;
-use codex_config::ConfigLayerSource;
+use omc_app_server_protocol::ConfigLayer as ApiConfigLayer;
+use omc_app_server_protocol::ConfigLayerMetadata as ApiConfigLayerMetadata;
+use omc_app_server_protocol::ConfigLayerSource as ApiConfigLayerSource;
+use omc_config::ConfigLayer;
+use omc_config::ConfigLayerMetadata;
+use omc_config::ConfigLayerSource;
 
 /// Converts a config-layer source owned by `codex-config` into the app-server wire type owned by
 /// `codex-app-server-protocol`.

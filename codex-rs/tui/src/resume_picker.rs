@@ -38,21 +38,21 @@ use crate::wrapping::RtOptions;
 use crate::wrapping::adaptive_wrap_lines;
 use chrono::DateTime;
 use chrono::Utc;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::Thread;
-use codex_app_server_protocol::ThreadArchiveParams;
-use codex_app_server_protocol::ThreadArchiveResponse;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadListCwdFilter;
-use codex_app_server_protocol::ThreadListParams;
-use codex_app_server_protocol::ThreadSortKey;
-use codex_app_server_protocol::ThreadUnarchiveParams;
-use codex_app_server_protocol::ThreadUnarchiveResponse;
-use codex_config::types::SessionPickerViewMode;
-use codex_protocol::ThreadId;
-use codex_utils_path as path_utils;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::Thread;
+use omc_app_server_protocol::ThreadArchiveParams;
+use omc_app_server_protocol::ThreadArchiveResponse;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadListCwdFilter;
+use omc_app_server_protocol::ThreadListParams;
+use omc_app_server_protocol::ThreadSortKey;
+use omc_app_server_protocol::ThreadUnarchiveParams;
+use omc_app_server_protocol::ThreadUnarchiveResponse;
+use omc_config::types::SessionPickerViewMode;
+use omc_protocol::ThreadId;
+use omc_utils_path as path_utils;
 use color_eyre::eyre::Result;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
@@ -464,7 +464,7 @@ fn resume_picker_backends(
 
 struct PickerPage {
     rows: Vec<Row>,
-    read_states: HashMap<String, codex_app_server_protocol::ThreadReadState>,
+    read_states: HashMap<String, omc_app_server_protocol::ThreadReadState>,
     history_modes: HashMap<ThreadId, ThreadHistoryMode>,
     next_cursor: Option<PageCursor>,
     num_scanned_files: usize,
@@ -2242,8 +2242,8 @@ impl PickerState {
         };
         paths_match(row_cwd, filter_cwd)
             || (self.filter_mode == SessionFilterMode::Repo
-                && codex_git_utils::repository_identity(row_cwd)
-                    .zip(codex_git_utils::repository_identity(filter_cwd))
+                && omc_git_utils::repository_identity(row_cwd)
+                    .zip(omc_git_utils::repository_identity(filter_cwd))
                     .is_some_and(|(row, filter)| {
                         row.common_dir == filter.common_dir
                             && row.relative_cwd == filter.relative_cwd
@@ -2692,7 +2692,7 @@ pub(crate) fn repository_cwd_filter(
     uses_remote_filesystem: bool,
 ) -> ThreadListCwdFilter {
     if !uses_remote_filesystem
-        && let Some(cwds) = codex_git_utils::linked_worktree_cwds(cwd)
+        && let Some(cwds) = omc_git_utils::linked_worktree_cwds(cwd)
         && cwds.len() > 1
     {
         return ThreadListCwdFilter::Many(
@@ -2705,7 +2705,7 @@ pub(crate) fn repository_cwd_filter(
 }
 
 fn local_repo_filter_available(cwd: &Path) -> bool {
-    codex_git_utils::linked_worktree_cwds(cwd).is_some_and(|cwds| {
+    omc_git_utils::linked_worktree_cwds(cwd).is_some_and(|cwds| {
         cwds.into_iter()
             .filter_map(|cwd| dunce::canonicalize(cwd).ok())
             .collect::<HashSet<_>>()
@@ -4267,13 +4267,13 @@ fn render_empty_state_line(state: &PickerState) -> Line<'static> {
 mod tests {
     use super::*;
     use chrono::Duration;
-    use codex_app_server_protocol::ThreadItem;
-    use codex_app_server_protocol::ThreadItemPayload;
-    use codex_app_server_protocol::ThreadSourceKind;
-    use codex_config::CONFIG_TOML_FILE;
-    use codex_protocol::ThreadId;
-    use codex_utils_absolute_path::test_support::PathBufExt;
-    use codex_utils_absolute_path::test_support::test_path_buf;
+    use omc_app_server_protocol::ThreadItem;
+    use omc_app_server_protocol::ThreadItemPayload;
+    use omc_app_server_protocol::ThreadSourceKind;
+    use omc_config::CONFIG_TOML_FILE;
+    use omc_protocol::ThreadId;
+    use omc_utils_absolute_path::test_support::PathBufExt;
+    use omc_utils_absolute_path::test_support::test_path_buf;
 
     use crossterm::event::KeyCode;
     use crossterm::event::KeyEvent;
@@ -5243,8 +5243,8 @@ mod tests {
         );
         local_page.read_states.insert(
             unread_id.to_string(),
-            codex_app_server_protocol::ThreadReadState {
-                first_unread: Some(codex_app_server_protocol::ThreadUnreadPosition::ThreadStart),
+            omc_app_server_protocol::ThreadReadState {
+                first_unread: Some(omc_app_server_protocol::ThreadUnreadPosition::ThreadStart),
                 revision: "revision".into(),
             },
         );
@@ -7803,11 +7803,11 @@ session_picker_view = "dense"
             created_at: 1,
             updated_at: 2,
             recency_at: Some(2),
-            status: codex_app_server_protocol::ThreadStatus::Idle,
+            status: omc_app_server_protocol::ThreadStatus::Idle,
             path: None,
             cwd: test_path_buf("/tmp").abs().into(),
             cli_version: String::from("0.0.0"),
-            source: codex_app_server_protocol::SessionSource::Cli,
+            source: omc_app_server_protocol::SessionSource::Cli,
             can_accept_direct_input: None,
             thread_source: None,
             agent_nickname: None,
@@ -7852,27 +7852,27 @@ session_picker_view = "dense"
             created_at: 1,
             updated_at: 2,
             recency_at: Some(2),
-            status: codex_app_server_protocol::ThreadStatus::Idle,
+            status: omc_app_server_protocol::ThreadStatus::Idle,
             path: None,
             cwd: test_path_buf("/tmp").abs().into(),
             cli_version: String::from("0.0.0"),
-            source: codex_app_server_protocol::SessionSource::Cli,
+            source: omc_app_server_protocol::SessionSource::Cli,
             can_accept_direct_input: None,
             thread_source: None,
             agent_nickname: None,
             agent_role: None,
             git_info: None,
             name: None,
-            turns: vec![codex_app_server_protocol::Turn {
+            turns: vec![omc_app_server_protocol::Turn {
                 id: String::from("turn-1"),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: vec![
                     ThreadItem::untimed(ThreadItemPayload::UserMessage {
                         id: String::from("user-1"),
                         client_id: None,
-                        content: vec![codex_app_server_protocol::UserInput::Text {
+                        content: vec![omc_app_server_protocol::UserInput::Text {
                             text: String::from("hello from user"),
                             text_elements: Vec::new(),
                         }],
@@ -7893,7 +7893,7 @@ session_picker_view = "dense"
                         text: String::from("1. Do the thing"),
                     }),
                 ],
-                status: codex_app_server_protocol::TurnStatus::Completed,
+                status: omc_app_server_protocol::TurnStatus::Completed,
                 error: None,
                 started_at: None,
                 completed_at: None,
@@ -7901,11 +7901,11 @@ session_picker_view = "dense"
             }],
         };
 
-        thread.turns.push(codex_app_server_protocol::Turn {
+        thread.turns.push(omc_app_server_protocol::Turn {
             id: String::from("turn-2"),
             items: Vec::new(),
-            status: codex_app_server_protocol::TurnStatus::Failed,
-            error: Some(codex_app_server_protocol::TurnError {
+            status: omc_app_server_protocol::TurnStatus::Failed,
+            error: Some(omc_app_server_protocol::TurnError {
                 message: String::from("Connection lost"),
                 codex_error_info: None,
                 additional_details: None,
@@ -7959,28 +7959,28 @@ session_picker_view = "dense"
             created_at: 1,
             updated_at: 2,
             recency_at: Some(2),
-            status: codex_app_server_protocol::ThreadStatus::Idle,
+            status: omc_app_server_protocol::ThreadStatus::Idle,
             path: None,
             cwd: test_path_buf("/tmp").abs().into(),
             cli_version: String::from("0.0.0"),
-            source: codex_app_server_protocol::SessionSource::Cli,
+            source: omc_app_server_protocol::SessionSource::Cli,
             can_accept_direct_input: None,
             thread_source: None,
             agent_nickname: None,
             agent_role: None,
             git_info: None,
             name: None,
-            turns: vec![codex_app_server_protocol::Turn {
+            turns: vec![omc_app_server_protocol::Turn {
                 id: String::from("turn-1"),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: vec![ThreadItem::untimed(ThreadItemPayload::Reasoning {
                     id: String::from("reasoning-1"),
                     summary: Vec::new(),
                     content: vec![String::from("private raw chain of thought")],
                 })],
-                status: codex_app_server_protocol::TurnStatus::Completed,
+                status: omc_app_server_protocol::TurnStatus::Completed,
                 error: None,
                 started_at: None,
                 completed_at: None,
@@ -8041,28 +8041,28 @@ session_picker_view = "dense"
             created_at: 1,
             updated_at: 2,
             recency_at: Some(2),
-            status: codex_app_server_protocol::ThreadStatus::Idle,
+            status: omc_app_server_protocol::ThreadStatus::Idle,
             path: None,
             cwd: test_path_buf("/tmp").abs().into(),
             cli_version: String::from("0.0.0"),
-            source: codex_app_server_protocol::SessionSource::Cli,
+            source: omc_app_server_protocol::SessionSource::Cli,
             can_accept_direct_input: None,
             thread_source: None,
             agent_nickname: None,
             agent_role: None,
             git_info: None,
             name: None,
-            turns: vec![codex_app_server_protocol::Turn {
+            turns: vec![omc_app_server_protocol::Turn {
                 id: String::from("turn-1"),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: vec![ThreadItem::untimed(ThreadItemPayload::Reasoning {
                     id: String::from("reasoning-1"),
                     summary: vec![String::from("public summary")],
                     content: vec![String::from("raw reasoning content")],
                 })],
-                status: codex_app_server_protocol::TurnStatus::Completed,
+                status: omc_app_server_protocol::TurnStatus::Completed,
                 error: None,
                 started_at: None,
                 completed_at: None,

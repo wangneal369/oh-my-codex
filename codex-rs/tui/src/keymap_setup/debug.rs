@@ -1,4 +1,4 @@
-use codex_config::types::TuiKeymap;
+use omc_config::types::TuiKeymap;
 use crossterm::event::KeyEvent;
 use crossterm::event::KeyEventKind;
 use crossterm::event::KeyModifiers;

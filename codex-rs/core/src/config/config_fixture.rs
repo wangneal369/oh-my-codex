@@ -10,16 +10,16 @@ use super::ConfigBuilder;
 use super::ConfigOverrides;
 use super::McpServerConfig;
 use super::McpServerTransportConfig;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::LoaderOverrides;
-use codex_config::config_toml::ConfigToml;
-use codex_config::permissions_toml::FilesystemPermissionToml;
-use codex_config::permissions_toml::FilesystemPermissionsToml;
-use codex_config::permissions_toml::NetworkToml;
-use codex_config::permissions_toml::PermissionProfileToml;
-use codex_config::permissions_toml::PermissionsToml;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::LoaderOverrides;
+use omc_config::config_toml::ConfigToml;
+use omc_config::permissions_toml::FilesystemPermissionToml;
+use omc_config::permissions_toml::FilesystemPermissionsToml;
+use omc_config::permissions_toml::NetworkToml;
+use omc_config::permissions_toml::PermissionProfileToml;
+use omc_config::permissions_toml::PermissionsToml;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
@@ -138,7 +138,7 @@ pub(super) fn mcp_server(transport: McpServerTransportConfig) -> McpServerConfig
     McpServerConfig {
         auth: Default::default(),
         transport,
-        environment_id: codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+        environment_id: omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
         enabled: true,
         required: false,
         startup_readiness: Default::default(),

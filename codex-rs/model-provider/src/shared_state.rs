@@ -4,16 +4,16 @@ use std::sync::OnceLock;
 use std::sync::Weak;
 
 use crate::gateway_export::GatewayExport;
-use codex_keyring_store::DefaultKeyringStore;
-use codex_login::AuthManager;
-use codex_login::AuthRuntimeConfig;
-use codex_login::GatewayAuthConfig;
-use codex_login::OAuthSessionManager;
-use codex_model_provider_info::CredentialExportConfig;
-use codex_model_provider_info::GatewayOAuthSettings;
-use codex_model_provider_info::ModelProviderAwsAuthInfo;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::config_types::ModelProviderAuthInfo;
+use omc_keyring_store::DefaultKeyringStore;
+use omc_login::AuthManager;
+use omc_login::AuthRuntimeConfig;
+use omc_login::GatewayAuthConfig;
+use omc_login::OAuthSessionManager;
+use omc_model_provider_info::CredentialExportConfig;
+use omc_model_provider_info::GatewayOAuthSettings;
+use omc_model_provider_info::ModelProviderAwsAuthInfo;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::config_types::ModelProviderAuthInfo;
 
 use crate::amazon_bedrock::AwsAuthRecovery;
 

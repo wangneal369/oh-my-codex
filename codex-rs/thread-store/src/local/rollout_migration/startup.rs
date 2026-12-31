@@ -16,11 +16,11 @@ use std::time::Duration;
 use std::time::SystemTime;
 
 use chrono::NaiveDateTime;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_rollout::StateDbHandle;
-use codex_state::RolloutMigrationCursor;
-use codex_state::RolloutMigrationSkippedRollout;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_rollout::StateDbHandle;
+use omc_state::RolloutMigrationCursor;
+use omc_state::RolloutMigrationSkippedRollout;
 
 use super::LocalThreadStore;
 use super::RolloutMigrationMode;
@@ -205,7 +205,7 @@ async fn run_startup_migration(
 ) -> ThreadStoreResult<RolloutMigrationReport> {
     loop {
         let Some(maintenance_guard) =
-            codex_rollout::try_acquire_rollout_maintenance_lock(&store.config.codex_home)
+            omc_rollout::try_acquire_rollout_maintenance_lock(&store.config.codex_home)
                 .map_err(migration_error)?
         else {
             #[cfg(test)]
@@ -271,7 +271,7 @@ async fn inspect_rollout_path(
     path: &Path,
 ) -> ThreadStoreResult<StartupInspection> {
     let before = rollout_fingerprint(path).await?;
-    match codex_rollout::read_session_meta_line(path).await {
+    match omc_rollout::read_session_meta_line(path).await {
         Ok(metadata) if metadata.meta.history_mode == ThreadHistoryMode::Legacy => {
             Ok(StartupInspection::Legacy)
         }
@@ -392,7 +392,7 @@ fn skipped_rollout_file_names(
 }
 
 fn plain_rollout_file_name(path: &Path) -> Option<OsString> {
-    codex_rollout::plain_rollout_path(path)
+    omc_rollout::plain_rollout_path(path)
         .file_name()
         .map(std::ffi::OsStr::to_os_string)
 }

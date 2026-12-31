@@ -1,17 +1,17 @@
 //! Unit tests for the auth module.
 
-use codex_agent_identity::generate_agent_key_material;
-use codex_login::AuthCredentialsStoreMode;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::auth::AgentIdentityAuthRecord;
-use codex_login::auth::BedrockApiKeyAuth;
-use codex_login::auth::login_with_api_key;
-use codex_login::auth::login_with_chatgpt_auth_tokens;
-use codex_model_provider_info::WireApi;
-use codex_model_provider_info::create_oss_provider_with_base_url;
-use codex_protocol::account::PlanType;
-use codex_protocol::config_types::ModelProviderAuthInfo;
-use codex_protocol::error::CodexErrorDetails;
+use omc_agent_identity::generate_agent_key_material;
+use omc_login::AuthCredentialsStoreMode;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::auth::AgentIdentityAuthRecord;
+use omc_login::auth::BedrockApiKeyAuth;
+use omc_login::auth::login_with_api_key;
+use omc_login::auth::login_with_chatgpt_auth_tokens;
+use omc_model_provider_info::WireApi;
+use omc_model_provider_info::create_oss_provider_with_base_url;
+use omc_protocol::account::PlanType;
+use omc_protocol::config_types::ModelProviderAuthInfo;
+use omc_protocol::error::CodexErrorDetails;
 use http::header::AUTHORIZATION;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -45,7 +45,7 @@ async fn agent_identity_auth(chatgpt_account_is_fedramp: bool) -> AgentIdentityA
             task_id: Some("task-run-1".to_string()),
         },
         "https://auth.openai.com/api/accounts",
-        &codex_login::test_support::transport_default_auth_route_config(),
+        &omc_login::test_support::transport_default_auth_route_config(),
     )
     .await
     .expect("agent identity auth record should include task id")
@@ -102,7 +102,7 @@ async fn chatgpt_auth_manager(
         /*forced_chatgpt_workspace_id*/ None,
         /*chatgpt_base_url*/ None,
         AuthKeyringBackendKind::default(),
-        codex_login::test_support::transport_default_auth_route_config(),
+        omc_login::test_support::transport_default_auth_route_config(),
     )
     .await;
     let auth = auth_manager.auth().await.expect("auth should load");
@@ -329,7 +329,7 @@ async fn auth_manager_provider_follows_refreshes_but_not_account_switches() {
             /*forced_chatgpt_workspace_id*/ None,
             /*chatgpt_base_url*/ None,
             AuthKeyringBackendKind::default(),
-            codex_login::test_support::transport_default_auth_route_config(),
+            omc_login::test_support::transport_default_auth_route_config(),
         )
         .await,
     );
@@ -418,7 +418,7 @@ async fn auth_manager_api_provider_stays_bound_to_its_initial_owner() {
             /*forced_chatgpt_workspace_id*/ None,
             /*chatgpt_base_url*/ None,
             AuthKeyringBackendKind::default(),
-            codex_login::test_support::transport_default_auth_route_config(),
+            omc_login::test_support::transport_default_auth_route_config(),
         )
         .await,
     );
@@ -470,15 +470,15 @@ struct FailingRefreshAuth {
     failure: RefreshFailure,
 }
 
-impl codex_login::ExternalAuth for FailingRefreshAuth {
-    fn resolve(&self) -> codex_login::ExternalAuthFuture<'_, CodexAuth> {
+impl omc_login::ExternalAuth for FailingRefreshAuth {
+    fn resolve(&self) -> omc_login::ExternalAuthFuture<'_, CodexAuth> {
         Box::pin(async { Ok(self.auth.borrow().clone()) })
     }
 
     fn refresh(
         &self,
-        _context: codex_login::ExternalAuthRefreshContext,
-    ) -> codex_login::ExternalAuthFuture<'_, CodexAuth> {
+        _context: omc_login::ExternalAuthRefreshContext,
+    ) -> omc_login::ExternalAuthFuture<'_, CodexAuth> {
         Box::pin(async {
             self.barrier.wait().await;
             self.barrier.wait().await;
@@ -486,16 +486,16 @@ impl codex_login::ExternalAuth for FailingRefreshAuth {
         })
     }
 
-    fn classify_error(&self, error: std::io::Error) -> codex_login::RefreshTokenError {
+    fn classify_error(&self, error: std::io::Error) -> omc_login::RefreshTokenError {
         match self.failure {
-            RefreshFailure::Transient => codex_login::RefreshTokenError::Transient(error),
-            RefreshFailure::Permanent => codex_login::auth::RefreshTokenFailedError::new(
-                codex_login::auth::RefreshTokenFailedReason::Other,
+            RefreshFailure::Transient => omc_login::RefreshTokenError::Transient(error),
+            RefreshFailure::Permanent => omc_login::auth::RefreshTokenFailedError::new(
+                omc_login::auth::RefreshTokenFailedReason::Other,
                 error.to_string(),
             )
             .into(),
-            RefreshFailure::Policy => codex_login::RefreshTokenError::Policy(
-                codex_http_client::NetworkPolicyDenied::Revoked,
+            RefreshFailure::Policy => omc_login::RefreshTokenError::Policy(
+                omc_http_client::NetworkPolicyDenied::Revoked,
             ),
         }
     }

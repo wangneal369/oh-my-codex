@@ -3,11 +3,11 @@ use anyhow::Context;
 use std::os::fd::AsFd;
 use std::path::Path;
 
-use codex_app_server_protocol::ServerNotification;
-use codex_core::config::Config;
-use codex_exec_server::BoundOutput;
-use codex_protocol::protocol::SessionConfiguredEvent;
-use codex_utils_path_uri::PathUri;
+use omc_app_server_protocol::ServerNotification;
+use omc_core::config::Config;
+use omc_exec_server::BoundOutput;
+use omc_protocol::protocol::SessionConfiguredEvent;
+use omc_utils_path_uri::PathUri;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CodexStatus {

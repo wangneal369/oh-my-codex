@@ -1,8 +1,8 @@
 use super::*;
 use crate::PluginMeasurementDefinition;
 use crate::PluginMetricsOperation;
-use codex_plugin::PluginId;
-use codex_protocol::models::LegacyReadWriteRoots;
+use omc_plugin::PluginId;
+use omc_protocol::models::LegacyReadWriteRoots;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 

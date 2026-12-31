@@ -20,17 +20,17 @@ use crate::store::migrate_staged_commands;
 use crate::store::replace_remote_plugin_root;
 use crate::store::validate_plugin_version_segment;
 use crate::store::validated_install_manifest;
-use codex_core_plugin_common::installed::MAX_REMOTE_PLUGIN_ID_BYTES;
-use codex_core_plugin_common::plugin_id::PluginId;
-use codex_core_plugin_common::plugin_id::PluginIdError;
-use codex_http_client::HttpResponse;
-use codex_http_client::RouteAwareRequestError;
-use codex_login::CodexAuth;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_plugins::AGENT_PLUGIN_MANIFEST_RELATIVE_PATH;
-use codex_utils_plugins::AgentPluginSchemaStatus;
-use codex_utils_plugins::agent_plugin_schema_status;
-use codex_utils_plugins::find_plugin_manifest_path;
+use omc_core_plugin_common::installed::MAX_REMOTE_PLUGIN_ID_BYTES;
+use omc_core_plugin_common::plugin_id::PluginId;
+use omc_core_plugin_common::plugin_id::PluginIdError;
+use omc_http_client::HttpResponse;
+use omc_http_client::RouteAwareRequestError;
+use omc_login::CodexAuth;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_plugins::AGENT_PLUGIN_MANIFEST_RELATIVE_PATH;
+use omc_utils_plugins::AgentPluginSchemaStatus;
+use omc_utils_plugins::agent_plugin_schema_status;
+use omc_utils_plugins::find_plugin_manifest_path;
 use http::Method;
 use http::StatusCode;
 use serde_json::Value as JsonValue;
@@ -42,13 +42,13 @@ use std::time::Duration;
 use url::Host;
 use url::Url;
 
-use codex_plugin_archive_verification::ArchiveVerificationFailure;
-use codex_plugin_archive_verification::BundleDownloadError;
-pub use codex_plugin_archive_verification::PluginArchiveVerification;
-pub use codex_plugin_archive_verification::PluginInstallTelemetry;
-use codex_plugin_archive_verification::PluginReleaseId;
-use codex_plugin_archive_verification::RemotePluginArchiveDownload;
-pub use codex_plugin_archive_verification::with_archive_verification_telemetry;
+use omc_plugin_archive_verification::ArchiveVerificationFailure;
+use omc_plugin_archive_verification::BundleDownloadError;
+pub use omc_plugin_archive_verification::PluginArchiveVerification;
+pub use omc_plugin_archive_verification::PluginInstallTelemetry;
+use omc_plugin_archive_verification::PluginReleaseId;
+use omc_plugin_archive_verification::RemotePluginArchiveDownload;
+pub use omc_plugin_archive_verification::with_archive_verification_telemetry;
 
 const REMOTE_PLUGIN_BUNDLE_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(60);
 const REMOTE_PLUGIN_BUNDLE_MAX_DOWNLOAD_BYTES: u64 = 100 * 1024 * 1024;
@@ -154,7 +154,7 @@ pub enum RemotePluginBundleInstallError {
     DownloadBody {
         host: String,
         #[source]
-        source: codex_http_client::HttpError,
+        source: omc_http_client::HttpError,
     },
 
     #[error("remote plugin bundle download from {host} exceeded maximum size of {max_bytes} bytes")]

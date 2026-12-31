@@ -1,15 +1,15 @@
-use codex_analytics::IncompleteReason;
-use codex_analytics::IncompleteReason::*;
-use codex_analytics::TurnCriticalPath;
-use codex_analytics::TurnProfile;
-use codex_protocol::items::AgentMessageItem;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ResponseItem;
-use codex_utils_critical_path::CriticalPath;
-use codex_utils_critical_path::PathDurations;
-use codex_utils_critical_path::WorkKind;
+use omc_analytics::IncompleteReason;
+use omc_analytics::IncompleteReason::*;
+use omc_analytics::TurnCriticalPath;
+use omc_analytics::TurnProfile;
+use omc_protocol::items::AgentMessageItem;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ResponseItem;
+use omc_utils_critical_path::CriticalPath;
+use omc_utils_critical_path::PathDurations;
+use omc_utils_critical_path::WorkKind;
 use pretty_assertions::assert_eq;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -304,7 +304,7 @@ fn turn_profile_breaks_down_sampling_blocking_and_retry_overhead() {
     assert_eq!(
         state.complete(started_at + Duration::from_millis(1_400)),
         TurnProfile {
-            critical_path: codex_analytics::TurnCriticalPath::Disabled,
+            critical_path: omc_analytics::TurnCriticalPath::Disabled,
             before_first_sampling_ms: 100,
             sampling_ms: 750,
             compaction_ms: 0,
@@ -346,8 +346,8 @@ fn turn_profile_counts_compaction_as_an_exclusive_phase() {
     assert_eq!(
         state.complete(started_at + Duration::from_millis(1_100)),
         TurnProfile {
-            critical_path: codex_analytics::TurnCriticalPath::Complete(
-                codex_analytics::TurnCriticalPathDurations {
+            critical_path: omc_analytics::TurnCriticalPath::Complete(
+                omc_analytics::TurnCriticalPathDurations {
                     duration_ms: 1100,
                     inference_ms: 800,
                     sampling_ms: 300,
@@ -397,7 +397,7 @@ async fn turn_profile_and_duration_share_a_completion_instant() {
     let (_, duration_ms, profile) = result;
     assert_eq!(
         profile.critical_path,
-        codex_analytics::TurnCriticalPath::Complete(codex_analytics::TurnCriticalPathDurations {
+        omc_analytics::TurnCriticalPath::Complete(omc_analytics::TurnCriticalPathDurations {
             duration_ms: duration_ms.unwrap() as u64,
             inference_ms: 0,
             sampling_ms: 0,
@@ -493,7 +493,7 @@ fn capture_preserves_phases_and_freezes_missing_dependencies() {
     );
     assert_eq!(
         profile.critical_path,
-        codex_analytics::TurnCriticalPath::Complete(codex_analytics::TurnCriticalPathDurations {
+        omc_analytics::TurnCriticalPath::Complete(omc_analytics::TurnCriticalPathDurations {
             duration_ms: 60,
             inference_ms: 10,
             sampling_ms: 10,
@@ -581,7 +581,7 @@ fn critical_path_report_retains_fractional_millisecond_rounding_and_compaction()
     let profile = state.complete(end);
     assert_eq!(
         profile.critical_path,
-        codex_analytics::TurnCriticalPath::Complete(codex_analytics::TurnCriticalPathDurations {
+        omc_analytics::TurnCriticalPath::Complete(omc_analytics::TurnCriticalPathDurations {
             duration_ms: 1,
             inference_ms: 1,
             sampling_ms: 0,
@@ -600,7 +600,7 @@ fn critical_path_report_retains_fractional_millisecond_rounding_and_compaction()
 
 #[tokio::test]
 async fn sampling_guard_maps_optional_engine_timing_and_freezes_profile() {
-    let durations = |(ttft, generation)| codex_api::ResponseEngineDurations {
+    let durations = |(ttft, generation)| omc_api::ResponseEngineDurations {
         ttft: Duration::from_millis(ttft),
         generation: Duration::from_millis(generation),
     };
@@ -630,7 +630,7 @@ async fn sampling_guard_maps_optional_engine_timing_and_freezes_profile() {
         drop(guard);
         let end = Instant::now();
         let profile = timing.profile_state().complete(end);
-        let codex_analytics::TurnCriticalPath::Complete(path) = &profile.critical_path else {
+        let omc_analytics::TurnCriticalPath::Complete(path) = &profile.critical_path else {
             panic!("expected complete sampling path");
         };
         assert_eq!(

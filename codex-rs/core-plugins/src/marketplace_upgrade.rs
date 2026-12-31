@@ -16,11 +16,11 @@ use crate::marketplace_add::MarketplaceSource;
 use crate::marketplace_policy::MarketplacePolicy;
 use crate::marketplace_policy::validate_marketplace_name_for_add;
 use crate::marketplace_staging::cleanup_marketplace_staging;
-use codex_config::ConfigLayerStack;
-use codex_config::types::MarketplaceConfig;
-use codex_config::types::MarketplaceSourceType;
-use codex_plugin::validate_plugin_segment;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::ConfigLayerStack;
+use omc_config::types::MarketplaceConfig;
+use omc_config::types::MarketplaceSourceType;
+use omc_plugin::validate_plugin_segment;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use serde::Deserialize;
 use serde::Serialize;
 use sha2::Digest;
@@ -336,7 +336,7 @@ fn upgrade_configured_git_marketplace(
                 found_name: marketplace_name.into_boxed_str(),
             })
         {
-            let _ = codex_utils_path::write_atomically(&path, &contents);
+            let _ = omc_utils_path::write_atomically(&path, &contents);
         }
         return Err(error);
     }

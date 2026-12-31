@@ -1,6 +1,6 @@
-use codex_app_server_protocol::ConsumeAccountRateLimitResetCreditOutcome;
-use codex_app_server_protocol::ConsumeAccountRateLimitResetCreditResponse;
-use codex_app_server_protocol::RateLimitResetCreditsSummary;
+use omc_app_server_protocol::ConsumeAccountRateLimitResetCreditOutcome;
+use omc_app_server_protocol::ConsumeAccountRateLimitResetCreditResponse;
+use omc_app_server_protocol::RateLimitResetCreditsSummary;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;

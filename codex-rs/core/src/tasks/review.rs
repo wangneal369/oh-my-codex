@@ -1,23 +1,23 @@
 use std::sync::Arc;
 
-use codex_prompts::render_review_exit_interrupted;
-use codex_prompts::render_review_exit_success;
-use codex_protocol::config_types::WebSearchMode;
-use codex_protocol::items::ExitedReviewModeItem;
-use codex_protocol::items::MessageFileEnvironment;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::BaseInstructionsProvenance;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AgentMessageContentDeltaEvent;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::ReviewOutputEvent;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::review_format::format_review_findings_block;
-use codex_protocol::review_format::render_review_output_text;
+use omc_prompts::render_review_exit_interrupted;
+use omc_prompts::render_review_exit_success;
+use omc_protocol::config_types::WebSearchMode;
+use omc_protocol::items::ExitedReviewModeItem;
+use omc_protocol::items::MessageFileEnvironment;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::BaseInstructionsProvenance;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AgentMessageContentDeltaEvent;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::ReviewOutputEvent;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::review_format::format_review_findings_block;
+use omc_protocol::review_format::render_review_output_text;
 use tokio_util::sync::CancellationToken;
 
 use crate::codex_delegate::run_codex_thread_one_shot;
@@ -25,9 +25,9 @@ use crate::config::Constrained;
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
 use crate::state::TurnKind;
-use codex_features::Feature;
-use codex_thread_store::PersistContext;
-use codex_user_input::ResolvedUserInput;
+use omc_features::Feature;
+use omc_thread_store::PersistContext;
+use omc_user_input::ResolvedUserInput;
 
 impl Session {
     /// The generated prompt belongs to the reviewer, never to the parent transcript.

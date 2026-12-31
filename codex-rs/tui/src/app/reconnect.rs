@@ -22,7 +22,7 @@ pub(super) enum ReconnectPresentation {
 pub(super) struct ReconnectState {
     pub(super) startup_cloud_losses: HashMap<
         (crate::backend_id::BackendId, ThreadId),
-        Box<codex_app_server_protocol::ErrorNotification>,
+        Box<omc_app_server_protocol::ErrorNotification>,
     >,
     pub(super) interrupted_daybreak_switch: Option<(crate::backend_id::ThreadKey, String)>,
     pub(super) offline: bool,

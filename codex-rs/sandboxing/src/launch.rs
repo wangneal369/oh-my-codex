@@ -9,9 +9,9 @@ use crate::WindowsSandboxSpawnRequest;
 use crate::spawn::spawn_process;
 use crate::windows::WindowsSessionPolicy;
 use anyhow::Context;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::sandbox::SandboxOverride;
-use codex_utils_pty::SpawnedProcess;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::sandbox::SandboxOverride;
+use omc_utils_pty::SpawnedProcess;
 use lru::LruCache;
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -21,21 +21,21 @@ use std::process::Command;
 use std::sync::Arc;
 use std::sync::Mutex;
 
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-use codex_utils_absolute_path::canonicalize_preserving_symlinks;
+use omc_utils_absolute_path::canonicalize_preserving_symlinks;
 #[cfg(any(windows, test))]
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::LegacyAppPathString;
 #[cfg(any(windows, test))]
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 
 #[cfg(target_os = "linux")]
 #[path = "linux_credential_files.rs"]
@@ -132,7 +132,7 @@ impl WrappedSandboxCommand {
         let (program, _) = request.program_and_args()?;
         let mut command = Command::new(program);
         #[cfg(unix)]
-        codex_utils_pty::attach_fds(&mut command, &request.attached_fds);
+        omc_utils_pty::attach_fds(&mut command, &request.attached_fds);
         command
             .args(&request.command[1..index])
             .arg(script)
@@ -184,7 +184,7 @@ impl WrappedSandboxCommand {
         let inherited_fds = if !request.attached_fds.is_empty() {
             attachments = options.inherited_fds.as_slice().to_vec();
             attachments.extend_from_slice(&request.attached_fds);
-            codex_utils_pty::ChildFds::Attached(&attachments)
+            omc_utils_pty::ChildFds::Attached(&attachments)
         } else {
             options.inherited_fds
         };
@@ -228,7 +228,7 @@ impl WrappedSandboxCommand {
         })?;
         let mut command = Command::new(program);
         #[cfg(unix)]
-        codex_utils_pty::attach_fds(&mut command, &request.attached_fds);
+        omc_utils_pty::attach_fds(&mut command, &request.attached_fds);
         #[cfg(unix)]
         if let Some(arg0) = &request.arg0 {
             use std::os::unix::process::CommandExt;
@@ -361,7 +361,7 @@ impl PreparedLaunchPolicy {
             let linux_binding = match &mut permissions {
                 PermissionProfile::Managed {
                     file_system:
-                        codex_protocol::models::ManagedFileSystemPermissions::Restricted {
+                        omc_protocol::models::ManagedFileSystemPermissions::Restricted {
                             entries, ..
                         },
                     ..

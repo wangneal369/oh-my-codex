@@ -1,15 +1,15 @@
 //! Review accounting with and without client events, including wall-clock skew.
 
 use super::*;
-use codex_otel::GUARDIAN_REVIEW_COUNT_METRIC;
-use codex_otel::GUARDIAN_REVIEW_DURATION_METRIC;
-use codex_otel::GUARDIAN_REVIEW_TOKEN_USAGE_METRIC;
-use codex_otel::MetricsClient;
-use codex_otel::MetricsConfig;
-use codex_protocol::ThreadId;
-use codex_protocol::approvals::NetworkApprovalProtocol;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::TokenUsage;
+use omc_otel::GUARDIAN_REVIEW_COUNT_METRIC;
+use omc_otel::GUARDIAN_REVIEW_DURATION_METRIC;
+use omc_otel::GUARDIAN_REVIEW_TOKEN_USAGE_METRIC;
+use omc_otel::MetricsClient;
+use omc_otel::MetricsConfig;
+use omc_protocol::ThreadId;
+use omc_protocol::approvals::NetworkApprovalProtocol;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::TokenUsage;
 use opentelemetry_sdk::metrics::InMemoryMetricExporter;
 use opentelemetry_sdk::metrics::data::AggregatedMetrics;
 use opentelemetry_sdk::metrics::data::Metric;
@@ -34,9 +34,9 @@ fn review_report_bounds_turn_origin_on_both_verdicts(
     turn_trigger: Option<&str>,
     expected_origin: &str,
 ) {
-    use codex_analytics::GuardianReviewDecision;
-    use codex_analytics::GuardianReviewTerminalStatus;
-    use codex_protocol::protocol::GuardianAssessmentOutcome;
+    use omc_analytics::GuardianReviewDecision;
+    use omc_analytics::GuardianReviewTerminalStatus;
+    use omc_protocol::protocol::GuardianAssessmentOutcome;
 
     let metrics = MetricsClient::new(
         MetricsConfig::in_memory("test", "test", "1", InMemoryMetricExporter::default())

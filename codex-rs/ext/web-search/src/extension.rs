@@ -1,37 +1,37 @@
 use std::sync::Arc;
 
-use codex_api::AllowedCaller;
-use codex_api::ApproximateLocation;
-use codex_api::ExternalWebAccess;
-use codex_api::ExternalWebAccessMode;
-use codex_api::LocationType;
-use codex_api::SEARCH_MCP_CONNECTOR_ID;
-use codex_api::SEARCH_MCP_CONTEXT_KEY;
-use codex_api::SearchContextSize;
-use codex_api::SearchFilters;
-use codex_api::SearchSettings;
-use codex_api::search_mcp_resource_action;
-use codex_core::config::Config;
-use codex_extension_api::ConfigContributor;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionMetrics;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::McpToolContext;
-use codex_extension_api::McpToolSource;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ThreadOriginator;
-use codex_extension_api::ThreadStartInput;
-use codex_extension_api::ToolContributor;
-use codex_extension_api::ToolExecutor;
-use codex_extension_api::ToolLifecycleContributor;
-use codex_http_client::HttpClientFactory;
-use codex_login::AuthManager;
-use codex_model_provider::WorkspaceRoutingContext;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::config_types::WebSearchContextSize;
-use codex_protocol::config_types::WebSearchMode;
-use codex_protocol::openai_models::ModelInfo;
+use omc_api::AllowedCaller;
+use omc_api::ApproximateLocation;
+use omc_api::ExternalWebAccess;
+use omc_api::ExternalWebAccessMode;
+use omc_api::LocationType;
+use omc_api::SEARCH_MCP_CONNECTOR_ID;
+use omc_api::SEARCH_MCP_CONTEXT_KEY;
+use omc_api::SearchContextSize;
+use omc_api::SearchFilters;
+use omc_api::SearchSettings;
+use omc_api::search_mcp_resource_action;
+use omc_core::config::Config;
+use omc_extension_api::ConfigContributor;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionMetrics;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::McpToolContext;
+use omc_extension_api::McpToolSource;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ThreadOriginator;
+use omc_extension_api::ThreadStartInput;
+use omc_extension_api::ToolContributor;
+use omc_extension_api::ToolExecutor;
+use omc_extension_api::ToolLifecycleContributor;
+use omc_http_client::HttpClientFactory;
+use omc_login::AuthManager;
+use omc_model_provider::WorkspaceRoutingContext;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::config_types::WebSearchContextSize;
+use omc_protocol::config_types::WebSearchMode;
+use omc_protocol::openai_models::ModelInfo;
 use serde_json::Map;
 use serde_json::Value;
 use serde_json::json;
@@ -147,9 +147,9 @@ impl ToolContributor for WebSearchExtension {
             return Vec::new();
         }
         let auth = thread_store
-            .get::<codex_model_provider::ProviderAuthContext>()
+            .get::<omc_model_provider::ProviderAuthContext>()
             .unwrap_or_else(|| {
-                Arc::new(codex_model_provider::ProviderAuthContext {
+                Arc::new(omc_model_provider::ProviderAuthContext {
                     credentials: Arc::clone(&self.auth_manager),
                     runtime_auth: None,
                 })
@@ -295,14 +295,14 @@ mod routing_tests;
 
 #[cfg(test)]
 mod tests {
-    use codex_extension_api::ExtensionData;
-    use codex_extension_api::ExtensionRegistryBuilder;
-    use codex_extension_api::ToolName;
-    use codex_http_client::HttpClientFactory;
-    use codex_http_client::OutboundProxyPolicy;
-    use codex_login::CodexAuth;
-    use codex_model_provider::WorkspaceRoutingContext;
-    use codex_model_provider_info::ModelProviderInfo;
+    use omc_extension_api::ExtensionData;
+    use omc_extension_api::ExtensionRegistryBuilder;
+    use omc_extension_api::ToolName;
+    use omc_http_client::HttpClientFactory;
+    use omc_http_client::OutboundProxyPolicy;
+    use omc_login::CodexAuth;
+    use omc_model_provider::WorkspaceRoutingContext;
+    use omc_model_provider_info::ModelProviderInfo;
     use pretty_assertions::assert_eq;
     use serde_json::json;
 
@@ -314,9 +314,9 @@ mod tests {
     use super::search_mcp_context;
     use crate::tool::RUN_TOOL_NAME;
     use crate::tool::WEB_NAMESPACE;
-    use codex_api::ExternalWebAccess;
-    use codex_api::ExternalWebAccessMode;
-    use codex_protocol::config_types::WebSearchMode;
+    use omc_api::ExternalWebAccess;
+    use omc_api::ExternalWebAccessMode;
+    use omc_protocol::config_types::WebSearchMode;
 
     #[test]
     fn search_mcp_context_preserves_empty_allowlist_behavior() {

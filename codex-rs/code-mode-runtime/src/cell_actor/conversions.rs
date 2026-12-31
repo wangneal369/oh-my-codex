@@ -1,4 +1,4 @@
-use codex_code_mode_protocol::CodeModeToolKind;
+use omc_code_mode_protocol::CodeModeToolKind;
 
 use crate::session_runtime::ToolKind as CellToolKind;
 

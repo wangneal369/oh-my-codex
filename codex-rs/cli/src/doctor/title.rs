@@ -2,9 +2,9 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::path::PathBuf;
 
-use codex_config::ConfigLayerSource;
-use codex_core::config::Config;
-use codex_git_utils::get_git_repo_root;
+use omc_config::ConfigLayerSource;
+use omc_core::config::Config;
+use omc_git_utils::get_git_repo_root;
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::CheckStatus;

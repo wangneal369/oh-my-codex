@@ -3,7 +3,7 @@ use crate::app_server_session::SideChatStorage;
 use crate::legacy_core::config::ConfigBuilder;
 use crate::legacy_core::config::ConfigOverrides;
 use crate::test_support::boxed_future;
-use codex_config::LoaderOverrides;
+use omc_config::LoaderOverrides;
 use pretty_assertions::assert_eq;
 use std::fs;
 use std::path::Path;
@@ -99,17 +99,17 @@ async fn creation_attaches_to_original_task_and_survives_service_restart_scenari
     let started = Box::pin(server.start_thread(&config)).await?;
     assert!(started.task_tools_available);
     let thread_id = started.session.thread_id.to_string();
-    let _: codex_app_server_protocol::TurnStartResponse = server
+    let _: omc_app_server_protocol::TurnStartResponse = server
         .request_handle()
         .request_typed(ClientRequest::TurnStart {
             request_id: request_id(),
-            params: codex_app_server_protocol::TurnStartParams {
+            params: omc_app_server_protocol::TurnStartParams {
                 thread_id: thread_id.clone(),
                 cwd: Some(home.path().to_path_buf()),
                 environments: Some(serde_json::from_value(json!([
                     {"environmentId":"local", "cwd":repository}
                 ]))?),
-                input: vec![codex_app_server_protocol::UserInput::Text {
+                input: vec![omc_app_server_protocol::UserInput::Text {
                     text: "Prepare to work".to_owned(),
                     text_elements: Vec::new(),
                 }],
@@ -119,7 +119,7 @@ async fn creation_attaches_to_original_task_and_survives_service_restart_scenari
         .await?;
     tokio::time::timeout(Duration::from_secs(20), async {
         loop {
-            if matches!(server.next_event().await, Some(event) if matches!(&event.event, codex_app_server_client::AppServerEvent::ServerNotification(notification) if matches!(notification.as_ref(), codex_app_server_protocol::ServerNotification::TurnCompleted(_)))) { break; }
+            if matches!(server.next_event().await, Some(event) if matches!(&event.event, omc_app_server_client::AppServerEvent::ServerNotification(notification) if matches!(notification.as_ref(), omc_app_server_protocol::ServerNotification::TurnCompleted(_)))) { break; }
         }
     }).await?;
     let mut tools = ManagedWorktreeTools::new(&config, Default::default())
@@ -174,7 +174,7 @@ async fn creation_attaches_to_original_task_and_survives_service_restart_scenari
     let call = |tool: &'static str, arguments| {
         tools.execute(server.request_handle(), thread_id.clone(), tool, arguments)
     };
-    let key = codex_config::loader::project_trust_key(&repository);
+    let key = omc_config::loader::project_trust_key(&repository);
     let mut cli = tools.source_config.clone();
     cli.cli_overrides.push((
         "projects".into(),
@@ -183,7 +183,7 @@ async fn creation_attaches_to_original_task_and_survives_service_restart_scenari
     let mut managed = tools.source_config.clone();
     managed.options.loader_overrides.ignore_user_config = true;
     managed.options.cloud_config_bundle =
-        codex_config::test_support::CloudConfigBundleFixture::loader_with_enterprise_config(
+        omc_config::test_support::CloudConfigBundleFixture::loader_with_enterprise_config(
             format!("[projects.{key:?}]\ntrust_level = \"untrusted\"\n"),
         );
     for source in [cli, managed] {
@@ -343,7 +343,7 @@ async fn creation_attaches_to_original_task_and_survives_service_restart_scenari
     let resumed = Box::pin(resumed_server.resume_thread(
         &crate::test_support::client_settings(&config),
         config.clone(),
-        codex_protocol::ThreadId::from_string(&thread_id)?,
+        omc_protocol::ThreadId::from_string(&thread_id)?,
         crate::app_server_session::ResumeModelSettings::RestoreFromThread,
     ))
     .await?;

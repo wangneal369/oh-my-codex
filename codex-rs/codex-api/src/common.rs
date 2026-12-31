@@ -1,17 +1,17 @@
 use crate::error::ApiError;
-use codex_protocol::ResponseUsageMetadata;
-use codex_protocol::config_types::ReasoningSummary as ReasoningSummaryConfig;
-use codex_protocol::config_types::Verbosity as VerbosityConfig;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::ToolResultBody;
-use codex_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
-use codex_protocol::protocol::ModelVerification;
-use codex_protocol::protocol::RateLimitSnapshot;
-use codex_protocol::protocol::TokenUsage;
-use codex_protocol::protocol::TurnModerationMetadataEvent;
-use codex_protocol::protocol::W3cTraceContext;
-use codex_protocol::turn_input::CyberAccessProgram;
-use codex_protocol::turn_input::PromptCacheTtl;
+use omc_protocol::ResponseUsageMetadata;
+use omc_protocol::config_types::ReasoningSummary as ReasoningSummaryConfig;
+use omc_protocol::config_types::Verbosity as VerbosityConfig;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::ToolResultBody;
+use omc_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
+use omc_protocol::protocol::ModelVerification;
+use omc_protocol::protocol::RateLimitSnapshot;
+use omc_protocol::protocol::TokenUsage;
+use omc_protocol::protocol::TurnModerationMetadataEvent;
+use omc_protocol::protocol::W3cTraceContext;
+use omc_protocol::turn_input::CyberAccessProgram;
+use omc_protocol::turn_input::PromptCacheTtl;
 use futures::Stream;
 use serde::Deserialize;
 use serde::Serialize;
@@ -443,8 +443,8 @@ pub struct ResponsesApiRequest {
     pub client_metadata: Option<HashMap<String, String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub access_programs: Option<AccessPrograms>,
-    #[serde(skip_serializing_if = "codex_protocol::RequestCountry::is_omitted")]
-    pub request_country: codex_protocol::RequestCountry,
+    #[serde(skip_serializing_if = "omc_protocol::RequestCountry::is_omitted")]
+    pub request_country: omc_protocol::RequestCountry,
 }
 
 impl<'a> From<&'a ResponsesApiRequest> for ResponseCreateWsRequest<'a> {
@@ -509,8 +509,8 @@ pub struct ResponseCreateWsRequest<'a> {
     pub client_metadata: Option<HashMap<String, String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub access_programs: Option<AccessPrograms>,
-    #[serde(skip_serializing_if = "codex_protocol::RequestCountry::is_omitted")]
-    pub request_country: &'a codex_protocol::RequestCountry,
+    #[serde(skip_serializing_if = "omc_protocol::RequestCountry::is_omitted")]
+    pub request_country: &'a omc_protocol::RequestCountry,
 }
 
 pub fn response_create_client_metadata(
@@ -575,7 +575,7 @@ pub enum ResponseInterrupt {
 
 pub struct ResponseStream {
     /// Routing pin from the connection that produced these responses. Never model metadata.
-    pub routing_affinity: Option<codex_http_client::ChatGptRoutingAffinity>,
+    pub routing_affinity: Option<omc_http_client::ChatGptRoutingAffinity>,
     pub rx_event: mpsc::Receiver<Result<ResponseEvent, ApiError>>,
     /// Server-assigned request ID from the response headers.
     pub upstream_request_id: Option<String>,

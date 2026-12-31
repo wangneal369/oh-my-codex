@@ -1,10 +1,10 @@
 //! Projects executor-owned discovery metadata into skill catalogs without reopening host paths.
 
-use codex_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
-use codex_exec_server::ExecutorSkill;
-use codex_protocol::protocol::SkillScope;
-use codex_skills::EnvironmentSkillMetadata;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
+use omc_exec_server::ExecutorSkill;
+use omc_protocol::protocol::SkillScope;
+use omc_skills::EnvironmentSkillMetadata;
+use omc_utils_path_uri::PathUri;
 
 use crate::catalog::SkillAuthority;
 use crate::catalog::SkillCatalog;

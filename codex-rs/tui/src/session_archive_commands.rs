@@ -22,19 +22,19 @@ use crate::named_session_lookup::LabelVerification;
 use crate::named_session_lookup::SessionCollection;
 use crate::named_session_lookup::display_label;
 use crate::named_session_lookup::lookup;
-use codex_app_server_protocol::Thread as AppServerThread;
-use codex_app_server_protocol::ThreadSourceKind;
-use codex_arg0::Arg0DispatchPaths;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::ConfigLoadOptions;
-use codex_config::LoaderOverrides;
-use codex_exec_server::EnvironmentManager;
-use codex_exec_server::ExecServerRuntimeOptions;
-use codex_protocol::ThreadId;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_cli::CliConfigOverrides;
-use codex_utils_home_dir::find_codex_home;
-use codex_utils_oss::get_default_model_for_oss_provider;
+use omc_app_server_protocol::Thread as AppServerThread;
+use omc_app_server_protocol::ThreadSourceKind;
+use omc_arg0::Arg0DispatchPaths;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::ConfigLoadOptions;
+use omc_config::LoaderOverrides;
+use omc_exec_server::EnvironmentManager;
+use omc_exec_server::ExecServerRuntimeOptions;
+use omc_protocol::ThreadId;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_cli::CliConfigOverrides;
+use omc_utils_home_dir::find_codex_home;
+use omc_utils_oss::get_default_model_for_oss_provider;
 use color_eyre::eyre::Result;
 use color_eyre::eyre::WrapErr;
 use color_eyre::eyre::eyre;
@@ -289,13 +289,13 @@ pub(super) async fn start_app_server_for_session_command(
         &app_server_target,
         prepared_environment_manager.as_ref().map_or(
             /*default*/ true,
-            codex_exec_server::PreparedEnvironmentManager::default_environment_is_remote,
+            omc_exec_server::PreparedEnvironmentManager::default_environment_is_remote,
         ),
     )
     .wrap_err("failed to resolve config cwd")?;
 
     let embedded_network_policy =
-        codex_app_server_client::EmbeddedNetworkPolicy::load(&loader_overrides).await;
+        omc_app_server_client::EmbeddedNetworkPolicy::load(&loader_overrides).await;
 
     let bootstrap_config = load(config_cwd.as_ref(), CloudConfigBundleLoader::default())
         .await
@@ -363,12 +363,12 @@ pub(super) async fn start_app_server_for_session_command(
         cloud_config_bundle,
         environment_manager,
         embedded_network_policy,
-        &mut codex_app_server_client::EmbeddedStorage::default(),
+        &mut omc_app_server_client::EmbeddedStorage::default(),
     )
     .await?;
     Ok(AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::InProcess(app_server),
+        omc_app_server_client::AppServerClient::InProcess(app_server),
         app_server_target.thread_params_mode(),
     ))
 }

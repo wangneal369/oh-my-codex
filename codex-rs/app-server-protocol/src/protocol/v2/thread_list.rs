@@ -15,9 +15,9 @@ use super::UserInput;
 use crate::ClientResponsePayload;
 use crate::JsonSchema;
 use crate::TS;
-use codex_protocol::models::ImageDetail;
-use codex_utils_path_uri::EnvironmentPathUri;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_protocol::models::ImageDetail;
+use omc_utils_path_uri::EnvironmentPathUri;
+use omc_utils_path_uri::LegacyAppPathString;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_json::Map;
@@ -92,11 +92,11 @@ pub enum DeferredImagePayload {
         failure: Option<Box<ImageGenerationFailure>>,
         #[serde(
             default,
-            deserialize_with = "codex_extension_items::image_generation::deserialize_saved_image_path",
+            deserialize_with = "omc_extension_items::image_generation::deserialize_saved_image_path",
             skip_serializing_if = "Option::is_none"
         )]
-        #[schemars(with = "Option<codex_utils_absolute_path::AbsolutePathBuf>")]
-        #[ts(as = "Option<codex_utils_absolute_path::AbsolutePathBuf>", optional)]
+        #[schemars(with = "Option<omc_utils_absolute_path::AbsolutePathBuf>")]
+        #[ts(as = "Option<omc_utils_absolute_path::AbsolutePathBuf>", optional)]
         saved_path: Option<LegacyAppPathString>,
         #[ts(optional, as = "Option<Option<EnvironmentPathUri>>")]
         saved_path_uri: Option<Box<EnvironmentPathUri>>,

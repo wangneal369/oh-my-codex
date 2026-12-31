@@ -63,7 +63,7 @@ pub enum TranscriptContent {
     ScheduledMessage(ScheduledTranscriptMessage),
     /// Host-attributed text prepared by the profile, rendered at delivery.
     Record(crate::TranscriptRecord),
-    NativeMessage(Box<codex_protocol::models::ResponseItem>),
+    NativeMessage(Box<omc_protocol::models::ResponseItem>),
 }
 
 impl std::fmt::Debug for TranscriptContent {
@@ -96,7 +96,7 @@ pub struct RetainedTranscriptSource {
     /// Size of the complete role- and order-labeled source, before request admission.
     pub rendered_bytes: usize,
     pub order: String,
-    pub source: codex_history::RetainedSource,
+    pub source: omc_history::RetainedSource,
 }
 
 /// Original scheduler text and the provenance needed to compare heartbeat instructions.

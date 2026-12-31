@@ -1,12 +1,12 @@
 //! Regression coverage for environment snapshots and pending configuration.
 
 use super::*;
-use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-use codex_otel::SessionTelemetry;
-use codex_protocol::ThreadId;
-use codex_protocol::capabilities::EnvironmentCapabilityRoots;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::sandbox::SandboxType;
+use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+use omc_otel::SessionTelemetry;
+use omc_protocol::ThreadId;
+use omc_protocol::capabilities::EnvironmentCapabilityRoots;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::sandbox::SandboxType;
 use pretty_assertions::assert_eq;
 use std::time::Duration;
 use tokio::sync::oneshot;

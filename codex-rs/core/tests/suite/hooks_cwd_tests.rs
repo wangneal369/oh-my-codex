@@ -4,9 +4,9 @@
 //! Remote command paths never replace host-local hook cwd.
 
 use super::*;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use core_test_support::test_codex::environment_config_for_selection;
 use core_test_support::test_codex::local;
 use pretty_assertions::assert_eq;
@@ -233,7 +233,7 @@ async fn invalid_execution_cwd_records_failure_without_running_hooks() -> Result
 #[test_case(Some("nested"), "environment_owned_delayed"; "environment_owned_write_stdin_completion")]
 #[tokio::test]
 async fn command_hooks_keep_execution_cwd(workdir: Option<&str>, mode: &'static str) -> Result<()> {
-    use codex_protocol::protocol::TurnEnvironmentRequests;
+    use omc_protocol::protocol::TurnEnvironmentRequests;
 
     skip_if_no_network!(Ok(()));
     if mode == "stdin" {

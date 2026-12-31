@@ -4,15 +4,15 @@ use crate::agent::api::AgentControl;
 use crate::agent_communication::PENDING_MAILBOX_MESSAGES;
 use crate::state::RunningTurn;
 use crate::state::TurnState;
-use codex_diagnostics::GaugeGuard;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::ThreadId;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::items::FunctionCallOutputKind;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AdditionalContextEntry;
-use codex_protocol::turn_input::TurnStartOptions;
-use codex_user_input::ResolvedUserInput;
+use omc_diagnostics::GaugeGuard;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::ThreadId;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::items::FunctionCallOutputKind;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AdditionalContextEntry;
+use omc_protocol::turn_input::TurnStartOptions;
+use omc_user_input::ResolvedUserInput;
 use serde::Deserialize;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -33,7 +33,7 @@ use tokio_util::sync::CancellationToken;
 pub struct UserInputMetadata {
     /// Never restore a trusted live attachment from a persisted queue or caller metadata.
     #[serde(skip)]
-    pub native_realtime_origin: codex_extension_api::NativeRealtimeOrigin,
+    pub native_realtime_origin: omc_extension_api::NativeRealtimeOrigin,
     /// Private extension data carried with this queued input through completion.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extension_data: BTreeMap<String, serde_json::Value>,
@@ -53,9 +53,9 @@ pub struct UserInputMetadata {
     pub used_dictation: Option<bool>,
     #[serde(
         default,
-        skip_serializing_if = "codex_history::UserInputOrigin::is_user"
+        skip_serializing_if = "omc_history::UserInputOrigin::is_user"
     )]
-    pub origin: codex_history::UserInputOrigin,
+    pub origin: omc_history::UserInputOrigin,
 }
 
 /// Input consumed by a regular turn.
@@ -657,10 +657,10 @@ impl TurnInputQueue {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use codex_history::CodexHarnessMetadata;
-    use codex_protocol::AgentPath;
-    use codex_protocol::protocol::InterAgentCommunication;
-    use codex_user_input::ResolvedUserInput;
+    use omc_history::CodexHarnessMetadata;
+    use omc_protocol::AgentPath;
+    use omc_protocol::protocol::InterAgentCommunication;
+    use omc_user_input::ResolvedUserInput;
     use pretty_assertions::assert_eq;
 
     impl InputQueue {
@@ -967,7 +967,7 @@ mod tests {
 
     #[test]
     fn input_queue_uses_latest_followup_choice_and_ignores_queue_only_mail() {
-        use codex_protocol::turn_input::CyberAccessProgram;
+        use omc_protocol::turn_input::CyberAccessProgram;
 
         for latest in [Some(CyberAccessProgram::Standard), None] {
             let input_queue = InputQueue::new();

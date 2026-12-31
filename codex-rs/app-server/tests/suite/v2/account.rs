@@ -17,47 +17,47 @@ use axum::http::header::HOST;
 use axum::routing::get;
 use chrono::Duration as ChronoDuration;
 use chrono::Utc;
-use codex_app_server_protocol::Account;
-use codex_app_server_protocol::AccountLoginCompletedNotification;
-use codex_app_server_protocol::AccountUpdatedNotification;
-use codex_app_server_protocol::AuthMode;
-use codex_app_server_protocol::CancelLoginAccountParams;
-use codex_app_server_protocol::CancelLoginAccountResponse;
-use codex_app_server_protocol::CancelLoginAccountStatus;
-use codex_app_server_protocol::ChatgptAuthTokensRefreshReason;
-use codex_app_server_protocol::ChatgptAuthTokensRefreshResponse;
-use codex_app_server_protocol::ClientInfo;
-use codex_app_server_protocol::DesktopOnboardingEntrypoint;
-use codex_app_server_protocol::GetAccountParams;
-use codex_app_server_protocol::GetAccountResponse;
-use codex_app_server_protocol::GetAuthStatusParams;
-use codex_app_server_protocol::GetAuthStatusResponse;
-use codex_app_server_protocol::InitializeCapabilities;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::JSONRPCNotification;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::LoginAccountResponse;
-use codex_app_server_protocol::LogoutAccountResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnStatus;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_http_client::HttpClientBuilder;
-use codex_login::AuthDotJson;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::CLIENT_ID_OVERRIDE_ENV_VAR;
-use codex_login::REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR;
-use codex_login::auth::BedrockAccessKeysAuth;
-use codex_login::auth::BedrockApiKeyAuth;
-use codex_login::load_auth_dot_json;
-use codex_login::login_with_api_key;
-use codex_login::login_with_bedrock_api_key;
-use codex_protocol::account::PlanType as AccountPlanType;
-use codex_protocol::auth::AuthMode as DomainAuthMode;
+use omc_app_server_protocol::Account;
+use omc_app_server_protocol::AccountLoginCompletedNotification;
+use omc_app_server_protocol::AccountUpdatedNotification;
+use omc_app_server_protocol::AuthMode;
+use omc_app_server_protocol::CancelLoginAccountParams;
+use omc_app_server_protocol::CancelLoginAccountResponse;
+use omc_app_server_protocol::CancelLoginAccountStatus;
+use omc_app_server_protocol::ChatgptAuthTokensRefreshReason;
+use omc_app_server_protocol::ChatgptAuthTokensRefreshResponse;
+use omc_app_server_protocol::ClientInfo;
+use omc_app_server_protocol::DesktopOnboardingEntrypoint;
+use omc_app_server_protocol::GetAccountParams;
+use omc_app_server_protocol::GetAccountResponse;
+use omc_app_server_protocol::GetAuthStatusParams;
+use omc_app_server_protocol::GetAuthStatusResponse;
+use omc_app_server_protocol::InitializeCapabilities;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::JSONRPCNotification;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::LoginAccountResponse;
+use omc_app_server_protocol::LogoutAccountResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnStatus;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_http_client::HttpClientBuilder;
+use omc_login::AuthDotJson;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::CLIENT_ID_OVERRIDE_ENV_VAR;
+use omc_login::REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR;
+use omc_login::auth::BedrockAccessKeysAuth;
+use omc_login::auth::BedrockApiKeyAuth;
+use omc_login::load_auth_dot_json;
+use omc_login::login_with_api_key;
+use omc_login::login_with_bedrock_api_key;
+use omc_protocol::account::PlanType as AccountPlanType;
+use omc_protocol::auth::AuthMode as DomainAuthMode;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -93,11 +93,11 @@ const WORKSPACE_ID_STALE: &str = "123e4567-e89b-42d3-a456-426614174014";
 
 fn expected_workspace_routing(
     account_id: &str,
-) -> Option<codex_app_server_protocol::WorkspaceRouting> {
-    Some(codex_app_server_protocol::WorkspaceRouting {
+) -> Option<omc_app_server_protocol::WorkspaceRouting> {
+    Some(omc_app_server_protocol::WorkspaceRouting {
         chatgpt_account_id: account_id.to_string(),
         backend_origin: "https://chatgpt.com".to_string(),
-        account_routing_override: codex_app_server_protocol::AccountRoutingOverride::NoConstraint,
+        account_routing_override: omc_app_server_protocol::AccountRoutingOverride::NoConstraint,
     })
 }
 
@@ -499,7 +499,7 @@ async fn startup_enforces_requirements_at_the_correct_load_stage(
     let require_mxc = "[windows]\nrequire_mxc = true\n";
     let fetch_cloud = local_mxc || cloud_mxc;
     if fetch_cloud {
-        let bundle = codex_config::test_support::CloudConfigBundleFixture::enterprise_requirement(
+        let bundle = omc_config::test_support::CloudConfigBundleFixture::enterprise_requirement(
             if cloud_mxc { require_mxc } else { "" },
         )
         .add_enterprise_config(format!("[features]\nprefer_mxc = {local_mxc}\n"))
@@ -543,7 +543,7 @@ async fn startup_enforces_requirements_at_the_correct_load_stage(
         .build()
         .await?;
 
-    if cfg!(windows) && fetch_cloud && (!local_mxc || !codex_sandboxing::windows_mxc_available()) {
+    if cfg!(windows) && fetch_cloud && (!local_mxc || !omc_sandboxing::windows_mxc_available()) {
         assert!(
             !timeout(DEFAULT_READ_TIMEOUT, mcp.wait_for_exit())
                 .await??
@@ -850,12 +850,12 @@ async fn external_auth_refreshes_on_unauthorized(model_path: &str) -> Result<()>
     .await??;
 
     let thread_req = mcp
-        .send_thread_start_request_with_auto_env(codex_app_server_protocol::ThreadStartParams {
+        .send_thread_start_request_with_auto_env(omc_app_server_protocol::ThreadStartParams {
             model: Some("mock-model".to_string()),
             ..Default::default()
         })
         .await?;
-    let thread: codex_app_server_protocol::ThreadStartResponse =
+    let thread: omc_app_server_protocol::ThreadStartResponse =
         timeout(DEFAULT_READ_TIMEOUT, mcp.read_response(thread_req)).await??;
 
     if model_path != "/v1" {
@@ -879,10 +879,10 @@ async fn external_auth_refreshes_on_unauthorized(model_path: &str) -> Result<()>
     }
 
     let turn_req = mcp
-        .send_turn_start_request(codex_app_server_protocol::TurnStartParams {
+        .send_turn_start_request(omc_app_server_protocol::TurnStartParams {
             thread_id: thread.thread.id,
             client_user_message_id: None,
-            input: vec![codex_app_server_protocol::UserInput::Text {
+            input: vec![omc_app_server_protocol::UserInput::Text {
                 text: "Hello".to_string(),
                 text_elements: Vec::new(),
             }],
@@ -896,7 +896,7 @@ async fn external_auth_refreshes_on_unauthorized(model_path: &str) -> Result<()>
         Some("pro"),
     )
     .await?;
-    let _: codex_app_server_protocol::TurnStartResponse =
+    let _: omc_app_server_protocol::TurnStartResponse =
         timeout(DEFAULT_READ_TIMEOUT, mcp.read_response(turn_req)).await??;
     let turn_completed = timeout(
         DEFAULT_READ_TIMEOUT,
@@ -972,19 +972,19 @@ async fn external_auth_refresh_error_fails_turn() -> Result<()> {
     .await??;
 
     let thread_req = mcp
-        .send_thread_start_request_with_auto_env(codex_app_server_protocol::ThreadStartParams {
+        .send_thread_start_request_with_auto_env(omc_app_server_protocol::ThreadStartParams {
             model: Some("mock-model".to_string()),
             ..Default::default()
         })
         .await?;
-    let thread: codex_app_server_protocol::ThreadStartResponse =
+    let thread: omc_app_server_protocol::ThreadStartResponse =
         timeout(DEFAULT_READ_TIMEOUT, mcp.read_response(thread_req)).await??;
 
     let turn_req = mcp
-        .send_turn_start_request(codex_app_server_protocol::TurnStartParams {
+        .send_turn_start_request(omc_app_server_protocol::TurnStartParams {
             thread_id: thread.thread.id.clone(),
             client_user_message_id: None,
-            input: vec![codex_app_server_protocol::UserInput::Text {
+            input: vec![omc_app_server_protocol::UserInput::Text {
                 text: "Hello".to_string(),
                 text_elements: Vec::new(),
             }],
@@ -1011,7 +1011,7 @@ async fn external_auth_refresh_error_fails_turn() -> Result<()> {
     )
     .await?;
 
-    let _: codex_app_server_protocol::TurnStartResponse =
+    let _: omc_app_server_protocol::TurnStartResponse =
         timeout(DEFAULT_READ_TIMEOUT, mcp.read_response(turn_req)).await??;
     let completed_notif: JSONRPCNotification = timeout(
         DEFAULT_READ_TIMEOUT,
@@ -1090,19 +1090,19 @@ async fn external_auth_refresh_mismatched_workspace_fails_turn() -> Result<()> {
     .await??;
 
     let thread_req = mcp
-        .send_thread_start_request_with_auto_env(codex_app_server_protocol::ThreadStartParams {
+        .send_thread_start_request_with_auto_env(omc_app_server_protocol::ThreadStartParams {
             model: Some("mock-model".to_string()),
             ..Default::default()
         })
         .await?;
-    let thread: codex_app_server_protocol::ThreadStartResponse =
+    let thread: omc_app_server_protocol::ThreadStartResponse =
         timeout(DEFAULT_READ_TIMEOUT, mcp.read_response(thread_req)).await??;
 
     let turn_req = mcp
-        .send_turn_start_request(codex_app_server_protocol::TurnStartParams {
+        .send_turn_start_request(omc_app_server_protocol::TurnStartParams {
             thread_id: thread.thread.id.clone(),
             client_user_message_id: None,
-            input: vec![codex_app_server_protocol::UserInput::Text {
+            input: vec![omc_app_server_protocol::UserInput::Text {
                 text: "Hello".to_string(),
                 text_elements: Vec::new(),
             }],
@@ -1129,7 +1129,7 @@ async fn external_auth_refresh_mismatched_workspace_fails_turn() -> Result<()> {
     )
     .await?;
 
-    let _: codex_app_server_protocol::TurnStartResponse =
+    let _: omc_app_server_protocol::TurnStartResponse =
         timeout(DEFAULT_READ_TIMEOUT, mcp.read_response(turn_req)).await??;
     let completed_notif: JSONRPCNotification = timeout(
         DEFAULT_READ_TIMEOUT,
@@ -1201,19 +1201,19 @@ async fn external_auth_refresh_invalid_access_token_fails_turn() -> Result<()> {
     .await??;
 
     let thread_req = mcp
-        .send_thread_start_request_with_auto_env(codex_app_server_protocol::ThreadStartParams {
+        .send_thread_start_request_with_auto_env(omc_app_server_protocol::ThreadStartParams {
             model: Some("mock-model".to_string()),
             ..Default::default()
         })
         .await?;
-    let thread: codex_app_server_protocol::ThreadStartResponse =
+    let thread: omc_app_server_protocol::ThreadStartResponse =
         timeout(DEFAULT_READ_TIMEOUT, mcp.read_response(thread_req)).await??;
 
     let turn_req = mcp
-        .send_turn_start_request(codex_app_server_protocol::TurnStartParams {
+        .send_turn_start_request(omc_app_server_protocol::TurnStartParams {
             thread_id: thread.thread.id.clone(),
             client_user_message_id: None,
-            input: vec![codex_app_server_protocol::UserInput::Text {
+            input: vec![omc_app_server_protocol::UserInput::Text {
                 text: "Hello".to_string(),
                 text_elements: Vec::new(),
             }],
@@ -1240,7 +1240,7 @@ async fn external_auth_refresh_invalid_access_token_fails_turn() -> Result<()> {
     )
     .await?;
 
-    let _: codex_app_server_protocol::TurnStartResponse =
+    let _: omc_app_server_protocol::TurnStartResponse =
         timeout(DEFAULT_READ_TIMEOUT, mcp.read_response(turn_req)).await??;
     let completed_notif: JSONRPCNotification = timeout(
         DEFAULT_READ_TIMEOUT,
@@ -2555,7 +2555,7 @@ async fn login_survives_same_owner_token_refresh(
     let issuer = backend.uri();
     let refresh_url = format!("{issuer}/oauth/refresh");
     let mut server = TestAppServer::builder()
-        .with_json_logging("warn,codex_login::auth::manager=info,codex_app_server=info")
+        .with_json_logging("warn,omc_login::auth::manager=info,codex_app_server=info")
         .with_codex_home(codex_home.path())
         .with_env_overrides(&[
             ("OPENAI_API_KEY", None),
@@ -2899,11 +2899,11 @@ async fn login_account_chatgpt_uses_oauth_overrides() -> Result<()> {
         })))
         .mount(&mock_server)
         .await;
-    let mut model = codex_models_manager::bundled_models_response()?
+    let mut model = omc_models_manager::bundled_models_response()?
         .models
         .remove(0);
     model.slug = "workspace-gateway-model".into();
-    model.visibility = codex_protocol::openai_models::ModelVisibility::List;
+    model.visibility = omc_protocol::openai_models::ModelVisibility::List;
     Mock::given(method("GET"))
         .and(path("/v1/models"))
         .and(header("authorization", "Bearer access-token-123"))
@@ -2934,7 +2934,7 @@ async fn login_account_chatgpt_uses_oauth_overrides() -> Result<()> {
         .await?;
 
     let request = mcp.send_list_models_request(Default::default()).await?;
-    let initial: codex_app_server_protocol::ModelListResponse = mcp.read_response(request).await?;
+    let initial: omc_app_server_protocol::ModelListResponse = mcp.read_response(request).await?;
     assert!(
         !initial
             .data
@@ -3022,7 +3022,7 @@ async fn login_account_chatgpt_uses_oauth_overrides() -> Result<()> {
     );
     // Listing immediately after asynchronous login completion must use the new cloud provider.
     let request = mcp.send_list_models_request(Default::default()).await?;
-    let models: codex_app_server_protocol::ModelListResponse = mcp.read_response(request).await?;
+    let models: omc_app_server_protocol::ModelListResponse = mcp.read_response(request).await?;
     assert_eq!(
         models
             .data

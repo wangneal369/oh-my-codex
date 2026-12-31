@@ -1,26 +1,26 @@
 #![allow(clippy::unwrap_used)]
 
 use anyhow::Result;
-use codex_config::McpServerTransportConfig;
-use codex_core::config::ConfigBuilder;
-use codex_core::config::Constrained;
-use codex_core::plugins_manager_for_config;
-use codex_exec_server_test_support::environment_manager_without_environments;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::ExternalAuth;
-use codex_login::ExternalAuthFuture;
-use codex_login::ExternalAuthRefreshContext;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_mcp::EffectiveMcpServer;
-use codex_mcp::McpRuntime;
-use codex_mcp::McpRuntimeContext;
-use codex_mcp::McpRuntimeInput;
-use codex_mcp::McpStartupPolicy;
-use codex_mcp::McpToolCatalogCache;
-use codex_mcp::McpToolStartup;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::protocol::AskForApproval;
+use omc_config::McpServerTransportConfig;
+use omc_core::config::ConfigBuilder;
+use omc_core::config::Constrained;
+use omc_core::plugins_manager_for_config;
+use omc_exec_server_test_support::environment_manager_without_environments;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::ExternalAuth;
+use omc_login::ExternalAuthFuture;
+use omc_login::ExternalAuthRefreshContext;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_mcp::EffectiveMcpServer;
+use omc_mcp::McpRuntime;
+use omc_mcp::McpRuntimeContext;
+use omc_mcp::McpRuntimeInput;
+use omc_mcp::McpStartupPolicy;
+use omc_mcp::McpToolCatalogCache;
+use omc_mcp::McpToolStartup;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::protocol::AskForApproval;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
@@ -64,7 +64,7 @@ async fn hosted_plugin_runtime_ps_mcp_tool_calls_use_current_auth_manager_token(
     // Build the hosted-plugin config directly so the local test origin can
     // exercise the connection-manager auth path. Effective server resolution
     // correctly strips ChatGPT auth from untrusted localhost origins.
-    let mut hosted_plugin_runtime_config = codex_mcp::hosted_plugin_runtime_mcp_server_config(
+    let mut hosted_plugin_runtime_config = omc_mcp::hosted_plugin_runtime_mcp_server_config(
         &apps_server.chatgpt_base_url,
         /*apps_mcp_product_sku*/ None,
         /*originator*/ None,
@@ -80,7 +80,7 @@ async fn hosted_plugin_runtime_ps_mcp_tool_calls_use_current_auth_manager_token(
     // debug bearer override in their environment.
     *bearer_token_env_var = None;
     let mcp_servers = HashMap::from([(
-        codex_mcp::McpServerKey::unscoped(CODEX_APPS_MCP_SERVER_NAME),
+        omc_mcp::McpServerKey::unscoped(CODEX_APPS_MCP_SERVER_NAME),
         EffectiveMcpServer::from_host_config(hosted_plugin_runtime_config),
     )]);
     let mut config = ConfigBuilder::default()

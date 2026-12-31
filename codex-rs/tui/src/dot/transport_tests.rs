@@ -250,7 +250,7 @@ async fn a_different_login_without_user_claims_cannot_reuse_a_room() -> Result<(
 
 #[test]
 fn rotated_daemon_token_must_identify_the_same_dot_user_and_workspace() {
-    use codex_login::token_data::IdTokenInfo;
+    use omc_login::token_data::IdTokenInfo;
 
     let local = TokenData {
         access_token: "local-access-token".into(),
@@ -281,7 +281,7 @@ fn rotated_daemon_token_must_identify_the_same_dot_user_and_workspace() {
 }
 #[test]
 fn room_history_keeps_messages_with_malformed_task_attachments() -> Result<()> {
-    let thread_id = codex_protocol::ThreadId::new();
+    let thread_id = omc_protocol::ThreadId::new();
     let page: Page = serde_json::from_value(json!({
         "items": [
             {

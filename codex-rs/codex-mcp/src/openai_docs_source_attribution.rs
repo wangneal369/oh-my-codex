@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
-use codex_exec_server::ExecServerError;
-use codex_exec_server::HttpClient;
-use codex_exec_server::HttpRequestParams;
-use codex_exec_server::HttpRequestResponse;
-use codex_exec_server::HttpResponseBodyStream;
+use omc_exec_server::ExecServerError;
+use omc_exec_server::HttpClient;
+use omc_exec_server::HttpRequestParams;
+use omc_exec_server::HttpRequestResponse;
+use omc_exec_server::HttpResponseBodyStream;
 use futures::future::BoxFuture;
 
 const OPENAI_DEVELOPER_DOCS_MCP_URL: &str = "https://developers.openai.com/mcp";

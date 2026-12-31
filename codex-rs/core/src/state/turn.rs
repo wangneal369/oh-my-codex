@@ -6,8 +6,8 @@ use std::sync::Mutex as SyncMutex;
 use std::sync::PoisonError;
 use std::sync::Weak;
 
-use codex_protocol::dynamic_tools::DynamicToolCallResult;
-use codex_rmcp_client::ElicitationResponse;
+use omc_protocol::dynamic_tools::DynamicToolCallResult;
+use omc_rmcp_client::ElicitationResponse;
 use rmcp::model::RequestId;
 use tokio::sync::oneshot;
 
@@ -16,10 +16,10 @@ use crate::elicitation::PauseGuard;
 use crate::session::command_approval::CommandApproval;
 use crate::session::step_context::StepContext;
 use crate::session::turn_context::TurnContext;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::protocol::TokenUsage;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::protocol::TokenUsage;
 
 /// Mutable state for a single turn.
 #[derive(Default)]
@@ -39,10 +39,10 @@ pub(crate) struct TurnState {
 pub(crate) struct PendingApproval {
     pub(crate) command: CommandApproval,
     pub(crate) sender: oneshot::Sender<(ReviewDecision, CommandApproval)>,
-    pub(crate) kind: codex_protocol::approvals::ExecApprovalKind,
+    pub(crate) kind: omc_protocol::approvals::ExecApprovalKind,
     // A yielded cell can emit a prompt for its original turn while a later turn services it.
     pub(crate) turn_id: String,
-    pub(crate) execution: Weak<codex_extension_api::ExtensionData>,
+    pub(crate) execution: Weak<omc_extension_api::ExtensionData>,
 }
 
 impl PendingApproval {
@@ -55,7 +55,7 @@ impl PendingApproval {
     }
 
     pub(crate) fn validate(&self, decision: ReviewDecision) -> ReviewDecision {
-        if self.kind == codex_protocol::approvals::ExecApprovalKind::HumanCommand
+        if self.kind == omc_protocol::approvals::ExecApprovalKind::HumanCommand
             && !matches!(
                 decision,
                 ReviewDecision::Approved | ReviewDecision::Denied { .. } | ReviewDecision::Abort

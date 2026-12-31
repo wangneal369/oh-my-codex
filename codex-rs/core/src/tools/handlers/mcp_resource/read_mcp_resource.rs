@@ -6,10 +6,10 @@ use crate::tools::handlers::mcp_resource_spec::READ_RESOURCE_TOOL_NAME;
 use crate::tools::handlers::mcp_resource_spec::create_read_mcp_resource_tool;
 use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::ToolExecutor;
-use codex_protocol::openai_models::ToolMessage;
-use codex_protocol::protocol::McpInvocation;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
+use omc_protocol::openai_models::ToolMessage;
+use omc_protocol::protocol::McpInvocation;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
 
 use rmcp::model::ReadResourceRequestParams;
 
@@ -40,7 +40,7 @@ impl ToolExecutor<ToolInvocation> for ReadMcpResourceHandler {
         true
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(self.handle_call(invocation))
     }
 }
@@ -103,7 +103,7 @@ impl ReadMcpResourceHandler {
             let result = if let Some(origin_call_id) = origin_call_id {
                 if !self.include_origin_call_id
                     || server_key
-                        != &codex_mcp::McpServerKey::unscoped(codex_mcp::CODEX_APPS_MCP_SERVER_NAME)
+                        != &omc_mcp::McpServerKey::unscoped(omc_mcp::CODEX_APPS_MCP_SERVER_NAME)
                 {
                     return Err(FunctionCallError::RespondToModel(
                         "origin_call_id requires codex_apps".to_string(),

@@ -5,19 +5,19 @@ use crate::context::world_state::SectionTransition;
 use crate::context::world_state::WorldStateUpdate;
 use crate::session::step_context::StepContext;
 use crate::state::AutoCompactWindowIds;
-use codex_context_fragments::AnnotatedContent;
-use codex_context_fragments::message_from_parts;
-use codex_protocol::AgentPath;
-use codex_protocol::ContextWindowId;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::input_text;
-use codex_protocol::protocol::CONTEXT_WINDOW_CLOSE_TAG;
-use codex_protocol::protocol::CONTEXT_WINDOW_GUIDANCE_CLOSE_TAG;
-use codex_protocol::protocol::CONTEXT_WINDOW_GUIDANCE_OPEN_TAG;
-use codex_protocol::protocol::CONTEXT_WINDOW_OPEN_TAG;
+use omc_context_fragments::AnnotatedContent;
+use omc_context_fragments::message_from_parts;
+use omc_protocol::AgentPath;
+use omc_protocol::ContextWindowId;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::input_text;
+use omc_protocol::protocol::CONTEXT_WINDOW_CLOSE_TAG;
+use omc_protocol::protocol::CONTEXT_WINDOW_GUIDANCE_CLOSE_TAG;
+use omc_protocol::protocol::CONTEXT_WINDOW_GUIDANCE_OPEN_TAG;
+use omc_protocol::protocol::CONTEXT_WINDOW_OPEN_TAG;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct TokenBudgetContext {

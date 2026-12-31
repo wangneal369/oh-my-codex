@@ -3,9 +3,9 @@
 use crate::PostPreview;
 use chrono::DateTime;
 use chrono::Utc;
-use codex_protocol::AgentPath;
-use codex_protocol::ThreadId;
-use codex_protocol::error::Result;
+use omc_protocol::AgentPath;
+use omc_protocol::ThreadId;
+use omc_protocol::error::Result;
 use futures::future::BoxFuture;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

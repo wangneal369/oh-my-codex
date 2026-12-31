@@ -3,12 +3,12 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Duration;
 
-use codex_model_provider_info::ModelProviderCapabilities;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::WireApi;
-use codex_protocol::config_types::ModelProviderAuthInfo;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_redacted_string::RedactedString;
+use omc_model_provider_info::ModelProviderCapabilities;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::WireApi;
+use omc_protocol::config_types::ModelProviderAuthInfo;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_redacted_string::RedactedString;
 
 use super::SessionThreadConfig;
 use super::ThreadConfigContext;
@@ -353,11 +353,11 @@ mod tests {
     use std::collections::HashMap;
     use std::num::NonZeroU64;
 
-    use codex_model_provider_info::ModelProviderCapabilities;
-    use codex_model_provider_info::ModelProviderInfo;
-    use codex_model_provider_info::WireApi;
-    use codex_protocol::config_types::ModelProviderAuthInfo;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_model_provider_info::ModelProviderCapabilities;
+    use omc_model_provider_info::ModelProviderInfo;
+    use omc_model_provider_info::WireApi;
+    use omc_protocol::config_types::ModelProviderAuthInfo;
+    use omc_utils_absolute_path::AbsolutePathBuf;
     use pretty_assertions::assert_eq;
     use tonic::Request;
     use tonic::Response;

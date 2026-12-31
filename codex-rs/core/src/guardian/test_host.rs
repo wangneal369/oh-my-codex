@@ -1,14 +1,14 @@
 //! Explicit ThreadManager host for core's context-adapter unit tests.
 //! Application-level tests install the real Guardian extension instead.
 
-use codex_core_plugins::CompositePluginProvider;
+use omc_core_plugins::CompositePluginProvider;
 use std::sync::Arc;
 
-use codex_extension_api::SessionIsolation;
-use codex_home::CodexHomeUserInstructionsProvider;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadSource;
+use omc_extension_api::SessionIsolation;
+use omc_home::CodexHomeUserInstructionsProvider;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadSource;
 
 use super::GuardianReviewSessionManager;
 use crate::config::Config;
@@ -24,7 +24,7 @@ pub(super) use reviewer_config::build_reviewer_config;
 
 pub(crate) fn install(session: &Session, config: &Config) {
     session.services.thread_extension_data.insert(
-        codex_guardian_reviewer::ReviewerConfig::<Config>(build_reviewer_config),
+        omc_guardian_reviewer::ReviewerConfig::<Config>(build_reviewer_config),
     );
     let manager = Arc::new(crate::ThreadManager::new(
         config,
@@ -37,7 +37,7 @@ pub(crate) fn install(session: &Session, config: &Config) {
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
         session.services.turn_environments.environment_manager(),
-        codex_extension_api::empty_extension_registry(),
+        omc_extension_api::empty_extension_registry(),
         Arc::new(CodexHomeUserInstructionsProvider::new(
             config.codex_home.clone(),
         )),
@@ -51,7 +51,7 @@ pub(crate) fn install(session: &Session, config: &Config) {
     let runtime = session
         .services
         .thread_extension_data
-        .get_or_init(codex_guardian_reviewer::ReviewerTasks::default);
+        .get_or_init(omc_guardian_reviewer::ReviewerTasks::default);
     session
         .services
         .thread_extension_data
@@ -65,7 +65,7 @@ pub(crate) fn install(session: &Session, config: &Config) {
                     let (mut options, state) = context.thread_options(kind, snapshot).await;
                     if matches!(
                         kind,
-                        codex_analytics::GuardianReviewSessionKind::EphemeralForked
+                        omc_analytics::GuardianReviewSessionKind::EphemeralForked
                     ) {
                         options.config.ephemeral = true;
                     }
@@ -77,7 +77,7 @@ pub(crate) fn install(session: &Session, config: &Config) {
                         .insert(SessionIsolation::Isolated);
                     options
                         .thread_extension_init
-                        .insert(codex_guardian_reviewer::reviewer_tool_policy());
+                        .insert(omc_guardian_reviewer::reviewer_tool_policy());
                     let session_cancel = cancel.clone();
                     let until = async move {
                         let _cancel_on_exit = cancel.clone().drop_guard();

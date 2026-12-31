@@ -1,9 +1,9 @@
 use std::time::Duration;
 
 use clap::Parser;
-use codex_otel::BlockingHttpService;
-use codex_otel::OtelProvider;
-use codex_otel_trace_websocket::TraceWebSocket;
+use omc_otel::BlockingHttpService;
+use omc_otel::OtelProvider;
+use omc_otel_trace_websocket::TraceWebSocket;
 use tracing_subscriber::Layer;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
@@ -23,7 +23,7 @@ struct Cli {
     #[arg(
         long,
         value_name = "URL",
-        default_value = codex_code_mode_host::DEFAULT_LISTEN_URL
+        default_value = omc_code_mode_host::DEFAULT_LISTEN_URL
     )]
     listen: String,
 
@@ -71,7 +71,7 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
     )
     .in_scope(|| {});
 
-    let main_transport = codex_code_mode_host::run_main(&cli.listen);
+    let main_transport = omc_code_mode_host::run_main(&cli.listen);
     let result = match trace_transport.as_mut() {
         Some(trace_transport) => tokio::select! {
             result = main_transport => result,
@@ -91,7 +91,7 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     if cli.codex_ui_plugin_process {
-        return codex_code_mode_runtime::run_ui_sandbox().map_err(Into::into);
+        return omc_code_mode_runtime::run_ui_sandbox().map_err(Into::into);
     }
     run(cli)
 }

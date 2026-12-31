@@ -1,9 +1,9 @@
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxPolicyContext;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxPolicyContext;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 
 enum SummaryDetail {
     CategoryOnly,
@@ -142,12 +142,12 @@ fn summarize_with_detail(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use codex_protocol::permissions::FileSystemAccessMode;
-    use codex_protocol::permissions::FileSystemSandboxEntry;
-    use codex_protocol::permissions::FileSystemSandboxPolicy;
-    use codex_protocol::permissions::NetworkSandboxPolicy;
-    use codex_utils_absolute_path::AbsolutePathBuf;
-    use codex_utils_path_uri::LegacyAppPathString;
+    use omc_protocol::permissions::FileSystemAccessMode;
+    use omc_protocol::permissions::FileSystemSandboxEntry;
+    use omc_protocol::permissions::FileSystemSandboxPolicy;
+    use omc_protocol::permissions::NetworkSandboxPolicy;
+    use omc_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_path_uri::LegacyAppPathString;
     use pretty_assertions::assert_eq;
 
     #[test]

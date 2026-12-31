@@ -4,10 +4,10 @@ use clap::Args;
 use clap::FromArgMatches;
 use clap::Parser;
 use clap::ValueEnum;
-use codex_protocol::protocol::ThreadSource;
-use codex_utils_cli::CliConfigOverrides;
-use codex_utils_cli::CloudOptions;
-use codex_utils_cli::SharedCliOptions;
+use omc_protocol::protocol::ThreadSource;
+use omc_utils_cli::CliConfigOverrides;
+use omc_utils_cli::CloudOptions;
+use omc_utils_cli::SharedCliOptions;
 use std::path::PathBuf;
 
 #[derive(Parser, Debug)]
@@ -126,7 +126,7 @@ pub enum CyberAccessProgramCliArg {
     DaybreakRed,
 }
 
-impl From<CyberAccessProgramCliArg> for codex_app_server_protocol::CyberAccessProgram {
+impl From<CyberAccessProgramCliArg> for omc_app_server_protocol::CyberAccessProgram {
     fn from(value: CyberAccessProgramCliArg) -> Self {
         match value {
             CyberAccessProgramCliArg::Standard => Self::Standard,

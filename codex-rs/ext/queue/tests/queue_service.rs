@@ -1,4 +1,4 @@
-use codex_protocol::models::AudioReference;
+use omc_protocol::models::AudioReference;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -10,42 +10,42 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use anyhow::Context;
-use codex_core::NotSubmittedReason;
-use codex_core::StartIfIdleSubmission;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInput;
-use codex_core::TurnInputRequest;
-use codex_core::TurnInputSubmission;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionEventSink;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistry;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ExtensionWarning;
-use codex_extension_api::NoopExtensionEventSink;
-use codex_extension_api::ThreadIdleCause;
-use codex_extension_api::ThreadIdleInput;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ThreadResumeInput;
-use codex_extension_api::TurnStartAdmission;
-use codex_protocol::ThreadId;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS;
-use codex_protocol::user_input::UserInput;
-use codex_queue_extension::EnqueueRequest;
-use codex_queue_extension::QueueServiceError;
-use codex_queue_extension::QueuedItemService;
-use codex_state::SqliteConfig;
-use codex_state::StateRuntime;
-use codex_thread_store::LocalQueueStore;
-use codex_thread_store::QueueStore;
-use codex_thread_store::ThreadStoreError;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_core::NotSubmittedReason;
+use omc_core::StartIfIdleSubmission;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInput;
+use omc_core::TurnInputRequest;
+use omc_core::TurnInputSubmission;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionEventSink;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistry;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ExtensionWarning;
+use omc_extension_api::NoopExtensionEventSink;
+use omc_extension_api::ThreadIdleCause;
+use omc_extension_api::ThreadIdleInput;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ThreadResumeInput;
+use omc_extension_api::TurnStartAdmission;
+use omc_protocol::ThreadId;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS;
+use omc_protocol::user_input::UserInput;
+use omc_queue_extension::EnqueueRequest;
+use omc_queue_extension::QueueServiceError;
+use omc_queue_extension::QueuedItemService;
+use omc_state::SqliteConfig;
+use omc_state::StateRuntime;
+use omc_thread_store::LocalQueueStore;
+use omc_thread_store::QueueStore;
+use omc_thread_store::ThreadStoreError;
+use omc_utils_absolute_path::test_support::PathExt;
 use core_test_support::hooks::trust_discovered_hooks;
 use core_test_support::responses;
 use core_test_support::responses::start_mock_server;
@@ -101,11 +101,11 @@ struct InstalledQueue {
     skip_next_idle: Mutex<Option<ThreadId>>,
 }
 
-impl ThreadLifecycleContributor<codex_core::config::Config> for InstalledQueue {
+impl ThreadLifecycleContributor<omc_core::config::Config> for InstalledQueue {
     fn on_thread_resume<'a>(&'a self, input: ThreadResumeInput<'a>) -> ExtensionFuture<'a, ()> {
         match self.service.get() {
             Some(service) => <QueuedItemService as ThreadLifecycleContributor<
-                codex_core::config::Config,
+                omc_core::config::Config,
             >>::on_thread_resume(service.as_ref(), input),
             None => Box::pin(async {}),
         }
@@ -123,7 +123,7 @@ impl ThreadLifecycleContributor<codex_core::config::Config> for InstalledQueue {
         }
         match self.service.get() {
             Some(service) => <QueuedItemService as ThreadLifecycleContributor<
-                codex_core::config::Config,
+                omc_core::config::Config,
             >>::on_thread_idle(service.as_ref(), input),
             None => Box::pin(async {}),
         }
@@ -132,7 +132,7 @@ impl ThreadLifecycleContributor<codex_core::config::Config> for InstalledQueue {
 
 fn registered_queue_extensions() -> (
     Arc<InstalledQueue>,
-    Arc<ExtensionRegistry<codex_core::config::Config>>,
+    Arc<ExtensionRegistry<omc_core::config::Config>>,
 ) {
     let installed = Arc::new(InstalledQueue::default());
     let mut extensions = ExtensionRegistryBuilder::new();
@@ -756,8 +756,8 @@ async fn externally_changed_queues_dispatch_independently_and_retry_failed_wakes
         Weak::new(),
         Arc::new(NoopExtensionEventSink),
     );
-    let mut watcher_extensions = ExtensionRegistryBuilder::<codex_core::config::Config>::new();
-    codex_queue_extension::install(&mut watcher_extensions, Arc::clone(&queue));
+    let mut watcher_extensions = ExtensionRegistryBuilder::<omc_core::config::Config>::new();
+    omc_queue_extension::install(&mut watcher_extensions, Arc::clone(&queue));
 
     tokio::time::sleep(Duration::from_secs(/*secs*/ 1)).await;
     assert!(model_responses.requests().is_empty());

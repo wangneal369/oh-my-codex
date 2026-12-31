@@ -20,23 +20,23 @@
 use crate::config::Config;
 use crate::context::UserInstructions as ContextUserInstructions;
 use crate::environment_selection::TurnEnvironmentSnapshot;
-use codex_config::ConfigLayerSource;
-use codex_config::default_project_root_markers;
-use codex_config::merge_toml_values;
-use codex_config::project_root_markers_from_config;
-use codex_exec_server::ExecutorFileSystem;
-use codex_exec_server::GetMetadataOptions;
-use codex_exec_server::ReadFileOptions;
-use codex_extension_api::Instructions;
-use codex_file_system::FileSystemSandboxContext;
-use codex_file_system::FindUpErrorPolicy;
-use codex_file_system::MAX_METADATA_BATCH_BYTES;
-use codex_file_system::MAX_METADATA_BATCH_PROBES;
-use codex_file_system::find_nearest_ancestor_with_markers;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_config::ConfigLayerSource;
+use omc_config::default_project_root_markers;
+use omc_config::merge_toml_values;
+use omc_config::project_root_markers_from_config;
+use omc_exec_server::ExecutorFileSystem;
+use omc_exec_server::GetMetadataOptions;
+use omc_exec_server::ReadFileOptions;
+use omc_extension_api::Instructions;
+use omc_file_system::FileSystemSandboxContext;
+use omc_file_system::FindUpErrorPolicy;
+use omc_file_system::MAX_METADATA_BATCH_BYTES;
+use omc_file_system::MAX_METADATA_BATCH_PROBES;
+use omc_file_system::find_nearest_ancestor_with_markers;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 use futures::StreamExt;
 use std::io;
 use std::time::Duration;
@@ -378,7 +378,7 @@ async fn batched_instruction_paths(
 
 fn select_instruction(
     path: PathUri,
-    result: io::Result<codex_file_system::FileMetadata>,
+    result: io::Result<omc_file_system::FileMetadata>,
 ) -> Option<io::Result<PathUri>> {
     match result {
         Ok(metadata) if metadata.is_file => Some(Ok(path)),

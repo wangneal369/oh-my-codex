@@ -492,7 +492,7 @@ async fn run_git_command(
     let mut argv = Vec::with_capacity(args.len() + 3);
     argv.push("git".to_string());
     argv.push("-c".to_string());
-    argv.push(codex_git_utils::SAFE_BARE_REPOSITORY_CONFIG.to_string());
+    argv.push(omc_git_utils::SAFE_BARE_REPOSITORY_CONFIG.to_string());
     argv.extend(args.iter().map(|arg| (*arg).to_string()));
     runner
         .run(WorkspaceCommand::new(argv, cwd.to_path_buf()).env("GIT_OPTIONAL_LOCKS", "0"))
@@ -707,7 +707,7 @@ mod tests {
                 1..1,
                 [
                     "-c".to_string(),
-                    codex_git_utils::SAFE_BARE_REPOSITORY_CONFIG.to_string(),
+                    omc_git_utils::SAFE_BARE_REPOSITORY_CONFIG.to_string(),
                 ],
             );
         }
@@ -746,7 +746,7 @@ mod tests {
                     1..1,
                     [
                         "-c".to_string(),
-                        codex_git_utils::SAFE_BARE_REPOSITORY_CONFIG.to_string(),
+                        omc_git_utils::SAFE_BARE_REPOSITORY_CONFIG.to_string(),
                     ],
                 );
             }

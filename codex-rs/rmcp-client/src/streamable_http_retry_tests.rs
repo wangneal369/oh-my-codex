@@ -1,6 +1,6 @@
 use std::any::TypeId;
 
-use codex_exec_server::ExecServerError;
+use omc_exec_server::ExecServerError;
 use pretty_assertions::assert_eq;
 use rmcp::transport::DynamicTransportError;
 use rmcp::transport::streamable_http_client::AuthRequiredError;
@@ -76,13 +76,13 @@ fn streamable_http_retry_classifies_transport_and_auth_errors() {
         }),
         StreamableHttpError::UnexpectedServerResponse("HTTP 400: bad request".into()),
         StreamableHttpError::Client(StreamableHttpClientAdapterError::Auth(
-            codex_api::AuthError::Transient("credential refresh unavailable".to_string()),
+            omc_api::AuthError::Transient("credential refresh unavailable".to_string()),
         )),
         StreamableHttpError::Client(StreamableHttpClientAdapterError::Auth(
-            codex_api::AuthError::Build("invalid authentication".to_string()),
+            omc_api::AuthError::Build("invalid authentication".to_string()),
         )),
         StreamableHttpError::Client(StreamableHttpClientAdapterError::Auth(
-            codex_api::AuthError::Policy(codex_http_client::NetworkPolicyDenied::Revoked),
+            omc_api::AuthError::Policy(omc_http_client::NetworkPolicyDenied::Revoked),
         )),
     ];
 
@@ -142,8 +142,8 @@ fn retryable_initialize_error(context: &'static str) -> rmcp::service::ClientIni
 #[tokio::test]
 async fn discovery_retries_remember_offers_across_transports() -> anyhow::Result<()> {
     use crate::McpProtocolMode;
-    use codex_config::types::AuthKeyringBackendKind;
-    use codex_config::types::OAuthCredentialsStoreMode;
+    use omc_config::types::AuthKeyringBackendKind;
+    use omc_config::types::OAuthCredentialsStoreMode;
     use rmcp::model::ClientCapabilities;
     use rmcp::model::Implementation;
     use rmcp::model::InitializeRequestParams;
@@ -207,7 +207,7 @@ async fn discovery_retries_remember_offers_across_transports() -> anyhow::Result
             /*env_http_headers*/ None,
             OAuthCredentialsStoreMode::File,
             AuthKeyringBackendKind::default(),
-            codex_exec_server::Environment::default_for_tests().get_http_client(),
+            omc_exec_server::Environment::default_for_tests().get_http_client(),
             /*auth_provider*/ None,
             McpProtocolMode::V20260728,
         )

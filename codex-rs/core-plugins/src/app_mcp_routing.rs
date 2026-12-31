@@ -1,8 +1,8 @@
 use crate::manifest::PluginManifestFormat;
 use crate::remote::REMOTE_GLOBAL_MARKETPLACE_NAME;
-use codex_plugin::AppDeclaration;
-use codex_plugin::PluginId;
-use codex_protocol::auth::AuthMode;
+use omc_plugin::AppDeclaration;
+use omc_plugin::PluginId;
+use omc_protocol::auth::AuthMode;
 use std::collections::HashMap;
 use std::collections::HashSet;
 

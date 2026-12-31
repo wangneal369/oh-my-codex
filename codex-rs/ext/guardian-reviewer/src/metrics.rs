@@ -3,24 +3,24 @@
 
 use std::time::Duration;
 
-use codex_analytics::GuardianApprovalRequestSource;
-use codex_analytics::GuardianReviewAnalyticsResult;
-use codex_analytics::GuardianReviewDecision;
-use codex_analytics::GuardianReviewFailureReason;
-use codex_analytics::GuardianReviewSessionKind;
-use codex_analytics::GuardianReviewTerminalStatus;
-use codex_analytics::GuardianReviewedAction;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_otel::GUARDIAN_REVIEW_COUNT_METRIC;
-use codex_otel::GUARDIAN_REVIEW_DURATION_METRIC;
-use codex_otel::GUARDIAN_REVIEW_TOKEN_USAGE_METRIC;
-use codex_otel::GUARDIAN_REVIEW_TTFT_DURATION_METRIC;
-use codex_otel::SessionTelemetry;
-use codex_otel::sanitize_metric_tag_value;
-use codex_protocol::protocol::GuardianAssessmentOutcome;
-use codex_protocol::protocol::GuardianRiskLevel;
-use codex_protocol::protocol::GuardianUserAuthorization;
-use codex_protocol::protocol::TokenUsage;
+use omc_analytics::GuardianApprovalRequestSource;
+use omc_analytics::GuardianReviewAnalyticsResult;
+use omc_analytics::GuardianReviewDecision;
+use omc_analytics::GuardianReviewFailureReason;
+use omc_analytics::GuardianReviewSessionKind;
+use omc_analytics::GuardianReviewTerminalStatus;
+use omc_analytics::GuardianReviewedAction;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_otel::GUARDIAN_REVIEW_COUNT_METRIC;
+use omc_otel::GUARDIAN_REVIEW_DURATION_METRIC;
+use omc_otel::GUARDIAN_REVIEW_TOKEN_USAGE_METRIC;
+use omc_otel::GUARDIAN_REVIEW_TTFT_DURATION_METRIC;
+use omc_otel::SessionTelemetry;
+use omc_otel::sanitize_metric_tag_value;
+use omc_protocol::protocol::GuardianAssessmentOutcome;
+use omc_protocol::protocol::GuardianRiskLevel;
+use omc_protocol::protocol::GuardianUserAuthorization;
+use omc_protocol::protocol::TokenUsage;
 
 pub fn token_usage_delta(start: &TokenUsage, end: &TokenUsage) -> TokenUsage {
     TokenUsage {
@@ -298,10 +298,10 @@ pub(super) fn outcome_tag(outcome: Option<GuardianAssessmentOutcome>) -> &'stati
 mod tests {
     use super::*;
 
-    use codex_otel::MetricsClient;
-    use codex_otel::MetricsConfig;
-    use codex_protocol::ThreadId;
-    use codex_protocol::protocol::SessionSource;
+    use omc_otel::MetricsClient;
+    use omc_otel::MetricsConfig;
+    use omc_protocol::ThreadId;
+    use omc_protocol::protocol::SessionSource;
     use opentelemetry::KeyValue;
     use opentelemetry_sdk::metrics::InMemoryMetricExporter;
     use opentelemetry_sdk::metrics::data::AggregatedMetrics;
@@ -376,8 +376,8 @@ mod tests {
         use crate::CohortSample;
         use crate::GuardianReviewOutcome;
         use crate::ReviewDeadline;
-        use codex_protocol::openai_models::GuardianScope;
-        use codex_protocol::protocol::ReviewDecision;
+        use omc_protocol::openai_models::GuardianScope;
+        use omc_protocol::protocol::ReviewDecision;
 
         let telemetry = test_session_telemetry();
         let started = std::time::Instant::now();
@@ -506,7 +506,7 @@ mod tests {
 
     #[test_case(
         GuardianReviewedAction::NetworkAccess {
-            protocol: codex_protocol::approvals::NetworkApprovalProtocol::Https,
+            protocol: omc_protocol::approvals::NetworkApprovalProtocol::Https,
             port: 443,
         },
         "network_access",
@@ -693,7 +693,7 @@ mod tests {
                     crate::GuardianReviewOutcome::Error(crate::GuardianReviewError::Session {
                         message: "overloaded".into(),
                         error_info: Some(
-                            codex_protocol::protocol::CodexErrorInfo::ServerOverloaded,
+                            omc_protocol::protocol::CodexErrorInfo::ServerOverloaded,
                         ),
                         retry_at: Some(start + Duration::from_secs(2)),
                     }),

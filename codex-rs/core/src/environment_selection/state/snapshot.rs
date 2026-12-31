@@ -5,25 +5,25 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use codex_environment_id::EnvironmentIdPair;
-use codex_environment_id::EnvironmentNames;
-use codex_environment_id::RegisteredEnvironmentId;
-use codex_exec_server::Environment;
-use codex_protocol::capabilities::EnvironmentCapabilityRoots;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::items::MessageFileEnvironment;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::TurnEnvironmentRequest;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_skills_extension::EnvironmentSkillRequirements;
-use codex_state::SessionModelIdMapping;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_environment_id::EnvironmentIdPair;
+use omc_environment_id::EnvironmentNames;
+use omc_environment_id::RegisteredEnvironmentId;
+use omc_exec_server::Environment;
+use omc_protocol::capabilities::EnvironmentCapabilityRoots;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::items::MessageFileEnvironment;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::TurnEnvironmentRequest;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_skills_extension::EnvironmentSkillRequirements;
+use omc_state::SessionModelIdMapping;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use futures::FutureExt;
 
 use super::EnvironmentStatusMode;
@@ -119,7 +119,7 @@ impl TurnEnvironmentSnapshot {
         approval_policy: AskForApproval,
         thread_profile: &PermissionProfile,
     ) -> bool {
-        codex_protocol::protocol::has_full_access(
+        omc_protocol::protocol::has_full_access(
             approval_policy,
             thread_profile,
             self.refresh_readiness()
@@ -314,7 +314,7 @@ impl TurnEnvironmentSnapshot {
                 Lifecycle::Ready(_) => None,
                 Lifecycle::Starting(environment)
                     if environment.selection.environment_id
-                        == codex_exec_server::LOCAL_ENVIRONMENT_ID =>
+                        == omc_exec_server::LOCAL_ENVIRONMENT_ID =>
                 {
                     Some(&environment.selection)
                 }
@@ -323,7 +323,7 @@ impl TurnEnvironmentSnapshot {
     }
 
     #[cfg(test)]
-    pub(crate) fn default_environment(&self) -> Option<Arc<codex_exec_server::Environment>> {
+    pub(crate) fn default_environment(&self) -> Option<Arc<omc_exec_server::Environment>> {
         self.resolve_env(/*target*/ None)
             .ok()
             .map(|environment| Arc::clone(environment.environment()))

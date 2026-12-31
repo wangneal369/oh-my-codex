@@ -3,19 +3,19 @@
 //! Shell patch interception keeps shell policy checks and the canonical patch hook lifecycle.
 
 use super::*;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ToolCallOutcome;
-use codex_extension_api::ToolFinishInput;
-use codex_extension_api::ToolLifecycleContributor;
-use codex_extension_api::ToolLifecycleFuture;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::TurnEnvironmentSelections;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ToolCallOutcome;
+use omc_extension_api::ToolFinishInput;
+use omc_extension_api::ToolLifecycleContributor;
+use omc_extension_api::ToolLifecycleFuture;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::TurnEnvironmentSelections;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use core_test_support::assert_regex_match;
 use core_test_support::exec_server::ExecServerProcess;
 use core_test_support::test_codex::environment_config_for_selection;

@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use codex_extension_api::ContextualUserFragment;
-use codex_extension_api::ExtensionEventSink;
-use codex_extension_api::ExtensionWarning;
-use codex_extension_api::WorldStateContributionInput;
-use codex_extension_api::WorldStateSectionContribution;
-use codex_protocol::protocol::SkillScope;
+use omc_extension_api::ContextualUserFragment;
+use omc_extension_api::ExtensionEventSink;
+use omc_extension_api::ExtensionWarning;
+use omc_extension_api::WorldStateContributionInput;
+use omc_extension_api::WorldStateSectionContribution;
+use omc_protocol::protocol::SkillScope;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -194,7 +194,7 @@ impl<'a> CatalogRenderingContext<'a> {
             .is_some()
             && let Some(skill) = catalogs.host.catalog.entries.iter_mut().find(|skill| {
                 skill.prompt_scope() == Some(SkillScope::System)
-                    && skill.name == codex_skills::SETTINGS_SKILL_NAME
+                    && skill.name == omc_skills::SETTINGS_SKILL_NAME
             })
         {
             skill.prompt_visible = true;

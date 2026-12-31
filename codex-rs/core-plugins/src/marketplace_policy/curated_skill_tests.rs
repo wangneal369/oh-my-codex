@@ -6,21 +6,21 @@ use crate::PluginsConfigInput;
 use crate::PluginsManager;
 use crate::test_support::test_skill_root_loader;
 use anyhow::Result;
-use codex_config::LoaderOverrides;
-use codex_config::NoopThreadConfigLoader;
-use codex_config::loader::load_config_layers_state;
-use codex_exec_server::LOCAL_FS;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_login::CodexAuth;
-use codex_login::test_support::auth_manager_from_optional_auth;
-use codex_protocol::protocol::Product;
-use codex_protocol::protocol::SkillScope;
-use codex_skills::LoadedSkills;
-use codex_skills::SkillMetadata;
-use codex_skills::SkillRootLoadRequest;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_config::LoaderOverrides;
+use omc_config::NoopThreadConfigLoader;
+use omc_config::loader::load_config_layers_state;
+use omc_exec_server::LOCAL_FS;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_login::CodexAuth;
+use omc_login::test_support::auth_manager_from_optional_auth;
+use omc_protocol::protocol::Product;
+use omc_protocol::protocol::SkillScope;
+use omc_skills::LoadedSkills;
+use omc_skills::SkillMetadata;
+use omc_skills::SkillRootLoadRequest;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 
@@ -85,7 +85,7 @@ async fn curated_git_requirements_control_plugin_skills() -> Result<()> {
             config_layer_stack.clone(),
             config_layer_stack
                 .effective_config()
-                .try_into::<codex_config::config_toml::ConfigToml>()
+                .try_into::<omc_config::config_toml::ConfigToml>()
                 .unwrap()
                 .plugins,
             "openai".to_string(),

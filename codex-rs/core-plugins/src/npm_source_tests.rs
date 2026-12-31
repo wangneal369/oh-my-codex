@@ -15,7 +15,7 @@ fn materialize_npm_plugin_source_uses_packed_package_root() {
     let archive_path = fake_npm_dir.path().join("fixture.tgz");
     fs::write(&archive_path, &archive_bytes).expect("write fixture archive");
     let fake_npm = fake_npm_dir.path().join("npm");
-    codex_utils_cargo_bin::write_executable(
+    omc_utils_cargo_bin::write_executable(
         &fake_npm,
         &format!(
             r#"#!/bin/sh

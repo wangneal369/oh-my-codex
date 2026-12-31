@@ -6,8 +6,8 @@ use super::*;
 use crate::LoadedPlugin;
 use crate::loader::plugin_capability_summary_from_root;
 use crate::test_support::test_plugins_manager;
-use codex_plugin::PluginId;
-use codex_utils_plugins::SkillDiscoveryMode;
+use omc_plugin::PluginId;
+use omc_utils_plugins::SkillDiscoveryMode;
 use pretty_assertions::assert_eq;
 
 const MAX_CAPABILITY_SUMMARY_DESCRIPTION_LEN: usize = 1024;

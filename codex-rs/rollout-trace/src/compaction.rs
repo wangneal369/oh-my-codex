@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
 
-use codex_protocol::models::ResponseItem;
+use omc_protocol::models::ResponseItem;
 use serde::Serialize;
 
 use crate::inference::serialize_trace_items;

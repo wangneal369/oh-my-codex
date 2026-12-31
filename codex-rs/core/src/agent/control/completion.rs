@@ -11,18 +11,18 @@ use crate::agent_communication::AgentCommunicationKind;
 use crate::agent_communication::SamplingPredecessor;
 use crate::session_prefix::format_guardian_interruption_message;
 use crate::session_prefix::format_inter_agent_completion_message;
-use codex_protocol::AgentPath;
-use codex_protocol::ResponseItemId;
-use codex_protocol::items::SubAgentActivityItem;
-use codex_protocol::protocol::AgentStatus;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentActivityKind;
-use codex_protocol::protocol::SubAgentSource;
-use codex_rollout_trace::AgentResultTracePayload;
-use codex_rollout_trace::ThreadTraceContext;
+use omc_protocol::AgentPath;
+use omc_protocol::ResponseItemId;
+use omc_protocol::items::SubAgentActivityItem;
+use omc_protocol::protocol::AgentStatus;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentActivityKind;
+use omc_protocol::protocol::SubAgentSource;
+use omc_rollout_trace::AgentResultTracePayload;
+use omc_rollout_trace::ThreadTraceContext;
 use tracing::debug;
 
 impl LocalAgentControl {
@@ -133,7 +133,7 @@ impl LocalAgentControl {
                 TurnStartOptions::default(),
             )
             .await;
-        if let Some(metrics) = codex_otel::global() {
+        if let Some(metrics) = omc_otel::global() {
             let _ = metrics.counter(
                 "codex.multi_agent.result_delivery",
                 /*inc*/ 1,

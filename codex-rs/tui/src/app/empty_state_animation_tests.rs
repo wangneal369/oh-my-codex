@@ -143,7 +143,7 @@ async fn non_startup_history_dismisses_logo_until_a_new_thread() -> Result<()> {
     assert!(app.thread_ledger.current_mut().chat_widget.finish_rate_limit_reset_hint_refresh(
         request,
         Vec::new(),
-        Ok(codex_app_server_protocol::RateLimitResetCreditsSummary {
+        Ok(omc_app_server_protocol::RateLimitResetCreditsSummary {
             available_count: 1,
             credits: None,
         }),

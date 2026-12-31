@@ -7,17 +7,17 @@
 
 #![allow(clippy::unwrap_used)]
 
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_protocol::AccountLoginCompletedNotification;
-use codex_app_server_protocol::AccountUpdatedNotification;
-use codex_app_server_protocol::AuthMode as ApiAuthMode;
-use codex_app_server_protocol::CancelLoginAccountParams;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::LoginAccountParams;
-use codex_app_server_protocol::LoginAccountResponse;
-use codex_login::AuthConfig;
-use codex_login::read_openai_api_key_from_env;
-use codex_protocol::auth::AuthMode;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_protocol::AccountLoginCompletedNotification;
+use omc_app_server_protocol::AccountUpdatedNotification;
+use omc_app_server_protocol::AuthMode as ApiAuthMode;
+use omc_app_server_protocol::CancelLoginAccountParams;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::LoginAccountParams;
+use omc_app_server_protocol::LoginAccountResponse;
+use omc_login::AuthConfig;
+use omc_login::read_openai_api_key_from_env;
+use omc_protocol::auth::AuthMode;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
 use crossterm::event::KeyEventKind;
@@ -39,7 +39,7 @@ use ratatui::widgets::Paragraph;
 use ratatui::widgets::WidgetRef;
 use ratatui::widgets::Wrap;
 
-use codex_protocol::config_types::ForcedLoginMethod;
+use omc_protocol::config_types::ForcedLoginMethod;
 use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::RwLock;
@@ -124,8 +124,8 @@ impl SignInOption {
 }
 
 const API_KEY_DISABLED_MESSAGE: &str = "API key login is disabled.";
-pub(super) fn onboarding_request_id() -> codex_app_server_protocol::RequestId {
-    codex_app_server_protocol::RequestId::String(Uuid::new_v4().to_string())
+pub(super) fn onboarding_request_id() -> omc_app_server_protocol::RequestId {
+    omc_app_server_protocol::RequestId::String(Uuid::new_v4().to_string())
 }
 
 pub(super) async fn cancel_login_attempt(
@@ -133,7 +133,7 @@ pub(super) async fn cancel_login_attempt(
     login_id: String,
 ) {
     let _ = request_handle
-        .request_typed::<codex_app_server_protocol::CancelLoginAccountResponse>(
+        .request_typed::<omc_app_server_protocol::CancelLoginAccountResponse>(
             ClientRequest::CancelLoginAccount {
                 request_id: onboarding_request_id(),
                 params: CancelLoginAccountParams { login_id },
@@ -1332,14 +1332,14 @@ fn show_chatgpt_login_in_browser(
 mod tests {
     use super::*;
     use crate::legacy_core::config::ConfigBuilder;
-    use codex_app_server_client::AppServerRequestHandle;
-    use codex_app_server_client::DEFAULT_IN_PROCESS_CHANNEL_CAPACITY;
-    use codex_app_server_client::InProcessAppServerClient;
-    use codex_app_server_client::InProcessClientStartArgs;
-    use codex_arg0::Arg0DispatchPaths;
-    use codex_config::CloudConfigBundleLoader;
-    use codex_config::LoaderOverrides;
-    use codex_features::Feature;
+    use omc_app_server_client::AppServerRequestHandle;
+    use omc_app_server_client::DEFAULT_IN_PROCESS_CHANNEL_CAPACITY;
+    use omc_app_server_client::InProcessAppServerClient;
+    use omc_app_server_client::InProcessClientStartArgs;
+    use omc_arg0::Arg0DispatchPaths;
+    use omc_config::CloudConfigBundleLoader;
+    use omc_config::LoaderOverrides;
+    use omc_features::Feature;
     use pretty_assertions::assert_eq;
     use std::sync::Arc;
     use tempfile::TempDir;
@@ -1442,7 +1442,7 @@ mod tests {
             log_db: None,
             state_db: None,
             environment_manager: Arc::new(
-                codex_app_server_client::EnvironmentManager::default_for_tests(),
+                omc_app_server_client::EnvironmentManager::default_for_tests(),
             ),
             config_warnings: Vec::new(),
             session_source: serde_json::from_value(serde_json::json!("cli"))

@@ -18,9 +18,9 @@ use crate::protocol::v2::ReasoningTextDeltaNotification;
 use crate::protocol::v2::TurnCompletedNotification;
 use crate::protocol::v2::TurnStartedNotification;
 use crate::protocol::v2::TurnStatus;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_utils_path_uri::LegacyAppPathString;
 use pretty_assertions::assert_eq;
 
 #[test]

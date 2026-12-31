@@ -2,9 +2,9 @@
 
 use super::*;
 use anyhow::Context;
-use codex_app_server_protocol::AccountSessionsAddResponse;
-use codex_app_server_protocol::AccountSessionsResponse;
-use codex_app_server_protocol::CancelLoginAccountResponse;
+use omc_app_server_protocol::AccountSessionsAddResponse;
+use omc_app_server_protocol::AccountSessionsResponse;
+use omc_app_server_protocol::CancelLoginAccountResponse;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -208,7 +208,7 @@ async fn run_workspace_switch(scenario: SwitchScenario) -> Result<()> {
         .with_env_overrides(&[
             ("OPENAI_API_KEY", None),
             (
-                codex_login::REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR,
+                omc_login::REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR,
                 Some(refresh_url.as_str()),
             ),
             (LOGIN_ISSUER_ENV_VAR, Some(issuer.as_str())),
@@ -253,15 +253,15 @@ async fn run_workspace_switch(scenario: SwitchScenario) -> Result<()> {
     };
     let thread_id = if scenario == SwitchScenario::Success {
         let id = app
-            .send_thread_start_request_with_auto_env(codex_app_server_protocol::ThreadStartParams {
+            .send_thread_start_request_with_auto_env(omc_app_server_protocol::ThreadStartParams {
                 model: Some("mock-model".into()),
-                approval_policy: Some(codex_app_server_protocol::AskForApproval::OnRequest),
-                approvals_reviewer: Some(codex_app_server_protocol::ApprovalsReviewer::User),
-                sandbox: Some(codex_app_server_protocol::SandboxMode::WorkspaceWrite),
+                approval_policy: Some(omc_app_server_protocol::AskForApproval::OnRequest),
+                approvals_reviewer: Some(omc_app_server_protocol::ApprovalsReviewer::User),
+                sandbox: Some(omc_app_server_protocol::SandboxMode::WorkspaceWrite),
                 ..Default::default()
             })
             .await?;
-        let thread: codex_app_server_protocol::ThreadStartResponse = app.read_response(id).await?;
+        let thread: omc_app_server_protocol::ThreadStartResponse = app.read_response(id).await?;
         let id = app
             .send_request(
                 "turn/start",
@@ -271,7 +271,7 @@ async fn run_workspace_switch(scenario: SwitchScenario) -> Result<()> {
                 })),
             )
             .await?;
-        let _: codex_app_server_protocol::TurnStartResponse = app.read_response(id).await?;
+        let _: omc_app_server_protocol::TurnStartResponse = app.read_response(id).await?;
         let request = timeout(
             DEFAULT_READ_TIMEOUT,
             app.read_stream_until_request_message(),
@@ -302,7 +302,7 @@ async fn run_workspace_switch(scenario: SwitchScenario) -> Result<()> {
         let id = app
             .send_request("thread/loaded/list", Some(json!({})))
             .await?;
-        let loaded: codex_app_server_protocol::ThreadLoadedListResponse =
+        let loaded: omc_app_server_protocol::ThreadLoadedListResponse =
             app.read_response(id).await?;
         assert_eq!(loaded.data, vec![thread.thread.id.clone()]);
         assert_eq!(load_file_auth(home.path())?, Some(original.clone()));
@@ -320,9 +320,9 @@ async fn run_workspace_switch(scenario: SwitchScenario) -> Result<()> {
         )
         .await?;
     if scenario == SwitchScenario::BrowserSignIn {
-        let response: codex_app_server_protocol::AccountSessionsSwitchResponse =
+        let response: omc_app_server_protocol::AccountSessionsSwitchResponse =
             app.read_response(id).await?;
-        let codex_app_server_protocol::AccountSessionsSwitchResponse::BrowserLogin {
+        let omc_app_server_protocol::AccountSessionsSwitchResponse::BrowserLogin {
             login_id,
             auth_url,
         } = response
@@ -442,13 +442,13 @@ async fn run_workspace_switch(scenario: SwitchScenario) -> Result<()> {
     expected.last_refresh = refreshed.last_refresh;
     assert_eq!(refreshed, expected);
     let id = app
-        .send_thread_resume_request(codex_app_server_protocol::ThreadResumeParams {
+        .send_thread_resume_request(omc_app_server_protocol::ThreadResumeParams {
             thread_id: thread_id.clone(),
             exclude_turns: true,
             ..Default::default()
         })
         .await?;
-    let _: codex_app_server_protocol::ThreadResumeResponse = app.read_response(id).await?;
+    let _: omc_app_server_protocol::ThreadResumeResponse = app.read_response(id).await?;
     let id = app
         .send_request(
             "accountSession/switch",
@@ -466,7 +466,7 @@ async fn run_workspace_switch(scenario: SwitchScenario) -> Result<()> {
     let id = app
         .send_request("thread/loaded/list", Some(json!({})))
         .await?;
-    let loaded: codex_app_server_protocol::ThreadLoadedListResponse = app.read_response(id).await?;
+    let loaded: omc_app_server_protocol::ThreadLoadedListResponse = app.read_response(id).await?;
     assert_eq!(loaded.data, vec![thread_id]);
     let id = app
         .send_request(
@@ -477,7 +477,7 @@ async fn run_workspace_switch(scenario: SwitchScenario) -> Result<()> {
             })),
         )
         .await?;
-    let _: codex_app_server_protocol::TurnStartResponse = app.read_response(id).await?;
+    let _: omc_app_server_protocol::TurnStartResponse = app.read_response(id).await?;
     let completed: TurnCompletedNotification = timeout(
         DEFAULT_READ_TIMEOUT,
         app.read_notification("turn/completed"),
@@ -651,7 +651,7 @@ async fn saved_logins_sharing_a_workspace_remain_distinct() -> Result<()> {
             ("OPENAI_API_KEY", None),
             ("CODEX_APP_SERVER_LOGIN_ISSUER", Some(issuer.as_str())),
             (
-                codex_login::REVOKE_TOKEN_URL_OVERRIDE_ENV_VAR,
+                omc_login::REVOKE_TOKEN_URL_OVERRIDE_ENV_VAR,
                 Some(revoke.as_str()),
             ),
         ])
@@ -826,7 +826,7 @@ async fn saved_logins_sharing_a_workspace_remain_distinct() -> Result<()> {
 
 async fn start_add(
     app: &mut TestAppServer,
-) -> Result<(AccountSessionsAddResponse, codex_http_client::HttpClient)> {
+) -> Result<(AccountSessionsAddResponse, omc_http_client::HttpClient)> {
     let id = app
         .send_request("accountSession/add", Some(json!({})))
         .await?;

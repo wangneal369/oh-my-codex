@@ -11,14 +11,14 @@ use std::sync::atomic::Ordering;
 
 use crate::app_command::AppCommand;
 use crate::app_command::UserVerificationResponse;
-use codex_app_server_protocol::CommandExecutionApprovalDecision;
-use codex_app_server_protocol::FileChangeApprovalDecision;
-use codex_app_server_protocol::McpServerElicitationAction;
-use codex_app_server_protocol::RequestId as AppServerRequestId;
-use codex_app_server_protocol::ReviewTarget;
-use codex_app_server_protocol::ToolRequestUserInputResponse;
-use codex_protocol::ThreadId;
-use codex_protocol::request_permissions::RequestPermissionsResponse;
+use omc_app_server_protocol::CommandExecutionApprovalDecision;
+use omc_app_server_protocol::FileChangeApprovalDecision;
+use omc_app_server_protocol::McpServerElicitationAction;
+use omc_app_server_protocol::RequestId as AppServerRequestId;
+use omc_app_server_protocol::ReviewTarget;
+use omc_app_server_protocol::ToolRequestUserInputResponse;
+use omc_protocol::ThreadId;
+use omc_protocol::request_permissions::RequestPermissionsResponse;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::mpsc::UnboundedSender;
 

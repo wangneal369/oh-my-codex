@@ -1,10 +1,10 @@
 use axum::http::HeaderValue;
-use codex_analytics::AppServerRpcTransport;
-use codex_login::default_client::SetOriginatorError;
-use codex_login::default_client::USER_AGENT_SUFFIX;
-use codex_login::default_client::get_codex_user_agent;
-use codex_login::default_client::set_default_client_residency_requirement;
-use codex_login::default_client::set_default_originator;
+use omc_analytics::AppServerRpcTransport;
+use omc_login::default_client::SetOriginatorError;
+use omc_login::default_client::USER_AGENT_SUFFIX;
+use omc_login::default_client::get_codex_user_agent;
+use omc_login::default_client::set_default_client_residency_requirement;
+use omc_login::default_client::set_default_originator;
 
 use super::*;
 use crate::message_processor::ConnectionSessionState;
@@ -16,7 +16,7 @@ const NON_ORIGINATING_CLIENT_NAMES: &[&str] = &["codex-backend"];
 
 #[derive(Clone)]
 pub(crate) struct InitializeRequestProcessor {
-    gateway_login_control: Arc<codex_login::GatewayLoginControl>,
+    gateway_login_control: Arc<omc_login::GatewayLoginControl>,
     gateway_login_initialized: Arc<std::sync::OnceLock<()>>,
     outgoing: Arc<OutgoingMessageSender>,
     analytics_events_client: AnalyticsEventsClient,
@@ -27,7 +27,7 @@ pub(crate) struct InitializeRequestProcessor {
 impl InitializeRequestProcessor {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
-        gateway_login_control: Arc<codex_login::GatewayLoginControl>,
+        gateway_login_control: Arc<omc_login::GatewayLoginControl>,
         outgoing: Arc<OutgoingMessageSender>,
         analytics_events_client: AnalyticsEventsClient,
         config: Arc<Config>,
@@ -69,7 +69,7 @@ impl InitializeRequestProcessor {
         let experimental_api_enabled = capabilities.experimental_api;
         let request_attestation = capabilities.request_attestation;
         let extensions = capabilities.extensions.as_ref();
-        let client_mcp_extensions = codex_mcp::client_mcp_extensions(
+        let client_mcp_extensions = omc_mcp::client_mcp_extensions(
             extensions,
             capabilities.mcp_server_openai_form_elicitation,
         );
@@ -169,7 +169,7 @@ impl InitializeRequestProcessor {
             let home = codex_home.clone();
             if !matches!(
                 tokio::task::spawn_blocking(move || {
-                    codex_windows_sandbox::register_desktop_installation(&home)
+                    omc_windows_sandbox::register_desktop_installation(&home)
                 })
                 .await,
                 Ok(Ok(()))

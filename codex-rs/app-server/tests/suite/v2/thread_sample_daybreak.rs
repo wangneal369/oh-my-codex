@@ -2,12 +2,12 @@
 
 use super::*;
 
-use codex_app_server_protocol::CyberAccessProgram;
-use codex_app_server_protocol::CyberAccessProgram::DaybreakBlue;
-use codex_app_server_protocol::CyberAccessProgram::DaybreakRed;
-use codex_app_server_protocol::CyberAccessProgram::Standard;
-use codex_app_server_protocol::ExperimentalFeatureEnablementSetParams;
-use codex_app_server_protocol::ExperimentalFeatureEnablementSetResponse;
+use omc_app_server_protocol::CyberAccessProgram;
+use omc_app_server_protocol::CyberAccessProgram::DaybreakBlue;
+use omc_app_server_protocol::CyberAccessProgram::DaybreakRed;
+use omc_app_server_protocol::CyberAccessProgram::Standard;
+use omc_app_server_protocol::ExperimentalFeatureEnablementSetParams;
+use omc_app_server_protocol::ExperimentalFeatureEnablementSetResponse;
 use core_test_support::skip_if_no_network;
 use pretty_assertions::assert_eq;
 use test_case::test_case;
@@ -20,7 +20,7 @@ const SELECTIONS: [(Option<CyberAccessProgram>, Option<&str>); 4] = [
 ];
 
 fn model(slug: &str, programs: &[&str]) -> Value {
-    let mut model = json!(codex_models_manager::model_info::model_info_from_slug(slug));
+    let mut model = json!(omc_models_manager::model_info::model_info_from_slug(slug));
     model["available_access_programs"] = json!({"cyber":programs});
     model
 }

@@ -6,9 +6,9 @@ use std::hash::Hasher;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use codex_protocol::protocol::Product;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_protocol::protocol::Product;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 
 use crate::SkillMetadata;
 

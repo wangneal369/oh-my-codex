@@ -1,9 +1,9 @@
 use crate::memory_extensions_root;
-use codex_protocol::MemoryVersion;
-use codex_protocol::openai_models::ModelInfo;
-use codex_utils_output_truncation::TruncationPolicy;
-use codex_utils_output_truncation::truncate_text;
-use codex_utils_template::Template;
+use omc_protocol::MemoryVersion;
+use omc_protocol::openai_models::ModelInfo;
+use omc_utils_output_truncation::TruncationPolicy;
+use omc_utils_output_truncation::truncate_text;
+use omc_utils_template::Template;
 use std::path::Path;
 use std::sync::LazyLock;
 use tracing::warn;

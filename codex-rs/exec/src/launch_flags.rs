@@ -2,7 +2,7 @@
 
 use crate::cli::Cli;
 use crate::cli::Command;
-use codex_utils_cli::ConversationFlag;
+use omc_utils_cli::ConversationFlag;
 
 #[derive(Debug, Default, clap::Args)]
 pub(crate) struct ExecLaunchFlags {

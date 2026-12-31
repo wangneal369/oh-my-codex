@@ -8,9 +8,9 @@ use std::process::Command;
 use std::time::Duration;
 
 use anyhow::Context as _;
-use codex_utils_pty::SpawnedProcess;
-use codex_utils_pty::TerminalSize;
-use codex_utils_pty::spawn_pty_process;
+use omc_utils_pty::SpawnedProcess;
+use omc_utils_pty::TerminalSize;
+use omc_utils_pty::spawn_pty_process;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 
@@ -57,7 +57,7 @@ async fn sandbox_blocks_terminal_input_injection() -> anyhow::Result<()> {
     let codex_home = TempDir::new()?;
     let mut env: HashMap<String, String> = std::env::vars().collect();
     env.insert(
-        "CODEX_HOME".to_string(),
+        "OMC_HOME".to_string(),
         codex_home.path().to_string_lossy().into_owned(),
     );
 
@@ -71,7 +71,7 @@ async fn sandbox_blocks_terminal_input_injection() -> anyhow::Result<()> {
     )
     .await?;
 
-    let codex = codex_utils_cargo_bin::cargo_bin("codex")?;
+    let codex = omc_utils_cargo_bin::cargo_bin("omc")?;
     run_probe(
         &codex.to_string_lossy(),
         vec![
@@ -108,7 +108,7 @@ async fn run_probe(
         env,
         /*arg0*/ &None,
         TerminalSize::default(),
-        codex_utils_pty::ChildFds::Inherited(&[]),
+        omc_utils_pty::ChildFds::Inherited(&[]),
     )
     .await?;
     let mut output = Vec::new();

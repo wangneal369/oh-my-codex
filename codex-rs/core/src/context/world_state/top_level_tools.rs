@@ -15,32 +15,32 @@ use super::WorldStateUpdateContent;
 use crate::context::ContextualUserFragment;
 use crate::context::DeveloperInstructions;
 use crate::tools::router::ToolRouter;
-use codex_code_mode::ExecDefinition;
-use codex_code_mode::ExecDefinitions;
-use codex_code_mode::PUBLIC_TOOL_NAME;
-use codex_context_fragments::AnnotatedContent;
-use codex_context_fragments::RenderedFragment;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionMetrics;
-use codex_otel::EXEC_TOOL_ENTRY_UPDATES_METRIC;
-use codex_otel::EXEC_TOOL_UPDATE_BYTES_METRIC;
-use codex_otel::TOOL_INCREMENTAL_UPDATES_METRIC;
-use codex_otel::TOOL_SPEC_DESCRIPTION_BYTES_METRIC;
-use codex_otel::TOOL_SPEC_DESCRIPTION_BYTES_METRIC_BUCKETS;
-use codex_prompts::ResolvedIncrementalToolMessages;
-use codex_protocol::DEFAULT_FUNCTION_NAMESPACE;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::Result;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::input_text;
-use codex_protocol::protocol::TOOLS_CLOSE_TAG;
-use codex_protocol::protocol::TOOLS_OPEN_TAG;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
-use codex_utils_cached_str::CodexCachedStr;
+use omc_code_mode::ExecDefinition;
+use omc_code_mode::ExecDefinitions;
+use omc_code_mode::PUBLIC_TOOL_NAME;
+use omc_context_fragments::AnnotatedContent;
+use omc_context_fragments::RenderedFragment;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionMetrics;
+use omc_otel::EXEC_TOOL_ENTRY_UPDATES_METRIC;
+use omc_otel::EXEC_TOOL_UPDATE_BYTES_METRIC;
+use omc_otel::TOOL_INCREMENTAL_UPDATES_METRIC;
+use omc_otel::TOOL_SPEC_DESCRIPTION_BYTES_METRIC;
+use omc_otel::TOOL_SPEC_DESCRIPTION_BYTES_METRIC_BUCKETS;
+use omc_prompts::ResolvedIncrementalToolMessages;
+use omc_protocol::DEFAULT_FUNCTION_NAMESPACE;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::Result;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::input_text;
+use omc_protocol::protocol::TOOLS_CLOSE_TAG;
+use omc_protocol::protocol::TOOLS_OPEN_TAG;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
+use omc_utils_cached_str::CodexCachedStr;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_json::Value;
@@ -109,7 +109,7 @@ impl ToolDeclarations {
 
         // Serialize and check collisions outside the attachment lock. A failed build
         // leaves the last valid entry intact.
-        let definitions = codex_tools::create_tools_json_for_responses_lite(
+        let definitions = omc_tools::create_tools_json_for_responses_lite(
             specs
                 .iter()
                 .filter(|tool| !matches!(tool, ToolSpec::WebSearch { .. })),
@@ -610,8 +610,8 @@ impl TopLevelToolsState {
                 let tool = router
                     .registered_tool(name)
                     .filter(|tool| tool.exposure.is_deferred())?;
-                let nested = codex_code_mode::normalize_code_mode_identifier(
-                    &codex_tools::code_mode_name_for_tool_name(name),
+                let nested = omc_code_mode::normalize_code_mode_identifier(
+                    &omc_tools::code_mode_name_for_tool_name(name),
                 );
                 // Check the exact exec binding because different tools can share a JS name.
                 let route = if self.code_mode_available

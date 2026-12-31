@@ -7,9 +7,9 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use anyhow::Result;
-use codex_exec_server_protocol::JSONRPCMessage;
-use codex_exec_server_protocol::JSONRPCResponse;
-use codex_exec_server_protocol::RequestId;
+use omc_exec_server_protocol::JSONRPCMessage;
+use omc_exec_server_protocol::JSONRPCResponse;
+use omc_exec_server_protocol::RequestId;
 use futures::SinkExt;
 use futures::StreamExt;
 use opentelemetry::trace::SpanId;
@@ -714,7 +714,7 @@ async fn malformed_handshakes_preserve_active_streams_and_admission_recovers() -
         .with(
             tracing_opentelemetry::layer()
                 .with_tracer(tracer_provider.tracer("exec-server-noise-test"))
-                .with_filter(filter_fn(codex_otel::OtelProvider::trace_export_filter)),
+                .with_filter(filter_fn(omc_otel::OtelProvider::trace_export_filter)),
         );
     let environment_task = AbortOnDropHandle::new(tokio::spawn(
         run_multiplexed_environment(

@@ -8,17 +8,17 @@ use crate::tools::context::boxed_tool_output;
 use crate::tools::handlers::parse_arguments;
 use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::ToolExecutor;
-use codex_extension_items::ExtensionItem;
-use codex_extension_items::sleep::SleepItem;
-use codex_features::Feature;
-use codex_protocol::items::TurnItem;
-use codex_tools::JsonSchema;
-use codex_tools::ResponsesApiNamespace;
-use codex_tools::ResponsesApiNamespaceTool;
-use codex_tools::ResponsesApiTool;
-use codex_tools::ToolExposure;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
+use omc_extension_items::ExtensionItem;
+use omc_extension_items::sleep::SleepItem;
+use omc_features::Feature;
+use omc_protocol::items::TurnItem;
+use omc_tools::JsonSchema;
+use omc_tools::ResponsesApiNamespace;
+use omc_tools::ResponsesApiNamespaceTool;
+use omc_tools::ResponsesApiTool;
+use omc_tools::ToolExposure;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -76,7 +76,7 @@ impl ToolExecutor<ToolInvocation> for SleepHandler {
         ToolExposure::DirectModelOnly
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(async move {
             let ToolInvocation {
                 session,

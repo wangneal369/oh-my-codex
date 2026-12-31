@@ -3,9 +3,9 @@
 use super::*;
 use crate::bottom_pane::UserInputRequest;
 use crate::transcript_mode::TranscriptMode;
-use codex_app_server_protocol::DynamicToolCallOutputContentItem;
-use codex_app_server_protocol::DynamicToolCallStatus;
-use codex_config::types::AltScreenMode;
+use omc_app_server_protocol::DynamicToolCallOutputContentItem;
+use omc_app_server_protocol::DynamicToolCallStatus;
+use omc_config::types::AltScreenMode;
 use pretty_assertions::assert_eq;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -116,8 +116,8 @@ async fn turn_finalization_drains_lifecycle_queue_before_interrupting_remaining_
     let (mut chat, mut events, _ops) = make_chatwidget_manual(/*model_override*/ None).await;
     drain_insert_history(&mut events);
     chat.interrupts.push_user_input(UserInputRequest {
-        request_id: codex_app_server_protocol::RequestId::String("question-1".to_string()),
-        thread_id: codex_protocol::ThreadId::new(),
+        request_id: omc_app_server_protocol::RequestId::String("question-1".to_string()),
+        thread_id: omc_protocol::ThreadId::new(),
         questions: vec![ToolRequestUserInputQuestion {
             id: "scope".to_string(),
             header: "Scope".to_string(),

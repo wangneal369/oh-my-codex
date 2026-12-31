@@ -1,36 +1,36 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-rollout"
+name = "omc-rollout"
 version.workspace = true
 
 [lib]
 doctest = false
-name = "codex_rollout"
+name = "omc_rollout"
 path = "src/lib.rs"
 
 [lints]
 workspace = true
 
 [dependencies]
-codex-utils-process = { workspace = true }
+omc-utils-process = { workspace = true }
 anyhow = { workspace = true }
 base64 = { workspace = true }
 blake3 = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
-codex-context-fragments = { workspace = true }
-codex-extension-items = { workspace = true }
-codex-file-search = { workspace = true }
-codex-git-utils = { workspace = true }
-codex-history = { workspace = true }
-codex-otel = { workspace = true }
-codex-protocol = { workspace = true }
-codex-state = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-image = { workspace = true }
-codex-utils-output-truncation = { workspace = true }
-codex-utils-path = { workspace = true }
-codex-utils-string = { workspace = true }
+omc-context-fragments = { workspace = true }
+omc-extension-items = { workspace = true }
+omc-file-search = { workspace = true }
+omc-git-utils = { workspace = true }
+omc-history = { workspace = true }
+omc-otel = { workspace = true }
+omc-protocol = { workspace = true }
+omc-state = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-image = { workspace = true }
+omc-utils-output-truncation = { workspace = true }
+omc-utils-path = { workspace = true }
+omc-utils-string = { workspace = true }
 futures = { workspace = true, features = ["alloc"] }
 memchr = { workspace = true }
 regex = { workspace = true }
@@ -60,6 +60,6 @@ zstd = { workspace = true }
 libc = { workspace = true }
 
 [dev-dependencies]
-codex-utils-absolute-path = { workspace = true }
-codex-utils-cargo-bin = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
 pretty_assertions = { workspace = true }

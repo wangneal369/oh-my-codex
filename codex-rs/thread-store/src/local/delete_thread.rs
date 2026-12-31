@@ -13,13 +13,13 @@ use std::io::ErrorKind;
 use std::path::Path;
 use std::path::PathBuf;
 
-use codex_protocol::ThreadId;
-use codex_rollout::ARCHIVED_SESSIONS_SUBDIR;
-use codex_rollout::RolloutReferenceIndex;
-use codex_rollout::SESSIONS_SUBDIR;
-use codex_rollout::find_archived_thread_path_by_id_str;
-use codex_rollout::find_thread_path_by_id_str;
-use codex_rollout::remove_thread_name_entries;
+use omc_protocol::ThreadId;
+use omc_rollout::ARCHIVED_SESSIONS_SUBDIR;
+use omc_rollout::RolloutReferenceIndex;
+use omc_rollout::SESSIONS_SUBDIR;
+use omc_rollout::find_archived_thread_path_by_id_str;
+use omc_rollout::find_thread_path_by_id_str;
+use omc_rollout::remove_thread_name_entries;
 
 use super::LocalThreadStore;
 use super::helpers::scoped_rollout_path;
@@ -30,8 +30,8 @@ use crate::ThreadStoreError;
 use crate::ThreadStoreResult;
 
 struct ThreadRollouts {
-    thread_id: codex_protocol::ThreadId,
-    rollout_ids: HashSet<codex_protocol::ThreadId>,
+    thread_id: omc_protocol::ThreadId,
+    rollout_ids: HashSet<omc_protocol::ThreadId>,
     paths: Vec<PathBuf>,
 }
 
@@ -61,8 +61,8 @@ impl LocalThreadStore {
     async fn image_db_for_delete(
         &self,
         thread_ids: &[ThreadId],
-    ) -> ThreadStoreResult<Option<codex_rollout::RolloutImageDb>> {
-        codex_rollout::RolloutImageDb::open_for_deletion(
+    ) -> ThreadStoreResult<Option<omc_rollout::RolloutImageDb>> {
+        omc_rollout::RolloutImageDb::open_for_deletion(
             &self.config.codex_home,
             &self.config.sqlite,
             thread_ids,
@@ -122,7 +122,7 @@ async fn check_attached_children(
 impl ThreadRollouts {
     fn from_index(
         reference_index: &RolloutReferenceIndex,
-        thread_id: codex_protocol::ThreadId,
+        thread_id: omc_protocol::ThreadId,
     ) -> Self {
         let mut rollout_ids = HashSet::new();
         let paths = reference_index
@@ -166,7 +166,7 @@ impl ThreadRollouts {
     }
 
     fn add_path(&mut self, path: PathBuf) {
-        if let Some(rollout_id) = codex_rollout::rollout_id_from_path(path.as_path()) {
+        if let Some(rollout_id) = omc_rollout::rollout_id_from_path(path.as_path()) {
             self.rollout_ids.insert(rollout_id);
         }
         if !self.paths.contains(&path) {
@@ -292,7 +292,7 @@ async fn delete_threads_inner(
 
 pub(super) async fn delete_state_rows(
     store: &LocalThreadStore,
-    thread_ids: &[codex_protocol::ThreadId],
+    thread_ids: &[omc_protocol::ThreadId],
 ) -> ThreadStoreResult<u64> {
     let Some(state_db) = store.state_db.as_ref() else {
         return Ok(0);
@@ -348,7 +348,7 @@ async fn scan_reference_index(
         })
 }
 
-fn referenced_thread_error(thread_id: codex_protocol::ThreadId) -> ThreadStoreError {
+fn referenced_thread_error(thread_id: omc_protocol::ThreadId) -> ThreadStoreError {
     ThreadStoreError::InvalidRequest {
         message: format!("cannot delete thread {thread_id}: forked history still references it"),
     }
@@ -384,7 +384,7 @@ pub(super) fn delete_rollout_file(
     store: &LocalThreadStore,
     rollout_path: &Path,
 ) -> ThreadStoreResult<bool> {
-    let plain_path = codex_rollout::plain_rollout_path(rollout_path);
+    let plain_path = omc_rollout::plain_rollout_path(rollout_path);
     let compressed_path = plain_path.with_extension("jsonl.zst");
     let deleted_plain = delete_rollout_path(store, plain_path.as_path())?;
     let deleted_compressed = delete_rollout_path(store, compressed_path.as_path())?;
@@ -423,13 +423,13 @@ fn delete_rollout_path(store: &LocalThreadStore, rollout_path: &Path) -> ThreadS
 
 #[cfg(test)]
 mod tests {
-    use codex_protocol::ThreadId;
-    use codex_protocol::protocol::HistoryPosition;
-    use codex_protocol::protocol::ThreadHistoryMode;
-    use codex_protocol::protocol::ThreadMemoryMode;
-    use codex_rollout::RolloutImageMode;
-    use codex_rollout::RolloutImageOwner;
-    use codex_utils_absolute_path::test_support::PathExt;
+    use omc_protocol::ThreadId;
+    use omc_protocol::protocol::HistoryPosition;
+    use omc_protocol::protocol::ThreadHistoryMode;
+    use omc_protocol::protocol::ThreadMemoryMode;
+    use omc_rollout::RolloutImageMode;
+    use omc_rollout::RolloutImageOwner;
+    use omc_utils_absolute_path::test_support::PathExt;
     use pretty_assertions::assert_eq;
     use tempfile::TempDir;
     use uuid::Uuid;
@@ -793,7 +793,7 @@ mod tests {
             ThreadHistoryMode::Paginated,
         )
         .expect("session file");
-        let pool = codex_state::open_thread_history_db(&config.sqlite)
+        let pool = omc_state::open_thread_history_db(&config.sqlite)
             .await
             .expect("open existing thread history database");
         let thread_id_string = thread_id.to_string();
@@ -861,7 +861,7 @@ SELECT
     async fn delete_thread_removes_materialized_thread_history() {
         let home = TempDir::new().expect("temp dir");
         let config = test_config(home.path());
-        let state_db = codex_state::StateRuntime::init(
+        let state_db = omc_state::StateRuntime::init(
             config.sqlite.clone(),
             config.default_model_provider_id.clone(),
         )
@@ -877,8 +877,8 @@ SELECT
             ThreadHistoryMode::Paginated,
         )
         .expect("session file");
-        let pool = codex_state::open_thread_history_db(
-            &codex_state::SqliteConfig::new_for_testing(home.path().abs()),
+        let pool = omc_state::open_thread_history_db(
+            &omc_state::SqliteConfig::new_for_testing(home.path().abs()),
         )
         .await
         .expect("open thread history db");

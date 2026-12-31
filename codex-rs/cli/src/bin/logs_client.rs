@@ -5,20 +5,20 @@ use anyhow::Context;
 use chrono::DateTime;
 use clap::Parser;
 use clap::ValueEnum;
-use codex_core::config::ConfigBuilder;
-use codex_state::LogQuery;
-use codex_state::LogRow;
-use codex_state::SqliteConfig;
-use codex_state::StateRuntime;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_core::config::ConfigBuilder;
+use omc_state::LogQuery;
+use omc_state::LogRow;
+use omc_state::SqliteConfig;
+use omc_state::StateRuntime;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use owo_colors::OwoColorize;
 
 #[derive(Debug, Parser)]
 #[command(name = "codex-state-logs")]
 #[command(about = "Tail Codex logs from the dedicated logs SQLite DB with simple filters")]
 struct Args {
-    /// Path to CODEX_HOME. Defaults to $CODEX_HOME or ~/.codex.
-    #[arg(long, env = "CODEX_HOME")]
+    /// Path to OMC_HOME. Defaults to $OMC_HOME or ~/.omc.
+    #[arg(long, env = "OMC_HOME")]
     codex_home: Option<PathBuf>,
 
     /// Direct path to the logs SQLite database. Overrides --codex-home.

@@ -115,11 +115,11 @@ async fn blocked_copy_allows_overlay_exit_rejects_backlog_and_wakes_completion()
     let (mut chat, tx, mut events, _ops) =
         crate::chatwidget::tests::make_chatwidget_manual_with_sender().await;
     chat.handle_server_notification(
-        codex_app_server_protocol::ServerNotification::ItemCompleted(
-            codex_app_server_protocol::ItemCompletedNotification::new(
+        omc_app_server_protocol::ServerNotification::ItemCompleted(
+            omc_app_server_protocol::ItemCompletedNotification::new(
                 String::new(),
                 "turn-1".into(),
-                codex_app_server_protocol::ThreadItemPayload::AgentMessage {
+                omc_app_server_protocol::ThreadItemPayload::AgentMessage {
                     file_environment: None,
                     moderation: None,
                     id: "msg-1".into(),
@@ -367,7 +367,7 @@ fn delivery_claim_cannot_be_abandoned() {
 
 #[tokio::test]
 async fn right_click_paste_uses_normal_input_and_discards_stale_reads() {
-    use codex_config::types::RightClickPaste;
+    use omc_config::types::RightClickPaste;
     use crossterm::event::MouseButton;
     use crossterm::event::MouseEvent;
     use crossterm::event::MouseEventKind;
@@ -637,7 +637,7 @@ fn expired_text_read_rejects_backlog_and_discards_late_completion() {
 #[tokio::test(start_paused = true)]
 async fn cloud_handoff_keeps_an_owned_clipboard_read_until_completion_or_input() {
     use crate::app::test_support::ClipboardHandoff;
-    use codex_config::types::RightClickPaste;
+    use omc_config::types::RightClickPaste;
     use crossterm::event::MouseButton;
     use crossterm::event::MouseEvent;
     use crossterm::event::MouseEventKind;

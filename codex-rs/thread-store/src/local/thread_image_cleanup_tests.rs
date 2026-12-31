@@ -1,8 +1,8 @@
 #![cfg(test)]
 //! Tests that a retried thread deletion releases its images.
 
-use codex_protocol::ThreadId;
-use codex_rollout::RolloutImageOwner;
+use omc_protocol::ThreadId;
+use omc_rollout::RolloutImageOwner;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 use uuid::Uuid;
@@ -21,7 +21,7 @@ async fn delete_thread_preserves_rollout_then_spawn_edge_on_image_failures() -> 
     let home = TempDir::new()?;
     let home = home.path();
     let config = test_config(home);
-    let state = codex_state::StateRuntime::init(
+    let state = omc_state::StateRuntime::init(
         config.sqlite.clone(),
         config.default_model_provider_id.clone(),
     )
@@ -34,7 +34,7 @@ async fn delete_thread_preserves_rollout_then_spawn_edge_on_image_failures() -> 
         .upsert_thread_spawn_edge(
             parent,
             thread_id,
-            codex_state::DirectionalThreadSpawnEdgeStatus::Closed,
+            omc_state::DirectionalThreadSpawnEdgeStatus::Closed,
         )
         .await?;
     store_image(
@@ -46,7 +46,7 @@ async fn delete_thread_preserves_rollout_then_spawn_edge_on_image_failures() -> 
     let db = store
         .config
         .sqlite
-        .open_read_write_pool(&codex_rollout::image_db_path(home))
+        .open_read_write_pool(&omc_rollout::image_db_path(home))
         .await?;
     let params = DeleteThreadParams { thread_id };
     for (trigger, rollout_exists) in [
@@ -81,7 +81,7 @@ async fn delete_thread_preserves_rollout_then_spawn_edge_on_image_failures() -> 
 async fn image_only_thread_remains_discoverable_when_state_cleanup_fails() -> TestResult {
     let home = TempDir::new()?;
     let config = test_config(home.path());
-    let runtime = codex_state::StateRuntime::init(
+    let runtime = omc_state::StateRuntime::init(
         config.sqlite.clone(),
         config.default_model_provider_id.clone(),
     )
@@ -121,7 +121,7 @@ async fn image_free_thread_can_be_deleted_while_another_thread_is_writing_images
     let home = TempDir::new()?;
     let config = test_config(home.path());
     let db =
-        codex_state::rollout_images::RolloutImageDb::create(home.path(), &config.sqlite).await?;
+        omc_state::rollout_images::RolloutImageDb::create(home.path(), &config.sqlite).await?;
     let store = LocalThreadStore::new(config, /*state_db*/ None);
     let thread_id = ThreadId::from_u128(/*value*/ 327);
     let path = write_session_file(home.path(), "2025-01-03T12-00-07", Uuid::from_u128(327))?;

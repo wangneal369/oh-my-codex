@@ -1,12 +1,12 @@
 use std::path::Path;
 
 use anyhow::Result;
-use codex_extension_api::McpToolInfo;
-use codex_extension_api::McpToolSource;
-use codex_features::Feature;
-use codex_guardian_context::TrustedTool;
-use codex_guardian_context::TrustedToolSource;
-use codex_login::CodexAuth;
+use omc_extension_api::McpToolInfo;
+use omc_extension_api::McpToolSource;
+use omc_features::Feature;
+use omc_guardian_context::TrustedTool;
+use omc_guardian_context::TrustedToolSource;
+use omc_login::CodexAuth;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::test_codex::test_codex;

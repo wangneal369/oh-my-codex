@@ -6,30 +6,30 @@ use app_test_support::ChatGptIdTokenClaims;
 use app_test_support::MockResponsesConfig;
 use app_test_support::encode_id_token;
 use app_test_support::mount_workspace_routing;
-use codex_app_server::in_process;
-use codex_app_server::in_process::InProcessServerEvent;
-use codex_app_server::in_process::InProcessStartArgs;
-use codex_app_server_protocol::ClientInfo;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::InitializeParams;
-use codex_app_server_protocol::LoginAccountParams;
-use codex_app_server_protocol::LoginAccountResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::UserInput;
-use codex_arg0::Arg0DispatchPaths;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::LoaderOverrides;
-use codex_core::config::ConfigBuilder;
-use codex_exec_server::EnvironmentManager;
+use omc_app_server::in_process;
+use omc_app_server::in_process::InProcessServerEvent;
+use omc_app_server::in_process::InProcessStartArgs;
+use omc_app_server_protocol::ClientInfo;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::InitializeParams;
+use omc_app_server_protocol::LoginAccountParams;
+use omc_app_server_protocol::LoginAccountResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::UserInput;
+use omc_arg0::Arg0DispatchPaths;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::LoaderOverrides;
+use omc_core::config::ConfigBuilder;
+use omc_exec_server::EnvironmentManager;
 use codex_feedback::CodexFeedback;
-use codex_http_client::HttpClientBuilder;
-use codex_http_client::cache_system_proxy_route_for_test;
-use codex_protocol::protocol::SessionSource;
+use omc_http_client::HttpClientBuilder;
+use omc_http_client::cache_system_proxy_route_for_test;
+use omc_protocol::protocol::SessionSource;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use pretty_assertions::assert_eq;
@@ -64,7 +64,7 @@ async fn browser_login_bootstraps_through_system_proxy() -> Result<()> {
         for mode in ["bootstrap-only", "cloud-enables-proxy"] {
             let mut command = Command::new(std::env::current_exe()?);
             command.arg("--exact").arg(TEST_NAME);
-            for key in codex_network_proxy::PROXY_ENV_KEYS {
+            for key in omc_network_proxy::PROXY_ENV_KEYS {
                 command.env_remove(key);
             }
             let output = timeout(
@@ -92,7 +92,7 @@ async fn browser_login_bootstraps_through_system_proxy() -> Result<()> {
     let proxy = MockServer::start().await;
     let provider = MockServer::start().await;
     let codex_home = TempDir::new()?;
-    let model_catalog = codex_models_manager::bundled_models_response()?;
+    let model_catalog = omc_models_manager::bundled_models_response()?;
     let model_catalog_path = codex_home.path().join("models.json");
     std::fs::write(&model_catalog_path, serde_json::to_vec(&model_catalog)?)?;
     MockResponsesConfig::new(&provider.uri())
@@ -188,7 +188,7 @@ async fn browser_login_bootstraps_through_system_proxy() -> Result<()> {
         strict_config: false,
         cloud_config_bundle: CloudConfigBundleLoader::default(),
         embedded_network_policy: Default::default(),
-        thread_config_loader: Arc::new(codex_config::NoopThreadConfigLoader),
+        thread_config_loader: Arc::new(omc_config::NoopThreadConfigLoader),
         feedback: CodexFeedback::new(),
         log_db: None,
         state_db: None,

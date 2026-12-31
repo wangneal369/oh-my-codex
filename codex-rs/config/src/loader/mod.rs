@@ -78,17 +78,17 @@ use crate::strict_config::unknown_feature_toml_value_field;
 use crate::strict_config::unknown_tui_toml_value_path;
 use crate::thread_config::ThreadConfigContext;
 use crate::thread_config::ThreadConfigLoader;
-use codex_features::FeaturePolicy;
-use codex_file_system::ExecutorFileSystem;
-use codex_git_utils::discover_git_checkout;
-use codex_network_proxy::is_credential_broker_provider_env_key;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::SandboxMode;
-use codex_protocol::config_types::TrustLevel;
-use codex_protocol::protocol::AskForApproval;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_absolute_path::AbsolutePathBufGuard;
-use codex_utils_path_uri::PathUri;
+use omc_features::FeaturePolicy;
+use omc_file_system::ExecutorFileSystem;
+use omc_git_utils::discover_git_checkout;
+use omc_network_proxy::is_credential_broker_provider_env_key;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::SandboxMode;
+use omc_protocol::config_types::TrustLevel;
+use omc_protocol::protocol::AskForApproval;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::AbsolutePathBufGuard;
+use omc_utils_path_uri::PathUri;
 use dunce::canonicalize as normalize_path;
 use futures::StreamExt;
 use serde::Deserialize;
@@ -153,7 +153,7 @@ pub use windows::WindowsSystemConfigNamespaceProbe;
 pub use windows::probe_windows_system_config_namespace;
 
 #[cfg(unix)]
-const SYSTEM_CONFIG_TOML_FILE_UNIX: &str = "/etc/codex/config.toml";
+const SYSTEM_CONFIG_TOML_FILE_UNIX: &str = "/etc/omc/config.toml";
 
 #[cfg(windows)]
 const DEFAULT_PROGRAM_DATA_DIR_WINDOWS: &str = r"C:\ProgramData";
@@ -875,7 +875,7 @@ pub async fn load_requirements_toml(
 
 #[cfg(unix)]
 fn system_requirements_toml_file() -> io::Result<AbsolutePathBuf> {
-    AbsolutePathBuf::from_absolute_path(Path::new("/etc/codex/requirements.toml"))
+    AbsolutePathBuf::from_absolute_path(Path::new("/etc/omc/requirements.toml"))
 }
 
 #[cfg(windows)]
@@ -956,14 +956,14 @@ fn windows_codex_system_dir() -> PathBuf {
         );
         PathBuf::from(DEFAULT_PROGRAM_DATA_DIR_WINDOWS)
     });
-    program_data.join("OpenAI").join("Codex")
+    program_data.join("omc")
 }
 
 #[cfg(windows)]
 fn windows_system_requirements_toml_file() -> io::Result<AbsolutePathBuf> {
     if let Ok(path) = winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE)
         .open_subkey_with_flags(
-            r"SOFTWARE\Policies\OpenAI\Codex",
+            r"SOFTWARE\Policies\omc",
             winreg::enums::KEY_READ | winreg::enums::KEY_WOW64_64KEY,
         )
         .and_then(|key| key.get_value::<std::ffi::OsString, _>("RequirementsPath"))
@@ -1280,7 +1280,7 @@ impl ProjectTrustContext {
         }
 
         let relative_dir = dir.as_path().strip_prefix(checkout_root.as_path()).ok()?;
-        Some(repo_root.join(relative_dir).join(".codex"))
+        Some(repo_root.join(relative_dir).join(".omc"))
     }
 }
 
@@ -1918,7 +1918,7 @@ pub async fn discover_project_root(
 async fn find_git_checkout(
     fs: &dyn ExecutorFileSystem,
     cwd: &AbsolutePathBuf,
-) -> Option<(bool, Option<codex_git_utils::GitCheckout>)> {
+) -> Option<(bool, Option<omc_git_utils::GitCheckout>)> {
     let cwd_uri = PathUri::from_abs_path(cwd);
     let base = match fs
         .get_metadata(&cwd_uri, Default::default(), /*sandbox*/ None)
@@ -2024,7 +2024,7 @@ async fn discover_project_layers(
     dirs.reverse();
     let mut dirs = futures::stream::iter(dirs)
         .map(|dir| async move {
-            let path = PathUri::from_abs_path(&dir.join(".codex"));
+            let path = PathUri::from_abs_path(&dir.join(".omc"));
             let entry = fs
                 .get_metadata(&path, Default::default(), /*sandbox*/ None)
                 .await;
@@ -2036,7 +2036,7 @@ async fn discover_project_layers(
     let mut layers = Vec::new();
     let mut startup_warnings = Vec::new();
     while let Some(dir) = dirs.next().await {
-        let dot_codex_abs = dir.join(".codex");
+        let dot_codex_abs = dir.join(".omc");
 
         let decision = trust_context.decision_for_dir(&dir);
         let disabled_reason = trust_context.disabled_reason_for_decision(&decision);

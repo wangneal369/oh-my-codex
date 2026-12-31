@@ -1,5 +1,5 @@
 use super::*;
-use codex_app_server_protocol::AppsListParams;
+use omc_app_server_protocol::AppsListParams;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -11,17 +11,17 @@ enum MockResponses {
 
 async fn load_mock_mentions(responses: MockResponses) -> Result<(ConnectorsSnapshot, Vec<usize>)> {
     let (client, mut commands, _events) =
-        codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+        omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
     let server = tokio::spawn(async move {
         let mut read_batches = Vec::new();
 
         while let Some(command) = commands.recv().await {
-            let codex_app_server_client::InProcessCommand::Request {
+            let omc_app_server_client::InProcessCommand::Request {
                 request,
                 response_tx,
             } = command
             else {
-                if let codex_app_server_client::InProcessCommand::Shutdown { response_tx } = command
+                if let omc_app_server_client::InProcessCommand::Shutdown { response_tx } = command
                 {
                     let _ = response_tx.send(Ok(()));
                     break;
@@ -39,7 +39,7 @@ async fn load_mock_mentions(responses: MockResponses) -> Result<(ConnectorsSnaps
                     );
                     if responses == MockResponses::Unsupported {
                         let message = "Invalid request: unknown variant `app/installed`";
-                        Err(codex_app_server_protocol::JSONRPCErrorError {
+                        Err(omc_app_server_protocol::JSONRPCErrorError {
                             code: -32600,
                             message: message.to_string(),
                             data: None,
@@ -87,7 +87,7 @@ async fn load_mock_mentions(responses: MockResponses) -> Result<(ConnectorsSnaps
                     read_batches.push(params.app_ids.len());
 
                     if responses == MockResponses::FirstBatchFails && read_batches.len() == 1 {
-                        Err(codex_app_server_protocol::JSONRPCErrorError {
+                        Err(omc_app_server_protocol::JSONRPCErrorError {
                             code: -32603,
                             message: "metadata service unavailable".to_string(),
                             data: None,

@@ -3,7 +3,7 @@
 use super::messages::normalize_whitespace_only_hyperlink_lines;
 use super::*;
 use crate::markdown_render::ListSpacing;
-use codex_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadItemPayload;
 
 #[derive(Debug)]
 pub(crate) struct DeliveredPromptCell {
@@ -28,7 +28,7 @@ impl DeliveredPromptCell {
             ..
         } = item
             && let Some(instructions) =
-                codex_state::automation_instructions(*kind, namespace.as_deref(), name, output)
+                omc_state::automation_instructions(*kind, namespace.as_deref(), name, output)
         {
             return Some(Self {
                 heading: "Sent by scheduled task".to_string(),

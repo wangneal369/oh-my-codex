@@ -8,9 +8,9 @@ use super::LocalFile;
 use super::SAFE_WORKSPACE_EXTENSIONS;
 use super::Viewer;
 use cap_fs_ext::MetadataExt as _;
-use codex_utils_path_uri::PathUri;
-use codex_windows_sandbox::DirectoryOpenDisposition;
-use codex_windows_sandbox::open_directory_no_reparse;
+use omc_utils_path_uri::PathUri;
+use omc_windows_sandbox::DirectoryOpenDisposition;
+use omc_windows_sandbox::open_directory_no_reparse;
 use std::ffi::OsString;
 use std::fs::File;
 use std::os::windows::ffi::OsStrExt;
@@ -244,14 +244,14 @@ impl LocalFile {
         let mut command = match action {
             Action::Reveal => {
                 let mut command =
-                    codex_utils_process::background_command(windows.join("explorer.exe"));
+                    omc_utils_process::background_command(windows.join("explorer.exe"));
                 if !self.is_folder() {
                     command.arg("/select,");
                 }
                 command
             }
             Action::Open if self.viewer == Some(Viewer::Default) => {
-                codex_utils_process::background_command(windows.join("System32/notepad.exe"))
+                omc_utils_process::background_command(windows.join("System32/notepad.exe"))
             }
             Action::Open => return Err(FAILED),
             Action::OpenBrowser | Action::OpenDefault => {

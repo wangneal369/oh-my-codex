@@ -1,8 +1,8 @@
-use codex_protocol::account::PlanType;
-use codex_protocol::protocol::CreditsSnapshot;
-use codex_protocol::protocol::RateLimitReachedType;
-use codex_protocol::protocol::RateLimitSnapshot;
-use codex_protocol::protocol::RateLimitWindow;
+use omc_protocol::account::PlanType;
+use omc_protocol::protocol::CreditsSnapshot;
+use omc_protocol::protocol::RateLimitReachedType;
+use omc_protocol::protocol::RateLimitSnapshot;
+use omc_protocol::protocol::RateLimitWindow;
 use http::HeaderMap;
 use serde::Deserialize;
 use std::collections::BTreeSet;

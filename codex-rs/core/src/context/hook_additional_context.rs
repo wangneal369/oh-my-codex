@@ -1,8 +1,8 @@
 use super::ContextualUserFragment;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::input_text;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::input_text;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct HookAdditionalContext {
@@ -18,7 +18,7 @@ impl HookAdditionalContext {
 
 impl ContextualUserFragment for HookAdditionalContext {
     fn content_kind(&self) -> ContentItemKind {
-        ContentItemKind(codex_context_fragments::HOOK_ADDITIONAL_CONTEXT_KIND.to_owned())
+        ContentItemKind(omc_context_fragments::HOOK_ADDITIONAL_CONTEXT_KIND.to_owned())
     }
 
     fn role(&self) -> &'static str {

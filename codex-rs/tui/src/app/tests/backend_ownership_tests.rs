@@ -10,7 +10,7 @@ use crate::chatwidget::tests::helpers::assert_pending_steers_unadmitted;
 use crate::session_start::SessionStartAction;
 use crate::session_start::SessionStartConfig;
 use crate::session_start::complete_session_start;
-use codex_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadHistoryMode;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -412,7 +412,7 @@ async fn auxiliary_picker_connection_preserves_backend_selection() -> Result<()>
     crate::legacy_core::config::set_project_trust_level(
         app.config.codex_home.as_path(),
         app.config.cwd.as_path(),
-        codex_protocol::config_types::TrustLevel::Trusted,
+        omc_protocol::config_types::TrustLevel::Trusted,
     )
     .map_err(std::io::Error::other)?;
     app.harness_overrides.cwd = Some(app.config.cwd.to_path_buf());
@@ -537,7 +537,7 @@ async fn read_only_resume_reconciles_receipts_before_writable_retry() -> Result<
     app.enqueue_primary_thread_session(current_session, Vec::new())
         .await?;
     app.thread_ledger.current_mut().chat_widget.handle_server_notification(
-        ServerNotification::TurnStarted(codex_app_server_protocol::TurnStartedNotification {
+        ServerNotification::TurnStarted(omc_app_server_protocol::TurnStartedNotification {
             thread_id: current_thread.to_string(),
             turn: test_turn("current", TurnStatus::InProgress, Vec::new()),
         }),
@@ -652,7 +652,7 @@ async fn read_only_resume_reconciles_receipts_before_writable_retry() -> Result<
         );
         app.thread_ledger.current_mut().chat_widget.handle_server_notification(
             ServerNotification::ItemCompleted(
-                codex_app_server_protocol::ItemCompletedNotification::new(
+                omc_app_server_protocol::ItemCompletedNotification::new(
                     resumed_thread.to_string(),
                     "resumed".into(),
                     item,

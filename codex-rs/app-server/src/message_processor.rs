@@ -1,4 +1,4 @@
-use codex_core_plugins::CompositePluginProvider;
+use omc_core_plugins::CompositePluginProvider;
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::Arc;
@@ -64,50 +64,50 @@ use crate::transport::DeliveryPolicy;
 use crate::transport::OpenBroadcasts;
 use crate::transport::RemoteControlHandle;
 use crate::turn_cost_worker::TurnCostWorker;
-use codex_analytics::AnalyticsEventsClient;
-use codex_analytics::AppServerRpcTransport;
-use codex_app_server_protocol::ClientNotification;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ClientResponsePayload;
-use codex_app_server_protocol::ConfigWarningNotification;
-use codex_app_server_protocol::ExperimentalApi;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::JSONRPCNotification;
-use codex_app_server_protocol::JSONRPCRequest;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::RemoteControlStatusChangedNotification;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadSampleCancelResponse;
-use codex_app_server_protocol::ThreadSearchCancelResponse;
-use codex_app_server_protocol::ThreadSearchParams;
-use codex_app_server_protocol::experimental_required_message;
-use codex_arg0::Arg0DispatchPaths;
-use codex_code_mode::CodeModeSessionProvider;
-use codex_core::ThreadManager;
-use codex_core::ThreadStoreBuilder;
-use codex_core::config::Config;
-use codex_core::config::ThreadStoreConfig;
-use codex_exec_server::EnvironmentManager;
-use codex_extension_api::TurnStartAdmission;
-use codex_features::Feature;
-use codex_goal_extension::GoalService;
-use codex_home::CodexHomeUserInstructionsProvider;
-use codex_login::AuthManager;
-use codex_mcp::ParentMcpBindings;
-use codex_models_manager::manager::ModelCatalogSettings;
-use codex_otel::auth_storage::AuthStorageOriginator;
-use codex_protocol::ThreadId;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::W3cTraceContext;
-use codex_queue_extension::QueuedItemService;
-use codex_rollout::StateDbHandle;
-use codex_runtime_agent_instance::RuntimeAuthSlot;
-use codex_state::log_db::LogDbLayer;
-use codex_thread_store::LocalQueueStore;
-use codex_thread_store::QueueStore;
-use codex_thread_store::ThreadStoreError;
+use omc_analytics::AnalyticsEventsClient;
+use omc_analytics::AppServerRpcTransport;
+use omc_app_server_protocol::ClientNotification;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ClientResponsePayload;
+use omc_app_server_protocol::ConfigWarningNotification;
+use omc_app_server_protocol::ExperimentalApi;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::JSONRPCNotification;
+use omc_app_server_protocol::JSONRPCRequest;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::RemoteControlStatusChangedNotification;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadSampleCancelResponse;
+use omc_app_server_protocol::ThreadSearchCancelResponse;
+use omc_app_server_protocol::ThreadSearchParams;
+use omc_app_server_protocol::experimental_required_message;
+use omc_arg0::Arg0DispatchPaths;
+use omc_code_mode::CodeModeSessionProvider;
+use omc_core::ThreadManager;
+use omc_core::ThreadStoreBuilder;
+use omc_core::config::Config;
+use omc_core::config::ThreadStoreConfig;
+use omc_exec_server::EnvironmentManager;
+use omc_extension_api::TurnStartAdmission;
+use omc_features::Feature;
+use omc_goal_extension::GoalService;
+use omc_home::CodexHomeUserInstructionsProvider;
+use omc_login::AuthManager;
+use omc_mcp::ParentMcpBindings;
+use omc_models_manager::manager::ModelCatalogSettings;
+use omc_otel::auth_storage::AuthStorageOriginator;
+use omc_protocol::ThreadId;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::W3cTraceContext;
+use omc_queue_extension::QueuedItemService;
+use omc_rollout::StateDbHandle;
+use omc_runtime_agent_instance::RuntimeAuthSlot;
+use omc_state::log_db::LogDbLayer;
+use omc_thread_store::LocalQueueStore;
+use omc_thread_store::QueueStore;
+use omc_thread_store::ThreadStoreError;
 use tokio::sync::Mutex;
 use tokio::sync::broadcast;
 use tokio::sync::mpsc;
@@ -211,7 +211,7 @@ impl ConnectionSessionState {
 
     pub(crate) fn with_auth(
         origin: crate::transport::ConnectionOrigin,
-        auth: Option<codex_app_server_transport::ConnectionAuth>,
+        auth: Option<omc_app_server_transport::ConnectionAuth>,
     ) -> Self {
         let mut rpc_gate = ConnectionRpcGate::new();
         rpc_gate.auth = auth;
@@ -290,7 +290,7 @@ pub(crate) struct ConnectionActivation {
 }
 
 pub(crate) struct MessageProcessorArgs {
-    pub(crate) cloud_skill_provider: Option<Arc<dyn codex_skills_extension::SkillProvider>>,
+    pub(crate) cloud_skill_provider: Option<Arc<dyn omc_skills_extension::SkillProvider>>,
     pub(crate) outgoing: Arc<OutgoingMessageSender>,
     pub(crate) analytics_events_client: AnalyticsEventsClient,
     pub(crate) arg0_paths: Arg0DispatchPaths,
@@ -342,7 +342,7 @@ impl MessageProcessor {
         } = args;
         // Startup credential reads must not open a browser before initialize selects the policy.
         let gateway_login_control =
-            codex_login::GatewayLoginControl::for_runtime(&auth_manager.runtime_config());
+            omc_login::GatewayLoginControl::for_runtime(&auth_manager.runtime_config());
         gateway_login_control.require_explicit_login();
         let thread_state_manager = ThreadStateManager::new();
         // The thread store is intentionally process-scoped. Config reloads can
@@ -357,7 +357,7 @@ impl MessageProcessor {
                     crate::delete_agent_message_boards(&sqlite, &thread_ids).await?;
                     if guardian_v3_enabled {
                         let boards = thread_ids.into_iter().map(Into::into).collect::<Vec<_>>();
-                        codex_guardian_v3::delete_local_boards(&sqlite, &boards)
+                        omc_guardian_v3::delete_local_boards(&sqlite, &boards)
                             .await
                             .map_err(|err| ThreadStoreError::Internal {
                                 message: format!(
@@ -380,8 +380,8 @@ impl MessageProcessor {
         let environment_manager_for_requests = Arc::clone(&environment_manager);
         let environment_manager_for_extensions = Arc::clone(&environment_manager);
         let restriction_product = session_source.restriction_product();
-        let executor_skill_provider: Arc<dyn codex_skills_extension::SkillProvider> = Arc::new(
-            codex_skills_extension::ExecutorSkillProvider::new_with_restriction_product(
+        let executor_skill_provider: Arc<dyn omc_skills_extension::SkillProvider> = Arc::new(
+            omc_skills_extension::ExecutorSkillProvider::new_with_restriction_product(
                 restriction_product,
             ),
         );
@@ -400,7 +400,7 @@ impl MessageProcessor {
                     Arc::clone(&extension_event_sink),
                 ))
             });
-            let startup = codex_core::build_startup_models_with_runtime_auth(
+            let startup = omc_core::build_startup_models_with_runtime_auth(
                 config.as_ref(),
                 auth_manager.clone(),
                 installation_id,
@@ -437,9 +437,9 @@ impl MessageProcessor {
                     config.codex_home.clone(),
                 )),
                 Some(analytics_events_client.clone()),
-                codex_core::passthrough_image_store(),
+                omc_core::passthrough_image_store(),
                 Arc::clone(&thread_store),
-                codex_core::local_agent_graph_store_from_state_db(state_db.as_ref()),
+                omc_core::local_agent_graph_store_from_state_db(state_db.as_ref()),
                 Some(app_server_attestation_provider(
                     outgoing.clone(),
                     thread_state_manager.clone(),
@@ -818,13 +818,13 @@ impl MessageProcessor {
 
     pub(crate) async fn daemon_recovery_snapshot(
         &self,
-    ) -> codex_app_server_transport::daemon_recovery::RecoverySnapshot {
+    ) -> omc_app_server_transport::daemon_recovery::RecoverySnapshot {
         self.thread_processor.daemon_recovery_snapshot().await
     }
 
     pub(crate) async fn restore_daemon_threads(
         &self,
-        mut snapshot: codex_app_server_transport::daemon_recovery::RecoverySnapshot,
+        mut snapshot: omc_app_server_transport::daemon_recovery::RecoverySnapshot,
     ) {
         for thread_id in snapshot.loaded {
             let Ok(_permit) = self.turn_admission.admit() else {
@@ -834,7 +834,7 @@ impl MessageProcessor {
                 .thread_processor
                 .thread_resume(
                     ThreadResumeTarget::DaemonRecovery(snapshot.interrupted.remove(&thread_id)),
-                    codex_app_server_protocol::ThreadResumeParams {
+                    omc_app_server_protocol::ThreadResumeParams {
                         thread_id: thread_id.clone(),
                         exclude_turns: true,
                         ..Default::default()
@@ -1909,7 +1909,7 @@ impl MessageProcessor {
                     .wait_for_activation(&params.subscription_id, ready)
                     .await?;
                 Ok(Some(
-                    codex_app_server_protocol::McpServerEventStreamStartResponse {}.into(),
+                    omc_app_server_protocol::McpServerEventStreamStartResponse {}.into(),
                 ))
             }
             ClientRequest::McpServerEventStreamStop { params, .. } => {
@@ -1918,7 +1918,7 @@ impl MessageProcessor {
                     .stop(&params.subscription_id)
                     .await;
                 Ok(Some(
-                    codex_app_server_protocol::McpServerEventStreamStopResponse {}.into(),
+                    omc_app_server_protocol::McpServerEventStreamStopResponse {}.into(),
                 ))
             }
             ClientRequest::McpServerToolCall { params, .. } => {

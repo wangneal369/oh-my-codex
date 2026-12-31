@@ -10,28 +10,28 @@ use app_test_support::create_final_assistant_message_sse_response;
 use app_test_support::create_mock_responses_server_sequence;
 use app_test_support::encode_id_token;
 use app_test_support::write_models_cache;
-use codex_app_server_protocol::ApprovalsReviewer;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::ClientInfo;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ConfigValueWriteParams;
-use codex_app_server_protocol::ConfigWriteResponse;
-use codex_app_server_protocol::InitializeCapabilities;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::LoginAccountResponse;
-use codex_app_server_protocol::MergeStrategy;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SandboxPolicy;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::ThreadApproveGuardianDeniedActionParams;
-use codex_app_server_protocol::ThreadApproveGuardianDeniedActionResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::UserInput;
-use codex_features::Feature;
-use codex_state::LogQuery;
-use codex_state::StateRuntime;
+use omc_app_server_protocol::ApprovalsReviewer;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::ClientInfo;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ConfigValueWriteParams;
+use omc_app_server_protocol::ConfigWriteResponse;
+use omc_app_server_protocol::InitializeCapabilities;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::LoginAccountResponse;
+use omc_app_server_protocol::MergeStrategy;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SandboxPolicy;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::ThreadApproveGuardianDeniedActionParams;
+use omc_app_server_protocol::ThreadApproveGuardianDeniedActionResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::UserInput;
+use omc_features::Feature;
+use omc_state::LogQuery;
+use omc_state::StateRuntime;
 use core_test_support::load_default_config_for_test;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
@@ -470,7 +470,7 @@ headers = {{ "x-collector-auth" = "static" }}
 fn install_otel_test_helper(dir: &std::path::Path) -> Result<&'static str> {
     #[cfg(unix)]
     let name = {
-        codex_utils_cargo_bin::write_executable(
+        omc_utils_cargo_bin::write_executable(
             &dir.join("otel-auth"),
             "#!/bin/sh\ncat headers.json\n",
         )?;
@@ -523,7 +523,7 @@ async fn managed_otel_helper_runs_from_its_install_directory() -> Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
-        codex_utils_cargo_bin::write_executable(&decoy, "#!/bin/sh\ntouch decoy-ran\n")?;
+        omc_utils_cargo_bin::write_executable(&decoy, "#!/bin/sh\ntouch decoy-ran\n")?;
         std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o644))?;
     }
     #[cfg(windows)]
@@ -568,7 +568,7 @@ async fn managed_otel_helper_runs_from_its_install_directory() -> Result<()> {
 
 #[tokio::test]
 async fn sqlite_log_metrics_exports_do_not_create_log_cycles() -> Result<()> {
-    let quiet_period = codex_state::log_db::LogSinkQueueConfig::default().flush_interval
+    let quiet_period = omc_state::log_db::LogSinkQueueConfig::default().flush_interval
         + Duration::from_millis(600);
     let export_timeout = quiet_period * 3;
 
@@ -594,7 +594,7 @@ async fn sqlite_log_metrics_exports_do_not_create_log_cycles() -> Result<()> {
             .with_env_overrides(&[
                 ("OTEL_METRIC_EXPORT_INTERVAL", Some("200")),
                 (
-                    codex_app_server_transport::REMOTE_CONTROL_DISABLED_ENV_VAR,
+                    omc_app_server_transport::REMOTE_CONTROL_DISABLED_ENV_VAR,
                     Some("1"),
                 ),
             ])
@@ -605,7 +605,7 @@ async fn sqlite_log_metrics_exports_do_not_create_log_cycles() -> Result<()> {
             loop {
                 let requests = collector.received_requests().await.unwrap_or_default();
                 if requests.iter().any(|request| {
-                    String::from_utf8_lossy(&request.body).contains(codex_state::LOG_WRITE_METRIC)
+                    String::from_utf8_lossy(&request.body).contains(omc_state::LOG_WRITE_METRIC)
                 }) {
                     break requests.len();
                 }
@@ -631,11 +631,11 @@ async fn sqlite_log_metrics_exports_do_not_create_log_cycles() -> Result<()> {
         })?;
 
         let expected_metrics = [
-            (codex_state::LOG_WRITE_METRIC, "sum"),
-            (codex_state::LOG_WRITE_DURATION_METRIC, "histogram"),
-            (codex_state::LOG_WRITE_BYTES_METRIC, "histogram"),
-            (codex_state::LOG_WRITE_ENTRIES_METRIC, "histogram"),
-            (codex_state::LOG_WRITE_MAX_ENTRY_BYTES_METRIC, "histogram"),
+            (omc_state::LOG_WRITE_METRIC, "sum"),
+            (omc_state::LOG_WRITE_DURATION_METRIC, "histogram"),
+            (omc_state::LOG_WRITE_BYTES_METRIC, "histogram"),
+            (omc_state::LOG_WRITE_ENTRIES_METRIC, "histogram"),
+            (omc_state::LOG_WRITE_MAX_ENTRY_BYTES_METRIC, "histogram"),
         ];
         let payloads = requests
             .iter()
@@ -696,8 +696,8 @@ async fn sqlite_log_metrics_exports_do_not_create_log_cycles() -> Result<()> {
 
                 if matches!(
                     name,
-                    codex_state::LOG_WRITE_BYTES_METRIC
-                        | codex_state::LOG_WRITE_MAX_ENTRY_BYTES_METRIC
+                    omc_state::LOG_WRITE_BYTES_METRIC
+                        | omc_state::LOG_WRITE_MAX_ENTRY_BYTES_METRIC
                 ) {
                     let bounds = point["explicitBounds"]
                         .as_array()
@@ -708,7 +708,7 @@ async fn sqlite_log_metrics_exports_do_not_create_log_cycles() -> Result<()> {
             }
         }
 
-        let write_count = observed_metrics[codex_state::LOG_WRITE_METRIC].0;
+        let write_count = observed_metrics[omc_state::LOG_WRITE_METRIC].0;
         assert!(write_count > 0, "at least one SQLite batch must be written");
         for (name, _) in expected_metrics {
             assert_eq!(
@@ -717,20 +717,20 @@ async fn sqlite_log_metrics_exports_do_not_create_log_cycles() -> Result<()> {
             );
         }
 
-        let state = codex_state::StateRuntime::init(
+        let state = omc_state::StateRuntime::init(
             load_default_config_for_test(&codex_home).await.sqlite,
             "test-provider".to_string(),
         )
         .await?;
-        let persisted_logs = state.query_logs(&codex_state::LogQuery::default()).await?;
+        let persisted_logs = state.query_logs(&omc_state::LogQuery::default()).await?;
         assert_eq!(
-            observed_metrics[codex_state::LOG_WRITE_ENTRIES_METRIC].1,
+            observed_metrics[omc_state::LOG_WRITE_ENTRIES_METRIC].1,
             persisted_logs.len() as f64,
             "exported batch sizes must equal the number of persisted SQLite log rows"
         );
         assert!(
-            observed_metrics[codex_state::LOG_WRITE_BYTES_METRIC].1
-                >= observed_metrics[codex_state::LOG_WRITE_MAX_ENTRY_BYTES_METRIC].1,
+            observed_metrics[omc_state::LOG_WRITE_BYTES_METRIC].1
+                >= observed_metrics[omc_state::LOG_WRITE_MAX_ENTRY_BYTES_METRIC].1,
             "each batch's largest entry cannot exceed the total batch size"
         );
     }
@@ -744,7 +744,7 @@ async fn sqlite_log_metrics_exports_do_not_create_log_cycles() -> Result<()> {
 #[test_case("14"; "unavailable")]
 #[tokio::test]
 async fn sqlite_log_metrics_grpc_exports_do_not_create_log_cycles(grpc_status: &str) -> Result<()> {
-    let quiet_period = codex_state::log_db::LogSinkQueueConfig::default().flush_interval
+    let quiet_period = omc_state::log_db::LogSinkQueueConfig::default().flush_interval
         + Duration::from_millis(600);
     let export_timeout = quiet_period * 3;
     let (export_count, mut exports) = watch::channel(/*init*/ 0_usize);
@@ -763,7 +763,7 @@ async fn sqlite_log_metrics_grpc_exports_do_not_create_log_cycles(grpc_status: &
             "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export",
         ))
         .respond_with(move |request: &wiremock::Request| {
-            let metric_name = codex_state::LOG_WRITE_METRIC.as_bytes();
+            let metric_name = omc_state::LOG_WRITE_METRIC.as_bytes();
             if request
                 .body
                 .windows(metric_name.len())
@@ -828,7 +828,7 @@ async fn sqlite_log_metrics_grpc_exports_do_not_create_log_cycles(grpc_status: &
         .with_env_overrides(&[
             ("OTEL_METRIC_EXPORT_INTERVAL", Some("200")),
             (
-                codex_app_server_transport::REMOTE_CONTROL_DISABLED_ENV_VAR,
+                omc_app_server_transport::REMOTE_CONTROL_DISABLED_ENV_VAR,
                 Some("1"),
             ),
         ])
@@ -886,7 +886,7 @@ async fn app_server_emits_structured_tool_call_timing_event() -> Result<()> {
 
     let mut app_server = TestAppServer::builder()
         .with_codex_home(codex_home.path())
-        .with_json_logging("warn,codex_core::tools::parallel=info")
+        .with_json_logging("warn,omc_core::tools::parallel=info")
         .build_initialized()
         .await?;
 
@@ -971,7 +971,7 @@ async fn app_server_emits_structured_tool_call_timing_event() -> Result<()> {
                 "tool_source": "direct",
                 "execution_started": true,
             },
-            "target": "codex_core::tools::parallel",
+            "target": "omc_core::tools::parallel",
         })
     );
 

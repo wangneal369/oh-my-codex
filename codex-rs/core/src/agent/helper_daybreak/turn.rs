@@ -7,13 +7,13 @@ use super::queue::QueuedWithoutChoice;
 use super::saved_choice;
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
-use codex_login::AuthOwner;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::openai_models::ModelAccessPrograms;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::SavedDaybreakChoice;
-use codex_protocol::turn_input::CyberAccessProgram;
+use omc_login::AuthOwner;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::openai_models::ModelAccessPrograms;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::SavedDaybreakChoice;
+use omc_protocol::turn_input::CyberAccessProgram;
 
 const ACCOUNT_CHANGED: &str = "The account for this thread's saved Daybreak choice has changed.";
 
@@ -91,7 +91,7 @@ impl DaybreakTurnAdmission {
     pub(crate) async fn capture_intent(&self, session: &Session, turn: &mut TurnContext) {
         if (matches!(self, Self::Helper(_)) && turn.session_source.parent_thread_id().is_none())
             || !super::supported_config(&turn.config)
-            || !codex_model_provider::provider_uses_first_party_auth_path(turn.provider.info())
+            || !omc_model_provider::provider_uses_first_party_auth_path(turn.provider.info())
         {
             return;
         }

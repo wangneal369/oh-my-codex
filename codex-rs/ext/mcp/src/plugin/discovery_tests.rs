@@ -1,11 +1,11 @@
 //! Verifies merged MCPs follow the enabled environment scope while preserving all package identities.
 
 use super::*;
-use codex_config::McpServerTransportConfig;
-use codex_core::config::ConfigBuilder;
-use codex_core_plugins::PluginIdentity;
-use codex_extension_api::SelectedPluginContribution;
-use codex_utils_path_uri::PathUri;
+use omc_config::McpServerTransportConfig;
+use omc_core::config::ConfigBuilder;
+use omc_core_plugins::PluginIdentity;
+use omc_extension_api::SelectedPluginContribution;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -121,7 +121,7 @@ async fn merged_mcp_declarations_require_an_executor_location() -> anyhow::Resul
         assert_eq!(command, "node");
         assert_eq!(
             cwd.as_ref()
-                .map(codex_utils_path_uri::LegacyAppPathString::as_str),
+                .map(omc_utils_path_uri::LegacyAppPathString::as_str),
             Some(format!("{root}/mcp").as_str())
         );
     }

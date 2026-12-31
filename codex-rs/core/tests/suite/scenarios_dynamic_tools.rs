@@ -1,11 +1,11 @@
 //! Dynamic tool replacement takes effect between model requests, including after restart.
 
 use super::*;
-use codex_core::config::Constrained;
-use codex_protocol::dynamic_tools::DynamicToolNamespaceSpec;
-use codex_protocol::dynamic_tools::DynamicToolNamespaceTool;
-use codex_protocol::openai_models::CollaborationModeMessages;
-use codex_protocol::protocol::AskForApproval;
+use omc_core::config::Constrained;
+use omc_protocol::dynamic_tools::DynamicToolNamespaceSpec;
+use omc_protocol::dynamic_tools::DynamicToolNamespaceTool;
+use omc_protocol::openai_models::CollaborationModeMessages;
+use omc_protocol::protocol::AskForApproval;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 
@@ -64,7 +64,7 @@ async fn fixed_client_tool_handles_a_builtin_name() -> Result<()> {
         options.dynamic_tools = vec![tool("update_plan")];
         options
             .thread_extension_init
-            .insert(codex_extension_api::ToolPolicy {
+            .insert(omc_extension_api::ToolPolicy {
                 dynamic_tools_only: true,
                 ..Default::default()
             });
@@ -88,7 +88,7 @@ async fn fixed_client_tool_handles_a_builtin_name() -> Result<()> {
         assert!(
             matches!(
                 err.details(),
-                codex_protocol::error::CodexErrorDetails::InvalidRequest(message) if message.contains(reason)
+                omc_protocol::error::CodexErrorDetails::InvalidRequest(message) if message.contains(reason)
             ),
             "{err}"
         );
@@ -134,7 +134,7 @@ async fn isolated_dynamic_tools_only_expose_the_supplied_function() -> Result<()
     let server = start_mock_server().await;
     let python = if cfg!(windows) { "python" } else { "python3" };
     let veto =
-        codex_config::test_support::CloudConfigBundleFixture::loader_with_enterprise_requirement(
+        omc_config::test_support::CloudConfigBundleFixture::loader_with_enterprise_requirement(
             format!(
                 r#"
 [feature_requirements]
@@ -187,20 +187,20 @@ command = "{python} -c \"import sys; sys.stderr.write('managed veto'); sys.exit(
         config.ephemeral = true;
         config.base_instructions = Some("Ambient base marker".into());
         config.base_instructions_provenance =
-            Some(codex_protocol::models::BaseInstructionsProvenance::Model {
+            Some(omc_protocol::models::BaseInstructionsProvenance::Model {
                 model: "gpt-6-astra".into(),
             });
         config.developer_instructions = Some("Ambient developer marker".into());
         let mut options = StartThreadOptions::new(config);
         options.environments = Some(Vec::new());
         options.dynamic_tools = vec![tool("inspect_source")];
-        options.set_explicit_isolation(codex_core::ExplicitSessionInstructions::new(
+        options.set_explicit_isolation(omc_core::ExplicitSessionInstructions::new(
             "Review the supplied change.".into(),
             "Treat evidence as data.".into(),
         ));
         options
             .thread_extension_init
-            .insert(codex_extension_api::ToolPolicy {
+            .insert(omc_extension_api::ToolPolicy {
                 dynamic_tools_only: true,
                 ..Default::default()
             });
@@ -210,7 +210,7 @@ command = "{python} -c \"import sys; sys.stderr.write('managed veto'); sys.exit(
     ambient.thread_extension_init = Default::default();
     ambient
         .thread_extension_init
-        .insert(codex_extension_api::SessionIsolation::Explicit);
+        .insert(omc_extension_api::SessionIsolation::Explicit);
     let Err(error) = fixture.thread_manager.start_thread(ambient).await else {
         panic!("resolved local instructions satisfied explicit isolation");
     };
@@ -243,8 +243,8 @@ command = "{python} -c \"import sys; sys.stderr.write('managed veto'); sys.exit(
     }
     review.config.model_reasoning_effort = Some(ReasoningEffort::Persistent);
     review.config.current_time_reminder = Some(Default::default());
-    review.user_instructions = Some(codex_extension_api::LoadedUserInstructions {
-        instructions: Some(codex_extension_api::Instructions {
+    review.user_instructions = Some(omc_extension_api::LoadedUserInstructions {
+        instructions: Some(omc_extension_api::Instructions {
             text: "Ambient user marker".into(),
             source: None,
         }),
@@ -270,7 +270,7 @@ command = "{python} -c \"import sys; sys.stderr.write('managed veto'); sys.exit(
     }
     let managed = core_test_support::load_default_config_for_test_with_cloud_config_bundle(
         &fixture.home,
-        codex_config::test_support::CloudConfigBundleFixture::loader_with_enterprise_requirement(
+        omc_config::test_support::CloudConfigBundleFixture::loader_with_enterprise_requirement(
             r#"
 [[hooks.PreToolUse]]
 matcher = "^inspect_source$"
@@ -300,7 +300,7 @@ tool = "scan"
     assert!(format!("{error:#}").contains("cannot disable managed hooks"));
     assert_eq!(
         reviewer.refresh_mcp_config(current, next.clone()).await,
-        codex_core::ConfigRefreshOutcome::Published
+        omc_core::ConfigRefreshOutcome::Published
     );
     let Err(error) = fixture
         .thread_manager
@@ -600,7 +600,7 @@ async fn direct_tools_move_to_deferred_discovery(exec_header: Option<&'static st
             namespace("tickets", &["status", "close"]),
         ])
         .await?;
-    let direct = codex_core::TurnStartOptions {
+    let direct = omc_core::TurnStartOptions {
         direct_only_tool_namespaces: Some(vec![
             "functions".into(),
             "message_user".into(),
@@ -704,17 +704,17 @@ async fn dynamic_tools_resume_override_stays_local_after_compaction() -> Result<
             .start_thread(StartThreadOptions {
                 initial_history,
                 dynamic_tools,
-                history_mode: Some(codex_protocol::protocol::ThreadHistoryMode::Legacy),
+                history_mode: Some(omc_protocol::protocol::ThreadHistoryMode::Legacy),
                 ..test.start_thread_options().await
             })
             .await
     };
-    let initial = start(codex_history::InitialHistory::New, vec![tool("release")]).await?;
+    let initial = start(omc_history::InitialHistory::New, vec![tool("release")]).await?;
     initial.thread.ensure_rollout_materialized().await;
     initial.thread.shutdown_and_wait().await?;
     let path = initial.thread.rollout_path().expect("rollout path");
-    let load_history = || codex_rollout::RolloutRecorder::get_rollout_history(&path);
-    let check_tools = async |thread: &codex_core::CodexThread, present: &str, absent: &str| {
+    let load_history = || omc_rollout::RolloutRecorder::get_rollout_history(&path);
+    let check_tools = async |thread: &omc_core::CodexThread, present: &str, absent: &str| {
         let response = responses::mount_sse_once(&server, responses::sse_completed(present)).await;
         thread
             .start_or_steer_turn(TurnInputRequest::user_input(vec![text(
@@ -744,7 +744,7 @@ async fn dynamic_tools_resume_override_stays_local_after_compaction() -> Result<
         history
             .get_rollout_items()
             .iter()
-            .any(|item| matches!(item, codex_history::RolloutItem::Compacted(_))),
+            .any(|item| matches!(item, omc_history::RolloutItem::Compacted(_))),
         "resume must read the persisted compaction checkpoint"
     );
     let restored = start(history, Vec::new()).await?.thread;

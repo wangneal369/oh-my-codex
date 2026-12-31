@@ -1,11 +1,11 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-thread-store"
+name = "omc-thread-store"
 version.workspace = true
 
 [lib]
-name = "codex_thread_store"
+name = "omc_thread_store"
 path = "src/lib.rs"
 doctest = false
 
@@ -15,17 +15,17 @@ workspace = true
 [dependencies]
 caseless = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
-codex-app-server-protocol = { workspace = true }
-codex-extension-items = { workspace = true }
-codex-git-utils = { workspace = true }
-codex-install-context = { workspace = true }
-codex-otel = { workspace = true }
-codex-protocol = { workspace = true }
-codex-rollout = { workspace = true }
-codex-state = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-path = { workspace = true }
-codex-utils-path-uri = { workspace = true }
+omc-app-server-protocol = { workspace = true }
+omc-extension-items = { workspace = true }
+omc-git-utils = { workspace = true }
+omc-install-context = { workspace = true }
+omc-otel = { workspace = true }
+omc-protocol = { workspace = true }
+omc-rollout = { workspace = true }
+omc-state = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-path = { workspace = true }
+omc-utils-path-uri = { workspace = true }
 futures = { workspace = true }
 pulldown-cmark = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
@@ -38,8 +38,8 @@ tracing = { workspace = true }
 zstd = { workspace = true }
 
 [dev-dependencies]
-codex-thread-context-ids-test-support = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
+omc-thread-context-ids-test-support = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
 pretty_assertions = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

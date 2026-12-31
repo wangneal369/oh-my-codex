@@ -2,35 +2,35 @@ use super::agent_control::HostRuntime;
 use anyhow::Context;
 use anyhow::Result;
 use assert_matches::assert_matches;
-use codex_core::AgentRuntimeOwnership;
-use codex_core::AgentServiceTier;
-use codex_core::AgentTurnAdmission;
-use codex_core::InheritedSessionId;
-use codex_core::RequestCountry;
-use codex_core::SteerSubmission;
-use codex_core::ThreadManager;
-use codex_core::TurnInputRequest;
-use codex_core::TurnInputSubmission;
-use codex_core::TurnStartOptions;
-use codex_core::X_CODEX_ROUTING_HINT_HEADER;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::dynamic_tools::DynamicToolFunctionSpec;
-use codex_protocol::dynamic_tools::DynamicToolResponse;
-use codex_protocol::dynamic_tools::DynamicToolSpec;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::openai_models::ModelServiceTier;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::openai_models::ToolMode;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TurnSettingsUpdate;
-use codex_protocol::protocol::TurnSettingsUpdateOutcome;
-use codex_protocol::user_input::UserInput;
+use omc_core::AgentRuntimeOwnership;
+use omc_core::AgentServiceTier;
+use omc_core::AgentTurnAdmission;
+use omc_core::InheritedSessionId;
+use omc_core::RequestCountry;
+use omc_core::SteerSubmission;
+use omc_core::ThreadManager;
+use omc_core::TurnInputRequest;
+use omc_core::TurnInputSubmission;
+use omc_core::TurnStartOptions;
+use omc_core::X_CODEX_ROUTING_HINT_HEADER;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::dynamic_tools::DynamicToolFunctionSpec;
+use omc_protocol::dynamic_tools::DynamicToolResponse;
+use omc_protocol::dynamic_tools::DynamicToolSpec;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::openai_models::ModelServiceTier;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::ToolMode;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TurnSettingsUpdate;
+use omc_protocol::protocol::TurnSettingsUpdateOutcome;
+use omc_protocol::user_input::UserInput;
 use core_test_support::responses::WebSocketConnectionConfig;
 use core_test_support::responses::WebSocketTestServer;
 use core_test_support::responses::ev_assistant_message;
@@ -230,7 +230,7 @@ impl AgentServiceTier for HostTier {
 }
 
 async fn accept_committed_tier<T>(
-    operation: impl Future<Output = codex_protocol::error::Result<T>>,
+    operation: impl Future<Output = omc_protocol::error::Result<T>>,
     handoffs: &mut mpsc::UnboundedReceiver<TierHandoff>,
     manager: &ThreadManager,
     root_id: ThreadId,
@@ -867,7 +867,7 @@ fn assert_prewarm_timings(snapshot: &ResourceMetrics, state: &str, warmup: &str)
         &[("state", state), ("status", "ready")],
     );
     assert_sample(
-        codex_otel::STARTUP_PHASE_DURATION_METRIC,
+        omc_otel::STARTUP_PHASE_DURATION_METRIC,
         &[
             ("phase", "startup_prewarm_after_preconnect"),
             ("status", warmup),

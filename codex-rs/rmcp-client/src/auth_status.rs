@@ -3,8 +3,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
-use codex_exec_server::HttpClient;
-use codex_protocol::protocol::McpAuthStatus;
+use omc_exec_server::HttpClient;
+use omc_protocol::protocol::McpAuthStatus;
 use futures::FutureExt;
 use http::HeaderMap;
 use http::header::AUTHORIZATION;
@@ -20,8 +20,8 @@ use crate::oauth_callback::callback_mode;
 use crate::oauth_http_client::OAuthHttpClientAdapter;
 use crate::perform_oauth_login::login_discovery_error;
 use crate::utils::build_default_headers;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
 
 const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -317,14 +317,14 @@ mod tests {
     use axum::http::StatusCode;
     use axum::http::header::WWW_AUTHENTICATE;
     use axum::routing::get;
-    use codex_exec_server::ExecServerError;
-    use codex_exec_server::HttpRedirectPolicy;
-    use codex_exec_server::HttpRequestParams;
-    use codex_exec_server::HttpRequestResponse;
-    use codex_exec_server::HttpResponseBodyStream;
-    use codex_exec_server::RouteAwareHttpClient;
-    use codex_http_client::HttpClientFactory;
-    use codex_http_client::OutboundProxyPolicy;
+    use omc_exec_server::ExecServerError;
+    use omc_exec_server::HttpRedirectPolicy;
+    use omc_exec_server::HttpRequestParams;
+    use omc_exec_server::HttpRequestResponse;
+    use omc_exec_server::HttpResponseBodyStream;
+    use omc_exec_server::RouteAwareHttpClient;
+    use omc_http_client::HttpClientFactory;
+    use omc_http_client::OutboundProxyPolicy;
     use futures::future::BoxFuture;
     use pretty_assertions::assert_eq;
     use serial_test::serial;

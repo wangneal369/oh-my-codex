@@ -3,16 +3,16 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
 
-use codex_exec_server_protocol::JSONRPCMessage;
-use codex_exec_server_protocol::JSONRPCNotification;
-use codex_exec_server_protocol::JSONRPCRequest;
-use codex_exec_server_protocol::RequestId;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_otel::MetricsClient;
-use codex_otel::MetricsConfig;
-use codex_protocol::models::PermissionProfile;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server_protocol::JSONRPCMessage;
+use omc_exec_server_protocol::JSONRPCNotification;
+use omc_exec_server_protocol::JSONRPCRequest;
+use omc_exec_server_protocol::RequestId;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_otel::MetricsClient;
+use omc_otel::MetricsConfig;
+use omc_protocol::models::PermissionProfile;
+use omc_utils_path_uri::PathUri;
 use opentelemetry::trace::SpanId;
 use opentelemetry::trace::TraceId;
 use opentelemetry::trace::TracerProvider as _;
@@ -112,11 +112,11 @@ fn request_span_uses_bounded_name_wire_method_and_inbound_trace_parent() {
     let subscriber = tracing_subscriber::registry().with(
         tracing_opentelemetry::layer()
             .with_tracer(tracer)
-            .with_filter(filter_fn(codex_otel::OtelProvider::trace_export_filter)),
+            .with_filter(filter_fn(omc_otel::OtelProvider::trace_export_filter)),
     );
     let trace_id = TraceId::from_hex("00000000000000000000000000000001").expect("trace id");
     let parent_span_id = SpanId::from_hex("0000000000000002").expect("span id");
-    let trace = codex_protocol::protocol::W3cTraceContext {
+    let trace = omc_protocol::protocol::W3cTraceContext {
         traceparent: Some(format!("00-{trace_id}-{parent_span_id}-01")),
         tracestate: None,
     };
@@ -176,7 +176,7 @@ async fn request_queue_waits_for_dispatcher_admission_before_recording_telemetry
     let subscriber = tracing_subscriber::registry().with(
         tracing_opentelemetry::layer()
             .with_tracer(tracer_provider.tracer("exec-server-test"))
-            .with_filter(filter_fn(codex_otel::OtelProvider::trace_export_filter)),
+            .with_filter(filter_fn(omc_otel::OtelProvider::trace_export_filter)),
     );
     let _subscriber = tracing::subscriber::set_default(subscriber);
     tracing::callsite::rebuild_interest_cache();
@@ -222,7 +222,7 @@ async fn request_queue_waits_for_dispatcher_admission_before_recording_telemetry
                     .send(Instant::now())
                     .expect("report execution start");
                 release_execution.notified().await;
-                Ok::<_, codex_exec_server_protocol::JSONRPCErrorError>(())
+                Ok::<_, omc_exec_server_protocol::JSONRPCErrorError>(())
             }
         },
     );
@@ -1041,7 +1041,7 @@ async fn total_duration_preserves_dispatch_duration_and_completion_results() {
         router.request(
             "test/success",
             |_handler: Arc<ExecServerHandler>, _params: ()| async {
-                Ok::<_, codex_exec_server_protocol::JSONRPCErrorError>(())
+                Ok::<_, omc_exec_server_protocol::JSONRPCErrorError>(())
             },
         );
         router.request(
@@ -1092,7 +1092,7 @@ async fn total_duration_records_disconnection_during_execution() {
             let execution_started = Arc::clone(&notify_execution_started);
             async move {
                 execution_started.notify_one();
-                std::future::pending::<Result<(), codex_exec_server_protocol::JSONRPCErrorError>>()
+                std::future::pending::<Result<(), omc_exec_server_protocol::JSONRPCErrorError>>()
                     .await
             }
         },

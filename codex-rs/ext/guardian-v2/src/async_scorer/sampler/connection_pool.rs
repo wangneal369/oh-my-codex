@@ -11,35 +11,35 @@ use super::INITIAL_WEBSOCKET_CONNECTIONS;
 use super::LunaSamplerConfig;
 use super::LunaSamplerError;
 use super::MAX_CONCURRENT_REQUESTS;
-use codex_api::ApiError;
-use codex_api::Provider;
-use codex_api::ReqwestTransport;
-use codex_api::ResponseStream;
-use codex_api::ResponsesApiRequest;
-use codex_api::ResponsesClient;
-use codex_api::ResponsesOptions;
-use codex_api::ResponsesWebsocketClient;
-use codex_api::ResponsesWebsocketConnection;
-use codex_api::ResponsesWsRequest;
-use codex_api::SharedAuthProvider;
-use codex_api::TransportError;
-use codex_api::build_session_headers;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::NetworkPolicy;
-use codex_login::AuthChangeState;
-use codex_login::AuthOwner;
-use codex_login::CodexAuth;
-use codex_login::default_client::ClientRedirectPolicy;
-use codex_login::default_client::add_originator_header;
-use codex_login::default_client::create_client_for_route_async;
-use codex_login::default_client::default_headers;
-use codex_model_provider::ACCOUNT_ROUTING_HEADER;
-use codex_model_provider::AgentIdentitySessionFallback;
-use codex_model_provider::ProviderAuthScope;
-use codex_model_provider::ResponsesConnectionKey;
-use codex_protocol::ThreadId;
-use codex_websocket_client::WebSocketConnector;
+use omc_api::ApiError;
+use omc_api::Provider;
+use omc_api::ReqwestTransport;
+use omc_api::ResponseStream;
+use omc_api::ResponsesApiRequest;
+use omc_api::ResponsesClient;
+use omc_api::ResponsesOptions;
+use omc_api::ResponsesWebsocketClient;
+use omc_api::ResponsesWebsocketConnection;
+use omc_api::ResponsesWsRequest;
+use omc_api::SharedAuthProvider;
+use omc_api::TransportError;
+use omc_api::build_session_headers;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::NetworkPolicy;
+use omc_login::AuthChangeState;
+use omc_login::AuthOwner;
+use omc_login::CodexAuth;
+use omc_login::default_client::ClientRedirectPolicy;
+use omc_login::default_client::add_originator_header;
+use omc_login::default_client::create_client_for_route_async;
+use omc_login::default_client::default_headers;
+use omc_model_provider::ACCOUNT_ROUTING_HEADER;
+use omc_model_provider::AgentIdentitySessionFallback;
+use omc_model_provider::ProviderAuthScope;
+use omc_model_provider::ResponsesConnectionKey;
+use omc_protocol::ThreadId;
+use omc_websocket_client::WebSocketConnector;
 use http::HeaderMap;
 use http::HeaderValue;
 use std::sync::Arc;
@@ -383,7 +383,7 @@ impl ConnectionPool {
     }
 
     async fn client_setup(&self) -> Result<ClientSetup, LunaSamplerError> {
-        let setup = codex_model_provider::resolve_request(
+        let setup = omc_model_provider::resolve_request(
             self.config.provider.as_ref(),
             Some(ProviderAuthScope {
                 agent_identity_policy: self.config.agent_identity_policy,

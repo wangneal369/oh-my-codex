@@ -4,38 +4,38 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
-use codex_core::GuardianRootMessage;
-use codex_core::GuardianRootSnapshot;
-use codex_core::TurnInputRequest;
-use codex_core::TurnInputSubmission;
-use codex_core::config::Constrained;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_features::Feature;
-use codex_history::CompactedItem;
-use codex_history::InitialHistory;
-use codex_history::ResponseItemEnvelope;
-use codex_history::ResumedHistory;
-use codex_history::RolloutItem;
-use codex_login::CodexAuth;
-use codex_prompts::render_review_exit_success;
-use codex_protocol::AgentPath;
-use codex_protocol::ResponseItemId;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::request_user_input::RequestUserInputAnswer;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_protocol::user_input::UserInput;
-use codex_thread_store::LoadThreadHistoryParams;
-use codex_tools::ToolName;
-use codex_tools::code_mode_name_for_tool_name;
+use omc_core::GuardianRootMessage;
+use omc_core::GuardianRootSnapshot;
+use omc_core::TurnInputRequest;
+use omc_core::TurnInputSubmission;
+use omc_core::config::Constrained;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_features::Feature;
+use omc_history::CompactedItem;
+use omc_history::InitialHistory;
+use omc_history::ResponseItemEnvelope;
+use omc_history::ResumedHistory;
+use omc_history::RolloutItem;
+use omc_login::CodexAuth;
+use omc_prompts::render_review_exit_success;
+use omc_protocol::AgentPath;
+use omc_protocol::ResponseItemId;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::request_user_input::RequestUserInputAnswer;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_protocol::user_input::UserInput;
+use omc_thread_store::LoadThreadHistoryParams;
+use omc_tools::ToolName;
+use omc_tools::code_mode_name_for_tool_name;
 use core_test_support::AnswerPrompt;
 use core_test_support::ThreadIdle;
 use core_test_support::apps_test_server::HostedMessagingServer;
@@ -228,7 +228,7 @@ impl CheckpointCase {
         }))?;
         if matches!(self, Self::AnswerOnlyInCheckpoint) {
             // The phase-bearing commentary original survives only in the backup.
-            checkpoint.guardian_history = Some(codex_history::GuardianHistoryCheckpoint(
+            checkpoint.guardian_history = Some(omc_history::GuardianHistoryCheckpoint(
                 original_history.to_vec(),
             ));
         }
@@ -518,7 +518,7 @@ async fn code_mode_messaging_fixture(
     let test = test_codex()
         .with_extensions(Arc::new(extensions.build()))
         .with_auth(CodexAuth::create_dummy_chatgpt_auth_for_testing())
-        .with_code_mode_host_program(codex_utils_cargo_bin::cargo_bin("codex-code-mode-host")?)
+        .with_code_mode_host_program(omc_utils_cargo_bin::cargo_bin("codex-code-mode-host")?)
         .with_config(move |config| {
             for feature in [
                 Feature::Apps,
@@ -532,7 +532,7 @@ async fn code_mode_messaging_fixture(
             config.permissions.approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
             config.approvals_reviewer = ApprovalsReviewer::AutoReview;
             config.model_catalog =
-                Some(codex_models_manager::bundled_models_response().expect("valid catalog"));
+                Some(omc_models_manager::bundled_models_response().expect("valid catalog"));
             config
                 .permissions
                 .set_permission_profile(PermissionProfile::workspace_write())
@@ -947,7 +947,7 @@ async fn run_guardian_subagent_review(
     if code_mode {
         builder = builder
             .with_auth(CodexAuth::create_dummy_chatgpt_auth_for_testing())
-            .with_code_mode_host_program(codex_utils_cargo_bin::cargo_bin("codex-code-mode-host")?);
+            .with_code_mode_host_program(omc_utils_cargo_bin::cargo_bin("codex-code-mode-host")?);
     }
     let mut test = builder.build_with_auto_env(&server).await?;
     if matches!(root_context, RootContext::Migrating) {
@@ -966,10 +966,10 @@ async fn run_guardian_subagent_review(
         )
         .await?;
         assert_eq!(
-            codex_core::context::GuardianContextMode::from_history(
+            omc_core::context::GuardianContextMode::from_history(
                 test.codex.conversation_history_snapshot().await.as_ref()
             ),
-            codex_core::context::GuardianContextMode::Legacy,
+            omc_core::context::GuardianContextMode::Legacy,
         );
     }
     if messaging_case {
@@ -1168,7 +1168,7 @@ async fn run_guardian_subagent_review(
             [
                 format!(
                     "{}\n{SYNTHETIC_AUTHORIZATION}",
-                    codex_core::review_prompts::SUMMARY_PREFIX
+                    omc_core::review_prompts::SUMMARY_PREFIX
                 ),
                 render_review_exit_success(SYNTHETIC_REVIEW_AUTHORIZATION),
                 format!(
@@ -1394,7 +1394,7 @@ async fn run_guardian_subagent_review(
                 GuardianRootMessage::IncompleteAssistantContext,
             ];
             messages.push(GuardianRootMessage::User(
-                codex_guardian_context::truncate_text(
+                omc_guardian_context::truncate_text(
                     &oversized_instruction,
                     /*max_tokens*/ 900,
                 ),
@@ -1467,7 +1467,7 @@ async fn run_guardian_subagent_review(
                 .expect("retained root context")
                 .ordered_entries()
                 .any(|(_, entry)| matches!(entry,
-                codex_history::RetainedContextEntry::AssistantMessage(message)
+                omc_history::RetainedContextEntry::AssistantMessage(message)
                     if message.text == root_assistant_reply))
         );
     }

@@ -1,11 +1,11 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use codex_extension_api::ExtensionData;
-use codex_features::RuntimeAuthMode;
-use codex_http_client::HttpClientFactory;
-use codex_login::AuthManager;
-use codex_runtime_agent_instance::RuntimeAuthManager;
+use omc_extension_api::ExtensionData;
+use omc_features::RuntimeAuthMode;
+use omc_http_client::HttpClientFactory;
+use omc_login::AuthManager;
+use omc_runtime_agent_instance::RuntimeAuthManager;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct GitAttributionPolicy {

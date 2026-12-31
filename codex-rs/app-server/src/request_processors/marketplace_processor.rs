@@ -1,6 +1,6 @@
 use super::*;
 use crate::plugin_config_reload;
-use codex_core::McpRefreshReason;
+use omc_core::McpRefreshReason;
 
 #[derive(Clone)]
 pub(crate) struct MarketplaceRequestProcessor {

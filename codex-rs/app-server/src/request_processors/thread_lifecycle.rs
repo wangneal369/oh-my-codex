@@ -7,18 +7,18 @@ use crate::notification_media::without_notification_media;
 use crate::thread_state::ListenerStateCandidate;
 use crate::thread_state::SubscriptionRetention;
 use crate::thread_state::SubscriptionState;
-use codex_app_server_protocol::IntelligentUi;
-use codex_app_server_protocol::McpToolCallStatus;
-use codex_app_server_protocol::ThreadItem;
-use codex_app_server_protocol::ThreadQueueChangedNotification;
-use codex_core::ThreadEvictionOutcome;
-use codex_core::ThreadEvictionPolicy;
-use codex_core::ThreadRegistration;
-use codex_extension_api::ThreadIdleCause;
-use codex_protocol::config_types::MultiAgentMode;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::SessionSource;
-use codex_thread_store::ThreadHistoryHead;
+use omc_app_server_protocol::IntelligentUi;
+use omc_app_server_protocol::McpToolCallStatus;
+use omc_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadQueueChangedNotification;
+use omc_core::ThreadEvictionOutcome;
+use omc_core::ThreadEvictionPolicy;
+use omc_core::ThreadRegistration;
+use omc_extension_api::ThreadIdleCause;
+use omc_protocol::config_types::MultiAgentMode;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::SessionSource;
+use omc_thread_store::ThreadHistoryHead;
 use std::borrow::Cow;
 use tokio::task::JoinSet;
 use tokio::time::Instant;
@@ -538,7 +538,7 @@ async fn start_listener(
     } = listener_task_context;
     let outgoing_for_task = Arc::clone(&outgoing);
     let verify_mcp_results = config_snapshot.history_mode
-        == codex_protocol::protocol::ThreadHistoryMode::Paginated
+        == omc_protocol::protocol::ThreadHistoryMode::Paginated
         && conversation.rollout_path().is_some();
     tokio::spawn(async move {
         let mut replays = JoinSet::new();
@@ -1359,7 +1359,7 @@ async fn handle_pending_thread_resume_request(
         model_provider: model_provider_id,
         service_tier,
         cwd,
-        runtime_workspace_roots: codex_utils_path_uri::LegacyAppPathString::from_abs_paths(
+        runtime_workspace_roots: omc_utils_path_uri::LegacyAppPathString::from_abs_paths(
             &workspace_roots,
         ),
         instruction_sources,
@@ -1627,7 +1627,7 @@ async fn read_evicted_items(
     thread_id: ThreadId,
     turn_id: &str,
     ids: &[HistoryItemId<'_>],
-) -> Result<codex_app_server_protocol::ThreadItemsReadResponse, JSONRPCErrorError> {
+) -> Result<omc_app_server_protocol::ThreadItemsReadResponse, JSONRPCErrorError> {
     let params = ThreadItemsReadParams {
         thread_id: thread_id.to_string(),
         turn_id: turn_id.to_owned(),
@@ -1644,9 +1644,9 @@ pub(super) fn merge_turn_history_with_active_turn(turns: &mut Vec<Turn>, active_
 }
 
 fn merge_active_turn_into_page(
-    page: &mut codex_app_server_protocol::TurnsPage,
+    page: &mut omc_app_server_protocol::TurnsPage,
     mut active_turn: Turn,
-    params: &codex_app_server_protocol::ThreadResumeInitialTurnsPageParams,
+    params: &omc_app_server_protocol::ThreadResumeInitialTurnsPageParams,
 ) {
     super::thread_processor::apply_thread_turns_items_view(
         std::slice::from_mut(&mut active_turn),

@@ -18,12 +18,12 @@ use std::path::PathBuf;
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::ensure;
-use codex_network_proxy::ManagedNetworkSandboxContext;
-use codex_protocol::models::PermissionProfile;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_network_proxy::ManagedNetworkSandboxContext;
+use omc_protocol::models::PermissionProfile;
+use omc_utils_absolute_path::AbsolutePathBuf;
 #[cfg(windows)]
-use codex_utils_absolute_path::AbsolutePathBufGuard;
-use codex_windows_sandbox::environment_transport;
+use omc_utils_absolute_path::AbsolutePathBufGuard;
+use omc_windows_sandbox::environment_transport;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -94,13 +94,13 @@ pub fn create_command_args(args: CreateMxcCommandArgsParams<'_>) -> Result<Vec<S
         },
         env,
     )?;
-    // The workload environment can omit or override the host's CODEX_HOME.
+    // The workload environment can omit or override the host's OMC_HOME.
     #[cfg(windows)]
-    let codex_home = match std::env::var("CODEX_HOME").as_deref() {
+    let codex_home = match std::env::var("OMC_HOME").as_deref() {
         Ok(home) if !home.is_empty() => std::fs::canonicalize(home)
             .ok()
             .filter(|home| home.is_dir()),
-        _ => AbsolutePathBufGuard::home_directory().map(|home| home.join(".codex")),
+        _ => AbsolutePathBufGuard::home_directory().map(|home| home.join(".omc")),
     }
     .and_then(|home| AbsolutePathBuf::from_absolute_path(home).ok());
     #[cfg(not(windows))]
@@ -128,19 +128,19 @@ pub fn is_available() -> bool {
 /// Reuses MXC's resolution without adding native grants or protections.
 #[cfg(windows)]
 pub fn prepare_file_system_policy(
-    policy: codex_protocol::permissions::FileSystemSandboxPolicy,
+    policy: omc_protocol::permissions::FileSystemSandboxPolicy,
     env: &HashMap<String, String>,
     policy_cwd: &AbsolutePathBuf,
     command_cwd: &Path,
-) -> Result<codex_protocol::permissions::FileSystemSandboxPolicy> {
-    use codex_utils_path_uri::PathUri;
+) -> Result<omc_protocol::permissions::FileSystemSandboxPolicy> {
+    use omc_utils_path_uri::PathUri;
 
     let env_entries = env
         .iter()
         .map(|(key, value)| format!("{key}={value}"))
         .collect::<Vec<_>>();
     let mut policy = policy::materialize_temporary_paths(policy, &env_entries)?;
-    let denied = codex_windows_sandbox::resolve_windows_deny_read_paths(&policy, policy_cwd)
+    let denied = omc_windows_sandbox::resolve_windows_deny_read_paths(&policy, policy_cwd)
         .map_err(anyhow::Error::msg)?;
     policy = policy.with_expanded_deny_globs(denied);
     if policy.has_full_disk_write_access() {

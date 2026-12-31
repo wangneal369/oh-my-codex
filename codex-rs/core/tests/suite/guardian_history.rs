@@ -4,33 +4,33 @@ use anyhow::Context;
 use anyhow::Result;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use codex_core::ForkSnapshot;
-use codex_core::TurnInputRequest;
-use codex_core::config::Constrained;
-use codex_core::config::ThreadStoreConfig;
-use codex_features::Feature;
-use codex_history::InitialHistory;
-use codex_history::ResumedHistory;
-use codex_history::RolloutItem;
-use codex_login::CodexAuth;
-use codex_protocol::AgentPath;
-use codex_protocol::TranscriptFormat;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::items::TurnItem;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::models::ImageReference;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::request_user_input::RequestUserInputAnswer;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_protocol::user_input::UserInput;
-use codex_thread_store::ForkBoundary;
-use codex_thread_store::InMemoryThreadStore;
-use codex_thread_store::LoadThreadHistoryParams;
-use codex_thread_store::PrepareForkParams;
+use omc_core::ForkSnapshot;
+use omc_core::TurnInputRequest;
+use omc_core::config::Constrained;
+use omc_core::config::ThreadStoreConfig;
+use omc_features::Feature;
+use omc_history::InitialHistory;
+use omc_history::ResumedHistory;
+use omc_history::RolloutItem;
+use omc_login::CodexAuth;
+use omc_protocol::AgentPath;
+use omc_protocol::TranscriptFormat;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::items::TurnItem;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::models::ImageReference;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::request_user_input::RequestUserInputAnswer;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_protocol::user_input::UserInput;
+use omc_thread_store::ForkBoundary;
+use omc_thread_store::InMemoryThreadStore;
+use omc_thread_store::LoadThreadHistoryParams;
+use omc_thread_store::PrepareForkParams;
 use core_test_support::AnswerPrompt;
 use core_test_support::hooks::trust_discovered_hooks;
 use core_test_support::hooks::write_updating_pre_tool_use_hook;
@@ -199,9 +199,9 @@ async fn guardian_history_survives_restart_and_user_fork(
         initial
             .thread_manager
             .fork_prepared_thread(
-                codex_core::StartThreadOptions::new(initial.config.clone()),
+                omc_core::StartThreadOptions::new(initial.config.clone()),
                 prepared,
-                codex_thread_store::InheritedHistoryVisibility::Full,
+                omc_thread_store::InheritedHistoryVisibility::Full,
             )
             .await?
     } else {
@@ -209,7 +209,7 @@ async fn guardian_history_survives_restart_and_user_fork(
             .thread_manager
             .fork_thread_from_history(
                 ForkSnapshot::Interrupted,
-                codex_core::StartThreadOptions::new(initial.config.clone()),
+                omc_core::StartThreadOptions::new(initial.config.clone()),
                 history.clone(),
             )
             .await?
@@ -447,7 +447,7 @@ async fn guardian_attributes_local_compaction_to_assistant(
         .collect::<Vec<_>>();
     assert_eq!(reviews.len(), 1);
     let text = reviews[0].message_input_texts("user").join("\n");
-    let summary = format!("{}\n{SUMMARY}", codex_core::compact::SUMMARY_PREFIX);
+    let summary = format!("{}\n{SUMMARY}", omc_core::compact::SUMMARY_PREFIX);
     match transcript_format {
         TranscriptFormat::Line => {
             assert!(text.contains(&format!("assistant: {summary}")), "{text}");
@@ -849,14 +849,14 @@ async fn guardian_answers_survive_compaction_and_eviction() -> Result<()> {
     Ok(())
 }
 
-#[test_case(codex_guardian_context::ContextBudgeting::Fixed; "fixed_capture")]
-#[test_case(codex_guardian_context::ContextBudgeting::Elastic; "elastic_capture")]
+#[test_case(omc_guardian_context::ContextBudgeting::Fixed; "fixed_capture")]
+#[test_case(omc_guardian_context::ContextBudgeting::Elastic; "elastic_capture")]
 #[tokio::test]
 async fn guardian_storage_policy_applies_before_capture_and_resume(
-    budgeting: codex_guardian_context::ContextBudgeting,
+    budgeting: omc_guardian_context::ContextBudgeting,
 ) -> Result<()> {
-    use codex_guardian_context as guardian_context;
-    use codex_history::RetainedContextEntry::AssistantMessage;
+    use omc_guardian_context as guardian_context;
+    use omc_history::RetainedContextEntry::AssistantMessage;
     const HISTORY_ENTRIES: usize = 140;
     const FIXED_ENTRY_LIMIT: usize = 128;
     const FIXED_ASSISTANT_LIMIT: usize = 8;

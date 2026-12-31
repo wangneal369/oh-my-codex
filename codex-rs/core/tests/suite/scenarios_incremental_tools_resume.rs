@@ -1,20 +1,20 @@
 //! Request-history coverage for incremental tool modes across resume, fork, and window rebuilds.
 
 use anyhow::Result;
-use codex_core::ForkSnapshot;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_protocol::dynamic_tools::DynamicToolFunctionSpec;
-use codex_protocol::dynamic_tools::DynamicToolNamespaceSpec;
-use codex_protocol::dynamic_tools::DynamicToolNamespaceTool;
-use codex_protocol::dynamic_tools::DynamicToolSpec;
-use codex_protocol::openai_models::IncrementalToolMessages;
-use codex_protocol::openai_models::ToolMode;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::user_input::UserInput;
+use omc_core::ForkSnapshot;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_protocol::dynamic_tools::DynamicToolFunctionSpec;
+use omc_protocol::dynamic_tools::DynamicToolNamespaceSpec;
+use omc_protocol::dynamic_tools::DynamicToolNamespaceTool;
+use omc_protocol::dynamic_tools::DynamicToolSpec;
+use omc_protocol::openai_models::IncrementalToolMessages;
+use omc_protocol::openai_models::ToolMode;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::user_input::UserInput;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
 use core_test_support::responses;

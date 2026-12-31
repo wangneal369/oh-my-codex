@@ -6,8 +6,8 @@
 
 use std::sync::Arc;
 
-use codex_config::McpServerTransportConfig;
-use codex_rmcp_client::ParentSocket;
+use omc_config::McpServerTransportConfig;
+use omc_rmcp_client::ParentSocket;
 use serde::Deserialize;
 use serde_json::Value;
 

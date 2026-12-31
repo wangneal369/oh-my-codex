@@ -46,7 +46,7 @@ async fn serve(
         }
         #[cfg(target_os = "linux")]
         if let Some(checks) = input.strip_prefix('!') {
-            mounts = Some(codex_linux_sandbox::VerifiedMounts::verify(
+            mounts = Some(omc_linux_sandbox::VerifiedMounts::verify(
                 checks.as_bytes(),
             )?);
             stdout.write_all(b"\n").await?;

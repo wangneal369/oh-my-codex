@@ -1,11 +1,11 @@
 //! Guardian reviews and score reuse use the prepared MCP owner's rules when available.
 //! Early scoring uses the issuing context, before the MCP call is prepared.
 
-use codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
-use codex_file_system::FileSystemSandboxContext;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemSandboxPolicyContext;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
+use omc_file_system::FileSystemSandboxContext;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemSandboxPolicyContext;
+use omc_utils_absolute_path::AbsolutePathBuf;
 
 use super::GuardianApprovalRequest;
 use super::GuardianReviewContext;

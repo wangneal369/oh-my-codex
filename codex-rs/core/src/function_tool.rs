@@ -1,7 +1,7 @@
 use std::future::Future;
 
-use codex_async_utils::OrCancelExt;
-pub use codex_tools::FunctionCallError;
+use omc_async_utils::OrCancelExt;
+pub use omc_tools::FunctionCallError;
 use tokio_util::sync::CancellationToken;
 
 /// Maps cancellation to the standard tool-call error while preserving the future's output.

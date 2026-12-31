@@ -6,17 +6,17 @@
 //! Recorded reviewer items and interruptions are forwarded to the parent's raw-event subscription.
 
 use crate::guardian_review::ReviewRetrieval;
-use codex_guardian_reviewer::ReviewDeadline;
+use omc_guardian_reviewer::ReviewDeadline;
 use std::sync::atomic::AtomicBool;
 
 use super::*;
 use crate::guardian::input_budget::CheckpointRecovery;
 use crate::session::SkipExecutorCapabilityDiscovery;
-use codex_features::Feature;
-use codex_guardian_reviewer::ReviewerPool;
-use codex_guardian_reviewer::ReviewerRequest;
-use codex_guardian_reviewer::ReviewerSelection;
-use codex_protocol::protocol::TurnEnvironmentSelection;
+use omc_features::Feature;
+use omc_guardian_reviewer::ReviewerPool;
+use omc_guardian_reviewer::ReviewerRequest;
+use omc_guardian_reviewer::ReviewerSelection;
+use omc_protocol::protocol::TurnEnvironmentSelection;
 
 #[derive(Clone)]
 pub struct PreparedGuardianContext {
@@ -158,7 +158,7 @@ impl PreparedGuardianContext {
         let mut options = crate::StartThreadOptions {
             request_country: self.context.request_country.clone(),
             prompt_cache_key: self.parent.services.model_client.prompt_cache_key_policy(),
-            history_mode: Some(codex_protocol::protocol::ThreadHistoryMode::Paginated),
+            history_mode: Some(omc_protocol::protocol::ThreadHistoryMode::Paginated),
             internal_parent: Some(crate::thread_manager::InternalSessionParent {
                 thread_id: self.parent.thread_id(),
                 auth_manager: Arc::clone(&self.parent.services.auth_manager),
@@ -267,7 +267,7 @@ impl PreparedGuardianContext {
             state.fresh_parent_checkpoint &= self
                 .parent_compaction
                 .as_ref()
-                .zip(codex_history::CompactionCheckpoint::latest(
+                .zip(omc_history::CompactionCheckpoint::latest(
                     history.annotated_items(),
                 ))
                 .is_some_and(|(parent, loaded)| parent == loaded.item);
@@ -428,7 +428,7 @@ impl ReviewerRequest for PreparedReview {
                     &self.params.parent_context,
                     &self.params.request,
                     &self.params.review_model.model,
-                    codex_guardian_reviewer::ReviewFeedbackSettings {
+                    omc_guardian_reviewer::ReviewFeedbackSettings {
                         enabled: self.params.spawn_config.feedback_enabled,
                         ephemeral: self.params.spawn_config.ephemeral,
                     },

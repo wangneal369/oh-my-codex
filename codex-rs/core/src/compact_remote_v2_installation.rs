@@ -6,7 +6,7 @@ use super::*;
 use crate::compact::build_compaction_replacement_history;
 use crate::session::CompactedHistoryInstallation;
 use crate::session::PrefixCompactionInstallation;
-use codex_rollout_trace::CompactionCheckpointTracePayload;
+use omc_rollout_trace::CompactionCheckpointTracePayload;
 
 #[cfg(test)]
 #[path = "compact_remote_v2_installation_tests.rs"]
@@ -148,7 +148,7 @@ async fn build_and_install_compaction(
         )
     } else {
         let mut request = crate::hook_runtime::sampling::SamplingRequest::new(
-            codex_hooks::SamplingKind::ForegroundCompaction,
+            omc_hooks::SamplingKind::ForegroundCompaction,
         );
         let attempt = run_remote_compact_v2_attempt(
             &mut request,

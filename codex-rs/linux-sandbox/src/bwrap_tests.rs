@@ -39,13 +39,13 @@ pub(super) fn create_bwrap_command_args(
     Ok(plan.render(/*native_fd_binds*/ true)?)
 }
 
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::FileSystemAccessMode;
-use codex_protocol::protocol::FileSystemPath;
-use codex_protocol::protocol::FileSystemSandboxEntry;
-use codex_protocol::protocol::FileSystemSandboxPolicy;
-use codex_protocol::protocol::FileSystemSpecialPath;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::FileSystemAccessMode;
+use omc_protocol::protocol::FileSystemPath;
+use omc_protocol::protocol::FileSystemSandboxEntry;
+use omc_protocol::protocol::FileSystemSandboxPolicy;
+use omc_protocol::protocol::FileSystemSpecialPath;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt;
@@ -825,7 +825,7 @@ fn ignores_missing_writable_roots() {
     let err = create_filesystem_args(&policy, temp_dir.path(), BwrapOptions::default())
         .expect_err("invalid metadata under a mounted root must stop launch");
     assert!(
-        matches!(err.details(), codex_protocol::error::CodexErrorDetails::Io(e) if e.raw_os_error() == Some(libc::ENAMETOOLONG)),
+        matches!(err.details(), omc_protocol::error::CodexErrorDetails::Io(e) if e.raw_os_error() == Some(libc::ENAMETOOLONG)),
         "{err:?}"
     );
 
@@ -1132,7 +1132,7 @@ fn read_only_tmp_carveout_keeps_daemon_sockets_masked() {
         .windows(3)
         .position(|window| is_pinned_bind(window, "--ro-bind-fd", "/tmp"))
         .expect("read-only tmp bind");
-    let daemon_directory = path_to_string(&codex_uds::shared_daemon_socket_directory().unwrap());
+    let daemon_directory = path_to_string(&omc_uds::shared_daemon_socket_directory().unwrap());
     assert_eq!(
         &args.args[tmp_bind + 3..tmp_bind + 9],
         [
@@ -1873,7 +1873,7 @@ fn cancelled_helper_scan_stops_even_without_matches() -> Result<()> {
     );
     let error = result.expect_err("cancellation must not return a partial scan");
     assert!(
-        matches!(error.details(), codex_protocol::error::CodexErrorDetails::Io(err) if err.kind() == io::ErrorKind::Interrupted)
+        matches!(error.details(), omc_protocol::error::CodexErrorDetails::Io(err) if err.kind() == io::ErrorKind::Interrupted)
     );
     Ok(())
 }

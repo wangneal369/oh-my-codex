@@ -1,5 +1,5 @@
 [package]
-name = "codex-utils-json-equality"
+name = "omc-utils-json-equality"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

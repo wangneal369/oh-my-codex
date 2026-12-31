@@ -9,24 +9,24 @@ use axum::body::Bytes;
 use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::routing::post;
-use codex_app_server_protocol::CapabilityRootLocation;
-use codex_app_server_protocol::ListMcpServerStatusParams;
-use codex_app_server_protocol::ListMcpServerStatusResponse;
-use codex_app_server_protocol::McpServerOauthLoginCompletedNotification;
-use codex_app_server_protocol::McpServerOauthLoginResponse;
-use codex_app_server_protocol::McpServerStatus;
-use codex_app_server_protocol::McpServerToolCallParams;
-use codex_app_server_protocol::McpServerToolCallResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SelectedCapabilityRoot;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::UserInput;
-use codex_features::Feature;
-use codex_http_client::HttpClientBuilder;
-use codex_utils_path_uri::PathUri;
+use omc_app_server_protocol::CapabilityRootLocation;
+use omc_app_server_protocol::ListMcpServerStatusParams;
+use omc_app_server_protocol::ListMcpServerStatusResponse;
+use omc_app_server_protocol::McpServerOauthLoginCompletedNotification;
+use omc_app_server_protocol::McpServerOauthLoginResponse;
+use omc_app_server_protocol::McpServerStatus;
+use omc_app_server_protocol::McpServerToolCallParams;
+use omc_app_server_protocol::McpServerToolCallResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SelectedCapabilityRoot;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::UserInput;
+use omc_features::Feature;
+use omc_http_client::HttpClientBuilder;
+use omc_utils_path_uri::PathUri;
 use core_test_support::exec_server::ExecServerProcess;
 use core_test_support::responses;
 use core_test_support::stdio_server_bin;
@@ -146,7 +146,7 @@ async fn selected_executor_discovers_browser_mcp_with_executor_only_bearer_token
     )?;
     // Browser auth tokens are not inherited by spawned executors, so use the production
     // WebSocket connection and put the token directly in the executor's environment.
-    let mut executor = Command::new(codex_utils_cargo_bin::cargo_bin("codex")?)
+    let mut executor = Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
         .args(["exec-server", "--listen", "ws://127.0.0.1:0"])
         .stdout(Stdio::piped())
         .kill_on_drop(true)
@@ -316,7 +316,7 @@ async fn legacy_executor_blocks_plugin_host_credentials_and_keeps_host_owned_mcp
         }))?,
     )?;
 
-    let mut executor = Command::new(codex_utils_cargo_bin::cargo_bin("codex")?)
+    let mut executor = Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
         .args(["exec-server", "--listen", "ws://127.0.0.1:0"])
         .stdout(Stdio::piped())
         .kill_on_drop(true)
@@ -573,7 +573,7 @@ async fn cached_executor_mcp_cannot_read_host_token_after_capability_downgrade()
             "[mcp_servers.cached_executor]\nurl = \"{mcp_url}\"\nbearer_token_env_var = \"{TOKEN_ENV}\"\nrequired = true\nstartup_timeout_sec = 3\n"
         ),
     )?;
-    let mut executor = Command::new(codex_utils_cargo_bin::cargo_bin("codex")?)
+    let mut executor = Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
         .args(["exec-server", "--listen", "ws://127.0.0.1:0"])
         .stdout(Stdio::piped())
         .kill_on_drop(true)
@@ -847,7 +847,7 @@ async fn guardian_review_does_not_discover_executor_mcp() -> Result<()> {
         .write(codex_home.path())?;
     std::fs::write(executor_home.path().join("config.toml"), "")?;
     let codex_bin = toml::Value::String(
-        codex_utils_cargo_bin::cargo_bin("codex")?
+        omc_utils_cargo_bin::cargo_bin("omc")?
             .to_string_lossy()
             .into_owned(),
     );
@@ -1069,7 +1069,7 @@ async fn selected_executor_plugin_exposes_its_mcps_only_to_that_thread() -> Resu
         .with_root_config(&root_config)
         .with_provider_config("supports_websockets = false")
         .write(codex_home.path())?;
-    let executor_config: codex_config::types::McpServerConfig = serde_json::from_value(json!({
+    let executor_config: omc_config::types::McpServerConfig = serde_json::from_value(json!({
         "url": EXECUTOR_OAUTH_MCP_URL,
         "environment_id": EXECUTOR_ID,
     }))?;
@@ -1087,7 +1087,7 @@ async fn selected_executor_plugin_exposes_its_mcps_only_to_that_thread() -> Resu
         &oauth_credentials_path,
         serde_json::to_vec(&json!({"host": host_oauth_credential.clone()}))?,
     )?;
-    let mut executor = Command::new(codex_utils_cargo_bin::cargo_bin("codex")?)
+    let mut executor = Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
         .args(["exec-server", "--listen", "ws://127.0.0.1:0"])
         .stdout(Stdio::piped())
         .kill_on_drop(true)

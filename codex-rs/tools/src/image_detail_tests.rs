@@ -1,9 +1,9 @@
 use super::*;
-use codex_protocol::models::DEFAULT_IMAGE_DETAIL;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
-use codex_protocol::openai_models::ModelInfo;
+use omc_protocol::models::DEFAULT_IMAGE_DETAIL;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
+use omc_protocol::openai_models::ModelInfo;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::sync::Arc;

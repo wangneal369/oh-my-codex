@@ -1,17 +1,17 @@
 #![cfg(test)]
 
 use super::*;
-use codex_analytics::GuardianReviewFailureReason;
-use codex_core::config::Config;
-use codex_core::guardian_review::ReviewRetrieval;
-use codex_core::guardian_review::prepare_review_prewarm;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::IsolatedSessionExtensions;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ThreadStopInput;
-use codex_protocol::protocol::GuardianAssessmentOutcome;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::SessionSource;
+use omc_analytics::GuardianReviewFailureReason;
+use omc_core::config::Config;
+use omc_core::guardian_review::ReviewRetrieval;
+use omc_core::guardian_review::prepare_review_prewarm;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::IsolatedSessionExtensions;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ThreadStopInput;
+use omc_protocol::protocol::GuardianAssessmentOutcome;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::SessionSource;
 use core_test_support::responses;
 use core_test_support::test_codex::test_codex;
 use core_test_support::tracing::NamedTraceEvents;

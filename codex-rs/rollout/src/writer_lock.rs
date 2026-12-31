@@ -14,7 +14,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 use std::time::Instant;
 
-use codex_protocol::ThreadId;
+use omc_protocol::ThreadId;
 use tracing::warn;
 
 const WRITER_LOCK_DIR: &str = "thread-writer-locks";

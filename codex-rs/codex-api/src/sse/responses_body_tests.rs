@@ -4,7 +4,7 @@
 use super::spawn_response_stream;
 use crate::common::ResponseEvent;
 use bytes::Bytes;
-use codex_client::StreamResponse;
+use omc_client::StreamResponse;
 use futures::StreamExt;
 use futures::TryStreamExt;
 use futures::stream;

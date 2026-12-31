@@ -20,7 +20,7 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::bail;
 use arc_swap::ArcSwapOption;
-use codex_rmcp_client::ToolListRevision;
+use omc_rmcp_client::ToolListRevision;
 use tokio::sync::Mutex;
 use tokio::sync::RwLock;
 use tokio::sync::RwLockReadGuard;

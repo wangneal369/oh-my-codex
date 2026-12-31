@@ -3,11 +3,11 @@
 
 use crate::legacy_core::config::Config;
 use crate::legacy_core::config::ConfigOverrides;
-use codex_app_server_protocol::ApprovalsReviewer;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::SandboxMode;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_config::LoaderOverrides;
+use omc_app_server_protocol::ApprovalsReviewer;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::SandboxMode;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_config::LoaderOverrides;
 use std::collections::HashMap;
 
 #[derive(Clone, Default)]
@@ -75,7 +75,7 @@ impl StartupLaunchChoices {
         cli_overrides: &[(String, toml::Value)],
         harness_overrides: &ConfigOverrides,
         loader_overrides: &LoaderOverrides,
-        layers: &codex_config::ConfigLayerStack,
+        layers: &omc_config::ConfigLayerStack,
     ) -> Self {
         let service_tier = harness_overrides
             .service_tier
@@ -119,7 +119,7 @@ impl StartupLaunchChoices {
         let approval_policy = if let Some(policy) = harness_overrides.approval_policy {
             StartupApprovalPolicy::Invocation(Some(policy.into()))
         } else if let Some(value) =
-            codex_config::build_cli_overrides_layer(cli_overrides).get("approval_policy")
+            omc_config::build_cli_overrides_layer(cli_overrides).get("approval_policy")
         {
             // Preserve each original assignment boundary: parent assignments replace,
             // while dotted assignments merge with the server's CLI layer.
@@ -173,7 +173,7 @@ impl StartupLaunchChoices {
 
     pub(crate) fn apply_model_defaults(
         &mut self,
-        defaults: Option<&codex_app_server_protocol::NewThreadModelDefaults>,
+        defaults: Option<&omc_app_server_protocol::NewThreadModelDefaults>,
     ) {
         if self.model.is_none()
             && self.effort.is_none()
@@ -189,8 +189,8 @@ impl StartupLaunchChoices {
 
     pub(crate) fn apply_tier_defaults(
         &mut self,
-        managed: Option<&codex_app_server_protocol::NewThreadModelDefaults>,
-        defaults: Option<&codex_app_server_protocol::Config>,
+        managed: Option<&omc_app_server_protocol::NewThreadModelDefaults>,
+        defaults: Option<&omc_app_server_protocol::Config>,
     ) {
         self.server_model_cleared = defaults.is_some_and(|defaults| defaults.model.is_none());
         if self.service_tier.is_none() {
@@ -221,7 +221,7 @@ impl StartupLaunchChoices {
         }
         if projectless.workspace_write {
             self.sandbox = StartupSandbox::Profile(
-                codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE.to_string(),
+                omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE.to_string(),
             );
         }
         if let StartupApprovalPolicy::Invocation(None) = self.approval_policy

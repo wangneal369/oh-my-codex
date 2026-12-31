@@ -1,6 +1,6 @@
 use super::*;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
 use pretty_assertions::assert_eq;
 
 #[test]
@@ -146,7 +146,7 @@ fn elastic_pending_action_defers_the_exact_call_to_final_admission() {
 #[test]
 fn delivery_preserves_arbitrary_message_boundaries_and_rejects_them_for_sync() {
     let message = crate::PreviousReviews::try_from_fragments(vec![crate::PreviousReview {
-        id: codex_thread_context_ids_test_support::thread_context_ids().next_item("review"),
+        id: omc_thread_context_ids_test_support::thread_context_ids().next_item("review"),
         fragment: "host-attested review".into(),
     }])
     .unwrap()

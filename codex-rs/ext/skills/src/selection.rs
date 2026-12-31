@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
-use codex_protocol::user_input::UserInput;
-use codex_skills::extract_tool_mentions;
+use omc_protocol::user_input::UserInput;
+use omc_skills::extract_tool_mentions;
 
 use crate::catalog::SkillAuthority;
 use crate::catalog::SkillCatalog;

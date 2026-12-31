@@ -5,32 +5,32 @@ use app_test_support::MockResponsesConfig;
 use app_test_support::TestAppServer;
 use app_test_support::create_final_assistant_message_sse_response;
 use app_test_support::create_mock_responses_server_sequence_unchecked;
-use codex_app_server_protocol::ConfigBatchWriteParams;
-use codex_app_server_protocol::ConfigEdit;
-use codex_app_server_protocol::HookEventName;
-use codex_app_server_protocol::HookHandlerMetadata;
-use codex_app_server_protocol::HookMetadata;
-use codex_app_server_protocol::HookSource;
-use codex_app_server_protocol::HookTrustStatus;
-use codex_app_server_protocol::HooksListEntry;
-use codex_app_server_protocol::HooksListParams;
-use codex_app_server_protocol::HooksListResponse;
-use codex_app_server_protocol::MergeStrategy;
-use codex_app_server_protocol::PluginInstallParams;
-use codex_app_server_protocol::PluginInstallResponse;
-use codex_app_server_protocol::ThreadArchiveParams;
-use codex_app_server_protocol::ThreadArchiveResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::UserInput as V2UserInput;
-use codex_core::config::set_project_trust_level;
-use codex_core_plugins::store::PluginStore;
-use codex_features::Feature;
-use codex_plugin::PluginId;
-use codex_protocol::config_types::TrustLevel;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::ConfigBatchWriteParams;
+use omc_app_server_protocol::ConfigEdit;
+use omc_app_server_protocol::HookEventName;
+use omc_app_server_protocol::HookHandlerMetadata;
+use omc_app_server_protocol::HookMetadata;
+use omc_app_server_protocol::HookSource;
+use omc_app_server_protocol::HookTrustStatus;
+use omc_app_server_protocol::HooksListEntry;
+use omc_app_server_protocol::HooksListParams;
+use omc_app_server_protocol::HooksListResponse;
+use omc_app_server_protocol::MergeStrategy;
+use omc_app_server_protocol::PluginInstallParams;
+use omc_app_server_protocol::PluginInstallResponse;
+use omc_app_server_protocol::ThreadArchiveParams;
+use omc_app_server_protocol::ThreadArchiveResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::UserInput as V2UserInput;
+use omc_core::config::set_project_trust_level;
+use omc_core_plugins::store::PluginStore;
+use omc_features::Feature;
+use omc_plugin::PluginId;
+use omc_protocol::config_types::TrustLevel;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use core_test_support::skip_if_host_windows;
 use core_test_support::skip_if_remote;
 use pretty_assertions::assert_eq;
@@ -44,7 +44,7 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 struct NormalizedHookIdentity {
     event_name: &'static str,
     #[serde(flatten)]
-    group: codex_config::MatcherGroup,
+    group: omc_config::MatcherGroup,
 }
 
 fn command_hook_hash(
@@ -58,9 +58,9 @@ fn command_hook_hash(
 ) -> String {
     let identity = NormalizedHookIdentity {
         event_name,
-        group: codex_config::MatcherGroup {
+        group: omc_config::MatcherGroup {
             matcher: matcher.map(ToOwned::to_owned),
-            hooks: vec![codex_config::HookHandlerConfig::Command {
+            hooks: vec![omc_config::HookHandlerConfig::Command {
                 command: command.to_string(),
                 command_windows: None,
                 timeout_sec: Some(timeout_sec),
@@ -72,10 +72,10 @@ fn command_hook_hash(
             }],
         },
     };
-    let Ok(value) = codex_config::TomlValue::try_from(identity) else {
+    let Ok(value) = omc_config::TomlValue::try_from(identity) else {
         unreachable!("normalized hook identity should serialize to TOML");
     };
-    codex_config::version_for_toml(&value)
+    omc_config::version_for_toml(&value)
 }
 
 fn write_user_hook_config(codex_home: &std::path::Path) -> Result<()> {
@@ -413,7 +413,7 @@ async fn plugin_upgrade_refreshes_hook_runtime_for_loaded_session() -> Result<()
             reload_user_config: true,
         })
         .await?;
-    let _: codex_app_server_protocol::ConfigWriteResponse =
+    let _: omc_app_server_protocol::ConfigWriteResponse =
         timeout(DEFAULT_TIMEOUT, mcp.read_response(trust_id)).await??;
 
     let thread_start_id = mcp
@@ -464,7 +464,7 @@ async fn plugin_upgrade_refreshes_hook_runtime_for_loaded_session() -> Result<()
             reload_user_config: false,
         })
         .await?;
-    let _: codex_app_server_protocol::ConfigWriteResponse =
+    let _: omc_app_server_protocol::ConfigWriteResponse =
         timeout(DEFAULT_TIMEOUT, mcp.read_response(staged_write_id)).await??;
 
     std::fs::write(
@@ -619,7 +619,7 @@ async fn loaded_session_refreshes_externally_updated_plugin_hooks() -> Result<()
             reload_user_config: true,
         })
         .await?;
-    let _: codex_app_server_protocol::ConfigWriteResponse =
+    let _: omc_app_server_protocol::ConfigWriteResponse =
         timeout(DEFAULT_TIMEOUT, mcp.read_response(trust_id)).await??;
     let start_id = mcp
         .send_thread_start_request_with_auto_env(ThreadStartParams {
@@ -692,8 +692,8 @@ async fn loaded_session_refreshes_externally_updated_plugin_hooks() -> Result<()
             assert_eq!(
                 saved["hooks"]["state"][&hook.key]
                     .clone()
-                    .try_into::<codex_config::HookStateToml>()?,
-                codex_config::HookStateToml {
+                    .try_into::<omc_config::HookStateToml>()?,
+                omc_config::HookStateToml {
                     enabled: None,
                     trusted_hash: Some(declaration_hash),
                     trusted_content_hash: Some(
@@ -715,7 +715,7 @@ async fn loaded_session_refreshes_externally_updated_plugin_hooks() -> Result<()
                     reload_user_config: true,
                 })
                 .await?;
-            let _: codex_app_server_protocol::ConfigWriteResponse =
+            let _: omc_app_server_protocol::ConfigWriteResponse =
                 timeout(DEFAULT_TIMEOUT, mcp.read_response(trust_id)).await??;
         }
     }
@@ -780,7 +780,7 @@ async fn automatic_marketplace_upgrade_refreshes_hook_runtime_for_loaded_session
         .find(|path| path.is_file())
         .ok_or_else(|| anyhow::anyhow!("git was not found on PATH"))?;
     let wrapper_path = git_wrapper.path().join("git");
-    codex_utils_cargo_bin::write_executable(
+    omc_utils_cargo_bin::write_executable(
         &wrapper_path,
         &format!(
             r#"#!/bin/sh
@@ -1354,7 +1354,7 @@ async fn hooks_list_uses_root_repo_hooks_for_linked_worktrees() -> Result<()> {
             reload_user_config: true,
         })
         .await?;
-    let _: codex_app_server_protocol::ConfigWriteResponse =
+    let _: omc_app_server_protocol::ConfigWriteResponse =
         timeout(DEFAULT_TIMEOUT, mcp.read_response(write_id)).await??;
 
     let list_id = mcp
@@ -1408,7 +1408,7 @@ async fn config_batch_write_toggles_user_hook() -> Result<()> {
             reload_user_config: true,
         })
         .await?;
-    let _: codex_app_server_protocol::ConfigWriteResponse =
+    let _: omc_app_server_protocol::ConfigWriteResponse =
         timeout(DEFAULT_TIMEOUT, mcp.read_response(write_id)).await??;
 
     let request_id = mcp
@@ -1439,7 +1439,7 @@ async fn config_batch_write_toggles_user_hook() -> Result<()> {
             reload_user_config: true,
         })
         .await?;
-    let _: codex_app_server_protocol::ConfigWriteResponse =
+    let _: omc_app_server_protocol::ConfigWriteResponse =
         timeout(DEFAULT_TIMEOUT, mcp.read_response(write_id)).await??;
 
     let request_id = mcp
@@ -1558,7 +1558,7 @@ command = "python3 {}"
             reload_user_config: true,
         })
         .await?;
-    let _: codex_app_server_protocol::ConfigWriteResponse =
+    let _: omc_app_server_protocol::ConfigWriteResponse =
         timeout(DEFAULT_TIMEOUT, mcp.read_response(write_id)).await??;
 
     let hook_list_id = mcp
@@ -1618,7 +1618,7 @@ command = "python3 {}"
             reload_user_config: true,
         })
         .await?;
-    let _: codex_app_server_protocol::ConfigWriteResponse =
+    let _: omc_app_server_protocol::ConfigWriteResponse =
         timeout(DEFAULT_TIMEOUT, mcp.read_response(write_id)).await??;
 
     let hook_list_id = mcp
@@ -1736,7 +1736,7 @@ command = "python3 {}"
             reload_user_config: true,
         })
         .await?;
-    let _: codex_app_server_protocol::ConfigWriteResponse =
+    let _: omc_app_server_protocol::ConfigWriteResponse =
         timeout(DEFAULT_TIMEOUT, mcp.read_response(write_id)).await??;
 
     let thread_start_id = mcp
@@ -1789,7 +1789,7 @@ command = "python3 {}"
             reload_user_config: true,
         })
         .await?;
-    let _: codex_app_server_protocol::ConfigWriteResponse =
+    let _: omc_app_server_protocol::ConfigWriteResponse =
         timeout(DEFAULT_TIMEOUT, mcp.read_response(write_id)).await??;
 
     let second_turn_id = mcp

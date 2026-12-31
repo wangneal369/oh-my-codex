@@ -24,21 +24,21 @@ use crate::tools::sandboxing::default_exec_approval_requirement;
 use crate::tools::sandboxing::ensure_executor_can_escalate_with_denied_reads;
 use crate::tools::sandboxing::ensure_native_sandbox;
 use crate::tools::sandboxing::sandbox_override_for_first_attempt;
-use codex_otel::ToolDecisionSource;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::SandboxErr;
-use codex_protocol::exec_output::ExecToolCallOutput;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::PROTECTED_METADATA_PATH_NAMES;
-use codex_protocol::permissions::file_system_root;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::ReviewDecision;
-use codex_sandboxing::SandboxManager;
-use codex_sandboxing::SandboxSelection;
-use codex_sandboxing::SandboxType;
-use codex_sandboxing::SandboxablePreference;
-use codex_sandboxing::policy_transforms::effective_network_sandbox_policy;
-use codex_utils_path_uri::PathConvention;
+use omc_otel::ToolDecisionSource;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::SandboxErr;
+use omc_protocol::exec_output::ExecToolCallOutput;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::PROTECTED_METADATA_PATH_NAMES;
+use omc_protocol::permissions::file_system_root;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::ReviewDecision;
+use omc_sandboxing::SandboxManager;
+use omc_sandboxing::SandboxSelection;
+use omc_sandboxing::SandboxType;
+use omc_sandboxing::SandboxablePreference;
+use omc_sandboxing::policy_transforms::effective_network_sandbox_policy;
+use omc_utils_path_uri::PathConvention;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -297,7 +297,7 @@ impl ToolOrchestrator {
             sandbox_preference,
             managed_network_active,
         );
-        let windows_sandbox_type = codex_protocol::sandbox::effective_windows_sandbox_type(
+        let windows_sandbox_type = omc_protocol::sandbox::effective_windows_sandbox_type(
             sandbox_config.windows_sandbox_type,
             sandbox_config.windows_sandbox_level,
         );

@@ -15,8 +15,8 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use codex_utils_pty::spawn_pipe_process;
-use codex_utils_pty::spawn_pipe_process_no_stdin;
+use omc_utils_pty::spawn_pipe_process;
+use omc_utils_pty::spawn_pipe_process_no_stdin;
 use pretty_assertions::assert_eq;
 
 static PARENT_FORKS: AtomicUsize = AtomicUsize::new(0);

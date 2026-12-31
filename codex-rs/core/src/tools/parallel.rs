@@ -28,14 +28,14 @@ use crate::tools::registry::RegisteredTool;
 use crate::tools::registry::ToolArgumentDiffConsumer;
 use crate::tools::router::ToolCall;
 use crate::tools::router::ToolCallSource;
-use codex_analytics::IncompleteReason;
-use codex_analytics::IncompleteReason::Unclassified;
-use codex_analytics::IncompleteReason::UnsupportedOperation;
-use codex_extension_api::ToolCallOutcome;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::error::CodexErr;
-use codex_protocol::models::ResponseInputItem;
-use codex_tool_call_id::ToolCallId;
+use omc_analytics::IncompleteReason;
+use omc_analytics::IncompleteReason::Unclassified;
+use omc_analytics::IncompleteReason::UnsupportedOperation;
+use omc_extension_api::ToolCallOutcome;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::error::CodexErr;
+use omc_protocol::models::ResponseInputItem;
+use omc_tool_call_id::ToolCallId;
 
 struct ToolCallTimingGuard {
     started_at: Option<Instant>,
@@ -43,8 +43,8 @@ struct ToolCallTimingGuard {
     conversation_id: String,
     turn_id: String,
     call_id: ToolCallId,
-    tool_name: codex_tools::ToolName,
-    extensions: Arc<codex_extension_api::ExtensionRegistry<crate::config::Config>>,
+    tool_name: omc_tools::ToolName,
+    extensions: Arc<omc_extension_api::ExtensionRegistry<crate::config::Config>>,
 }
 
 #[derive(Clone)]
@@ -76,7 +76,7 @@ impl From<FunctionCallError> for ToolDispatchError {
 // Follow-up agent operations lack runtime capture, even when invoked from Code Mode.
 // Preserve conservative invalidation for untrusted tools that collide with built-in names.
 fn tool_path_incomplete_reason(
-    tool_name: &codex_tools::ToolName,
+    tool_name: &omc_tools::ToolName,
     registered_tool: Option<&RegisteredTool>,
 ) -> Option<IncompleteReason> {
     let trusted = registered_tool.is_some_and(|tool| tool.is_trusted);
@@ -110,7 +110,7 @@ impl ToolCallRuntime {
 
     pub(crate) fn create_diff_consumer(
         &self,
-        tool_name: &codex_tools::ToolName,
+        tool_name: &omc_tools::ToolName,
     ) -> Option<Box<dyn ToolArgumentDiffConsumer>> {
         self.step_context
             .tool_router
@@ -130,7 +130,7 @@ impl ToolCallRuntime {
             .turn
             .config
             .features
-            .enabled(codex_features::Feature::FileBackedToolAudio);
+            .enabled(omc_features::Feature::FileBackedToolAudio);
         let recorder = self.session.services.executed_tool_calls.clone();
         let context_ids = self.session.context_ids.clone();
         let recorded_call = recorder.prepare_direct_call(&call, &source, &self.step_context);
@@ -217,7 +217,7 @@ impl ToolCallRuntime {
             && turn
                 .config
                 .features
-                .enabled(codex_features::Feature::CriticalPathTiming)
+                .enabled(omc_features::Feature::CriticalPathTiming)
         {
             turn.turn_timing_state.invalidate_critical_path(&[reason]);
         }
@@ -237,7 +237,7 @@ impl ToolCallRuntime {
         );
         if let Some(guard) = tool_call_timing_guard.as_mut() {
             for observer in session.services.extensions.tool_lifecycle_contributors() {
-                observer.on_tool_dispatch(codex_extension_api::ToolDispatchInput {
+                observer.on_tool_dispatch(omc_extension_api::ToolDispatchInput {
                     thread_id: &guard.conversation_id,
                     turn_id: &guard.turn_id,
                     call_id: &guard.call_id,
@@ -260,7 +260,7 @@ impl ToolCallRuntime {
         let dispatch_tool_name = call.tool_name.clone();
         let dispatch_call_id = call.call_id.clone();
         let record_result_ready =
-            move |turn_id: &str, tool_name: &codex_tools::ToolName, call_id: &str| {
+            move |turn_id: &str, tool_name: &omc_tools::ToolName, call_id: &str| {
                 call_trace::result_ready(
                     thread_id,
                     turn_id,
@@ -472,15 +472,15 @@ impl ToolCallRuntime {
             ToolPayload::Custom { .. } => ResponseInputItem::CustomToolCallOutput {
                 call_id,
                 name: None,
-                output: codex_protocol::models::FunctionCallOutputPayload {
-                    body: codex_protocol::models::FunctionCallOutputBody::Text(message),
+                output: omc_protocol::models::FunctionCallOutputPayload {
+                    body: omc_protocol::models::FunctionCallOutputBody::Text(message),
                     success: Some(false),
                 },
             },
             _ => ResponseInputItem::FunctionCallOutput {
                 call_id,
-                output: codex_protocol::models::FunctionCallOutputPayload {
-                    body: codex_protocol::models::FunctionCallOutputBody::Text(message),
+                output: omc_protocol::models::FunctionCallOutputPayload {
+                    body: omc_protocol::models::FunctionCallOutputBody::Text(message),
                     success: Some(false),
                 },
             },
@@ -515,7 +515,7 @@ impl ToolCallTimingGuard {
         call: &ToolCall,
         source: &ToolCallSource,
         call_state: Arc<ToolCallState>,
-        extensions: Arc<codex_extension_api::ExtensionRegistry<crate::config::Config>>,
+        extensions: Arc<omc_extension_api::ExtensionRegistry<crate::config::Config>>,
     ) -> Option<Self> {
         // Code-mode calls are nested within a direct code-mode tool call whose
         // timing already includes them. Suppress nested guards so consumers do
@@ -552,11 +552,11 @@ impl ToolCallTimingGuard {
             .copied()
             .filter(|execution_started_at| *execution_started_at <= completed_at);
         for observer in self.extensions.tool_lifecycle_contributors() {
-            observer.on_tool_timing(codex_extension_api::ToolTimingInput {
+            observer.on_tool_timing(omc_extension_api::ToolTimingInput {
                 thread_id: &self.conversation_id,
                 turn_id: &self.turn_id,
                 call_id: &self.call_id,
-                boundary: codex_extension_api::ToolTimingBoundary::Handler,
+                boundary: omc_extension_api::ToolTimingBoundary::Handler,
                 duration: execution_started_at
                     .map(|start| completed_at.duration_since(start))
                     .unwrap_or_default(),
@@ -576,7 +576,7 @@ impl ToolCallTimingGuard {
             ($dispatch_duration_ms:expr, $handler_duration_ms:expr, $total_duration_ms:expr) => {
                 info!(
                     event.name = "codex.tool_call",
-                    trace_id = %codex_otel::current_span_trace_id().unwrap_or_default(),
+                    trace_id = %omc_otel::current_span_trace_id().unwrap_or_default(),
                     conversation.id = %self.conversation_id,
                     turn_id = %self.turn_id,
                     tool_name = %self.tool_name,
@@ -630,10 +630,10 @@ mod tests {
     use crate::tools::registry::ToolRegistry;
     use crate::tools::router::ToolRouter;
     use crate::turn_diff_tracker::TurnDiffTracker;
-    use codex_protocol::models::FunctionCallOutputBody;
-    use codex_protocol::models::FunctionCallOutputPayload;
-    use codex_protocol::openai_models::ToolMode;
-    use codex_tools::ToolName;
+    use omc_protocol::models::FunctionCallOutputBody;
+    use omc_protocol::models::FunctionCallOutputPayload;
+    use omc_protocol::openai_models::ToolMode;
+    use omc_tools::ToolName;
     use pretty_assertions::assert_eq;
     use tokio::sync::Notify;
     use tracing_test::internal::MockWriter;
@@ -698,7 +698,7 @@ mod tests {
         let _untraced = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
         tracing::subscriber::with_default(subscriber, || {
             let call = ToolCall {
-                tool_name: codex_tools::ToolName::plain("test_tool"),
+                tool_name: omc_tools::ToolName::plain("test_tool"),
                 call_id: "call-1".into(),
                 payload: ToolPayload::Function {
                     arguments: "{}".to_string(),
@@ -713,7 +713,7 @@ mod tests {
                 &call,
                 &ToolCallSource::Direct,
                 Arc::new(ToolCallState::default()),
-                codex_extension_api::empty_extension_registry(),
+                omc_extension_api::empty_extension_registry(),
             );
             assert!(
                 direct_guard.is_some(),
@@ -731,7 +731,7 @@ mod tests {
                     runtime_tool_call_id: "runtime-call-1".to_string(),
                 },
                 Arc::new(ToolCallState::default()),
-                codex_extension_api::empty_extension_registry(),
+                omc_extension_api::empty_extension_registry(),
             );
             assert!(
                 code_mode_guard.is_none(),
@@ -753,7 +753,7 @@ mod tests {
     fn output_timing_works_without_logs_and_excludes_dispatch_waiting() {
         tracing::subscriber::with_default(tracing::subscriber::NoSubscriber::default(), || {
             let call = ToolCall {
-                tool_name: codex_tools::ToolName::plain("exec"),
+                tool_name: omc_tools::ToolName::plain("exec"),
                 call_id: "call-1".into(),
                 payload: ToolPayload::Custom {
                     input: "text('ready')".to_string(),
@@ -769,7 +769,7 @@ mod tests {
                 &call,
                 &ToolCallSource::Direct,
                 Arc::new(ToolCallState::default()),
-                codex_extension_api::empty_extension_registry(),
+                omc_extension_api::empty_extension_registry(),
             )
             .expect("model-visible timing must not depend on INFO logging");
             timing
@@ -809,12 +809,12 @@ mod tests {
         let (session, mut turn_context) = crate::session::tests::make_session_and_context().await;
         Arc::make_mut(&mut turn_context.config)
             .features
-            .enable(codex_features::Feature::RuntimeMetrics)
+            .enable(omc_features::Feature::RuntimeMetrics)
             .unwrap();
         Arc::make_mut(&mut turn_context.config)
             .features
             .set_enabled(
-                codex_features::Feature::CriticalPathTiming,
+                omc_features::Feature::CriticalPathTiming,
                 critical_path_timing,
             )
             .unwrap();
@@ -830,7 +830,7 @@ mod tests {
         let handler: Arc<dyn CoreToolRuntime> = if dynamic {
             Arc::new(
                 crate::tools::handlers::DynamicToolHandler::new(
-                    &codex_protocol::dynamic_tools::DynamicToolFunctionSpec {
+                    &omc_protocol::dynamic_tools::DynamicToolFunctionSpec {
                         name: "test_tool".into(),
                         description: "test".to_string(),
                         input_schema: serde_json::json!({"type": "object"}),
@@ -940,7 +940,7 @@ mod tests {
     }
 
     struct ImmediateHandler {
-        tool_name: codex_tools::ToolName,
+        tool_name: omc_tools::ToolName,
         supports_parallel: bool,
         calls: AtomicUsize,
     }
@@ -950,22 +950,22 @@ mod tests {
             self.supports_parallel
         }
 
-        fn tool_name(&self) -> codex_tools::ToolName {
+        fn tool_name(&self) -> omc_tools::ToolName {
             self.tool_name.clone()
         }
 
-        fn spec(&self) -> codex_tools::ToolSpec {
-            codex_tools::ToolSpec::Function(codex_tools::ResponsesApiTool {
+        fn spec(&self) -> omc_tools::ToolSpec {
+            omc_tools::ToolSpec::Function(omc_tools::ResponsesApiTool {
                 name: self.tool_name.name.clone(),
                 description: "Immediate test tool.".to_string(),
                 strict: false,
                 defer_loading: None,
-                parameters: codex_tools::JsonSchema::default(),
+                parameters: omc_tools::JsonSchema::default(),
                 output_schema: None,
             })
         }
 
-        fn handle(&self, _invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+        fn handle(&self, _invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
             self.calls.fetch_add(1, Ordering::Relaxed);
             Box::pin(async {
                 Ok(
@@ -987,11 +987,11 @@ mod tests {
         release_finish: Notify,
     }
 
-    impl codex_extension_api::ToolLifecycleContributor for PausedToolLifecycle {
+    impl omc_extension_api::ToolLifecycleContributor for PausedToolLifecycle {
         fn on_tool_start<'a>(
             &'a self,
-            input: codex_extension_api::ToolStartInput<'a>,
-        ) -> codex_extension_api::ToolLifecycleFuture<'a> {
+            input: omc_extension_api::ToolStartInput<'a>,
+        ) -> omc_extension_api::ToolLifecycleFuture<'a> {
             Box::pin(async move {
                 if input.call_id == "held-at-start" {
                     self.at_start.notify_one();
@@ -1002,8 +1002,8 @@ mod tests {
 
         fn on_tool_finish<'a>(
             &'a self,
-            input: codex_extension_api::ToolFinishInput<'a>,
-        ) -> codex_extension_api::ToolLifecycleFuture<'a> {
+            input: omc_extension_api::ToolFinishInput<'a>,
+        ) -> omc_extension_api::ToolLifecycleFuture<'a> {
             Box::pin(async move {
                 self.finishes
                     .lock()
@@ -1035,14 +1035,14 @@ mod tests {
             });
         let lifecycle = Arc::new(PausedToolLifecycle::default());
         let mut builder =
-            codex_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
+            omc_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
         builder.tool_lifecycle_contributor(lifecycle.clone());
         session.services.extensions = Arc::new(builder.build());
 
         let session = Arc::new(session);
         let turn_context = Arc::new(turn_context);
-        let tool_name = codex_tools::ToolName::plain("parallel_tool");
-        let queued_name = codex_tools::ToolName::plain("exclusive_tool");
+        let tool_name = omc_tools::ToolName::plain("parallel_tool");
+        let queued_name = omc_tools::ToolName::plain("exclusive_tool");
         let parallel_handler = Arc::new(ImmediateHandler {
             tool_name: tool_name.clone(),
             supports_parallel: true,
@@ -1118,7 +1118,7 @@ mod tests {
         })
         .await
         .expect("the tool should be queued behind the held slot");
-        let usage = codex_protocol::protocol::TokenUsage {
+        let usage = omc_protocol::protocol::TokenUsage {
             output_tokens: 2,
             ..Default::default()
         };

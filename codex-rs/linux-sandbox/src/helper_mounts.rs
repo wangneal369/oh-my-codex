@@ -20,7 +20,7 @@ use crate::linux_run_main::LinuxSandboxCommand;
 use crate::mounts::Op;
 use crate::mounts::Source;
 use clap::Parser;
-use codex_protocol::protocol::FileSystemSandboxPolicy;
+use omc_protocol::protocol::FileSystemSandboxPolicy;
 use rustix::fs::AtFlags;
 use rustix::fs::CWD;
 use rustix::fs::Mode;

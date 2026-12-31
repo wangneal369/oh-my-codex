@@ -1,18 +1,18 @@
 #![recursion_limit = "256"]
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 
-use codex_arg0::Arg0DispatchPaths;
-use codex_code_mode::CodeModeSessionProvider;
-use codex_code_mode::GrpcCodeModeSessionProvider;
-use codex_config::LoaderOverrides;
-use codex_config::NoopThreadConfigLoader;
-use codex_core::config::Config;
-use codex_core::config::UnsupportedUntrustedApprovalPolicyError;
-use codex_core::resolve_installation_id;
-use codex_login::AuthManager;
+use omc_arg0::Arg0DispatchPaths;
+use omc_code_mode::CodeModeSessionProvider;
+use omc_code_mode::GrpcCodeModeSessionProvider;
+use omc_config::LoaderOverrides;
+use omc_config::NoopThreadConfigLoader;
+use omc_core::config::Config;
+use omc_core::config::UnsupportedUntrustedApprovalPolicyError;
+use omc_core::resolve_installation_id;
+use omc_login::AuthManager;
 #[cfg(debug_assertions)]
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_cli::CliConfigOverrides;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_cli::CliConfigOverrides;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::io::ErrorKind;
@@ -45,29 +45,29 @@ use crate::transport::start_control_socket_acceptor;
 use crate::transport::start_remote_control;
 use crate::transport::start_stdio_connection;
 use crate::transport::start_websocket_acceptor;
-use codex_analytics::AppServerRpcTransport;
-use codex_app_server_protocol::ConfigWarningNotification;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::MESSAGE_BOARD_CLIENT_NAME;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::TextPosition as AppTextPosition;
-use codex_app_server_protocol::TextRange as AppTextRange;
-use codex_app_server_transport::WebSocketCompression;
-use codex_app_server_transport::daemon_recovery_file_path;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLoadError;
-use codex_config::TextRange as CoreTextRange;
-use codex_core::ExecPolicyError;
-use codex_core::check_execpolicy_for_warnings;
-use codex_core::config::find_codex_home;
-use codex_exec_server::EnvironmentManager;
-use codex_exec_server::ExecServerRuntimeOptions;
-use codex_features::Feature;
-use codex_protocol::protocol::SessionSource;
-use codex_rollout::state_db as rollout_state_db;
-use codex_state::log_db;
-use codex_websocket_auth::WebsocketAuthSettings;
-use codex_websocket_auth::policy_from_settings;
+use omc_analytics::AppServerRpcTransport;
+use omc_app_server_protocol::ConfigWarningNotification;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::MESSAGE_BOARD_CLIENT_NAME;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::TextPosition as AppTextPosition;
+use omc_app_server_protocol::TextRange as AppTextRange;
+use omc_app_server_transport::WebSocketCompression;
+use omc_app_server_transport::daemon_recovery_file_path;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLoadError;
+use omc_config::TextRange as CoreTextRange;
+use omc_core::ExecPolicyError;
+use omc_core::check_execpolicy_for_warnings;
+use omc_core::config::find_codex_home;
+use omc_exec_server::EnvironmentManager;
+use omc_exec_server::ExecServerRuntimeOptions;
+use omc_features::Feature;
+use omc_protocol::protocol::SessionSource;
+use omc_rollout::state_db as rollout_state_db;
+use omc_state::log_db;
+use omc_websocket_auth::WebsocketAuthSettings;
+use omc_websocket_auth::policy_from_settings;
 use tokio::sync::mpsc;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
@@ -92,8 +92,8 @@ fn is_unsupported_untrusted_approval_policy_error(err: &std::io::Error) -> bool 
     )
 }
 
-pub use codex_agent_message_board_host::delete_agent_message_boards;
-pub use codex_agent_message_board_host::install_agent_message_board;
+pub use omc_agent_message_board_host::delete_agent_message_boards;
+pub use omc_agent_message_board_host::install_agent_message_board;
 
 mod analytics_utils;
 mod app_server_tracing;
@@ -526,17 +526,17 @@ pub async fn run_main_with_transport_options(
     let cloud_skill_provider = match runtime_options.cloud_skills_snapshot {
         Some(path) => {
             let provider = tokio::task::spawn_blocking(move || {
-                codex_skills_extension::FrozenCloudSkillProvider::from_file(&path)
+                omc_skills_extension::FrozenCloudSkillProvider::from_file(&path)
             })
             .await
             .map_err(std::io::Error::other)?
             .map_err(|err| std::io::Error::new(ErrorKind::InvalidInput, err))?;
-            Some(Arc::new(provider) as Arc<dyn codex_skills_extension::SkillProvider>)
+            Some(Arc::new(provider) as Arc<dyn omc_skills_extension::SkillProvider>)
         }
         None => None,
     };
     #[cfg(target_os = "windows")]
-    let _registered_core = codex_windows_sandbox::registered_core_requested();
+    let _registered_core = omc_windows_sandbox::registered_core_requested();
     let managed_daemon = matches!(&transport, AppServerTransport::UnixSocket { .. })
         && runtime_options.managed_daemon;
     #[cfg(unix)]
@@ -610,7 +610,7 @@ pub async fn run_main_with_transport_options(
             .map_err(std::io::Error::other)?;
     if config
         .features
-        .enabled(codex_features::Feature::ChatgptAccountSwitching)
+        .enabled(omc_features::Feature::ChatgptAccountSwitching)
     {
         auth_manager
             .saved_account_policy()
@@ -625,7 +625,7 @@ pub async fn run_main_with_transport_options(
 
     #[cfg(target_os = "macos")]
     let local_runtime_paths = local_runtime_paths.with_allowed_symlinked_codex_home(
-        codex_config::allowed_symlinked_codex_home(&config.config_layer_stack, &config.codex_home),
+        omc_config::allowed_symlinked_codex_home(&config.config_layer_stack, &config.codex_home),
     );
     let code_mode_session_provider: Option<Arc<dyn CodeModeSessionProvider>> =
         match &runtime_options.code_mode_host_transport {
@@ -664,7 +664,7 @@ pub async fn run_main_with_transport_options(
     .map(Arc::new)
     .map_err(std::io::Error::other)?;
 
-    let otel = codex_core::otel_init::build_provider(
+    let otel = omc_core::otel_init::build_provider(
         &config,
         env!("CARGO_PKG_VERSION"),
         Some(OTEL_SERVICE_NAME),
@@ -676,8 +676,8 @@ pub async fn run_main_with_transport_options(
             format!("error loading otel config: {e}"),
         )
     })?;
-    codex_core::otel_init::record_process_start(otel.as_ref(), OTEL_SERVICE_NAME);
-    codex_core::otel_init::install_sqlite_telemetry(otel.as_ref(), OTEL_SERVICE_NAME);
+    omc_core::otel_init::record_process_start(otel.as_ref(), OTEL_SERVICE_NAME);
+    omc_core::otel_init::install_sqlite_telemetry(otel.as_ref(), OTEL_SERVICE_NAME);
     let unix_socket_startup_lock = match &transport {
         AppServerTransport::UnixSocket { .. } => {
             let startup_lock_path = app_server_startup_lock_path(&codex_home)?;
@@ -715,7 +715,7 @@ pub async fn run_main_with_transport_options(
             range: None,
         });
     }
-    if let Some(warning) = codex_core::config::system_bwrap_warning(
+    if let Some(warning) = omc_core::config::system_bwrap_warning(
         &config.permissions.effective_permission_profile(),
         &config.cwd,
     ) {
@@ -730,7 +730,7 @@ pub async fn run_main_with_transport_options(
     let runtime_auth_slot = config
         .features
         .enabled(Feature::RuntimeAgentInstances)
-        .then(codex_runtime_agent_instance::RuntimeAuthSlot::default);
+        .then(omc_runtime_agent_instance::RuntimeAuthSlot::default);
     let analytics_events_client = analytics_events_client_from_config(
         Arc::clone(&auth_manager),
         &config,
@@ -750,9 +750,9 @@ pub async fn run_main_with_transport_options(
     let stderr_filter = if std::env::var_os("RUST_LOG").is_some_and(|filter| !filter.is_empty()) {
         EnvFilter::from_default_env()
     } else if runtime_options.log_dir_requested {
-        EnvFilter::new("error,codex_app_server::legacy_cli=warn,codex_app_server::log_dir=warn")
+        EnvFilter::new("error,omc_app_server::legacy_cli=warn,omc_app_server::log_dir=warn")
     } else {
-        EnvFilter::new("error,codex_app_server::legacy_cli=warn")
+        EnvFilter::new("error,omc_app_server::legacy_cli=warn")
     };
     let stderr_fmt: StderrLogLayer = match log_format_from_env() {
         LogFormat::Json => tracing_subscriber::fmt::layer()
@@ -779,7 +779,7 @@ pub async fn run_main_with_transport_options(
         .try_init();
     if let Some(error) = state_db.diagnostic_logs_error() {
         tracing::warn!(
-            target: "codex_app_server::log_dir",
+            target: "omc_app_server::log_dir",
             { event.name = "diagnostic_database_unavailable", error },
             "diagnostic database unavailable"
         );
@@ -790,7 +790,7 @@ pub async fn run_main_with_transport_options(
         warn!(%err, "failed to raise managed app-server file descriptor limit");
     }
     for warning in runtime_options.legacy_option_warnings {
-        warn!(target: "codex_app_server::legacy_cli", "{warning}");
+        warn!(target: "omc_app_server::legacy_cli", "{warning}");
     }
     for warning in &config_warnings {
         match &warning.details {
@@ -857,7 +857,7 @@ pub async fn run_main_with_transport_options(
                 transport_event_tx.clone(),
                 transport_shutdown_token.clone(),
                 if cfg!(windows)
-                    && std::env::var_os(codex_app_server_transport::DAEMON_SHUTDOWN_SOCKET_ENV)
+                    && std::env::var_os(omc_app_server_transport::DAEMON_SHUTDOWN_SOCKET_ENV)
                         .is_some()
                 {
                     DaemonShutdownAccess::Managed
@@ -947,7 +947,7 @@ pub async fn run_main_with_transport_options(
     transport_accept_handles.push(remote_control_accept_handle);
 
     // Only the standalone server measures its local home, not embedded/cloud runtimes.
-    if let Some(metrics) = otel.as_ref().and_then(codex_otel::OtelProvider::metrics) {
+    if let Some(metrics) = otel.as_ref().and_then(omc_otel::OtelProvider::metrics) {
         codex_home_metrics::spawn(&config, metrics.clone(), transport_shutdown_token.clone());
     }
 
@@ -1116,7 +1116,7 @@ pub async fn run_main_with_transport_options(
                     }
                     let finished = snapshot_finished || shutdown_state.forced();
                     if finished {
-                        codex_rmcp_client::trace_mcp_oauth_shutdown(if shutdown_state.forced() {
+                        omc_rmcp_client::trace_mcp_oauth_shutdown(if shutdown_state.forced() {
                             "forced_shutdown_requested"
                         } else {
                             "shutdown_requested"
@@ -1325,7 +1325,7 @@ pub async fn run_main_with_transport_options(
             };
 
             if !transport_shutdown_token.is_cancelled() {
-                codex_rmcp_client::trace_mcp_oauth_shutdown(exit_reason);
+                omc_rmcp_client::trace_mcp_oauth_shutdown(exit_reason);
             }
             if let Some(task) = recovery_task {
                 task.abort();
@@ -1402,16 +1402,16 @@ struct StateDbInitResult {
 async fn init_sqlite_state_db_with_fresh_start_on_corruption(
     config: &Config,
 ) -> anyhow::Result<StateDbInitResult> {
-    let (result, backups) = codex_state::collect_runtime_db_backups(async {
+    let (result, backups) = omc_state::collect_runtime_db_backups(async {
         let mut attempted_backups = HashSet::new();
         loop {
             let err = match rollout_state_db::try_init(config).await {
                 Ok(state_db) => return Ok(state_db),
                 Err(err) => err,
             };
-            let database_path = codex_state::runtime_db_path_for_corruption_error(&err)
+            let database_path = omc_state::runtime_db_path_for_corruption_error(&err)
                 .unwrap_or_else(|| config.sqlite_config().state_db_path());
-            if !codex_state::is_sqlite_corruption_error(&err)
+            if !omc_state::is_sqlite_corruption_error(&err)
                 && !sqlite_home_is_blocking_file(database_path.as_path())
             {
                 return Err(err);
@@ -1427,7 +1427,7 @@ async fn init_sqlite_state_db_with_fresh_start_on_corruption(
                 "Codex local database at {} appears damaged. Moving it into a backup folder so the app server can rebuild it from saved data.",
                 database_path.display()
             ));
-            let backups = codex_state::backup_runtime_db_for_fresh_start(database_path.as_path())
+            let backups = omc_state::backup_runtime_db_for_fresh_start(database_path.as_path())
                 .await
                 .map_err(|backup_err| {
                     err.context(format!(

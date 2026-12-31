@@ -16,8 +16,8 @@ use crate::onboarding::trust_directory::TrustDirectorySelection;
 use crate::onboarding::trust_directory::TrustDirectoryWidget;
 use crate::startup_draft::StartupDraftPump;
 use crate::tui::Tui;
-use codex_app_server_protocol::Thread;
-use codex_protocol::config_types::TrustLevel;
+use omc_app_server_protocol::Thread;
+use omc_protocol::config_types::TrustLevel;
 use color_eyre::eyre::Result;
 use std::collections::VecDeque;
 use std::path::Path;
@@ -27,7 +27,7 @@ pub(crate) struct DirectoryTrustOptions<'a> {
     pub resumed_thread: Option<&'a Thread>,
     pub cancel: Option<TrustCancelAction>,
     /// Stop at the first interactive trust check so the caller can retry this resume when idle.
-    pub defer_resume: Option<codex_protocol::ThreadId>,
+    pub defer_resume: Option<omc_protocol::ThreadId>,
 }
 
 pub(crate) async fn check_directory_trust(

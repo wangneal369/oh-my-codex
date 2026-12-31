@@ -2,12 +2,12 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 
 use crate::connectors::connector_mention_slug;
-use codex_protocol::user_input::UserInput;
-use codex_skills::ToolMentionKind;
-use codex_skills::app_id_from_path;
-use codex_skills::extract_tool_mentions_with_sigil;
-use codex_skills::plugin_config_name_from_path;
-use codex_skills::tool_kind_for_path;
+use omc_protocol::user_input::UserInput;
+use omc_skills::ToolMentionKind;
+use omc_skills::app_id_from_path;
+use omc_skills::extract_tool_mentions_with_sigil;
+use omc_skills::plugin_config_name_from_path;
+use omc_skills::tool_kind_for_path;
 
 use crate::connectors;
 use crate::mention_syntax::PLUGIN_TEXT_MENTION_SIGIL;

@@ -1,13 +1,13 @@
 //! Explicit Unix-socket grants preserve managed-proxy network isolation.
 
 use super::*;
-use codex_network_proxy::ConfigReloader;
-use codex_network_proxy::ConfigReloaderFuture;
-use codex_network_proxy::ConfigState;
-use codex_network_proxy::NetworkProxy;
-use codex_network_proxy::NetworkProxyConfig;
-use codex_network_proxy::NetworkProxyConstraints;
-use codex_network_proxy::NetworkProxyState;
+use omc_network_proxy::ConfigReloader;
+use omc_network_proxy::ConfigReloaderFuture;
+use omc_network_proxy::ConfigState;
+use omc_network_proxy::NetworkProxy;
+use omc_network_proxy::NetworkProxyConfig;
+use omc_network_proxy::NetworkProxyConstraints;
+use omc_network_proxy::NetworkProxyState;
 use pretty_assertions::assert_eq;
 use std::os::unix::net::UnixListener;
 use std::os::unix::net::UnixStream;
@@ -182,7 +182,7 @@ print('socket policy verified')
         let state = ConfigState::new(
             config,
             NetworkProxyConstraints::default(),
-            codex_network_proxy::Platform::native(),
+            omc_network_proxy::Platform::native(),
         )
         .expect("valid managed network configuration");
         let network = NetworkProxy::builder()

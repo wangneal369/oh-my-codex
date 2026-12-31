@@ -1,14 +1,14 @@
 //! Freeze environment-dependent filesystem rules before encoding the Linux helper command.
 
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 use std::io;
 use std::os::unix::fs::MetadataExt;
 
@@ -176,7 +176,7 @@ fn bind_linux_paths(
     command_env: &std::collections::HashMap<String, String>,
     policy_cwd: &PathUri,
 ) -> io::Result<(Option<BoundCwd>, Option<AbsolutePathBuf>)> {
-    use codex_shell_command::shell_detect::get_user_home_path;
+    use omc_shell_command::shell_detect::get_user_home_path;
     use std::cell::LazyCell;
     use std::path::PathBuf;
 

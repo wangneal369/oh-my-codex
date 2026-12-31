@@ -127,7 +127,7 @@ mod streaming {
         let root = home.join(SESSIONS_SUBDIR);
         std::fs::create_dir(&root)?;
         let rg = home.join("gated-rg");
-        codex_utils_cargo_bin::write_executable(
+        omc_utils_cargo_bin::write_executable(
             &rg,
             r#"#!/bin/sh
 for root do :; done
@@ -267,7 +267,7 @@ async fn search_finds_archive_published_while_ripgrep_is_running() -> io::Result
     let target = root.join("rollout-target.jsonl");
     std::fs::write(&target, line)?;
     let rg = home.path().join("rg");
-    codex_utils_cargo_bin::write_executable(
+    omc_utils_cargo_bin::write_executable(
         &rg,
         "#!/bin/sh\nfor root do :; done\nprintf '%s\\0001\\n' \"$root/ready\"\nread release < \"$root/release\"\nexit 1\n",
     )?;

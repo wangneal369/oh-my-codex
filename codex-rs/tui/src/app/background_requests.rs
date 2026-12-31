@@ -16,27 +16,27 @@ use crate::app_event::RateLimitReadError;
 use crate::app_info::app_info_from_api;
 use crate::chatwidget::ThreadUsageOutcome;
 use crate::config_update::format_config_error;
-use codex_app_server_protocol::AppsListParams;
-use codex_app_server_protocol::AppsListResponse;
-use codex_app_server_protocol::ConsumeAccountRateLimitResetCreditParams;
-use codex_app_server_protocol::ConsumeAccountRateLimitResetCreditResponse;
-use codex_app_server_protocol::GetAccountRateLimitsParams;
-use codex_app_server_protocol::GetAccountTokenUsageParams;
-use codex_app_server_protocol::GetAccountTokenUsageResponse;
-use codex_app_server_protocol::MarketplaceAddParams;
-use codex_app_server_protocol::MarketplaceAddResponse;
-use codex_app_server_protocol::MarketplaceRemoveParams;
-use codex_app_server_protocol::MarketplaceRemoveResponse;
-use codex_app_server_protocol::MarketplaceUpgradeParams;
-use codex_app_server_protocol::MarketplaceUpgradeResponse;
-use codex_app_server_protocol::McpServerOauthLoginParams;
-use codex_app_server_protocol::RequestId;
+use omc_app_server_protocol::AppsListParams;
+use omc_app_server_protocol::AppsListResponse;
+use omc_app_server_protocol::ConsumeAccountRateLimitResetCreditParams;
+use omc_app_server_protocol::ConsumeAccountRateLimitResetCreditResponse;
+use omc_app_server_protocol::GetAccountRateLimitsParams;
+use omc_app_server_protocol::GetAccountTokenUsageParams;
+use omc_app_server_protocol::GetAccountTokenUsageResponse;
+use omc_app_server_protocol::MarketplaceAddParams;
+use omc_app_server_protocol::MarketplaceAddResponse;
+use omc_app_server_protocol::MarketplaceRemoveParams;
+use omc_app_server_protocol::MarketplaceRemoveResponse;
+use omc_app_server_protocol::MarketplaceUpgradeParams;
+use omc_app_server_protocol::MarketplaceUpgradeResponse;
+use omc_app_server_protocol::McpServerOauthLoginParams;
+use omc_app_server_protocol::RequestId;
 
 use crate::hooks_rpc::HooksListTarget;
 use crate::hooks_rpc::fetch_hooks_list;
 use crate::hooks_rpc::write_hook_trust;
 use crate::hooks_rpc::write_hook_trusts;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::AbsolutePathBuf;
 
 pub(super) const THREAD_USAGE_FETCH_TIMEOUT: std::time::Duration =
     std::time::Duration::from_secs(/*secs*/ 65);
@@ -720,7 +720,7 @@ impl App {
         if !config.feedback_enabled
             || chat.has_pending_submission()
             || !chat.has_chatgpt_account()
-            || config.model_provider_id != codex_model_provider_info::OPENAI_PROVIDER_ID
+            || config.model_provider_id != omc_model_provider_info::OPENAI_PROVIDER_ID
             || !config.model_provider.supports_codex_backend_routes()
             || config.features.enabled(Feature::RuntimeAgentInstances)
             || app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud
@@ -740,7 +740,7 @@ impl App {
         Some(FeedbackShareTarget {
             thread_id,
             turn_id,
-            share: codex_app_server_protocol::FeedbackModelRequestShare {
+            share: omc_app_server_protocol::FeedbackModelRequestShare {
                 user_id,
                 chatgpt_account_id,
             },
@@ -1113,7 +1113,7 @@ pub(super) async fn consume_rate_limit_reset_credit_request(
 
 pub(super) async fn fetch_workspace_messages(
     request_handle: AppServerRequestHandle,
-) -> Result<codex_app_server_protocol::GetWorkspaceMessagesResponse> {
+) -> Result<omc_app_server_protocol::GetWorkspaceMessagesResponse> {
     let request_id = RequestId::String(format!("workspace-messages-{}", Uuid::new_v4()));
     request_handle
         .request_typed(ClientRequest::GetWorkspaceMessages {
@@ -1127,9 +1127,9 @@ pub(super) async fn fetch_workspace_messages(
 pub(super) async fn send_add_credits_nudge_email(
     request_handle: AppServerRequestHandle,
     credit_type: AddCreditsNudgeCreditType,
-) -> Result<codex_app_server_protocol::AddCreditsNudgeEmailStatus> {
+) -> Result<omc_app_server_protocol::AddCreditsNudgeEmailStatus> {
     let request_id = RequestId::String(format!("add-credits-nudge-{}", Uuid::new_v4()));
-    let response: codex_app_server_protocol::SendAddCreditsNudgeEmailResponse = request_handle
+    let response: omc_app_server_protocol::SendAddCreditsNudgeEmailResponse = request_handle
         .request_typed(ClientRequest::SendAddCreditsNudgeEmail {
             request_id,
             params: SendAddCreditsNudgeEmailParams { credit_type },
@@ -1498,10 +1498,10 @@ mod tests {
     use crate::app::test_support::make_test_app;
     use app_test_support::ChatGptAuthFixture;
     use app_test_support::write_chatgpt_auth;
-    use codex_app_server_protocol::PluginMarketplaceEntry;
-    use codex_app_server_protocol::ThreadUsage;
-    use codex_config::types::AuthCredentialsStoreMode;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_app_server_protocol::PluginMarketplaceEntry;
+    use omc_app_server_protocol::ThreadUsage;
+    use omc_config::types::AuthCredentialsStoreMode;
+    use omc_utils_absolute_path::AbsolutePathBuf;
     use pretty_assertions::assert_eq;
 
     #[tokio::test]

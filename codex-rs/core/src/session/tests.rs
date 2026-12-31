@@ -2,11 +2,11 @@ use crate::McpRefreshReason;
 use crate::SleepFuture;
 use crate::SleepRequest;
 use crate::agent::LocalAgentControl;
-use codex_mcp::McpServerKey;
-use codex_protocol::ContextWindowId;
-use codex_protocol::RequestCountry;
-use codex_thread_context_ids_test_support::thread_context_ids;
-use codex_thread_store::ThreadPersistenceMetadata;
+use omc_mcp::McpServerKey;
+use omc_protocol::ContextWindowId;
+use omc_protocol::RequestCountry;
+use omc_thread_context_ids_test_support::thread_context_ids;
+use omc_thread_store::ThreadPersistenceMetadata;
 #[path = "compaction_replay_tests.rs"]
 mod compaction_replay_tests;
 
@@ -59,80 +59,80 @@ use crate::shell_snapshot::ShellSnapshot;
 use crate::test_support::models_manager_with_provider;
 use crate::tools::format_exec_output_str;
 use crate::tools::registry::ToolRegistry;
-use codex_analytics::CompactionPhase;
-use codex_analytics::CompactionReason;
-use codex_config::ConfigLayerStack;
-use codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
-use codex_config::LoaderOverrides;
-use codex_config::NetworkConstraints;
-use codex_config::NetworkDomainPermissionToml;
-use codex_config::NetworkDomainPermissionsToml;
-use codex_config::RequirementSource;
-use codex_config::Sourced;
-use codex_config::loader::project_trust_key;
-use codex_config::types::McpServerConfig;
-use codex_config::types::McpServerTransportConfig;
-use codex_config::types::ToolSuggestDisabledTool;
-use codex_config::types::WindowsSandboxModeToml;
+use omc_analytics::CompactionPhase;
+use omc_analytics::CompactionReason;
+use omc_config::ConfigLayerStack;
+use omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
+use omc_config::LoaderOverrides;
+use omc_config::NetworkConstraints;
+use omc_config::NetworkDomainPermissionToml;
+use omc_config::NetworkDomainPermissionsToml;
+use omc_config::RequirementSource;
+use omc_config::Sourced;
+use omc_config::loader::project_trust_key;
+use omc_config::types::McpServerConfig;
+use omc_config::types::McpServerTransportConfig;
+use omc_config::types::ToolSuggestDisabledTool;
+use omc_config::types::WindowsSandboxModeToml;
 use core_test_support::test_codex::TurnInputRequest as ExternalTurnInputRequest;
 
-use codex_features::Feature;
-use codex_file_system::FileSystemSandboxContext;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_http_client::RouteAwareClientPool;
-use codex_login::CodexAuth;
-use codex_login::auth::AgentIdentityAuthPolicy;
-use codex_model_provider::create_model_provider;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::built_in_model_providers;
-use codex_models_manager::model_info;
-use codex_models_manager::test_support::construct_model_info_offline_for_tests;
-use codex_models_manager::test_support::get_model_offline_for_tests;
-use codex_prompts::render_model_instructions;
-use codex_protocol::AgentPath;
-use codex_protocol::ResponseItemId;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::config_types::TrustLevel;
-use codex_protocol::exec_output::ExecToolCallOutput;
-use codex_protocol::models::AgentMessageInputContent;
-use codex_protocol::models::FileSystemPermissions;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::SandboxEnforcement;
-use codex_protocol::openai_models::ModelServiceTier;
-use codex_protocol::openai_models::ToolMode;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSandboxPolicyContext;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::SandboxPolicy;
-use codex_protocol::protocol::TurnEnvironmentSelections;
-use codex_protocol::request_permissions::PermissionGrantScope;
-use codex_protocol::request_permissions::RequestPermissionProfile;
-use codex_protocol::sandbox::SandboxOverride;
-use codex_protocol::turn_input::TurnInput as SubmittedTurnInput;
-use codex_protocol::turn_input::TurnInputMode;
-use codex_protocol::turn_input::TurnInputRequest;
-use codex_protocol::turn_input::TurnInputSubmission;
-use codex_rollout_trace::RolloutStatus;
-use codex_rollout_trace::ThreadStartedTraceMetadata;
-use codex_rollout_trace::ThreadTraceContext;
-use codex_rollout_trace::replay_bundle;
-use codex_tools::ToolSpec;
-use codex_utils_path_uri::PathUri;
+use omc_features::Feature;
+use omc_file_system::FileSystemSandboxContext;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_http_client::RouteAwareClientPool;
+use omc_login::CodexAuth;
+use omc_login::auth::AgentIdentityAuthPolicy;
+use omc_model_provider::create_model_provider;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::built_in_model_providers;
+use omc_models_manager::model_info;
+use omc_models_manager::test_support::construct_model_info_offline_for_tests;
+use omc_models_manager::test_support::get_model_offline_for_tests;
+use omc_prompts::render_model_instructions;
+use omc_protocol::AgentPath;
+use omc_protocol::ResponseItemId;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::config_types::TrustLevel;
+use omc_protocol::exec_output::ExecToolCallOutput;
+use omc_protocol::models::AgentMessageInputContent;
+use omc_protocol::models::FileSystemPermissions;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::SandboxEnforcement;
+use omc_protocol::openai_models::ModelServiceTier;
+use omc_protocol::openai_models::ToolMode;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSandboxPolicyContext;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::SandboxPolicy;
+use omc_protocol::protocol::TurnEnvironmentSelections;
+use omc_protocol::request_permissions::PermissionGrantScope;
+use omc_protocol::request_permissions::RequestPermissionProfile;
+use omc_protocol::sandbox::SandboxOverride;
+use omc_protocol::turn_input::TurnInput as SubmittedTurnInput;
+use omc_protocol::turn_input::TurnInputMode;
+use omc_protocol::turn_input::TurnInputRequest;
+use omc_protocol::turn_input::TurnInputSubmission;
+use omc_rollout_trace::RolloutStatus;
+use omc_rollout_trace::ThreadStartedTraceMetadata;
+use omc_rollout_trace::ThreadTraceContext;
+use omc_rollout_trace::replay_bundle;
+use omc_tools::ToolSpec;
+use omc_utils_path_uri::PathUri;
 use std::collections::BTreeMap;
 use tracing::Span;
 
@@ -153,67 +153,67 @@ use crate::tools::handlers::RequestPermissionsHandler;
 use crate::tools::registry::ToolExecutor;
 use crate::tools::router::ToolCallSource;
 use crate::turn_diff_tracker::TurnDiffTracker;
-use codex_config::config_toml::ConfigToml;
-use codex_config::config_toml::ProjectConfig;
-use codex_config::permissions_toml::FilesystemPermissionToml;
-use codex_config::permissions_toml::FilesystemPermissionsToml;
-use codex_config::permissions_toml::NetworkToml;
-use codex_config::permissions_toml::PermissionProfileToml;
-use codex_config::permissions_toml::PermissionsToml;
-use codex_execpolicy::Decision;
-use codex_execpolicy::NetworkRuleProtocol;
-use codex_execpolicy::Policy;
-use codex_history::CodexHarnessMetadata;
-use codex_history::CompactedItem;
-use codex_history::InitialHistory;
-use codex_history::ResponseItemEnvelope;
-use codex_history::ResumedHistory;
-use codex_history::RolloutItem;
+use omc_config::config_toml::ConfigToml;
+use omc_config::config_toml::ProjectConfig;
+use omc_config::permissions_toml::FilesystemPermissionToml;
+use omc_config::permissions_toml::FilesystemPermissionsToml;
+use omc_config::permissions_toml::NetworkToml;
+use omc_config::permissions_toml::PermissionProfileToml;
+use omc_config::permissions_toml::PermissionsToml;
+use omc_execpolicy::Decision;
+use omc_execpolicy::NetworkRuleProtocol;
+use omc_execpolicy::Policy;
+use omc_history::CodexHarnessMetadata;
+use omc_history::CompactedItem;
+use omc_history::InitialHistory;
+use omc_history::ResponseItemEnvelope;
+use omc_history::ResumedHistory;
+use omc_history::RolloutItem;
 #[cfg(windows)]
-use codex_network_proxy::ManagedProxyRouting;
-use codex_network_proxy::NetworkProxyConfig;
-use codex_otel::MetricsClient;
-use codex_otel::MetricsConfig;
-use codex_otel::TelemetryAuthMode;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::items::HookPromptFragment;
-use codex_protocol::items::build_hook_prompt_message;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::InternalChatMessageMetadataPassthrough;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::ConversationAudioParams;
-use codex_protocol::protocol::CreditsSnapshot;
-use codex_protocol::protocol::GranularApprovalConfig;
-use codex_protocol::protocol::HistoryPosition;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::NetworkApprovalProtocol;
-use codex_protocol::protocol::RateLimitSnapshot;
-use codex_protocol::protocol::RateLimitWindow;
-use codex_protocol::protocol::RealtimeAudioFrame;
-use codex_protocol::protocol::RealtimeConversationListVoicesResponseEvent;
-use codex_protocol::protocol::RealtimeVoice;
-use codex_protocol::protocol::RealtimeVoicesList;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::SessionMetaLine;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TokenCountEvent;
-use codex_protocol::protocol::TokenUsage;
-use codex_protocol::protocol::TokenUsageInfo;
-use codex_protocol::protocol::TokenUsageRecord;
-use codex_protocol::protocol::TurnAbortedEvent;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_protocol::protocol::TurnStartedEvent;
-use codex_protocol::protocol::UserMessageEvent;
-use codex_protocol::protocol::W3cTraceContext;
-use codex_rmcp_client::ElicitationAction;
+use omc_network_proxy::ManagedProxyRouting;
+use omc_network_proxy::NetworkProxyConfig;
+use omc_otel::MetricsClient;
+use omc_otel::MetricsConfig;
+use omc_otel::TelemetryAuthMode;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::items::HookPromptFragment;
+use omc_protocol::items::build_hook_prompt_message;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::InternalChatMessageMetadataPassthrough;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::ConversationAudioParams;
+use omc_protocol::protocol::CreditsSnapshot;
+use omc_protocol::protocol::GranularApprovalConfig;
+use omc_protocol::protocol::HistoryPosition;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::NetworkApprovalProtocol;
+use omc_protocol::protocol::RateLimitSnapshot;
+use omc_protocol::protocol::RateLimitWindow;
+use omc_protocol::protocol::RealtimeAudioFrame;
+use omc_protocol::protocol::RealtimeConversationListVoicesResponseEvent;
+use omc_protocol::protocol::RealtimeVoice;
+use omc_protocol::protocol::RealtimeVoicesList;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::SessionMetaLine;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TokenCountEvent;
+use omc_protocol::protocol::TokenUsage;
+use omc_protocol::protocol::TokenUsageInfo;
+use omc_protocol::protocol::TokenUsageRecord;
+use omc_protocol::protocol::TurnAbortedEvent;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_protocol::protocol::TurnStartedEvent;
+use omc_protocol::protocol::UserMessageEvent;
+use omc_protocol::protocol::W3cTraceContext;
+use omc_rmcp_client::ElicitationAction;
 use core_test_support::PathBufExt;
 use core_test_support::PathExt;
 use core_test_support::context_snapshot;
@@ -247,8 +247,8 @@ use wiremock::ResponseTemplate;
 
 use uuid::Uuid;
 
-use codex_protocol::mcp::CallToolResult as McpCallToolResult;
-use codex_rollout::RolloutImageMode;
+use omc_protocol::mcp::CallToolResult as McpCallToolResult;
+use omc_rollout::RolloutImageMode;
 use pretty_assertions::assert_eq;
 use serde::Deserialize;
 use serde_json::json;
@@ -257,9 +257,9 @@ use std::sync::Arc;
 use std::sync::OnceLock;
 use std::time::Duration as StdDuration;
 
-pub(crate) fn mcp_config_for_test(config: &crate::config::Config) -> Arc<codex_mcp::McpConfig> {
+pub(crate) fn mcp_config_for_test(config: &crate::config::Config) -> Arc<omc_mcp::McpConfig> {
     Arc::new(config.to_mcp_config_with_loaded_plugins(
-        &codex_core_plugins::PluginLoadOutcome::default(),
+        &omc_core_plugins::PluginLoadOutcome::default(),
         std::iter::empty(),
     ))
 }
@@ -321,14 +321,14 @@ impl StepContext {
             },
             turn: Arc::clone(&turn),
             inherited_environments: environments.clone(),
-            environment_names: codex_environment_id::EnvironmentNames::Registered,
+            environment_names: omc_environment_id::EnvironmentNames::Registered,
             environments,
             executor_hook_sources: Vec::new(),
             serving_assessment: None,
             guardian_probe: None,
             hook_rewrote_input: false,
-            extension_data: Arc::new(codex_extension_api::ExtensionData::new(turn.sub_id.clone())),
-            mcp: Arc::new(codex_mcp::McpBinding::empty(mcp_config_for_test(
+            extension_data: Arc::new(omc_extension_api::ExtensionData::new(turn.sub_id.clone())),
+            mcp: Arc::new(omc_mcp::McpBinding::empty(mcp_config_for_test(
                 &turn.config,
             ))),
             tool_router: Arc::new(ToolRouter::from_parts(
@@ -543,7 +543,7 @@ async fn request_mcp_server_elicitation_waits_for_user_response(
             session
                 .request_mcp_server_elicitation(
                     &turn_context,
-                    codex_mcp::McpServerKey::unscoped("codex_apps"),
+                    omc_mcp::McpServerKey::unscoped("codex_apps"),
                     RequestId::String("request-1".into()),
                     request,
                 )
@@ -559,11 +559,11 @@ async fn request_mcp_server_elicitation_waits_for_user_response(
     };
     assert_eq!(
         event,
-        codex_protocol::approvals::ElicitationRequestEvent {
+        omc_protocol::approvals::ElicitationRequestEvent {
             turn_id: Some(turn_context.sub_id.clone()),
             server_name: "codex_apps".to_string(),
             environment_id: None,
-            id: codex_protocol::mcp::RequestId::String("request-1".to_string()),
+            id: omc_protocol::mcp::RequestId::String("request-1".to_string()),
             request,
         }
     );
@@ -665,14 +665,14 @@ fn test_model_client_session() -> crate::client::ModelClientSession {
     let thread_id = ThreadId::try_from("00000000-0000-4000-8000-000000000001")
         .expect("test thread id should be valid");
     crate::client::ModelClient::new(
-        codex_model_provider::create_model_provider(
+        omc_model_provider::create_model_provider(
             ModelProviderInfo::create_openai_provider(/*base_url*/ None),
             /*auth_manager*/ None,
         ),
         AgentIdentityAuthPolicy::JwtOnly,
         thread_id,
         thread_context_ids(),
-        codex_protocol::protocol::SessionSource::Exec,
+        omc_protocol::protocol::SessionSource::Exec,
         "test_originator".to_string(),
         /*model_verbosity*/ None,
         /*content_item_kinds_enabled*/ true,
@@ -684,7 +684,7 @@ fn test_model_client_session() -> crate::client::ModelClientSession {
         /*output_token_replay_enabled*/ false,
         /*attestation_provider*/ None,
         HttpClientFactory::new(OutboundProxyPolicy::ReqwestDefault),
-        codex_model_provider::WorkspaceRoutingContext::new(
+        omc_model_provider::WorkspaceRoutingContext::new(
             "https://chatgpt.com/backend-api".into(),
         ),
         Vec::new(),
@@ -781,7 +781,7 @@ async fn write_project_trust_config(
     trusted_projects: &[(&Path, TrustLevel)],
 ) -> std::io::Result<()> {
     tokio::fs::write(
-        codex_home.join(codex_config::CONFIG_TOML_FILE),
+        codex_home.join(omc_config::CONFIG_TOML_FILE),
         toml::to_string(&ConfigToml {
             projects: Some(
                 trusted_projects
@@ -805,7 +805,7 @@ async fn write_project_trust_config(
 
 async fn preview_session_start_hooks(
     config: &crate::config::Config,
-) -> std::io::Result<Vec<codex_protocol::protocol::HookRunSummary>> {
+) -> std::io::Result<Vec<omc_protocol::protocol::HookRunSummary>> {
     let thread_id = ThreadId::new();
     let (hooks, _result_receiver) = Hooks::new(
         HooksConfig {
@@ -823,14 +823,14 @@ async fn preview_session_start_hooks(
     .expect("initialize hooks for session-start preview");
 
     Ok(
-        hooks.preview_session_start(&codex_hooks::SessionStartRequest {
+        hooks.preview_session_start(&omc_hooks::SessionStartRequest {
             session_id: thread_id,
             cwd: config.cwd.clone(),
             transcript_path: None,
             model: "gpt-5.2".to_string(),
             permission_mode: "default".to_string(),
-            target: codex_hooks::StartHookTarget::SessionStart {
-                source: codex_hooks::SessionStartSource::Startup,
+            target: omc_hooks::StartHookTarget::SessionStart {
+                source: omc_hooks::SessionStartSource::Startup,
             },
         }),
     )
@@ -1059,8 +1059,8 @@ async fn new_turn_refreshes_managed_network_proxy_for_sandbox_change(
         Some(requirements),
         &initial_permission_profile,
     )?;
-    let network_policy_decider: Arc<dyn codex_network_proxy::NetworkPolicyDecider> =
-        Arc::new(|_request| async { codex_network_proxy::NetworkDecision::ask("not_allowed") });
+    let network_policy_decider: Arc<dyn omc_network_proxy::NetworkPolicyDecider> =
+        Arc::new(|_request| async { omc_network_proxy::NetworkDecision::ask("not_allowed") });
     let (started_proxy, _) = Session::start_managed_network_proxy(
         &spec,
         &Policy::empty(),
@@ -1151,7 +1151,7 @@ async fn new_turn_refreshes_managed_network_proxy_for_sandbox_change(
 async fn switching_profiles_updates_live_transparent_tcp() -> anyhow::Result<()> {
     let home = tempfile::tempdir()?;
     std::fs::write(
-        home.path().join(codex_config::CONFIG_TOML_FILE),
+        home.path().join(omc_config::CONFIG_TOML_FILE),
         r#"
 default_permissions = "explicit"
 features.network_proxy = true
@@ -1276,7 +1276,7 @@ async fn danger_full_access_tool_attempts_do_not_enforce_managed_network() -> an
         ) -> std::io::Result<crate::tools::sandboxing::ApprovalAction> {
             Ok(crate::tools::sandboxing::ApprovalAction::ExecCommand {
                 id: call_id.to_string(),
-                environment_id: codex_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
+                environment_id: omc_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
                 command: Vec::new(),
                 hook_command: String::new(),
                 cwd: PathUri::from_abs_path(&std::env::temp_dir().abs()),
@@ -1336,7 +1336,7 @@ async fn danger_full_access_tool_attempts_do_not_enforce_managed_network() -> an
             RequirementSource::LegacyManagedConfigTomlFromMdm,
         ));
         let mut requirements_toml = config.config_layer_stack.requirements_toml().clone();
-        requirements_toml.network = Some(codex_config::NetworkRequirementsToml {
+        requirements_toml.network = Some(omc_config::NetworkRequirementsToml {
             enabled: Some(true),
             ..Default::default()
         });
@@ -1355,7 +1355,7 @@ async fn danger_full_access_tool_attempts_do_not_enforce_managed_network() -> an
         session: Arc::clone(&session),
         step_context: StepContext::for_test(Arc::clone(&turn)),
         call_id: "probe-call".to_string(),
-        tool_name: codex_tools::ToolName::plain("probe"),
+        tool_name: omc_tools::ToolName::plain("probe"),
     };
 
     orchestrator
@@ -1542,7 +1542,7 @@ async fn reload_user_config_layer_updates_effective_apps_config() {
         .and_then(|table| table.get("apps"))
         .cloned()
         .expect("apps table");
-    let apps = codex_config::types::AppsConfigToml::deserialize(apps_toml)
+    let apps = omc_config::types::AppsConfigToml::deserialize(apps_toml)
         .expect("deserialize apps config");
     let app = apps
         .apps
@@ -1636,7 +1636,7 @@ async fn reload_user_config_layer_updates_base_and_selected_profile_layers() {
         config
             .config_layer_stack
             .get_user_config_file()
-            .map(codex_utils_absolute_path::AbsolutePathBuf::as_path),
+            .map(omc_utils_absolute_path::AbsolutePathBuf::as_path),
         Some(profile_config_path.as_path())
     );
     let effective_user_config = config
@@ -1713,7 +1713,7 @@ async fn reload_user_config_layer_refreshes_hooks() -> anyhow::Result<()> {
     let codex_home = session.codex_home().await;
     std::fs::create_dir_all(&codex_home)?;
     let config_toml_path = codex_home.join(CONFIG_TOML_FILE);
-    let user_config: codex_config::TomlValue = serde_json::from_value(serde_json::json!({
+    let user_config: omc_config::TomlValue = serde_json::from_value(serde_json::json!({
         "hooks": {
             "SessionStart": [{
                 "hooks": [{
@@ -1724,20 +1724,20 @@ async fn reload_user_config_layer_refreshes_hooks() -> anyhow::Result<()> {
         },
     }))?;
 
-    let request = codex_hooks::SessionStartRequest {
+    let request = omc_hooks::SessionStartRequest {
         session_id: session.thread_id,
         cwd: session.get_config().await.cwd.clone(),
         transcript_path: None,
         model: "gpt-5.2".to_string(),
         permission_mode: "default".to_string(),
-        target: codex_hooks::StartHookTarget::SessionStart {
-            source: codex_hooks::SessionStartSource::Startup,
+        target: omc_hooks::StartHookTarget::SessionStart {
+            source: omc_hooks::SessionStartSource::Startup,
         },
     };
     assert!(session.hooks().preview_session_start(&request).is_empty());
 
     let config = session.get_config().await;
-    let hook_list = codex_hooks::list_hooks(codex_hooks::HooksConfig {
+    let hook_list = omc_hooks::list_hooks(omc_hooks::HooksConfig {
         feature_enabled: true,
         config_layer_stack: Some(
             config
@@ -1745,15 +1745,15 @@ async fn reload_user_config_layer_refreshes_hooks() -> anyhow::Result<()> {
                 .with_user_config(&config_toml_path, user_config.clone())
                 .expect("hook user config should be valid"),
         ),
-        ..codex_hooks::HooksConfig::default()
+        ..omc_hooks::HooksConfig::default()
     });
     assert_eq!(hook_list.hooks.len(), 1);
     assert_eq!(
         hook_list.hooks[0].trust_status,
-        codex_protocol::protocol::HookTrustStatus::Untrusted
+        omc_protocol::protocol::HookTrustStatus::Untrusted
     );
 
-    let trusted_user_config: codex_config::TomlValue = serde_json::from_value(serde_json::json!({
+    let trusted_user_config: omc_config::TomlValue = serde_json::from_value(serde_json::json!({
         "hooks": {
             "SessionStart": [{
                 "hooks": [{
@@ -1795,14 +1795,14 @@ async fn refresh_runtime_config_refreshes_hooks() -> anyhow::Result<()> {
     struct NormalizedHookIdentity {
         event_name: &'static str,
         #[serde(flatten)]
-        group: codex_config::MatcherGroup,
+        group: omc_config::MatcherGroup,
     }
     let trusted_hash = {
         let identity = NormalizedHookIdentity {
             event_name: "session_start",
-            group: codex_config::MatcherGroup {
+            group: omc_config::MatcherGroup {
                 matcher: None,
-                hooks: vec![codex_config::HookHandlerConfig::Command {
+                hooks: vec![omc_config::HookHandlerConfig::Command {
                     command: "python3 /tmp/user.py".to_string(),
                     command_windows: None,
                     timeout_sec: Some(600),
@@ -1814,11 +1814,11 @@ async fn refresh_runtime_config_refreshes_hooks() -> anyhow::Result<()> {
                 }],
             },
         };
-        let identity = codex_config::TomlValue::try_from(identity)?;
-        codex_config::version_for_toml(&identity)
+        let identity = omc_config::TomlValue::try_from(identity)?;
+        omc_config::version_for_toml(&identity)
     };
     let hook_key = format!("{}:session_start:0:0", config_toml_path.display());
-    let trusted_user_config: codex_config::TomlValue = serde_json::from_value(serde_json::json!({
+    let trusted_user_config: omc_config::TomlValue = serde_json::from_value(serde_json::json!({
         "hooks": {
             "SessionStart": [{
                 "hooks": [{
@@ -1835,14 +1835,14 @@ async fn refresh_runtime_config_refreshes_hooks() -> anyhow::Result<()> {
     }))?;
     std::fs::write(&config_toml_path, toml::to_string(&trusted_user_config)?)?;
 
-    let request = codex_hooks::SessionStartRequest {
+    let request = omc_hooks::SessionStartRequest {
         session_id: session.thread_id,
         cwd: session.get_config().await.cwd.clone(),
         transcript_path: None,
         model: "gpt-5.2".to_string(),
         permission_mode: "default".to_string(),
-        target: codex_hooks::StartHookTarget::SessionStart {
-            source: codex_hooks::SessionStartSource::Startup,
+        target: omc_hooks::StartHookTarget::SessionStart {
+            source: omc_hooks::SessionStartSource::Startup,
         },
     };
     assert!(session.hooks().preview_session_start(&request).is_empty());
@@ -1934,7 +1934,7 @@ disabled_tools = [
         .and_then(|table| table.get("apps"))
         .cloned()
         .expect("apps table");
-    let apps = codex_config::types::AppsConfigToml::deserialize(apps_toml)
+    let apps = omc_config::types::AppsConfigToml::deserialize(apps_toml)
         .expect("deserialize apps config");
     let app = apps
         .apps
@@ -1973,11 +1973,11 @@ async fn refresh_mcp_config_replaces_managed_server_and_plugin_requirements(reje
         let mut layers: Vec<_> = config
             .config_layer_stack
             .all_layers_low_to_high()
-            .filter(|layer| !matches!(layer.name, codex_config::ConfigLayerSource::SessionFlags))
+            .filter(|layer| !matches!(layer.name, omc_config::ConfigLayerSource::SessionFlags))
             .cloned()
             .collect();
-        layers.push(codex_config::ConfigLayerEntry::new(
-            codex_config::ConfigLayerSource::SessionFlags,
+        layers.push(omc_config::ConfigLayerEntry::new(
+            omc_config::ConfigLayerSource::SessionFlags,
             toml::from_str("features = 'invalid retained features'").unwrap(),
         ));
         config.config_layer_stack = ConfigLayerStack::new(
@@ -1999,13 +1999,13 @@ async fn refresh_mcp_config_replaces_managed_server_and_plugin_requirements(reje
         "enabled": true
     }))
     .expect("valid test MCP server");
-    let requirement = serde_json::from_value::<codex_config::McpServerRequirement>(json!({
+    let requirement = serde_json::from_value::<omc_config::McpServerRequirement>(json!({
         "identity": { "url": "https://example.com/mcp" }
     }))
     .expect("valid managed MCP requirement");
     let plugin_requirements = std::collections::BTreeMap::from([(
         "example-plugin".to_string(),
-        codex_config::PluginRequirementsToml {
+        omc_config::PluginRequirementsToml {
             mcp_servers: Some(std::collections::BTreeMap::from([(
                 "beta".to_string(),
                 requirement.clone(),
@@ -2024,7 +2024,7 @@ async fn refresh_mcp_config_replaces_managed_server_and_plugin_requirements(reje
         .features
         .set_enabled(Feature::CodexAppsMcp20260728, apps_protocol_enabled)
         .expect("set Codex Apps MCP protocol rollout");
-    next_config.mcp_servers = codex_config::Constrained::normalized(
+    next_config.mcp_servers = omc_config::Constrained::normalized(
         HashMap::from([("beta".to_string(), server.clone())]),
         |mut servers: HashMap<String, McpServerConfig>| {
             servers.retain(|name, _| name == "beta");
@@ -2042,7 +2042,7 @@ async fn refresh_mcp_config_replaces_managed_server_and_plugin_requirements(reje
         plugin_requirements.clone(),
         RequirementSource::LegacyManagedConfigTomlFromMdm,
     ));
-    let feature_requirements: codex_config::FeatureRequirementsToml =
+    let feature_requirements: omc_config::FeatureRequirementsToml =
         serde_json::from_value(json!({"secret_auth_storage": false})).unwrap();
     requirements.feature_requirements = Some(Sourced::new(
         feature_requirements.clone(),
@@ -2343,11 +2343,11 @@ async fn item_completion_without_a_start_uses_completion_timestamp() {
 #[tokio::test]
 async fn subagent_activity_emits_matching_start_and_completion() {
     let (session, turn_context, rx) = make_session_and_context_with_rx().await;
-    let item = codex_protocol::items::SubAgentActivityItem {
+    let item = omc_protocol::items::SubAgentActivityItem {
         model: Some("requested-model".to_string()),
-        reasoning_effort: Some(codex_protocol::openai_models::ReasoningEffort::High),
+        reasoning_effort: Some(omc_protocol::openai_models::ReasoningEffort::High),
         id: "activity-1".to_string(),
-        kind: codex_protocol::protocol::SubAgentActivityKind::Started,
+        kind: omc_protocol::protocol::SubAgentActivityKind::Started,
         agent_thread_id: ThreadId::new(),
         agent_path: AgentPath::root(),
     };
@@ -2384,8 +2384,8 @@ async fn inter_agent_communication_waits_for_confirmed_delivery_persistence() {
     let rollout_path = attach_thread_persistence(&mut session).await;
     let session = Arc::new(session);
     let checkpoint = thread_settings::acquire_persistence_lock(&session).await;
-    let message = codex_history::RetainedUserMessage {
-        origin: codex_history::UserInputOrigin::User,
+    let message = omc_history::RetainedUserMessage {
+        origin: omc_history::UserInputOrigin::User,
         turn_id: turn_context.sub_id.clone(),
         message_id: Some("send".to_owned()),
         text: "May I publish?".to_owned(),
@@ -2421,7 +2421,7 @@ async fn inter_agent_communication_waits_for_confirmed_delivery_persistence() {
     );
     // Confirm another send while communication waits for the earlier delivery.
     let (later, _) =
-        session.record_delivered_assistant_message(codex_history::RetainedUserMessage {
+        session.record_delivered_assistant_message(omc_history::RetainedUserMessage {
             message_id: Some("later".to_owned()),
             text: "Actually, wait.".to_owned(),
             ..message.clone()
@@ -2444,7 +2444,7 @@ async fn inter_agent_communication_waits_for_confirmed_delivery_persistence() {
         .iter()
         .filter_map(|item| match item {
             RolloutItem::RetainedContext(
-                codex_history::RetainedContextEvent::DeliveredAssistantMessage {
+                omc_history::RetainedContextEvent::DeliveredAssistantMessage {
                     acceptance_order,
                     ..
                 },
@@ -2468,11 +2468,11 @@ async fn inter_agent_communication_waits_for_confirmed_delivery_persistence() {
     let replayed = session
         .reconstruct_history_from_rollout(&replay_turn, &resumed.history)
         .await;
-    let delivery_sources = |context: &codex_history::RetainedContext| {
+    let delivery_sources = |context: &omc_history::RetainedContext| {
         context
             .ordered_entries()
             .filter_map(|(_, entry)| match entry {
-                codex_history::RetainedContextEntry::AssistantMessage(_) => Some(
+                omc_history::RetainedContextEntry::AssistantMessage(_) => Some(
                     context
                         .source(entry)
                         .expect("confirmed delivery has a revision"),
@@ -2501,7 +2501,7 @@ async fn inter_agent_communication_waits_for_confirmed_delivery_persistence() {
     history.extend([
         RolloutItem::Compacted(Box::new(compacted)),
         RolloutItem::EventMsg(EventMsg::ThreadRolledBack(
-            codex_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
+            omc_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
         )),
     ]);
     let replayed = session
@@ -2511,7 +2511,7 @@ async fn inter_agent_communication_waits_for_confirmed_delivery_persistence() {
         .retained_context
         .ordered_entries()
         .filter_map(|(_, entry)| {
-            if let codex_history::RetainedContextEntry::AssistantMessage(message) = entry {
+            if let omc_history::RetainedContextEntry::AssistantMessage(message) = entry {
                 Some(message.clone())
             } else {
                 None
@@ -2622,9 +2622,9 @@ async fn annotated_history_uses_explicit_model_without_a_step(
     .await;
     let mut model_info = turn_context.model_info().as_ref().clone();
     model_info.truncation_policy = if byte_policy {
-        codex_protocol::openai_models::TruncationPolicyConfig::bytes(/*limit*/ 101)
+        omc_protocol::openai_models::TruncationPolicyConfig::bytes(/*limit*/ 101)
     } else {
-        codex_protocol::openai_models::TruncationPolicyConfig::tokens(/*limit*/ 4)
+        omc_protocol::openai_models::TruncationPolicyConfig::tokens(/*limit*/ 4)
     };
     let text = "diagnostic line\n".repeat(50);
     let mut item = ResponseItem::FunctionCallOutput {
@@ -2680,9 +2680,9 @@ async fn annotated_history_uses_explicit_model_without_a_step(
         else {
             unreachable!("fixture is a tool output");
         };
-        output.body = FunctionCallOutputBody::Text(codex_utils_output_truncation::truncate_text(
+        output.body = FunctionCallOutputBody::Text(omc_utils_output_truncation::truncate_text(
             &text,
-            codex_utils_output_truncation::TruncationPolicy::Tokens(expected_budget),
+            omc_utils_output_truncation::TruncationPolicy::Tokens(expected_budget),
         ));
     }
     assert_eq!(session.clone_history().await.annotated_items(), &expected);
@@ -3229,14 +3229,14 @@ async fn record_token_usage_info_notifies_extension_contributors(
         records: Arc<std::sync::Mutex<Vec<RecordedTokenUsage>>>,
     }
 
-    impl codex_extension_api::TokenUsageContributor for TokenUsageRecorder {
+    impl omc_extension_api::TokenUsageContributor for TokenUsageRecorder {
         fn on_token_usage<'a>(
             &'a self,
-            session_store: &'a codex_extension_api::ExtensionData,
-            thread_store: &'a codex_extension_api::ExtensionData,
-            turn_store: &'a codex_extension_api::ExtensionData,
+            session_store: &'a omc_extension_api::ExtensionData,
+            thread_store: &'a omc_extension_api::ExtensionData,
+            turn_store: &'a omc_extension_api::ExtensionData,
             token_usage: &'a TokenUsageInfo,
-        ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+        ) -> omc_extension_api::ExtensionFuture<'a, ()> {
             Box::pin(async move {
                 self.records
                     .lock()
@@ -3255,7 +3255,7 @@ async fn record_token_usage_info_notifies_extension_contributors(
 
     let (mut session, turn_context) = make_session_and_context().await;
     let records = Arc::new(std::sync::Mutex::new(Vec::new()));
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
     builder.token_usage_contributor(Arc::new(TokenUsageRecorder {
         records: Arc::clone(&records),
     }));
@@ -3390,11 +3390,11 @@ async fn turn_start_lifecycle_exposes_turn_metadata_and_token_baseline() {
         records: Arc<std::sync::Mutex<Vec<RecordedTurnStart>>>,
     }
 
-    impl codex_extension_api::TurnLifecycleContributor for TurnStartRecorder {
+    impl omc_extension_api::TurnLifecycleContributor for TurnStartRecorder {
         fn on_turn_start<'a>(
             &'a self,
-            input: codex_extension_api::TurnStartInput<'a>,
-        ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+            input: omc_extension_api::TurnStartInput<'a>,
+        ) -> omc_extension_api::ExtensionFuture<'a, ()> {
             Box::pin(async move {
                 self.records
                     .lock()
@@ -3421,7 +3421,7 @@ async fn turn_start_lifecycle_exposes_turn_metadata_and_token_baseline() {
 
     let (mut session, turn_context) = make_session_and_context().await;
     let records = Arc::new(std::sync::Mutex::new(Vec::new()));
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
     builder.turn_lifecycle_contributor(Arc::new(TurnStartRecorder {
         records: Arc::clone(&records),
     }));
@@ -3471,7 +3471,7 @@ async fn turn_start_lifecycle_exposes_turn_metadata_and_token_baseline() {
 
 #[tokio::test]
 async fn turn_error_lifecycle_exposes_error_and_stores() {
-    use codex_protocol::error::CodexErrKind;
+    use omc_protocol::error::CodexErrKind;
 
     struct SessionTurnErrorMarker;
     struct ThreadTurnErrorMarker;
@@ -3492,11 +3492,11 @@ async fn turn_error_lifecycle_exposes_error_and_stores() {
         records: Arc<std::sync::Mutex<Vec<RecordedTurnError>>>,
     }
 
-    impl codex_extension_api::TurnLifecycleContributor for TurnErrorRecorder {
+    impl omc_extension_api::TurnLifecycleContributor for TurnErrorRecorder {
         fn on_turn_error<'a>(
             &'a self,
-            input: codex_extension_api::TurnErrorInput<'a>,
-        ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+            input: omc_extension_api::TurnErrorInput<'a>,
+        ) -> omc_extension_api::ExtensionFuture<'a, ()> {
             Box::pin(async move {
                 self.records
                     .lock()
@@ -3523,7 +3523,7 @@ async fn turn_error_lifecycle_exposes_error_and_stores() {
 
     let (mut session, turn_context) = make_session_and_context().await;
     let records = Arc::new(std::sync::Mutex::new(Vec::new()));
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
     builder.turn_lifecycle_contributor(Arc::new(TurnErrorRecorder {
         records: Arc::clone(&records),
     }));
@@ -3596,11 +3596,11 @@ async fn config_change_contributor_observes_effective_config_changes() {
         records: Arc<std::sync::Mutex<Vec<RecordedConfigChange>>>,
     }
 
-    impl codex_extension_api::ConfigContributor<crate::config::Config> for ConfigRecorder {
+    impl omc_extension_api::ConfigContributor<crate::config::Config> for ConfigRecorder {
         fn on_config_changed(
             &self,
-            session_store: &codex_extension_api::ExtensionData,
-            thread_store: &codex_extension_api::ExtensionData,
+            session_store: &omc_extension_api::ExtensionData,
+            thread_store: &omc_extension_api::ExtensionData,
             previous_config: &crate::config::Config,
             new_config: &crate::config::Config,
         ) {
@@ -3620,7 +3620,7 @@ async fn config_change_contributor_observes_effective_config_changes() {
 
     let (mut session, _turn_context) = make_session_and_context().await;
     let records = Arc::new(std::sync::Mutex::new(Vec::new()));
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
     builder.config_contributor(Arc::new(ConfigRecorder {
         records: Arc::clone(&records),
     }));
@@ -3736,8 +3736,8 @@ async fn start_new_context_window_persists_checkpoint_state(clear_tools: bool) {
         |config| config.allow_persistent_dynamic_tool_updates = true,
     )
     .await;
-    let dynamic_tools = vec![codex_protocol::dynamic_tools::DynamicToolSpec::Function(
-        codex_protocol::dynamic_tools::DynamicToolFunctionSpec {
+    let dynamic_tools = vec![omc_protocol::dynamic_tools::DynamicToolSpec::Function(
+        omc_protocol::dynamic_tools::DynamicToolFunctionSpec {
             name: "check_release".into(),
             description: "Check the release.".into(),
             input_schema: json!({"type": "object", "properties": {}}),
@@ -3746,7 +3746,7 @@ async fn start_new_context_window_persists_checkpoint_state(clear_tools: bool) {
         },
     )];
     let mut initial_tools = dynamic_tools.clone();
-    if let codex_protocol::dynamic_tools::DynamicToolSpec::Function(tool) = &mut initial_tools[0] {
+    if let omc_protocol::dynamic_tools::DynamicToolSpec::Function(tool) = &mut initial_tools[0] {
         tool.name = "original_tool".into();
     }
     session
@@ -3795,7 +3795,7 @@ async fn start_new_context_window_persists_checkpoint_state(clear_tools: bool) {
         .start_new_context_window(
             &step_context,
             world_state,
-            &codex_rollout_trace::CompactionTraceContext::disabled(),
+            &omc_rollout_trace::CompactionTraceContext::disabled(),
         )
         .await;
 
@@ -3820,13 +3820,13 @@ async fn start_new_context_window_persists_checkpoint_state(clear_tools: bool) {
         .rposition(|item| matches!(item, RolloutItem::Compacted(_)))
         .unwrap();
     assert_eq!(
-        codex_history::latest_dynamic_tools(&resumed.history[checkpoint..]),
+        omc_history::latest_dynamic_tools(&resumed.history[checkpoint..]),
         Some(dynamic_tools.as_slice())
     );
     // A crash can leave only the compaction record, without its following companions.
-    let mut scan = codex_rollout::ModelContextScan::default();
+    let mut scan = omc_rollout::ModelContextScan::default();
     for item in resumed.history[..=checkpoint].iter().rev() {
-        if scan.push(item.clone()) == codex_rollout::ModelContextScanProgress::Complete {
+        if scan.push(item.clone()) == omc_rollout::ModelContextScanProgress::Complete {
             break;
         }
     }
@@ -3834,7 +3834,7 @@ async fn start_new_context_window_persists_checkpoint_state(clear_tools: bool) {
     assert!(matches!(recovered.as_slice(), [RolloutItem::Compacted(_)]));
     recovered.insert(0, resumed.history[0].clone());
     assert_eq!(
-        codex_history::latest_dynamic_tools(&recovered),
+        omc_history::latest_dynamic_tools(&recovered),
         Some(dynamic_tools.as_slice())
     );
     let persisted_world_state = resumed
@@ -4043,7 +4043,7 @@ async fn fork_startup_context_then_first_turn_diff_snapshot() -> anyhow::Result<
     let mut builder = test_codex().with_config(|config| {
         config.update_plan_enabled = true;
         config.permissions.approval_policy =
-            codex_config::Constrained::allow_any(AskForApproval::OnRequest);
+            omc_config::Constrained::allow_any(AskForApproval::OnRequest);
     });
     let initial = builder.build(&server).await?;
     let rollout_path = initial
@@ -4073,7 +4073,7 @@ async fn fork_startup_context_then_first_turn_diff_snapshot() -> anyhow::Result<
 
     let mut fork_config = initial.config.clone();
     fork_config.permissions.approval_policy =
-        codex_config::Constrained::allow_any(AskForApproval::UnlessTrusted);
+        omc_config::Constrained::allow_any(AskForApproval::UnlessTrusted);
     let forked = initial
         .thread_manager
         .fork_legacy_thread(
@@ -4149,7 +4149,7 @@ async fn record_initial_history_forked_hydrates_previous_turn_settings() {
         realtime_active: Some(turn_context.realtime_active),
         cyber_access_program: None,
         effort: turn_context.reasoning_effort().cloned(),
-        summary: Some(codex_protocol::config_types::ReasoningSummary::Auto),
+        summary: Some(omc_protocol::config_types::ReasoningSummary::Auto),
     };
     let turn_id = previous_context_item
         .turn_id
@@ -4157,7 +4157,7 @@ async fn record_initial_history_forked_hydrates_previous_turn_settings() {
         .expect("thread settings should have turn_id");
     let rollout_items = vec![
         RolloutItem::EventMsg(EventMsg::TurnStarted(
-            codex_protocol::protocol::TurnStartedEvent {
+            omc_protocol::protocol::TurnStartedEvent {
                 turn_attribution: None,
                 turn_id: turn_id.clone(),
                 client_turn_id: None,
@@ -4169,7 +4169,7 @@ async fn record_initial_history_forked_hydrates_previous_turn_settings() {
             },
         )),
         RolloutItem::EventMsg(EventMsg::UserMessage(
-            codex_protocol::protocol::UserMessageEvent {
+            omc_protocol::protocol::UserMessageEvent {
                 client_id: None,
                 message: "forked seed".to_string(),
                 images: None,
@@ -4180,7 +4180,7 @@ async fn record_initial_history_forked_hydrates_previous_turn_settings() {
         )),
         RolloutItem::TurnContext(previous_context_item.clone()),
         RolloutItem::EventMsg(EventMsg::TurnComplete(
-            codex_protocol::protocol::TurnCompleteEvent {
+            omc_protocol::protocol::TurnCompleteEvent {
                 root_turn_id: None,
                 turn_id,
                 client_turn_id: None,
@@ -4237,7 +4237,7 @@ async fn set_rate_limits_retains_previous_credits() {
         }),
         individual_limit: None,
         spend_control_reached: None,
-        plan_type: Some(codex_protocol::account::PlanType::Plus),
+        plan_type: Some(omc_protocol::account::PlanType::Plus),
         rate_limit_reached_type: None,
     };
     state.set_rate_limits(initial.clone());
@@ -4305,7 +4305,7 @@ async fn set_rate_limits_updates_plan_type_when_present() {
         }),
         individual_limit: None,
         spend_control_reached: None,
-        plan_type: Some(codex_protocol::account::PlanType::Plus),
+        plan_type: Some(omc_protocol::account::PlanType::Plus),
         rate_limit_reached_type: None,
     };
     state.set_rate_limits(initial.clone());
@@ -4323,7 +4323,7 @@ async fn set_rate_limits_updates_plan_type_when_present() {
         credits: None,
         individual_limit: None,
         spend_control_reached: None,
-        plan_type: Some(codex_protocol::account::PlanType::Pro),
+        plan_type: Some(omc_protocol::account::PlanType::Pro),
         rate_limit_reached_type: None,
     };
     state.set_rate_limits(update.clone());
@@ -4408,7 +4408,7 @@ async fn turn_context_with_model_updates_model_fields() {
         *settings = ResolvedStepSettings::new(
             Arc::new(selected),
             Arc::clone(&settings.model_info),
-            &codex_features::Features::with_defaults(),
+            &omc_features::Features::with_defaults(),
         );
     });
     Arc::make_mut(&mut turn_context.config).service_tier =
@@ -4424,7 +4424,7 @@ async fn turn_context_with_model_updates_model_fields() {
     let current = Arc::new(ResolvedStepSettings::new(
         Arc::new(current_selection),
         Arc::clone(turn_context.model_info()),
-        &codex_features::Features::with_defaults(),
+        &omc_features::Features::with_defaults(),
     ));
     turn_context.set_next_step_settings_for_test(Arc::clone(&current));
     let updated = turn_context
@@ -4524,7 +4524,7 @@ fn preserves_structured_error_and_explanation_on_failure() {
     };
 
     let got =
-        ctr.as_function_call_output_payload(codex_protocol::models::McpOutputMode::PreserveBoth);
+        ctr.as_function_call_output_payload(omc_protocol::models::McpOutputMode::PreserveBoth);
     let expected = FunctionCallOutputPayload {
         body: FunctionCallOutputBody::ContentItems(vec![
             FunctionCallOutputContentItem::InputText {
@@ -4698,7 +4698,7 @@ fn get_service_tier_does_not_use_model_default_when_absent_and_fast_mode_enabled
     assert_eq!(
         get_service_tier(
             /*configured_service_tier*/ None,
-            &codex_features::Features::with_defaults(),
+            &omc_features::Features::with_defaults(),
             &model_info,
         ),
         None
@@ -4712,7 +4712,7 @@ fn get_service_tier_does_not_use_model_default_when_fast_mode_disabled() {
     assert_eq!(
         get_service_tier(
             /*configured_service_tier*/ None,
-            &codex_features::Features::default(),
+            &omc_features::Features::default(),
             &model_info,
         ),
         None
@@ -4726,7 +4726,7 @@ fn get_service_tier_keeps_supported_explicit_tier() {
     assert_eq!(
         get_service_tier(
             Some(ServiceTier::Fast.request_value().to_string()),
-            &codex_features::Features::with_defaults(),
+            &omc_features::Features::with_defaults(),
             &model_info,
         ),
         Some(ServiceTier::Fast.request_value().to_string())
@@ -4740,7 +4740,7 @@ fn get_service_tier_does_not_default_when_model_has_no_default() {
     assert_eq!(
         get_service_tier(
             /*configured_service_tier*/ None,
-            &codex_features::Features::with_defaults(),
+            &omc_features::Features::with_defaults(),
             &model_info,
         ),
         None
@@ -4754,7 +4754,7 @@ fn get_service_tier_drops_unsupported_configured_tier_when_fast_mode_enabled() {
     assert_eq!(
         get_service_tier(
             Some("unsupported".to_string()),
-            &codex_features::Features::with_defaults(),
+            &omc_features::Features::with_defaults(),
             &model_info,
         ),
         None
@@ -4762,7 +4762,7 @@ fn get_service_tier_drops_unsupported_configured_tier_when_fast_mode_enabled() {
     assert_eq!(
         get_service_tier(
             Some(SERVICE_TIER_DEFAULT_REQUEST_VALUE.to_string()),
-            &codex_features::Features::with_defaults(),
+            &omc_features::Features::with_defaults(),
             &model_info,
         ),
         Some(SERVICE_TIER_DEFAULT_REQUEST_VALUE.to_string())
@@ -4773,7 +4773,7 @@ fn get_service_tier_drops_unsupported_configured_tier_when_fast_mode_enabled() {
 fn get_service_tier_preserves_flex_without_catalog_support_or_fast_mode() {
     let model_info = model_with_default_service_tier(/*default_service_tier*/ None);
     for fast_mode_enabled in [false, true] {
-        let mut features = codex_features::Features::with_defaults();
+        let mut features = omc_features::Features::with_defaults();
         features.set_enabled(Feature::FastMode, fast_mode_enabled);
         assert_eq!(
             get_service_tier(
@@ -4793,7 +4793,7 @@ fn get_service_tier_ignores_non_flex_tiers_when_fast_mode_disabled() {
     assert_eq!(
         get_service_tier(
             Some(ServiceTier::Fast.request_value().to_string()),
-            &codex_features::Features::default(),
+            &omc_features::Features::default(),
             &model_info,
         ),
         None
@@ -4801,7 +4801,7 @@ fn get_service_tier_ignores_non_flex_tiers_when_fast_mode_disabled() {
     assert_eq!(
         get_service_tier(
             Some(SERVICE_TIER_DEFAULT_REQUEST_VALUE.to_string()),
-            &codex_features::Features::default(),
+            &omc_features::Features::default(),
             &model_info,
         ),
         None
@@ -4809,7 +4809,7 @@ fn get_service_tier_ignores_non_flex_tiers_when_fast_mode_disabled() {
     assert_eq!(
         get_service_tier(
             Some("unsupported".to_string()),
-            &codex_features::Features::default(),
+            &omc_features::Features::default(),
             &model_info,
         ),
         None
@@ -4817,7 +4817,7 @@ fn get_service_tier_ignores_non_flex_tiers_when_fast_mode_disabled() {
     assert_eq!(
         get_service_tier(
             /*configured_service_tier*/ None,
-            &codex_features::Features::default(),
+            &omc_features::Features::default(),
             &model_info,
         ),
         None
@@ -4939,8 +4939,8 @@ pub(crate) async fn make_session_configuration_for_tests() -> SessionConfigurati
 
 #[tokio::test]
 async fn emit_subagent_session_started_includes_fork_lineage_and_originator() {
-    use codex_app_server_protocol::ServerNotification;
-    use codex_app_server_protocol::ThreadArchivedNotification;
+    use omc_app_server_protocol::ServerNotification;
+    use omc_app_server_protocol::ThreadArchivedNotification;
     use wiremock::Mock;
     use wiremock::MockServer;
     use wiremock::ResponseTemplate;
@@ -5380,7 +5380,7 @@ async fn session_configuration_apply_permission_profile_accepts_direct_write_roo
     session_configuration.legacy_fallback_cwd = cwd.path().abs();
     let external_write_dir = tempfile::tempdir().expect("create external write root");
     let external_write_path = AbsolutePathBuf::from_absolute_path(
-        codex_utils_absolute_path::canonicalize_preserving_symlinks(external_write_dir.path())
+        omc_utils_absolute_path::canonicalize_preserving_symlinks(external_write_dir.path())
             .expect("canonical temp dir"),
     )
     .expect("canonical temp dir should be absolute");
@@ -5479,7 +5479,7 @@ async fn active_profile_update_rebuilds_network_proxy_config(
         ..Default::default()
     };
     std::fs::write(
-        codex_home.path().join(codex_config::CONFIG_TOML_FILE),
+        codex_home.path().join(omc_config::CONFIG_TOML_FILE),
         toml::to_string(&base_config).expect("serialize config"),
     )?;
     let locked_config = Arc::new(
@@ -5558,7 +5558,7 @@ async fn new_default_turn_uses_config_aware_skills_for_role_overrides() {
         .environment_manager()
         .default_environment()
         .map(|environment| environment.get_filesystem())
-        .unwrap_or_else(|| std::sync::Arc::clone(&codex_exec_server::LOCAL_FS));
+        .unwrap_or_else(|| std::sync::Arc::clone(&omc_exec_server::LOCAL_FS));
     let parent_snapshot = session
         .services
         .skills_service
@@ -5911,7 +5911,7 @@ async fn compaction_persists_resume_metadata_and_companion_records() {
         .turn_metadata_state
         .set_root_turn_id("root-turn".to_string());
     turn_context.turn_metadata_state.set_initiating_agent_path(
-        codex_protocol::AgentPath::try_from("/root/requester").expect("requester path"),
+        omc_protocol::AgentPath::try_from("/root/requester").expect("requester path"),
     );
     let turn_context_baseline = turn_context.to_turn_context_item();
     let world_state = Arc::new(build_world_state_from_turn_context(&session, &turn_context).await);
@@ -5936,7 +5936,7 @@ async fn compaction_persists_resume_metadata_and_companion_records() {
     )
     .spawn_environment_ids = Some(Vec::new());
     let expected = CompactionResumeMetadata {
-        spawn_environment_grant: Some(codex_history::SpawnEnvironmentGrant {
+        spawn_environment_grant: Some(omc_history::SpawnEnvironmentGrant {
             thread_id: session.thread_id(),
             environment_ids: Vec::new(),
         }),
@@ -5949,13 +5949,13 @@ async fn compaction_persists_resume_metadata_and_companion_records() {
         observation_clock_floor_ms: None,
         multi_agent_version: Some(MultiAgentVersion::V2),
         last_started_turn_id: Some(turn_context.sub_id.clone()),
-        turn_attribution: Some(codex_history::TurnAttribution {
+        turn_attribution: Some(omc_history::TurnAttribution {
             turn_id: turn_context.sub_id.clone(),
             client_turn_id: None,
             turn_trigger: Some("automation".to_string()),
             parent_turn_id: Some("parent-turn".to_string()),
             initiating_agent_path: Some(
-                codex_protocol::AgentPath::try_from("/root/requester").expect("requester path"),
+                omc_protocol::AgentPath::try_from("/root/requester").expect("requester path"),
             ),
             root_turn_id: turn_context_baseline.root_turn_id.clone(),
         }),
@@ -5985,14 +5985,14 @@ async fn compaction_persists_resume_metadata_and_companion_records() {
     let input_goal_ids = crate::context::UserGoalUpdate::message_ids(input.raw_items());
     let bundle = tempfile::tempdir().unwrap();
     let thread = session.thread_id().to_string();
-    let writer = codex_rollout_trace::TraceWriter::create(
+    let writer = omc_rollout_trace::TraceWriter::create(
         bundle.path(),
         "trace".into(),
         "rollout".into(),
         thread.clone(),
     )
     .unwrap();
-    let trace = codex_rollout_trace::CompactionTraceContext::enabled(
+    let trace = omc_rollout_trace::CompactionTraceContext::enabled(
         Arc::new(writer),
         thread,
         turn_context.sub_id.clone(),
@@ -6083,9 +6083,9 @@ async fn compaction_persists_resume_metadata_and_companion_records() {
     let checkpoint_payload = events
         .lines()
         .find_map(|line| {
-            let event: codex_rollout_trace::RawTraceEvent = serde_json::from_str(line).unwrap();
+            let event: omc_rollout_trace::RawTraceEvent = serde_json::from_str(line).unwrap();
             match event.payload {
-                codex_rollout_trace::RawTraceEventPayload::CompactionInstalled {
+                omc_rollout_trace::RawTraceEventPayload::CompactionInstalled {
                     checkpoint_payload,
                     ..
                 } => Some(checkpoint_payload),
@@ -6093,7 +6093,7 @@ async fn compaction_persists_resume_metadata_and_companion_records() {
             }
         })
         .unwrap();
-    let checkpoint = codex_rollout_trace::PayloadReader::new(bundle.path())
+    let checkpoint = omc_rollout_trace::PayloadReader::new(bundle.path())
         .read_json(&checkpoint_payload)
         .unwrap();
     let replacement: Vec<_> = live_history.iter().map(|entry| &entry.item).collect();
@@ -6124,7 +6124,7 @@ async fn compaction_persists_resume_metadata_and_companion_records() {
             ));
         }
         rollback_items.push(RolloutItem::EventMsg(EventMsg::ThreadRolledBack(
-            codex_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
+            omc_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
         )));
         let rolled_back = session
             .reconstruct_history_from_rollout(&turn_context, &rollback_items)
@@ -6163,7 +6163,7 @@ async fn compaction_persists_resume_metadata_and_companion_records() {
         assert_eq!(reconstructed.turn_attribution, expected.turn_attribution);
         assert_eq!(reconstructed.reference_context_item, None);
         items.push(RolloutItem::EventMsg(EventMsg::ThreadRolledBack(
-            codex_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
+            omc_protocol::protocol::ThreadRolledBackEvent { num_turns: 1 },
         )));
         let rolled_back = session
             .reconstruct_history_from_rollout(&turn_context, &items)
@@ -6655,7 +6655,7 @@ pub(crate) async fn make_session_and_context() -> (Session, TurnContext) {
         /*bundled_skills_enabled*/ true,
     ));
     let network_approval = Arc::new(NetworkApprovalService::default());
-    let mcp_runtime = Arc::new(codex_mcp::McpRuntime::empty(config.prefix_mcp_tool_names()));
+    let mcp_runtime = Arc::new(omc_mcp::McpRuntime::empty(config.prefix_mcp_tool_names()));
     let executed_tool_calls =
         crate::state::ExecutedToolCalls::new(&config.features, &InitialHistory::Forked(Vec::new()));
     let (hooks, async_hook_results) = Hooks::new(
@@ -6674,7 +6674,7 @@ pub(crate) async fn make_session_and_context() -> (Session, TurnContext) {
     let services = SessionServices {
         model_id_mapping: Arc::new(SessionModelIdMapping::new(
             agent_control.session_id(),
-            Ok(Arc::new(codex_state::MemoryModelIdStore::default())),
+            Ok(Arc::new(omc_state::MemoryModelIdStore::default())),
         )),
         mcp_runtime,
         mcp_handler_cache: Default::default(),
@@ -6684,7 +6684,7 @@ pub(crate) async fn make_session_and_context() -> (Session, TurnContext) {
         elicitations: crate::elicitation::ElicitationService::new(),
         analytics_events_client: AnalyticsEventsClient::disabled(),
         hooks: arc_swap::ArcSwap::from_pointee(hooks),
-        rollout_thread_trace: codex_rollout_trace::ThreadTraceContext::disabled(),
+        rollout_thread_trace: omc_rollout_trace::ThreadTraceContext::disabled(),
         user_shell: Arc::new(default_user_shell()),
         show_raw_agent_reasoning: config.show_raw_agent_reasoning,
         exec_policy,
@@ -6705,13 +6705,13 @@ pub(crate) async fn make_session_and_context() -> (Session, TurnContext) {
         agents_md_manager: Arc::new(AgentsMdManager::new(SessionInstructions::default())),
         plugins_manager,
         mcp_manager,
-        extensions: Arc::new(codex_extension_api::ExtensionRegistryBuilder::new().build()),
-        session_extension_data: codex_extension_api::ExtensionData::new(
+        extensions: Arc::new(omc_extension_api::ExtensionRegistryBuilder::new().build()),
+        session_extension_data: omc_extension_api::ExtensionData::new(
             agent_control.session_id().to_string(),
         ),
-        thread_extension_data: codex_extension_api::ExtensionData::new(thread_id.to_string()),
+        thread_extension_data: omc_extension_api::ExtensionData::new(thread_id.to_string()),
         selected_capability_roots: Vec::new(),
-        mcp_thread_init: codex_extension_api::ExtensionDataInit::default(),
+        mcp_thread_init: omc_extension_api::ExtensionDataInit::default(),
         client_mcp_extensions: ClientMcpExtensions::default(),
         local_agent_runtime: agent_control.runtime.clone(),
         budget_policy: crate::rollout_budget::ThreadBudgetPolicy::new(
@@ -6729,14 +6729,14 @@ pub(crate) async fn make_session_and_context() -> (Session, TurnContext) {
         state_db: None,
         live_thread: None,
         image_store: crate::passthrough_image_store(),
-        thread_store: Arc::new(codex_thread_store::LocalThreadStore::new(
-            codex_thread_store::LocalThreadStoreConfig::from_config(config.as_ref()),
+        thread_store: Arc::new(omc_thread_store::LocalThreadStore::new(
+            omc_thread_store::LocalThreadStoreConfig::from_config(config.as_ref()),
             /*state_db*/ None,
         )),
         attestation_provider: None,
         time_provider: Arc::new(crate::current_time::SystemTimeProvider),
         model_client: ModelClient::new(
-            codex_model_provider::create_model_provider(
+            omc_model_provider::create_model_provider(
                 session_configuration.provider.info().clone(),
                 Some(auth_manager.clone()),
             ),
@@ -6765,7 +6765,7 @@ pub(crate) async fn make_session_and_context() -> (Session, TurnContext) {
         critical_path_blockers: Default::default(),
         code_mode_service: crate::tools::code_mode::CodeModeService::new(
             thread_id,
-            Arc::new(codex_code_mode::DisabledCodeModeSessionProvider),
+            Arc::new(omc_code_mode::DisabledCodeModeSessionProvider),
             &config.code_mode,
             executed_tool_calls,
         ),
@@ -6793,11 +6793,11 @@ pub(crate) async fn make_session_and_context() -> (Session, TurnContext) {
         managed_network_proxy_refresh_lock: Semaphore::new(/*permits*/ 1),
         features: config.features.clone(),
 
-        isolation: codex_extension_api::SessionIsolation::Inherit,
+        isolation: omc_extension_api::SessionIsolation::Inherit,
         skip_executor_capability_discovery: false,
         tool_policy: Arc::default(),
         windows_sandbox_proxy_settings_mode:
-            codex_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
+            omc_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
         multi_agent_version: OnceLock::from(config.multi_agent_version_from_features()),
         mcp_refresh: McpRefresh::new(),
         cloud_catalog_preparation: Default::default(),
@@ -6842,7 +6842,7 @@ pub(crate) async fn make_session_and_context() -> (Session, TurnContext) {
         .skills_service
         .snapshot_for_config(
             &skills_input,
-            Some(&codex_exec_server::FileSystemEnvironmentAccessor::unrestricted(&skill_fs)),
+            Some(&omc_exec_server::FileSystemEnvironmentAccessor::unrestricted(&skill_fs)),
         )
         .await;
     let turn_context = session.make_turn_context(
@@ -7004,9 +7004,9 @@ async fn make_session_with_config_and_rx(
         plugins_manager,
         mcp_manager,
         crate::NetworkProxyHosting::Local,
-        Arc::new(codex_code_mode::DisabledCodeModeSessionProvider),
-        Arc::new(codex_extension_api::ExtensionRegistryBuilder::new().build()),
-        codex_extension_api::ExtensionDataInit::default(),
+        Arc::new(omc_code_mode::DisabledCodeModeSessionProvider),
+        Arc::new(omc_extension_api::ExtensionRegistryBuilder::new().build()),
+        omc_extension_api::ExtensionDataInit::default(),
         ClientMcpExtensions::default(),
         LocalAgentControl::default().into(),
         /*reserved_thread_id*/ None,
@@ -7015,18 +7015,18 @@ async fn make_session_with_config_and_rx(
         /*inherited_model_id_mapping*/ None,
         /*analytics_events_client*/ None,
         crate::passthrough_image_store(),
-        Arc::new(codex_thread_store::LocalThreadStore::new(
-            codex_thread_store::LocalThreadStoreConfig::from_config(config.as_ref()),
+        Arc::new(omc_thread_store::LocalThreadStore::new(
+            omc_thread_store::LocalThreadStoreConfig::from_config(config.as_ref()),
             /*state_db*/ None,
         )),
         /*create_preparation*/ None,
         /*resume_preparation*/ None,
-        codex_rollout_trace::ThreadTraceContext::disabled(),
+        omc_rollout_trace::ThreadTraceContext::disabled(),
         /*attestation_provider*/ None,
         /*external_time_provider*/ None,
         Some(config.multi_agent_version_from_features()),
         GitEnrichmentPolicy::Fresh,
-        codex_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
+        omc_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
     )
     .await?;
 
@@ -7151,9 +7151,9 @@ async fn make_session_with_history_source_and_agent_control_and_rx(
         plugins_manager,
         mcp_manager,
         crate::NetworkProxyHosting::Local,
-        Arc::new(codex_code_mode::DisabledCodeModeSessionProvider),
-        Arc::new(codex_extension_api::ExtensionRegistryBuilder::new().build()),
-        codex_extension_api::ExtensionDataInit::default(),
+        Arc::new(omc_code_mode::DisabledCodeModeSessionProvider),
+        Arc::new(omc_extension_api::ExtensionRegistryBuilder::new().build()),
+        omc_extension_api::ExtensionDataInit::default(),
         ClientMcpExtensions::default(),
         agent_control.into(),
         /*reserved_thread_id*/ None,
@@ -7162,10 +7162,10 @@ async fn make_session_with_history_source_and_agent_control_and_rx(
         /*inherited_model_id_mapping*/ None,
         /*analytics_events_client*/ None,
         crate::passthrough_image_store(),
-        Arc::new(codex_thread_store::LocalThreadStore::new(
-            codex_thread_store::LocalThreadStoreConfig::from_config(config.as_ref()),
+        Arc::new(omc_thread_store::LocalThreadStore::new(
+            omc_thread_store::LocalThreadStoreConfig::from_config(config.as_ref()),
             Some(
-                codex_state::StateRuntime::init(
+                omc_state::StateRuntime::init(
                     config.sqlite.clone(),
                     config.model_provider_id.clone(),
                 )
@@ -7175,12 +7175,12 @@ async fn make_session_with_history_source_and_agent_control_and_rx(
         )),
         /*create_preparation*/ None,
         /*resume_preparation*/ None,
-        codex_rollout_trace::ThreadTraceContext::disabled(),
+        omc_rollout_trace::ThreadTraceContext::disabled(),
         /*attestation_provider*/ None,
         /*external_time_provider*/ None,
         Some(config.multi_agent_version_from_features()),
         GitEnrichmentPolicy::Fresh,
-        codex_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
+        omc_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
     )
     .await?;
 
@@ -7312,27 +7312,27 @@ async fn record_granted_request_permissions_for_turn_uses_originating_turn() {
     let (_other_session, current_turn_context) = make_session_and_context().await;
 
     let requested_permissions = RequestPermissionProfile {
-        network: Some(codex_protocol::models::NetworkPermissions {
+        network: Some(omc_protocol::models::NetworkPermissions {
             enabled: Some(true),
         }),
         ..RequestPermissionProfile::default()
     };
     session.record_granted_request_permissions_for_turn(
-        &codex_protocol::request_permissions::RequestPermissionsResponse {
+        &omc_protocol::request_permissions::RequestPermissionsResponse {
             permissions: requested_permissions.clone(),
             scope: PermissionGrantScope::Turn,
             strict_auto_review: false,
         },
-        codex_exec_server::LOCAL_ENVIRONMENT_ID,
+        omc_exec_server::LOCAL_ENVIRONMENT_ID,
         &turn_context,
     );
 
     assert_eq!(
-        turn_context.granted_permissions(codex_exec_server::LOCAL_ENVIRONMENT_ID),
+        turn_context.granted_permissions(omc_exec_server::LOCAL_ENVIRONMENT_ID),
         Some(requested_permissions.into())
     );
     assert_eq!(
-        current_turn_context.granted_permissions(codex_exec_server::LOCAL_ENVIRONMENT_ID),
+        current_turn_context.granted_permissions(omc_exec_server::LOCAL_ENVIRONMENT_ID),
         None
     );
 }
@@ -7342,13 +7342,13 @@ async fn request_permission_grants_are_environment_keyed() {
     let (session, turn_context) = make_session_and_context().await;
 
     let requested_permissions = RequestPermissionProfile {
-        network: Some(codex_protocol::models::NetworkPermissions {
+        network: Some(omc_protocol::models::NetworkPermissions {
             enabled: Some(true),
         }),
         ..RequestPermissionProfile::default()
     };
     session.record_granted_request_permissions_for_turn(
-        &codex_protocol::request_permissions::RequestPermissionsResponse {
+        &omc_protocol::request_permissions::RequestPermissionsResponse {
             permissions: requested_permissions.clone(),
             scope: PermissionGrantScope::Turn,
             strict_auto_review: false,
@@ -7364,7 +7364,7 @@ async fn request_permission_grants_are_environment_keyed() {
     assert_eq!(turn_context.granted_permissions("local"), None);
 
     session.record_granted_request_permissions_for_turn(
-        &codex_protocol::request_permissions::RequestPermissionsResponse {
+        &omc_protocol::request_permissions::RequestPermissionsResponse {
             permissions: requested_permissions.clone(),
             scope: PermissionGrantScope::Session,
             strict_auto_review: false,
@@ -7400,18 +7400,18 @@ async fn enable_strict_auto_review_for_turn_uses_originating_turn() {
     let (session, turn_context) = make_session_and_context().await;
 
     let requested_permissions = RequestPermissionProfile {
-        network: Some(codex_protocol::models::NetworkPermissions {
+        network: Some(omc_protocol::models::NetworkPermissions {
             enabled: Some(true),
         }),
         ..RequestPermissionProfile::default()
     };
     session.record_granted_request_permissions_for_turn(
-        &codex_protocol::request_permissions::RequestPermissionsResponse {
+        &omc_protocol::request_permissions::RequestPermissionsResponse {
             permissions: requested_permissions,
             scope: PermissionGrantScope::Turn,
             strict_auto_review: true,
         },
-        codex_exec_server::LOCAL_ENVIRONMENT_ID,
+        omc_exec_server::LOCAL_ENVIRONMENT_ID,
         &turn_context,
     );
 
@@ -7421,7 +7421,7 @@ async fn enable_strict_auto_review_for_turn_uses_originating_turn() {
 #[test]
 fn strict_auto_review_session_scope_grants_no_permissions() {
     let requested_permissions = RequestPermissionProfile {
-        network: Some(codex_protocol::models::NetworkPermissions {
+        network: Some(omc_protocol::models::NetworkPermissions {
             enabled: Some(true),
         }),
         ..RequestPermissionProfile::default()
@@ -7436,7 +7436,7 @@ fn strict_auto_review_session_scope_grants_no_permissions() {
     };
     let response = Session::normalize_request_permissions_response(
         requested_permissions.clone(),
-        codex_protocol::request_permissions::RequestPermissionsResponse {
+        omc_protocol::request_permissions::RequestPermissionsResponse {
             permissions: requested_permissions,
             scope: PermissionGrantScope::Session,
             strict_auto_review: true,
@@ -7446,7 +7446,7 @@ fn strict_auto_review_session_scope_grants_no_permissions() {
 
     assert_eq!(
         response,
-        codex_protocol::request_permissions::RequestPermissionsResponse {
+        omc_protocol::request_permissions::RequestPermissionsResponse {
             permissions: RequestPermissionProfile::default(),
             scope: PermissionGrantScope::Turn,
             strict_auto_review: false,
@@ -7477,9 +7477,9 @@ async fn request_permissions_emits_event_when_granular_policy_allows_requests() 
     let session = Arc::new(session);
     let turn_context = Arc::new(turn_context);
     let call_id = "call-1".to_string();
-    let expected_response = codex_protocol::request_permissions::RequestPermissionsResponse {
+    let expected_response = omc_protocol::request_permissions::RequestPermissionsResponse {
         permissions: RequestPermissionProfile {
-            network: Some(codex_protocol::models::NetworkPermissions {
+            network: Some(omc_protocol::models::NetworkPermissions {
                 enabled: Some(true),
             }),
             ..RequestPermissionProfile::default()
@@ -7506,7 +7506,7 @@ async fn request_permissions_emits_event_when_granular_policy_allows_requests() 
                         environment_id: environment.environment_id,
                         reason: Some("need network".to_string()),
                         permissions: RequestPermissionProfile {
-                            network: Some(codex_protocol::models::NetworkPermissions {
+                            network: Some(omc_protocol::models::NetworkPermissions {
                                 enabled: Some(true),
                             }),
                             ..RequestPermissionProfile::default()
@@ -7528,7 +7528,7 @@ async fn request_permissions_emits_event_when_granular_policy_allows_requests() 
     assert_eq!(request.call_id, call_id);
     assert_eq!(
         request.environment_id.as_deref(),
-        Some(codex_exec_server::LOCAL_ENVIRONMENT_ID)
+        Some(omc_exec_server::LOCAL_ENVIRONMENT_ID)
     );
     #[allow(deprecated)]
     let turn_cwd = turn_context.cwd.clone();
@@ -7628,7 +7628,7 @@ async fn request_permissions_tool_resolves_legacy_paths_against_selected_environ
                 cancellation_token: CancellationToken::new(),
                 tracker,
                 call_id: call_id.into(),
-                tool_name: codex_tools::ToolName::namespaced("permissions", "request_permissions"),
+                tool_name: omc_tools::ToolName::namespaced("permissions", "request_permissions"),
                 source: ToolCallSource::Direct,
                 native_call: None,
                 environments: Default::default(),
@@ -7673,7 +7673,7 @@ async fn request_permissions_tool_resolves_legacy_paths_against_selected_environ
     session
         .answer_permissions(
             request.reply_id.unwrap(),
-            codex_protocol::request_permissions::RequestPermissionsResponse {
+            omc_protocol::request_permissions::RequestPermissionsResponse {
                 permissions: request.permissions,
                 scope: PermissionGrantScope::Turn,
                 strict_auto_review: false,
@@ -7697,7 +7697,7 @@ async fn request_permissions_tool_rejects_invalid_requests(
     let (session, mut turn_context) = make_session_and_context().await;
     Arc::make_mut(&mut turn_context.config)
         .permissions
-        .approval_policy = codex_config::Constrained::allow_any(AskForApproval::Never);
+        .approval_policy = omc_config::Constrained::allow_any(AskForApproval::Never);
     let environment = turn_context.initial_environments.ready_mut(/*index*/ 0);
     environment.selection.cwd = PathUri::parse("file:///workspace/%FF").expect("non-UTF8 cwd");
     let turn_context = Arc::new(turn_context);
@@ -7710,7 +7710,7 @@ async fn request_permissions_tool_rejects_invalid_requests(
         cancellation_token: CancellationToken::new(),
         tracker: Arc::new(tokio::sync::Mutex::new(TurnDiffTracker::new())),
         call_id: "call-1".into(),
-        tool_name: codex_tools::ToolName::namespaced("permissions", "request_permissions"),
+        tool_name: omc_tools::ToolName::namespaced("permissions", "request_permissions"),
         source: ToolCallSource::Direct,
         native_call: None,
         environments: Default::default(),
@@ -7808,7 +7808,7 @@ async fn request_permissions_response_materializes_session_cwd_grants_before_rec
     };
     assert_eq!(
         request.environment_id.as_deref(),
-        Some(codex_exec_server::LOCAL_ENVIRONMENT_ID)
+        Some(omc_exec_server::LOCAL_ENVIRONMENT_ID)
     );
     let request_cwd =
         PathUri::try_from(request.cwd.clone().expect("request cwd")).expect("request cwd URI");
@@ -7816,7 +7816,7 @@ async fn request_permissions_response_materializes_session_cwd_grants_before_rec
     session
         .answer_permissions(
             request.reply_id.unwrap(),
-            codex_protocol::request_permissions::RequestPermissionsResponse {
+            omc_protocol::request_permissions::RequestPermissionsResponse {
                 permissions: request.permissions,
                 scope: PermissionGrantScope::Session,
                 strict_auto_review: false,
@@ -7831,7 +7831,7 @@ async fn request_permissions_response_materializes_session_cwd_grants_before_rec
         )),
         ..Default::default()
     };
-    let expected_response = codex_protocol::request_permissions::RequestPermissionsResponse {
+    let expected_response = omc_protocol::request_permissions::RequestPermissionsResponse {
         permissions: expected_permissions.clone(),
         scope: PermissionGrantScope::Session,
         strict_auto_review: false,
@@ -7849,7 +7849,7 @@ async fn request_permissions_response_materializes_session_cwd_grants_before_rec
             .granted_permissions_by_environment_id
             .lock()
             .expect("session permission grants lock poisoned")
-            .get(codex_exec_server::LOCAL_ENVIRONMENT_ID)
+            .get(omc_exec_server::LOCAL_ENVIRONMENT_ID)
             .cloned(),
         Some(expected_permissions.into())
     );
@@ -7891,7 +7891,7 @@ async fn request_permissions_is_auto_denied_when_granular_policy_blocks_tool_req
                 environment_id: environment.environment_id,
                 reason: Some("need network".to_string()),
                 permissions: RequestPermissionProfile {
-                    network: Some(codex_protocol::models::NetworkPermissions {
+                    network: Some(omc_protocol::models::NetworkPermissions {
                         enabled: Some(true),
                     }),
                     ..RequestPermissionProfile::default()
@@ -7904,7 +7904,7 @@ async fn request_permissions_is_auto_denied_when_granular_policy_blocks_tool_req
     assert_eq!(
         response,
         Some(
-            codex_protocol::request_permissions::RequestPermissionsResponse {
+            omc_protocol::request_permissions::RequestPermissionsResponse {
                 permissions: RequestPermissionProfile::default(),
                 scope: PermissionGrantScope::Turn,
                 strict_auto_review: false,
@@ -8234,8 +8234,8 @@ async fn empty_turn_environments_clear_default_environment() {
 #[tokio::test]
 async fn shutdown_complete_does_not_append_to_thread_store_after_shutdown() {
     let (mut session, _turn_context) = make_session_and_context().await;
-    let store = Arc::new(codex_thread_store::InMemoryThreadStore::default());
-    let thread_store: Arc<dyn codex_thread_store::ThreadStore> = store.clone();
+    let store = Arc::new(omc_thread_store::InMemoryThreadStore::default());
+    let thread_store: Arc<dyn omc_thread_store::ThreadStore> = store.clone();
     let config = session.get_config().await;
     let live_thread = LiveThread::create(
         Arc::clone(&thread_store),
@@ -8282,7 +8282,7 @@ async fn shutdown_complete_does_not_append_to_thread_store_after_shutdown() {
     let (result_sender, result_receiver) = async_channel::unbounded();
     result_sender
         .try_send(
-            serde_json::from_value::<codex_protocol::protocol::HookCompletedEvent>(json!({
+            serde_json::from_value::<omc_protocol::protocol::HookCompletedEvent>(json!({
                 "turn_id": "turn-1",
                 "run": {
                     "id": "user_prompt_submit:0:hooks.json",
@@ -8322,7 +8322,7 @@ async fn shutdown_complete_does_not_append_to_thread_store_after_shutdown() {
     assert!(session.state.lock().await.startup_prewarm.is_none());
 
     assert_eq!(
-        codex_thread_store::InMemoryThreadStoreCalls {
+        omc_thread_store::InMemoryThreadStoreCalls {
             create_thread: 1,
             shutdown_thread: 1,
             ..Default::default()
@@ -8341,11 +8341,11 @@ async fn submission_loop_channel_close_runs_full_thread_teardown() -> anyhow::Re
         expected_thread_id: ThreadId,
     }
 
-    impl codex_extension_api::ThreadLifecycleContributor<crate::config::Config> for ThreadStopRecorder {
+    impl omc_extension_api::ThreadLifecycleContributor<crate::config::Config> for ThreadStopRecorder {
         fn on_thread_stop<'a>(
             &'a self,
-            input: codex_extension_api::ThreadStopInput<'a>,
-        ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+            input: omc_extension_api::ThreadStopInput<'a>,
+        ) -> omc_extension_api::ExtensionFuture<'a, ()> {
             Box::pin(async move {
                 assert_eq!(
                     self.expected_thread_id.to_string(),
@@ -8359,8 +8359,8 @@ async fn submission_loop_channel_close_runs_full_thread_teardown() -> anyhow::Re
     }
 
     let (mut session, turn_context) = make_session_and_context().await;
-    let store = Arc::new(codex_thread_store::InMemoryThreadStore::default());
-    let thread_store: Arc<dyn codex_thread_store::ThreadStore> = store.clone();
+    let store = Arc::new(omc_thread_store::InMemoryThreadStore::default());
+    let thread_store: Arc<dyn omc_thread_store::ThreadStore> = store.clone();
     let config = session.get_config().await;
     let traces = tempfile::tempdir()?;
     session.services.rollout_thread_trace = ThreadTraceContext::start_root_in_root_for_test(
@@ -8423,7 +8423,7 @@ async fn submission_loop_channel_close_runs_full_thread_teardown() -> anyhow::Re
     session.services.thread_store = thread_store;
     session.services.live_thread = Some(live_thread);
     let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
     builder.thread_lifecycle_contributor(Arc::new(ThreadStopRecorder {
         calls: Arc::clone(&calls),
         expected_thread_id: session.thread_id,
@@ -8450,12 +8450,12 @@ async fn submission_loop_channel_close_runs_full_thread_teardown() -> anyhow::Re
     assert_eq!(rollout.status, RolloutStatus::Aborted);
     assert_eq!(
         rollout.recording_status,
-        codex_rollout_trace::RecordingStatus::Complete
+        omc_rollout_trace::RecordingStatus::Complete
     );
 
     assert_eq!(1, calls.load(std::sync::atomic::Ordering::SeqCst));
     assert_eq!(
-        codex_thread_store::InMemoryThreadStoreCalls {
+        omc_thread_store::InMemoryThreadStoreCalls {
             create_thread: 1,
             shutdown_thread: 1,
             ..Default::default()
@@ -8473,11 +8473,11 @@ async fn submission_loop_channel_close_aborts_active_turn_before_thread_stop_lif
         expected_turn_id: String,
     }
 
-    impl codex_extension_api::ThreadLifecycleContributor<crate::config::Config> for LifecycleRecorder {
+    impl omc_extension_api::ThreadLifecycleContributor<crate::config::Config> for LifecycleRecorder {
         fn on_thread_stop<'a>(
             &'a self,
-            input: codex_extension_api::ThreadStopInput<'a>,
-        ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+            input: omc_extension_api::ThreadStopInput<'a>,
+        ) -> omc_extension_api::ExtensionFuture<'a, ()> {
             Box::pin(async move {
                 assert_eq!(
                     self.expected_thread_id.to_string(),
@@ -8491,11 +8491,11 @@ async fn submission_loop_channel_close_aborts_active_turn_before_thread_stop_lif
         }
     }
 
-    impl codex_extension_api::TurnLifecycleContributor for LifecycleRecorder {
+    impl omc_extension_api::TurnLifecycleContributor for LifecycleRecorder {
         fn on_turn_abort<'a>(
             &'a self,
-            input: codex_extension_api::TurnAbortInput<'a>,
-        ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+            input: omc_extension_api::TurnAbortInput<'a>,
+        ) -> omc_extension_api::ExtensionFuture<'a, ()> {
             Box::pin(async move {
                 assert_eq!(
                     self.expected_thread_id.to_string(),
@@ -8518,7 +8518,7 @@ async fn submission_loop_channel_close_aborts_active_turn_before_thread_stop_lif
         expected_thread_id: session.thread_id,
         expected_turn_id: turn_context.sub_id.clone(),
     });
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
     builder.thread_lifecycle_contributor(recorder.clone());
     builder.turn_lifecycle_contributor(recorder);
     session.services.extensions = Arc::new(builder.build());
@@ -8772,7 +8772,7 @@ where
         /*bundled_skills_enabled*/ true,
     ));
     let network_approval = Arc::new(NetworkApprovalService::default());
-    let mcp_runtime = Arc::new(codex_mcp::McpRuntime::empty(config.prefix_mcp_tool_names()));
+    let mcp_runtime = Arc::new(omc_mcp::McpRuntime::empty(config.prefix_mcp_tool_names()));
     let executed_tool_calls =
         crate::state::ExecutedToolCalls::new(&config.features, &InitialHistory::Forked(Vec::new()));
     let (hooks, async_hook_results) = Hooks::new(
@@ -8791,7 +8791,7 @@ where
     let services = SessionServices {
         model_id_mapping: Arc::new(SessionModelIdMapping::new(
             agent_control.session_id(),
-            Ok(Arc::new(codex_state::MemoryModelIdStore::default())),
+            Ok(Arc::new(omc_state::MemoryModelIdStore::default())),
         )),
         mcp_runtime,
         mcp_handler_cache: Default::default(),
@@ -8801,7 +8801,7 @@ where
         elicitations: crate::elicitation::ElicitationService::new(),
         analytics_events_client: AnalyticsEventsClient::disabled(),
         hooks: arc_swap::ArcSwap::from_pointee(hooks),
-        rollout_thread_trace: codex_rollout_trace::ThreadTraceContext::disabled(),
+        rollout_thread_trace: omc_rollout_trace::ThreadTraceContext::disabled(),
         user_shell: Arc::new(default_user_shell()),
         show_raw_agent_reasoning: config.show_raw_agent_reasoning,
         exec_policy,
@@ -8822,13 +8822,13 @@ where
         agents_md_manager: Arc::new(AgentsMdManager::new(SessionInstructions::default())),
         plugins_manager,
         mcp_manager,
-        extensions: Arc::new(codex_extension_api::ExtensionRegistryBuilder::new().build()),
-        session_extension_data: codex_extension_api::ExtensionData::new(
+        extensions: Arc::new(omc_extension_api::ExtensionRegistryBuilder::new().build()),
+        session_extension_data: omc_extension_api::ExtensionData::new(
             agent_control.session_id().to_string(),
         ),
-        thread_extension_data: codex_extension_api::ExtensionData::new(thread_id.to_string()),
+        thread_extension_data: omc_extension_api::ExtensionData::new(thread_id.to_string()),
         selected_capability_roots: Vec::new(),
-        mcp_thread_init: codex_extension_api::ExtensionDataInit::default(),
+        mcp_thread_init: omc_extension_api::ExtensionDataInit::default(),
         client_mcp_extensions: ClientMcpExtensions::default(),
         local_agent_runtime: agent_control.runtime.clone(),
         budget_policy: crate::rollout_budget::ThreadBudgetPolicy::new(
@@ -8846,14 +8846,14 @@ where
         state_db: state_db.clone(),
         live_thread: None,
         image_store: crate::passthrough_image_store(),
-        thread_store: Arc::new(codex_thread_store::LocalThreadStore::new(
-            codex_thread_store::LocalThreadStoreConfig::from_config(config.as_ref()),
+        thread_store: Arc::new(omc_thread_store::LocalThreadStore::new(
+            omc_thread_store::LocalThreadStoreConfig::from_config(config.as_ref()),
             state_db,
         )),
         attestation_provider: None,
         time_provider: Arc::new(crate::current_time::SystemTimeProvider),
         model_client: ModelClient::new(
-            codex_model_provider::create_model_provider(
+            omc_model_provider::create_model_provider(
                 session_configuration.provider.info().clone(),
                 Some(Arc::clone(&auth_manager)),
             ),
@@ -8882,7 +8882,7 @@ where
         critical_path_blockers: Default::default(),
         code_mode_service: crate::tools::code_mode::CodeModeService::new(
             thread_id,
-            Arc::new(codex_code_mode::DisabledCodeModeSessionProvider),
+            Arc::new(omc_code_mode::DisabledCodeModeSessionProvider),
             &config.code_mode,
             executed_tool_calls,
         ),
@@ -8910,11 +8910,11 @@ where
         managed_network_proxy_refresh_lock: Semaphore::new(/*permits*/ 1),
         features: config.features.clone(),
 
-        isolation: codex_extension_api::SessionIsolation::Inherit,
+        isolation: omc_extension_api::SessionIsolation::Inherit,
         skip_executor_capability_discovery: false,
         tool_policy: Arc::default(),
         windows_sandbox_proxy_settings_mode:
-            codex_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
+            omc_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
         multi_agent_version: OnceLock::from(config.multi_agent_version_from_features()),
         mcp_refresh: McpRefresh::new(),
         cloud_catalog_preparation: Default::default(),
@@ -8959,7 +8959,7 @@ where
         .skills_service
         .snapshot_for_config(
             &skills_input,
-            Some(&codex_exec_server::FileSystemEnvironmentAccessor::unrestricted(&skill_fs)),
+            Some(&omc_exec_server::FileSystemEnvironmentAccessor::unrestricted(&skill_fs)),
         )
         .await;
     let turn_context = Arc::new(session.make_turn_context(
@@ -9063,10 +9063,10 @@ async fn cancelled_step_capture_finishes_warning_delivery() {
         warnings: std::sync::Mutex<Vec<String>>,
     }
 
-    impl codex_extension_api::ThreadInstructionsProvider for WarningProvider {
-        fn load_thread_instructions(&self) -> codex_extension_api::LoadInstructionsFuture<'_> {
+    impl omc_extension_api::ThreadInstructionsProvider for WarningProvider {
+        fn load_thread_instructions(&self) -> omc_extension_api::LoadInstructionsFuture<'_> {
             Box::pin(async {
-                codex_extension_api::LoadedUserInstructions {
+                omc_extension_api::LoadedUserInstructions {
                     instructions: None,
                     warnings: std::mem::take(&mut *self.warnings.lock().expect("warnings")),
                 }
@@ -9164,7 +9164,7 @@ async fn refresh_mcp_servers_uses_latest_state_for_existing_turns() {
             .set(refreshed_mcp_servers.clone())
             .expect("set refreshed MCP servers");
         config.mcp_oauth_credentials_store_mode =
-            codex_config::types::OAuthCredentialsStoreMode::Auto;
+            omc_config::types::OAuthCredentialsStoreMode::Auto;
         config
             .features
             .set_enabled(Feature::SecretAuthStorage, /*enabled*/ true)
@@ -9202,17 +9202,17 @@ async fn refresh_mcp_servers_uses_latest_state_for_existing_turns() {
         .await
         .expect("prepare latest MCP state");
 
-    let configured_servers = codex_mcp::configured_mcp_servers(new_step.mcp.config());
+    let configured_servers = omc_mcp::configured_mcp_servers(new_step.mcp.config());
     assert_eq!(
         configured_servers.get("refreshed"),
         refreshed_mcp_servers.get("refreshed")
     );
     assert!(
-        !codex_mcp::configured_mcp_servers(old_step.mcp.config()).contains_key("refreshed"),
+        !omc_mcp::configured_mcp_servers(old_step.mcp.config()).contains_key("refreshed"),
         "an already-bound step must keep its captured config"
     );
     assert!(
-        codex_mcp::configured_mcp_servers(rematerialized_old.config()).contains_key("refreshed"),
+        omc_mcp::configured_mcp_servers(rematerialized_old.config()).contains_key("refreshed"),
         "an older turn should resolve the latest MCP state"
     );
     let current = session
@@ -9222,7 +9222,7 @@ async fn refresh_mcp_servers_uses_latest_state_for_existing_turns() {
         .await
         .expect("current MCP binding");
     assert!(
-        codex_mcp::configured_mcp_servers(current.config()).contains_key("refreshed"),
+        omc_mcp::configured_mcp_servers(current.config()).contains_key("refreshed"),
         "the refreshed state should remain globally current"
     );
 }
@@ -9345,13 +9345,13 @@ async fn mcp_elicitation_reviewer_uses_active_reviewer_and_latest_runtime_policy
             session
                 .apply_turn_settings(
                     &old_turn.sub_id,
-                    codex_protocol::protocol::TurnSettingsUpdate {
+                    omc_protocol::protocol::TurnSettingsUpdate {
                         approvals_reviewer: Some(ApprovalsReviewer::AutoReview),
                         ..Default::default()
                     },
                 )
                 .await,
-            codex_protocol::protocol::TurnSettingsUpdateOutcome::Applied
+            omc_protocol::protocol::TurnSettingsUpdateOutcome::Applied
         );
     } else {
         session
@@ -9367,12 +9367,12 @@ async fn mcp_elicitation_reviewer_uses_active_reviewer_and_latest_runtime_policy
         session.refresh_mcp_if_dirty().await;
     }
 
-    let request = codex_mcp::ElicitationReviewRequest {
+    let request = omc_mcp::ElicitationReviewRequest {
         server_name: "browser-use".to_string(),
         server_key: McpServerKey::unscoped("browser-use"),
         request_id: rmcp::model::NumberOrString::Number(7),
         traceparent: None,
-        elicitation: codex_rmcp_client::Elicitation::Mcp(
+        elicitation: omc_rmcp_client::Elicitation::Mcp(
             rmcp::model::ElicitRequestParams::FormElicitationParams {
                 meta: Some(rmcp::model::RequestMetaObject::from(
                     serde_json::Map::from_iter([
@@ -9590,7 +9590,7 @@ async fn mcp_refresh_detects_shared_auth_manager_changes() {
 
     assert_eq!(
         session.services.plugins_manager.auth_mode(),
-        Some(codex_protocol::auth::AuthMode::ApiKey)
+        Some(omc_protocol::auth::AuthMode::ApiKey)
     );
     session.refresh_mcp_if_dirty().await;
     assert!(
@@ -9641,9 +9641,9 @@ async fn capability_roots_require_turn_environment_selection() {
         .resolve_env(/*target*/ None)
         .expect("ready local environment")
         .clone();
-    let root = codex_protocol::capabilities::SelectedCapabilityRoot {
+    let root = omc_protocol::capabilities::SelectedCapabilityRoot {
         id: "selected-root".to_string(),
-        location: codex_protocol::capabilities::CapabilityRootLocation::Environment {
+        location: omc_protocol::capabilities::CapabilityRootLocation::Environment {
             environment_id: environment.selection.environment_id.clone(),
             path: environment.cwd().clone(),
         },
@@ -9677,9 +9677,9 @@ async fn capability_roots_require_turn_environment_selection() {
 async fn conflicting_ready_environment_root_ids_keep_first_location() {
     let (session, turn_context) = make_session_and_context().await;
     let selected_root =
-        |environment_id: &str, path: &str| codex_protocol::capabilities::SelectedCapabilityRoot {
+        |environment_id: &str, path: &str| omc_protocol::capabilities::SelectedCapabilityRoot {
             id: "shared-root".to_string(),
-            location: codex_protocol::capabilities::CapabilityRootLocation::Environment {
+            location: omc_protocol::capabilities::CapabilityRootLocation::Environment {
                 environment_id: environment_id.to_string(),
                 path: PathUri::parse(path).expect("root URI"),
             },
@@ -9694,7 +9694,7 @@ async fn conflicting_ready_environment_root_ids_keep_first_location() {
         .expect("ready local environment");
     let mut turn_environments = Vec::new();
     for selected_root in &selected_roots {
-        let codex_protocol::capabilities::CapabilityRootLocation::Environment {
+        let omc_protocol::capabilities::CapabilityRootLocation::Environment {
             environment_id,
             ..
         } = &selected_root.location;
@@ -9710,7 +9710,7 @@ async fn conflicting_ready_environment_root_ids_keep_first_location() {
             },
             EnvironmentConfigOrigin::Owner,
             Arc::new(
-                codex_exec_server::Environment::create_for_tests(/*exec_server_url*/ None)
+                omc_exec_server::Environment::create_for_tests(/*exec_server_url*/ None)
                     .expect("create test environment"),
             ),
             local_environment.shell.clone(),
@@ -9786,9 +9786,9 @@ async fn capability_discovery_uses_environment_permission_profile() {
         user_home_dir: environment.user_home_dir.clone(),
         temporary_directories: environment.temporary_directories.clone(),
         windows_sandbox_selection: if cfg!(windows) {
-            codex_file_system::WindowsSandboxSelection::Elevated
+            omc_file_system::WindowsSandboxSelection::Elevated
         } else {
-            codex_file_system::WindowsSandboxSelection::Disabled
+            omc_file_system::WindowsSandboxSelection::Disabled
         },
         windows_sandbox_proxy_settings_mode: None,
         use_legacy_landlock: true,
@@ -9871,7 +9871,7 @@ async fn step_context_keeps_its_mcp_runtime_for_tools() -> anyhow::Result<()> {
     let mut stale_ordinary = ordinary;
     stale_ordinary.enabled = true;
     added_servers.insert("ordinary".to_string(), stale_ordinary);
-    let mut expected_servers = codex_mcp::configured_mcp_servers(step_context.mcp.config());
+    let mut expected_servers = omc_mcp::configured_mcp_servers(step_context.mcp.config());
     expected_servers.extend(current_config.mcp_servers.get().clone());
     expected_servers.insert("newer".to_string(), added_servers["newer"].clone());
     session
@@ -9883,7 +9883,7 @@ async fn step_context_keeps_its_mcp_runtime_for_tools() -> anyhow::Result<()> {
         .await
         .expect("a fresh cancellation token cannot be cancelled");
     assert_eq!(
-        codex_mcp::configured_mcp_servers(next_step.mcp.config()),
+        omc_mcp::configured_mcp_servers(next_step.mcp.config()),
         expected_servers
     );
     assert_eq!(next_step.mcp.config().plugins, current_config.plugins);
@@ -9903,7 +9903,7 @@ async fn step_context_keeps_its_mcp_runtime_for_tools() -> anyhow::Result<()> {
         .await
         .expect("refreshed runtime should be available");
     assert_eq!(
-        codex_mcp::configured_mcp_servers(current.config()),
+        omc_mcp::configured_mcp_servers(current.config()),
         expected_servers
     );
     assert_eq!(current.config().plugins, current_config.plugins);
@@ -10402,23 +10402,23 @@ struct TurnContextExtensionTestState {
     expected_model_context_window: Option<i64>,
 }
 
-impl codex_extension_api::ContextContributor for PromptExtensionTestContributor {
+impl omc_extension_api::ContextContributor for PromptExtensionTestContributor {
     fn contribute_thread_context<'a>(
         &'a self,
-        _session_store: &'a codex_extension_api::ExtensionData,
-        thread_store: &'a codex_extension_api::ExtensionData,
-        _step_store: &'a codex_extension_api::ExtensionData,
+        _session_store: &'a omc_extension_api::ExtensionData,
+        thread_store: &'a omc_extension_api::ExtensionData,
+        _step_store: &'a omc_extension_api::ExtensionData,
     ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = Vec<codex_extension_api::PromptFragment>> + Send + 'a>,
+        Box<dyn std::future::Future<Output = Vec<omc_extension_api::PromptFragment>> + Send + 'a>,
     > {
         Box::pin(async move {
             thread_store
                 .get::<PromptExtensionTestState>()
                 .is_some()
                 .then(|| {
-                    codex_extension_api::PromptFragment::developer_policy(
+                    omc_extension_api::PromptFragment::developer_policy(
                         "prompt extension enabled",
-                        codex_extension_api::ContentItemKind("test.prompt_extension".to_string()),
+                        omc_extension_api::ContentItemKind("test.prompt_extension".to_string()),
                     )
                 })
                 .into_iter()
@@ -10428,18 +10428,18 @@ impl codex_extension_api::ContextContributor for PromptExtensionTestContributor 
 }
 
 fn prompt_extension_test_registry()
--> Arc<codex_extension_api::ExtensionRegistry<crate::config::Config>> {
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::new();
+-> Arc<omc_extension_api::ExtensionRegistry<crate::config::Config>> {
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::new();
     builder.prompt_contributor(Arc::new(PromptExtensionTestContributor));
     Arc::new(builder.build())
 }
 
-impl codex_extension_api::ContextContributor for TurnContextExtensionTestContributor {
+impl omc_extension_api::ContextContributor for TurnContextExtensionTestContributor {
     fn contribute_turn_context<'a>(
         &'a self,
-        input: codex_extension_api::TurnContextContributionInput<'a>,
+        input: omc_extension_api::TurnContextContributionInput<'a>,
     ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = Vec<codex_extension_api::PromptFragment>> + Send + 'a>,
+        Box<dyn std::future::Future<Output = Vec<omc_extension_api::PromptFragment>> + Send + 'a>,
     > {
         Box::pin(async move {
             let Some(state) = input.turn_store.get::<TurnContextExtensionTestState>() else {
@@ -10449,9 +10449,9 @@ impl codex_extension_api::ContextContributor for TurnContextExtensionTestContrib
                 && input.model_context_window.is_some()
                 && !input.turn_id.is_empty())
             .then(|| {
-                codex_extension_api::PromptFragment::developer_policy(
+                omc_extension_api::PromptFragment::developer_policy(
                     "turn context extension enabled",
-                    codex_extension_api::ContentItemKind("test.turn_context".to_string()),
+                    omc_extension_api::ContentItemKind("test.turn_context".to_string()),
                 )
             })
             .into_iter()
@@ -10485,7 +10485,7 @@ async fn build_initial_context_includes_prompt_fragments_from_extensions() {
 #[tokio::test]
 async fn build_initial_context_includes_turn_context_fragments_from_extensions() {
     let (mut session, mut turn_context) = make_session_and_context().await;
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::new();
     builder.prompt_contributor(Arc::new(TurnContextExtensionTestContributor));
     session.services.extensions = Arc::new(builder.build());
     update_turn_settings_for_test(&mut turn_context, |settings| {
@@ -10514,7 +10514,7 @@ async fn build_initial_context_includes_turn_context_fragments_from_extensions()
 #[tokio::test]
 async fn record_context_updates_includes_turn_context_fragments_on_steady_state_turns() {
     let (mut session, mut turn_context) = make_session_and_context().await;
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::new();
     builder.prompt_contributor(Arc::new(TurnContextExtensionTestContributor));
     session.services.extensions = Arc::new(builder.build());
     update_turn_settings_for_test(&mut turn_context, |settings| {
@@ -10986,7 +10986,7 @@ async fn build_initial_context_uses_retained_step_after_model_change() {
             },
         )
         .await;
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::new();
     builder.prompt_contributor(Arc::new(TurnContextExtensionTestContributor));
     Arc::get_mut(&mut session)
         .expect("unshared test session")
@@ -11007,7 +11007,7 @@ async fn build_initial_context_uses_retained_step_after_model_change() {
         messages.instructions_template = Some("A instructions".into());
     });
     session.state.lock().await.base_instructions_provenance =
-        Some(codex_protocol::models::BaseInstructionsProvenance::Model {
+        Some(omc_protocol::models::BaseInstructionsProvenance::Model {
             model: "base-model".to_string(),
         });
     session
@@ -11056,7 +11056,7 @@ async fn build_initial_context_uses_retained_step_after_model_change() {
     turn_context.set_next_step_settings_for_test(Arc::new(ResolvedStepSettings::new(
         Arc::new(selected_b),
         Arc::new(model_b),
-        &codex_features::Features::default(),
+        &omc_features::Features::default(),
     )));
     let step_b = session
         .capture_step_context(Arc::clone(&turn_context), &CancellationToken::new())
@@ -11294,9 +11294,9 @@ enum TerminalEventKind {
 
 async fn attach_in_memory_thread_store(
     session: &mut Session,
-) -> Arc<codex_thread_store::InMemoryThreadStore> {
-    let store = Arc::new(codex_thread_store::InMemoryThreadStore::default());
-    let thread_store: Arc<dyn codex_thread_store::ThreadStore> = store.clone();
+) -> Arc<omc_thread_store::InMemoryThreadStore> {
+    let store = Arc::new(omc_thread_store::InMemoryThreadStore::default());
+    let thread_store: Arc<dyn omc_thread_store::ThreadStore> = store.clone();
     let config = session.get_config().await;
     let live_thread = LiveThread::create(
         Arc::clone(&thread_store),
@@ -11377,7 +11377,7 @@ async fn cancelled_startup_waits_for_pending_writer_before_discarding_it() {
     cleanup.await;
     assert_eq!(
         store.calls().await,
-        codex_thread_store::InMemoryThreadStoreCalls {
+        omc_thread_store::InMemoryThreadStoreCalls {
             create_thread: 1,
             discard_thread: 1,
             ..Default::default()
@@ -11393,7 +11393,7 @@ async fn hook_transcript_path_does_not_persist_non_local_thread_store() {
     assert_eq!(session.hook_transcript_path().await, None);
     assert_eq!(
         store.calls().await,
-        codex_thread_store::InMemoryThreadStoreCalls {
+        omc_thread_store::InMemoryThreadStoreCalls {
             create_thread: 1,
             ..Default::default()
         }
@@ -11421,9 +11421,9 @@ async fn hook_transcript_path_materializes_lazy_local_thread() {
 }
 
 async fn wait_for_flush_count(
-    store: &codex_thread_store::InMemoryThreadStore,
+    store: &omc_thread_store::InMemoryThreadStore,
     expected_flushes: usize,
-) -> codex_thread_store::InMemoryThreadStoreCalls {
+) -> omc_thread_store::InMemoryThreadStoreCalls {
     timeout(Duration::from_secs(2), async {
         loop {
             let calls = store.calls().await;
@@ -11778,11 +11778,11 @@ async fn interrupting_compaction_fallback_retains_last_known_step_context() {
 async fn extension_interrupt_emits_thread_idle() {
     struct ThreadIdleRecorder(async_channel::Sender<()>);
 
-    impl codex_extension_api::ThreadLifecycleContributor<crate::config::Config> for ThreadIdleRecorder {
+    impl omc_extension_api::ThreadLifecycleContributor<crate::config::Config> for ThreadIdleRecorder {
         fn on_thread_idle<'a>(
             &'a self,
-            _input: codex_extension_api::ThreadIdleInput<'a>,
-        ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+            _input: omc_extension_api::ThreadIdleInput<'a>,
+        ) -> omc_extension_api::ExtensionFuture<'a, ()> {
             Box::pin(async move {
                 self.0.send(()).await.expect("idle receiver open");
             })
@@ -11791,7 +11791,7 @@ async fn extension_interrupt_emits_thread_idle() {
 
     let (mut session, turn_context) = make_session_and_context().await;
     let (idle_tx, idle_rx) = async_channel::bounded(1);
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
     builder.thread_lifecycle_contributor(Arc::new(ThreadIdleRecorder(idle_tx)));
     session.services.extensions = Arc::new(builder.build());
 
@@ -11806,7 +11806,7 @@ async fn extension_interrupt_emits_thread_idle() {
                 session
                     .interrupt_turn_with_warning(
                         Arc::clone(&ctx),
-                        EventMsg::Warning(codex_protocol::protocol::WarningEvent {
+                        EventMsg::Warning(omc_protocol::protocol::WarningEvent {
                             message: "extension interrupted this turn".into(),
                         }),
                         /*error*/ None,
@@ -11849,7 +11849,7 @@ async fn extension_interrupt_survives_the_calling_runtime() {
             session_for_review
                 .interrupt_turn_with_warning(
                     Arc::clone(&tc),
-                    EventMsg::Warning(codex_protocol::protocol::WarningEvent {
+                    EventMsg::Warning(omc_protocol::protocol::WarningEvent {
                         message: "extension interrupted this turn".into(),
                     }),
                     /*error*/ None,
@@ -12071,9 +12071,9 @@ async fn turn_completion_emits_turn_item_lifecycle_for_leftover_pending_user_inp
     image::DynamicImage::new_rgba8(/*w*/ 8, /*h*/ 8)
         .write_to(&mut encoded, image::ImageFormat::Png)
         .expect("encode image");
-    let image_url = codex_utils_image::data_url_from_bytes("image/png", &encoded.into_inner());
-    let text_element = codex_protocol::user_input::TextElement::new(
-        codex_protocol::user_input::ByteRange { start: 5, end: 12 },
+    let image_url = omc_utils_image::data_url_from_bytes("image/png", &encoded.into_inner());
+    let text_element = omc_protocol::user_input::TextElement::new(
+        omc_protocol::user_input::ByteRange { start: 5, end: 12 },
         Some("pending marker".to_string()),
     );
     let pending_user_input = vec![
@@ -12207,11 +12207,11 @@ async fn turn_completion_emits_thread_idle_lifecycle_after_active_turn_clears() 
         expected_thread_id: ThreadId,
     }
 
-    impl codex_extension_api::ThreadLifecycleContributor<crate::config::Config> for ThreadIdleRecorder {
+    impl omc_extension_api::ThreadLifecycleContributor<crate::config::Config> for ThreadIdleRecorder {
         fn on_thread_idle<'a>(
             &'a self,
-            input: codex_extension_api::ThreadIdleInput<'a>,
-        ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+            input: omc_extension_api::ThreadIdleInput<'a>,
+        ) -> omc_extension_api::ExtensionFuture<'a, ()> {
             Box::pin(async move {
                 assert_eq!(
                     self.expected_thread_id.to_string(),
@@ -12226,7 +12226,7 @@ async fn turn_completion_emits_thread_idle_lifecycle_after_active_turn_clears() 
     let (mut session, turn_context) = make_session_and_context().await;
     let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let (idle_tx, idle_rx) = async_channel::bounded(1);
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
     builder.thread_lifecycle_contributor(Arc::new(ThreadIdleRecorder {
         calls: Arc::clone(&calls),
         idle_tx,
@@ -12253,11 +12253,11 @@ async fn thread_idle_lifecycle_waits_for_trigger_turn_mailbox_work() {
         calls: Arc<std::sync::atomic::AtomicUsize>,
     }
 
-    impl codex_extension_api::ThreadLifecycleContributor<crate::config::Config> for ThreadIdleRecorder {
+    impl omc_extension_api::ThreadLifecycleContributor<crate::config::Config> for ThreadIdleRecorder {
         fn on_thread_idle<'a>(
             &'a self,
-            _input: codex_extension_api::ThreadIdleInput<'a>,
-        ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+            _input: omc_extension_api::ThreadIdleInput<'a>,
+        ) -> omc_extension_api::ExtensionFuture<'a, ()> {
             Box::pin(async move {
                 self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             })
@@ -12266,7 +12266,7 @@ async fn thread_idle_lifecycle_waits_for_trigger_turn_mailbox_work() {
 
     let (mut session, _turn_context) = make_session_and_context().await;
     let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
     builder.thread_lifecycle_contributor(Arc::new(ThreadIdleRecorder {
         calls: Arc::clone(&calls),
     }));
@@ -12284,7 +12284,7 @@ async fn thread_idle_lifecycle_waits_for_trigger_turn_mailbox_work() {
     );
 
     session
-        .emit_thread_idle_lifecycle_if_idle(codex_extension_api::ThreadIdleCause::Completed)
+        .emit_thread_idle_lifecycle_if_idle(omc_extension_api::ThreadIdleCause::Completed)
         .await;
 
     assert_eq!(0, calls.load(std::sync::atomic::Ordering::SeqCst));
@@ -12392,7 +12392,7 @@ async fn active_turn_keeps_first_root_when_mail_coalesces(inherited_root: Option
     {
         sess.input_queue.enqueue_mailbox_communication(
             communication.into(),
-            codex_protocol::turn_input::TurnStartOptions {
+            omc_protocol::turn_input::TurnStartOptions {
                 parent_turn_id: Some(parent_turn_id.to_string()),
                 root_turn_id: Some(root_turn_id.to_string()),
                 ..Default::default()
@@ -12457,7 +12457,7 @@ async fn steered_input_reopens_mailbox_delivery_for_current_turn() {
                 metadata: crate::session::UserInputMetadata {
                     acceptance_order: Some(0),
                     user_item_uuid: Some(id),
-                    native_realtime_origin: codex_extension_api::NativeRealtimeOrigin::Typed,
+                    native_realtime_origin: omc_extension_api::NativeRealtimeOrigin::Typed,
                     ..Default::default()
                 },
                 content: vec![ResolvedUserInput::text("follow up".to_string())],
@@ -12507,7 +12507,7 @@ async fn stale_defer_mailbox_delivery_does_not_override_steered_input() {
                 metadata: crate::session::UserInputMetadata {
                     acceptance_order: Some(0),
                     user_item_uuid: Some(id),
-                    native_realtime_origin: codex_extension_api::NativeRealtimeOrigin::Typed,
+                    native_realtime_origin: omc_extension_api::NativeRealtimeOrigin::Typed,
                     ..Default::default()
                 },
                 content: vec![ResolvedUserInput::text("follow up".to_string())],
@@ -12799,7 +12799,7 @@ async fn sample_rollout(
 async fn unified_exec_rejects_escalated_permissions_when_policy_not_on_request() {
     use crate::sandboxing::SandboxPermissions;
     use crate::turn_diff_tracker::TurnDiffTracker;
-    use codex_protocol::protocol::AskForApproval;
+    use omc_protocol::protocol::AskForApproval;
 
     let (session, mut turn_context_raw) = make_session_and_context().await;
     Arc::make_mut(&mut turn_context_raw.config)
@@ -12820,7 +12820,7 @@ async fn unified_exec_rejects_escalated_permissions_when_policy_not_on_request()
             cancellation_token: CancellationToken::new(),
             tracker: Arc::clone(&tracker),
             call_id: "exec-call".into(),
-            tool_name: codex_tools::ToolName::plain("exec_command"),
+            tool_name: omc_tools::ToolName::plain("exec_command"),
             source: crate::tools::context::ToolCallSource::Direct,
             native_call: None,
             environments: Default::default(),
@@ -12869,12 +12869,12 @@ async fn session_start_hooks_only_load_from_trusted_project_layers() -> std::io:
         .build()
         .await?;
 
-    let hook_list = codex_hooks::list_hooks(codex_hooks::HooksConfig {
+    let hook_list = omc_hooks::list_hooks(omc_hooks::HooksConfig {
         feature_enabled: true,
         config_layer_stack: Some(config.config_layer_stack.clone()),
-        ..codex_hooks::HooksConfig::default()
+        ..omc_hooks::HooksConfig::default()
     });
-    let expected_source_path = codex_utils_absolute_path::AbsolutePathBuf::from_absolute_path(
+    let expected_source_path = omc_utils_absolute_path::AbsolutePathBuf::from_absolute_path(
         nested_dot_codex.join("hooks.json"),
     )?;
     assert_eq!(
@@ -12887,7 +12887,7 @@ async fn session_start_hooks_only_load_from_trusted_project_layers() -> std::io:
     );
     assert_eq!(
         hook_list.hooks[0].trust_status,
-        codex_protocol::protocol::HookTrustStatus::Untrusted
+        omc_protocol::protocol::HookTrustStatus::Untrusted
     );
     assert!(preview_session_start_hooks(&config).await?.is_empty());
 
@@ -12929,10 +12929,10 @@ async fn session_start_hooks_require_project_trust_without_config_toml() -> std:
             .build()
             .await?;
 
-        let hook_list = codex_hooks::list_hooks(codex_hooks::HooksConfig {
+        let hook_list = omc_hooks::list_hooks(omc_hooks::HooksConfig {
             feature_enabled: true,
             config_layer_stack: Some(config.config_layer_stack.clone()),
-            ..codex_hooks::HooksConfig::default()
+            ..omc_hooks::HooksConfig::default()
         });
         assert_eq!(
             hook_list.hooks.len(),
@@ -12943,7 +12943,7 @@ async fn session_start_hooks_require_project_trust_without_config_toml() -> std:
         if expected_hooks == 1 {
             assert_eq!(
                 hook_list.hooks[0].trust_status,
-                codex_protocol::protocol::HookTrustStatus::Untrusted
+                omc_protocol::protocol::HookTrustStatus::Untrusted
             );
         }
     }
@@ -13008,8 +13008,8 @@ async fn rejected_mcp_refresh_then_corrected_user_config_blocks_ordinary_replace
         enterprise,
     )]));
     initial.config_layer_stack = ConfigLayerStack::new(
-        vec![codex_config::ConfigLayerEntry::new(
-            codex_config::ConfigLayerSource::User {
+        vec![omc_config::ConfigLayerEntry::new(
+            omc_config::ConfigLayerSource::User {
                 file: initial.codex_home.join(CONFIG_TOML_FILE),
                 profile: None,
             },

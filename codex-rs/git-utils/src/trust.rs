@@ -1,11 +1,11 @@
 //! Resolve repository trust roots through local or remote filesystem access.
 
-use codex_file_system::ExecutorFileSystem;
-use codex_file_system::FindUpErrorPolicy;
-use codex_file_system::find_nearest_ancestor_with_markers;
-use codex_file_system::find_nearest_native_ancestor_with_markers;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_file_system::ExecutorFileSystem;
+use omc_file_system::FindUpErrorPolicy;
+use omc_file_system::find_nearest_ancestor_with_markers;
+use omc_file_system::find_nearest_native_ancestor_with_markers;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 
 const MAX_GIT_METADATA_FILE_BYTES: u64 = 64 * 1024;
 

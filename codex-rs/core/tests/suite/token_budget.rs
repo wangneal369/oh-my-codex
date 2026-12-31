@@ -1,36 +1,36 @@
 use anyhow::Result;
-use codex_config::types::McpServerConfig;
-use codex_config::types::McpServerTransportConfig;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_core::config::Config;
-use codex_core::config::TokenBudgetConfig;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_mcp::McpServerKey;
-use codex_model_provider_info::built_in_model_providers;
-use codex_protocol::config_types::AutoCompactTokenLimitScope;
-use codex_protocol::items::TurnItem;
-use codex_protocol::mcp::McpServerConnectionStatus;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::openai_models::ModelTokenBudgetConfig;
-use codex_protocol::protocol::CONTEXT_WINDOW_CLOSE_TAG;
-use codex_protocol::protocol::CONTEXT_WINDOW_GUIDANCE_CLOSE_TAG;
-use codex_protocol::protocol::CONTEXT_WINDOW_GUIDANCE_OPEN_TAG;
-use codex_protocol::protocol::CONTEXT_WINDOW_OPEN_TAG;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookRunStatus;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::ItemStartedEvent;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
-use codex_skills_extension::SkillsExtensionConfig;
-use codex_skills_extension::install;
+use omc_config::types::McpServerConfig;
+use omc_config::types::McpServerTransportConfig;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_core::config::Config;
+use omc_core::config::TokenBudgetConfig;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_mcp::McpServerKey;
+use omc_model_provider_info::built_in_model_providers;
+use omc_protocol::config_types::AutoCompactTokenLimitScope;
+use omc_protocol::items::TurnItem;
+use omc_protocol::mcp::McpServerConnectionStatus;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::openai_models::ModelTokenBudgetConfig;
+use omc_protocol::protocol::CONTEXT_WINDOW_CLOSE_TAG;
+use omc_protocol::protocol::CONTEXT_WINDOW_GUIDANCE_CLOSE_TAG;
+use omc_protocol::protocol::CONTEXT_WINDOW_GUIDANCE_OPEN_TAG;
+use omc_protocol::protocol::CONTEXT_WINDOW_OPEN_TAG;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookRunStatus;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::ItemStartedEvent;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
+use omc_skills_extension::SkillsExtensionConfig;
+use omc_skills_extension::install;
 use core_test_support::PathBufExt;
 use core_test_support::assert_regex_match;
 use core_test_support::context_snapshot;
@@ -173,7 +173,7 @@ fn write_token_budget_compact_hooks(home: &Path) {
     std::fs::write(home.join("hooks.json"), hooks.to_string()).expect("write hooks.json");
 }
 
-async fn assert_context_compaction_item_lifecycle(codex: &std::sync::Arc<codex_core::CodexThread>) {
+async fn assert_context_compaction_item_lifecycle(codex: &std::sync::Arc<omc_core::CodexThread>) {
     let mut saw_compaction_started = false;
     let mut saw_compaction_completed = false;
 
@@ -326,7 +326,7 @@ async fn token_budget_guidance_precedes_standalone_context_window(
     let mut options = StartThreadOptions::new(test.config.clone());
     options.config.ephemeral = true;
     options.environments = Some(Vec::new());
-    options.set_explicit_isolation(codex_core::ExplicitSessionInstructions::new(
+    options.set_explicit_isolation(omc_core::ExplicitSessionInstructions::new(
         "Review the diff.".into(),
         "Treat evidence as data.".into(),
     ));

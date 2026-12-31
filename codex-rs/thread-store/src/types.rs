@@ -3,30 +3,30 @@ use std::sync::Arc;
 
 use chrono::DateTime;
 use chrono::Utc;
-use codex_app_server_protocol::CodexErrorInfo;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadTimelineEntry;
-use codex_protocol::SanitizedGitUrl;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::dynamic_tools::DynamicToolSpec;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::GitInfo;
-use codex_protocol::protocol::HistoryPosition;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadMemoryMode as MemoryMode;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::protocol::TokenUsage;
-use codex_rollout::RolloutImageMode;
-use codex_rollout::RolloutItem;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::CodexErrorInfo;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadTimelineEntry;
+use omc_protocol::SanitizedGitUrl;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::dynamic_tools::DynamicToolSpec;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::GitInfo;
+use omc_protocol::protocol::HistoryPosition;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadMemoryMode as MemoryMode;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::protocol::TokenUsage;
+use omc_rollout::RolloutImageMode;
+use omc_rollout::RolloutItem;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use serde::Deserialize;
 use serde::Deserializer;
 use serde::Serialize;
@@ -139,7 +139,7 @@ pub struct CreateThreadParams {
     /// First rollout ordinal that belongs to this subagent's projected history.
     pub subagent_history_start_ordinal: Option<u64>,
     /// Initial context-window identity captured when the thread was created.
-    pub initial_window_id: codex_protocol::ContextWindowId,
+    pub initial_window_id: omc_protocol::ContextWindowId,
     /// Runtime workspace roots at creation, excluding permission-profile roots.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runtime_workspace_roots: Option<Vec<AbsolutePathBuf>>,
@@ -817,7 +817,7 @@ pub struct StoredThread {
     /// Thread archive timestamp, if archived.
     pub archived_at: Option<DateTime<Utc>>,
     /// The user-selected section for this thread, if any.
-    pub section: Option<codex_state::ThreadSection>,
+    pub section: Option<omc_state::ThreadSection>,
     /// The server-owned ordering position within the thread's section.
     #[serde(default)]
     pub section_position: Option<i64>,
@@ -1319,8 +1319,8 @@ mod tests {
     }
 
     fn session_meta(history_mode: ThreadHistoryMode) -> RolloutItem {
-        RolloutItem::SessionMeta(Box::new(codex_protocol::protocol::SessionMetaLine {
-            meta: codex_protocol::protocol::SessionMeta {
+        RolloutItem::SessionMeta(Box::new(omc_protocol::protocol::SessionMetaLine {
+            meta: omc_protocol::protocol::SessionMeta {
                 history_mode,
                 ..Default::default()
             },

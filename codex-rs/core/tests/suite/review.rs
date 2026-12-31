@@ -1,44 +1,44 @@
-use codex_core::CodexThread;
-use codex_core::REVIEW_PROMPT;
-use codex_core::RequestCountry;
-use codex_core::TurnInputRequest;
-use codex_core::config::Config;
-use codex_core::config::Constrained;
-use codex_core::find_thread_path_by_id_str;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_features::Feature;
-use codex_history::RolloutItem;
-use codex_login::CodexAuth;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Personality;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::config_types::Settings;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ModelServiceTier;
-use codex_protocol::openai_models::ModelTokenBudgetConfig;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::openai_models::ReasoningEffortPreset;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::ENVIRONMENT_CONTEXT_OPEN_TAG;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ExitedReviewModeEvent;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ReviewCodeLocation;
-use codex_protocol::protocol::ReviewFinding;
-use codex_protocol::protocol::ReviewLineRange;
-use codex_protocol::protocol::ReviewOutputEvent;
-use codex_protocol::protocol::ReviewRequest;
-use codex_protocol::protocol::ReviewTarget;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TurnEnvironmentRequests;
-use codex_protocol::review_format::render_review_output_text;
-use codex_protocol::user_input::UserInput;
+use omc_core::CodexThread;
+use omc_core::REVIEW_PROMPT;
+use omc_core::RequestCountry;
+use omc_core::TurnInputRequest;
+use omc_core::config::Config;
+use omc_core::config::Constrained;
+use omc_core::find_thread_path_by_id_str;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_features::Feature;
+use omc_history::RolloutItem;
+use omc_login::CodexAuth;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Personality;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::config_types::Settings;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ModelServiceTier;
+use omc_protocol::openai_models::ModelTokenBudgetConfig;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::ReasoningEffortPreset;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::ENVIRONMENT_CONTEXT_OPEN_TAG;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ExitedReviewModeEvent;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ReviewCodeLocation;
+use omc_protocol::protocol::ReviewFinding;
+use omc_protocol::protocol::ReviewLineRange;
+use omc_protocol::protocol::ReviewOutputEvent;
+use omc_protocol::protocol::ReviewRequest;
+use omc_protocol::protocol::ReviewTarget;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TurnEnvironmentRequests;
+use omc_protocol::review_format::render_review_output_text;
+use omc_protocol::user_input::UserInput;
 use core_test_support::PathBufExt;
 use core_test_support::responses;
 use core_test_support::responses::ResponseMock;
@@ -210,7 +210,7 @@ async fn review_op_emits_lifecycle_and_review_output() {
         .lines()
         .filter(|line| !line.trim().is_empty())
         .find_map(|line| {
-            let rollout_line = codex_rollout::parse_rollout_line(line).expect("rollout line");
+            let rollout_line = omc_rollout::parse_rollout_line(line).expect("rollout line");
             match rollout_line.item {
                 RolloutItem::SessionMeta(session_meta) => Some(session_meta.meta.id.to_string()),
                 _ => None,
@@ -252,7 +252,7 @@ async fn review_op_emits_lifecycle_and_review_output() {
             continue;
         }
         let v: serde_json::Value = serde_json::from_str(line).expect("jsonl line");
-        let rl = codex_rollout::decode_rollout_line(v).expect("rollout line");
+        let rl = omc_rollout::decode_rollout_line(v).expect("rollout line");
         if let RolloutItem::ResponseItem(envelope) = rl.item
             && let ResponseItem::Message { role, content, .. } = envelope.item
         {
@@ -811,7 +811,7 @@ async fn review_uses_updated_turn_permissions_and_approval_policy() {
     let review_session_cwd = review_rollout
         .lines()
         .find_map(|line| {
-            let rollout_line = codex_rollout::parse_rollout_line(line)
+            let rollout_line = omc_rollout::parse_rollout_line(line)
                 .expect("review rollout line should be valid");
             match rollout_line.item {
                 RolloutItem::SessionMeta(session_meta) => Some(session_meta.meta.cwd),
@@ -823,7 +823,7 @@ async fn review_uses_updated_turn_permissions_and_approval_policy() {
     let review_context = review_rollout
         .lines()
         .filter_map(|line| {
-            let rollout_line = codex_rollout::parse_rollout_line(line)
+            let rollout_line = omc_rollout::parse_rollout_line(line)
                 .expect("review rollout line should be valid");
             match rollout_line.item {
                 RolloutItem::TurnContext(turn_context) => Some(turn_context),
@@ -1004,7 +1004,7 @@ async fn review_uses_custom_review_model_from_config() {
     let codex = Arc::clone(&test.codex);
     std::fs::remove_file(codex_home.path().join("models_cache.json"))
         .expect("initial empty model catalog should be cached");
-    let mut models = codex_models_manager::bundled_models_response()
+    let mut models = omc_models_manager::bundled_models_response()
         .expect("bundled model catalog should parse");
     let model = models
         .models
@@ -1162,12 +1162,12 @@ async fn review_input_isolated_from_parent_history() {
             .unwrap();
 
         // Prior user message (enveloped response_item)
-        let user = codex_protocol::models::ResponseItem::Message {
+        let user = omc_protocol::models::ResponseItem::Message {
             status: None,
             encrypted_content: None,
             id: None,
             role: "user".to_string(),
-            content: vec![codex_protocol::models::ContentItem::InputText {
+            content: vec![omc_protocol::models::ContentItem::InputText {
                 text: "parent: earlier user message".to_string(),
             }],
             phase: None,
@@ -1184,12 +1184,12 @@ async fn review_input_isolated_from_parent_history() {
             .unwrap();
 
         // Prior assistant message (enveloped response_item)
-        let assistant = codex_protocol::models::ResponseItem::Message {
+        let assistant = omc_protocol::models::ResponseItem::Message {
             status: None,
             encrypted_content: None,
             id: None,
             role: "assistant".to_string(),
-            content: vec![codex_protocol::models::ContentItem::OutputText {
+            content: vec![omc_protocol::models::ContentItem::OutputText {
                 annotations: None,
                 logprobs: None,
                 text: "parent: assistant reply".to_string(),
@@ -1285,7 +1285,7 @@ async fn review_input_isolated_from_parent_history() {
             continue;
         }
         let v: serde_json::Value = serde_json::from_str(line).expect("jsonl line");
-        let rl = codex_rollout::decode_rollout_line(v).expect("rollout line");
+        let rl = omc_rollout::decode_rollout_line(v).expect("rollout line");
         if let RolloutItem::ResponseItem(envelope) = rl.item
             && let ResponseItem::Message { role, content, .. } = envelope.item
             && role == "user"

@@ -21,35 +21,35 @@ use crate::tools::sandboxing::ToolCtx;
 use crate::tools::sandboxing::ToolError;
 use crate::tools::sandboxing::ToolRuntime;
 use crate::turn_diff_tracker::TurnDiffTracker;
-use codex_config::ConfigLayerEntry;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigRequirements;
-use codex_config::ConfigRequirementsToml;
-use codex_exec_server::EnvironmentManager;
-use codex_execpolicy::Decision;
-use codex_execpolicy::Evaluation;
-use codex_execpolicy::Policy;
-use codex_execpolicy::RuleMatch;
-use codex_features::Feature;
-use codex_model_provider::create_model_provider;
-use codex_network_proxy::NetworkDecision;
-use codex_network_proxy::NetworkDecisionSource;
-use codex_network_proxy::NetworkPolicyDecision;
-use codex_network_proxy::NetworkPolicyRequest;
-use codex_network_proxy::NetworkProtocol;
-use codex_network_proxy::environment_policy_from_config;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::error::SandboxErr;
-use codex_protocol::models::AdditionalPermissionProfile as PermissionProfile;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::NetworkPermissions;
-use codex_protocol::models::ResponseInputItem;
-use codex_protocol::network_policy::NetworkPolicyDecisionPayload;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::request_permissions::PermissionGrantScope;
-use codex_protocol::request_permissions::RequestPermissionProfile;
-use codex_protocol::request_permissions::RequestPermissionsResponse;
+use omc_config::ConfigLayerEntry;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigRequirements;
+use omc_config::ConfigRequirementsToml;
+use omc_exec_server::EnvironmentManager;
+use omc_execpolicy::Decision;
+use omc_execpolicy::Evaluation;
+use omc_execpolicy::Policy;
+use omc_execpolicy::RuleMatch;
+use omc_features::Feature;
+use omc_model_provider::create_model_provider;
+use omc_network_proxy::NetworkDecision;
+use omc_network_proxy::NetworkDecisionSource;
+use omc_network_proxy::NetworkPolicyDecision;
+use omc_network_proxy::NetworkPolicyRequest;
+use omc_network_proxy::NetworkProtocol;
+use omc_network_proxy::environment_policy_from_config;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::error::SandboxErr;
+use omc_protocol::models::AdditionalPermissionProfile as PermissionProfile;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::NetworkPermissions;
+use omc_protocol::models::ResponseInputItem;
+use omc_protocol::network_policy::NetworkPolicyDecisionPayload;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::request_permissions::PermissionGrantScope;
+use omc_protocol::request_permissions::RequestPermissionProfile;
+use omc_protocol::request_permissions::RequestPermissionsResponse;
 use core_test_support::PathExt;
 use core_test_support::TempDirExt;
 use core_test_support::codex_linux_sandbox_exe_or_skip;
@@ -77,7 +77,7 @@ async fn guardian_saves_forwarded_user_instructions_after_interruption() -> anyh
     let (mut session, turn) = make_session_and_context().await;
     let path = attach_thread_persistence(&mut session).await;
     session.preserve_review_writes = true;
-    let instructions = codex_history::SenderUserMessages {
+    let instructions = omc_history::SenderUserMessages {
         receiver_turn_id: turn.sub_id.clone(),
         receiver_message_id: "delivery".to_owned(),
         text: "Stop the release.".to_owned(),
@@ -156,7 +156,7 @@ async fn activate_turn_with_new_review_authority(session: &Arc<Session>) -> Arc<
                     approvals_reviewer: Some(ApprovalsReviewer::AutoReview),
                     ..Default::default()
                 },
-                permission_profile: Some(codex_protocol::models::PermissionProfile::Disabled),
+                permission_profile: Some(omc_protocol::models::PermissionProfile::Disabled),
                 ..Default::default()
             },
             NewTurnContextOptions::default(),
@@ -212,7 +212,7 @@ fn captured_step_with_user_reviewer(
 
 async fn next_exec_approval(
     events: &async_channel::Receiver<Event>,
-) -> codex_protocol::protocol::ExecApprovalRequestEvent {
+) -> omc_protocol::protocol::ExecApprovalRequestEvent {
     timeout(Duration::from_secs(5), async {
         loop {
             if let EventMsg::ExecApprovalRequest(approval) =
@@ -348,7 +348,7 @@ async fn request_permissions_routes_to_guardian_when_reviewer_is_enabled() {
         .await;
     assert_eq!(second_response, response);
     assert_eq!(
-        turn_context.granted_permissions(codex_exec_server::LOCAL_ENVIRONMENT_ID),
+        turn_context.granted_permissions(omc_exec_server::LOCAL_ENVIRONMENT_ID),
         Some(requested_permissions.into())
     );
 
@@ -541,7 +541,7 @@ async fn request_permissions_guardian_review_stops_when_cancelled(
             let event = rx_event.recv().await.expect("event channel should be open");
             if matches!(
                 event.msg,
-                codex_protocol::protocol::EventMsg::GuardianAssessment(_)
+                omc_protocol::protocol::EventMsg::GuardianAssessment(_)
             ) {
                 break;
             }
@@ -553,7 +553,7 @@ async fn request_permissions_guardian_review_stops_when_cancelled(
     let reviewer_tasks = session
         .services
         .thread_extension_data
-        .get::<codex_guardian_reviewer::ReviewerTasks>()
+        .get::<omc_guardian_reviewer::ReviewerTasks>()
         .expect("reviewer tasks installed");
     match source {
         ReviewCancellationSource::Action => cancellation_token.cancel(),
@@ -580,7 +580,7 @@ async fn request_permissions_guardian_review_stops_when_cancelled(
             .expect("parent shutdown must finish reviewer cleanup");
     }
     assert_eq!(
-        turn_context.granted_permissions(codex_exec_server::LOCAL_ENVIRONMENT_ID),
+        turn_context.granted_permissions(omc_exec_server::LOCAL_ENVIRONMENT_ID),
         None
     );
 }
@@ -620,7 +620,7 @@ async fn guardian_allows_exec_command_additional_permissions_requests_past_polic
     let mut config = (*turn_context_raw.config).clone();
     config
         .permissions
-        .set_permission_profile(codex_protocol::models::PermissionProfile::Disabled)
+        .set_permission_profile(omc_protocol::models::PermissionProfile::Disabled)
         .expect("test setup should allow disabling the permission profile");
     let environment = turn_context_raw.initial_environments.ready_mut(/*index*/ 0);
     environment.config_mut().permission_profile =
@@ -659,7 +659,7 @@ async fn guardian_allows_exec_command_additional_permissions_requests_past_polic
             cancellation_token: CancellationToken::new(),
             tracker: Arc::new(tokio::sync::Mutex::new(TurnDiffTracker::new())),
             call_id: "test-call".into(),
-            tool_name: codex_tools::ToolName::plain("exec_command"),
+            tool_name: omc_tools::ToolName::plain("exec_command"),
             source: crate::tools::context::ToolCallSource::Direct,
             native_call: None,
             environments: Default::default(),
@@ -721,7 +721,7 @@ async fn strict_auto_review_turn_grant_forces_guardian_for_exec_command_policy_s
             scope: PermissionGrantScope::Turn,
             strict_auto_review: true,
         },
-        codex_exec_server::LOCAL_ENVIRONMENT_ID,
+        omc_exec_server::LOCAL_ENVIRONMENT_ID,
         &turn_context_raw,
     );
 
@@ -734,7 +734,7 @@ async fn strict_auto_review_turn_grant_forces_guardian_for_exec_command_policy_s
     // Keep Never outside Full Access without requiring an OS sandbox for this routing test.
     config
         .permissions
-        .set_permission_profile(codex_protocol::models::PermissionProfile::External {
+        .set_permission_profile(omc_protocol::models::PermissionProfile::External {
             network: NetworkSandboxPolicy::Restricted,
         })
         .expect("test setup should allow external sandbox permissions");
@@ -773,7 +773,7 @@ async fn strict_auto_review_turn_grant_forces_guardian_for_exec_command_policy_s
             cancellation_token: CancellationToken::new(),
             tracker: Arc::new(tokio::sync::Mutex::new(TurnDiffTracker::new())),
             call_id: "strict-shell-command-call".into(),
-            tool_name: codex_tools::ToolName::plain("exec_command"),
+            tool_name: omc_tools::ToolName::plain("exec_command"),
             source: ToolCallSource::Direct,
             native_call: None,
             environments: Default::default(),
@@ -810,7 +810,7 @@ async fn network_approval_uses_published_task_authority_within_same_turn(
             config
                     .permissions
                     .set_permission_profile(
-                        codex_protocol::models::PermissionProfile::workspace_write(),
+                        omc_protocol::models::PermissionProfile::workspace_write(),
                     )
                     .expect("set managed permissions");
         },
@@ -920,7 +920,7 @@ async fn delayed_exec_command_uses_its_captured_authority_after_next_turn_starts
         cancellation_token: CancellationToken::new(),
         tracker: Arc::new(tokio::sync::Mutex::new(TurnDiffTracker::new())),
         call_id: call_id.into(),
-        tool_name: codex_tools::ToolName::plain("exec_command"),
+        tool_name: omc_tools::ToolName::plain("exec_command"),
         source: ToolCallSource::Direct,
         native_call: None,
         environments: Default::default(),
@@ -974,7 +974,7 @@ async fn sandbox_denied_retry_uses_the_action_policy_and_reviewer() {
         ) -> std::io::Result<ApprovalAction> {
             Ok(ApprovalAction::ExecCommand {
                 id: call_id.to_string(),
-                environment_id: codex_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
+                environment_id: omc_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
                 command: vec!["echo".to_string(), "sandbox-retry".to_string()],
                 hook_command: "echo sandbox-retry".to_string(),
                 cwd: request.cwd().clone(),
@@ -1035,7 +1035,7 @@ async fn sandbox_denied_retry_uses_the_action_policy_and_reviewer() {
         step_context,
         cancellation_token: CancellationToken::new(),
         call_id: call_id.to_string(),
-        tool_name: codex_tools::ToolName::plain("exec_command"),
+        tool_name: omc_tools::ToolName::plain("exec_command"),
     };
     let mut environment = context
         .step_context
@@ -1123,7 +1123,7 @@ async fn guardian_allows_unified_exec_additional_permissions_requests_past_polic
             cancellation_token: CancellationToken::new(),
             tracker: Arc::clone(&tracker),
             call_id: "exec-call".into(),
-            tool_name: codex_tools::ToolName::plain("exec_command"),
+            tool_name: omc_tools::ToolName::plain("exec_command"),
             source: crate::tools::context::ToolCallSource::Direct,
             native_call: None,
             environments: Default::default(),
@@ -1225,7 +1225,7 @@ async fn exec_command_allows_sticky_turn_permissions_without_inline_request_perm
         .enable(Feature::RequestPermissionsTool)
         .expect("test setup should allow enabling request permissions tool");
     turn_context_raw.record_granted_permissions(
-        codex_exec_server::LOCAL_ENVIRONMENT_ID,
+        omc_exec_server::LOCAL_ENVIRONMENT_ID,
         PermissionProfile {
             network: Some(NetworkPermissions {
                 enabled: Some(true),
@@ -1248,7 +1248,7 @@ async fn exec_command_allows_sticky_turn_permissions_without_inline_request_perm
             cancellation_token: CancellationToken::new(),
             tracker: Arc::new(tokio::sync::Mutex::new(TurnDiffTracker::new())),
             call_id: "sticky-turn-grant".into(),
-            tool_name: codex_tools::ToolName::plain("exec_command"),
+            tool_name: omc_tools::ToolName::plain("exec_command"),
             source: crate::tools::context::ToolCallSource::Direct,
             native_call: None,
             environments: Default::default(),
@@ -1339,13 +1339,13 @@ async fn guardian_subagent_does_not_inherit_parent_exec_policy_rules() {
         /*bundled_skills_enabled*/ true,
     ));
     let mcp_manager = Arc::new(McpManager::new(Arc::clone(&plugins_manager)));
-    let thread_store = Arc::new(codex_thread_store::LocalThreadStore::new(
-        codex_thread_store::LocalThreadStoreConfig::from_config(&config),
+    let thread_store = Arc::new(omc_thread_store::LocalThreadStore::new(
+        omc_thread_store::LocalThreadStoreConfig::from_config(&config),
         /*state_db*/ None,
     ));
 
-    let mut thread_extension_init = codex_extension_api::ExtensionDataInit::default();
-    thread_extension_init.insert(codex_extension_api::SessionIsolation::Isolated);
+    let mut thread_extension_init = omc_extension_api::ExtensionDataInit::default();
+    thread_extension_init.insert(omc_extension_api::SessionIsolation::Isolated);
     let (session, io) = Session::spawn(SessionSpawnArgs {
         child_service_tier: None,
         attached_thread: false,
@@ -1365,8 +1365,8 @@ async fn guardian_subagent_does_not_inherit_parent_exec_policy_rules() {
         plugins_manager,
         mcp_manager,
         network_proxy_hosting: crate::NetworkProxyHosting::default(),
-        code_mode_session_provider: Arc::new(codex_code_mode::DisabledCodeModeSessionProvider),
-        extensions: codex_extension_api::empty_extension_registry(),
+        code_mode_session_provider: Arc::new(omc_code_mode::DisabledCodeModeSessionProvider),
+        extensions: omc_extension_api::empty_extension_registry(),
         conversation_history: InitialHistory::New,
         create_preparation: None,
         resume_preparation: None,
@@ -1387,7 +1387,7 @@ async fn guardian_subagent_does_not_inherit_parent_exec_policy_rules() {
         inherited_environments: None,
         inherited_model_id_mapping: None,
         inherited_exec_policy: Some(Arc::new(parent_exec_policy)),
-        parent_rollout_thread_trace: codex_rollout_trace::ThreadTraceContext::disabled(),
+        parent_rollout_thread_trace: omc_rollout_trace::ThreadTraceContext::disabled(),
         user_shell_override: None,
         parent_trace: None,
         environment_requests: Vec::new(),
@@ -1403,7 +1403,7 @@ async fn guardian_subagent_does_not_inherit_parent_exec_policy_rules() {
         inherited_multi_agent_version: None,
         git_enrichment_policy: GitEnrichmentPolicy::Skip,
         windows_sandbox_proxy_settings_mode:
-            codex_sandboxing::WindowsSandboxProxySettingsMode::Preserve,
+            omc_sandboxing::WindowsSandboxProxySettingsMode::Preserve,
     })
     .await
     .expect("spawn guardian subagent");
@@ -1435,7 +1435,7 @@ async fn failed_private_guardian_review_flushes_without_requesting_a_checkpoint(
         .session_configuration
         .trusted_guardian_reviewer = true;
     let store = attach_in_memory_thread_store(reviewer).await;
-    *turn.terminal_error.lock().await = Some(codex_protocol::protocol::ErrorEvent {
+    *turn.terminal_error.lock().await = Some(omc_protocol::protocol::ErrorEvent {
         message: "review failed".into(),
         codex_error_info: Some(CodexErrorInfo::InternalServerError),
         misalignment: None,
@@ -1460,12 +1460,12 @@ async fn guardian_completion_flushes_deferred_nfs_metadata_before_shutdown() -> 
     config.history_mode = ThreadHistoryMode::Paginated;
 
     let home = tempdir()?;
-    let store = codex_thread_store::LocalThreadStoreConfig {
+    let store = omc_thread_store::LocalThreadStoreConfig {
         codex_home: home.path().to_path_buf(),
-        sqlite: codex_state::SqliteConfig::new_for_testing_on_nfs(home.path().abs()),
+        sqlite: omc_state::SqliteConfig::new_for_testing_on_nfs(home.path().abs()),
         default_model_provider_id: turn.config.model_provider_id.clone(),
     };
-    let db = codex_state::StateRuntime::init(
+    let db = omc_state::StateRuntime::init(
         store.sqlite.clone(),
         store.default_model_provider_id.clone(),
     )

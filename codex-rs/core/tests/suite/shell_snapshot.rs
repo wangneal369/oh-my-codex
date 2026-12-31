@@ -1,45 +1,45 @@
 use anyhow::Result;
-use codex_core::TurnInputRequest;
+use omc_core::TurnInputRequest;
 #[cfg(unix)]
-use codex_core::config::Constrained;
+use omc_core::config::Constrained;
 #[cfg(unix)]
-use codex_core::config::NetworkProxySpec;
+use omc_core::config::NetworkProxySpec;
 #[cfg(unix)]
-use codex_core::shell::get_shell_by_model_provided_path;
+use omc_core::shell::get_shell_by_model_provided_path;
 #[cfg(unix)]
-use codex_core::windows_sandbox::WindowsSandboxLevelExt;
-use codex_features::Feature;
+use omc_core::windows_sandbox::WindowsSandboxLevelExt;
+use omc_features::Feature;
 #[cfg(unix)]
-use codex_network_proxy::NetworkProxyConfig;
+use omc_network_proxy::NetworkProxyConfig;
 #[cfg(unix)]
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::CollaborationMode;
 #[cfg(unix)]
-use codex_protocol::config_types::EnvironmentVariablePattern;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
+use omc_protocol::config_types::EnvironmentVariablePattern;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
 #[cfg(unix)]
-use codex_protocol::config_types::ShellEnvironmentPolicy;
+use omc_protocol::config_types::ShellEnvironmentPolicy;
 #[cfg(unix)]
-use codex_protocol::config_types::TrustLevel;
+use omc_protocol::config_types::TrustLevel;
 #[cfg(unix)]
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::PermissionProfile;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::PermissionProfile;
 #[cfg(unix)]
-use codex_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::models::PermissionProfileSnapshot;
 #[cfg(unix)]
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
 #[cfg(unix)]
-use codex_protocol::protocol::EnvironmentConfig;
+use omc_protocol::protocol::EnvironmentConfig;
 #[cfg(unix)]
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ExecCommandBeginEvent;
-use codex_protocol::protocol::ExecCommandEndEvent;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ExecCommandBeginEvent;
+use omc_protocol::protocol::ExecCommandEndEvent;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
 #[cfg(unix)]
 use core_test_support::hooks::trust_discovered_hooks;
 use core_test_support::responses::ev_assistant_message;
@@ -645,7 +645,7 @@ async fn shell_snapshot_v2_prewarm_stops_on_shutdown() -> Result<()> {
 }; "managed network")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn shell_snapshot_v2_prewarm_skips_ineligible_sessions(
-    configure: fn(&mut codex_core::config::Config),
+    configure: fn(&mut omc_core::config::Config),
 ) -> Result<()> {
     skip_if_remote!(Ok(()), "profile fixture uses a host-local HOME directory");
     let profile_home = tempfile::tempdir()?;
@@ -827,7 +827,7 @@ async fn legacy_snapshot_omits_filtered_and_overridden_exports() -> Result<()> {
     let home = tempfile::tempdir()?;
     let shell_path = home.path().join("bash");
     // Seed the capture shell without changing the test process environment. Replay uses -c.
-    codex_utils_cargo_bin::write_executable(
+    omc_utils_cargo_bin::write_executable(
         &shell_path,
         r#"#!/bin/sh
 if [ "$1" = -lc ]; then
@@ -844,8 +844,8 @@ exec /bin/bash --noprofile --norc "$@"
     )?;
     let builder = test_codex()
         .with_user_shell(
-            codex_shell_command::shell_detect::DetectedShell {
-                shell_type: codex_shell_command::shell_detect::ShellType::Bash,
+            omc_shell_command::shell_detect::DetectedShell {
+                shell_type: omc_shell_command::shell_detect::ShellType::Bash,
                 shell_path,
             }
             .into(),
@@ -1244,13 +1244,13 @@ async fn macos_unified_exec_resolves_command_from_tied_path_snapshot(
                 .enable(Feature::ShellSnapshot)
                 .expect("test config should allow feature update");
             if disabled_proxy {
-                let mut network = codex_network_proxy::NetworkProxyConfig {
+                let mut network = omc_network_proxy::NetworkProxyConfig {
                     enabled: false,
                     ..Default::default()
                 };
                 network.set_credential_broker_enabled(/*enabled*/ true);
                 config.permissions.network = Some(
-                    codex_core::config::NetworkProxySpec::from_config_and_constraints(
+                    omc_core::config::NetworkProxySpec::from_config_and_constraints(
                         network,
                         Some(Default::default()),
                         config.permissions.permission_profile(),
@@ -1268,7 +1268,7 @@ async fn macos_unified_exec_resolves_command_from_tied_path_snapshot(
         .join("bin");
     fs::create_dir_all(&command_dir).await?;
     let command_path = command_dir.join("snapshot-only-command");
-    codex_utils_cargo_bin::write_executable(&command_path, "#!/bin/sh\nprintf tied-path-command")?;
+    omc_utils_cargo_bin::write_executable(&command_path, "#!/bin/sh\nprintf tied-path-command")?;
 
     run_tool_turn_on_harness(
         &harness,

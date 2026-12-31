@@ -4,14 +4,14 @@
 //! catalogs and executor metadata live together in thread extension data.
 
 use crate::PluginProviders;
-use codex_core::config::Config;
-use codex_core_plugins::ExecutorPluginProvider;
-use codex_exec_server::EnvironmentManager;
-use codex_extension_api::ConfigContributor;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::TurnLifecycleContributor;
+use omc_core::config::Config;
+use omc_core_plugins::ExecutorPluginProvider;
+use omc_exec_server::EnvironmentManager;
+use omc_extension_api::ConfigContributor;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::TurnLifecycleContributor;
 use std::sync::Arc;
 
 pub(crate) struct PluginContributor {

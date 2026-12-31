@@ -1,20 +1,20 @@
 use crate::ApplicationRequirementsToml;
-use codex_features::FeatureToml;
-use codex_features::RuntimeAgentInstancesConfigToml;
-use codex_features::RuntimeAuthMode;
-use codex_model_provider_info::ModelProviderInfo;
-pub use codex_model_provider_info::ResidencyRequirement;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::ForcedLoginMethod;
-use codex_protocol::config_types::SandboxMode;
-use codex_protocol::config_types::ToolResultLogConfig;
-use codex_protocol::config_types::WebSearchMode;
-use codex_protocol::models::ManagedFileSystemPermissions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::permissions::grants_root_write;
-use codex_protocol::protocol::AskForApproval;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_features::FeatureToml;
+use omc_features::RuntimeAgentInstancesConfigToml;
+use omc_features::RuntimeAuthMode;
+use omc_model_provider_info::ModelProviderInfo;
+pub use omc_model_provider_info::ResidencyRequirement;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::ForcedLoginMethod;
+use omc_protocol::config_types::SandboxMode;
+use omc_protocol::config_types::ToolResultLogConfig;
+use omc_protocol::config_types::WebSearchMode;
+use omc_protocol::models::ManagedFileSystemPermissions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::permissions::grants_root_write;
+use omc_protocol::protocol::AskForApproval;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use serde::Deserialize;
 use serde::Serialize;
 use serde::de::Error as _;
@@ -417,8 +417,8 @@ pub enum NetworkDomainPermissionToml {
 impl NetworkDomainPermissionToml {
     pub(crate) fn canonical_pattern(self, pattern: &str) -> anyhow::Result<String> {
         match self {
-            Self::Allow => codex_network_proxy::canonical_allow_pattern(pattern),
-            Self::Deny => codex_network_proxy::canonical_deny_pattern(pattern),
+            Self::Allow => omc_network_proxy::canonical_allow_pattern(pattern),
+            Self::Deny => omc_network_proxy::canonical_deny_pattern(pattern),
         }
     }
 
@@ -503,7 +503,7 @@ impl NetworkRequirementsToml {
             rule.canonical_pattern(pattern)?;
         }
         for pattern in self.review_domains.iter().flatten() {
-            codex_network_proxy::canonical_review_pattern(pattern)?;
+            omc_network_proxy::canonical_review_pattern(pattern)?;
         }
         Ok(())
     }
@@ -528,7 +528,7 @@ impl NetworkRequirementsToml {
                 patterns
                     .iter()
                     .map(|pattern| {
-                        codex_network_proxy::canonical_review_pattern(pattern)
+                        omc_network_proxy::canonical_review_pattern(pattern)
                             .map_err(|_| pattern.to_owned())
                     })
                     .collect::<BTreeSet<_>>()
@@ -977,7 +977,7 @@ impl FilesystemDenyReadPattern {
     }
 
     pub fn from_input(input: &str) -> Result<Self, String> {
-        codex_utils_path_uri::PathUri::validate_config_path_text(
+        omc_utils_path_uri::PathUri::validate_config_path_text(
             input,
             crate::path_context::convention(),
         )
@@ -989,7 +989,7 @@ impl FilesystemDenyReadPattern {
         }
 
         let (directory_prefix, suffix) = split_glob_pattern(input);
-        if crate::path_context::convention() == codex_utils_path_uri::PathConvention::Windows
+        if crate::path_context::convention() == omc_utils_path_uri::PathConvention::Windows
             && matches!(input.as_bytes(), [b'/' | b'\\', b'/' | b'\\', ..])
             && !matches!(
                 directory_prefix.as_bytes(),
@@ -1015,7 +1015,7 @@ impl FilesystemDenyReadPattern {
         } else {
             format!("{normalized_prefix}/{suffix}")
         };
-        codex_utils_path_uri::PathUri::validate_config_path_text(
+        omc_utils_path_uri::PathUri::validate_config_path_text(
             &normalized,
             crate::path_context::convention(),
         )
@@ -1042,7 +1042,7 @@ impl<'de> Deserialize<'de> for FilesystemDenyReadPattern {
 
 fn validate_literal_denial_path(path: &str) -> Result<(), String> {
     let convention = crate::path_context::convention();
-    codex_utils_path_uri::LegacyAppPathString::from_string(path)
+    omc_utils_path_uri::LegacyAppPathString::from_string(path)
         .to_path_uri(convention)
         .and_then(|path| path.validate_glob_directory(convention))
         .map_err(|error| error.to_string())
@@ -1066,7 +1066,7 @@ fn split_glob_pattern(input: &str) -> (&str, &str) {
         Some(0) => ("/", &input[1..]),
         Some(index)
             if crate::path_context::convention()
-                == codex_utils_path_uri::PathConvention::Windows
+                == omc_utils_path_uri::PathConvention::Windows
                 && index == 2
                 && input.as_bytes().get(1) == Some(&b':')
                 && input.as_bytes().get(2).is_some() =>
@@ -1079,7 +1079,7 @@ fn split_glob_pattern(input: &str) -> (&str, &str) {
 }
 
 fn is_path_separator(ch: char) -> bool {
-    if crate::path_context::convention() == codex_utils_path_uri::PathConvention::Windows {
+    if crate::path_context::convention() == omc_utils_path_uri::PathConvention::Windows {
         ch == '/' || ch == '\\'
     } else {
         ch == '/'

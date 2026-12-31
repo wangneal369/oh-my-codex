@@ -1,11 +1,11 @@
 use super::*;
 use crate::test_support::recorded_http_client_urls;
 use crate::test_support::recording_remote_plugin_service_config;
-use codex_app_server_protocol::PluginAuthPolicy;
-use codex_app_server_protocol::PluginInstallPolicy;
-use codex_app_server_protocol::PluginInterface;
-use codex_login::CodexAuth;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::PluginAuthPolicy;
+use omc_app_server_protocol::PluginInstallPolicy;
+use omc_app_server_protocol::PluginInterface;
+use omc_login::CodexAuth;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -751,11 +751,11 @@ async fn revoked_success_body_is_a_request_error() {
         use tokio::io::AsyncWriteExt;
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}/upload", listener.local_addr().unwrap());
-        let controller = codex_http_client::NetworkPolicyController::default();
+        let controller = omc_http_client::NetworkPolicyController::default();
         let policy = controller.policy();
         controller.publish(
             policy.revision(),
-            codex_http_client::DestinationPolicy::Unrestricted,
+            omc_http_client::DestinationPolicy::Unrestricted,
         );
         let config = RemotePluginServiceConfig::new(
             url.clone(),
@@ -776,7 +776,7 @@ async fn revoked_success_body_is_a_request_error() {
             tokio::time::sleep(std::time::Duration::from_millis(/*millis*/ 50)).await;
             controller.publish(
                 controller.policy().revision(),
-                codex_http_client::DestinationPolicy::Restricted {
+                omc_http_client::DestinationPolicy::Restricted {
                     allowed_hosts: Default::default(),
                 },
             );
@@ -799,8 +799,8 @@ async fn revoked_success_body_is_a_request_error() {
             matches!(
                 result,
                 Err(RemotePluginCatalogError::Request {
-                    source: codex_http_client::RouteAwareRequestError::Policy(
-                        codex_http_client::NetworkPolicyDenied::Revoked
+                    source: omc_http_client::RouteAwareRequestError::Policy(
+                        omc_http_client::NetworkPolicyDenied::Revoked
                     ),
                     ..
                 })

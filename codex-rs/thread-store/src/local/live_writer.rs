@@ -1,15 +1,15 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadMemoryMode;
-use codex_rollout::RolloutConfig;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutRecorder;
-use codex_rollout::RolloutRecorderParams;
-use codex_rollout::into_persisted_rollout_items;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadMemoryMode;
+use omc_rollout::RolloutConfig;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutRecorder;
+use omc_rollout::RolloutRecorderParams;
+use omc_rollout::into_persisted_rollout_items;
 use tracing::warn;
 
 use super::LocalThreadStore;
@@ -27,7 +27,7 @@ const ROLLOUT_SIZE_BYTES_METRIC: &str = "codex.rollout.size_bytes";
 pub(super) async fn create_thread(
     store: &LocalThreadStore,
     params: CreateThreadParams,
-    git_info: codex_rollout::RolloutGitInfo,
+    git_info: omc_rollout::RolloutGitInfo,
 ) -> ThreadStoreResult<()> {
     if params.inherited_history_visibility == InheritedHistoryVisibility::ModelContextOnly {
         return Err(ThreadStoreError::Unsupported {
@@ -186,7 +186,7 @@ pub(super) async fn resume_thread(
             writer_lock,
         )
         .await?;
-    *cursor = codex_rollout::next_model_id_ordinals(&history).0;
+    *cursor = omc_rollout::next_model_id_ordinals(&history).0;
     Ok(history)
 }
 
@@ -210,15 +210,15 @@ pub(super) async fn append_items(
 pub(super) async fn seal_realtime_items(
     store: &LocalThreadStore,
     thread_id: ThreadId,
-    items: Vec<codex_protocol::realtime::RealtimeItem>,
+    items: Vec<omc_protocol::realtime::RealtimeItem>,
 ) -> ThreadStoreResult<()> {
     let id = items
         .last()
         .filter(|item| {
             matches!(
                 item.content,
-                codex_protocol::realtime::RealtimeItemContent::SessionInputSaved {
-                    reason: codex_protocol::realtime::SessionInputReason::SessionEnd,
+                omc_protocol::realtime::RealtimeItemContent::SessionInputSaved {
+                    reason: omc_protocol::realtime::SessionInputReason::SessionEnd,
                     ..
                 }
             )
@@ -243,8 +243,8 @@ pub(super) async fn seal_realtime_items(
 pub(super) async fn seal_realtime_input(
     store: &LocalThreadStore,
     thread_id: ThreadId,
-    frames: Vec<codex_protocol::realtime::RealtimeItem>,
-    input: codex_rollout::ResponseItemEnvelope,
+    frames: Vec<omc_protocol::realtime::RealtimeItem>,
+    input: omc_rollout::ResponseItemEnvelope,
 ) -> ThreadStoreResult<()> {
     let id = input
         .realtime_handoff_item()
@@ -289,7 +289,7 @@ async fn seal_realtime_records(
     }
     if !seals.committed.contains(&id) {
         let mut items = into_persisted_rollout_items(items, history_mode);
-        let next = codex_rollout::stamp_item_ordinals(*cursor, &mut items);
+        let next = omc_rollout::stamp_item_ordinals(*cursor, &mut items);
         recorder
             .record_canonical_items(&items)
             .await
@@ -350,7 +350,7 @@ pub(super) async fn shutdown_thread(
         }
     }
     sync_materialized_rollout_path(store, thread_id, rollout_path.as_path()).await?;
-    if let Some(metrics) = codex_otel::global()
+    if let Some(metrics) = omc_otel::global()
         && let Ok(metadata) = tokio::fs::metadata(&rollout_path).await
     {
         let size_bytes = i64::try_from(metadata.len()).unwrap_or(i64::MAX);
@@ -397,15 +397,15 @@ pub(super) async fn discard_thread(
 
 async fn index_attached_thread(
     store: &LocalThreadStore,
-    state: &codex_state::StateRuntime,
+    state: &omc_state::StateRuntime,
     path: &std::path::Path,
 ) -> ThreadStoreResult<()> {
-    let meta = codex_rollout::read_session_meta_line(path)
+    let meta = omc_rollout::read_session_meta_line(path)
         .await
         .map_err(thread_store_io_error)?;
     let memory_mode = meta.meta.memory_mode.clone();
     let items = [RolloutItem::SessionMeta(Box::new(meta))];
-    let builder = codex_rollout::builder_from_items(&items, path).ok_or_else(|| {
+    let builder = omc_rollout::builder_from_items(&items, path).ok_or_else(|| {
         ThreadStoreError::Internal {
             message: format!("invalid attached thread metadata at {}", path.display()),
         }
@@ -450,7 +450,7 @@ async fn sync_materialized_rollout_path(
     thread_id: ThreadId,
     rollout_path: &std::path::Path,
 ) -> ThreadStoreResult<()> {
-    if codex_rollout::existing_rollout_path(rollout_path)
+    if omc_rollout::existing_rollout_path(rollout_path)
         .await
         .is_none()
     {
@@ -549,7 +549,7 @@ async fn write_and_project(
             if items.is_empty() {
                 return Ok(());
             }
-            let next = codex_rollout::stamp_item_ordinals(*cursor, &mut items);
+            let next = omc_rollout::stamp_item_ordinals(*cursor, &mut items);
             recorder
                 .record_canonical_items(&items)
                 .await
@@ -568,7 +568,7 @@ async fn write_and_project(
         let rollout_path = recorder.rollout_path();
         // Only the plain file's length is a decoded JSONL byte offset.
         let flushed_len = if is_flush && store.state_db.is_some() {
-            tokio::fs::metadata(codex_rollout::plain_rollout_path(rollout_path))
+            tokio::fs::metadata(omc_rollout::plain_rollout_path(rollout_path))
                 .await
                 .ok()
                 .filter(std::fs::Metadata::is_file)

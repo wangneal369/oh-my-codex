@@ -4,19 +4,19 @@ use std::time::Duration;
 
 use anyhow::Result;
 use bytes::Bytes;
-use codex_api::AuthProvider;
-use codex_api::Compression;
-use codex_api::GuardianAssessment;
-use codex_api::Provider;
-use codex_api::ResponseEvent;
-use codex_api::ResponsesClient;
-use codex_client::HttpTransport;
-use codex_client::Request;
-use codex_client::Response;
-use codex_client::StreamResponse;
-use codex_client::TransportError;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::ModelVerification;
+use omc_api::AuthProvider;
+use omc_api::Compression;
+use omc_api::GuardianAssessment;
+use omc_api::Provider;
+use omc_api::ResponseEvent;
+use omc_api::ResponsesClient;
+use omc_client::HttpTransport;
+use omc_client::Request;
+use omc_client::Response;
+use omc_client::StreamResponse;
+use omc_client::TransportError;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::ModelVerification;
 use futures::StreamExt;
 use http::HeaderMap;
 use http::StatusCode;
@@ -56,7 +56,7 @@ impl HttpTransport for FixtureSseTransport {
 struct NoAuth;
 
 impl AuthProvider for NoAuth {
-    fn add_auth_headers(&self, _headers: &mut HeaderMap) -> Result<(), codex_api::AuthError> {
+    fn add_auth_headers(&self, _headers: &mut HeaderMap) -> Result<(), omc_api::AuthError> {
         Ok(())
     }
 }
@@ -67,7 +67,7 @@ fn provider(name: &str) -> Provider {
         base_url: "https://example.com/v1".to_string(),
         query_params: None,
         headers: HeaderMap::new(),
-        retry: codex_api::RetryConfig {
+        retry: omc_api::RetryConfig {
             max_attempts: 1,
             base_delay: Duration::from_millis(1),
             retry_429: false,
@@ -184,7 +184,7 @@ async fn responses_stream_parses_items_and_completed_end_to_end() -> Result<()> 
             assert!(engine_timing.is_none());
             assert_eq!(
                 usage_metadata,
-                &Some(codex_protocol::ResponseUsageMetadata {
+                &Some(omc_protocol::ResponseUsageMetadata {
                     amount: Some("0.12345678901234567890".to_string()),
                     metadata: Some(expected_metadata),
                 })

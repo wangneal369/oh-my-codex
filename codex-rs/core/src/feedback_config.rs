@@ -2,10 +2,10 @@
 //! Never include prompts, paths, credentials, provider endpoints, or raw configuration.
 
 use crate::config::Config;
-use codex_features::FEATURES;
-use codex_features::Feature;
-use codex_features::Features;
-use codex_protocol::openai_models::ModelInfo;
+use omc_features::FEATURES;
+use omc_features::Feature;
+use omc_features::Features;
+use omc_protocol::openai_models::ModelInfo;
 use serde_json::Value;
 use serde_json::json;
 use std::collections::BTreeMap;

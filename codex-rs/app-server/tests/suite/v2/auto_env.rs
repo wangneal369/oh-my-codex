@@ -3,12 +3,12 @@ use anyhow::Result;
 use app_test_support::TestAppServer;
 use app_test_support::to_response;
 use app_test_support::write_mock_responses_config_toml;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::UserInput as V2UserInput;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::UserInput as V2UserInput;
 use core_test_support::responses;
 use core_test_support::skip_if_host_windows;
 use core_test_support::skip_if_remote;
@@ -36,7 +36,7 @@ async fn builder_interposes_fixed_delay_for_auto_env() -> Result<()> {
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
     assert_eq!(
         mcp.auto_env_params()?.environment_id,
-        codex_exec_server::REMOTE_ENVIRONMENT_ID
+        omc_exec_server::REMOTE_ENVIRONMENT_ID
     );
 
     let thread_start = Instant::now();

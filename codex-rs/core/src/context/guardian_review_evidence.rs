@@ -2,12 +2,12 @@
 //! Runtime evidence storage and selection belong to the reviewer extension.
 
 use super::ContextualUserFragment;
-pub use codex_guardian_reviewer::GuardianReviewEvidence;
-pub use codex_guardian_reviewer::GuardianReviewEvidenceRecord;
-pub use codex_guardian_reviewer::GuardianUserInputSnapshot;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::input_text;
+pub use omc_guardian_reviewer::GuardianReviewEvidence;
+pub use omc_guardian_reviewer::GuardianReviewEvidenceRecord;
+pub use omc_guardian_reviewer::GuardianUserInputSnapshot;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::input_text;
 
 /// A bounded, host-supplied sync-review record for async classifier input only.
 #[derive(Clone, Debug)]
@@ -36,7 +36,7 @@ impl ContextualUserFragment for GuardianReviewEvidenceFragment {
     }
 
     fn type_markers() -> (&'static str, &'static str) {
-        codex_guardian_context::PreviousReviews::FRAGMENT_MARKERS
+        omc_guardian_context::PreviousReviews::FRAGMENT_MARKERS
     }
 
     fn body(&self) -> ContentItem {

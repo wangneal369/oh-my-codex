@@ -1,9 +1,9 @@
 use super::*;
-use codex_app_server_protocol::PluginSearchParams;
-use codex_app_server_protocol::PluginSearchResponse;
-use codex_app_server_protocol::PluginSearchResult;
-use codex_app_server_protocol::PluginSearchScope;
-use codex_core_plugins::OPENAI_BUNDLED_MARKETPLACE_NAME;
+use omc_app_server_protocol::PluginSearchParams;
+use omc_app_server_protocol::PluginSearchResponse;
+use omc_app_server_protocol::PluginSearchResult;
+use omc_app_server_protocol::PluginSearchScope;
+use omc_core_plugins::OPENAI_BUNDLED_MARKETPLACE_NAME;
 
 const MAX_LOCAL_PLUGIN_SEARCH_RESULTS: usize = 100;
 const PLUGIN_SEARCH_NO_MATCH_RANK: usize = 6;

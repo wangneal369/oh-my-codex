@@ -2,22 +2,22 @@ use std::collections::HashMap;
 use std::io::IsTerminal;
 use std::path::PathBuf;
 
-use codex_app_server_protocol::CommandExecutionStatus;
-use codex_app_server_protocol::McpToolCallStatus;
-use codex_app_server_protocol::PatchApplyStatus;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadTokenUsage;
-use codex_app_server_protocol::TurnError;
-use codex_app_server_protocol::TurnStatus;
-use codex_core::config::Config;
-use codex_exec_server::BoundOutput;
-use codex_model_provider_info::WireApi;
-use codex_protocol::num_format::format_with_separators;
-use codex_protocol::protocol::SessionConfiguredEvent;
-use codex_utils_cli::sanitize_terminal_text;
-use codex_utils_path_uri::PathUri;
-use codex_utils_sandbox_summary::summarize_permission_profile;
+use omc_app_server_protocol::CommandExecutionStatus;
+use omc_app_server_protocol::McpToolCallStatus;
+use omc_app_server_protocol::PatchApplyStatus;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadTokenUsage;
+use omc_app_server_protocol::TurnError;
+use omc_app_server_protocol::TurnStatus;
+use omc_core::config::Config;
+use omc_exec_server::BoundOutput;
+use omc_model_provider_info::WireApi;
+use omc_protocol::num_format::format_with_separators;
+use omc_protocol::protocol::SessionConfiguredEvent;
+use omc_utils_cli::sanitize_terminal_text;
+use omc_utils_path_uri::PathUri;
+use omc_utils_sandbox_summary::summarize_permission_profile;
 use owo_colors::OwoColorize;
 use owo_colors::Style;
 
@@ -437,21 +437,21 @@ impl EventProcessor for EventProcessorWithHumanOutput {
                 }
                 for step in notification.plan {
                     match step.status {
-                        codex_app_server_protocol::TurnPlanStepStatus::Completed => {
+                        omc_app_server_protocol::TurnPlanStepStatus::Completed => {
                             self.output.stderr(format_args!(
                                 "  {} {}",
                                 "✓".style(self.green),
                                 step.step
                             ));
                         }
-                        codex_app_server_protocol::TurnPlanStepStatus::InProgress => {
+                        omc_app_server_protocol::TurnPlanStepStatus::InProgress => {
                             self.output.stderr(format_args!(
                                 "  {} {}",
                                 "→".style(self.cyan),
                                 step.step
                             ));
                         }
-                        codex_app_server_protocol::TurnPlanStepStatus::Pending => {
+                        omc_app_server_protocol::TurnPlanStepStatus::Pending => {
                             self.output.stderr(format_args!(
                                 "  {} {}",
                                 "•".style(self.dimmed),

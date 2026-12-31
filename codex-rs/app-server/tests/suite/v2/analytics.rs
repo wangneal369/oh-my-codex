@@ -8,41 +8,41 @@ use app_test_support::create_mock_responses_server_sequence;
 use app_test_support::to_response;
 use app_test_support::write_chatgpt_auth;
 use app_test_support::write_mock_responses_config_toml_with_chatgpt_base_url;
-use codex_app_server_protocol::ApprovalsReviewer;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SandboxPolicy;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::TurnSettingsUpdateParams;
-use codex_app_server_protocol::TurnSettingsUpdateResponse;
-use codex_app_server_protocol::TurnSettingsUpdateStatus;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::UserInput;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_config::types::OtelExporterKind;
-use codex_config::types::OtelHttpProtocol;
-use codex_core::config::ConfigBuilder;
-use codex_core_plugins::loader::curated_plugin_cache_version;
-use codex_core_plugins::store::PluginStore;
-use codex_features::Feature;
-use codex_models_manager::bundled_models_response;
-use codex_plugin::PluginId;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_app_server_protocol::ApprovalsReviewer;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SandboxPolicy;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::TurnSettingsUpdateParams;
+use omc_app_server_protocol::TurnSettingsUpdateResponse;
+use omc_app_server_protocol::TurnSettingsUpdateStatus;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::UserInput;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_config::types::OtelExporterKind;
+use omc_config::types::OtelHttpProtocol;
+use omc_core::config::ConfigBuilder;
+use omc_core_plugins::loader::curated_plugin_cache_version;
+use omc_core_plugins::store::PluginStore;
+use omc_features::Feature;
+use omc_models_manager::bundled_models_response;
+use omc_plugin::PluginId;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::ReasoningEffort;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::skip_if_remote;
@@ -687,7 +687,7 @@ client_id = "codex"
 "#,
             )?;
             builder = builder.loader_overrides(
-                codex_config::LoaderOverrides::with_managed_config_path_for_tests(
+                omc_config::LoaderOverrides::with_managed_config_path_for_tests(
                     codex_home.path().join("managed_config.toml"),
                 ),
             );
@@ -708,7 +708,7 @@ client_id = "codex"
                     | OtelExporterKind::OtlpHttp { .. }
                     | OtelExporterKind::OtlpGrpc { .. } => true,
                 };
-                let provider = codex_core::otel_init::build_provider(
+                let provider = omc_core::otel_init::build_provider(
                     &config,
                     SERVICE_VERSION,
                     Some("codex-app-server"),
@@ -1093,7 +1093,7 @@ enabled = true
     if remote {
         assert_eq!(
             mcp.auto_env_params()?.environment_id,
-            codex_exec_server::REMOTE_ENVIRONMENT_ID
+            omc_exec_server::REMOTE_ENVIRONMENT_ID
         );
     }
     timeout(Duration::from_secs(10), mcp.initialize()).await??;

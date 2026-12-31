@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use codex_model_provider::ModelProvider;
-use codex_utils_audio::PreparedAudio;
+use omc_model_provider::ModelProvider;
+use omc_utils_audio::PreparedAudio;
 use futures::future::BoxFuture;
 
 use crate::config::Config;

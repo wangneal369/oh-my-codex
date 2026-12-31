@@ -6,7 +6,7 @@
 //! mode via [`ApplyGitRequest::preflight`] and inspect the resulting paths to
 //! learn what would change before applying for real.
 
-use codex_protocol::shell_environment::scrub_non_inheritable_env_vars;
+use omc_protocol::shell_environment::scrub_non_inheritable_env_vars;
 use once_cell::sync::Lazy;
 use regex::Regex;
 use std::ffi::OsStr;
@@ -125,7 +125,7 @@ pub fn apply_git_patch(req: &ApplyGitRequest) -> io::Result<ApplyGitResult> {
 }
 
 fn resolve_git_root(cwd: &Path) -> io::Result<PathBuf> {
-    let mut command = codex_utils_process::background_command("git");
+    let mut command = omc_utils_process::background_command("git");
     command
         .args(["-c", crate::SAFE_BARE_REPOSITORY_CONFIG])
         .arg("rev-parse")
@@ -153,7 +153,7 @@ fn write_temp_patch(diff: &str) -> io::Result<(tempfile::TempDir, PathBuf)> {
 }
 
 fn run_git(cwd: &Path, git_cfg: &[String], args: &[String]) -> io::Result<(i32, String, String)> {
-    let mut cmd = codex_utils_process::background_command("git");
+    let mut cmd = omc_utils_process::background_command("git");
     cmd.args(git_cfg)
         .args(["-c", crate::SAFE_BARE_REPOSITORY_CONFIG])
         .args(args);
@@ -331,7 +331,7 @@ pub fn stage_paths(git_root: &Path, diff: &str) -> io::Result<()> {
     if existing.is_empty() {
         return Ok(());
     }
-    let mut cmd = codex_utils_process::background_command("git");
+    let mut cmd = omc_utils_process::background_command("git");
     cmd.args(["-c", crate::SAFE_BARE_REPOSITORY_CONFIG]);
     cmd.arg("add");
     cmd.arg("--");

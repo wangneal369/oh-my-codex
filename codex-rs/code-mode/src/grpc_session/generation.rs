@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
-use codex_code_mode_protocol::CellId;
-use codex_code_mode_protocol::CodeModeNestedToolCall;
-use codex_code_mode_protocol::CodeModeSessionDelegate;
-use codex_code_mode_protocol::NotificationFuture;
-use codex_code_mode_protocol::RuntimeResponse;
-use codex_code_mode_protocol::StartedCell;
-use codex_code_mode_protocol::ToolInvocationFuture;
-use codex_code_mode_protocol::WaitOutcome;
+use omc_code_mode_protocol::CellId;
+use omc_code_mode_protocol::CodeModeNestedToolCall;
+use omc_code_mode_protocol::CodeModeSessionDelegate;
+use omc_code_mode_protocol::NotificationFuture;
+use omc_code_mode_protocol::RuntimeResponse;
+use omc_code_mode_protocol::StartedCell;
+use omc_code_mode_protocol::ToolInvocationFuture;
+use omc_code_mode_protocol::WaitOutcome;
 use tokio_util::sync::CancellationToken;
 
 pub(super) struct GenerationDelegate {

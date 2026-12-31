@@ -1,9 +1,9 @@
-use codex_config::HooksFile;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
-use codex_utils_plugins::AGENT_PLUGIN_MANIFEST_RELATIVE_PATH;
-use codex_utils_plugins::find_plugin_manifest_path;
+use omc_config::HooksFile;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
+use omc_utils_plugins::AGENT_PLUGIN_MANIFEST_RELATIVE_PATH;
+use omc_utils_plugins::find_plugin_manifest_path;
 use serde::Deserialize;
 use serde_json::Value as JsonValue;
 use std::fs;
@@ -25,14 +25,14 @@ mod agent_plugin_manifest_tests;
 
 use agent_plugin_manifest::parse_agent_plugin_manifest_uri;
 
-pub type PluginManifest = codex_plugin::manifest::PluginManifest<AbsolutePathBuf>;
-pub type PluginManifestHooks = codex_plugin::manifest::PluginManifestHooks<AbsolutePathBuf>;
-pub type PluginManifestInterface = codex_plugin::manifest::PluginManifestInterface<AbsolutePathBuf>;
+pub type PluginManifest = omc_plugin::manifest::PluginManifest<AbsolutePathBuf>;
+pub type PluginManifestHooks = omc_plugin::manifest::PluginManifestHooks<AbsolutePathBuf>;
+pub type PluginManifestInterface = omc_plugin::manifest::PluginManifestInterface<AbsolutePathBuf>;
 pub type PluginManifestMcpServers =
-    codex_plugin::manifest::PluginManifestMcpServers<AbsolutePathBuf>;
-pub type PluginManifestPaths = codex_plugin::manifest::PluginManifestPaths<AbsolutePathBuf>;
+    omc_plugin::manifest::PluginManifestMcpServers<AbsolutePathBuf>;
+pub type PluginManifestPaths = omc_plugin::manifest::PluginManifestPaths<AbsolutePathBuf>;
 
-pub type UriPluginManifest = codex_plugin::manifest::PluginManifest<PathUri>;
+pub type UriPluginManifest = omc_plugin::manifest::PluginManifest<PathUri>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PluginManifestFormat {
@@ -321,7 +321,7 @@ fn resolve_raw_plugin_manifest(
             screenshots,
         } = interface;
 
-        let interface = codex_plugin::manifest::PluginManifestInterface {
+        let interface = omc_plugin::manifest::PluginManifestInterface {
             display_name,
             short_description,
             long_description,
@@ -377,12 +377,12 @@ fn resolve_raw_plugin_manifest(
 
         has_fields.then_some(interface)
     });
-    Ok(codex_plugin::manifest::PluginManifest {
+    Ok(omc_plugin::manifest::PluginManifest {
         name,
         version,
         description,
         keywords,
-        paths: codex_plugin::manifest::PluginManifestPaths {
+        paths: omc_plugin::manifest::PluginManifestPaths {
             skills: resolve_manifest_paths(plugin_root, "skills", skills.as_ref()),
             onboarding_skill: resolve_openai_onboarding_skill(
                 plugin_root,
@@ -407,26 +407,26 @@ fn path_uri_json_error(error: impl std::fmt::Display) -> serde_json::Error {
 fn resolve_manifest_hooks(
     plugin_root: &PathUri,
     hooks: Option<RawPluginManifestHooks>,
-) -> Option<codex_plugin::manifest::PluginManifestHooks<PathUri>> {
+) -> Option<omc_plugin::manifest::PluginManifestHooks<PathUri>> {
     match hooks? {
         RawPluginManifestHooks::Path(path) => {
             resolve_manifest_path(plugin_root, "hooks", Some(&path))
-                .map(|path| codex_plugin::manifest::PluginManifestHooks::Paths(vec![path]))
+                .map(|path| omc_plugin::manifest::PluginManifestHooks::Paths(vec![path]))
         }
         RawPluginManifestHooks::Paths(paths) => {
             let hooks = paths
                 .iter()
                 .filter_map(|path| resolve_manifest_path(plugin_root, "hooks", Some(path)))
                 .collect::<Vec<_>>();
-            (!hooks.is_empty()).then_some(codex_plugin::manifest::PluginManifestHooks::Paths(hooks))
+            (!hooks.is_empty()).then_some(omc_plugin::manifest::PluginManifestHooks::Paths(hooks))
         }
         RawPluginManifestHooks::Inline(hooks) => {
-            Some(codex_plugin::manifest::PluginManifestHooks::Inline(vec![
+            Some(omc_plugin::manifest::PluginManifestHooks::Inline(vec![
                 *hooks,
             ]))
         }
         RawPluginManifestHooks::InlineList(hooks) => (!hooks.is_empty())
-            .then_some(codex_plugin::manifest::PluginManifestHooks::Inline(hooks)),
+            .then_some(omc_plugin::manifest::PluginManifestHooks::Inline(hooks)),
         RawPluginManifestHooks::Invalid(value) => {
             tracing::warn!(
                 "ignoring hooks: expected a string, string array, object, or object array; found {}",
@@ -440,14 +440,14 @@ fn resolve_manifest_hooks(
 fn resolve_manifest_mcp_servers(
     plugin_root: &PathUri,
     mcp_servers: Option<RawPluginManifestMcpServers>,
-) -> Option<codex_plugin::manifest::PluginManifestMcpServers<PathUri>> {
+) -> Option<omc_plugin::manifest::PluginManifestMcpServers<PathUri>> {
     match mcp_servers? {
         RawPluginManifestMcpServers::Path(path) => {
             resolve_manifest_path(plugin_root, "mcpServers", Some(&path))
-                .map(codex_plugin::manifest::PluginManifestMcpServers::Path)
+                .map(omc_plugin::manifest::PluginManifestMcpServers::Path)
         }
         RawPluginManifestMcpServers::Object(servers) => match serde_json::to_string(&servers) {
-            Ok(servers) => Some(codex_plugin::manifest::PluginManifestMcpServers::Object(
+            Ok(servers) => Some(omc_plugin::manifest::PluginManifestMcpServers::Object(
                 servers,
             )),
             Err(err) => {
@@ -663,13 +663,13 @@ mod tests {
     use super::MAX_DEFAULT_PROMPT_LEN;
     use super::PluginManifest;
     use super::load_plugin_manifest;
-    use codex_plugin::manifest::PluginManifest as GenericPluginManifest;
-    use codex_plugin::manifest::PluginManifestHooks;
-    use codex_plugin::manifest::PluginManifestInterface;
-    use codex_plugin::manifest::PluginManifestMcpServers;
-    use codex_plugin::manifest::PluginManifestPaths;
-    use codex_utils_absolute_path::AbsolutePathBuf;
-    use codex_utils_path_uri::PathUri;
+    use omc_plugin::manifest::PluginManifest as GenericPluginManifest;
+    use omc_plugin::manifest::PluginManifestHooks;
+    use omc_plugin::manifest::PluginManifestInterface;
+    use omc_plugin::manifest::PluginManifestMcpServers;
+    use omc_plugin::manifest::PluginManifestPaths;
+    use omc_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_path_uri::PathUri;
     use pretty_assertions::assert_eq;
     use std::fs;
     use std::path::Path;

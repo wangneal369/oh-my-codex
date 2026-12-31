@@ -41,12 +41,12 @@ use crate::terminal_hyperlinks::plain_hyperlink_lines;
 use crate::terminal_hyperlinks::remap_wrapped_line;
 use crate::terminal_hyperlinks::visible_lines;
 use crate::thread_label::ThreadLabelStyle;
-use codex_app_server_protocol::SessionSource;
-use codex_app_server_protocol::Thread;
-use codex_app_server_protocol::ThreadActiveFlag;
-use codex_app_server_protocol::ThreadStatus;
-use codex_protocol::ThreadId;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_app_server_protocol::SessionSource;
+use omc_app_server_protocol::Thread;
+use omc_app_server_protocol::ThreadActiveFlag;
+use omc_app_server_protocol::ThreadStatus;
+use omc_protocol::ThreadId;
+use omc_protocol::openai_models::ReasoningEffort;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
 use crossterm::event::KeyModifiers;
@@ -144,7 +144,7 @@ struct AgentsOverviewProjectGroup {
 
 impl AgentsOverviewProjectGroup {
     fn for_cwd(cwd: &Path, worktrees_enabled: bool) -> Self {
-        if worktrees_enabled && let Some(identity) = codex_git_utils::repository_identity(cwd) {
+        if worktrees_enabled && let Some(identity) = omc_git_utils::repository_identity(cwd) {
             Self {
                 key: (
                     identity.common_dir.into_path_buf(),

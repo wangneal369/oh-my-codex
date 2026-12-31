@@ -3,8 +3,8 @@
 use super::*;
 use crate::chatwidget::tests::helpers::set_test_model_catalog;
 use crate::test_support::DAYBREAK_PROGRAMS;
-use codex_protocol::openai_models::ModelAccessPrograms;
-use codex_protocol::turn_input::CyberAccessProgram;
+use omc_protocol::openai_models::ModelAccessPrograms;
+use omc_protocol::turn_input::CyberAccessProgram;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]

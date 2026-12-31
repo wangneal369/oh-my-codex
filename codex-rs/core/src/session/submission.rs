@@ -1,13 +1,13 @@
 //! Core-owned queue metadata; forwarding transfers the residency guard with the operation.
 
-use codex_extension_api::ExtensionDataInit;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::W3cTraceContext;
-use codex_protocol::turn_input::TurnInputMode;
-use codex_protocol::turn_input::TurnInputRequest;
-use codex_protocol::turn_input::TurnInputSubmission;
-use codex_user_input::ResolvedUserInput;
+use omc_extension_api::ExtensionDataInit;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::W3cTraceContext;
+use omc_protocol::turn_input::TurnInputMode;
+use omc_protocol::turn_input::TurnInputRequest;
+use omc_protocol::turn_input::TurnInputSubmission;
+use omc_user_input::ResolvedUserInput;
 use tokio::sync::OwnedRwLockReadGuard;
 use tokio::sync::oneshot;
 

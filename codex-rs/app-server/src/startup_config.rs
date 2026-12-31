@@ -12,21 +12,21 @@ use crate::request_processors::account_processor::logout_single_account;
 use crate::request_processors::config_errors::cloud_config_bundle_load_error;
 use crate::request_processors::config_errors::config_load_error;
 use crate::request_processors::config_processor::map_requirements_to_api;
-use codex_app_server_protocol::ClientInfo;
-use codex_app_server_protocol::ConfigRequirementsReadResponse;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_arg0::Arg0DispatchPaths;
-use codex_config::CloudConfigBundleLoadErrorCode;
-use codex_config::LoaderOverrides;
-use codex_config::NoopThreadConfigLoader;
-use codex_core::config::find_codex_home;
-use codex_login::AuthManager;
-use codex_login::default_client::SetOriginatorError;
-use codex_login::default_client::USER_AGENT_SUFFIX;
-use codex_login::default_client::set_default_client_residency_requirement;
-use codex_login::default_client::set_default_originator;
-use codex_login::read_codex_access_token_from_env;
-use codex_utils_cli::CliConfigOverrides;
+use omc_app_server_protocol::ClientInfo;
+use omc_app_server_protocol::ConfigRequirementsReadResponse;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_arg0::Arg0DispatchPaths;
+use omc_config::CloudConfigBundleLoadErrorCode;
+use omc_config::LoaderOverrides;
+use omc_config::NoopThreadConfigLoader;
+use omc_core::config::find_codex_home;
+use omc_login::AuthManager;
+use omc_login::default_client::SetOriginatorError;
+use omc_login::default_client::USER_AGENT_SUFFIX;
+use omc_login::default_client::set_default_client_residency_requirement;
+use omc_login::default_client::set_default_originator;
+use omc_login::read_codex_access_token_from_env;
+use omc_utils_cli::CliConfigOverrides;
 use serde::Serialize;
 use std::io;
 use std::io::Write;
@@ -107,12 +107,12 @@ pub async fn print_startup_config(
 
 /// Resolve each saved ChatGPT login's policy. Other logins use the CLI's loaded config.
 pub async fn logout_cli_account(
-    config: &codex_core::config::Config,
+    config: &omc_core::config::Config,
     overrides: CliConfigOverrides,
 ) -> io::Result<LogoutOutcome> {
     let auth = AuthManager::for_local_logout(config.auth_config()).await;
     let active = auth.auth_cached();
-    if !matches!(active, Some(codex_login::CodexAuth::Chatgpt(_))) {
+    if !matches!(active, Some(omc_login::CodexAuth::Chatgpt(_))) {
         return logout_single_account(config, active.as_ref()).await;
     }
     let manager = startup_manager(
@@ -132,7 +132,7 @@ pub async fn logout_cli_account(
 async fn read_startup_config(
     manager: &ConfigManager,
     sign_out: bool,
-    previous: Option<&codex_config::ConfigServerResolution>,
+    previous: Option<&omc_config::ConfigServerResolution>,
 ) -> Result<StartupConfig, JSONRPCErrorError> {
     if sign_out && read_codex_access_token_from_env().is_some() {
         return Err(crate::error_code::invalid_request(

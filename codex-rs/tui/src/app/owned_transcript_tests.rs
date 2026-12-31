@@ -10,10 +10,10 @@ use crate::history_cell::UserHistoryCell;
 use crate::markdown_render::preferences;
 use crate::session_state::ThreadSessionState;
 use crate::test_support::test_path_buf;
-use codex_app_server_protocol::AskForApproval;
-use codex_config::types::ApprovalsReviewer;
-use codex_config::types::CopyOnSelect;
-use codex_protocol::models::PermissionProfile;
+use omc_app_server_protocol::AskForApproval;
+use omc_config::types::ApprovalsReviewer;
+use omc_config::types::CopyOnSelect;
+use omc_protocol::models::PermissionProfile;
 use crossterm::event::MouseButton::Left;
 use crossterm::event::MouseButton::Right;
 use crossterm::event::MouseEvent;
@@ -85,8 +85,8 @@ async fn terminal_file_links_require_current_local_thread_metadata() {
     let id = ThreadId::new();
     app.right_click_paste_environment.wsl = false;
     let mut session = crate::app::tests::test_thread_session(id, app.config.cwd.to_path_buf());
-    let local = codex_app_server_protocol::ThreadEnvironment {
-        environment_id: codex_exec_server::LOCAL_ENVIRONMENT_ID.into(),
+    let local = omc_app_server_protocol::ThreadEnvironment {
+        environment_id: omc_exec_server::LOCAL_ENVIRONMENT_ID.into(),
         cwd: session.cwd.clone().into(),
         runtime_workspace_roots: vec![],
     };
@@ -112,9 +112,9 @@ async fn terminal_file_links_require_current_local_thread_metadata() {
 #[tokio::test]
 async fn terminal_file_links_recover_on_live_settings_without_recovering_history() -> Result<()> {
     use crate::app::app_server_event_targets::tests::test_thread_settings;
-    use codex_app_server_client::AppServerEvent;
-    use codex_app_server_protocol::ServerNotification;
-    use codex_app_server_protocol::ThreadSettingsUpdatedNotification;
+    use omc_app_server_client::AppServerEvent;
+    use omc_app_server_protocol::ServerNotification;
+    use omc_app_server_protocol::ThreadSettingsUpdatedNotification;
 
     let (mut app, _events, _ops) = make_test_app_with_channels().await;
     app.right_click_paste_environment.wsl = false;
@@ -123,8 +123,8 @@ async fn terminal_file_links_recover_on_live_settings_without_recovering_history
     app.bind_test_backend(owner);
     let id = ThreadId::new();
     let mut settings = test_thread_settings();
-    settings.environments = Some(vec![codex_app_server_protocol::ThreadEnvironment {
-        environment_id: codex_exec_server::LOCAL_ENVIRONMENT_ID.into(),
+    settings.environments = Some(vec![omc_app_server_protocol::ThreadEnvironment {
+        environment_id: omc_exec_server::LOCAL_ENVIRONMENT_ID.into(),
         cwd: settings.cwd.clone(),
         runtime_workspace_roots: vec![],
     }]);
@@ -541,7 +541,7 @@ async fn owned_transcript_reserves_a_row_above_the_composer() -> Result<()> {
         if label == "Detailed" {
             app.thread_ledger.current_mut().transcript_cells = vec![Arc::new(crate::history_cell::new_view_image_tool_call(
                 "detail-image".to_string(),
-                codex_utils_path_uri::LegacyAppPathString::from_string("assets/detail-image.png"),
+                omc_utils_path_uri::LegacyAppPathString::from_string("assets/detail-image.png"),
                 /*owner*/ None,
             ))];
             app.open_transcript_overlay(&mut tui);
@@ -932,15 +932,15 @@ async fn owned_details_escape_interrupts_work_without_starting_backtrack() -> Re
     tui.set_owned_screen(/*owned*/ true)?;
     app.open_transcript_overlay(&mut tui);
     app.thread_ledger.current_mut().chat_widget.handle_server_notification(
-        ServerNotification::TurnStarted(codex_app_server_protocol::TurnStartedNotification {
+        ServerNotification::TurnStarted(omc_app_server_protocol::TurnStartedNotification {
             thread_id: thread_id.to_string(),
-            turn: codex_app_server_protocol::Turn {
+            turn: omc_app_server_protocol::Turn {
                 id: "active-turn".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: Vec::new(),
-                status: codex_app_server_protocol::TurnStatus::InProgress,
+                status: omc_app_server_protocol::TurnStatus::InProgress,
                 error: None,
                 started_at: None,
                 completed_at: None,
@@ -1997,7 +1997,7 @@ async fn find_refreshes_live_details_before_searching_the_first_query() -> Resul
             "live".into(),
             vec!["printf visible\nprintf needle".into()],
             Vec::new(),
-            codex_app_server_protocol::CommandExecutionSource::Agent,
+            omc_app_server_protocol::CommandExecutionSource::Agent,
             /*interaction_input*/ None,
             /*animations_enabled*/ false,
         )),
@@ -2715,7 +2715,7 @@ async fn clickable_transcript_foreground_follows_mouse_motion() -> Result<()> {
             "hover".into(),
             vec!["printf sample".into()],
             Vec::new(),
-            codex_app_server_protocol::CommandExecutionSource::Agent,
+            omc_app_server_protocol::CommandExecutionSource::Agent,
             /*interaction_input*/ None,
             /*animations_enabled*/ false,
         )),

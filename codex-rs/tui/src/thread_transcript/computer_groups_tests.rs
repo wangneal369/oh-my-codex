@@ -4,11 +4,11 @@ use super::*;
 use crate::thread_transcript::RawReasoningVisibility;
 use crate::thread_transcript::TranscriptCells;
 use crate::thread_transcript::thread_items_to_transcript_cells;
-use codex_app_server_protocol::ThreadItem;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::TurnItemsView;
-use codex_app_server_protocol::TurnStatus;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::TurnItemsView;
+use omc_app_server_protocol::TurnStatus;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 
 fn computer(id: &str) -> ThreadItemPayload {
@@ -133,7 +133,7 @@ fn joins_respect_actual_turns_and_intervening_items() {
     assert!(join_computer_groups(&older[0], &newer[0], &turns).is_none());
     let grouped = project(&[
         first.clone(),
-        ThreadItemPayload::Sleep(codex_app_server_protocol::SleepItem {
+        ThreadItemPayload::Sleep(omc_app_server_protocol::SleepItem {
             id: "sleep".into(),
             duration_ms: 10,
         }),

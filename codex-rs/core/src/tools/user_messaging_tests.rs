@@ -8,7 +8,7 @@ use crate::tools::registry::ToolExposure;
 use crate::tools::registry::tests::test_invocation;
 use crate::tools::spec_plan::tests::mcp_runtime;
 use crate::tools::user_messaging::capture_delivery;
-use codex_guardian_context::ContextBudgeting;
+use omc_guardian_context::ContextBudgeting;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use serde_json::json;

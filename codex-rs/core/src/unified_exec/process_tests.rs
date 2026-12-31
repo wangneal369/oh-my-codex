@@ -3,17 +3,17 @@
 use super::process::OutputDrainPolicy;
 use super::process::UnifiedExecProcess;
 use crate::unified_exec::UnifiedExecError;
-use codex_exec_server::ExecOutputStream;
-use codex_exec_server::ExecProcess;
-use codex_exec_server::ExecProcessEventReceiver;
-use codex_exec_server::ExecProcessFuture;
-use codex_exec_server::ExecServerError;
-use codex_exec_server::ProcessId;
-use codex_exec_server::ProcessSignal;
-use codex_exec_server::ReadResponse;
-use codex_exec_server::StartedExecProcess;
-use codex_exec_server::WriteResponse;
-use codex_exec_server::WriteStatus;
+use omc_exec_server::ExecOutputStream;
+use omc_exec_server::ExecProcess;
+use omc_exec_server::ExecProcessEventReceiver;
+use omc_exec_server::ExecProcessFuture;
+use omc_exec_server::ExecServerError;
+use omc_exec_server::ProcessId;
+use omc_exec_server::ProcessSignal;
+use omc_exec_server::ReadResponse;
+use omc_exec_server::StartedExecProcess;
+use omc_exec_server::WriteResponse;
+use omc_exec_server::WriteStatus;
 use pretty_assertions::assert_eq;
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -105,7 +105,7 @@ impl ExecProcess for MockExecProcess {
 fn remote_start(
     write_status: WriteStatus,
     terminate_error: Option<String>,
-    sandbox_type: impl Into<Option<codex_sandboxing::SandboxType>>,
+    sandbox_type: impl Into<Option<omc_sandboxing::SandboxType>>,
 ) -> (StartedExecProcess, mpsc::UnboundedReceiver<Cleanup>) {
     let (wake_tx, _wake_rx) = watch::channel(0);
     let (cleanup, observed) = mpsc::unbounded_channel();
@@ -129,7 +129,7 @@ fn remote_start(
 pub(super) async fn remote_process(
     write_status: WriteStatus,
     terminate_error: Option<String>,
-    sandbox_type: impl Into<Option<codex_sandboxing::SandboxType>>,
+    sandbox_type: impl Into<Option<omc_sandboxing::SandboxType>>,
 ) -> UnifiedExecProcess {
     remote_process_with_cleanup(write_status, terminate_error, sandbox_type)
         .await
@@ -139,7 +139,7 @@ pub(super) async fn remote_process(
 pub(super) async fn remote_process_with_cleanup(
     write_status: WriteStatus,
     terminate_error: Option<String>,
-    sandbox_type: impl Into<Option<codex_sandboxing::SandboxType>>,
+    sandbox_type: impl Into<Option<omc_sandboxing::SandboxType>>,
 ) -> (UnifiedExecProcess, mpsc::UnboundedReceiver<Cleanup>) {
     let (started, observed) = remote_start(write_status, terminate_error, sandbox_type);
     let process = UnifiedExecProcess::from_exec_server_started(
@@ -191,7 +191,7 @@ async fn remote_write_unknown_process_marks_process_exited() {
     let process = remote_process(
         WriteStatus::UnknownProcess,
         /*terminate_error*/ None,
-        codex_sandboxing::SandboxType::None,
+        omc_sandboxing::SandboxType::None,
     )
     .await;
 
@@ -209,7 +209,7 @@ async fn remote_write_closed_stdin_marks_process_exited() {
     let process = remote_process(
         WriteStatus::StdinClosed,
         /*terminate_error*/ None,
-        codex_sandboxing::SandboxType::None,
+        omc_sandboxing::SandboxType::None,
     )
     .await;
 
@@ -227,7 +227,7 @@ async fn fail_and_terminate_preserves_failure_message() {
     let process = remote_process(
         WriteStatus::StdinClosed,
         /*terminate_error*/ None,
-        codex_sandboxing::SandboxType::None,
+        omc_sandboxing::SandboxType::None,
     )
     .await;
 
@@ -281,7 +281,7 @@ async fn remote_lifecycle_updates_preserve_recovered_exit_state(
                 wake_tx,
                 cleanup: mpsc::unbounded_channel().0,
             }),
-            sandbox_type: Some(codex_sandboxing::SandboxType::None),
+            sandbox_type: Some(omc_sandboxing::SandboxType::None),
         },
         OutputDrainPolicy::WaitForOutputClosure,
     )
@@ -329,7 +329,7 @@ async fn remote_terminate_confirmed_updates_state_on_success_only() {
     let process = remote_process(
         WriteStatus::Accepted,
         Some("terminate unavailable".to_string()),
-        codex_sandboxing::SandboxType::None,
+        omc_sandboxing::SandboxType::None,
     )
     .await;
 
@@ -344,7 +344,7 @@ async fn remote_terminate_confirmed_updates_state_on_success_only() {
     let process = remote_process(
         WriteStatus::Accepted,
         /*terminate_error*/ None,
-        codex_sandboxing::SandboxType::None,
+        omc_sandboxing::SandboxType::None,
     )
     .await;
 
@@ -358,7 +358,7 @@ async fn remote_terminate_confirmed_updates_state_on_success_only() {
 
 #[tokio::test]
 async fn remote_process_preserves_executor_sandbox_type() {
-    use codex_sandboxing::SandboxType;
+    use omc_sandboxing::SandboxType;
     for sandbox_type in [
         None,
         Some(SandboxType::None),
@@ -376,7 +376,7 @@ async fn remote_process_preserves_executor_sandbox_type() {
 
 #[tokio::test(start_paused = true)]
 async fn closed_output_is_classified_without_waiting_for_more_output() {
-    use codex_sandboxing::SandboxType;
+    use omc_sandboxing::SandboxType;
     for sandbox_type in [SandboxType::None, SandboxType::LinuxSeccomp] {
         let process = remote_process(
             WriteStatus::Accepted,
@@ -409,7 +409,7 @@ async fn closed_output_is_classified_without_waiting_for_more_output() {
 
 #[tokio::test(start_paused = true)]
 async fn output_closing_during_denial_check_wakes_without_timeout() {
-    use codex_sandboxing::SandboxType;
+    use omc_sandboxing::SandboxType;
     for sandbox_type in [SandboxType::None, SandboxType::LinuxSeccomp] {
         let process = remote_process(
             WriteStatus::Accepted,
@@ -448,7 +448,7 @@ async fn open_output_preserves_denial_context_timeout() {
     let process = remote_process(
         WriteStatus::Accepted,
         /*terminate_error*/ None,
-        codex_sandboxing::SandboxType::None,
+        omc_sandboxing::SandboxType::None,
     )
     .await;
 

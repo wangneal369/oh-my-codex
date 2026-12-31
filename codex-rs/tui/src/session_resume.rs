@@ -13,9 +13,9 @@ use crate::cwd_prompt::CwdPromptAction;
 use crate::cwd_prompt::CwdPromptOutcome;
 use crate::local_settings::LocalSettings;
 use crate::tui::Tui;
-use codex_config::types::ResumeCwdMode;
-use codex_protocol::ThreadId;
-use codex_utils_path as path_utils;
+use omc_config::types::ResumeCwdMode;
+use omc_protocol::ThreadId;
+use omc_utils_path as path_utils;
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum ResolveCwdOutcome {
@@ -60,7 +60,7 @@ pub(crate) async fn validate_resume_target(
         // Preserve existing resume behavior when this metadata check is unavailable.
         return Ok(());
     };
-    if codex_state::is_guardian_review_source(&thread.source.into()) {
+    if omc_state::is_guardian_review_source(&thread.source.into()) {
         let parent_hint = thread
             .parent_thread_id
             .map_or_else(String::new, |parent_id| {

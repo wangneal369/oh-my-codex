@@ -4,10 +4,10 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::process::Stdio;
 
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::strip_user_message_prefix;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::strip_user_message_prefix;
 use futures::FutureExt;
 use futures::future::BoxFuture;
 use futures::future::pending;
@@ -132,7 +132,7 @@ async fn ripgrep_rollout_paths(
         return Ok(Some(HashSet::new()));
     }
 
-    let mut command = Command::from(codex_utils_process::background_command(rg_command));
+    let mut command = Command::from(omc_utils_process::background_command(rg_command));
     // User ripgrep settings can filter out rollouts or add color codes to paths.
     command.arg("--no-config");
     // A NUL-only file listing does not flush through ripgrep's line buffer. A one-match
@@ -351,7 +351,7 @@ fn conversation_text_from_item(item: &RolloutItem) -> Option<String> {
             event: EventMsg::ItemCompleted(completed),
             ..
         } => {
-            let codex_protocol::items::TurnItem::AgentMessage(message) = &completed.item else {
+            let omc_protocol::items::TurnItem::AgentMessage(message) = &completed.item else {
                 return None;
             };
             // Search the saved Markdown, including URLs. Never fall back to raw source.

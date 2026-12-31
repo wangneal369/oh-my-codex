@@ -2,7 +2,7 @@
 //! Reconnecting and auxiliary picker connections reuse the launch owner; a different
 //! backend gets a fresh identity. These process-local IDs never appear on the wire.
 
-use codex_protocol::ThreadId;
+use omc_protocol::ThreadId;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::PoisonError;

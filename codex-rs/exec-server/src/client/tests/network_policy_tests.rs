@@ -2,18 +2,18 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use codex_exec_server_protocol::JSONRPCMessage;
-use codex_exec_server_protocol::JSONRPCNotification;
-use codex_exec_server_protocol::JSONRPCRequest;
-use codex_exec_server_protocol::JSONRPCResponse;
-use codex_exec_server_protocol::RequestId;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_network_proxy::NetworkDecision;
-use codex_network_proxy::NetworkPolicyDecider;
-use codex_network_proxy::NetworkPolicyRequest;
-use codex_network_proxy::NetworkProxyAuditMetadata;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server_protocol::JSONRPCMessage;
+use omc_exec_server_protocol::JSONRPCNotification;
+use omc_exec_server_protocol::JSONRPCRequest;
+use omc_exec_server_protocol::JSONRPCResponse;
+use omc_exec_server_protocol::RequestId;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_network_proxy::NetworkDecision;
+use omc_network_proxy::NetworkPolicyDecider;
+use omc_network_proxy::NetworkPolicyRequest;
+use omc_network_proxy::NetworkProxyAuditMetadata;
+use omc_utils_path_uri::PathUri;
 use http::HeaderMap;
 use opentelemetry::trace::TracerProvider as _;
 use opentelemetry_sdk::trace::InMemorySpanExporter;
@@ -353,7 +353,7 @@ async fn policy_requests_use_process_decider_and_cancel_on_unregister() {
     let subscriber = tracing_subscriber::registry().with(
         tracing_opentelemetry::layer()
             .with_tracer(tracer_provider.tracer("exec-server-test"))
-            .with_filter(filter_fn(codex_otel::OtelProvider::trace_export_filter)),
+            .with_filter(filter_fn(omc_otel::OtelProvider::trace_export_filter)),
     );
     let _subscriber = tracing::subscriber::set_default(subscriber);
     tracing::callsite::rebuild_interest_cache();

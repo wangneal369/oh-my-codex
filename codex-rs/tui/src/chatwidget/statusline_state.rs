@@ -12,14 +12,14 @@ use crate::bottom_pane::StatusLineItem;
 use crate::session_state::ConfirmedPermissions;
 use crate::ui_tree::UI_EXTENSIONS_VERSION;
 use crate::version::CODEX_CLI_VERSION;
-use codex_protocol::config_types::ApprovalsReviewer as ConfigReviewer;
-use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
-use codex_protocol::models::ManagedFileSystemPermissions as ManagedFileSystem;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::turn_input::CyberAccessProgram;
+use omc_protocol::config_types::ApprovalsReviewer as ConfigReviewer;
+use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
+use omc_protocol::models::ManagedFileSystemPermissions as ManagedFileSystem;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::turn_input::CyberAccessProgram;
 use serde::Serialize;
 use strum_macros::Display;
 
@@ -68,7 +68,7 @@ struct StatuslineStateConfig {
 )]
 struct StatuslineStateThread {
     #[cfg_attr(test, ts(inline))]
-    id: codex_protocol::ThreadId,
+    id: omc_protocol::ThreadId,
     name: Option<String>,
     agent: StatuslineStateAgent,
     model: StatuslineStateModel,
@@ -90,7 +90,7 @@ struct StatuslineStateThread {
 )]
 struct StatuslineStateWorkspace {
     #[cfg_attr(test, ts(inline))]
-    cwd: codex_utils_path_uri::LegacyAppPathString,
+    cwd: omc_utils_path_uri::LegacyAppPathString,
 }
 
 #[derive(Serialize)]
@@ -365,7 +365,7 @@ impl ChatWidget {
                 PermissionProfile::Managed { .. } => true,
                 PermissionProfile::External { network } => network.is_enabled(),
                 PermissionProfile::Disabled => snapshot.active.as_ref().is_some_and(|active| {
-                    active.id == codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS
+                    active.id == omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS
                 }),
             })
             .map(|snapshot| StatuslineStatePermissions::new(snapshot, &snapshot.profile));
@@ -380,7 +380,7 @@ impl ChatWidget {
                 model,
                 usage: self.into(),
                 workspace: StatuslineStateWorkspace {
-                    cwd: codex_utils_path_uri::LegacyAppPathString::from_path(
+                    cwd: omc_utils_path_uri::LegacyAppPathString::from_path(
                         &self.status_line_workspace_cwd(),
                     ),
                 },

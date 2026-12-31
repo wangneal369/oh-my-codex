@@ -3,8 +3,8 @@
 use super::*;
 use crate::external_agent_config_migration::flow::ExternalAgentConfigMigrationFlowOutcome;
 use crate::external_agent_config_migration::flow::handle_external_agent_config_migration_prompt;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::ServerNotification;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::ServerNotification;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -12,17 +12,17 @@ use serde_json::json;
 async fn external_agent_config_migration_over_shared_transport() -> Result<()> {
     for mode in [ThreadParamsMode::Embedded, ThreadParamsMode::Remote] {
         let (client, mut commands, events_tx) =
-            codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+            omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
         let server = tokio::spawn(async move {
             let mut requests = Vec::new();
             let mut import_attempts = 0;
             while let Some(command) = commands.recv().await {
-                let codex_app_server_client::InProcessCommand::Request {
+                let omc_app_server_client::InProcessCommand::Request {
                     request,
                     response_tx,
                 } = command
                 else {
-                    if let codex_app_server_client::InProcessCommand::Shutdown { response_tx } =
+                    if let omc_app_server_client::InProcessCommand::Shutdown { response_tx } =
                         command
                     {
                         let _ = response_tx.send(Ok(()));
@@ -42,7 +42,7 @@ async fn external_agent_config_migration_over_shared_transport() -> Result<()> {
                         requests.push((method, params));
                         import_attempts += 1;
                         if import_attempts == 1 {
-                            Err(codex_app_server_protocol::JSONRPCErrorError {
+                            Err(omc_app_server_protocol::JSONRPCErrorError {
                                 code: -32603,
                                 message: "retry import".to_string(),
                                 data: None,
@@ -55,7 +55,7 @@ async fn external_agent_config_migration_over_shared_transport() -> Result<()> {
                                     "params": {"importId": import_id, "itemTypeResults": []}
                                 }))?;
                                 let _ = events_tx.send(
-                                    codex_app_server_client::InProcessServerEvent::ServerNotification(
+                                    omc_app_server_client::InProcessServerEvent::ServerNotification(
                                         Box::new(notification),
                                     ),
                                 );

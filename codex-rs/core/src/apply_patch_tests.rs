@@ -2,12 +2,12 @@ use super::*;
 use crate::safety::PatchSandboxRoute;
 use crate::session::tests::make_session_and_context;
 use crate::session::tests::update_selected_settings_for_test;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::protocol::AskForApproval;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
-use codex_utils_path_uri::RegisteredPath;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::protocol::AskForApproval;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
+use omc_utils_path_uri::RegisteredPath;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 
@@ -52,15 +52,15 @@ fn approval_requires_an_exact_native_name() {
 #[tokio::test]
 async fn approval_never_silently_drops_a_patch_entry() {
     // These POSIX files compare equal as PathBuf keys on Windows.
-    let args = codex_apply_patch::parse_patch(
+    let args = omc_apply_patch::parse_patch(
         "*** Begin Patch\n*** Add File: a/b\n+first\n*** Add File: a\\b\n+second\n*** End Patch",
     )
     .unwrap();
     let cwd = PathUri::parse("file:///repo").unwrap();
-    let action = codex_apply_patch::verify_apply_patch_args(
+    let action = omc_apply_patch::verify_apply_patch_args(
         args,
         &cwd,
-        codex_exec_server::LOCAL_FS.as_ref(),
+        omc_exec_server::LOCAL_FS.as_ref(),
         /*sandbox*/ None,
     )
     .await
@@ -107,7 +107,7 @@ async fn patch_approval_requirement_uses_action_policy_before_turn_policy() {
     let requirement = patch_approval_requirement(
         &step,
         &environment,
-        &PatchSandboxRoute::Platform(codex_protocol::config_types::WindowsSandboxLevel::Disabled)
+        &PatchSandboxRoute::Platform(omc_protocol::config_types::WindowsSandboxLevel::Disabled)
             .prepare_matching(&file_system_policy, &context)
             .expect("prepare patch matching"),
         &action,

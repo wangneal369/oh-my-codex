@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_protocol::auth::AuthMode;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_protocol::auth::AuthMode;
 use serde::Deserialize;
 use serde::Serialize;
 

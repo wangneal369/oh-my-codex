@@ -4,17 +4,17 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use codex_attachment_store::AttachmentStore;
-use codex_history::AcceptedFileAudio;
-use codex_history::CodexHarnessMetadata;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::error::AudioInputErrorKind;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ResponseItem;
+use omc_attachment_store::AttachmentStore;
+use omc_history::AcceptedFileAudio;
+use omc_history::CodexHarnessMetadata;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::error::AudioInputErrorKind;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ResponseItem;
 use futures::StreamExt;
 use futures::stream;
 

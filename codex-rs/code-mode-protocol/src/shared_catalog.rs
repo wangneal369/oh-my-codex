@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use std::sync::PoisonError;
 use std::sync::Weak;
 
-use codex_protocol::ToolName;
+use omc_protocol::ToolName;
 
 use crate::EnabledToolMetadata;
 use crate::ToolDefinition;

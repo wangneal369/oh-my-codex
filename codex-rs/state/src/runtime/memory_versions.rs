@@ -3,8 +3,8 @@
 
 use super::MemoryStore;
 use super::StateRuntime;
-use codex_protocol::MemoryVersion;
-use codex_protocol::ThreadId;
+use omc_protocol::MemoryVersion;
+use omc_protocol::ThreadId;
 use std::sync::Arc;
 
 impl StateRuntime {

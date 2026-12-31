@@ -24,12 +24,12 @@ use crate::SectionError;
 use crate::composition::FixedImageBudget;
 use crate::retained_instructions::RetainedInstructionKind;
 use crate::retained_instructions::USER_OMISSION;
-use codex_history::ResponseItemEnvelope;
-use codex_history::RetainedContext;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::TruncationPolicy;
+use omc_history::ResponseItemEnvelope;
+use omc_history::RetainedContext;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::TruncationPolicy;
 use std::borrow::Cow;
 use std::future::Future;
 
@@ -390,9 +390,9 @@ pub(crate) fn prepare_sections(
         if let ContextSection::PlannedAction(action) = section {
             if budgeting == ContextBudgeting::Fixed {
                 action.reason = action.reason.take().map(|reason| {
-                    let capped = codex_utils_output_truncation::truncate_text(
+                    let capped = omc_utils_output_truncation::truncate_text(
                         &reason,
-                        codex_utils_output_truncation::TruncationPolicy::Tokens(
+                        omc_utils_output_truncation::TruncationPolicy::Tokens(
                             MAX_APPROVAL_REASON_TOKENS,
                         ),
                     );

@@ -19,26 +19,26 @@ use crate::app_info::app_info_from_api;
 use crate::app_server_session::AppServerSession;
 use crate::app_server_session::status_account_display_from_auth_mode;
 use crate::chatwidget::PendingCloudStatus;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::AccountUpdateReason;
-use codex_app_server_protocol::AuthMode;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::RateLimitReachedType;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::SessionSource;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadSource;
-use codex_app_server_protocol::ThreadStatus;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::AccountUpdateReason;
+use omc_app_server_protocol::AuthMode;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::RateLimitReachedType;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::SessionSource;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadSource;
+use omc_app_server_protocol::ThreadStatus;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
 use std::time::Duration;
 use tokio_util::task::AbortOnDropHandle;
 
@@ -46,7 +46,7 @@ impl App {
     pub(super) fn refresh_connector_directories(
         &mut self,
         owner: crate::backend_id::BackendId,
-        notification: &codex_app_server_protocol::AppListUpdatedNotification,
+        notification: &omc_app_server_protocol::AppListUpdatedNotification,
     ) {
         let apps = notification.data.iter().cloned();
         let connectors = apps.map(app_info_from_api).collect::<Vec<_>>();
@@ -424,7 +424,7 @@ impl App {
                 .overview
                 .dispatched_requests
                 .contains_key(parent_thread_id)
-            && let Ok(thread_id) = codex_protocol::ThreadId::from_string(&started.thread.id)
+            && let Ok(thread_id) = omc_protocol::ThreadId::from_string(&started.thread.id)
             && !self.shares_parked_child(self.thread_view_key(*parent_thread_id), thread_id)
         {
             self.threads
@@ -463,7 +463,7 @@ impl App {
         match &notification {
             ServerNotification::ServerRequestResolved(notification) => {
                 let notification_thread_id =
-                    codex_protocol::ThreadId::from_string(&notification.thread_id).ok();
+                    omc_protocol::ThreadId::from_string(&notification.thread_id).ok();
                 self.thread_ledger.current_mut().startup_events.retain(|event| {
                     !matches!(event, ThreadBufferedEvent::Request(request)
                         if request.id() == &notification.request_id
@@ -756,10 +756,10 @@ impl App {
             };
             let expected_mode = match mode {
                 WindowsSandboxEnableMode::Elevated => {
-                    codex_app_server_protocol::WindowsSandboxSetupMode::Elevated
+                    omc_app_server_protocol::WindowsSandboxSetupMode::Elevated
                 }
                 WindowsSandboxEnableMode::Legacy => {
-                    codex_app_server_protocol::WindowsSandboxSetupMode::Unelevated
+                    omc_app_server_protocol::WindowsSandboxSetupMode::Unelevated
                 }
             };
             if result.mode != expected_mode {
@@ -945,7 +945,7 @@ impl App {
                 if inherits_task_tools
                     && response.success
                     && let [
-                        codex_app_server_protocol::DynamicToolCallOutputContentItem::InputText {
+                        omc_app_server_protocol::DynamicToolCallOutputContentItem::InputText {
                             text,
                         },
                     ] = response.content_items.as_slice()

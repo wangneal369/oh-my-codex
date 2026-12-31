@@ -1,12 +1,12 @@
 use std::sync::Arc;
 use std::sync::Mutex;
 
-use codex_exec_server::ExecServerError;
-use codex_exec_server::HttpClient;
-use codex_exec_server::HttpRedirectPolicy;
-use codex_exec_server::HttpRequestParams;
-use codex_exec_server::HttpRequestResponse;
-use codex_exec_server::HttpResponseBodyStream;
+use omc_exec_server::ExecServerError;
+use omc_exec_server::HttpClient;
+use omc_exec_server::HttpRedirectPolicy;
+use omc_exec_server::HttpRequestParams;
+use omc_exec_server::HttpRequestResponse;
+use omc_exec_server::HttpResponseBodyStream;
 use futures::FutureExt;
 use futures::future::BoxFuture;
 use pretty_assertions::assert_eq;

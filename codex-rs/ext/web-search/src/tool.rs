@@ -1,43 +1,43 @@
 use std::sync::Arc;
 
-use codex_api::ReqwestTransport;
-use codex_api::SearchClient;
-use codex_api::SearchCommands;
-use codex_api::SearchQuery;
-use codex_api::SearchRequest;
-use codex_api::SearchSettings;
-use codex_core::X_CODEX_TURN_METADATA_HEADER;
-use codex_core::web_search_action_detail;
-use codex_extension_api::ExtensionMetrics;
-use codex_extension_api::ExtensionTurnItem;
-use codex_extension_api::FunctionCallError;
-use codex_extension_api::ResponsesApiTool;
-use codex_extension_api::ToolCall;
-use codex_extension_api::ToolExecutor;
-use codex_extension_api::ToolName;
-use codex_extension_api::ToolOutput;
-use codex_extension_api::ToolSpec;
-use codex_extension_api::parse_tool_input_schema_without_compaction;
-use codex_extension_items::ExtensionItem;
-use codex_extension_items::web_search::WebSearchAction;
-use codex_extension_items::web_search::WebSearchItem;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::HttpClientFactory;
-use codex_login::default_client::ClientRedirectPolicy;
-use codex_login::default_client::add_originator_header;
-use codex_login::default_client::create_client_for_route_async;
-use codex_login::default_client::create_transport_for_routes_async;
-use codex_model_provider::ACCOUNT_ROUTING_HEADER;
-use codex_model_provider::SharedModelProvider;
-use codex_model_provider::WorkspaceRoutingContext;
-use codex_protocol::models::WebSearchAction as CoreWebSearchAction;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::WebSearchBeginEvent;
-use codex_protocol::protocol::WebSearchEndEvent;
-use codex_tools::ResponsesApiNamespace;
-use codex_tools::ResponsesApiNamespaceTool;
-use codex_tools::ToolExposure;
-use codex_tools::default_namespace_description;
+use omc_api::ReqwestTransport;
+use omc_api::SearchClient;
+use omc_api::SearchCommands;
+use omc_api::SearchQuery;
+use omc_api::SearchRequest;
+use omc_api::SearchSettings;
+use omc_core::X_CODEX_TURN_METADATA_HEADER;
+use omc_core::web_search_action_detail;
+use omc_extension_api::ExtensionMetrics;
+use omc_extension_api::ExtensionTurnItem;
+use omc_extension_api::FunctionCallError;
+use omc_extension_api::ResponsesApiTool;
+use omc_extension_api::ToolCall;
+use omc_extension_api::ToolExecutor;
+use omc_extension_api::ToolName;
+use omc_extension_api::ToolOutput;
+use omc_extension_api::ToolSpec;
+use omc_extension_api::parse_tool_input_schema_without_compaction;
+use omc_extension_items::ExtensionItem;
+use omc_extension_items::web_search::WebSearchAction;
+use omc_extension_items::web_search::WebSearchItem;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::HttpClientFactory;
+use omc_login::default_client::ClientRedirectPolicy;
+use omc_login::default_client::add_originator_header;
+use omc_login::default_client::create_client_for_route_async;
+use omc_login::default_client::create_transport_for_routes_async;
+use omc_model_provider::ACCOUNT_ROUTING_HEADER;
+use omc_model_provider::SharedModelProvider;
+use omc_model_provider::WorkspaceRoutingContext;
+use omc_protocol::models::WebSearchAction as CoreWebSearchAction;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::WebSearchBeginEvent;
+use omc_protocol::protocol::WebSearchEndEvent;
+use omc_tools::ResponsesApiNamespace;
+use omc_tools::ResponsesApiNamespaceTool;
+use omc_tools::ToolExposure;
+use omc_tools::default_namespace_description;
 use http::HeaderMap;
 use http::HeaderValue;
 use url::Url;
@@ -98,7 +98,7 @@ impl ToolExecutor for WebSearchTool {
         true
     }
 
-    fn handle<'a>(&'a self, call: ToolCall<'a>) -> codex_extension_api::ToolExecutorFuture<'a> {
+    fn handle<'a>(&'a self, call: ToolCall<'a>) -> omc_extension_api::ToolExecutorFuture<'a> {
         Box::pin(self.handle_call(call))
     }
 }
@@ -110,7 +110,7 @@ impl WebSearchTool {
     ) -> Result<Box<dyn ToolOutput>, FunctionCallError> {
         let commands = parse_commands(call.function_arguments()?, self.supports_literature_search)?;
         let command_action = command_action(&commands);
-        let setup = codex_model_provider::resolve_request(
+        let setup = omc_model_provider::resolve_request(
             self.provider.as_ref(),
             /*scope*/ None,
             Some(&self.workspace_routing),
@@ -319,16 +319,16 @@ fn extension_turn_item(item: WebSearchItem, legacy_event: EventMsg) -> Extension
 
 #[cfg(test)]
 mod tests {
-    use codex_api::SearchCommands;
-    use codex_extension_items::web_search::WebSearchAction;
+    use omc_api::SearchCommands;
+    use omc_extension_items::web_search::WebSearchAction;
     use pretty_assertions::assert_eq;
 
     use super::command_action;
     use super::parse_commands;
     use super::search_error_message;
     use super::search_request_headers;
-    use codex_core::X_CODEX_TURN_METADATA_HEADER;
-    use codex_extension_api::FunctionCallError;
+    use omc_core::X_CODEX_TURN_METADATA_HEADER;
+    use omc_extension_api::FunctionCallError;
 
     #[test]
     fn search_errors_preserve_short_messages_and_bound_utf8_output() {

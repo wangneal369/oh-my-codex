@@ -4,7 +4,7 @@ use crate::BoardPermissions;
 use crate::ChannelPermissions;
 use chrono::DateTime;
 use chrono::Utc;
-use codex_protocol::AgentPath;
+use omc_protocol::AgentPath;
 use serde::Deserialize;
 use serde::Serialize;
 use serde::Serializer;

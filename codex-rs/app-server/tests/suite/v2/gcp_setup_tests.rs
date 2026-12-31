@@ -3,15 +3,15 @@
 use anyhow::Context;
 use anyhow::Result;
 use app_test_support::TestAppServer;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::GcpSetupParams;
-use codex_app_server_protocol::GcpSetupResponse;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::ModelListParams;
-use codex_app_server_protocol::ModelListResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_protocol::openai_models::ModelVisibility;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::GcpSetupParams;
+use omc_app_server_protocol::GcpSetupResponse;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::ModelListParams;
+use omc_app_server_protocol::ModelListResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_protocol::openai_models::ModelVisibility;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use serde_json::json;
@@ -35,7 +35,7 @@ fn write_fake_gcloud(home: &Path) -> Result<PathBuf> {
     #[cfg(unix)]
     let script = home.join("gcloud");
     #[cfg(unix)]
-    codex_utils_cargo_bin::write_executable(
+    omc_utils_cargo_bin::write_executable(
         &script,
         r#"#!/bin/sh
 if [ -f fail ]; then exit 1; fi
@@ -96,7 +96,7 @@ async fn setup_gcp_saves_overrides_restores_adc_and_refreshes_catalog() -> Resul
     let home = TempDir::new()?;
     let home = home.path();
     write_fake_gcloud(home)?;
-    let mut catalog = codex_models_manager::bundled_models_response()?;
+    let mut catalog = omc_models_manager::bundled_models_response()?;
     catalog.models.retain(|model| model.slug == "gpt-6.1-sol");
     let model = catalog
         .models

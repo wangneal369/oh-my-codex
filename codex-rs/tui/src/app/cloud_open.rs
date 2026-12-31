@@ -11,7 +11,7 @@ use crate::thread_transcript::RawReasoningVisibility;
 use crate::thread_transcript::thread_items_to_transcript_cells;
 use crate::tui::Tui;
 use crate::tui::TuiEvent;
-use codex_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItem;
 use color_eyre::Result;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEventKind;

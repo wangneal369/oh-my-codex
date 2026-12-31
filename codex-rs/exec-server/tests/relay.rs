@@ -20,31 +20,31 @@ use anyhow::Context;
 use anyhow::Result;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use codex_exec_server::EnvironmentConnectionState;
-use codex_exec_server::EnvironmentManager;
-use codex_exec_server::EnvironmentObservedStatus;
-use codex_exec_server::EnvironmentReadyInfo;
-use codex_exec_server::ExecParams;
-use codex_exec_server::ExecResponse;
-use codex_exec_server::ExecServerClient;
-use codex_exec_server::ExecServerError;
-use codex_exec_server::ExecServerRuntimeOptions;
-use codex_exec_server::FsReadFileParams;
-use codex_exec_server::NoiseChannelIdentity;
-use codex_exec_server::NoiseChannelPublicKey;
-use codex_exec_server::NoiseRendezvousConnectArgs;
-use codex_exec_server::NoiseRendezvousConnectBundle;
-use codex_exec_server::NoiseRendezvousConnectProvider;
-use codex_exec_server::ProcessId;
-use codex_exec_server::RemoteEnvironmentConfig;
-use codex_exec_server::RequestDispatchMode;
-use codex_exec_server_protocol::ProcessSandboxType;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_http_client::cache_system_proxy_route_for_test;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server::EnvironmentConnectionState;
+use omc_exec_server::EnvironmentManager;
+use omc_exec_server::EnvironmentObservedStatus;
+use omc_exec_server::EnvironmentReadyInfo;
+use omc_exec_server::ExecParams;
+use omc_exec_server::ExecResponse;
+use omc_exec_server::ExecServerClient;
+use omc_exec_server::ExecServerError;
+use omc_exec_server::ExecServerRuntimeOptions;
+use omc_exec_server::FsReadFileParams;
+use omc_exec_server::NoiseChannelIdentity;
+use omc_exec_server::NoiseChannelPublicKey;
+use omc_exec_server::NoiseRendezvousConnectArgs;
+use omc_exec_server::NoiseRendezvousConnectBundle;
+use omc_exec_server::NoiseRendezvousConnectProvider;
+use omc_exec_server::ProcessId;
+use omc_exec_server::RemoteEnvironmentConfig;
+use omc_exec_server::RequestDispatchMode;
+use omc_exec_server_protocol::ProcessSandboxType;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_http_client::cache_system_proxy_route_for_test;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_utils_path_uri::PathUri;
 use futures::future::BoxFuture;
 use pretty_assertions::assert_eq;
 use relay_support::ENVIRONMENT_ID;
@@ -189,7 +189,7 @@ async fn failed_noise_environment_recovers_and_reconnects_after_ready_report() -
     )?;
     let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel();
     let remote_environment = AbortOnDropHandle::new(tokio::spawn(
-        codex_exec_server::run_remote_environment_until_shutdown(
+        omc_exec_server::run_remote_environment_until_shutdown(
             config,
             runtime_paths,
             async move {
@@ -413,7 +413,7 @@ async fn remote_environment_routes_encrypted_exec_server_rpc() -> Result<()> {
     let runtime_paths = ExecServerRuntimeOptions::new(codex_exe, codex_linux_sandbox_exe)?;
     let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel();
     let remote_environment = AbortOnDropHandle::new(tokio::spawn(
-        codex_exec_server::run_remote_environment_until_shutdown(
+        omc_exec_server::run_remote_environment_until_shutdown(
             relay.config()?,
             runtime_paths,
             async move {
@@ -456,8 +456,8 @@ async fn remote_environment_routes_encrypted_exec_server_rpc() -> Result<()> {
     // The library default is sequential. An ordinary long poll would
     // prevent the server from handling a download's credit or cancellation.
     let target = PathUri::from_host_native_path(large_file_path)?;
-    let sandbox = codex_exec_server::FileSystemSandboxContext::from_permission_profile(
-        codex_protocol::models::PermissionProfile::read_only(),
+    let sandbox = omc_exec_server::FileSystemSandboxContext::from_permission_profile(
+        omc_protocol::models::PermissionProfile::read_only(),
         PathUri::from_host_native_path(temp_dir.path().canonicalize()?)?,
     );
     assert!(
@@ -487,7 +487,7 @@ async fn remote_environment_routes_encrypted_exec_server_rpc() -> Result<()> {
 /// An inbound executor serves encrypted RPCs directly and rejects a registry-denied harness.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn inbound_noise_executes_only_after_registry_authorization() -> Result<()> {
-    use codex_exec_server::RemoteEnvironmentTransport;
+    use omc_exec_server::RemoteEnvironmentTransport;
     use futures::SinkExt;
     use futures::StreamExt;
     use tokio_tungstenite::tungstenite::Message;
@@ -520,7 +520,7 @@ async fn inbound_noise_executes_only_after_registry_authorization() -> Result<()
     let runtime = ExecServerRuntimeOptions::new(codex_exe, sandbox_exe)?;
     let (stop, stopped) = tokio::sync::oneshot::channel();
     let server = AbortOnDropHandle::new(tokio::spawn(
-        codex_exec_server::run_remote_environment_until_shutdown(config, runtime, async move {
+        omc_exec_server::run_remote_environment_until_shutdown(config, runtime, async move {
             let _ = stopped.await;
         }),
     ));
@@ -596,8 +596,8 @@ async fn inbound_noise_executes_only_after_registry_authorization() -> Result<()
     );
     // Inbound cloud connections use the same binary frames as relayed peers.
     // An ordinary RPC on this client must still work after the terminal reply.
-    let sandbox = codex_exec_server::FileSystemSandboxContext::from_permission_profile(
-        codex_protocol::models::PermissionProfile::workspace_write(),
+    let sandbox = omc_exec_server::FileSystemSandboxContext::from_permission_profile(
+        omc_protocol::models::PermissionProfile::workspace_write(),
         PathUri::from_host_native_path(temp.path().canonicalize()?)?,
     );
     let target = PathUri::from_host_native_path(path.canonicalize()?)?;

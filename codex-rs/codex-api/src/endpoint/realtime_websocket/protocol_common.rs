@@ -1,6 +1,6 @@
-use codex_protocol::protocol::RealtimeEvent;
-use codex_protocol::protocol::RealtimeTranscriptDelta;
-use codex_protocol::protocol::RealtimeTranscriptDone;
+use omc_protocol::protocol::RealtimeEvent;
+use omc_protocol::protocol::RealtimeTranscriptDelta;
+use omc_protocol::protocol::RealtimeTranscriptDone;
 use serde_json::Value;
 use tracing::debug;
 

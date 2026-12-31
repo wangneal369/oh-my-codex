@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use codex_code_mode_protocol::grpc as proto;
-use codex_code_mode_protocol::host::MAX_FRAME_BYTES;
-use codex_code_mode_protocol::host::MAX_PENDING_DELEGATE_CALLS;
+use omc_code_mode_protocol::grpc as proto;
+use omc_code_mode_protocol::host::MAX_FRAME_BYTES;
+use omc_code_mode_protocol::host::MAX_PENDING_DELEGATE_CALLS;
 use prost::Message;
 use tokio::sync::OwnedSemaphorePermit;
 use tokio::sync::Semaphore;

@@ -1,15 +1,15 @@
 [package]
-name = "codex-linux-sandbox"
+name = "omc-linux-sandbox"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "codex-linux-sandbox"
+name = "omc-linux-sandbox"
 path = "src/main.rs"
 
 [lib]
-name = "codex_linux_sandbox"
+name = "omc_linux_sandbox"
 path = "src/lib.rs"
 doctest = false
 
@@ -19,13 +19,13 @@ workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]
 async-lock = "3"
 clap = { workspace = true, features = ["derive"] }
-codex-install-context = { workspace = true }
-codex-network-proxy = { workspace = true }
-codex-process-hardening = { workspace = true }
-codex-protocol = { workspace = true }
-codex-sandboxing = { workspace = true }
-codex-uds = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
+omc-install-context = { workspace = true }
+omc-network-proxy = { workspace = true }
+omc-process-hardening = { workspace = true }
+omc-protocol = { workspace = true }
+omc-sandboxing = { workspace = true }
+omc-uds = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
 etherparse = { version = "=0.15.1", default-features = false, features = ["std"] }
 hickory-proto = "=0.26.3"
 ignore = { workspace = true }
@@ -42,9 +42,9 @@ socks5-protocol = { version = "=0.3.5", features = ["sync"] }
 url = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-codex-core = { workspace = true }
-codex-utils-cargo-bin = { workspace = true }
-codex-utils-pty = { workspace = true }
+omc-core = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
+omc-utils-pty = { workspace = true }
 pretty_assertions = { workspace = true }
 tempfile = { workspace = true }
 test-case = "3.3.1"

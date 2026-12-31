@@ -92,7 +92,7 @@ impl ReadMetrics {
 
 impl Drop for ReadMetrics {
     fn drop(&mut self) {
-        let Some(metrics) = codex_otel::global() else {
+        let Some(metrics) = omc_otel::global() else {
             return;
         };
         let (outcome, stage, error_kind, reason, read_progress) = match &self.failure {

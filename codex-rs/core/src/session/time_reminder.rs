@@ -4,18 +4,18 @@ use std::sync::PoisonError;
 
 use chrono::DateTime;
 use chrono::Utc;
-use codex_context_fragments::message_from_parts;
-use codex_features::CurrentTimeReminderDeliveryMode;
-use codex_features::Feature;
-use codex_prompts::ResolvedModelMessages;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::PersistentCostBudget;
-use codex_protocol::openai_models::PersistentTurnBudget;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::TokenUsage;
+use omc_context_fragments::message_from_parts;
+use omc_features::CurrentTimeReminderDeliveryMode;
+use omc_features::Feature;
+use omc_prompts::ResolvedModelMessages;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::PersistentCostBudget;
+use omc_protocol::openai_models::PersistentTurnBudget;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::TokenUsage;
 
 use super::session::Session;
 use super::step_context::StepContext;
@@ -55,7 +55,7 @@ pub(super) fn apply_persistent_defaults(config: &mut Config) {
 pub(crate) struct CurrentTimeReminderState {
     last_delivery_time: Option<DateTime<Utc>>,
     last_window_id: Option<String>,
-    last_clock_failure: Option<(String, codex_protocol::ContextWindowId)>,
+    last_clock_failure: Option<(String, omc_protocol::ContextWindowId)>,
     pending_user_or_tool_output_boundary: bool,
 }
 
@@ -192,7 +192,7 @@ pub(super) fn record_cost_usage(
 fn uses_external_clock(turn: &TurnContext) -> bool {
     turn.config
         .current_time_reminder
-        .is_some_and(|config| config.clock_source == codex_features::CurrentTimeSource::External)
+        .is_some_and(|config| config.clock_source == omc_features::CurrentTimeSource::External)
 }
 
 impl Session {

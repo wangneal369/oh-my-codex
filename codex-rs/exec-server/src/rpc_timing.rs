@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use codex_exec_server_protocol::ProcessStartErrorData;
+use omc_exec_server_protocol::ProcessStartErrorData;
 use serde::Deserialize;
 use serde_json::Value;
 

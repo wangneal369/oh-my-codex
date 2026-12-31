@@ -8,15 +8,15 @@ use std::sync::Mutex;
 use std::sync::MutexGuard;
 
 use anyhow::Result;
-use codex_protocol::SessionId;
-use codex_utils_model_facing_id::ModelEnvironmentId;
-use codex_utils_model_facing_id::ModelFacingId;
-use codex_utils_model_facing_id::ModelFacingIdGenerator;
-use codex_utils_model_facing_id::ModelFacingIdGeneratorState;
-use codex_utils_model_facing_id::ModelIdKey;
-use codex_utils_model_facing_id::ModelIdKind;
-use codex_utils_model_facing_id::ModelIdMap;
-use codex_utils_model_facing_id::RegisteredEnvironmentId;
+use omc_protocol::SessionId;
+use omc_utils_model_facing_id::ModelEnvironmentId;
+use omc_utils_model_facing_id::ModelFacingId;
+use omc_utils_model_facing_id::ModelFacingIdGenerator;
+use omc_utils_model_facing_id::ModelFacingIdGeneratorState;
+use omc_utils_model_facing_id::ModelIdKey;
+use omc_utils_model_facing_id::ModelIdKind;
+use omc_utils_model_facing_id::ModelIdMap;
+use omc_utils_model_facing_id::RegisteredEnvironmentId;
 use sqlx::SqliteConnection;
 use sqlx::types::Json;
 

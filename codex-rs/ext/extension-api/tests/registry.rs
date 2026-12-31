@@ -3,45 +3,45 @@
 use std::sync::Arc;
 use std::sync::Mutex;
 
-use codex_extension_api::ApprovalReviewContributor;
-use codex_extension_api::ConfigContributor;
-use codex_extension_api::ContentItemKind;
-use codex_extension_api::ContextContributor;
-use codex_extension_api::ContextualUserFragment;
-use codex_extension_api::ConversationHistorySnapshot;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionDataInit;
-use codex_extension_api::ExtensionEventSink;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionMetrics;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ExtensionWarning;
-use codex_extension_api::McpServerContributionContext;
-use codex_extension_api::PromptFragment;
-use codex_extension_api::ResponseItem;
-use codex_extension_api::SkillInvocationContributor;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::TokenUsageContributor;
-use codex_extension_api::ToolContributor;
-use codex_extension_api::ToolExecutor;
-use codex_extension_api::ToolLifecycleContributor;
-use codex_extension_api::TurnContextContributionInput;
-use codex_extension_api::TurnInputContext;
-use codex_extension_api::TurnInputContributor;
-use codex_extension_api::TurnItemContributor;
-use codex_extension_api::TurnLifecycleContributor;
-use codex_guardian_context::CachedApprovalContext;
-use codex_protocol::items::HookPromptItem;
-use codex_protocol::items::TurnItem;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::TurnEnvironmentRequest;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_protocol::protocol::WarningEvent;
-use codex_utils_path_uri::PathUri;
+use omc_extension_api::ApprovalReviewContributor;
+use omc_extension_api::ConfigContributor;
+use omc_extension_api::ContentItemKind;
+use omc_extension_api::ContextContributor;
+use omc_extension_api::ContextualUserFragment;
+use omc_extension_api::ConversationHistorySnapshot;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionDataInit;
+use omc_extension_api::ExtensionEventSink;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionMetrics;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ExtensionWarning;
+use omc_extension_api::McpServerContributionContext;
+use omc_extension_api::PromptFragment;
+use omc_extension_api::ResponseItem;
+use omc_extension_api::SkillInvocationContributor;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::TokenUsageContributor;
+use omc_extension_api::ToolContributor;
+use omc_extension_api::ToolExecutor;
+use omc_extension_api::ToolLifecycleContributor;
+use omc_extension_api::TurnContextContributionInput;
+use omc_extension_api::TurnInputContext;
+use omc_extension_api::TurnInputContributor;
+use omc_extension_api::TurnItemContributor;
+use omc_extension_api::TurnLifecycleContributor;
+use omc_guardian_context::CachedApprovalContext;
+use omc_protocol::items::HookPromptItem;
+use omc_protocol::items::TurnItem;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::TurnEnvironmentRequest;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::protocol::WarningEvent;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 
 struct AllContributors;
@@ -203,20 +203,20 @@ impl TurnItemContributor for AllContributors {
 impl ApprovalReviewContributor for AllContributors {
     fn decide<'a>(
         &'a self,
-        _input: &'a codex_extension_api::ApprovalDecisionInput<'_>,
-    ) -> ExtensionFuture<'a, Option<codex_extension_api::ApprovalDecision>> {
-        Box::pin(async { Some(codex_extension_api::ApprovalDecision::AskUser) })
+        _input: &'a omc_extension_api::ApprovalDecisionInput<'_>,
+    ) -> ExtensionFuture<'a, Option<omc_extension_api::ApprovalDecision>> {
+        Box::pin(async { Some(omc_extension_api::ApprovalDecision::AskUser) })
     }
 }
 
-impl codex_extension_api::SynchronousApprovalReviewer for AllContributors {
+impl omc_extension_api::SynchronousApprovalReviewer for AllContributors {
     fn review<'a>(
         &'a self,
-        _reason: codex_protocol::approvals::GuardianReviewReason,
-        _async_approval: Option<codex_extension_api::ExtensionFuture<'a, CachedApprovalContext>>,
-    ) -> ExtensionFuture<'a, Option<codex_protocol::protocol::ReviewDecision>> {
+        _reason: omc_protocol::approvals::GuardianReviewReason,
+        _async_approval: Option<omc_extension_api::ExtensionFuture<'a, CachedApprovalContext>>,
+    ) -> ExtensionFuture<'a, Option<omc_protocol::protocol::ReviewDecision>> {
         Box::pin(std::future::ready(Some(
-            codex_protocol::protocol::ReviewDecision::Approved,
+            omc_protocol::protocol::ReviewDecision::Approved,
         )))
     }
 }
@@ -249,9 +249,9 @@ async fn build_round_trips_every_contributor_category() {
     assert_eq!(registry.tool_lifecycle_contributors().len(), 1);
     assert_eq!(registry.turn_item_contributors().len(), 1);
     let thread_store = ExtensionData::new("thread");
-    let input = codex_extension_api::ApprovalDecisionInput {
-        sampling_model: Arc::new(codex_protocol::openai_models::CatalogModel {
-            origin: codex_protocol::openai_models::ModelOrigin::ExplicitConfig,
+    let input = omc_extension_api::ApprovalDecisionInput {
+        sampling_model: Arc::new(omc_protocol::openai_models::CatalogModel {
+            origin: omc_protocol::openai_models::ModelOrigin::ExplicitConfig,
             model: Arc::new(serde_json::from_value(serde_json::json!({
                 "slug":"test", "display_name":"test", "supported_reasoning_levels":[],
                 "shell_type":"unified_exec", "visibility":"list", "supported_in_api":true,
@@ -264,12 +264,12 @@ async fn build_round_trips_every_contributor_category() {
         approval_id: "approval-1",
         tool_call_id: None,
         action: &serde_json::Value::Null,
-        thread_id: codex_protocol::ThreadId::new(),
+        thread_id: omc_protocol::ThreadId::new(),
         thread_store: &thread_store,
         turn_store: &thread_store,
-        category: codex_protocol::openai_models::GuardianScope::Shell,
-        approval_policy: codex_protocol::protocol::AskForApproval::OnRequest,
-        approvals_reviewer: codex_protocol::config_types::ApprovalsReviewer::AutoReview,
+        category: omc_protocol::openai_models::GuardianScope::Shell,
+        approval_policy: omc_protocol::protocol::AskForApproval::OnRequest,
+        approvals_reviewer: omc_protocol::config_types::ApprovalsReviewer::AutoReview,
         require_guardian: false,
         require_fresh_review: false,
         full_access: false,
@@ -278,7 +278,7 @@ async fn build_round_trips_every_contributor_category() {
     };
     assert_eq!(
         registry.decide_approval(&input).await,
-        Some(codex_extension_api::ApprovalDecision::AskUser)
+        Some(omc_extension_api::ApprovalDecision::AskUser)
     );
 }
 
@@ -382,7 +382,7 @@ async fn contributors_preserve_registration_order() {
         fragments.extend(
             contributor
                 .contribute_turn_context(TurnContextContributionInput {
-                    thread_id: codex_protocol::ThreadId::default(),
+                    thread_id: omc_protocol::ThreadId::default(),
                     turn_id: turn_store.level_id(),
                     session_store: &session_store,
                     thread_store: &thread_store,

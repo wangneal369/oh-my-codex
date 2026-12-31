@@ -4,9 +4,9 @@ use super::emit_compact_metric;
 use crate::compact_token_budget::run_manual_compact_task;
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
-use codex_features::Feature;
-use codex_model_provider::RemoteCompactionSupport;
-use codex_protocol::error::Result as CodexResult;
+use omc_features::Feature;
+use omc_model_provider::RemoteCompactionSupport;
+use omc_protocol::error::Result as CodexResult;
 use tokio_util::sync::CancellationToken;
 
 impl Session {

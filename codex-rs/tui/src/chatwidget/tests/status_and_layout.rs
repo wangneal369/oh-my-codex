@@ -5,9 +5,9 @@ use crate::chatwidget::ThreadUsageOutcome;
 use crate::chatwidget::rate_limits::NUDGE_MODEL_SLUG;
 use crate::chatwidget::rate_limits::get_limits_duration;
 use crate::chatwidget::realtime::tests::activate_voice_for_thread;
-use codex_app_server_protocol::SpendControlLimitSnapshot;
-use codex_app_server_protocol::SpendControlUnit;
-use codex_app_server_protocol::ThreadUsage;
+use omc_app_server_protocol::SpendControlLimitSnapshot;
+use omc_app_server_protocol::SpendControlUnit;
+use omc_app_server_protocol::ThreadUsage;
 use pretty_assertions::assert_eq;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -147,12 +147,12 @@ async fn daybreak_refusal_offers_enable_for_the_next_turn() {
     chat.thread_id = Some(thread_id);
     let mut model = crate::test_support::TEST_MODEL_PRESETS[0].clone();
     model.model = "gpt-5.6-sol".into();
-    model.available_access_programs = Some(codex_protocol::openai_models::ModelAccessPrograms {
+    model.available_access_programs = Some(omc_protocol::openai_models::ModelAccessPrograms {
         daybreak_availability: Default::default(),
         has_unknown_cyber_programs: false,
         cyber: vec![
-            codex_protocol::turn_input::CyberAccessProgram::Standard,
-            codex_protocol::turn_input::CyberAccessProgram::DaybreakBlue,
+            omc_protocol::turn_input::CyberAccessProgram::Standard,
+            omc_protocol::turn_input::CyberAccessProgram::DaybreakBlue,
         ],
     });
     set_test_model_catalog(&mut chat, vec![model]);
@@ -206,7 +206,7 @@ async fn daybreak_refusal_offers_enable_for_the_next_turn() {
         handle_turn_started(&mut chat, "recourse");
         safety_recourse::on_metadata(
             &mut chat,
-            codex_app_server_protocol::TurnModerationMetadataNotification {
+            omc_app_server_protocol::TurnModerationMetadataNotification {
                 thread_id: thread_id.to_string(),
                 turn_id: "recourse".into(),
                 metadata: json!({"safety_recourse": {
@@ -259,12 +259,12 @@ async fn daybreak_refusal_offers_enable_for_the_next_turn() {
 
     let mut daybreak = crate::test_support::TEST_MODEL_PRESETS[0].clone();
     daybreak.model = "gpt-5.6-sol".into();
-    daybreak.available_access_programs = Some(codex_protocol::openai_models::ModelAccessPrograms {
+    daybreak.available_access_programs = Some(omc_protocol::openai_models::ModelAccessPrograms {
         daybreak_availability: Default::default(),
         has_unknown_cyber_programs: false,
         cyber: vec![
-            codex_protocol::turn_input::CyberAccessProgram::Standard,
-            codex_protocol::turn_input::CyberAccessProgram::DaybreakBlue,
+            omc_protocol::turn_input::CyberAccessProgram::Standard,
+            omc_protocol::turn_input::CyberAccessProgram::DaybreakBlue,
         ],
     });
     set_test_model_catalog(&mut chat, vec![daybreak.clone()]);
@@ -273,7 +273,7 @@ async fn daybreak_refusal_offers_enable_for_the_next_turn() {
     handle_turn_started(&mut chat, "daybreak-recourse");
     safety_recourse::on_metadata(
         &mut chat,
-        codex_app_server_protocol::TurnModerationMetadataNotification {
+        omc_app_server_protocol::TurnModerationMetadataNotification {
             thread_id: thread_id.to_string(),
             turn_id: "daybreak-recourse".into(),
             metadata: json!({"safety_recourse": {
@@ -314,10 +314,10 @@ async fn daybreak_refusal_offers_enable_for_the_next_turn() {
 
     let mut astra = crate::test_support::TEST_MODEL_PRESETS[0].clone();
     astra.model = "gpt-6-astra".into();
-    astra.available_access_programs = Some(codex_protocol::openai_models::ModelAccessPrograms {
+    astra.available_access_programs = Some(omc_protocol::openai_models::ModelAccessPrograms {
         daybreak_availability: Default::default(),
         has_unknown_cyber_programs: false,
-        cyber: vec![codex_protocol::turn_input::CyberAccessProgram::Standard],
+        cyber: vec![omc_protocol::turn_input::CyberAccessProgram::Standard],
     });
     set_test_model_catalog(&mut chat, vec![astra.clone()]);
     chat.set_model("gpt-6-astra");
@@ -325,7 +325,7 @@ async fn daybreak_refusal_offers_enable_for_the_next_turn() {
         handle_turn_started(chat, "astra-recourse");
         safety_recourse::on_metadata(
             chat,
-            codex_app_server_protocol::TurnModerationMetadataNotification {
+            omc_app_server_protocol::TurnModerationMetadataNotification {
                 thread_id: thread_id.to_string(),
                 turn_id: "astra-recourse".into(),
                 metadata: json!({"safety_recourse": {
@@ -601,15 +601,15 @@ async fn stale_status_line_git_summary_update_is_ignored() {
     let mut settings = super::app_server::thread_settings_for_test(chat.current_model(), thread_id);
     settings.thread_settings.cwd = cwd.clone().into();
     settings.thread_settings.environments =
-        Some(vec![codex_app_server_protocol::ThreadEnvironment {
-            environment_id: codex_exec_server::LOCAL_ENVIRONMENT_ID.into(),
+        Some(vec![omc_app_server_protocol::ThreadEnvironment {
+            environment_id: omc_exec_server::LOCAL_ENVIRONMENT_ID.into(),
             cwd: cwd.clone().into(),
             runtime_workspace_roots: vec![cwd.into()],
         }]);
     settings.thread_settings.active_permission_profile = Some(
-        codex_app_server_protocol::ActivePermissionProfile::new("work"),
+        omc_app_server_protocol::ActivePermissionProfile::new("work"),
     );
-    settings.thread_settings.sandbox_policy = codex_app_server_protocol::SandboxPolicy::ReadOnly {
+    settings.thread_settings.sandbox_policy = omc_app_server_protocol::SandboxPolicy::ReadOnly {
         network_access: true,
     };
     chat.remote_connection = Some(crate::status::remote_connection::RemoteConnectionStatus {
@@ -638,7 +638,7 @@ async fn stale_status_line_git_summary_update_is_ignored() {
         .as_ref()
         .unwrap()
         .abort_handle();
-    settings.thread_settings.sandbox_policy = codex_app_server_protocol::SandboxPolicy::ReadOnly {
+    settings.thread_settings.sandbox_policy = omc_app_server_protocol::SandboxPolicy::ReadOnly {
         network_access: false,
     };
     chat.on_thread_settings_updated(settings);
@@ -872,7 +872,7 @@ async fn rate_limit_source_requires_account_auth_or_an_attached_gateway() {
 
     chat.has_chatgpt_account = false;
     chat.config.model_provider_id = "gateway".to_owned();
-    let mut provider = codex_model_provider_info::ModelProviderInfo {
+    let mut provider = omc_model_provider_info::ModelProviderInfo {
         name: "Gateway".to_owned(),
         ..Default::default()
     };
@@ -2553,9 +2553,9 @@ async fn gateway_spend_limit_keeps_guidance_despite_stale_workspace_state() {
 #[tokio::test]
 async fn academic_researchers_usage_limit_renders_admin_guidance() {
     let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
-    let error = codex_protocol::error::UsageLimitReachedError {
-        plan_type: Some(codex_protocol::auth::PlanType::Known(
-            codex_protocol::auth::KnownPlan::Sci,
+    let error = omc_protocol::error::UsageLimitReachedError {
+        plan_type: Some(omc_protocol::auth::PlanType::Known(
+            omc_protocol::auth::KnownPlan::Sci,
         )),
         resets_at: None,
         limit_window_minutes: None,
@@ -2899,7 +2899,7 @@ async fn request_user_input_interrupt_pauses_active_goal_turn() {
         let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
         let thread_id = start_active_goal_turn(&mut chat);
         chat.handle_request_user_input_now(crate::bottom_pane::UserInputRequest {
-            request_id: codex_app_server_protocol::RequestId::String("call-1".to_string()),
+            request_id: omc_app_server_protocol::RequestId::String("call-1".to_string()),
             thread_id,
             questions: Vec::new(),
             is_blocking: true,
@@ -2935,7 +2935,7 @@ pub(super) fn update_thread_goal(
     goal.thread_id = thread_id.clone();
     chat.handle_server_notification(
         ServerNotification::ThreadGoalUpdated(
-            codex_app_server_protocol::ThreadGoalUpdatedNotification {
+            omc_app_server_protocol::ThreadGoalUpdatedNotification {
                 thread_id,
                 turn_id: None,
                 goal,
@@ -3035,7 +3035,7 @@ async fn stop_hook_retry_restores_working_after_final_answer() {
         "turn-1".into(),
         AppServerThreadItemPayload::HookPrompt {
             id: "prompt-1".into(),
-            fragments: vec![codex_app_server_protocol::HookPromptFragment {
+            fragments: vec![omc_app_server_protocol::HookPromptFragment {
                 text: "Include test results.".into(),
                 hook_run_id: "stop-1".into(),
             }],
@@ -3556,7 +3556,7 @@ async fn status_line_hostname_renders_current_machine_hostname() {
 
     chat.refresh_status_line();
 
-    assert_eq!(status_line_text(&chat), codex_config::os_host_name());
+    assert_eq!(status_line_text(&chat), omc_config::os_host_name());
     assert!(
         drain_insert_history(&mut rx).is_empty(),
         "hostname should be accepted as a status line item"
@@ -4555,7 +4555,7 @@ async fn interrupted_turn_clears_visible_running_hook() {
         &mut chat,
         hook_started_run(
             "pre-tool-use:0:/tmp/hooks.json",
-            codex_app_server_protocol::HookEventName::PreToolUse,
+            omc_app_server_protocol::HookEventName::PreToolUse,
             Some("checking command policy"),
         ),
     );
@@ -4582,7 +4582,7 @@ async fn completed_turn_clears_visible_running_hook() {
         &mut chat,
         hook_started_run(
             "post-tool-use:0:/tmp/hooks.json",
-            codex_app_server_protocol::HookEventName::PostToolUse,
+            omc_app_server_protocol::HookEventName::PostToolUse,
             /*status_message*/ None,
         ),
     );
@@ -4625,7 +4625,7 @@ async fn status_line_processing_tier_updates_with_selection() {
     chat.set_service_tier(Some(ServiceTier::Flex.request_value().to_string()));
     assert_eq!(status_line_text(&chat), Some("Flex".to_string()));
     for provider_id in [
-        codex_model_provider_info::AMAZON_BEDROCK_PROVIDER_ID,
+        omc_model_provider_info::AMAZON_BEDROCK_PROVIDER_ID,
         "remote-only-provider",
     ] {
         chat.config.model_provider_id = provider_id.into();
@@ -4825,7 +4825,7 @@ async fn renamed_thread_footer_title_snapshot() {
     chat.thread_id = Some(thread_id);
     chat.handle_server_notification(
         ServerNotification::ThreadNameUpdated(
-            codex_app_server_protocol::ThreadNameUpdatedNotification {
+            omc_app_server_protocol::ThreadNameUpdatedNotification {
                 thread_id: thread_id.to_string(),
                 thread_name: Some("Roadmap cleanup".to_string()),
             },
@@ -4869,12 +4869,12 @@ async fn status_line_model_with_reasoning_speed_footer_snapshots() {
         .expect("fast tier");
     fast_tier.name = "Fast".to_string();
     preset.service_tiers.extend([
-        codex_protocol::openai_models::ModelServiceTier {
+        omc_protocol::openai_models::ModelServiceTier {
             id: "ultrafast".to_string(),
             name: "Ultrafast".to_string(),
             description: "Ultrafast processing".to_string(),
         },
-        codex_protocol::openai_models::ModelServiceTier {
+        omc_protocol::openai_models::ModelServiceTier {
             id: "low_latency".to_string(),
             name: "Low Latency".to_string(),
             description: String::new(),
@@ -4965,11 +4965,11 @@ async fn status_line_goal_active_token_budget_footer_snapshot() {
     chat.refresh_status_line();
     chat.handle_server_notification(
         ServerNotification::ThreadGoalUpdated(
-            codex_app_server_protocol::ThreadGoalUpdatedNotification {
+            omc_app_server_protocol::ThreadGoalUpdatedNotification {
                 thread_id: "thread-1".to_string(),
                 turn_id: None,
                 goal: test_thread_goal(
-                    codex_app_server_protocol::ThreadGoalStatus::Active,
+                    omc_app_server_protocol::ThreadGoalStatus::Active,
                     /*token_budget*/ Some(50_000),
                     /*tokens_used*/ 40_000,
                 ),
@@ -5001,14 +5001,14 @@ async fn status_line_goal_complete_elapsed_footer_snapshot() {
     chat.local_settings.tui.status_line = Some(vec!["model-name".to_string()]);
     chat.refresh_status_line();
     let mut goal = test_thread_goal(
-        codex_app_server_protocol::ThreadGoalStatus::Complete,
+        omc_app_server_protocol::ThreadGoalStatus::Complete,
         /*token_budget*/ None,
         /*tokens_used*/ 40_000,
     );
     goal.time_used_seconds = 2 * 24 * 60 * 60 + 23 * 60 * 60 + 42 * 60;
     chat.handle_server_notification(
         ServerNotification::ThreadGoalUpdated(
-            codex_app_server_protocol::ThreadGoalUpdatedNotification {
+            omc_app_server_protocol::ThreadGoalUpdatedNotification {
                 thread_id: "thread-1".to_string(),
                 turn_id: None,
                 goal,
@@ -5035,11 +5035,11 @@ async fn session_configured_clears_goal_status_footer() {
     chat.set_feature_enabled(Feature::Goals, /*enabled*/ true);
     chat.handle_server_notification(
         ServerNotification::ThreadGoalUpdated(
-            codex_app_server_protocol::ThreadGoalUpdatedNotification {
+            omc_app_server_protocol::ThreadGoalUpdatedNotification {
                 thread_id: "thread-1".to_string(),
                 turn_id: None,
                 goal: test_thread_goal(
-                    codex_app_server_protocol::ThreadGoalStatus::Active,
+                    omc_app_server_protocol::ThreadGoalStatus::Active,
                     /*token_budget*/ Some(50_000),
                     /*tokens_used*/ 40_000,
                 ),
@@ -5097,7 +5097,7 @@ async fn thread_goal_update_for_other_thread_is_ignored() {
     chat.thread_id = Some(ThreadId::new());
     let other_thread_id = ThreadId::new().to_string();
     let mut goal = test_thread_goal(
-        codex_app_server_protocol::ThreadGoalStatus::BudgetLimited,
+        omc_app_server_protocol::ThreadGoalStatus::BudgetLimited,
         /*token_budget*/ Some(50_000),
         /*tokens_used*/ 50_000,
     );
@@ -5105,7 +5105,7 @@ async fn thread_goal_update_for_other_thread_is_ignored() {
 
     chat.handle_server_notification(
         ServerNotification::ThreadGoalUpdated(
-            codex_app_server_protocol::ThreadGoalUpdatedNotification {
+            omc_app_server_protocol::ThreadGoalUpdatedNotification {
                 thread_id: other_thread_id,
                 turn_id: Some("turn-other".to_string()),
                 goal,
@@ -5123,7 +5123,7 @@ async fn thread_goal_update_for_other_thread_is_ignored() {
 fn goal_status_indicator_formats_statuses_and_budgets() {
     assert_eq!(
         goal_status_indicator_from_app_goal(&test_thread_goal(
-            codex_app_server_protocol::ThreadGoalStatus::Active,
+            omc_app_server_protocol::ThreadGoalStatus::Active,
             /*token_budget*/ Some(50_000),
             /*tokens_used*/ 40_000,
         )),
@@ -5133,7 +5133,7 @@ fn goal_status_indicator_formats_statuses_and_budgets() {
     );
     assert_eq!(
         goal_status_indicator_from_app_goal(&test_thread_goal(
-            codex_app_server_protocol::ThreadGoalStatus::Active,
+            omc_app_server_protocol::ThreadGoalStatus::Active,
             /*token_budget*/ None,
             /*tokens_used*/ 0,
         )),
@@ -5143,7 +5143,7 @@ fn goal_status_indicator_formats_statuses_and_budgets() {
     );
     assert_eq!(
         goal_status_indicator_from_app_goal(&test_thread_goal(
-            codex_app_server_protocol::ThreadGoalStatus::Blocked,
+            omc_app_server_protocol::ThreadGoalStatus::Blocked,
             /*token_budget*/ None,
             /*tokens_used*/ 0,
         )),
@@ -5151,7 +5151,7 @@ fn goal_status_indicator_formats_statuses_and_budgets() {
     );
     assert_eq!(
         goal_status_indicator_from_app_goal(&test_thread_goal(
-            codex_app_server_protocol::ThreadGoalStatus::UsageLimited,
+            omc_app_server_protocol::ThreadGoalStatus::UsageLimited,
             /*token_budget*/ None,
             /*tokens_used*/ 0,
         )),
@@ -5159,7 +5159,7 @@ fn goal_status_indicator_formats_statuses_and_budgets() {
     );
     assert_eq!(
         goal_status_indicator_from_app_goal(&test_thread_goal(
-            codex_app_server_protocol::ThreadGoalStatus::BudgetLimited,
+            omc_app_server_protocol::ThreadGoalStatus::BudgetLimited,
             /*token_budget*/ Some(50_000),
             /*tokens_used*/ 51_000,
         )),
@@ -5169,7 +5169,7 @@ fn goal_status_indicator_formats_statuses_and_budgets() {
     );
     assert_eq!(
         goal_status_indicator_from_app_goal(&test_thread_goal(
-            codex_app_server_protocol::ThreadGoalStatus::BudgetLimited,
+            omc_app_server_protocol::ThreadGoalStatus::BudgetLimited,
             /*token_budget*/ None,
             /*tokens_used*/ 0,
         )),
@@ -5177,7 +5177,7 @@ fn goal_status_indicator_formats_statuses_and_budgets() {
     );
     assert_eq!(
         goal_status_indicator_from_app_goal(&test_thread_goal(
-            codex_app_server_protocol::ThreadGoalStatus::Complete,
+            omc_app_server_protocol::ThreadGoalStatus::Complete,
             /*token_budget*/ Some(50_000),
             /*tokens_used*/ 40_000,
         )),
@@ -5237,11 +5237,11 @@ fn goal_status_indicator_line_formats_goal_text() {
 }
 
 fn test_thread_goal(
-    status: codex_app_server_protocol::ThreadGoalStatus,
+    status: omc_app_server_protocol::ThreadGoalStatus,
     token_budget: Option<i64>,
     tokens_used: i64,
-) -> codex_app_server_protocol::ThreadGoal {
-    codex_app_server_protocol::ThreadGoal {
+) -> omc_app_server_protocol::ThreadGoal {
+    omc_app_server_protocol::ThreadGoal {
         thread_id: "thread-1".to_string(),
         objective: "Keep improving the benchmark".to_string(),
         status,
@@ -5662,7 +5662,7 @@ async fn user_prompt_submit_app_server_hook_notifications_render_snapshot() {
                 source_path: PathBuf::from(test_path_display("/tmp/hooks.json"))
                     .abs()
                     .into(),
-                source: codex_app_server_protocol::HookSource::User,
+                source: omc_app_server_protocol::HookSource::User,
                 display_order: 0,
                 status: AppServerHookRunStatus::Running,
                 status_message: Some("checking go-workflow input policy".to_string()),
@@ -5687,7 +5687,7 @@ async fn user_prompt_submit_app_server_hook_notifications_render_snapshot() {
                 source_path: PathBuf::from(test_path_display("/tmp/hooks.json"))
                     .abs()
                     .into(),
-                source: codex_app_server_protocol::HookSource::User,
+                source: omc_app_server_protocol::HookSource::User,
                 display_order: 0,
                 status: AppServerHookRunStatus::Stopped,
                 status_message: Some("checking go-workflow input policy".to_string()),
@@ -5725,22 +5725,22 @@ async fn user_prompt_submit_app_server_hook_notifications_render_snapshot() {
 async fn hook_events_render_consistently() {
     for (event_name, run_id, status_message) in [
         (
-            codex_app_server_protocol::HookEventName::Interrupt,
+            omc_app_server_protocol::HookEventName::Interrupt,
             "interrupt:0:/tmp/hooks.json",
             "cleaning up the interrupted turn",
         ),
         (
-            codex_app_server_protocol::HookEventName::PreToolUse,
+            omc_app_server_protocol::HookEventName::PreToolUse,
             "pre-tool-use:0:/tmp/hooks.json",
             "warming the shell",
         ),
         (
-            codex_app_server_protocol::HookEventName::PostToolUse,
+            omc_app_server_protocol::HookEventName::PostToolUse,
             "post-tool-use:0:/tmp/hooks.json",
             "warming the shell",
         ),
         (
-            codex_app_server_protocol::HookEventName::SessionStart,
+            omc_app_server_protocol::HookEventName::SessionStart,
             "session-start:0:/tmp/hooks.json",
             "warming the shell",
         ),
@@ -5757,7 +5757,7 @@ async fn quiet_hook_cleanup_starts_when_the_hook_is_revealed() {
             &mut chat,
             hook_started_run(
                 "post-tool-use:0:/tmp/hooks.json",
-                codex_app_server_protocol::HookEventName::PostToolUse,
+                omc_app_server_protocol::HookEventName::PostToolUse,
                 Some("checking output policy"),
             ),
         );
@@ -5770,8 +5770,8 @@ async fn quiet_hook_cleanup_starts_when_the_hook_is_revealed() {
             &mut chat,
             hook_completed_run(
                 "post-tool-use:0:/tmp/hooks.json",
-                codex_app_server_protocol::HookEventName::PostToolUse,
-                codex_app_server_protocol::HookRunStatus::Completed,
+                omc_app_server_protocol::HookEventName::PostToolUse,
+                omc_app_server_protocol::HookRunStatus::Completed,
                 Vec::new(),
             ),
         );
@@ -5797,10 +5797,10 @@ async fn blocked_and_failed_hooks_render_feedback_and_errors() {
         &mut chat,
         hook_completed_run(
             "pre-tool-use:0:/tmp/hooks.json",
-            codex_app_server_protocol::HookEventName::PreToolUse,
-            codex_app_server_protocol::HookRunStatus::Blocked,
-            vec![codex_app_server_protocol::HookOutputEntry {
-                kind: codex_app_server_protocol::HookOutputEntryKind::Feedback,
+            omc_app_server_protocol::HookEventName::PreToolUse,
+            omc_app_server_protocol::HookRunStatus::Blocked,
+            vec![omc_app_server_protocol::HookOutputEntry {
+                kind: omc_app_server_protocol::HookOutputEntryKind::Feedback,
                 text: "run tests before touching the fixture".to_string(),
             }],
         ),
@@ -5809,10 +5809,10 @@ async fn blocked_and_failed_hooks_render_feedback_and_errors() {
         &mut chat,
         hook_completed_run(
             "post-tool-use:1:/tmp/hooks.json",
-            codex_app_server_protocol::HookEventName::PostToolUse,
-            codex_app_server_protocol::HookRunStatus::Failed,
-            vec![codex_app_server_protocol::HookOutputEntry {
-                kind: codex_app_server_protocol::HookOutputEntryKind::Error,
+            omc_app_server_protocol::HookEventName::PostToolUse,
+            omc_app_server_protocol::HookRunStatus::Failed,
+            vec![omc_app_server_protocol::HookOutputEntry {
+                kind: omc_app_server_protocol::HookOutputEntryKind::Error,
                 text: "hook exited with code 7".to_string(),
             }],
         ),
@@ -5822,15 +5822,15 @@ async fn blocked_and_failed_hooks_render_feedback_and_errors() {
         &mut chat,
         hook_completed_run(
             "pre-tool-use:2:/tmp/hooks.json",
-            codex_app_server_protocol::HookEventName::PreToolUse,
-            codex_app_server_protocol::HookRunStatus::Blocked,
+            omc_app_server_protocol::HookEventName::PreToolUse,
+            omc_app_server_protocol::HookRunStatus::Blocked,
             vec![
-                codex_app_server_protocol::HookOutputEntry {
-                    kind: codex_app_server_protocol::HookOutputEntryKind::Error,
+                omc_app_server_protocol::HookOutputEntry {
+                    kind: omc_app_server_protocol::HookOutputEntryKind::Error,
                     text: "hook exited with code 7".to_string(),
                 },
-                codex_app_server_protocol::HookOutputEntry {
-                    kind: codex_app_server_protocol::HookOutputEntryKind::Feedback,
+                omc_app_server_protocol::HookOutputEntry {
+                    kind: omc_app_server_protocol::HookOutputEntryKind::Feedback,
                     text: "PreToolUse hook failed. This hook is configured to block continuation on failure.".to_string(),
                 },
             ],
@@ -5860,7 +5860,7 @@ async fn completed_hook_with_output_flushes_immediately() {
         &mut chat,
         hook_started_run(
             "pre-tool-use:0:/tmp/hooks.json:tool-call-1",
-            codex_app_server_protocol::HookEventName::PreToolUse,
+            omc_app_server_protocol::HookEventName::PreToolUse,
             Some("checking command"),
         ),
     );
@@ -5871,10 +5871,10 @@ async fn completed_hook_with_output_flushes_immediately() {
         &mut chat,
         hook_completed_run(
             "pre-tool-use:0:/tmp/hooks.json:tool-call-1",
-            codex_app_server_protocol::HookEventName::PreToolUse,
-            codex_app_server_protocol::HookRunStatus::Blocked,
-            vec![codex_app_server_protocol::HookOutputEntry {
-                kind: codex_app_server_protocol::HookOutputEntryKind::Feedback,
+            omc_app_server_protocol::HookEventName::PreToolUse,
+            omc_app_server_protocol::HookRunStatus::Blocked,
+            vec![omc_app_server_protocol::HookOutputEntry {
+                kind: omc_app_server_protocol::HookOutputEntryKind::Feedback,
                 text: "command blocked by policy".to_string(),
             }],
         ),
@@ -5899,7 +5899,7 @@ async fn completed_hook_output_precedes_following_assistant_message() {
         &mut chat,
         hook_started_run(
             "pre-tool-use:0:/tmp/hooks.json:tool-call-1",
-            codex_app_server_protocol::HookEventName::PreToolUse,
+            omc_app_server_protocol::HookEventName::PreToolUse,
             Some("checking command"),
         ),
     );
@@ -5909,10 +5909,10 @@ async fn completed_hook_output_precedes_following_assistant_message() {
         &mut chat,
         hook_completed_run(
             "pre-tool-use:0:/tmp/hooks.json:tool-call-1",
-            codex_app_server_protocol::HookEventName::PreToolUse,
-            codex_app_server_protocol::HookRunStatus::Blocked,
-            vec![codex_app_server_protocol::HookOutputEntry {
-                kind: codex_app_server_protocol::HookOutputEntryKind::Feedback,
+            omc_app_server_protocol::HookEventName::PreToolUse,
+            omc_app_server_protocol::HookRunStatus::Blocked,
+            vec![omc_app_server_protocol::HookOutputEntry {
+                kind: omc_app_server_protocol::HookOutputEntryKind::Feedback,
                 text: "command blocked by policy".to_string(),
             }],
         ),
@@ -5954,7 +5954,7 @@ async fn completed_same_id_hook_output_survives_restart() {
         &mut chat,
         hook_started_run(
             hook_id,
-            codex_app_server_protocol::HookEventName::Stop,
+            omc_app_server_protocol::HookEventName::Stop,
             Some("checking stop condition"),
         ),
     );
@@ -5963,10 +5963,10 @@ async fn completed_same_id_hook_output_survives_restart() {
         &mut chat,
         hook_completed_run(
             hook_id,
-            codex_app_server_protocol::HookEventName::Stop,
-            codex_app_server_protocol::HookRunStatus::Stopped,
-            vec![codex_app_server_protocol::HookOutputEntry {
-                kind: codex_app_server_protocol::HookOutputEntryKind::Stop,
+            omc_app_server_protocol::HookEventName::Stop,
+            omc_app_server_protocol::HookRunStatus::Stopped,
+            vec![omc_app_server_protocol::HookOutputEntry {
+                kind: omc_app_server_protocol::HookOutputEntryKind::Stop,
                 text: "continue with more context".to_string(),
             }],
         ),
@@ -5975,7 +5975,7 @@ async fn completed_same_id_hook_output_survives_restart() {
         &mut chat,
         hook_started_run(
             hook_id,
-            codex_app_server_protocol::HookEventName::Stop,
+            omc_app_server_protocol::HookEventName::Stop,
             Some("checking stop condition"),
         ),
     );
@@ -6027,7 +6027,7 @@ async fn running_hooks_fit_around_background_activity_and_finish_without_history
                 &mut chat,
                 hook_started_run(
                     &format!("hook-{index}"),
-                    codex_app_server_protocol::HookEventName::PreToolUse,
+                    omc_app_server_protocol::HookEventName::PreToolUse,
                     Some(message),
                 ),
             );
@@ -6048,8 +6048,8 @@ async fn running_hooks_fit_around_background_activity_and_finish_without_history
                 &mut chat,
                 hook_completed_run(
                     &format!("hook-{index}"),
-                    codex_app_server_protocol::HookEventName::PreToolUse,
-                    codex_app_server_protocol::HookRunStatus::Completed,
+                    omc_app_server_protocol::HookEventName::PreToolUse,
+                    omc_app_server_protocol::HookRunStatus::Completed,
                     Vec::new(),
                 ),
             );
@@ -6073,7 +6073,7 @@ async fn session_end_hook_has_standalone_activity_row() {
             &mut chat,
             hook_started_run(
                 "session-end",
-                codex_app_server_protocol::HookEventName::SessionEnd,
+                omc_app_server_protocol::HookEventName::SessionEnd,
                 message,
             ),
         );
@@ -6084,8 +6084,8 @@ async fn session_end_hook_has_standalone_activity_row() {
             &mut chat,
             hook_completed_run(
                 "session-end",
-                codex_app_server_protocol::HookEventName::SessionEnd,
-                codex_app_server_protocol::HookRunStatus::Completed,
+                omc_app_server_protocol::HookEventName::SessionEnd,
+                omc_app_server_protocol::HookRunStatus::Completed,
                 Vec::new(),
             ),
         );
@@ -6111,7 +6111,7 @@ async fn overlapping_hook_live_cell_tracks_parallel_quiet_hooks() {
         &mut chat,
         hook_started_run(
             "pre-tool-use:0:/tmp/hooks.json",
-            codex_app_server_protocol::HookEventName::PreToolUse,
+            omc_app_server_protocol::HookEventName::PreToolUse,
             Some("checking command policy"),
         ),
     );
@@ -6123,7 +6123,7 @@ async fn overlapping_hook_live_cell_tracks_parallel_quiet_hooks() {
         &mut chat,
         hook_started_run(
             "post-tool-use:1:/tmp/hooks.json",
-            codex_app_server_protocol::HookEventName::PostToolUse,
+            omc_app_server_protocol::HookEventName::PostToolUse,
             Some("checking output policy"),
         ),
     );
@@ -6135,8 +6135,8 @@ async fn overlapping_hook_live_cell_tracks_parallel_quiet_hooks() {
         &mut chat,
         hook_completed_run(
             "pre-tool-use:0:/tmp/hooks.json",
-            codex_app_server_protocol::HookEventName::PreToolUse,
-            codex_app_server_protocol::HookRunStatus::Completed,
+            omc_app_server_protocol::HookEventName::PreToolUse,
+            omc_app_server_protocol::HookRunStatus::Completed,
             Vec::new(),
         ),
     );
@@ -6155,8 +6155,8 @@ async fn overlapping_hook_live_cell_tracks_parallel_quiet_hooks() {
         &mut chat,
         hook_completed_run(
             "post-tool-use:1:/tmp/hooks.json",
-            codex_app_server_protocol::HookEventName::PostToolUse,
-            codex_app_server_protocol::HookRunStatus::Completed,
+            omc_app_server_protocol::HookEventName::PostToolUse,
+            omc_app_server_protocol::HookRunStatus::Completed,
             Vec::new(),
         ),
     );
@@ -6185,7 +6185,7 @@ async fn running_hook_does_not_displace_active_exec_cell() {
         &mut chat,
         hook_started_run(
             "post-tool-use:0:/tmp/hooks.json",
-            codex_app_server_protocol::HookEventName::PostToolUse,
+            omc_app_server_protocol::HookEventName::PostToolUse,
             Some("checking output policy"),
         ),
     );
@@ -6203,8 +6203,8 @@ async fn running_hook_does_not_displace_active_exec_cell() {
         &mut chat,
         hook_completed_run(
             "post-tool-use:0:/tmp/hooks.json",
-            codex_app_server_protocol::HookEventName::PostToolUse,
-            codex_app_server_protocol::HookRunStatus::Completed,
+            omc_app_server_protocol::HookEventName::PostToolUse,
+            omc_app_server_protocol::HookRunStatus::Completed,
             Vec::new(),
         ),
     );
@@ -6235,7 +6235,7 @@ async fn running_hook_never_adds_active_transcript_lines() {
         &mut chat,
         hook_started_run(
             "post-tool-use:0:/tmp/hooks.json",
-            codex_app_server_protocol::HookEventName::PostToolUse,
+            omc_app_server_protocol::HookEventName::PostToolUse,
             Some("checking output policy"),
         ),
     );
@@ -6259,7 +6259,7 @@ async fn context_only_hook_completed_before_reveal_stays_out_of_history() {
         &mut chat,
         hook_started_run(
             "session-start:0:/tmp/hooks.json",
-            codex_app_server_protocol::HookEventName::SessionStart,
+            omc_app_server_protocol::HookEventName::SessionStart,
             Some("warming the shell"),
         ),
     );
@@ -6268,10 +6268,10 @@ async fn context_only_hook_completed_before_reveal_stays_out_of_history() {
         &mut chat,
         hook_completed_run(
             "session-start:0:/tmp/hooks.json",
-            codex_app_server_protocol::HookEventName::SessionStart,
-            codex_app_server_protocol::HookRunStatus::Completed,
-            vec![codex_app_server_protocol::HookOutputEntry {
-                kind: codex_app_server_protocol::HookOutputEntryKind::Context,
+            omc_app_server_protocol::HookEventName::SessionStart,
+            omc_app_server_protocol::HookRunStatus::Completed,
+            vec![omc_app_server_protocol::HookOutputEntry {
+                kind: omc_app_server_protocol::HookOutputEntryKind::Context,
                 text: "session context\nsecond line".to_string(),
             }],
         ),
@@ -6289,16 +6289,16 @@ async fn stopped_hook_hides_model_context_and_preserves_stop_reason_snapshot() {
         &mut chat,
         hook_completed_run(
             "session-start:0:/tmp/hooks.json",
-            codex_app_server_protocol::HookEventName::SessionStart,
-            codex_app_server_protocol::HookRunStatus::Stopped,
+            omc_app_server_protocol::HookEventName::SessionStart,
+            omc_app_server_protocol::HookRunStatus::Stopped,
             vec![
-                codex_app_server_protocol::HookOutputEntry {
-                    kind: codex_app_server_protocol::HookOutputEntryKind::Context,
+                omc_app_server_protocol::HookOutputEntry {
+                    kind: omc_app_server_protocol::HookOutputEntryKind::Context,
                     text: "This hook context is intentionally long enough to wrap across several terminal rows while keeping the complete value available in the transcript overlay. The main conversation should stay compact even when a hook injects a large block of instructions for the model."
                         .to_string(),
                 },
-                codex_app_server_protocol::HookOutputEntry {
-                    kind: codex_app_server_protocol::HookOutputEntryKind::Stop,
+                omc_app_server_protocol::HookOutputEntry {
+                    kind: omc_app_server_protocol::HookOutputEntryKind::Stop,
                     text: "The hook stopped this turn for an important reason.\nThis second line must remain visible in full."
                         .to_string(),
                 },
@@ -6318,13 +6318,13 @@ async fn stopped_hook_hides_model_context_and_preserves_stop_reason_snapshot() {
 
 fn hook_started_run(
     id: &str,
-    event_name: codex_app_server_protocol::HookEventName,
+    event_name: omc_app_server_protocol::HookEventName,
     status_message: Option<&str>,
-) -> codex_app_server_protocol::HookRunSummary {
+) -> omc_app_server_protocol::HookRunSummary {
     hook_run_summary(
         id,
         event_name,
-        codex_app_server_protocol::HookRunStatus::Running,
+        omc_app_server_protocol::HookRunStatus::Running,
         status_message,
         Vec::new(),
     )
@@ -6332,10 +6332,10 @@ fn hook_started_run(
 
 fn hook_completed_run(
     id: &str,
-    event_name: codex_app_server_protocol::HookEventName,
-    status: codex_app_server_protocol::HookRunStatus,
-    entries: Vec<codex_app_server_protocol::HookOutputEntry>,
-) -> codex_app_server_protocol::HookRunSummary {
+    event_name: omc_app_server_protocol::HookEventName,
+    status: omc_app_server_protocol::HookRunStatus,
+    entries: Vec<omc_app_server_protocol::HookOutputEntry>,
+) -> omc_app_server_protocol::HookRunSummary {
     hook_run_summary(
         id, event_name, status, /*status_message*/ None, entries,
     )
@@ -6343,27 +6343,27 @@ fn hook_completed_run(
 
 fn hook_run_summary(
     id: &str,
-    event_name: codex_app_server_protocol::HookEventName,
-    status: codex_app_server_protocol::HookRunStatus,
+    event_name: omc_app_server_protocol::HookEventName,
+    status: omc_app_server_protocol::HookRunStatus,
     status_message: Option<&str>,
-    entries: Vec<codex_app_server_protocol::HookOutputEntry>,
-) -> codex_app_server_protocol::HookRunSummary {
-    codex_app_server_protocol::HookRunSummary {
+    entries: Vec<omc_app_server_protocol::HookOutputEntry>,
+) -> omc_app_server_protocol::HookRunSummary {
+    omc_app_server_protocol::HookRunSummary {
         id: id.to_string(),
         event_name,
-        handler_type: codex_app_server_protocol::HookHandlerType::Command,
-        execution_mode: codex_app_server_protocol::HookExecutionMode::Sync,
-        scope: codex_app_server_protocol::HookScope::Turn,
+        handler_type: omc_app_server_protocol::HookHandlerType::Command,
+        execution_mode: omc_app_server_protocol::HookExecutionMode::Sync,
+        scope: omc_app_server_protocol::HookScope::Turn,
         source_path: PathBuf::from(test_path_display("/tmp/hooks.json"))
             .abs()
             .into(),
-        source: codex_app_server_protocol::HookSource::User,
+        source: omc_app_server_protocol::HookSource::User,
         display_order: 0,
         status,
         status_message: status_message.map(str::to_string),
         started_at: 1,
-        completed_at: (status != codex_app_server_protocol::HookRunStatus::Running).then_some(2),
-        duration_ms: (status != codex_app_server_protocol::HookRunStatus::Running).then_some(1),
+        completed_at: (status != omc_app_server_protocol::HookRunStatus::Running).then_some(2),
+        duration_ms: (status != omc_app_server_protocol::HookRunStatus::Running).then_some(1),
         entries,
     }
 }
@@ -6433,7 +6433,7 @@ async fn chatwidget_exec_and_status_layout_vt100_snapshot() {
             sandbox_type: None,
             executor_environment_id: None,
             id: "c1".into(),
-            command: codex_shell_command::parse_command::shlex_join(&command),
+            command: omc_shell_command::parse_command::shlex_join(&command),
             cwd: cwd.clone().into(),
             process_id: None,
             plugin_id: None,
@@ -6453,7 +6453,7 @@ async fn chatwidget_exec_and_status_layout_vt100_snapshot() {
             sandbox_type: None,
             executor_environment_id: None,
             id: "c1".into(),
-            command: codex_shell_command::parse_command::shlex_join(&command),
+            command: omc_shell_command::parse_command::shlex_join(&command),
             cwd: cwd.into(),
             process_id: None,
             plugin_id: None,

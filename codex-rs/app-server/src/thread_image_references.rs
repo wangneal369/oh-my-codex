@@ -1,31 +1,31 @@
 //! Project inline images and private rollout references onto public, item-scoped image refs.
 
-use codex_app_server_protocol::DeferredImageInput;
-use codex_app_server_protocol::DeferredImagePayload;
-use codex_app_server_protocol::GeneratedImageRef;
-use codex_app_server_protocol::ImageGenerationItem;
-use codex_app_server_protocol::ImageReference;
-use codex_app_server_protocol::ThreadImageReadResponse;
-use codex_app_server_protocol::ThreadImageRef;
-use codex_app_server_protocol::ThreadItem;
-use codex_app_server_protocol::ThreadItemEntry;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadItemRows;
-use codex_app_server_protocol::ThreadListEntry;
-use codex_app_server_protocol::ThreadListInput;
-use codex_app_server_protocol::ThreadListItem;
-use codex_app_server_protocol::ThreadListRows;
-use codex_app_server_protocol::ThreadListTurn;
-use codex_app_server_protocol::ThreadTurnRows;
-use codex_app_server_protocol::ThreadTurnsListPage;
-use codex_app_server_protocol::ThreadTurnsListResponse;
-use codex_app_server_protocol::ThreadTurnsListTurn;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::UserInput;
-use codex_rollout::is_rollout_image_reference;
-use codex_rollout::rollout_image_dimensions;
-use codex_utils_image::encoded_dimensions;
-use codex_utils_image::parse_base64_image_data_url;
+use omc_app_server_protocol::DeferredImageInput;
+use omc_app_server_protocol::DeferredImagePayload;
+use omc_app_server_protocol::GeneratedImageRef;
+use omc_app_server_protocol::ImageGenerationItem;
+use omc_app_server_protocol::ImageReference;
+use omc_app_server_protocol::ThreadImageReadResponse;
+use omc_app_server_protocol::ThreadImageRef;
+use omc_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItemEntry;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadItemRows;
+use omc_app_server_protocol::ThreadListEntry;
+use omc_app_server_protocol::ThreadListInput;
+use omc_app_server_protocol::ThreadListItem;
+use omc_app_server_protocol::ThreadListRows;
+use omc_app_server_protocol::ThreadListTurn;
+use omc_app_server_protocol::ThreadTurnRows;
+use omc_app_server_protocol::ThreadTurnsListPage;
+use omc_app_server_protocol::ThreadTurnsListResponse;
+use omc_app_server_protocol::ThreadTurnsListTurn;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::UserInput;
+use omc_rollout::is_rollout_image_reference;
+use omc_rollout::rollout_image_dimensions;
+use omc_utils_image::encoded_dimensions;
+use omc_utils_image::parse_base64_image_data_url;
 
 fn image_body(url: &str) -> Option<&str> {
     parse_base64_image_data_url(url).filter(|encoded| !encoded.is_empty())

@@ -1,8 +1,8 @@
 //! Native output preserves ordering, quota warning visibility, and replay consistency.
 
 use super::*;
-use codex_app_server_protocol::DynamicToolCallOutputContentItem;
-use codex_app_server_protocol::DynamicToolCallStatus;
+use omc_app_server_protocol::DynamicToolCallOutputContentItem;
+use omc_app_server_protocol::DynamicToolCallStatus;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -17,7 +17,7 @@ async fn quota_warnings_are_emitted_once_and_survive_native_replay() -> Result<(
             &mut tui,
             Box::new(history_cell::new_warning_event("Hidden diagnostic".into())),
         );
-        let quota: codex_app_server_protocol::RateLimitSnapshot =
+        let quota: omc_app_server_protocol::RateLimitSnapshot =
             serde_json::from_value(serde_json::json!({
                 "primary": {"usedPercent": 80, "windowDurationMins": 300},
             }))?;
@@ -129,7 +129,7 @@ async fn settled_tool_precedes_queued_output_and_is_not_emitted_twice() -> Resul
         "cmd".into(),
         vec!["build".into()],
         Vec::new(),
-        codex_app_server_protocol::CommandExecutionSource::UnifiedExecStartup,
+        omc_app_server_protocol::CommandExecutionSource::UnifiedExecStartup,
         /*interaction_input*/ None,
         /*animations_enabled*/ false,
     );

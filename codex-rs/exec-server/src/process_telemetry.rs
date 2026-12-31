@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use codex_otel::TraceContext;
-use codex_sandboxing::SandboxType;
+use omc_otel::TraceContext;
+use omc_sandboxing::SandboxType;
 
 use crate::telemetry::ExecutorRegistration;
 

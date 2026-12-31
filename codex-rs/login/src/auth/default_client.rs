@@ -1,20 +1,20 @@
 //! Default Codex HTTP client: shared `User-Agent`, `originator`, optional residency header, and
 //! HTTP client and transport construction.
 //!
-//! Use [`crate::default_client`] or [`codex_login::default_client`] from other crates in this
+//! Use [`crate::default_client`] or [`omc_login::default_client`] from other crates in this
 //! workspace.
 
-use codex_http_client::BuildRouteAwareHttpClientError;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::HttpClient;
-use codex_http_client::HttpClientBuilder;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::HttpClientReuseKey;
-use codex_http_client::OutboundProxyPolicy;
-pub use codex_http_client::RequestBuilder as CodexRequestBuilder;
-use codex_http_client::ReqwestTransport;
-use codex_http_client::RouteAwareClientPool;
-use codex_terminal_detection::user_agent;
+use omc_http_client::BuildRouteAwareHttpClientError;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::HttpClient;
+use omc_http_client::HttpClientBuilder;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::HttpClientReuseKey;
+use omc_http_client::OutboundProxyPolicy;
+pub use omc_http_client::RequestBuilder as CodexRequestBuilder;
+use omc_http_client::ReqwestTransport;
+use omc_http_client::RouteAwareClientPool;
+use omc_terminal_detection::user_agent;
 use http::HeaderMap;
 use http::HeaderValue;
 use http::header::USER_AGENT;
@@ -43,10 +43,10 @@ use crate::outbound_proxy::AuthRouteConfig;
 pub static USER_AGENT_SUFFIX: LazyLock<Mutex<Option<String>>> = LazyLock::new(|| Mutex::new(None));
 pub const DEFAULT_ORIGINATOR: &str = "codex_cli_rs";
 pub const CODEX_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR: &str = "CODEX_INTERNAL_ORIGINATOR_OVERRIDE";
-pub use codex_model_provider_info::RESIDENCY_HEADER_NAME;
-pub use codex_model_provider_info::ResidencyRequirement;
-pub use codex_model_provider_info::read_managed_residency_requirement as read_default_client_residency_requirement;
-pub use codex_model_provider_info::set_managed_residency_requirement as set_default_client_residency_requirement;
+pub use omc_model_provider_info::RESIDENCY_HEADER_NAME;
+pub use omc_model_provider_info::ResidencyRequirement;
+pub use omc_model_provider_info::read_managed_residency_requirement as read_default_client_residency_requirement;
+pub use omc_model_provider_info::set_managed_residency_requirement as set_default_client_residency_requirement;
 
 #[derive(Debug, Clone)]
 pub struct Originator {
@@ -312,7 +312,7 @@ fn create_client_for_route_with_builder(
         || http_client_factory.protects_sensitive_headers()
         || !legacy_fallback
     {
-        let mut pool = codex_http_client::RouteAwareClientPool::with_builder(
+        let mut pool = omc_http_client::RouteAwareClientPool::with_builder(
             http_client_factory.clone(),
             route_class,
             builder,

@@ -9,17 +9,17 @@ use crate::outgoing_message::OutgoingEnvelope;
 use crate::outgoing_message::OutgoingMessage;
 use crate::transport::AppServerTransport;
 use anyhow::Result;
-use codex_app_server_protocol::GatewayOAuthLoginResponse;
-use codex_app_server_protocol::GatewayOAuthReadResponse;
-use codex_app_server_protocol::GatewayOAuthStatus;
-use codex_app_server_protocol::InitializeResponse;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::ServerNotification;
-use codex_config::LoaderOverrides;
-use codex_core::config::ConfigBuilder;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_model_provider::test_support::seed_gateway_auth;
+use omc_app_server_protocol::GatewayOAuthLoginResponse;
+use omc_app_server_protocol::GatewayOAuthReadResponse;
+use omc_app_server_protocol::GatewayOAuthStatus;
+use omc_app_server_protocol::InitializeResponse;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::ServerNotification;
+use omc_config::LoaderOverrides;
+use omc_core::config::ConfigBuilder;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_model_provider::test_support::seed_gateway_auth;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::sync::Arc;
@@ -104,7 +104,7 @@ delivery = {{ kind = "header", name = "X-Gateway-Authorization" }}
         }),
     );
     assert_eq!(observer.resolve_access_token().await?, "old-access");
-    let provider = codex_model_provider::create_model_provider(
+    let provider = omc_model_provider::create_model_provider(
         config.model_provider.clone(),
         Some(Arc::clone(&auth_manager)),
     );
@@ -179,7 +179,7 @@ delivery = {{ kind = "header", name = "X-Gateway-Authorization" }}
         .query_pairs_mut()
         .append_pair("code", "accepted")
         .append_pair("state", &query["state"]);
-    codex_login::default_client::create_client_without_request_logging()
+    omc_login::default_client::create_client_without_request_logging()
         .get(callback.as_str())
         .send()
         .await?
@@ -299,13 +299,13 @@ delivery = {{ kind = "header", name = "X-Gateway-Authorization" }}
         error,
         JSONRPCErrorError {
             code: -32600,
-            message: codex_app_server_protocol::ModelProviderError::ModelProviderPolicyConflict {
+            message: omc_app_server_protocol::ModelProviderError::ModelProviderPolicyConflict {
                 model_provider: "gateway".into(),
                 required_model_provider: "openai".into(),
             }
             .to_string(),
             data: Some(serde_json::to_value(
-                codex_app_server_protocol::ModelProviderError::ModelProviderPolicyConflict {
+                omc_app_server_protocol::ModelProviderError::ModelProviderPolicyConflict {
                     model_provider: "gateway".into(),
                     required_model_provider: "openai".into(),
                 }
@@ -321,10 +321,10 @@ delivery = {{ kind = "header", name = "X-Gateway-Authorization" }}
 #[test]
 fn provider_status_requires_all_sign_ins_to_succeed() {
     use crate::gateway_oauth_notifications::provider_status;
-    use codex_login::GatewayAuthStatus::Failed;
-    use codex_login::GatewayAuthStatus::NotReady;
-    use codex_login::GatewayAuthStatus::Started;
-    use codex_login::GatewayAuthStatus::Succeeded;
+    use omc_login::GatewayAuthStatus::Failed;
+    use omc_login::GatewayAuthStatus::NotReady;
+    use omc_login::GatewayAuthStatus::Started;
+    use omc_login::GatewayAuthStatus::Succeeded;
 
     let denied = Failed {
         message: "Access denied".into(),
@@ -367,12 +367,12 @@ delivery = {{ kind = "header", name = "X-Gateway-Authorization" }}
         CodexAuth::from_api_key("primary"),
         home.path().to_path_buf(),
     );
-    let mut changes = codex_login::subscribe_gateway_auth_status(&auth.runtime_config());
+    let mut changes = omc_login::subscribe_gateway_auth_status(&auth.runtime_config());
     let (processor, _outgoing) = build_test_processor(config, auth).await;
     for (id, changed) in [("first", true), ("second", true), ("first", false)] {
         let state = processor
             .account_processor
-            .gateway_oauth_read(codex_app_server_protocol::GatewayOAuthReadParams {
+            .gateway_oauth_read(omc_app_server_protocol::GatewayOAuthReadParams {
                 model_provider: Some(id.into()),
             })
             .await
@@ -382,7 +382,7 @@ delivery = {{ kind = "header", name = "X-Gateway-Authorization" }}
         if changed {
             assert_eq!(
                 changes.try_recv()?.status,
-                codex_login::GatewayAuthStatus::NotReady
+                omc_login::GatewayAuthStatus::NotReady
             );
         } else {
             assert!(matches!(

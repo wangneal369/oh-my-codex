@@ -1,18 +1,18 @@
-use codex_rollout::ResponseItemEnvelope;
+use omc_rollout::ResponseItemEnvelope;
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use codex_app_server_protocol::ThreadTurnMetadataFileEdit;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadMemoryMode;
-use codex_protocol::realtime::RealtimeItem;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutPersistenceTelemetry;
-use codex_rollout::measure_and_filter_rollout_items;
-use codex_rollout::persisted_rollout_item;
-use codex_rollout::persisted_rollout_items;
+use omc_app_server_protocol::ThreadTurnMetadataFileEdit;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadMemoryMode;
+use omc_protocol::realtime::RealtimeItem;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutPersistenceTelemetry;
+use omc_rollout::measure_and_filter_rollout_items;
+use omc_rollout::persisted_rollout_item;
+use omc_rollout::persisted_rollout_items;
 use tokio::sync::Mutex;
 use tracing::warn;
 
@@ -389,8 +389,8 @@ impl LiveThread {
         if items.last().is_some_and(|item| {
             matches!(
                 item.content,
-                codex_protocol::realtime::RealtimeItemContent::SessionInputSaved {
-                    reason: codex_protocol::realtime::SessionInputReason::SessionEnd,
+                omc_protocol::realtime::RealtimeItemContent::SessionInputSaved {
+                    reason: omc_protocol::realtime::SessionInputReason::SessionEnd,
                     ..
                 }
             )

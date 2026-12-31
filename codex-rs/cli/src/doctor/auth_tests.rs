@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use codex_core::config::ConfigBuilder;
+use omc_core::config::ConfigBuilder;
 use pretty_assertions::assert_eq;
 
 use super::HumanOutputOptions;

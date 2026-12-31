@@ -2,19 +2,19 @@
 
 use super::*;
 use crate::config::ConfigBuilder;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::CloudConfigBundlePolicy;
-use codex_config::CloudConfigBundleSnapshot;
-use codex_config::ConfigLayerSource;
-use codex_config::LoaderOverrides;
-use codex_config::loader::load_guardian_policy_snapshot;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core_plugins::PluginLoadOutcome;
-use codex_exec_server::LOCAL_FS;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_protocol::openai_models::ModelOrigin;
-use codex_protocol::openai_models::ModelsResponse;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::CloudConfigBundlePolicy;
+use omc_config::CloudConfigBundleSnapshot;
+use omc_config::ConfigLayerSource;
+use omc_config::LoaderOverrides;
+use omc_config::loader::load_guardian_policy_snapshot;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core_plugins::PluginLoadOutcome;
+use omc_exec_server::LOCAL_FS;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_protocol::openai_models::ModelOrigin;
+use omc_protocol::openai_models::ModelsResponse;
 use pretty_assertions::assert_eq;
 
 async fn base_config() -> (tempfile::TempDir, Config) {
@@ -61,7 +61,7 @@ fn enterprise_config(issuer: &str, resource: &str) -> String {
 }
 
 fn runtime_servers(config: &Config) -> HashMap<String, McpServerConfig> {
-    codex_mcp::configured_mcp_servers(
+    omc_mcp::configured_mcp_servers(
         &config.to_mcp_config_with_loaded_plugins(&PluginLoadOutcome::default(), []),
     )
 }
@@ -122,16 +122,16 @@ async fn plugin_refresh_resolves_only_the_final_layer_combination() {
     let (_home, base) = base_config().await;
     let snapshot = |user: &str, project: &str| {
         let mut config = base.clone();
-        config.config_layer_stack = codex_config::ConfigLayerStack::new(
+        config.config_layer_stack = omc_config::ConfigLayerStack::new(
             vec![
-                codex_config::ConfigLayerEntry::new(
+                omc_config::ConfigLayerEntry::new(
                     ConfigLayerSource::User {
                         file: base.codex_home.join(CONFIG_TOML_FILE),
                         profile: None,
                     },
                     toml::from_str(user).unwrap(),
                 ),
-                codex_config::ConfigLayerEntry::new(
+                omc_config::ConfigLayerEntry::new(
                     ConfigLayerSource::Project {
                         dot_codex_folder: base.codex_home.join(".codex"),
                     },
@@ -145,7 +145,7 @@ async fn plugin_refresh_resolves_only_the_final_layer_combination() {
         config.plugins = config
             .config_layer_stack
             .effective_config()
-            .try_into::<codex_config::config_toml::ConfigToml>()
+            .try_into::<omc_config::config_toml::ConfigToml>()
             .unwrap()
             .plugins;
         config
@@ -338,12 +338,12 @@ async fn mcp_refresh_preserves_current_user_and_session_layers_without_reopening
     let reviewer = &layers.requirements().approvals_reviewer;
     assert!(
         reviewer
-            .can_set(&codex_config::types::ApprovalsReviewer::User)
+            .can_set(&omc_config::types::ApprovalsReviewer::User)
             .is_err()
     );
     assert!(
         reviewer
-            .can_set(&codex_config::types::ApprovalsReviewer::AutoReview)
+            .can_set(&omc_config::types::ApprovalsReviewer::AutoReview)
             .is_ok()
     );
     assert_eq!(
@@ -351,7 +351,7 @@ async fn mcp_refresh_preserves_current_user_and_session_layers_without_reopening
             .requirements_toml()
             .allowed_approvals_reviewers
             .as_deref(),
-        Some([codex_config::types::ApprovalsReviewer::AutoReview].as_slice())
+        Some([omc_config::types::ApprovalsReviewer::AutoReview].as_slice())
     );
     assert!(
         layers
@@ -431,7 +431,7 @@ async fn refresh_revokes_changed_enterprise_admission(change: &str) {
                 .client_id = "other-client".into()
         }
         "transport" => {
-            let codex_config::McpServerTransportConfig::StreamableHttp { url, .. } =
+            let omc_config::McpServerTransportConfig::StreamableHttp { url, .. } =
                 &mut servers.get_mut("enterprise").unwrap().transport
             else {
                 unreachable!()
@@ -501,19 +501,19 @@ async fn mcp_refresh_keeps_host_preapproval_constraint_on_new_app_settings() {
             .and_then(|v| v.get("default_tools_approval_mode"))
             .and_then(|v| v.as_str())
             .and_then(|s| match s {
-                "auto" => Some(codex_config::types::AppToolApproval::Auto),
-                "prompt" => Some(codex_config::types::AppToolApproval::Prompt),
-                "approve" => Some(codex_config::types::AppToolApproval::Approve),
+                "auto" => Some(omc_config::types::AppToolApproval::Auto),
+                "prompt" => Some(omc_config::types::AppToolApproval::Prompt),
+                "approve" => Some(omc_config::types::AppToolApproval::Approve),
                 _ => None,
             })
     };
     assert_eq!(
         calendar_mode(&incoming),
-        Some(codex_config::types::AppToolApproval::Approve)
+        Some(omc_config::types::AppToolApproval::Approve)
     );
     assert_eq!(
         calendar_mode(&refreshed),
-        Some(codex_config::types::AppToolApproval::Auto)
+        Some(omc_config::types::AppToolApproval::Auto)
     );
 }
 

@@ -5,10 +5,10 @@
 use crate::bwrap::BwrapArgs;
 use crate::mounts::Op;
 use crate::mounts::Source;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::ReadDenyMatcher;
-use codex_sandboxing::linux::credential_files::path_allowed;
-use codex_sandboxing::linux::credential_files::valid_source;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::ReadDenyMatcher;
+use omc_sandboxing::linux::credential_files::path_allowed;
+use omc_sandboxing::linux::credential_files::valid_source;
 use rustix::fs::Mode;
 use rustix::fs::OFlags;
 use rustix::fs::SealFlags;
@@ -293,7 +293,7 @@ pub(crate) fn verify_procfs() -> io::Result<()> {
 // Keep any unrelated inherited descriptors private from the workload, including
 // through /proc/1/fd. Only bwrap's explicit inputs are made inheritable again.
 fn restrict_descriptors() -> io::Result<()> {
-    codex_process_hardening::disable_process_dumping()?;
+    omc_process_hardening::disable_process_dumping()?;
     let flags = libc::CLOSE_RANGE_CLOEXEC;
     if unsafe { libc::syscall(libc::SYS_close_range, 3_u32, u32::MAX, flags) } != 0 {
         return Err(io::Error::last_os_error());

@@ -1,8 +1,8 @@
 #![cfg(test)]
 
 use super::*;
-use codex_core::config::set_project_trust_level;
-use codex_protocol::config_types::TrustLevel;
+use omc_core::config::set_project_trust_level;
+use omc_protocol::config_types::TrustLevel;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -52,7 +52,7 @@ async fn executor_reconcile_requires_runtime_setup_for_both_assertion_modes() ->
     let owner = exec_server_auth::chatgpt_auth_provider(Arc::clone(&manager), &auth)?;
     for mode in ["dual_header", "assertion_only"] {
         let home = tempfile::tempdir()?;
-        let config = codex_core::config::Config::load_default_with_cli_overrides_for_codex_home(
+        let config = omc_core::config::Config::load_default_with_cli_overrides_for_codex_home(
             home.path().to_owned(),
             vec![
                 ("features.plugins".into(), true.into()),
@@ -90,7 +90,7 @@ async fn executor_reconcile_requires_runtime_setup_for_both_assertion_modes() ->
 #[tokio::test]
 async fn executor_reconcile_waits_for_required_managed_configuration() -> anyhow::Result<()> {
     let home = tempfile::tempdir()?;
-    let mut config = codex_core::config::Config::load_default_with_cli_overrides_for_codex_home(
+    let mut config = omc_core::config::Config::load_default_with_cli_overrides_for_codex_home(
         home.path().to_owned(),
         vec![("features.plugins".into(), true.into())],
     )
@@ -111,7 +111,7 @@ async fn executor_reconcile_waits_for_required_managed_configuration() -> anyhow
     let requirements =
         toml::from_str("[config_server]\nbase_url = 'https://config.example/settings'")?;
     config.config_layer_stack =
-        codex_config::ConfigLayerStack::new(Vec::new(), Default::default(), requirements)?;
+        omc_config::ConfigLayerStack::new(Vec::new(), Default::default(), requirements)?;
     assert!(
         executor_plugin_config(&config, ConfigBuilder::default(), manager, owner)
             .await

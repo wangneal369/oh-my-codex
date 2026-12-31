@@ -1,31 +1,31 @@
-use codex_config::NetworkConstraints;
-use codex_execpolicy::Policy;
-use codex_mcp::NetworkPolicyMetadata;
-use codex_network_proxy::BlockedRequestObserver;
-use codex_network_proxy::ConfigState;
-use codex_network_proxy::EnvironmentNetworkPolicy;
-use codex_network_proxy::LocalBindingPolicy;
-use codex_network_proxy::ManagedProxyLaunch;
-use codex_network_proxy::ManagedProxyRouting;
-use codex_network_proxy::NetworkDecision;
-use codex_network_proxy::NetworkDomainPermission;
-use codex_network_proxy::NetworkPolicyDecider;
-use codex_network_proxy::NetworkProxy;
-use codex_network_proxy::NetworkProxyAuditMetadata;
-use codex_network_proxy::NetworkProxyConfig;
-use codex_network_proxy::NetworkProxyConstraints;
-use codex_network_proxy::NetworkProxyHandle;
-use codex_network_proxy::NetworkProxyState;
-use codex_network_proxy::apply_environment_policy;
-use codex_network_proxy::environment_policy_from_config;
-use codex_network_proxy::host_and_port_from_network_addr;
+use omc_config::NetworkConstraints;
+use omc_execpolicy::Policy;
+use omc_mcp::NetworkPolicyMetadata;
+use omc_network_proxy::BlockedRequestObserver;
+use omc_network_proxy::ConfigState;
+use omc_network_proxy::EnvironmentNetworkPolicy;
+use omc_network_proxy::LocalBindingPolicy;
+use omc_network_proxy::ManagedProxyLaunch;
+use omc_network_proxy::ManagedProxyRouting;
+use omc_network_proxy::NetworkDecision;
+use omc_network_proxy::NetworkDomainPermission;
+use omc_network_proxy::NetworkPolicyDecider;
+use omc_network_proxy::NetworkProxy;
+use omc_network_proxy::NetworkProxyAuditMetadata;
+use omc_network_proxy::NetworkProxyConfig;
+use omc_network_proxy::NetworkProxyConstraints;
+use omc_network_proxy::NetworkProxyHandle;
+use omc_network_proxy::NetworkProxyState;
+use omc_network_proxy::apply_environment_policy;
+use omc_network_proxy::environment_policy_from_config;
+use omc_network_proxy::host_and_port_from_network_addr;
 #[cfg(any(target_os = "windows", test))]
-use codex_network_proxy::managed_proxy_ports;
-use codex_network_proxy::normalize_host;
-use codex_network_proxy::validate_policy_against_constraints;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_utils_path_uri::Platform;
+use omc_network_proxy::managed_proxy_ports;
+use omc_network_proxy::normalize_host;
+use omc_network_proxy::validate_policy_against_constraints;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_utils_path_uri::Platform;
 use std::collections::HashSet;
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -99,13 +99,13 @@ impl NetworkProxySpec {
     pub fn windows_sandbox_proxy_listeners(
         &self,
     ) -> std::io::Result<(
-        codex_windows_sandbox::WindowsSandboxProvisioningSettings,
-        codex_windows_sandbox::WindowsSandboxProxyListeners,
+        omc_windows_sandbox::WindowsSandboxProvisioningSettings,
+        omc_windows_sandbox::WindowsSandboxProxyListeners,
     )> {
         if !self.config.enabled {
             return Ok((
-                codex_windows_sandbox::WindowsSandboxProvisioningSettings::default(),
-                codex_windows_sandbox::WindowsSandboxProxyListeners::default(),
+                omc_windows_sandbox::WindowsSandboxProvisioningSettings::default(),
+                omc_windows_sandbox::WindowsSandboxProxyListeners::default(),
             ));
         }
 
@@ -123,11 +123,11 @@ impl NetworkProxySpec {
                 .unwrap_or(http_port)
         });
         Ok((
-            codex_windows_sandbox::WindowsSandboxProvisioningSettings {
+            omc_windows_sandbox::WindowsSandboxProvisioningSettings {
                 proxy_ports,
                 allow_local_binding: self.config.allow_local_binding(),
             },
-            codex_windows_sandbox::WindowsSandboxProxyListeners {
+            omc_windows_sandbox::WindowsSandboxProxyListeners {
                 http_ports: vec![http_port],
                 socks_ports: socks_port.into_iter().collect(),
             },
@@ -581,14 +581,14 @@ impl NetworkProxySpec {
                 requirements
                     .domains
                     .as_ref()
-                    .and_then(codex_config::NetworkDomainPermissionsToml::allowed_domains)
+                    .and_then(omc_config::NetworkDomainPermissionsToml::allowed_domains)
                     .unwrap_or_default(),
             )
         } else {
             requirements
                 .domains
                 .as_ref()
-                .and_then(codex_config::NetworkDomainPermissionsToml::allowed_domains)
+                .and_then(omc_config::NetworkDomainPermissionsToml::allowed_domains)
         };
         if let Some(managed_allowed_domains) = managed_allowed_domains {
             // Managed requirements seed the baseline allowlist. User additions
@@ -609,16 +609,16 @@ impl NetworkProxySpec {
         let managed_denied_domains = requirements
             .domains
             .as_ref()
-            .and_then(codex_config::NetworkDomainPermissionsToml::denied_domains);
+            .and_then(omc_config::NetworkDomainPermissionsToml::denied_domains);
         if let Some(mut managed_denied_domains) = managed_denied_domains {
             // The managed allowlist can contain a shadowed spelling of a denied
             // selector. Explicitly deny that spelling for text-based executors.
             let denied: HashSet<_> = managed_denied_domains
                 .iter()
-                .filter_map(|pattern| codex_network_proxy::canonical_deny_pattern(pattern).ok())
+                .filter_map(|pattern| omc_network_proxy::canonical_deny_pattern(pattern).ok())
                 .collect();
             for pattern in constraints.allowed_domains.iter().flatten() {
-                if codex_network_proxy::canonical_review_pattern(pattern)
+                if omc_network_proxy::canonical_review_pattern(pattern)
                     .is_ok_and(|selector| denied.contains(&selector))
                 {
                     managed_denied_domains.push(pattern.clone());
@@ -644,7 +644,7 @@ impl NetworkProxySpec {
             let allow_unix_sockets = requirements
                 .unix_sockets
                 .as_ref()
-                .map(codex_config::NetworkUnixSocketPermissionsToml::allow_unix_sockets)
+                .map(omc_config::NetworkUnixSocketPermissionsToml::allow_unix_sockets)
                 .unwrap_or_default();
             config.set_allow_unix_sockets(allow_unix_sockets.clone());
             constraints.allow_unix_sockets = Some(allow_unix_sockets);

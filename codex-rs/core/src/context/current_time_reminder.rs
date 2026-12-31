@@ -2,11 +2,11 @@ use chrono::DateTime;
 use chrono::Utc;
 
 use super::ContextualUserFragment;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::ContentItemNamespace;
-use codex_protocol::models::input_text;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::ContentItemNamespace;
+use omc_protocol::models::input_text;
 
 pub(crate) struct CurrentTimeReminder {
     current_time: DateTime<Utc>,

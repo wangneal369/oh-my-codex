@@ -1,8 +1,8 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use codex_build_info::BuildInfo;
-use codex_exec_server_protocol::JSONRPCMessage;
+use omc_build_info::BuildInfo;
+use omc_exec_server_protocol::JSONRPCMessage;
 use tokio::sync::mpsc;
 use tokio_util::task::AbortOnDropHandle;
 use tracing::debug;
@@ -30,7 +30,7 @@ use crate::server::session_registry::SessionRegistry;
 use crate::telemetry::ConnectionTransport;
 use crate::telemetry::ExecServerTelemetry;
 use crate::telemetry::ExecutorRegistration;
-use codex_http_client::HttpClientFactory;
+use omc_http_client::HttpClientFactory;
 
 #[derive(Clone)]
 pub(crate) struct ConnectionProcessor {
@@ -294,12 +294,12 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use codex_exec_server_protocol::JSONRPCMessage;
-    use codex_exec_server_protocol::JSONRPCNotification;
-    use codex_exec_server_protocol::JSONRPCRequest;
-    use codex_exec_server_protocol::JSONRPCResponse;
-    use codex_exec_server_protocol::RequestId;
-    use codex_utils_path_uri::PathUri;
+    use omc_exec_server_protocol::JSONRPCMessage;
+    use omc_exec_server_protocol::JSONRPCNotification;
+    use omc_exec_server_protocol::JSONRPCRequest;
+    use omc_exec_server_protocol::JSONRPCResponse;
+    use omc_exec_server_protocol::RequestId;
+    use omc_utils_path_uri::PathUri;
     use pretty_assertions::assert_eq;
     use serde::Serialize;
     use serde::de::DeserializeOwned;
@@ -369,8 +369,8 @@ mod tests {
                 session_registry: SessionRegistry::new(telemetry.clone()),
                 runtime_paths,
                 telemetry,
-                http_client_factory: codex_http_client::HttpClientFactory::new(
-                    codex_http_client::OutboundProxyPolicy::ReqwestDefault,
+                http_client_factory: omc_http_client::HttpClientFactory::new(
+                    omc_http_client::OutboundProxyPolicy::ReqwestDefault,
                 ),
                 request_dispatch_mode: crate::server::RequestDispatchMode::Inline,
             }

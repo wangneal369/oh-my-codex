@@ -2,11 +2,11 @@
 
 use super::ExecPolicyManager;
 use super::policy_files;
-use codex_config::ConfigLayerStack;
-use codex_execpolicy::Policy;
-use codex_execpolicy::RequirementsExecPolicy;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
+use omc_config::ConfigLayerStack;
+use omc_execpolicy::Policy;
+use omc_execpolicy::RequirementsExecPolicy;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
 use std::sync::Arc;
 
 /// Point-in-time session policy and the managed requirements it was loaded with.

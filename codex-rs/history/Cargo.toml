@@ -1,27 +1,27 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-history"
+name = "omc-history"
 version.workspace = true
 
 [lib]
 doctest = false
-name = "codex_history"
+name = "omc_history"
 path = "src/lib.rs"
 
 [lints]
 workspace = true
 
 [dependencies]
-codex-protocol = { workspace = true }
-codex-thread-context-ids = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-model-facing-id = { workspace = true }
+omc-protocol = { workspace = true }
+omc-thread-context-ids = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-model-facing-id = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 
 [dev-dependencies]
-codex-thread-context-ids-test-support = { workspace = true }
+omc-thread-context-ids-test-support = { workspace = true }
 anyhow = { workspace = true }
 pretty_assertions = { workspace = true }

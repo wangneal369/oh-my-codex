@@ -10,10 +10,10 @@ use crate::chatwidget::tests::helpers::set_test_model_catalog;
 use crate::custom_terminal::test_support::last_rendered_buffer;
 use ReasoningEffort::High;
 use ReasoningEffort::Low;
-use codex_protocol::account::PlanType;
-use codex_protocol::openai_models::ModelAccessPrograms;
-use codex_protocol::turn_input::CyberAccessProgram::DaybreakBlue;
-use codex_protocol::turn_input::CyberAccessProgram::Standard;
+use omc_protocol::account::PlanType;
+use omc_protocol::openai_models::ModelAccessPrograms;
+use omc_protocol::turn_input::CyberAccessProgram::DaybreakBlue;
+use omc_protocol::turn_input::CyberAccessProgram::Standard;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -237,7 +237,7 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
     let mut faster = model.clone();
     faster.default_service_tier = Some("priority".into());
     app.thread_ledger.current_mut().chat_widget
-        .set_feature_enabled(codex_features::Feature::FastMode, /*enabled*/ true);
+        .set_feature_enabled(omc_features::Feature::FastMode, /*enabled*/ true);
     set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, vec![faster]);
     assert!(!app.try_model_welcome(&mut tui, &mut server, &tab()).await);
     set_test_model_catalog(&mut app.thread_ledger.current_mut().chat_widget, vec![model.clone()]);
@@ -392,7 +392,7 @@ async fn fresh_and_resumed_trials_only_accept_a_visible_action() -> Result<()> {
     let mut catalog = app.thread_ledger.current_mut().chat_widget.model_catalog();
     let presets = Arc::make_mut(&mut catalog);
     presets.collaboration_modes =
-        codex_models_manager::collaboration_mode_presets::builtin_collaboration_mode_presets();
+        omc_models_manager::collaboration_mode_presets::builtin_collaboration_mode_presets();
     let target = &mut presets.models_mut()[0];
     target.default_reasoning_effort = ReasoningEffort::Low;
     target

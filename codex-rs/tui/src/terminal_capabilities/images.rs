@@ -1,9 +1,9 @@
 //! Detects image protocols and placement support, including fullscreen-only virtual placements.
 use crate::tui::fullscreen_virtual_image_base;
-use codex_terminal_detection::Multiplexer;
-use codex_terminal_detection::TerminalInfo;
-use codex_terminal_detection::TerminalName;
-use codex_terminal_detection::terminal_info;
+use omc_terminal_detection::Multiplexer;
+use omc_terminal_detection::TerminalInfo;
+use omc_terminal_detection::TerminalName;
+use omc_terminal_detection::terminal_info;
 use std::env;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

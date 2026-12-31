@@ -44,14 +44,14 @@ use crate::render::renderable::Renderable;
 
 #[cfg(test)]
 use crate::app_command::AppCommand as Op;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ToolRequestUserInputAnswer;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ToolRequestUserInputAnswer;
 #[cfg(test)]
-use codex_app_server_protocol::ToolRequestUserInputOption;
-use codex_app_server_protocol::ToolRequestUserInputQuestion;
-use codex_app_server_protocol::ToolRequestUserInputResponse;
-use codex_protocol::ThreadId;
-use codex_protocol::user_input::TextElement;
+use omc_app_server_protocol::ToolRequestUserInputOption;
+use omc_app_server_protocol::ToolRequestUserInputQuestion;
+use omc_app_server_protocol::ToolRequestUserInputResponse;
+use omc_protocol::ThreadId;
+use omc_protocol::user_input::TextElement;
 use unicode_width::UnicodeWidthStr;
 
 const NOTES_PLACEHOLDER: &str = "Add notes";
@@ -1519,9 +1519,9 @@ mod tests {
     use crate::app_event::AppEvent;
     use crate::bottom_pane::selection_popup_common::menu_surface_inset;
     use crate::render::renderable::Renderable;
-    use codex_config::types::KeybindingSpec;
-    use codex_config::types::KeybindingsSpec;
-    use codex_config::types::TuiKeymap;
+    use omc_config::types::KeybindingSpec;
+    use omc_config::types::KeybindingsSpec;
+    use omc_config::types::TuiKeymap;
     use pretty_assertions::assert_eq;
     use ratatui::buffer::Buffer;
     use ratatui::layout::Rect;

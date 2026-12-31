@@ -3,12 +3,12 @@
 //! Oversized objectives are omitted whole so truncation cannot turn a restriction into a grant.
 
 use super::ContextualUserFragment;
-use codex_protocol::ResponseItemId;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::input_text;
-use codex_protocol::protocol::ThreadGoalStatus;
+use omc_protocol::ResponseItemId;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::input_text;
+use omc_protocol::protocol::ThreadGoalStatus;
 use std::collections::HashSet;
 
 const MAX_OBJECTIVE_BYTES: usize = 700;

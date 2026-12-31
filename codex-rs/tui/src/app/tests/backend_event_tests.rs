@@ -5,10 +5,10 @@ use crate::app::agents_overview::tests::overview_thread;
 use crate::app_event::AgentsOverviewThreadRefresh;
 use crate::app_server_session::AppServerSessionEvent;
 use crate::backend_id::BackendId;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::AccountRateLimitsUpdatedNotification;
-use codex_app_server_protocol::AccountUpdatedNotification;
-use codex_app_server_protocol::ThreadStatus;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::AccountRateLimitsUpdatedNotification;
+use omc_app_server_protocol::AccountUpdatedNotification;
+use omc_app_server_protocol::ThreadStatus;
 use pretty_assertions::assert_eq;
 use std::collections::HashMap;
 
@@ -125,7 +125,7 @@ async fn background_archive_and_delete_remove_only_owned_rows() -> Result<()> {
                 backend_id: owner,
                 event: AppServerEvent::ServerNotification(Box::new(
                     ServerNotification::ServerRequestResolved(
-                        codex_app_server_protocol::ServerRequestResolvedNotification {
+                        omc_app_server_protocol::ServerRequestResolvedNotification {
                             thread_id: target.to_string(),
                             request_id: request.id().clone(),
                         },
@@ -177,7 +177,7 @@ async fn transport_events_retain_the_session_backend() -> Result<()> {
         session_lifecycle_requests::start_recording_remote_app_server(&app.config).await?;
     let started = server.start_thread(&app.config).await?;
     server
-        .thread_settings_update(codex_app_server_protocol::ThreadSettingsUpdateParams {
+        .thread_settings_update(omc_app_server_protocol::ThreadSettingsUpdateParams {
             thread_id: started.session.thread_id.to_string(),
             permissions: Some(":read-only".into()),
             ..Default::default()

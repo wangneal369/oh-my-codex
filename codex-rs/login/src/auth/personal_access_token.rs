@@ -1,6 +1,6 @@
-use codex_http_client::HttpClient;
-use codex_protocol::account::PlanType as AccountPlanType;
-use codex_protocol::auth::PlanType as InternalPlanType;
+use omc_http_client::HttpClient;
+use omc_protocol::account::PlanType as AccountPlanType;
+use omc_protocol::auth::PlanType as InternalPlanType;
 use serde::Deserialize;
 use std::env;
 use std::fmt;

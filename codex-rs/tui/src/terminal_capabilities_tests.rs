@@ -4,8 +4,8 @@ use super::LivePalette;
 use super::images::tests::terminal_info_for_test;
 use super::is_direct_local_terminal;
 use super::live_palette_for;
-use codex_terminal_detection::Multiplexer;
-use codex_terminal_detection::TerminalName;
+use omc_terminal_detection::Multiplexer;
+use omc_terminal_detection::TerminalName;
 use pretty_assertions::assert_eq;
 
 #[test]
@@ -132,7 +132,7 @@ fn desktop_and_file_links_follow_the_current_pane() {
     const CHILD: &str = "CODEX_TEST_TERMINAL_FILES";
     let socket = ("REX_SERVER", "unix:///tmp/rex.sock");
     let pane = Some(&super::FileLinkHost::Pane);
-    let host = codex_config::os_host_name()
+    let host = omc_config::os_host_name()
         .filter(|name| name != "localhost")
         .map(super::FileLinkHost::Named);
     let named = host.as_ref();

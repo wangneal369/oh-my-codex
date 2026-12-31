@@ -3,9 +3,9 @@ use std::sync::Weak;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::WarningNotification;
-use codex_state::LogWriteFailureReporter;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::WarningNotification;
+use omc_state::LogWriteFailureReporter;
 
 use crate::outgoing_message::NotificationTarget;
 use crate::outgoing_message::OutgoingMessageSender;

@@ -9,15 +9,15 @@ use std::sync::atomic::AtomicI64;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use codex_exec_server_protocol::JSONRPCError;
-use codex_exec_server_protocol::JSONRPCErrorError;
-use codex_exec_server_protocol::JSONRPCMessage;
-use codex_exec_server_protocol::JSONRPCNotification;
-use codex_exec_server_protocol::JSONRPCRequest;
-use codex_exec_server_protocol::JSONRPCResponse;
-use codex_exec_server_protocol::RequestId;
-use codex_otel::MetricsClient;
-use codex_protocol::protocol::W3cTraceContext;
+use omc_exec_server_protocol::JSONRPCError;
+use omc_exec_server_protocol::JSONRPCErrorError;
+use omc_exec_server_protocol::JSONRPCMessage;
+use omc_exec_server_protocol::JSONRPCNotification;
+use omc_exec_server_protocol::JSONRPCRequest;
+use omc_exec_server_protocol::JSONRPCResponse;
+use omc_exec_server_protocol::RequestId;
+use omc_otel::MetricsClient;
+use omc_protocol::protocol::W3cTraceContext;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -485,7 +485,7 @@ impl RpcClient {
         (
             Self {
                 checked_binary_file_read: AtomicBool::new(false),
-                metrics: codex_otel::global(),
+                metrics: omc_otel::global(),
                 missing_watch,
                 write_tx,
                 pending,
@@ -597,8 +597,8 @@ impl RpcClient {
 
     pub(crate) async fn watch_missing(
         &self,
-        missing: Vec<codex_utils_path_uri::PathUri>,
-        present: Option<codex_utils_path_uri::PathUri>,
+        missing: Vec<omc_utils_path_uri::PathUri>,
+        present: Option<omc_utils_path_uri::PathUri>,
     ) -> Result<Option<oneshot::Receiver<()>>, RpcCallError> {
         let (tx, rx) = oneshot::channel();
         let watch_id = {
@@ -842,7 +842,7 @@ impl RpcClient {
                 id: request_id.clone(),
                 method: method.to_string(),
                 params: Some(params),
-                trace: codex_otel::current_span_w3c_trace_context().or(trace_fallback),
+                trace: omc_otel::current_span_w3c_trace_context().or(trace_fallback),
             }))
             .await
             .is_err()
@@ -1089,11 +1089,11 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use codex_exec_server_protocol::JSONRPCMessage;
-    use codex_exec_server_protocol::JSONRPCNotification;
-    use codex_exec_server_protocol::JSONRPCRequest;
-    use codex_exec_server_protocol::JSONRPCResponse;
-    use codex_exec_server_protocol::RequestId;
+    use omc_exec_server_protocol::JSONRPCMessage;
+    use omc_exec_server_protocol::JSONRPCNotification;
+    use omc_exec_server_protocol::JSONRPCRequest;
+    use omc_exec_server_protocol::JSONRPCResponse;
+    use omc_exec_server_protocol::RequestId;
     use opentelemetry::trace::TracerProvider as _;
     use opentelemetry_sdk::trace::InMemorySpanExporter;
     use opentelemetry_sdk::trace::SdkTracerProvider;
@@ -1202,7 +1202,7 @@ mod tests {
         let subscriber = tracing_subscriber::registry().with(
             tracing_opentelemetry::layer()
                 .with_tracer(tracer_provider.tracer("exec-server-test"))
-                .with_filter(filter_fn(codex_otel::OtelProvider::trace_export_filter)),
+                .with_filter(filter_fn(omc_otel::OtelProvider::trace_export_filter)),
         );
         let _subscriber = tracing::subscriber::set_default(subscriber);
         tracing::callsite::rebuild_interest_cache();
@@ -1541,12 +1541,12 @@ mod tests {
         let subscriber = tracing_subscriber::registry().with(
             tracing_opentelemetry::layer()
                 .with_tracer(tracer)
-                .with_filter(filter_fn(codex_otel::OtelProvider::trace_export_filter)),
+                .with_filter(filter_fn(omc_otel::OtelProvider::trace_export_filter)),
         );
         let _subscriber_guard = tracing::subscriber::set_default(subscriber);
         tracing::callsite::rebuild_interest_cache();
         let parent_span = tracing::info_span!("outbound-parent");
-        let expected_trace = codex_otel::span_w3c_trace_context(&parent_span)
+        let expected_trace = omc_otel::span_w3c_trace_context(&parent_span)
             .expect("parent span should have trace context");
 
         let (client_stdin, server_reader) = tokio::io::duplex(4096);

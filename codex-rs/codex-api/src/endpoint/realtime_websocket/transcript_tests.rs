@@ -1,7 +1,7 @@
 //! V3 transcript reconciliation across interleaved speakers, reconnects, and turn boundaries.
 
 use super::*;
-use codex_protocol::protocol::RealtimeTranscriptDone;
+use omc_protocol::protocol::RealtimeTranscriptDone;
 use pretty_assertions::assert_eq;
 
 fn events(transcript_state: RealtimeTranscriptState) -> RealtimeWebsocketEvents {

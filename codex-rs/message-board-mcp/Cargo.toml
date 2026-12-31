@@ -1,11 +1,11 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-message-board-mcp"
+name = "omc-message-board-mcp"
 version.workspace = true
 
 [lib]
-name = "codex_message_board_mcp"
+name = "omc_message_board_mcp"
 path = "src/lib.rs"
 doctest = false
 
@@ -21,14 +21,14 @@ anyhow = { workspace = true }
 axum = { workspace = true, features = ["http1", "tokio"] }
 chrono = { workspace = true }
 clap = { workspace = true, features = ["derive"] }
-codex-app-server-protocol = { workspace = true }
-codex-attachment-store = { workspace = true }
-codex-message-board = { workspace = true }
-codex-protocol = { workspace = true }
-codex-state = { workspace = true }
-codex-tools = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-output-truncation = { workspace = true }
+omc-app-server-protocol = { workspace = true }
+omc-attachment-store = { workspace = true }
+omc-message-board = { workspace = true }
+omc-protocol = { workspace = true }
+omc-state = { workspace = true }
+omc-tools = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-output-truncation = { workspace = true }
 futures = { workspace = true }
 rmcp = { workspace = true, features = ["server", "transport-streamable-http-server"] }
 serde = { workspace = true, features = ["derive"] }
@@ -41,7 +41,7 @@ url = { workspace = true }
 uuid = { workspace = true, features = ["v4", "v7"] }
 
 [dev-dependencies]
-codex-utils-cargo-bin = { workspace = true }
-codex-utils-process = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
+omc-utils-process = { workspace = true }
 pretty_assertions = { workspace = true }
 tempfile = { workspace = true }

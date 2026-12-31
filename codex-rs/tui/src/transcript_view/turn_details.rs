@@ -10,7 +10,7 @@ use crate::history_cell::ReasoningSummaryCell;
 use crate::history_cell::UserHistoryCell;
 use crate::history_cell::WebSearchCell;
 use crate::history_cell::activity_preview::clipped_line;
-use codex_protocol::models::MessagePhase;
+use omc_protocol::models::MessagePhase;
 
 #[derive(Clone)]
 pub(crate) enum TurnRow {

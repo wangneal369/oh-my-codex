@@ -1,8 +1,8 @@
 //! Host-provided display output for a sampled assistant message.
 
-use codex_protocol::items::AgentMessageFormat;
-use codex_protocol::items::AgentMessageItem;
-use codex_protocol::items::RenderedAgentMessage;
+use omc_protocol::items::AgentMessageFormat;
+use omc_protocol::items::AgentMessageItem;
+use omc_protocol::items::RenderedAgentMessage;
 
 use crate::ExtensionFuture;
 

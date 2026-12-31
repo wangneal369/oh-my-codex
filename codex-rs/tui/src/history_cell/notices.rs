@@ -5,7 +5,7 @@ use crate::style::accent_color;
 use crate::terminal_hyperlinks::LineWrapPolicy;
 use crate::terminal_hyperlinks::remap_source_wrapped_line;
 use crate::wrapping::adaptive_wrap_line_to_width;
-use codex_utils_cli::sanitize_terminal_text;
+use omc_utils_cli::sanitize_terminal_text;
 
 const RECAP_HEADING: &str = "Conversation recap";
 

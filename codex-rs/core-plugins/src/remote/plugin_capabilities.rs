@@ -8,8 +8,8 @@ use crate::loader::load_plugin_hooks;
 use crate::loader::load_plugin_mcp_servers_from_manifest_with_format;
 use crate::loader::plugin_skill_roots;
 use crate::store::PluginStore;
-use codex_hooks::plugin_hook_declarations;
-use codex_plugin::PluginId;
+use omc_hooks::plugin_hook_declarations;
+use omc_plugin::PluginId;
 
 /// Runtime categories affected by a plugin change, before runtime policy filtering.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

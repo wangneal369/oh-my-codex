@@ -1,23 +1,23 @@
 use crate::plugin_contributor_state::SelectedPluginMetadata;
-use codex_config::types::PluginsConfigToml;
-use codex_core_plugins::PluginCatalogEntry;
-use codex_core_plugins::PluginSourceLocation;
-use codex_core_plugins::manifest::UriPluginManifest;
-use codex_core_plugins::manifest::parse_plugin_manifest_uri;
-use codex_exec_server::CapabilityRootDiscovery;
-use codex_exec_server::DiscoveredPluginFiles;
-use codex_extension_api::PluginEnablement;
-use codex_extension_api::SelectedPluginContribution;
-use codex_features::Feature;
-use codex_features::Features;
-use codex_mcp::PluginMcpConfigParseOutcome;
-use codex_mcp::normalize_executor_plugin_mcp_declarations;
-use codex_mcp::parse_executor_plugin_mcp_config;
-use codex_plugin::manifest::PluginManifestMcpServers;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::TurnEnvironmentSelection;
+use omc_config::types::PluginsConfigToml;
+use omc_core_plugins::PluginCatalogEntry;
+use omc_core_plugins::PluginSourceLocation;
+use omc_core_plugins::manifest::UriPluginManifest;
+use omc_core_plugins::manifest::parse_plugin_manifest_uri;
+use omc_exec_server::CapabilityRootDiscovery;
+use omc_exec_server::DiscoveredPluginFiles;
+use omc_extension_api::PluginEnablement;
+use omc_extension_api::SelectedPluginContribution;
+use omc_features::Feature;
+use omc_features::Features;
+use omc_mcp::PluginMcpConfigParseOutcome;
+use omc_mcp::normalize_executor_plugin_mcp_declarations;
+use omc_mcp::parse_executor_plugin_mcp_config;
+use omc_plugin::manifest::PluginManifestMcpServers;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::TurnEnvironmentSelection;
 
 const MAX_PLUGIN_DISPLAY_NAME_CHARS: usize = 64;
 
@@ -253,10 +253,10 @@ pub(super) fn v2_metadata_from_catalog(
 
 fn parse_mcp_servers(
     selected_root: &SelectedCapabilityRoot,
-    plugin_root: &codex_utils_path_uri::PathUri,
+    plugin_root: &omc_utils_path_uri::PathUri,
     contents: &str,
     environment_id: &str,
-) -> Vec<(String, codex_config::McpServerConfig)> {
+) -> Vec<(String, omc_config::McpServerConfig)> {
     let parsed = match parse_executor_plugin_mcp_config(plugin_root, contents, environment_id) {
         Ok(parsed) => parsed,
         Err(error) => {
@@ -274,7 +274,7 @@ fn parse_mcp_servers(
 fn servers_from_outcome(
     selected_root_id: &str,
     parsed: PluginMcpConfigParseOutcome,
-) -> Vec<(String, codex_config::McpServerConfig)> {
+) -> Vec<(String, omc_config::McpServerConfig)> {
     for error in parsed.errors {
         tracing::warn!(
             selected_root = selected_root_id,

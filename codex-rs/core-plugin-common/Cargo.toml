@@ -1,11 +1,11 @@
 [package]
-name = "codex-core-plugin-common"
+name = "omc-core-plugin-common"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [lib]
-name = "codex_core_plugin_common"
+name = "omc_core_plugin_common"
 path = "src/lib.rs"
 doctest = false
 
@@ -13,8 +13,8 @@ doctest = false
 workspace = true
 
 [dependencies]
-codex-utils-absolute-path = { workspace = true }
-codex-utils-path = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-path = { workspace = true }
 semver = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }

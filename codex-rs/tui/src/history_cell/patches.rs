@@ -9,12 +9,12 @@ use crate::terminal_hyperlinks::adaptive_wrap_hyperlink_lines;
 use crate::terminal_hyperlinks::file_url;
 use crate::terminal_hyperlinks::preview_uri;
 use crate::terminal_hyperlinks::reader_path;
-use codex_ansi_escape::ansi_escape;
-use codex_app_server_protocol::ImageGenerationItem;
-use codex_utils_path_uri::EnvironmentPathUri;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_ansi_escape::ansi_escape;
+use omc_app_server_protocol::ImageGenerationItem;
+use omc_utils_path_uri::EnvironmentPathUri;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 
 #[cfg(test)]
 #[path = "patches_tests.rs"]

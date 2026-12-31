@@ -2,14 +2,14 @@
 
 use super::*;
 use anyhow::Context;
-use codex_rmcp_client::McpRequestEdits;
-use codex_rmcp_client::McpRequestHook;
-use codex_rmcp_client::McpRequestLike;
-use codex_rmcp_client::MetadataEdit;
-use codex_rmcp_client::RequestScope;
-use codex_rmcp_client::ToolCallOptions;
-use codex_rmcp_client::ToolCallTimeout;
-use codex_rmcp_client::request_error_code;
+use omc_rmcp_client::McpRequestEdits;
+use omc_rmcp_client::McpRequestHook;
+use omc_rmcp_client::McpRequestLike;
+use omc_rmcp_client::MetadataEdit;
+use omc_rmcp_client::RequestScope;
+use omc_rmcp_client::ToolCallOptions;
+use omc_rmcp_client::ToolCallTimeout;
+use omc_rmcp_client::request_error_code;
 use pretty_assertions::assert_eq;
 use rmcp::model::DEFAULT_MRTR_MAX_ROUNDS;
 use rmcp::model::TASKS_EXTENSION_ID;
@@ -825,7 +825,7 @@ async fn poll_rpc_errors_keep_the_code_without_private_details() -> anyhow::Resu
             .await;
         let client = create_client(&server, Arc::default()).await?;
         let error = call(&client).await.unwrap_err();
-        assert_eq!(codex_rmcp_client::mcp_error(&error).unwrap().code.0, -32602);
+        assert_eq!(omc_rmcp_client::mcp_error(&error).unwrap().code.0, -32602);
         assert!(!format!("{error:?}").contains("private"));
         client.shutdown().await;
     }
@@ -846,7 +846,7 @@ async fn failed_task_preserves_the_protocol_error() -> anyhow::Result<()> {
     .await;
     let client = create_client(&server, Arc::default()).await?;
     let error = call(&client).await.unwrap_err();
-    assert_eq!(codex_rmcp_client::mcp_error(&error), Some(&expected));
+    assert_eq!(omc_rmcp_client::mcp_error(&error), Some(&expected));
     assert_eq!(request_error_code(&error), Some("protocol_error"));
     let trace = format!("{error:?}");
     assert!(!trace.contains("unknown cohort"));

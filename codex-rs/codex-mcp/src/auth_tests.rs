@@ -1,22 +1,22 @@
 use super::*;
 
 use base64::Engine;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_exec_server::EnvironmentManager;
-use codex_exec_server::HttpRedirectPolicy;
-use codex_exec_server::HttpRequestParams;
-use codex_features::RuntimeAuthMode;
-use codex_http_client::DestinationPolicy;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::NetworkPolicyController;
-use codex_http_client::OutboundProxyPolicy;
-use codex_login::AuthCredentialsStoreMode;
-use codex_login::AuthManager;
-use codex_login::AuthRouteConfig;
-use codex_runtime_agent_instance::AgentHostAuthorization;
-use codex_runtime_agent_instance::RuntimeAuthManager;
-use codex_runtime_agent_instance::RuntimeRegistrationMetadata;
-use codex_runtime_agent_instance::RuntimeRole;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_exec_server::EnvironmentManager;
+use omc_exec_server::HttpRedirectPolicy;
+use omc_exec_server::HttpRequestParams;
+use omc_features::RuntimeAuthMode;
+use omc_http_client::DestinationPolicy;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::NetworkPolicyController;
+use omc_http_client::OutboundProxyPolicy;
+use omc_login::AuthCredentialsStoreMode;
+use omc_login::AuthManager;
+use omc_login::AuthRouteConfig;
+use omc_runtime_agent_instance::AgentHostAuthorization;
+use omc_runtime_agent_instance::RuntimeAuthManager;
+use omc_runtime_agent_instance::RuntimeRegistrationMetadata;
+use omc_runtime_agent_instance::RuntimeRole;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use wiremock::Mock;
@@ -26,15 +26,15 @@ use wiremock::matchers::path;
 
 struct RotatingAuth(std::sync::RwLock<CodexAuth>);
 
-impl codex_login::ExternalAuth for RotatingAuth {
-    fn resolve(&self) -> codex_login::ExternalAuthFuture<'_, CodexAuth> {
+impl omc_login::ExternalAuth for RotatingAuth {
+    fn resolve(&self) -> omc_login::ExternalAuthFuture<'_, CodexAuth> {
         Box::pin(async { Ok(self.0.read().unwrap().clone()) })
     }
 
     fn refresh(
         &self,
-        _: codex_login::ExternalAuthRefreshContext,
-    ) -> codex_login::ExternalAuthFuture<'_, CodexAuth> {
+        _: omc_login::ExternalAuthRefreshContext,
+    ) -> omc_login::ExternalAuthFuture<'_, CodexAuth> {
         self.resolve()
     }
 }
@@ -121,10 +121,10 @@ async fn deferred_connection_keeps_runtime_source_and_captured_account_policy() 
             .expect("unsupported OpenAI destination must fail before registration");
         assert!(
             error
-                .downcast_ref::<codex_protocol::error::CodexErr>()
+                .downcast_ref::<omc_protocol::error::CodexErr>()
                 .is_some_and(|error| matches!(
                     error.details(),
-                    codex_protocol::error::CodexErrorDetails::UnsupportedOperation(_)
+                    omc_protocol::error::CodexErrorDetails::UnsupportedOperation(_)
                 ))
         );
         assert!(server.received_requests().await.unwrap().is_empty());

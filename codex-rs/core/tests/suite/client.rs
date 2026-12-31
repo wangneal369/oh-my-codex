@@ -1,71 +1,71 @@
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_core::CompositePluginProvider;
-use codex_core::ModelClient;
-use codex_core::NewThread;
-use codex_core::Prompt;
-use codex_core::ResponseEvent;
-use codex_core::StartThreadOptions;
-use codex_core::ThreadManager;
-use codex_core::ThreadStoreBuilder;
-use codex_core::TurnInputRequest;
-use codex_core::X_CODEX_ROUTING_HINT_HEADER;
-use codex_core::resolve_installation_id;
-use codex_extension_api::empty_extension_registry;
-use codex_features::Feature;
-use codex_history::RolloutItem;
-use codex_history::RolloutLine;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::auth::AgentIdentityAuthPolicy;
-use codex_login::auth::BedrockApiKeyAuth;
-use codex_login::default_client::originator;
-use codex_model_provider_info::AMAZON_BEDROCK_PROVIDER_ID;
-use codex_model_provider_info::AMAZON_BEDROCK_RUNTIME_PROVIDER_ID;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::WireApi;
-use codex_model_provider_info::built_in_model_providers;
-use codex_models_manager::bundled_models_response;
-use codex_models_manager::manager::ModelCatalogSettings;
-use codex_otel::SessionTelemetry;
-use codex_otel::TelemetryAuthMode;
-use codex_protocol::ResponseItemId;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::ModelProviderAuthInfo;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::config_types::Settings;
-use codex_protocol::config_types::Verbosity;
-use codex_protocol::error::CodexErr;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::DEFAULT_IMAGE_DETAIL;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::LocalShellAction;
-use codex_protocol::models::LocalShellExecAction;
-use codex_protocol::models::LocalShellStatus;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::models::ReasoningItemContent;
-use codex_protocol::models::ReasoningItemReasoningSummary;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::WebSearchAction;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::SessionMetaLine;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
-use codex_thread_context_ids_test_support::thread_context_ids;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_core::CompositePluginProvider;
+use omc_core::ModelClient;
+use omc_core::NewThread;
+use omc_core::Prompt;
+use omc_core::ResponseEvent;
+use omc_core::StartThreadOptions;
+use omc_core::ThreadManager;
+use omc_core::ThreadStoreBuilder;
+use omc_core::TurnInputRequest;
+use omc_core::X_CODEX_ROUTING_HINT_HEADER;
+use omc_core::resolve_installation_id;
+use omc_extension_api::empty_extension_registry;
+use omc_features::Feature;
+use omc_history::RolloutItem;
+use omc_history::RolloutLine;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::auth::AgentIdentityAuthPolicy;
+use omc_login::auth::BedrockApiKeyAuth;
+use omc_login::default_client::originator;
+use omc_model_provider_info::AMAZON_BEDROCK_PROVIDER_ID;
+use omc_model_provider_info::AMAZON_BEDROCK_RUNTIME_PROVIDER_ID;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::WireApi;
+use omc_model_provider_info::built_in_model_providers;
+use omc_models_manager::bundled_models_response;
+use omc_models_manager::manager::ModelCatalogSettings;
+use omc_otel::SessionTelemetry;
+use omc_otel::TelemetryAuthMode;
+use omc_protocol::ResponseItemId;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::ModelProviderAuthInfo;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::config_types::Settings;
+use omc_protocol::config_types::Verbosity;
+use omc_protocol::error::CodexErr;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::DEFAULT_IMAGE_DETAIL;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::LocalShellAction;
+use omc_protocol::models::LocalShellExecAction;
+use omc_protocol::models::LocalShellStatus;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::models::ReasoningItemContent;
+use omc_protocol::models::ReasoningItemReasoningSummary;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::WebSearchAction;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::SessionMetaLine;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
+use omc_thread_context_ids_test_support::thread_context_ids;
 use core_test_support::TestCodexResponsesRequestKind;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::load_default_config_for_test;
@@ -132,7 +132,7 @@ async fn responses_request_enforces_independent_speed_requirements(
             let test = test_codex()
                 .with_model("gpt-5.4")
                 .with_model_info_override("gpt-5.4", move |model| {
-                    model.service_tiers = vec![codex_protocol::openai_models::ModelServiceTier {
+                    model.service_tiers = vec![omc_protocol::openai_models::ModelServiceTier {
                         id: tier.to_string(),
                         name: tier.to_string(),
                         description: String::new(),
@@ -354,7 +354,7 @@ fn rollout_response_item(item: ResponseItem) -> RolloutItem {
 fn test_turn_responses_metadata(
     _client: &ModelClient,
     thread_id: ThreadId,
-) -> codex_core::CodexResponsesMetadata {
+) -> omc_core::CodexResponsesMetadata {
     let thread_id = thread_id.to_string();
     test_responses_metadata(
         TEST_INSTALLATION_ID,
@@ -666,7 +666,7 @@ async fn sends_local_audio_to_responses() -> anyhow::Result<()> {
     let temp_dir = tempfile::tempdir()?;
     let audio_path = temp_dir.path().join("recording.wav");
     let local = super::audio_truncation::pcm_wav_data_url(/*sample_count*/ 4_000);
-    std::fs::write(&audio_path, codex_utils_audio::decode_audio(&local)?.1)?;
+    std::fs::write(&audio_path, omc_utils_audio::decode_audio(&local)?.1)?;
 
     let unsupported = temp_dir.path().join("clip.flac");
     std::fs::write(&unsupported, b"audio")?;
@@ -788,7 +788,7 @@ async fn response_item_ids_persist_across_resume_and_preserve_server_ids() -> an
         text: "before resume".to_string(),
         text_elements: Vec::new(),
     }]);
-    let codex_core::TurnInputSubmission::Started {
+    let omc_core::TurnInputSubmission::Started {
         user_item_uuid: Some(uuid),
         ..
     } = initial.codex.start_or_steer_turn(request).await?
@@ -1067,7 +1067,7 @@ impl ProviderAuthCommandFixture {
         #[cfg(unix)]
         let (command, args) = {
             let script_path = tempdir.path().join("print-token.sh");
-            codex_utils_cargo_bin::write_executable(
+            omc_utils_cargo_bin::write_executable(
                 &script_path,
                 r#"#!/bin/sh
 printf '%s\n' "$GOOGLE_APPLICATION_CREDENTIALS" >> credential-env.txt
@@ -1129,7 +1129,7 @@ move /y tokens.next tokens.txt >nul
             // Match the model-provider default to avoid brittle shell-startup timing in CI.
             timeout_ms: non_zero_u64(/*value*/ 5_000),
             refresh_interval_ms: 60_000,
-            cwd: codex_utils_absolute_path::AbsolutePathBuf::try_from(self.tempdir.path())
+            cwd: omc_utils_absolute_path::AbsolutePathBuf::try_from(self.tempdir.path())
                 .expect("tempdir should be absolute"),
         }
     }
@@ -1148,7 +1148,7 @@ fn provider_auth_command_logs_credential_paths_with_cmd_metacharacters() -> anyh
         (Some(credential_file.as_os_str()), "first-token"),
         (None, "second-token"),
     ] {
-        let mut command = codex_utils_process::background_command(&auth_fixture.command);
+        let mut command = omc_utils_process::background_command(&auth_fixture.command);
         command
             .args(&auth_fixture.args)
             .current_dir(auth_fixture.tempdir.path());
@@ -1204,12 +1204,12 @@ async fn resume_sends_prior_items() {
     .unwrap();
 
     // Prior item: user message (should be delivered)
-    let prior_user = codex_protocol::models::ResponseItem::Message {
+    let prior_user = omc_protocol::models::ResponseItem::Message {
         status: None,
         encrypted_content: None,
         id: None,
         role: "user".to_string(),
-        content: vec![codex_protocol::models::ContentItem::InputText {
+        content: vec![omc_protocol::models::ContentItem::InputText {
             text: "resumed user message".to_string(),
         }],
         phase: None,
@@ -1228,12 +1228,12 @@ async fn resume_sends_prior_items() {
     .unwrap();
 
     // Prior item: system message (excluded from API history)
-    let prior_system = codex_protocol::models::ResponseItem::Message {
+    let prior_system = omc_protocol::models::ResponseItem::Message {
         status: None,
         encrypted_content: None,
         id: None,
         role: "system".to_string(),
-        content: vec![codex_protocol::models::ContentItem::OutputText {
+        content: vec![omc_protocol::models::ContentItem::OutputText {
             annotations: None,
             logprobs: None,
             text: "resumed system instruction".to_string(),
@@ -1254,12 +1254,12 @@ async fn resume_sends_prior_items() {
     .unwrap();
 
     // Prior item: assistant message
-    let prior_item = codex_protocol::models::ResponseItem::Message {
+    let prior_item = omc_protocol::models::ResponseItem::Message {
         status: None,
         encrypted_content: None,
         id: None,
         role: "assistant".to_string(),
-        content: vec![codex_protocol::models::ContentItem::OutputText {
+        content: vec![omc_protocol::models::ContentItem::OutputText {
             annotations: None,
             logprobs: None,
             text: "resumed assistant message".to_string(),
@@ -1962,11 +1962,11 @@ async fn send_request_with_provider(provider: ModelProviderInfo) {
     config.model_provider = provider.clone();
     let effort = config.model_reasoning_effort.clone();
     let summary = config.model_reasoning_summary;
-    let model = codex_core::test_support::get_model_offline(config.model.as_deref());
+    let model = omc_core::test_support::get_model_offline(config.model.as_deref());
     config.model = Some(model.clone());
     let config = Arc::new(config);
     let model_info =
-        codex_core::test_support::construct_model_info_offline(model.as_str(), &config);
+        omc_core::test_support::construct_model_info_offline(model.as_str(), &config);
     let thread_id = ThreadId::new();
     let session_telemetry = SessionTelemetry::new(
         thread_id,
@@ -1981,7 +1981,7 @@ async fn send_request_with_provider(provider: ModelProviderInfo) {
         SessionSource::Exec,
     );
     let client = ModelClient::new(
-        codex_model_provider::create_model_provider(
+        omc_model_provider::create_model_provider(
             provider,
             Some(AuthManager::from_auth_for_testing(CodexAuth::from_api_key(
                 "unused-api-key",
@@ -2043,7 +2043,7 @@ async fn send_request_with_provider(provider: ModelProviderInfo) {
             summary.unwrap_or(ReasoningSummary::Auto),
             /*service_tier*/ None,
             &responses_metadata,
-            &codex_rollout_trace::InferenceTraceContext::disabled(),
+            &omc_rollout_trace::InferenceTraceContext::disabled(),
         )
         .await
         .expect("responses stream to start");
@@ -2163,7 +2163,7 @@ async fn chatgpt_auth_sends_correct_request() {
     assert_eq!(request_authorization, "Bearer Access Token");
     assert_eq!(request_chatgpt_account_id, "account_id");
     assert_eq!(
-        request.header(codex_core::X_CODEX_INSTALLATION_ID_HEADER),
+        request.header(omc_core::X_CODEX_INSTALLATION_ID_HEADER),
         None
     );
     assert_codex_client_metadata(
@@ -2228,18 +2228,18 @@ async fn prefers_apikey_when_config_prefers_apikey_even_with_chatgpt_tokens() {
         AuthCredentialsStoreMode::File,
         /*chatgpt_base_url*/ None,
         AuthKeyringBackendKind::default(),
-        &codex_login::test_support::transport_default_auth_route_config(),
+        &omc_login::test_support::transport_default_auth_route_config(),
     )
     .await
     .expect("Failed to load CodexAuth")
     .expect("No CodexAuth found in codex_home");
-    let auth_manager = codex_core::test_support::auth_manager_from_auth(auth);
+    let auth_manager = omc_core::test_support::auth_manager_from_auth(auth);
     let installation_id = resolve_installation_id(&config.codex_home)
         .await
         .expect("resolve installation id");
     let thread_manager = ThreadManager::new(
         &config,
-        codex_core::build_startup_models(
+        omc_core::build_startup_models(
             &config,
             auth_manager.clone(),
             installation_id,
@@ -2247,11 +2247,11 @@ async fn prefers_apikey_when_config_prefers_apikey_even_with_chatgpt_tokens() {
         ),
         Arc::new(CompositePluginProvider::local_and_remote()),
         SessionSource::Exec,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
-        Arc::new(codex_core::test_support::EmptyUserInstructionsProvider),
+        Arc::new(omc_core::test_support::EmptyUserInstructionsProvider),
         /*analytics_events_client*/ None,
-        codex_core::passthrough_image_store(),
+        omc_core::passthrough_image_store(),
         ThreadStoreBuilder::from_config(&config, /*state_db*/ None).build(),
         /*agent_graph_store*/ None,
         /*attestation_provider*/ None,
@@ -2522,7 +2522,7 @@ async fn resume_without_apps_checkpoint_restores_bundled_guidance_once() -> anyh
     let mut rollout = String::new();
     let mut removed_checkpoint = false;
     for line in std::fs::read_to_string(&path)?.lines() {
-        let mut record = codex_rollout::parse_rollout_line(line)?;
+        let mut record = omc_rollout::parse_rollout_line(line)?;
         if let RolloutItem::WorldState(state) = &mut record.item
             && state.state.remove("apps_instructions").is_some()
         {
@@ -2871,8 +2871,8 @@ async fn powershell_shell_version_is_model_visible_only_when_enabled() -> anyhow
     for enabled in [false, true] {
         let server = MockServer::start().await;
         let response = mount_sse_once(&server, sse(vec![ev_completed("done")])).await;
-        let user_shell = codex_shell_command::shell_detect::DetectedShell {
-            shell_type: codex_shell_command::shell_detect::ShellType::PowerShell,
+        let user_shell = omc_shell_command::shell_detect::DetectedShell {
+            shell_type: omc_shell_command::shell_detect::ShellType::PowerShell,
             shell_path: shell_path.clone(),
         }
         .into();
@@ -3685,14 +3685,14 @@ async fn azure_responses_request_does_not_store_and_preserves_prefixed_item_ids(
     config.model_provider = provider.clone();
     let effort = config.model_reasoning_effort.clone();
     let summary = config.model_reasoning_summary;
-    let model = codex_core::test_support::get_model_offline(config.model.as_deref());
+    let model = omc_core::test_support::get_model_offline(config.model.as_deref());
     config.model = Some(model.clone());
     let config = Arc::new(config);
     let model_info =
-        codex_core::test_support::construct_model_info_offline(model.as_str(), &config);
+        omc_core::test_support::construct_model_info_offline(model.as_str(), &config);
     let thread_id = ThreadId::new();
     let auth_manager =
-        codex_core::test_support::auth_manager_from_auth(CodexAuth::from_api_key("Test API Key"));
+        omc_core::test_support::auth_manager_from_auth(CodexAuth::from_api_key("Test API Key"));
     let session_telemetry = SessionTelemetry::new(
         thread_id,
         model.as_str(),
@@ -3707,7 +3707,7 @@ async fn azure_responses_request_does_not_store_and_preserves_prefixed_item_ids(
     );
 
     let client = ModelClient::new(
-        codex_model_provider::create_model_provider(provider.clone(), /*auth_manager*/ None),
+        omc_model_provider::create_model_provider(provider.clone(), /*auth_manager*/ None),
         AgentIdentityAuthPolicy::JwtOnly,
         thread_id,
         thread_context_ids(),
@@ -3842,7 +3842,7 @@ async fn azure_responses_request_does_not_store_and_preserves_prefixed_item_ids(
             summary.unwrap_or(ReasoningSummary::Auto),
             /*service_tier*/ None,
             &responses_metadata,
-            &codex_rollout_trace::InferenceTraceContext::disabled(),
+            &omc_rollout_trace::InferenceTraceContext::disabled(),
         )
         .await
         .expect("responses stream to start");
@@ -4324,14 +4324,14 @@ async fn incomplete_response_is_terminal(
         insta::assert_snapshot!(errors.join("\n"), @"Incomplete response returned, reason: max_output_tokens");
     }
     let expected_usage = if reported_usage.get("input_tokens").is_some() {
-        codex_protocol::protocol::TokenUsage {
+        omc_protocol::protocol::TokenUsage {
             input_tokens: 120,
             output_tokens: 30,
             total_tokens: 150,
             ..Default::default()
         }
     } else {
-        codex_protocol::protocol::TokenUsage::default()
+        omc_protocol::protocol::TokenUsage::default()
     };
     assert_eq!(
         test.codex
@@ -4344,7 +4344,7 @@ async fn incomplete_response_is_terminal(
     test.codex.flush_rollout().await?;
     let records = std::fs::read_to_string(test.codex.rollout_path().expect("rollout path"))?
         .lines()
-        .filter_map(|line| codex_rollout::parse_rollout_line(line).ok())
+        .filter_map(|line| omc_rollout::parse_rollout_line(line).ok())
         .filter_map(|line| match line.item {
             RolloutItem::TokenUsageRecord(record) => Some(record.usage),
             _ => None,
@@ -4444,7 +4444,7 @@ async fn incomplete_response_without_output_does_not_compact_the_next_turn() -> 
         );
         assert!(
             !matches!(event, EventMsg::ItemStarted(event)
-            if matches!(&event.item, codex_protocol::items::TurnItem::ContextCompaction(_))),
+            if matches!(&event.item, omc_protocol::items::TurnItem::ContextCompaction(_))),
             "the incomplete request's input must only count once toward compaction"
         );
         matches!(event, EventMsg::TurnComplete(_))

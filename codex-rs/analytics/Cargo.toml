@@ -1,24 +1,24 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-analytics"
+name = "omc-analytics"
 version.workspace = true
 
 [lib]
 doctest = false
-name = "codex_analytics"
+name = "omc_analytics"
 path = "src/lib.rs"
 
 [lints]
 workspace = true
 
 [dependencies]
-codex-app-server-protocol = { workspace = true }
-codex-plugin = { workspace = true }
-codex-plugin-archive-verification = { workspace = true }
-codex-protocol = { workspace = true }
-codex-state = { workspace = true }
-codex-utils-path-uri = { workspace = true }
+omc-app-server-protocol = { workspace = true }
+omc-plugin = { workspace = true }
+omc-plugin-archive-verification = { workspace = true }
+omc-protocol = { workspace = true }
+omc-state = { workspace = true }
+omc-utils-path-uri = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]

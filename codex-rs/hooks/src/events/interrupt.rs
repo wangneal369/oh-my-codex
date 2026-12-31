@@ -1,13 +1,13 @@
 use std::path::PathBuf;
 
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::HookCompletedEvent;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookOutputEntry;
-use codex_protocol::protocol::HookOutputEntryKind;
-use codex_protocol::protocol::HookRunStatus;
-use codex_protocol::protocol::HookRunSummary;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::HookCompletedEvent;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookOutputEntry;
+use omc_protocol::protocol::HookOutputEntryKind;
+use omc_protocol::protocol::HookRunStatus;
+use omc_protocol::protocol::HookRunSummary;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use serde_json::Map;
 use serde_json::Value;
 

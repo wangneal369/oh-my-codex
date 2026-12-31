@@ -15,48 +15,48 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_exec_server::Environment;
-use codex_exec_server::ExecBackend;
+use omc_exec_server::Environment;
+use omc_exec_server::ExecBackend;
 #[cfg(unix)]
-use codex_exec_server::ExecEnvPolicy;
-use codex_exec_server::ExecMetadata;
-use codex_exec_server::ExecOutputStream;
-use codex_exec_server::ExecParams;
-use codex_exec_server::ExecProcess;
-use codex_exec_server::ExecProcessEvent;
+use omc_exec_server::ExecEnvPolicy;
+use omc_exec_server::ExecMetadata;
+use omc_exec_server::ExecOutputStream;
+use omc_exec_server::ExecParams;
+use omc_exec_server::ExecProcess;
+use omc_exec_server::ExecProcessEvent;
 #[cfg(any(unix, windows))]
-use codex_exec_server::FileSystemSandboxContext;
-use codex_exec_server::ProcessId;
-use codex_exec_server::ProcessSignal;
-use codex_exec_server::ReadResponse;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_exec_server::ProcessId;
+use omc_exec_server::ProcessSignal;
+use omc_exec_server::ReadResponse;
 #[cfg(unix)]
-use codex_exec_server::ShellInfo;
+use omc_exec_server::ShellInfo;
 #[cfg(unix)]
-use codex_exec_server::ShellSnapshotRequest;
-use codex_exec_server::StartedExecProcess;
+use omc_exec_server::ShellSnapshotRequest;
+use omc_exec_server::StartedExecProcess;
 #[cfg(any(unix, windows))]
-use codex_exec_server::WindowsSandboxSelection;
-use codex_exec_server::WriteStatus;
-use codex_network_proxy::NetworkProxyConfig;
-use codex_network_proxy::RemoteNetworkProxyConfig;
-use codex_network_proxy::RemoteNetworkProxyLaunchConfig;
+use omc_exec_server::WindowsSandboxSelection;
+use omc_exec_server::WriteStatus;
+use omc_network_proxy::NetworkProxyConfig;
+use omc_network_proxy::RemoteNetworkProxyConfig;
+use omc_network_proxy::RemoteNetworkProxyLaunchConfig;
 #[cfg(unix)]
-use codex_protocol::config_types::ShellEnvironmentPolicyInherit;
+use omc_protocol::config_types::ShellEnvironmentPolicyInherit;
 #[cfg(unix)]
-use codex_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfile;
 #[cfg(unix)]
-use codex_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemAccessMode;
 #[cfg(unix)]
-use codex_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemPath;
 #[cfg(unix)]
-use codex_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxEntry;
 #[cfg(unix)]
-use codex_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
 #[cfg(unix)]
-use codex_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::FileSystemSpecialPath;
 #[cfg(unix)]
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_utils_path_uri::PathUri;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 use test_case::test_case;
@@ -111,7 +111,7 @@ async fn create_process_context(use_remote: bool) -> Result<ProcessContext> {
 #[cfg(target_os = "macos")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn codex_home_symlink_opt_out_respects_host_config_and_scope() -> Result<()> {
-    use codex_exec_server::WriteFileOptions;
+    use omc_exec_server::WriteFileOptions;
     use common::exec_server::exec_server_with_env;
     use std::os::unix::fs::symlink;
 
@@ -213,7 +213,7 @@ async fn shell_snapshot_v2_filters_profile_exports_and_stays_in_memory(
     shell_name: &str,
 ) -> Result<()> {
     if use_sandbox
-        && let Some(warning) = codex_sandboxing::system_bwrap_warning(
+        && let Some(warning) = omc_sandboxing::system_bwrap_warning(
             &PermissionProfile::read_only(),
             &std::env::current_dir()?,
         )
@@ -238,7 +238,7 @@ async fn shell_snapshot_v2_filters_profile_exports_and_stays_in_memory(
     let runtime_path_entry = home.path().join("runtime-bin");
     std::fs::create_dir(&profile_path_entry)?;
     let wc = profile_path_entry.join("wc");
-    codex_utils_cargo_bin::write_executable(
+    omc_utils_cargo_bin::write_executable(
         &wc,
         "#!/bin/sh\nprintf x >> \"$HOME/tool-captures\"\nexec /usr/bin/wc \"$@\"\n",
     )?;
@@ -389,7 +389,7 @@ async fn exec_metadata_overrides_policy_and_cached_snapshot(
     use_sandbox: bool,
 ) -> Result<()> {
     if use_sandbox
-        && let Some(warning) = codex_sandboxing::system_bwrap_warning(
+        && let Some(warning) = omc_sandboxing::system_bwrap_warning(
             &PermissionProfile::workspace_write(),
             &std::env::current_dir()?,
         )
@@ -416,9 +416,9 @@ async fn exec_metadata_overrides_policy_and_cached_snapshot(
         ]),
         include_only: Vec::new(),
     };
-    let thread_id = codex_protocol::ThreadId::from_string("019d25f0-6728-7ce2-908f-c3c187323e5b")?;
+    let thread_id = omc_protocol::ThreadId::from_string("019d25f0-6728-7ce2-908f-c3c187323e5b")?;
     let later_thread_id =
-        codex_protocol::ThreadId::from_string("019d25f0-6728-7ce2-908f-c3c187323e5c")?;
+        omc_protocol::ThreadId::from_string("019d25f0-6728-7ce2-908f-c3c187323e5c")?;
 
     for (attempt, call_id, expected) in [
         (0, Some(""), ""),
@@ -542,7 +542,7 @@ async fn shell_snapshot_v2_remote_managed_proxy_uses_prepared_execution_context(
     };
     let home = TempDir::new()?;
     if credential_masking
-        && let Some(warning) = codex_sandboxing::system_bwrap_warning(
+        && let Some(warning) = omc_sandboxing::system_bwrap_warning(
             &PermissionProfile::workspace_write(),
             home.path(),
         )
@@ -613,14 +613,14 @@ async fn shell_snapshot_v2_remote_managed_proxy_uses_prepared_execution_context(
     let cwd = PathUri::from_host_native_path(home.path())?;
     let profile_bin = home.path().join("profile-bin");
     std::fs::create_dir(&profile_bin)?;
-    codex_utils_cargo_bin::write_executable(
+    omc_utils_cargo_bin::write_executable(
         &profile_bin.join("profile_command"),
         "#!/bin/sh\nprintf helper\n",
     )?;
     let shell_path = if shell_name == "zsh" {
         // Observe the launcher's proxy before replay and simulate a global zshenv export.
         let path = home.path().join("zsh");
-        codex_utils_cargo_bin::write_executable(
+        omc_utils_cargo_bin::write_executable(
             &path,
             "#!/bin/sh\nexport GITHUB_TOKEN=global-test-token\nexport TEST_LIVE_HTTP_PROXY=\"$HTTP_PROXY\"\nexec /bin/zsh \"$@\"\n",
         )?;
@@ -711,11 +711,11 @@ async fn shell_snapshot_v2_remote_managed_proxy_uses_prepared_execution_context(
     if configured_provider {
         providers.insert(
             "vendor".to_string(),
-            codex_network_proxy::CredentialProviderConfig {
+            omc_network_proxy::CredentialProviderConfig {
                 env: vec!["VENDOR_TOKEN".to_string()],
                 patterns: vec!["vendor_[a-z]{8}".to_string()],
                 url_prefix_from_env: Some("VENDOR_BASE_URL".to_string()),
-                auth: vec![codex_network_proxy::CredentialAuthMethod::Header],
+                auth: vec![omc_network_proxy::CredentialAuthMethod::Header],
                 header: Some("X-Vendor-Token".to_string()),
                 ..Default::default()
             },
@@ -980,7 +980,7 @@ async fn shell_snapshot_v2_capture_failure_falls_back_and_retries(
     failure: CaptureFailure,
 ) -> Result<()> {
     if use_remote
-        && let Some(warning) = codex_sandboxing::system_bwrap_warning(
+        && let Some(warning) = omc_sandboxing::system_bwrap_warning(
             &PermissionProfile::workspace_write(),
             &std::env::current_dir()?,
         )
@@ -1133,7 +1133,7 @@ async fn shell_snapshot_v2_capture_failure_falls_back_and_retries(
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn remote_sandboxed_process_preserves_custom_arg0() -> Result<()> {
-    if let Some(warning) = codex_sandboxing::system_bwrap_warning(
+    if let Some(warning) = omc_sandboxing::system_bwrap_warning(
         &PermissionProfile::read_only(),
         &std::env::current_dir()?,
     ) {
@@ -1208,7 +1208,7 @@ async fn remote_sandboxed_process_preserves_custom_arg0() -> Result<()> {
 
 async fn assert_exec_process_starts_and_exits(use_remote: bool) -> Result<()> {
     let context = create_process_context(use_remote).await?;
-    let thread_id = codex_protocol::ThreadId::from_string("019d25f0-6728-7ce2-908f-c3c187323e5b")?;
+    let thread_id = omc_protocol::ThreadId::from_string("019d25f0-6728-7ce2-908f-c3c187323e5b")?;
     let call_id = "call-λ-'\";$()";
     #[cfg(unix)]
     let argv = vec![
@@ -1282,7 +1282,7 @@ async fn assert_exec_process_starts_and_exits(use_remote: bool) -> Result<()> {
 async fn remote_process_can_read_its_helper_and_generated_ca_with_restricted_reads(
     executor_proxy: bool,
 ) -> Result<()> {
-    if let Some(warning) = codex_sandboxing::system_bwrap_warning(
+    if let Some(warning) = omc_sandboxing::system_bwrap_warning(
         &PermissionProfile::read_only(),
         &std::env::current_dir()?,
     ) {
@@ -1388,7 +1388,7 @@ async fn remote_process_can_read_its_helper_and_generated_ca_with_restricted_rea
             arg0: None,
             sandbox: Some(sandbox),
             enforce_managed_network: false,
-            managed_network: (!executor_proxy).then(codex_network_proxy::ManagedNetworkSandboxContext::default),
+            managed_network: (!executor_proxy).then(omc_network_proxy::ManagedNetworkSandboxContext::default),
             network_proxy,
         })
         .await?;
@@ -1416,7 +1416,7 @@ async fn remote_process_can_read_its_helper_and_generated_ca_with_restricted_rea
 #[cfg(target_os = "linux")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn remote_tty_process_uses_configured_sandbox_helper_with_hostile_path() -> Result<()> {
-    if let Some(warning) = codex_sandboxing::system_bwrap_warning(
+    if let Some(warning) = omc_sandboxing::system_bwrap_warning(
         &PermissionProfile::read_only(),
         &std::env::current_dir()?,
     ) {
@@ -1429,7 +1429,7 @@ async fn remote_tty_process_uses_configured_sandbox_helper_with_hostile_path() -
     let file = workspace.path().join("allowed.txt");
     std::fs::write(&file, b"allowed")?;
     let hostile_helper = workspace.path().join("codex-linux-sandbox");
-    codex_utils_cargo_bin::write_executable(&hostile_helper, "#!/bin/sh\nprintf hostile")?;
+    omc_utils_cargo_bin::write_executable(&hostile_helper, "#!/bin/sh\nprintf hostile")?;
     let path = std::env::var_os("PATH").context("PATH is not set")?;
     let hostile_path = std::env::join_paths(
         std::iter::once(workspace.path().to_path_buf()).chain(std::env::split_paths(&path)),
@@ -1490,7 +1490,7 @@ async fn remote_tty_process_uses_configured_sandbox_helper_with_hostile_path() -
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn remote_process_preserves_empty_workspace_roots() -> Result<()> {
-    if let Some(warning) = codex_sandboxing::system_bwrap_warning(
+    if let Some(warning) = omc_sandboxing::system_bwrap_warning(
         &PermissionProfile::read_only(),
         &std::env::current_dir()?,
     ) {
@@ -1985,10 +1985,10 @@ async fn assert_exec_process_write_then_read_without_tty(use_remote: bool) -> Re
 }
 
 async fn assert_remote_windows_sandbox_process_write(
-    expected_sandbox_type: codex_sandboxing::SandboxType,
+    expected_sandbox_type: omc_sandboxing::SandboxType,
     tty: bool,
 ) -> Result<()> {
-    if expected_sandbox_type == codex_sandboxing::SandboxType::WindowsMxc {
+    if expected_sandbox_type == omc_sandboxing::SandboxType::WindowsMxc {
         crate::skip_if_mxc_unavailable!(Ok(()));
     }
     let context = create_process_context(/*use_remote*/ true).await?;
@@ -1996,19 +1996,19 @@ async fn assert_remote_windows_sandbox_process_write(
     let blocked_file = workspace.path().join("blocked.txt");
     let cwd = PathUri::from_host_native_path(workspace.path())?;
     let mut sandbox = FileSystemSandboxContext::from_permission_profile(
-        codex_protocol::models::PermissionProfile::read_only(),
+        omc_protocol::models::PermissionProfile::read_only(),
         cwd.clone(),
     );
     match expected_sandbox_type {
-        codex_sandboxing::SandboxType::WindowsRestrictedToken => {
+        omc_sandboxing::SandboxType::WindowsRestrictedToken => {
             sandbox.windows_sandbox_selection = WindowsSandboxSelection::RestrictedToken;
         }
-        codex_sandboxing::SandboxType::WindowsMxc => {
+        omc_sandboxing::SandboxType::WindowsMxc => {
             sandbox.windows_sandbox_selection = WindowsSandboxSelection::Mxc;
         }
-        codex_sandboxing::SandboxType::None
-        | codex_sandboxing::SandboxType::MacosSeatbelt
-        | codex_sandboxing::SandboxType::LinuxSeccomp => {
+        omc_sandboxing::SandboxType::None
+        | omc_sandboxing::SandboxType::MacosSeatbelt
+        | omc_sandboxing::SandboxType::LinuxSeccomp => {
             anyhow::bail!("expected a Windows sandbox type")
         }
     }
@@ -2466,17 +2466,17 @@ async fn exec_process_write_then_read_without_tty(use_remote: bool) -> Result<()
 }
 
 #[test_case(
-    codex_sandboxing::SandboxType::WindowsRestrictedToken,
+    omc_sandboxing::SandboxType::WindowsRestrictedToken,
     false;
     "restricted_token"
 )]
 #[test_case(
-    codex_sandboxing::SandboxType::WindowsMxc,
+    omc_sandboxing::SandboxType::WindowsMxc,
     false;
     "mxc_pipe"
 )]
 #[test_case(
-    codex_sandboxing::SandboxType::WindowsMxc,
+    omc_sandboxing::SandboxType::WindowsMxc,
     true;
     "mxc_conpty"
 )]
@@ -2484,7 +2484,7 @@ async fn exec_process_write_then_read_without_tty(use_remote: bool) -> Result<()
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[serial_test::serial(remote_exec_server)]
 async fn remote_windows_sandbox_process_accepts_process_write(
-    expected_sandbox_type: codex_sandboxing::SandboxType,
+    expected_sandbox_type: omc_sandboxing::SandboxType,
     tty: bool,
 ) -> Result<()> {
     assert_remote_windows_sandbox_process_write(expected_sandbox_type, tty).await

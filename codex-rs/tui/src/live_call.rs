@@ -5,8 +5,8 @@
 
 use crate::app_server_session::AppServerSession;
 use crate::legacy_core::config::Config;
-use codex_app_server_protocol::Thread;
-use codex_realtime_webrtc::CallBootstrap;
+use omc_app_server_protocol::Thread;
+use omc_realtime_webrtc::CallBootstrap;
 
 pub(super) const MODEL: &str = "gpt-live-1.1-codex";
 
@@ -25,7 +25,7 @@ impl LiveCall {
         if !server.uses_embedded_app_server() || server.uses_remote_workspace() {
             return None;
         }
-        let gateway = codex_app_server_client::cli_voice_gateway(&config.chatgpt_base_url)?;
+        let gateway = omc_app_server_client::cli_voice_gateway(&config.chatgpt_base_url)?;
         gate_enabled().then(|| Self {
             gateway,
             bootstrap: CallBootstrap::new(&thread.id, MODEL),

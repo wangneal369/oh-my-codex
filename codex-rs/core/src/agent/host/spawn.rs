@@ -19,13 +19,13 @@ use crate::thread_manager::StartThreadOptions;
 use crate::thread_spawn::ChildSpawnSettings;
 use crate::thread_spawn::ThreadSpawnError;
 use crate::thread_spawn::ThreadSpawnResult;
-use codex_history::InitialHistory;
-use codex_protocol::AgentPath;
-use codex_protocol::SessionId;
-use codex_protocol::error::AgentErrorContext;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result;
-use codex_protocol::protocol::ThreadSource;
+use omc_history::InitialHistory;
+use omc_protocol::AgentPath;
+use omc_protocol::SessionId;
+use omc_protocol::error::AgentErrorContext;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result;
+use omc_protocol::protocol::ThreadSource;
 use std::sync::Arc;
 
 async fn prepare_spawn_inputs(

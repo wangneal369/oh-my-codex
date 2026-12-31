@@ -6,7 +6,7 @@ use super::session_lifecycle_requests::start_recording_remote_app_server;
 use super::*;
 use crate::app_server_session::ThreadParamsMode;
 use app_test_support::create_fake_rollout;
-use codex_app_server_client::AppServerEvent;
+use omc_app_server_client::AppServerEvent;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -36,7 +36,7 @@ async fn check_fork_dispatch(mode: ThreadParamsMode) -> Result<()> {
         )?;
     }
     app.config.codex_home = client_home.path().to_path_buf().abs();
-    app.config.sqlite = codex_state::SqliteConfig::new_for_testing(client_home.path().abs());
+    app.config.sqlite = omc_state::SqliteConfig::new_for_testing(client_home.path().abs());
     let server_config = ConfigBuilder::default()
         .codex_home(server_home.path().to_path_buf())
         .harness_overrides(ConfigOverrides {
@@ -93,7 +93,7 @@ async fn check_fork_dispatch(mode: ThreadParamsMode) -> Result<()> {
         started.session.runtime_workspace_roots,
         expected_roots
             .iter()
-            .map(codex_utils_path_uri::PathUri::from_abs_path)
+            .map(omc_utils_path_uri::PathUri::from_abs_path)
             .collect::<Vec<_>>()
     );
     app.enqueue_primary_thread_session(started.session, started.turns)
@@ -101,11 +101,11 @@ async fn check_fork_dispatch(mode: ThreadParamsMode) -> Result<()> {
     // A different client adds a root before the fork.
     let addition = tempdir()?;
     expected_roots.push(addition.path().canonicalize()?.abs());
-    let roots = codex_utils_path_uri::LegacyAppPathString::from_abs_paths(&expected_roots);
+    let roots = omc_utils_path_uri::LegacyAppPathString::from_abs_paths(&expected_roots);
     server
-        .thread_settings_update(codex_app_server_protocol::ThreadSettingsUpdateParams {
+        .thread_settings_update(omc_app_server_protocol::ThreadSettingsUpdateParams {
             thread_id: source_thread_id.to_string(),
-            environments: Some(vec![codex_app_server_protocol::TurnEnvironmentParams {
+            environments: Some(vec![omc_app_server_protocol::TurnEnvironmentParams {
                 environment_id: "local".into(),
                 cwd: remote_cwd.into(),
                 runtime_workspace_roots: Some(roots),

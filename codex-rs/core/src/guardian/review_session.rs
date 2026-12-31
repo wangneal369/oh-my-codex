@@ -18,8 +18,8 @@ pub(super) use prompt_builder::compose_prompt;
 
 #[path = "review_session_context.rs"]
 mod context_policy;
-use codex_guardian_reviewer::ReviewContextPolicy;
-use codex_guardian_reviewer::ReviewDeadline;
+use omc_guardian_reviewer::ReviewContextPolicy;
+use omc_guardian_reviewer::ReviewDeadline;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -28,40 +28,40 @@ use std::sync::atomic::Ordering;
 #[cfg(test)]
 use std::time::Duration;
 
-use codex_analytics::GuardianReviewAnalyticsResult;
-use codex_analytics::GuardianReviewSessionAnalyticsParams;
-use codex_analytics::GuardianReviewSessionKind;
-use codex_extension_api::Instructions;
+use omc_analytics::GuardianReviewAnalyticsResult;
+use omc_analytics::GuardianReviewSessionAnalyticsParams;
+use omc_analytics::GuardianReviewSessionKind;
+use omc_extension_api::Instructions;
 #[cfg(test)]
-use codex_guardian_reviewer::ConversationState;
-use codex_guardian_reviewer::GuardianReviewForkSnapshot;
-pub use codex_guardian_reviewer::GuardianReviewState;
-use codex_guardian_reviewer::GuardianTranscriptSource;
-use codex_guardian_reviewer::PendingNodeReplEvidenceAdmission;
-use codex_guardian_reviewer::ReviewModel;
-use codex_guardian_reviewer::ReviewResponseSelection;
-use codex_guardian_reviewer::ReviewSessionResult;
-use codex_guardian_reviewer::ReviewTurnResult;
-use codex_guardian_reviewer::SessionDisposition;
-use codex_guardian_reviewer::token_usage_delta;
-use codex_history::InitialHistory;
+use omc_guardian_reviewer::ConversationState;
+use omc_guardian_reviewer::GuardianReviewForkSnapshot;
+pub use omc_guardian_reviewer::GuardianReviewState;
+use omc_guardian_reviewer::GuardianTranscriptSource;
+use omc_guardian_reviewer::PendingNodeReplEvidenceAdmission;
+use omc_guardian_reviewer::ReviewModel;
+use omc_guardian_reviewer::ReviewResponseSelection;
+use omc_guardian_reviewer::ReviewSessionResult;
+use omc_guardian_reviewer::ReviewTurnResult;
+use omc_guardian_reviewer::SessionDisposition;
+use omc_guardian_reviewer::token_usage_delta;
+use omc_history::InitialHistory;
 #[cfg(test)]
-use codex_history::RolloutItem;
-use codex_protocol::config_types::AutoCompactTokenLimitScope;
-use codex_protocol::config_types::Personality;
-use codex_protocol::config_types::ReasoningSummary as ReasoningSummaryConfig;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::GuardianScope;
-use codex_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::Event;
+use omc_history::RolloutItem;
+use omc_protocol::config_types::AutoCompactTokenLimitScope;
+use omc_protocol::config_types::Personality;
+use omc_protocol::config_types::ReasoningSummary as ReasoningSummaryConfig;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::GuardianScope;
+use omc_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::Event;
 #[cfg(test)]
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::TokenUsage;
-use codex_protocol::turn_input::TurnStartOptions;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::TokenUsage;
+use omc_protocol::turn_input::TurnStartOptions;
 use futures::future::BoxFuture;
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -81,14 +81,14 @@ use crate::environment_selection::TurnEnvironmentSnapshot;
 use crate::session::SessionIo;
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
-use codex_config::types::McpServerConfig;
-use codex_features::Feature;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::turn_input::TurnInputMode;
-use codex_protocol::turn_input::TurnInputRequest;
-use codex_protocol::turn_input::TurnInputSubmission;
-use codex_thread_store::PersistContext;
-use codex_utils_path_uri::PathUri;
+use omc_config::types::McpServerConfig;
+use omc_features::Feature;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::turn_input::TurnInputMode;
+use omc_protocol::turn_input::TurnInputRequest;
+use omc_protocol::turn_input::TurnInputSubmission;
+use omc_thread_store::PersistContext;
+use omc_utils_path_uri::PathUri;
 
 use super::ApprovalRequestReasons;
 use super::GUARDIAN_REVIEWER_NAME;
@@ -103,10 +103,10 @@ use super::prompt::GuardianTranscriptHistory;
 use super::request_budget::ExhaustedReviewBudget;
 use super::review::guardian_review_session_config;
 pub(crate) use super::reviewer_config::build_guardian_review_session_config;
-use codex_guardian_reviewer::run_before_review_deadline;
-use codex_guardian_reviewer::wait_for_guardian_review;
+use omc_guardian_reviewer::run_before_review_deadline;
+use omc_guardian_reviewer::wait_for_guardian_review;
 
-pub(crate) use codex_guardian_reviewer::GuardianReviewSessionOutcome;
+pub(crate) use omc_guardian_reviewer::GuardianReviewSessionOutcome;
 
 pub(crate) struct GuardianReviewSessionParams {
     pub(crate) parent_session: Arc<Session>,
@@ -127,7 +127,7 @@ pub(crate) struct GuardianReviewSessionParams {
 }
 
 pub(crate) type GuardianReviewSessionManager =
-    codex_guardian_reviewer::ReviewerPool<GuardianReviewSession>;
+    omc_guardian_reviewer::ReviewerPool<GuardianReviewSession>;
 
 /// Opaque host session handle. Its state belongs to the existing context builder.
 pub struct GuardianReviewSession {
@@ -150,9 +150,9 @@ pub struct GuardianReviewSessionReuseKey {
     parent_history_version: u64,
     parent_reset_version: u64,
     // Reuse encrypted history only with the same connector and namespace schemas.
-    encrypted_namespace: Option<(Option<String>, Arc<codex_tools::ResponsesApiNamespace>)>,
+    encrypted_namespace: Option<(Option<String>, Arc<omc_tools::ResponsesApiNamespace>)>,
     // Never carry a recorded decision into a review with different or absent root evidence.
-    root_evidence: Option<Arc<codex_app_server_protocol::GuardianRootEvidence>>,
+    root_evidence: Option<Arc<omc_app_server_protocol::GuardianRootEvidence>>,
     root_review_version: Option<(crate::codex_thread::GuardianAuthorizationVersion, u64)>,
     node_repl_auto_review_required: bool,
     node_repl_policy: String,
@@ -258,7 +258,7 @@ pub(super) fn review_turn_start(
     });
     TurnStartOptions {
         turn_trigger: Some("guardian_review".to_owned()),
-        cyber_access_program: codex_guardian_reviewer::guardian_cyber_access_program(program),
+        cyber_access_program: omc_guardian_reviewer::guardian_cyber_access_program(program),
         parent_turn_id: Some(parent.sub_id.clone()),
         root_turn_id: parent.turn_metadata_state.root_turn_id(),
         ..Default::default()
@@ -270,16 +270,16 @@ pub(super) fn review_turn(
     context: &GuardianReviewContext,
     config: &Config,
     review_model: &ReviewModel,
-    items: Vec<codex_protocol::user_input::UserInput>,
+    items: Vec<omc_protocol::user_input::UserInput>,
     deny_threshold_basis_points: Option<u16>,
-) -> codex_guardian_reviewer::ReviewerTurn {
+) -> omc_guardian_reviewer::ReviewerTurn {
     // TODO(anp): Preserve unavailable parent selections so readiness can't create a review default.
     let parent_turn_environments = context
         .environments()
         .turn_environments()
         .map(|environment| {
             let mut selection = environment.selection();
-            selection.config = codex_protocol::protocol::EnvironmentConfigState::Ready(
+            selection.config = omc_protocol::protocol::EnvironmentConfigState::Ready(
                 environment.config().clone(),
             );
             selection
@@ -294,9 +294,9 @@ pub(super) fn review_turn(
         .and_then(|environment| environment.cwd().to_abs_path().ok())
         .unwrap_or_else(|| context.turn().config.cwd.clone());
 
-    codex_guardian_reviewer::ReviewerTurn {
+    omc_guardian_reviewer::ReviewerTurn {
         items,
-        environments: codex_protocol::protocol::TurnEnvironmentSelections::new(
+        environments: omc_protocol::protocol::TurnEnvironmentSelections::new(
             parent_turn_legacy_fallback_cwd,
             parent_turn_environments,
         ),
@@ -529,7 +529,7 @@ async fn run_review_on_session(
             let loaded_parent_checkpoint = policy
                 .parent_compaction(params.parent_history.annotated_items())?
                 .as_ref()
-                .zip(codex_history::CompactionCheckpoint::latest(
+                .zip(omc_history::CompactionCheckpoint::latest(
                     reviewer_history.annotated_items(),
                 ))
                 .is_some_and(|(parent, loaded)| parent == loaded.item);
@@ -566,12 +566,12 @@ async fn run_review_on_session(
 
             let items = match prompt_items.context.clone().into_user_inputs() {
                 Ok(items) => items,
-                Err(codex_guardian_context::SectionError::UnsupportedDelivery {
+                Err(omc_guardian_context::SectionError::UnsupportedDelivery {
                     section: "conversation_transcript" | "planned_action",
                 }) => {
                     // Final admission replaces this turn-start marker with the complete,
                     // budgeted context, including native encrypted messages and tool calls.
-                    vec![codex_protocol::user_input::UserInput::Text {
+                    vec![omc_protocol::user_input::UserInput::Text {
                         text: GUARDIAN_TRANSCRIPT_START.to_owned(),
                         text_elements: Vec::new(),
                     }]
@@ -783,14 +783,14 @@ fn finish_budgeted_verdict(
 
 /// Transcript progress to record with the admitted review.
 pub(super) struct ReviewTranscript {
-    pub(super) cursor: codex_guardian_context::TranscriptCursor,
+    pub(super) cursor: omc_guardian_context::TranscriptCursor,
     pub(super) reviewer_version: u64,
     pub(super) source: Option<GuardianTranscriptSource>,
 }
 
 /// Input for one verdict, with the evidence that replaces the prompt marker at admission.
 pub(super) struct PreparedVerdictTurn {
-    pub(super) request: codex_guardian_reviewer::ReviewerTurn,
+    pub(super) request: omc_guardian_reviewer::ReviewerTurn,
     pub(super) evidence: PendingReviewContext,
     pub(super) transcript: Option<ReviewTranscript>,
     pub(super) node_repl_evidence_sequence: Option<u64>,
@@ -830,7 +830,7 @@ impl GuardianReviewSession {
                 None,
             );
         let result: Result<_, GuardianReviewSessionOutcome> = async {
-            let id = codex_guardian_reviewer::start_review_turn(
+            let id = omc_guardian_reviewer::start_review_turn(
                 self,
                 turn.request.into_request(),
                 deadline,
@@ -929,7 +929,7 @@ impl GuardianReviewSession {
     }
 }
 
-impl codex_guardian_reviewer::ReviewerRuntime for GuardianReviewSession {
+impl omc_guardian_reviewer::ReviewerRuntime for GuardianReviewSession {
     async fn submit_turn(&self, request: TurnInputRequest) -> anyhow::Result<TurnInputSubmission> {
         Ok(self
             .io
@@ -945,7 +945,7 @@ impl codex_guardian_reviewer::ReviewerRuntime for GuardianReviewSession {
     }
 
     async fn admit_context(&self, event: &Event) {
-        codex_guardian_reviewer::admit_node_repl_evidence(&self.state, event).await;
+        omc_guardian_reviewer::admit_node_repl_evidence(&self.state, event).await;
     }
 
     async fn interrupt(&self) -> anyhow::Result<()> {
@@ -967,7 +967,7 @@ impl codex_guardian_reviewer::ReviewerRuntime for GuardianReviewSession {
 #[path = "review_session_tests.rs"]
 mod tests;
 
-impl codex_guardian_reviewer::ReviewerSession for GuardianReviewSession {
+impl omc_guardian_reviewer::ReviewerSession for GuardianReviewSession {
     type Setup = PreparedGuardianContext;
     type Context = GuardianReviewSessionReuseKey;
     type Snapshot = GuardianReviewForkSnapshot;

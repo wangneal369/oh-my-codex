@@ -7,21 +7,21 @@ use std::time::Duration;
 
 use anyhow::Context;
 use anyhow::bail;
-use codex_exec_server::ExecOutputStream;
-use codex_exec_server::ExecParams;
-use codex_exec_server::ExecProcess;
-use codex_exec_server::ExecProcessEvent;
-use codex_exec_server::ExecProcessEventReceiver;
-use codex_exec_server::ProcessId;
-use codex_exec_server::ProcessOutputChunk;
-use codex_hooks::EnvironmentHookOutput;
-use codex_hooks::EnvironmentHookSource;
-use codex_hooks::HookEnvironmentExecutor;
-use codex_hooks::Hooks;
-use codex_network_proxy::NetworkProxy;
-use codex_protocol::models::PermissionProfile;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server::ExecOutputStream;
+use omc_exec_server::ExecParams;
+use omc_exec_server::ExecProcess;
+use omc_exec_server::ExecProcessEvent;
+use omc_exec_server::ExecProcessEventReceiver;
+use omc_exec_server::ProcessId;
+use omc_exec_server::ProcessOutputChunk;
+use omc_hooks::EnvironmentHookOutput;
+use omc_hooks::EnvironmentHookSource;
+use omc_hooks::HookEnvironmentExecutor;
+use omc_hooks::Hooks;
+use omc_network_proxy::NetworkProxy;
+use omc_protocol::models::PermissionProfile;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use futures::FutureExt;
 use futures::future::BoxFuture;
 
@@ -291,7 +291,7 @@ impl HookEnvironmentExecutor for EnvironmentCommandExecutor {
             let output = tokio::time::timeout_at(deadline, async {
                 for chunk in input_json.chunks(HOOK_INPUT_CHUNK_BYTES) {
                     let written = process.write(chunk.to_vec()).await?;
-                    if written.status != codex_exec_server::WriteStatus::Accepted {
+                    if written.status != omc_exec_server::WriteStatus::Accepted {
                         bail!("hook process did not accept its input: {:?}", written.status);
                     }
                 }

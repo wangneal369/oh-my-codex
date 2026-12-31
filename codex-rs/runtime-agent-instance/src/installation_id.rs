@@ -10,7 +10,7 @@ use std::os::unix::fs::OpenOptionsExt;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use tokio::fs;
 use uuid::Uuid;
 
@@ -76,7 +76,7 @@ pub async fn resolve_installation_id(codex_home: &AbsolutePathBuf) -> Result<Str
 mod tests {
     use super::INSTALLATION_ID_FILENAME;
     use super::resolve_installation_id;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_absolute_path::AbsolutePathBuf;
     use pretty_assertions::assert_eq;
     use tempfile::TempDir;
     use uuid::Uuid;

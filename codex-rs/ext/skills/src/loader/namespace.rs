@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 use std::io;
 
-use codex_exec_server::EnvironmentAccess;
-use codex_utils_path_uri::PathUri;
-use codex_utils_plugins::DISCOVERABLE_PLUGIN_MANIFEST_PATHS;
+use omc_exec_server::EnvironmentAccess;
+use omc_utils_path_uri::PathUri;
+use omc_utils_plugins::DISCOVERABLE_PLUGIN_MANIFEST_PATHS;
 use futures::StreamExt;
 
 use super::discovery::MAX_CONCURRENT_SKILL_LOADS;

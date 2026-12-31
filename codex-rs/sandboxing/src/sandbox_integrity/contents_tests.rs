@@ -1,12 +1,12 @@
 //! Policy grants, denials, and current file identities used by the contents checker.
 
 use super::*;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemAccessMode::Deny;
-use codex_protocol::permissions::FileSystemAccessMode::Read;
-use codex_protocol::permissions::FileSystemAccessMode::Write;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemAccessMode::Deny;
+use omc_protocol::permissions::FileSystemAccessMode::Read;
+use omc_protocol::permissions::FileSystemAccessMode::Write;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
 use pretty_assertions::assert_eq;
 
 fn policy(entries: &[(&AbsolutePathBuf, FileSystemAccessMode)]) -> FileSystemSandboxPolicy {

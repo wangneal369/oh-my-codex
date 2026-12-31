@@ -4,16 +4,16 @@ use std::future::Future;
 use std::path::Path;
 use std::path::PathBuf;
 
-use codex_apply_patch::CODEX_CORE_APPLY_PATCH_ARG1;
-use codex_async_utils::THREAD_STACK_SIZE_BYTES;
+use omc_apply_patch::CODEX_CORE_APPLY_PATCH_ARG1;
+use omc_async_utils::THREAD_STACK_SIZE_BYTES;
 #[cfg(unix)]
-use codex_exec_server::CODEX_ARG0_EXEC_HELPER_ARG1;
-use codex_exec_server::CODEX_FS_HELPER_ARG1;
-use codex_install_context::InstallContext;
-use codex_sandboxing::linux::CODEX_LINUX_SANDBOX_ARG0;
-use codex_utils_home_dir::find_codex_home;
+use omc_exec_server::CODEX_ARG0_EXEC_HELPER_ARG1;
+use omc_exec_server::CODEX_FS_HELPER_ARG1;
+use omc_install_context::InstallContext;
+use omc_sandboxing::linux::CODEX_LINUX_SANDBOX_ARG0;
+use omc_utils_home_dir::find_codex_home;
 #[cfg(target_os = "windows")]
-use codex_windows_sandbox::CODEX_WINDOWS_SANDBOX_ARG1;
+use omc_windows_sandbox::CODEX_WINDOWS_SANDBOX_ARG1;
 #[cfg(unix)]
 use std::os::unix::fs::symlink;
 #[cfg(windows)]
@@ -82,7 +82,7 @@ pub fn arg0_dispatch() -> Option<Arg0PathEntryGuard> {
     }
 
     #[cfg(target_os = "linux")]
-    codex_utils_pty::init_spawn_helper(std::env::args_os());
+    omc_utils_pty::init_spawn_helper(std::env::args_os());
     // Determine if we were invoked via the special alias.
     let mut args = std::env::args_os();
     let argv0 = args.next().unwrap_or_default();
@@ -101,30 +101,30 @@ pub fn arg0_dispatch() -> Option<Arg0PathEntryGuard> {
             .take_while(|arg| arg != "--")
             .any(|arg| arg == marker.as_str())
         {
-            codex_linux_sandbox::run_main();
+            omc_linux_sandbox::run_main();
         }
     }
     if exe_name == CODEX_LINUX_SANDBOX_ARG0 {
         // Safety: [`run_main`] never returns.
-        codex_linux_sandbox::run_main();
+        omc_linux_sandbox::run_main();
     } else if exe_name == APPLY_PATCH_ARG0 || exe_name == MISSPELLED_APPLY_PATCH_ARG0 {
-        codex_apply_patch::main();
+        omc_apply_patch::main();
     }
 
     let argv1 = args.next().unwrap_or_default();
-    if argv1 == codex_sandboxing::CODEX_WINDOWS_MXC_ARG1 {
-        codex_sandboxing::run_windows_mxc_main();
+    if argv1 == omc_sandboxing::CODEX_WINDOWS_MXC_ARG1 {
+        omc_sandboxing::run_windows_mxc_main();
     }
     #[cfg(unix)]
     if argv1 == CODEX_ARG0_EXEC_HELPER_ARG1 {
-        codex_exec_server::run_arg0_exec_helper_main();
+        omc_exec_server::run_arg0_exec_helper_main();
     }
     if argv1 == CODEX_FS_HELPER_ARG1 {
-        codex_exec_server::run_fs_helper_main();
+        omc_exec_server::run_fs_helper_main();
     }
     #[cfg(target_os = "windows")]
     if argv1 == CODEX_WINDOWS_SANDBOX_ARG1 {
-        codex_windows_sandbox::run_windows_sandbox_wrapper_main();
+        omc_windows_sandbox::run_windows_sandbox_wrapper_main();
     }
     if argv1 == CODEX_CORE_APPLY_PATCH_ARG1 {
         let patch_arg = args.next().and_then(|s| s.to_str().map(str::to_owned));
@@ -132,7 +132,7 @@ pub fn arg0_dispatch() -> Option<Arg0PathEntryGuard> {
             Some(patch_arg) => {
                 let mut stdout = std::io::stdout();
                 let mut stderr = std::io::stderr();
-                let cwd = match codex_utils_absolute_path::AbsolutePathBuf::current_dir() {
+                let cwd = match omc_utils_absolute_path::AbsolutePathBuf::current_dir() {
                     Ok(cwd) => cwd,
                     Err(_) => std::process::exit(1),
                 };
@@ -144,12 +144,12 @@ pub fn arg0_dispatch() -> Option<Arg0PathEntryGuard> {
                     Err(_) => std::process::exit(1),
                 };
                 let cwd = cwd.into();
-                match runtime.block_on(codex_apply_patch::apply_patch(
+                match runtime.block_on(omc_apply_patch::apply_patch(
                     &patch_arg,
                     &cwd,
                     &mut stdout,
                     &mut stderr,
-                    codex_exec_server::LOCAL_FS.as_ref(),
+                    omc_exec_server::LOCAL_FS.as_ref(),
                     /*sandbox*/ None,
                 )) {
                     Ok(_) => 0,
@@ -210,7 +210,7 @@ fn prepare_path_env_var_with_aliases(
 ///
 /// When the current executable is invoked through the hard-link or alias named
 /// `codex-linux-sandbox` we *directly* execute
-/// [`codex_linux_sandbox::run_main`] (which never returns). Otherwise we:
+/// [`omc_linux_sandbox::run_main`] (which never returns). Otherwise we:
 ///
 /// 1.  Load `.env` values from `~/.codex/.env` before creating any threads.
 /// 2.  Spawn a main runtime thread with a controlled stack size.
@@ -222,7 +222,7 @@ fn prepare_path_env_var_with_aliases(
 /// 5.  Execute the provided async `main_fn` inside that runtime, forwarding any
 ///     error. Note that `main_fn` receives [`Arg0DispatchPaths`], which
 ///     contains the helper executable paths needed to construct
-///     [`codex_core::config::Config`].
+///     [`omc_core::config::Config`].
 ///
 /// This function should be used to wrap any `main()` function in binary crates
 /// in this workspace that depends on these helper CLIs.
@@ -239,9 +239,9 @@ where
 
     #[cfg(target_os = "linux")]
     if let Some(exe) = &current_exe {
-        let seal_bwrap = codex_linux_sandbox::prepare_bundled_bwrap(exe);
+        let seal_bwrap = omc_linux_sandbox::prepare_bundled_bwrap(exe);
         let alias = linux_sandbox_exe_path(path_entry_guard.as_ref(), /*current_exe*/ None);
-        codex_sandboxing::linux::register_self_helper(exe.clone(), alias, seal_bwrap);
+        omc_sandboxing::linux::register_self_helper(exe.clone(), alias, seal_bwrap);
     }
 
     // Regular invocation. Run the async entry point on a thread with the same
@@ -601,10 +601,10 @@ mod tests {
     use super::linux_sandbox_exe_path;
     use super::run_main_with_arg0_guard;
     use anyhow::ensure;
-    use codex_install_context::CodexPackageLayout;
-    use codex_install_context::InstallContext;
-    use codex_install_context::InstallMethod;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_install_context::CodexPackageLayout;
+    use omc_install_context::InstallContext;
+    use omc_install_context::InstallMethod;
+    use omc_utils_absolute_path::AbsolutePathBuf;
     use pretty_assertions::assert_eq;
     use std::fs;
     use std::fs::File;
@@ -678,7 +678,7 @@ mod tests {
             .ok_or_else(|| anyhow::anyhow!("missing Windows system root"))?;
         let command_shell = PathBuf::from(system_root).join("System32").join("cmd.exe");
         let executable = executable_directory.join("cmd.exe");
-        codex_utils_cargo_bin::copy_executable(&command_shell, &executable)?;
+        omc_utils_cargo_bin::copy_executable(&command_shell, &executable)?;
 
         let batch_path = alias_directory.join("apply_patch.bat");
         let executable_path = super::windows_batch_executable_path(&executable, &alias_directory);

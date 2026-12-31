@@ -4,12 +4,12 @@
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 
-use codex_extension_api::ExtensionData;
-use codex_history::InitialHistory;
-use codex_otel::SubagentTurnStatus;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
+use omc_extension_api::ExtensionData;
+use omc_history::InitialHistory;
+use omc_otel::SubagentTurnStatus;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
 
 use crate::session::turn_context::TurnContext;
 

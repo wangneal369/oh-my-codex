@@ -1,7 +1,7 @@
 use super::*;
-use codex_protocol::AgentPath;
-use codex_protocol::error::AgentErrorContext;
-use codex_protocol::error::CodexErrorDetails;
+use omc_protocol::AgentPath;
+use omc_protocol::error::AgentErrorContext;
+use omc_protocol::error::CodexErrorDetails;
 use pretty_assertions::assert_eq;
 use std::collections::HashSet;
 

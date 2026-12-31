@@ -3,13 +3,13 @@
 
 use std::sync::Arc;
 
-use codex_environment_id::EnvironmentNames;
-use codex_exec_server::Environment;
-use codex_exec_server::EnvironmentConnectionState;
-use codex_protocol::capabilities::EnvironmentCapabilityRoots;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_utils_output_truncation::ErrorContextBudget;
+use omc_environment_id::EnvironmentNames;
+use omc_exec_server::Environment;
+use omc_exec_server::EnvironmentConnectionState;
+use omc_protocol::capabilities::EnvironmentCapabilityRoots;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_utils_output_truncation::ErrorContextBudget;
 use futures::FutureExt;
 
 use super::PendingConfiguration;

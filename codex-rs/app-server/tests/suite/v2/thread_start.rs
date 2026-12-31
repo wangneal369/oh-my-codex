@@ -7,59 +7,59 @@ use app_test_support::TestAppServer;
 use app_test_support::create_mock_responses_server_repeating_assistant;
 use app_test_support::to_response;
 use app_test_support::write_chatgpt_auth;
-use codex_app_server_protocol::ApprovalsReviewer;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ConfigWarningNotification;
-use codex_app_server_protocol::HooksListParams;
-use codex_app_server_protocol::HooksListResponse;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::JSONRPCNotification;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::ListMcpServerStatusParams;
-use codex_app_server_protocol::ListMcpServerStatusResponse;
-use codex_app_server_protocol::McpServerStartupState;
-use codex_app_server_protocol::McpServerStatusDetail;
-use codex_app_server_protocol::McpServerStatusUpdatedNotification;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SandboxMode;
+use omc_app_server_protocol::ApprovalsReviewer;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ConfigWarningNotification;
+use omc_app_server_protocol::HooksListParams;
+use omc_app_server_protocol::HooksListResponse;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::JSONRPCNotification;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::ListMcpServerStatusParams;
+use omc_app_server_protocol::ListMcpServerStatusResponse;
+use omc_app_server_protocol::McpServerStartupState;
+use omc_app_server_protocol::McpServerStatusDetail;
+use omc_app_server_protocol::McpServerStatusUpdatedNotification;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SandboxMode;
 #[cfg(not(windows))]
-use codex_app_server_protocol::SandboxPolicy;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::TextPosition;
-use codex_app_server_protocol::TextRange;
-use codex_app_server_protocol::ThreadClosedNotification;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadListResponse;
-use codex_app_server_protocol::ThreadMetadataUpdateParams;
-use codex_app_server_protocol::ThreadMetadataUpdateResponse;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadSource;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::ThreadStartSource;
-use codex_app_server_protocol::ThreadStartedNotification;
-use codex_app_server_protocol::ThreadStatus;
-use codex_app_server_protocol::ThreadStatusChangedNotification;
-use codex_app_server_protocol::ThreadUnsubscribeParams;
-use codex_app_server_protocol::ThreadUnsubscribeResponse;
-use codex_app_server_protocol::TurnEnvironmentParams;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::UserInput as V2UserInput;
-use codex_config::loader::project_trust_key;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_core::config::set_project_trust_level;
-use codex_exec_server::LOCAL_FS;
-use codex_git_utils::resolve_root_git_project_for_trust;
-use codex_login::REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR;
-use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
-use codex_protocol::config_types::TrustLevel;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_app_server_protocol::SandboxPolicy;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::TextPosition;
+use omc_app_server_protocol::TextRange;
+use omc_app_server_protocol::ThreadClosedNotification;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadListResponse;
+use omc_app_server_protocol::ThreadMetadataUpdateParams;
+use omc_app_server_protocol::ThreadMetadataUpdateResponse;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadSource;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::ThreadStartSource;
+use omc_app_server_protocol::ThreadStartedNotification;
+use omc_app_server_protocol::ThreadStatus;
+use omc_app_server_protocol::ThreadStatusChangedNotification;
+use omc_app_server_protocol::ThreadUnsubscribeParams;
+use omc_app_server_protocol::ThreadUnsubscribeResponse;
+use omc_app_server_protocol::TurnEnvironmentParams;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::UserInput as V2UserInput;
+use omc_config::loader::project_trust_key;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_core::config::set_project_trust_level;
+use omc_exec_server::LOCAL_FS;
+use omc_git_utils::resolve_root_git_project_for_trust;
+use omc_login::REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR;
+use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
+use omc_protocol::config_types::TrustLevel;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
+use omc_protocol::openai_models::ReasoningEffort;
 use core_test_support::stdio_server_bin;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
@@ -561,7 +561,7 @@ async fn thread_start_defaults_to_review_for_effective_workspace_roots() -> Resu
         assert_eq!(
             (response.sandbox, response.approvals_reviewer),
             (
-                codex_app_server_protocol::SandboxPolicy::ReadOnly {
+                omc_app_server_protocol::SandboxPolicy::ReadOnly {
                     network_access: false,
                 },
                 ApprovalsReviewer::User,
@@ -586,7 +586,7 @@ async fn thread_start_defaults_to_review_for_effective_workspace_roots() -> Resu
             Some(json!({"environmentId": "other", "execServerUrl": "ws://127.0.0.1:1"})),
         )
         .await?;
-    let _: codex_app_server_protocol::EnvironmentAddResponse = server.read_response(id).await?;
+    let _: omc_app_server_protocol::EnvironmentAddResponse = server.read_response(id).await?;
     let id = server.send_thread_start_request(params.clone()).await?;
     let implicit: ThreadStartResponse = server.read_response(id).await?;
     let environments = implicit
@@ -801,8 +801,8 @@ async fn thread_start_history_mode_accepts_legacy_and_paginated() -> Result<()> 
 #[cfg(unix)]
 #[tokio::test]
 async fn thread_start_preserves_unset_tmpdir_for_default_workspace_filesystem() -> Result<()> {
-    use codex_protocol::permissions::FileSystemSpecialPath::SlashTmp;
-    use codex_protocol::permissions::FileSystemSpecialPath::Tmpdir;
+    use omc_protocol::permissions::FileSystemSpecialPath::SlashTmp;
+    use omc_protocol::permissions::FileSystemSpecialPath::Tmpdir;
 
     core_test_support::skip_if_remote!(
         Ok(()),
@@ -909,7 +909,7 @@ async fn thread_start_accepts_absolute_runtime_workspace_roots() -> Result<()> {
     let invalid_id = mcp
         .send_thread_start_request(ThreadStartParams {
             runtime_workspace_roots: Some(vec![
-                codex_utils_path_uri::LegacyAppPathString::from_string("relative"),
+                omc_utils_path_uri::LegacyAppPathString::from_string("relative"),
             ]),
             ..Default::default()
         })
@@ -1951,7 +1951,7 @@ model_reasoning_effort = "high"
     if cfg!(windows) {
         assert_eq!(
             first_response.sandbox,
-            codex_app_server_protocol::SandboxPolicy::ReadOnly {
+            omc_app_server_protocol::SandboxPolicy::ReadOnly {
                 network_access: false,
             }
         );
@@ -2019,7 +2019,7 @@ required = true
 
     assert_eq!(
         sandbox,
-        codex_app_server_protocol::SandboxPolicy::ReadOnly {
+        omc_app_server_protocol::SandboxPolicy::ReadOnly {
             network_access: false,
         }
     );
@@ -2084,7 +2084,7 @@ async fn thread_start_with_nested_git_cwd_respects_effective_permissions_for_pro
     if cfg!(windows) {
         assert_eq!(
             sandbox,
-            codex_app_server_protocol::SandboxPolicy::ReadOnly {
+            omc_app_server_protocol::SandboxPolicy::ReadOnly {
                 network_access: false,
             }
         );
@@ -2125,7 +2125,7 @@ async fn thread_start_projectless_does_not_preapprove_later_project_config() -> 
         .await?;
     assert_eq!(
         response.sandbox,
-        codex_app_server_protocol::SandboxPolicy::DangerFullAccess
+        omc_app_server_protocol::SandboxPolicy::DangerFullAccess
     );
     assert_eq!(std::fs::read_to_string(&config_path)?, config_before);
 
@@ -2172,7 +2172,7 @@ async fn thread_start_can_reject_implicit_project_trust() -> Result<()> {
     let response = mcp.start_thread(guarded.clone()).await?;
     assert_eq!(
         response.sandbox,
-        codex_app_server_protocol::SandboxPolicy::DangerFullAccess
+        omc_app_server_protocol::SandboxPolicy::DangerFullAccess
     );
     assert_eq!(std::fs::read_to_string(&config_path)?, config_before);
 

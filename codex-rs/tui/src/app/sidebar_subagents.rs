@@ -7,9 +7,9 @@ use crate::backend_id::ThreadKey;
 use crate::keymap::ListAction;
 use crate::sidebar_chooser::AgentRow;
 use crate::sidebar_tab_strip::SidebarTab;
-use codex_app_server_protocol::CollabAgentStatus;
-use codex_app_server_protocol::CollabAgentTool;
-use codex_app_server_protocol::ThreadStatus;
+use omc_app_server_protocol::CollabAgentStatus;
+use omc_app_server_protocol::CollabAgentTool;
+use omc_app_server_protocol::ThreadStatus;
 use std::collections::HashSet;
 
 #[path = "sidebar_agent_status.rs"]
@@ -326,7 +326,7 @@ impl App {
     pub(in crate::app) fn restore_sidebar_agent_outcomes(
         &mut self,
         root: ThreadId,
-        turns: &[codex_app_server_protocol::Turn],
+        turns: &[omc_app_server_protocol::Turn],
         source: OutcomeReplay,
     ) {
         let mut restored = HashMap::new();

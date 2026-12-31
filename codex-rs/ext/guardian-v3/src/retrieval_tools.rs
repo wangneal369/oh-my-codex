@@ -3,20 +3,20 @@ use crate::GUARDIAN_BOARD_NAMESPACE;
 use crate::LiveDelivery;
 use crate::inbox::ActorInbox;
 use anyhow::ensure;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ToolContributor;
-use codex_message_board::AgentMessageBoard;
-use codex_message_board::MessageBoardTool;
-use codex_message_board::Page;
-use codex_message_board::PageRequest;
-use codex_message_board::SubscriptionChange;
-use codex_message_board::message_board_tools;
-use codex_protocol::AgentPath;
-use codex_protocol::ThreadId;
-use codex_protocol::error::Result as CodexResult;
-use codex_tools::ToolExecutor;
-use codex_tools::ToolName;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ToolContributor;
+use omc_message_board::AgentMessageBoard;
+use omc_message_board::MessageBoardTool;
+use omc_message_board::Page;
+use omc_message_board::PageRequest;
+use omc_message_board::SubscriptionChange;
+use omc_message_board::message_board_tools;
+use omc_protocol::AgentPath;
+use omc_protocol::ThreadId;
+use omc_protocol::error::Result as CodexResult;
+use omc_tools::ToolExecutor;
+use omc_tools::ToolName;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -81,7 +81,7 @@ impl LiveRetrievalBinding {
             return self.inbox.subscribed_channels(page);
         };
         let channels = channels.lock().unwrap_or_else(PoisonError::into_inner);
-        codex_message_board::paginate(page, channels.iter().cloned())
+        omc_message_board::paginate(page, channels.iter().cloned())
     }
 
     pub(super) async fn set_subscription(
@@ -95,7 +95,7 @@ impl LiveRetrievalBinding {
         let mut channels = channels.lock().unwrap_or_else(PoisonError::into_inner);
         match change {
             SubscriptionChange::Subscribe => {
-                codex_message_board::validate_channel(&channel)?;
+                omc_message_board::validate_channel(&channel)?;
                 Ok(channels.insert(channel))
             }
             SubscriptionChange::Unsubscribe => {

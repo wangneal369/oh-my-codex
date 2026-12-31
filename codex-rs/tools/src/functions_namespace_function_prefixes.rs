@@ -5,7 +5,7 @@ use crate::ResponsesApiNamespaceTool;
 use crate::ToolName;
 use crate::ToolSpec;
 use crate::indirect_namespace_prefixes::prepend;
-use codex_protocol::openai_models::ToolDescriptionPrefixes;
+use omc_protocol::openai_models::ToolDescriptionPrefixes;
 use std::collections::BTreeMap;
 
 /// Trimmed description prefixes for the available `functions.*` tools.

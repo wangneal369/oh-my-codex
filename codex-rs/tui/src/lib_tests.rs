@@ -6,13 +6,13 @@ use super::*;
 use crate::legacy_core::config::ConfigBuilder;
 use crate::legacy_core::config::ConfigOverrides;
 use clap::Parser;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::Turn;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::Turn;
+use omc_utils_absolute_path::test_support::PathExt;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 use uuid::Uuid;
@@ -245,18 +245,18 @@ pub(crate) fn write_session_rollout(
         .ok_or_else(|| color_eyre::eyre::eyre!("rollout path is missing a parent directory"))?;
     std::fs::create_dir_all(parent)?;
 
-    let session_meta = codex_protocol::protocol::SessionMeta {
+    let session_meta = omc_protocol::protocol::SessionMeta {
         session_id: thread_id.into(),
         id: thread_id,
         timestamp: meta_rfc3339.to_string(),
         cwd: cwd.to_path_buf(),
         originator: "codex".to_string(),
         cli_version: "0.0.0".to_string(),
-        source: codex_protocol::protocol::SessionSource::Cli,
+        source: omc_protocol::protocol::SessionSource::Cli,
         model_provider: Some(model_provider.to_string()),
         ..Default::default()
     };
-    let session_meta = serde_json::to_value(codex_protocol::protocol::SessionMetaLine {
+    let session_meta = serde_json::to_value(omc_protocol::protocol::SessionMetaLine {
         meta: session_meta,
         git: None,
     })?;
@@ -317,7 +317,7 @@ async fn startup_services_use_final_cloud_managed_http_policy() -> color_eyre::R
             codex_home.path(),
             /*cwd*/ None,
             Vec::new(),
-            codex_config::ConfigLoadOptions {
+            omc_config::ConfigLoadOptions {
                 loader_overrides: loader_overrides.clone(),
                 ..Default::default()
             },
@@ -332,7 +332,7 @@ async fn startup_services_use_final_cloud_managed_http_policy() -> color_eyre::R
                 .as_ref(),
         )?;
         let cloud_config_bundle =
-                codex_config::test_support::CloudConfigBundleFixture::loader_with_enterprise_requirement(
+                omc_config::test_support::CloudConfigBundleFixture::loader_with_enterprise_requirement(
                     format!("[features]\nrespect_system_proxy = {managed_respect_system_proxy}\n"),
                 );
         let config = ConfigBuilder::default()
@@ -383,7 +383,7 @@ pub(crate) async fn start_test_embedded_app_server(
         CloudConfigBundleLoader::default(),
         Arc::new(EnvironmentManager::default_for_tests()),
         Default::default(),
-        &mut codex_app_server_client::EmbeddedStorage::default(),
+        &mut omc_app_server_client::EmbeddedStorage::default(),
     )
     .await
 }
@@ -869,7 +869,7 @@ async fn fork_last_filters_latest_session_by_cwd_unless_show_all() -> color_eyre
         .await?;
     config
         .features
-        .enable(codex_features::Feature::LocalThreadStoreCompression)?;
+        .enable(omc_features::Feature::LocalThreadStoreCompression)?;
     let model_provider = config.model_provider_id.as_str();
     let project_thread_id = write_session_rollout(
         temp_dir.path(),
@@ -906,7 +906,7 @@ async fn fork_last_filters_latest_session_by_cwd_unless_show_all() -> color_eyre
 
     let mut app_server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::InProcess(
+        omc_app_server_client::AppServerClient::InProcess(
             start_test_embedded_app_server(config.clone()).await?,
         ),
         ThreadParamsMode::Embedded,
@@ -970,7 +970,7 @@ async fn latest_session_lookup_falls_back_for_rollout_missing_from_state_db()
         .await?;
     let mut app_server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::InProcess(
+        omc_app_server_client::AppServerClient::InProcess(
             start_test_embedded_app_server(config.clone()).await?,
         ),
         ThreadParamsMode::Embedded,
@@ -1212,7 +1212,7 @@ async fn resume_picker_loads_complete_paginated_and_legacy_transcripts() -> colo
                     .any(|item| {
                         matches!(
                             item,
-                            codex_app_server_protocol::ThreadItemPayload::UserMessage { .. }
+                            omc_app_server_protocol::ThreadItemPayload::UserMessage { .. }
                         )
                     })
             );
@@ -1272,7 +1272,7 @@ async fn embedded_state_db_failure_is_typed_for_cli_recovery() -> color_eyre::Re
     let mut config = build_config(&temp_dir).await?;
     let parent = temp_dir.path().join("blocked");
     std::fs::write(&parent, "occupied")?;
-    let sqlite = codex_state::SqliteConfig::new_for_testing(parent.join("child").as_path().abs());
+    let sqlite = omc_state::SqliteConfig::new_for_testing(parent.join("child").as_path().abs());
     config.sqlite = sqlite.clone();
     let error = start_test_embedded_app_server(config)
         .await
@@ -1303,7 +1303,7 @@ async fn embedded_start_rebuilds_a_corrupt_logs_database() -> color_eyre::Result
     let mut config = build_config(&temp_dir).await?;
     let sqlite_home = temp_dir.path().join("sqlite-home");
     std::fs::create_dir_all(&sqlite_home)?;
-    let sqlite = codex_state::SqliteConfig::new_for_testing(sqlite_home.as_path().abs());
+    let sqlite = omc_state::SqliteConfig::new_for_testing(sqlite_home.as_path().abs());
     let logs_db_path = sqlite.logs_db_path();
     std::fs::write(&logs_db_path, "not a sqlite database")?;
     config.sqlite = sqlite;

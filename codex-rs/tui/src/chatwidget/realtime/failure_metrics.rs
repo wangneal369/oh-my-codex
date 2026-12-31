@@ -59,23 +59,23 @@ impl RealtimeFailureCause {
     }
 }
 
-impl From<codex_realtime_webrtc::ConnectionError> for RealtimeFailureCause {
-    fn from(error: codex_realtime_webrtc::ConnectionError) -> Self {
+impl From<omc_realtime_webrtc::ConnectionError> for RealtimeFailureCause {
+    fn from(error: omc_realtime_webrtc::ConnectionError) -> Self {
         match error {
-            codex_realtime_webrtc::ConnectionError::VoiceInUse => Self::VoiceInUse,
-            codex_realtime_webrtc::ConnectionError::NegotiationTimedOut => {
+            omc_realtime_webrtc::ConnectionError::VoiceInUse => Self::VoiceInUse,
+            omc_realtime_webrtc::ConnectionError::NegotiationTimedOut => {
                 Self::NegotiationTimedOut
             }
-            codex_realtime_webrtc::ConnectionError::Failed => Self::ConnectionUnknown,
-            codex_realtime_webrtc::ConnectionError::HelperStartup => Self::HelperStartup,
-            codex_realtime_webrtc::ConnectionError::RuntimeInitialization => {
+            omc_realtime_webrtc::ConnectionError::Failed => Self::ConnectionUnknown,
+            omc_realtime_webrtc::ConnectionError::HelperStartup => Self::HelperStartup,
+            omc_realtime_webrtc::ConnectionError::RuntimeInitialization => {
                 Self::RuntimeInitialization
             }
-            codex_realtime_webrtc::ConnectionError::Transport => Self::Transport,
-            codex_realtime_webrtc::ConnectionError::AudioDevices => Self::AudioDevices,
-            codex_realtime_webrtc::ConnectionError::AudioControls => Self::AudioControls,
-            codex_realtime_webrtc::ConnectionError::AudioSession => Self::AudioSession,
-            codex_realtime_webrtc::ConnectionError::Shutdown => Self::Shutdown,
+            omc_realtime_webrtc::ConnectionError::Transport => Self::Transport,
+            omc_realtime_webrtc::ConnectionError::AudioDevices => Self::AudioDevices,
+            omc_realtime_webrtc::ConnectionError::AudioControls => Self::AudioControls,
+            omc_realtime_webrtc::ConnectionError::AudioSession => Self::AudioSession,
+            omc_realtime_webrtc::ConnectionError::Shutdown => Self::Shutdown,
         }
     }
 }

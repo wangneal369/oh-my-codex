@@ -13,13 +13,13 @@
 
 use crate::session::session::Session;
 use crate::session::step_context::StepContext;
-use codex_api::HostedFileUploadContext;
-use codex_api::OPENAI_FILE_UPLOAD_LIMIT_BYTES;
-use codex_api::upload_openai_file;
-use codex_exec_server::GetMetadataOptions;
-use codex_login::CodexAuth;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_sandboxing::policy_transforms::effective_file_system_sandbox_policy;
+use omc_api::HostedFileUploadContext;
+use omc_api::OPENAI_FILE_UPLOAD_LIMIT_BYTES;
+use omc_api::upload_openai_file;
+use omc_exec_server::GetMetadataOptions;
+use omc_login::CodexAuth;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_sandboxing::policy_transforms::effective_file_system_sandbox_policy;
 use serde_json::Value as JsonValue;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -244,11 +244,11 @@ async fn build_uploaded_argument_value(
     let runtime = if turn_context
         .config
         .features
-        .enabled(codex_features::Feature::RuntimeAgentInstances)
-        && codex_http_client::classify_openai_api_url(&turn_context.config.chatgpt_base_url)
-            != codex_http_client::OpenAiDestination::Other
+        .enabled(omc_features::Feature::RuntimeAgentInstances)
+        && omc_http_client::classify_openai_api_url(&turn_context.config.chatgpt_base_url)
+            != omc_http_client::OpenAiDestination::Other
     {
-        codex_model_provider::validate_runtime_destination(Some(
+        omc_model_provider::validate_runtime_destination(Some(
             &turn_context.config.chatgpt_base_url,
         ))
         .map_err(|error| contextualize_error(error.to_string()))?;
@@ -259,7 +259,7 @@ async fn build_uploaded_argument_value(
     } else {
         None
     };
-    let upload_auth = codex_model_provider::auth_provider_for_request(
+    let upload_auth = omc_model_provider::auth_provider_for_request(
         auth,
         runtime.as_ref(),
         &http::HeaderMap::new(),
@@ -310,8 +310,8 @@ mod tests {
     use super::*;
     use crate::session::tests::make_session_and_context;
     use crate::session::turn_context::TurnContext;
-    use codex_utils_absolute_path::AbsolutePathBuf;
-    use codex_utils_path_uri::PathUri;
+    use omc_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_path_uri::PathUri;
     use pretty_assertions::assert_eq;
     use std::path::Path;
     use std::sync::Arc;

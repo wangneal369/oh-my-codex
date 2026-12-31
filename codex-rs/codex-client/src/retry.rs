@@ -1,6 +1,6 @@
-use codex_http_client::Request;
-use codex_http_client::RetryAfter;
-use codex_http_client::TransportError;
+use omc_http_client::Request;
+use omc_http_client::RetryAfter;
+use omc_http_client::TransportError;
 use rand::Rng;
 use std::future::Future;
 use std::time::Duration;

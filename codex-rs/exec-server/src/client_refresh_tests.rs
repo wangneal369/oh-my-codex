@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use anyhow::Result;
 use bytes::Bytes;
-use codex_config::ScopedSkillsConfig;
+use omc_config::ScopedSkillsConfig;
 use futures::future::BoxFuture;
 use pretty_assertions::assert_eq;
 use test_case::test_case;
@@ -29,8 +29,8 @@ use crate::noise_relay::stream_handler::NoiseStreamHandler;
 use crate::relay::HarnessKeyValidator;
 use crate::relay::run_multiplexed_environment;
 use crate::server::ConnectionProcessor;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
 
 // These tests exercise real sockets, not keepalive deadlines. The shared unit-test
 // Pong timeout is only 100 ms and can expire during Noise handshakes under load.
@@ -351,7 +351,7 @@ async fn refresh_retires_a_still_connected_old_executor() -> Result<()> {
     let cache = crate::ExecutorCapabilityDiscoveryV2Cache::default();
     let request = crate::DiscoverV2CapabilitiesRequest {
         force_reload: false,
-        cwd: codex_utils_path_uri::PathUri::from_host_native_path(&root)?,
+        cwd: omc_utils_path_uri::PathUri::from_host_native_path(&root)?,
         sandbox: None,
     };
     let inventory = cache
@@ -467,7 +467,7 @@ async fn registration_renewal_recovers_the_session_and_running_process() -> Resu
             "-c".to_owned(),
             "IFS= read line; printf 'from-stdin:%s\\n' \"$line\"".to_owned(),
         ],
-        cwd: codex_utils_path_uri::PathUri::from_host_native_path(std::env::current_dir()?)?,
+        cwd: omc_utils_path_uri::PathUri::from_host_native_path(std::env::current_dir()?)?,
         shell_snapshot: None,
         env_policy: None,
         env: Default::default(),
@@ -937,7 +937,7 @@ async fn repeated_ready_preserves_policy_and_mcp_inputs_without_extending_policy
     };
     let environment = report_ready()?.expect("provisioned environment");
     let info = environment.info().await?;
-    let cwd = codex_utils_path_uri::PathUri::parse("file:///workspace")?;
+    let cwd = omc_utils_path_uri::PathUri::parse("file:///workspace")?;
     let ttl = Duration::from_millis(/*millis*/ 10);
     let log = tempfile::NamedTempFile::new()?;
     let subscriber = tracing_subscriber::fmt()
@@ -1062,13 +1062,13 @@ async fn refresh_before_startup_marks_startup_finished() -> Result<()> {
 
 struct ControlledRpc {
     client: ExecServerClient,
-    requests: tokio::sync::mpsc::Receiver<codex_exec_server_protocol::JSONRPCMessage>,
+    requests: tokio::sync::mpsc::Receiver<omc_exec_server_protocol::JSONRPCMessage>,
     responses: tokio::sync::mpsc::Sender<crate::connection::JsonRpcConnectionEvent>,
 }
 
 fn controlled_connection() -> (
     crate::connection::JsonRpcConnection,
-    tokio::sync::mpsc::Receiver<codex_exec_server_protocol::JSONRPCMessage>,
+    tokio::sync::mpsc::Receiver<omc_exec_server_protocol::JSONRPCMessage>,
     tokio::sync::mpsc::Sender<crate::connection::JsonRpcConnectionEvent>,
 ) {
     use crate::connection::JsonRpcConnection;
@@ -1087,8 +1087,8 @@ fn controlled_connection() -> (
 
 async fn controlled_rpc() -> Result<ControlledRpc> {
     use crate::connection::JsonRpcConnectionEvent;
-    use codex_exec_server_protocol::JSONRPCMessage;
-    use codex_exec_server_protocol::JSONRPCResponse;
+    use omc_exec_server_protocol::JSONRPCMessage;
+    use omc_exec_server_protocol::JSONRPCResponse;
     let (connection, mut requests, responses) = controlled_connection();
     let connecting = ExecServerClient::connect(connection, /*options*/ Default::default());
     tokio::pin!(connecting);
@@ -1122,8 +1122,8 @@ async fn checked_binary_file_reads_follow_the_resumed_transport() -> Result<()> 
     use crate::connection::JsonRpcConnectionEvent;
     use crate::protocol::EnvironmentInfo;
     use crate::rpc::RpcClient;
-    use codex_exec_server_protocol::JSONRPCMessage;
-    use codex_exec_server_protocol::JSONRPCResponse;
+    use omc_exec_server_protocol::JSONRPCMessage;
+    use omc_exec_server_protocol::JSONRPCResponse;
 
     let original = controlled_rpc().await?;
     // Environment info outlives an individual connection. A cached or echoed
@@ -1217,9 +1217,9 @@ async fn busy_noise_resume(
     use crate::client::recovery::reconnect_immediately;
     use crate::connection::JsonRpcConnectionEvent;
     use crate::rpc::RpcClient;
-    use codex_exec_server_protocol::JSONRPCError;
-    use codex_exec_server_protocol::JSONRPCMessage;
-    use codex_exec_server_protocol::JSONRPCResponse;
+    use omc_exec_server_protocol::JSONRPCError;
+    use omc_exec_server_protocol::JSONRPCMessage;
+    use omc_exec_server_protocol::JSONRPCResponse;
     let original = controlled_rpc().await?;
     let (connection, mut requests, responses) = controlled_connection();
     let (rpc, _events) = RpcClient::new(connection);
@@ -1340,10 +1340,10 @@ async fn queued_binary_read_on_executor_replacement(scenario: QueuedRead) -> Res
     use crate::FileSystemSandboxContext;
     use crate::connection::JsonRpcConnectionEvent;
     use crate::rpc::binary_response::BinaryFrame;
-    use codex_exec_server_protocol::JSONRPCMessage;
-    use codex_exec_server_protocol::JSONRPCResponse;
-    use codex_exec_server_protocol::RequestId;
-    use codex_protocol::models::PermissionProfile;
+    use omc_exec_server_protocol::JSONRPCMessage;
+    use omc_exec_server_protocol::JSONRPCResponse;
+    use omc_exec_server_protocol::RequestId;
+    use omc_protocol::models::PermissionProfile;
     use futures::TryStreamExt;
 
     let mut rpc = controlled_rpc().await?;
@@ -1415,8 +1415,8 @@ async fn queued_binary_read_on_executor_replacement(scenario: QueuedRead) -> Res
 )]
 async fn retirement_rejects_pending_mutation_before_stream_cleanup() -> Result<()> {
     use crate::connection::JsonRpcConnectionEvent;
-    use codex_exec_server_protocol::JSONRPCMessage;
-    use codex_exec_server_protocol::JSONRPCResponse;
+    use omc_exec_server_protocol::JSONRPCMessage;
+    use omc_exec_server_protocol::JSONRPCResponse;
     for response_queued in [false, true] {
         let mut rpc = controlled_rpc().await?;
         let call = rpc.client.fs_remove(crate::protocol::FsRemoveParams {
@@ -1472,8 +1472,8 @@ async fn retirement_rejects_pending_mutation_before_stream_cleanup() -> Result<(
 )]
 async fn retirement_rejects_pending_process_start_before_stream_cleanup() -> Result<()> {
     use crate::connection::JsonRpcConnectionEvent;
-    use codex_exec_server_protocol::JSONRPCMessage;
-    use codex_exec_server_protocol::JSONRPCResponse;
+    use omc_exec_server_protocol::JSONRPCMessage;
+    use omc_exec_server_protocol::JSONRPCResponse;
     for response_queued in [false, true] {
         let mut rpc = controlled_rpc().await?;
         let process_id = ProcessId::from("retired-process");
@@ -1560,7 +1560,7 @@ async fn application_policy_registry_denial_does_not_poison_later_noise_startup(
         .expect(1)
         .mount(&registry)
         .await;
-    let controller = codex_http_client::NetworkPolicyController::default();
+    let controller = omc_http_client::NetworkPolicyController::default();
     let policy = controller.policy();
     let factory = HttpClientFactory::new(OutboundProxyPolicy::ReqwestDefault)
         .with_network_policy(policy.clone());
@@ -1581,13 +1581,13 @@ async fn application_policy_registry_denial_does_not_poison_later_noise_startup(
     let error = client.get().await.err().unwrap();
     assert_eq!(
         error.application_network_policy_denial(),
-        Some(codex_http_client::NetworkPolicyDenied::Unavailable)
+        Some(omc_http_client::NetworkPolicyDenied::Unavailable)
     );
     assert!(!crate::client::is_retryable_recovery_error(&error));
     assert!(registry.received_requests().await.unwrap().is_empty());
     controller.publish(
         policy.revision(),
-        codex_http_client::DestinationPolicy::Unrestricted,
+        omc_http_client::DestinationPolicy::Unrestricted,
     );
     client.get().await?;
     Ok(())
@@ -1676,9 +1676,9 @@ async fn approved_file_read_never_crosses_a_reconnect() -> Result<()> {
     use crate::EnvironmentConfigReadParams;
     use crate::FileSystemSandboxContext;
     use crate::connection::JsonRpcConnectionEvent;
-    use codex_exec_server_protocol::JSONRPCMessage;
-    use codex_exec_server_protocol::JSONRPCResponse;
-    use codex_protocol::models::PermissionProfile;
+    use omc_exec_server_protocol::JSONRPCMessage;
+    use omc_exec_server_protocol::JSONRPCResponse;
+    use omc_protocol::models::PermissionProfile;
 
     let mut original = controlled_rpc().await?;
     let replacement = controlled_rpc().await?;

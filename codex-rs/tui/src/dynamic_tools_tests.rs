@@ -5,9 +5,9 @@ use crate::legacy_core::config::ConfigBuilder;
 use app_test_support::create_fake_paginated_rollout;
 use app_test_support::create_fake_rollout;
 use app_test_support::rollout_path;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::ServerNotification;
-use codex_protocol::ThreadId;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::ServerNotification;
+use omc_protocol::ThreadId;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
@@ -88,7 +88,7 @@ async fn test_server(
             "last_agent_message": "Persisted assistant output"
         }),
     ]) {
-        serde_json::from_value::<codex_protocol::protocol::EventMsg>(payload.clone())?;
+        serde_json::from_value::<omc_protocol::protocol::EventMsg>(payload.clone())?;
         records.push(json!({
             "timestamp": "2026-01-02T00:00:00Z",
             "ordinal": records.len(),
@@ -581,7 +581,7 @@ async fn task_creation_and_followup_start_background_turns() -> color_eyre::Resu
         .success
     );
 
-    let ephemeral: codex_app_server_protocol::ThreadStartResponse =
+    let ephemeral: omc_app_server_protocol::ThreadStartResponse =
         request(&server.request_handle(), |request_id| {
             ClientRequest::ThreadStart {
                 request_id,
@@ -602,20 +602,20 @@ async fn task_creation_and_followup_start_background_turns() -> color_eyre::Resu
     .await;
     assert!(!rejected.success);
 
-    let inherited_sandbox = codex_app_server_protocol::SandboxPolicy::WorkspaceWrite {
+    let inherited_sandbox = omc_app_server_protocol::SandboxPolicy::WorkspaceWrite {
         writable_roots: vec![
-            codex_utils_absolute_path::AbsolutePathBuf::from_absolute_path(codex_home.path())?
+            omc_utils_absolute_path::AbsolutePathBuf::from_absolute_path(codex_home.path())?
                 .into(),
         ],
         network_access: true,
         exclude_tmpdir_env_var: true,
         exclude_slash_tmp: true,
     };
-    request::<codex_app_server_protocol::ThreadSettingsUpdateResponse>(
+    request::<omc_app_server_protocol::ThreadSettingsUpdateResponse>(
         &server.request_handle(),
         |request_id| ClientRequest::ThreadSettingsUpdate {
             request_id,
-            params: codex_app_server_protocol::ThreadSettingsUpdateParams {
+            params: omc_app_server_protocol::ThreadSettingsUpdateParams {
                 thread_id: target.clone(),
                 sandbox_policy: Some(inherited_sandbox.clone()),
                 ..Default::default()

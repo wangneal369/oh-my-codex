@@ -2,7 +2,7 @@
 
 use super::ElicitationClientService;
 use crate::rmcp_client::ElicitationPauseState;
-use codex_protocol::mcp::OPENAI_ELICITATION_EXTENSION_ID;
+use omc_protocol::mcp::OPENAI_ELICITATION_EXTENSION_ID;
 use futures::TryFutureExt;
 use rmcp::RoleServer;
 use rmcp::model::CallToolRequestParams;

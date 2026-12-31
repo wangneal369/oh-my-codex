@@ -7,13 +7,13 @@ use std::sync::Arc;
 
 use crate::ACCOUNT_ROUTING_HEADER;
 use crate::WorkspaceRoutingContext;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::WorkspaceRouting;
-use codex_login::WorkspaceRoutingRequest;
-use codex_login::WorkspaceRoutingResolver;
-use codex_login::default_client::ClientRedirectPolicy;
-use codex_model_provider_info::ModelProviderInfo;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::WorkspaceRouting;
+use omc_login::WorkspaceRoutingRequest;
+use omc_login::WorkspaceRoutingResolver;
+use omc_login::default_client::ClientRedirectPolicy;
+use omc_model_provider_info::ModelProviderInfo;
 use pretty_assertions::assert_eq;
 
 use crate::create_model_provider;

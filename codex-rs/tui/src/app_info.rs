@@ -1,4 +1,4 @@
-use codex_app_server_protocol::AppInfo;
+use omc_app_server_protocol::AppInfo;
 
 pub(crate) fn app_info_from_api(app: AppInfo) -> AppInfo {
     app

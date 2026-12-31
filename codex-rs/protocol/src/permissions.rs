@@ -5,11 +5,11 @@ use std::io;
 use std::path::Path;
 use std::path::PathBuf;
 
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_absolute_path::canonicalize_preserving_symlinks;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::canonicalize_preserving_symlinks;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 use globset::Candidate;
 use globset::Glob;
 use globset::GlobBuilder;
@@ -63,6 +63,7 @@ pub(crate) enum LegacySandboxPolicyProjection<'a> {
 const PROTECTED_METADATA_GIT_PATH_NAME: &str = ".git";
 const PROTECTED_METADATA_AGENTS_PATH_NAME: &str = ".agents";
 const PROTECTED_METADATA_CODEX_PATH_NAME: &str = ".codex";
+const PROTECTED_METADATA_OMC_PATH_NAME: &str = ".omc";
 const PROTECTED_METADATA_AWS_PATH_NAME: &str = ".aws";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,17 +71,19 @@ pub(crate) enum ProtectedMetadata {
     Git,
     Agents,
     Codex,
+    Omc,
     Aws,
 }
 
 impl ProtectedMetadata {
-    const ALL: [Self; 4] = [Self::Git, Self::Agents, Self::Codex, Self::Aws];
+    const ALL: [Self; 5] = [Self::Git, Self::Agents, Self::Codex, Self::Omc, Self::Aws];
 
     const fn as_str(self) -> &'static str {
         match self {
             Self::Git => PROTECTED_METADATA_GIT_PATH_NAME,
             Self::Agents => PROTECTED_METADATA_AGENTS_PATH_NAME,
             Self::Codex => PROTECTED_METADATA_CODEX_PATH_NAME,
+            Self::Omc => PROTECTED_METADATA_OMC_PATH_NAME,
             Self::Aws => PROTECTED_METADATA_AWS_PATH_NAME,
         }
     }
@@ -88,8 +91,14 @@ impl ProtectedMetadata {
 
 /// Top-level workspace metadata paths that stay protected under writable roots.
 pub const PROTECTED_METADATA_PATH_NAMES: &[&str] = &{
-    let [git, agents, codex, aws] = ProtectedMetadata::ALL;
-    [git.as_str(), agents.as_str(), codex.as_str(), aws.as_str()]
+    let [git, agents, codex, omc, aws] = ProtectedMetadata::ALL;
+    [
+        git.as_str(),
+        agents.as_str(),
+        codex.as_str(),
+        omc.as_str(),
+        aws.as_str(),
+    ]
 };
 
 /// Returns true when a path basename is one of the protected workspace metadata names.
@@ -1071,6 +1080,7 @@ impl FileSystemSandboxPolicy {
         append_default_read_only_project_root_subpath_if_no_explicit_rule(&mut entries, ".git");
         append_default_read_only_project_root_subpath_if_no_explicit_rule(&mut entries, ".agents");
         append_default_read_only_project_root_subpath_if_no_explicit_rule(&mut entries, ".codex");
+        append_default_read_only_project_root_subpath_if_no_explicit_rule(&mut entries, ".omc");
         append_default_read_only_project_root_subpath_if_no_explicit_rule(&mut entries, ".aws");
         Self::restricted(entries)
     }

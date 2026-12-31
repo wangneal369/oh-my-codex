@@ -9,8 +9,8 @@ use crate::tools::context::ToolPayload;
 use crate::tools::handlers::McpHandler;
 use crate::tools::registry::CoreToolRuntime;
 use crate::turn_diff_tracker::TurnDiffTracker;
-use codex_tools::ToolName;
-use codex_utils_output_truncation::TruncationPolicy;
+use omc_tools::ToolName;
+use omc_utils_output_truncation::TruncationPolicy;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use tokio::sync::Mutex;
@@ -54,7 +54,7 @@ async fn node_review_uses_captured_action_settings(
         ModelsResponse {
             models: vec![reviewer],
         },
-        codex_models_manager::ModelOrigin::ExplicitConfig,
+        omc_models_manager::ModelOrigin::ExplicitConfig,
     );
     Arc::get_mut(&mut session)
         .expect("unique session")

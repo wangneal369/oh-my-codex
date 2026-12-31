@@ -1,5 +1,5 @@
 use crate::plugin_bundle_archive::unpack_npm_plugin_package;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use serde::Deserialize;
 use std::ffi::OsStr;
 use std::fs;
@@ -71,7 +71,7 @@ fn pack_npm_package(
         || package.to_string(),
         |version| format!("{package}@{version}"),
     );
-    let mut command = codex_utils_process::background_command(npm_command);
+    let mut command = omc_utils_process::background_command(npm_command);
     command
         .current_dir(destination)
         .arg("pack")

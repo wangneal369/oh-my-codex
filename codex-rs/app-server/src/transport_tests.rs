@@ -1,14 +1,14 @@
 use super::*;
-use codex_app_server_protocol::AuthRecoveryNotification;
-use codex_app_server_protocol::ConfigWarningNotification;
-use codex_app_server_protocol::McpToolCallProgressNotification;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ServerNotificationEnvelope;
-use codex_app_server_protocol::ThreadRealtimeStartedNotification;
-use codex_app_server_protocol::ThreadSearchPartialNotification;
-use codex_protocol::protocol::RealtimeConversationVersion;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::AuthRecoveryNotification;
+use omc_app_server_protocol::ConfigWarningNotification;
+use omc_app_server_protocol::McpToolCallProgressNotification;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ServerNotificationEnvelope;
+use omc_app_server_protocol::ThreadRealtimeStartedNotification;
+use omc_app_server_protocol::ThreadSearchPartialNotification;
+use omc_protocol::protocol::RealtimeConversationVersion;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use test_case::test_case;
@@ -353,7 +353,7 @@ async fn approval_fields_follow_each_recipient(audience: Audience) {
     ]);
     let message = OutgoingMessage::Request(ServerRequest::CommandExecutionRequestApproval {
         request_id: RequestId::Integer(1),
-        params: codex_app_server_protocol::CommandExecutionRequestApprovalParams {
+        params: omc_app_server_protocol::CommandExecutionRequestApprovalParams {
             kind: Default::default(),
             thread_id: "thr_123".to_string(),
             turn_id: "turn_123".to_string(),
@@ -366,9 +366,9 @@ async fn approval_fields_follow_each_recipient(audience: Audience) {
             command: Some("cat file".to_string()),
             cwd: Some(absolute_path("/tmp").into()),
             command_actions: None,
-            additional_permissions: Some(codex_app_server_protocol::AdditionalPermissionProfile {
+            additional_permissions: Some(omc_app_server_protocol::AdditionalPermissionProfile {
                 network: None,
-                file_system: Some(codex_app_server_protocol::AdditionalFileSystemPermissions {
+                file_system: Some(omc_app_server_protocol::AdditionalFileSystemPermissions {
                     read: Some(vec![absolute_path("/tmp/allowed").into()]),
                     write: None,
                     glob_scan_max_depth: None,

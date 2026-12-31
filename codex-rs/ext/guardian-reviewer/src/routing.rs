@@ -3,22 +3,22 @@
 
 use crate::ReviewDenials;
 use crate::ReviewHost;
-use codex_analytics::AnalyticsEventsClient;
-use codex_extension_api::ApprovalDecision;
-use codex_extension_api::ApprovalDecisionInput;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionMetrics;
-use codex_extension_api::ExtensionRegistry;
-use codex_extension_api::GuardianV2Enabled;
-use codex_extension_api::SynchronousApprovalReviewer;
-use codex_otel::SessionTelemetry;
-use codex_protocol::ThreadId;
-use codex_protocol::approvals::GuardianReviewReason;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::openai_models::CatalogModel;
-use codex_protocol::openai_models::GuardianScope;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::ReviewDecision;
+use omc_analytics::AnalyticsEventsClient;
+use omc_extension_api::ApprovalDecision;
+use omc_extension_api::ApprovalDecisionInput;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionMetrics;
+use omc_extension_api::ExtensionRegistry;
+use omc_extension_api::GuardianV2Enabled;
+use omc_extension_api::SynchronousApprovalReviewer;
+use omc_otel::SessionTelemetry;
+use omc_protocol::ThreadId;
+use omc_protocol::approvals::GuardianReviewReason;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::openai_models::CatalogModel;
+use omc_protocol::openai_models::GuardianScope;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::ReviewDecision;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
@@ -202,13 +202,13 @@ impl<H: ReviewHost> ReviewRequest<'_, H> {
         }
         if self.thread_store.get::<GuardianV2Enabled>().is_some() {
             self.analytics
-                .track_guardian_v2_event(codex_analytics::GuardianV2Event {
+                .track_guardian_v2_event(omc_analytics::GuardianV2Event {
                     thread_id: self.thread_id.to_string(),
                     turn_id: turn_id.to_owned(),
                     item_id: item_id.map(str::to_owned),
                     model: Some(self.model.slug.clone()),
-                    occurred_at_ms: codex_analytics::now_unix_millis(),
-                    kind: codex_analytics::GuardianV2EventKind::FastDecision {
+                    occurred_at_ms: omc_analytics::now_unix_millis(),
+                    kind: omc_analytics::GuardianV2EventKind::FastDecision {
                         decision: "approved",
                     },
                 });

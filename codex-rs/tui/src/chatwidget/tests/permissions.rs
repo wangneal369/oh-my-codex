@@ -1,15 +1,15 @@
 use super::*;
 use crate::legacy_core::config::PermissionProfileCatalogEntry;
 use crate::permission_discovery::PermissionDiscovery as Discovery;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY;
-use codex_protocol::models::ManagedFileSystemPermissions;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY;
+use omc_protocol::models::ManagedFileSystemPermissions;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
 use pretty_assertions::assert_eq;
 
 #[cfg(target_os = "windows")]
@@ -48,8 +48,8 @@ async fn diff_profile_requires_a_matching_local_daemon_workspace() {
     ))
     .unwrap();
     let cwd = chat.session_cwd().clone();
-    let mut environments = [codex_app_server_protocol::ThreadEnvironment {
-        environment_id: codex_exec_server::LOCAL_ENVIRONMENT_ID.into(),
+    let mut environments = [omc_app_server_protocol::ThreadEnvironment {
+        environment_id: omc_exec_server::LOCAL_ENVIRONMENT_ID.into(),
         cwd: cwd.clone().into(),
         runtime_workspace_roots: vec![cwd.clone().into()],
     }];
@@ -82,11 +82,11 @@ async fn diff_profile_requires_a_matching_local_daemon_workspace() {
     chat.default_environment_cwd = crate::session_state::default_environment_cwd(&environments);
     assert_eq!(chat.diff_permission_profile(), None);
     assert_eq!(chat.pull_request_lookup(), PullRequestLookup::DaemonDefault);
-    environments[0].environment_id = codex_exec_server::LOCAL_ENVIRONMENT_ID.into();
+    environments[0].environment_id = omc_exec_server::LOCAL_ENVIRONMENT_ID.into();
     chat.default_environment_cwd = crate::session_state::default_environment_cwd(&environments);
-    chat.config.config_layer_stack = codex_config::ConfigLayerStack::new(
-        vec![codex_config::ConfigLayerEntry::new(
-            codex_config::ConfigLayerSource::SessionFlags,
+    chat.config.config_layer_stack = omc_config::ConfigLayerStack::new(
+        vec![omc_config::ConfigLayerEntry::new(
+            omc_config::ConfigLayerSource::SessionFlags,
             toml::from_str(
                 r#"[permissions.project.filesystem]
 ":root" = "read""#,
@@ -126,7 +126,7 @@ async fn permission_discovery_uses_server_catalog_for_remote_custom_selection() 
     let mut discovery = Discovery::local(&chat.config);
     discovery
         .profiles
-        .push(codex_app_server_protocol::PermissionProfileSummary {
+        .push(omc_app_server_protocol::PermissionProfileSummary {
             id: "server-only".to_string(),
             description: Some("Description from the connected server.".to_string()),
             allowed: true,
@@ -139,8 +139,8 @@ async fn permission_discovery_uses_server_catalog_for_remote_custom_selection() 
         .unwrap(),
     );
     // Conflicting local availability must not disable server-provided choices.
-    chat.config.config_layer_stack = requirements_stack(codex_config::ConfigRequirementsToml {
-        allowed_sandbox_modes: Some(vec![codex_config::SandboxModeRequirement::ReadOnly]),
+    chat.config.config_layer_stack = requirements_stack(omc_config::ConfigRequirementsToml {
+        allowed_sandbox_modes: Some(vec![omc_config::SandboxModeRequirement::ReadOnly]),
         ..Default::default()
     });
     chat.thread_id = Some(ThreadId::new());
@@ -401,8 +401,8 @@ async fn permission_discovery_discards_stale_results_and_preserves_covering_moda
     chat.open_permissions_popup();
     let request_id = chat.permission_popup_request_id.unwrap();
     chat.on_request_user_input(crate::bottom_pane::UserInputRequest {
-        request_id: codex_app_server_protocol::RequestId::String("question".into()),
-        thread_id: codex_protocol::ThreadId::new(),
+        request_id: omc_app_server_protocol::RequestId::String("question".into()),
+        thread_id: omc_protocol::ThreadId::new(),
         questions: Vec::new(),
         is_blocking: true,
     });
@@ -410,7 +410,7 @@ async fn permission_discovery_discards_stale_results_and_preserves_covering_moda
     assert!(chat.bottom_pane.has_active_view());
     while rx.try_recv().is_ok() {}
     chat.dismiss_app_server_request(&ResolvedAppServerRequest::UserInput {
-        request_id: codex_app_server_protocol::RequestId::String("question".into()),
+        request_id: omc_app_server_protocol::RequestId::String("question".into()),
     });
     assert!(!chat.bottom_pane.has_active_view());
     assert!(
@@ -501,12 +501,12 @@ fn app_server_workspace_write_profile(extra_root: AbsolutePathBuf) -> Permission
 }
 
 pub(super) fn requirements_stack(
-    requirements_toml: codex_config::ConfigRequirementsToml,
+    requirements_toml: omc_config::ConfigRequirementsToml,
 ) -> ConfigLayerStack {
-    let mut requirements_with_sources = codex_config::ConfigRequirementsWithSources::default();
+    let mut requirements_with_sources = omc_config::ConfigRequirementsWithSources::default();
     requirements_with_sources
         .merge_unset_fields(RequirementSource::Unknown, requirements_toml.clone());
-    let requirements = codex_config::ConfigRequirements::try_from(requirements_with_sources)
+    let requirements = omc_config::ConfigRequirements::try_from(requirements_with_sources)
         .expect("windows sandbox requirements");
 
     ConfigLayerStack::new(Vec::new(), requirements, requirements_toml)
@@ -553,10 +553,10 @@ async fn profile_permissions_selection_popup_snapshot() {
 async fn profile_permissions_selection_popup_with_disallowed_full_access_snapshot() {
     let (mut chat, _rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
     chat.config.explicit_permission_profile_mode = true;
-    chat.config.config_layer_stack = requirements_stack(codex_config::ConfigRequirementsToml {
+    chat.config.config_layer_stack = requirements_stack(omc_config::ConfigRequirementsToml {
         allowed_sandbox_modes: Some(vec![
-            codex_config::SandboxModeRequirement::ReadOnly,
-            codex_config::SandboxModeRequirement::WorkspaceWrite,
+            omc_config::SandboxModeRequirement::ReadOnly,
+            omc_config::SandboxModeRequirement::WorkspaceWrite,
         ]),
         ..Default::default()
     });
@@ -1006,7 +1006,7 @@ async fn startup_prompts_for_windows_sandbox_when_agent_requested() {
     let cwd = tempfile::tempdir().unwrap();
     chat.config = crate::legacy_core::config::ConfigBuilder::default()
         .codex_home(chat.config.codex_home.to_path_buf())
-        .loader_overrides(codex_config::LoaderOverrides::without_managed_config_for_tests())
+        .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
         .harness_overrides(crate::legacy_core::config::ConfigOverrides {
             cwd: Some(cwd.path().to_path_buf()),
             ..Default::default()
@@ -1015,8 +1015,8 @@ async fn startup_prompts_for_windows_sandbox_when_agent_requested() {
         .await
         .unwrap();
     assert!(chat.config.config_layer_stack.is_projectless());
-    let approval = codex_protocol::protocol::AskForApproval::Granular(
-        codex_protocol::protocol::GranularApprovalConfig {
+    let approval = omc_protocol::protocol::AskForApproval::Granular(
+        omc_protocol::protocol::GranularApprovalConfig {
             sandbox_approval: false,
             rules: false,
             skill_approval: false,

@@ -1,16 +1,16 @@
 //! Retained startup metadata for new and resumed threads.
 
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::SessionConfiguredEvent;
-use codex_protocol::protocol::SessionNetworkProxyRuntime;
-use codex_protocol::protocol::ThreadSource;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::SessionConfiguredEvent;
+use omc_protocol::protocol::SessionNetworkProxyRuntime;
+use omc_protocol::protocol::ThreadSource;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use std::path::PathBuf;
 
 /// The configuration reported when a thread started.

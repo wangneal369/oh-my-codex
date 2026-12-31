@@ -8,15 +8,15 @@ use super::guardian_truncate_text;
 use crate::GuardianApprovalRequest;
 use crate::GuardianMcpAnnotations;
 use crate::build_guardian_planned_action;
-use codex_guardian_context::ContextProfile;
-use codex_guardian_context::SectionHistory;
-use codex_guardian_context::SectionInput;
-use codex_guardian_context::default_registry;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::SandboxPermissions;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_guardian_context::ContextProfile;
+use omc_guardian_context::SectionHistory;
+use omc_guardian_context::SectionInput;
+use omc_guardian_context::default_registry;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::SandboxPermissions;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 
 #[test]
@@ -61,7 +61,7 @@ fn guardian_parent_history() -> Vec<ResponseItem> {
             call_id: Some("call-1".to_string()),
             name: None,
             namespace: None,
-            output: codex_protocol::models::FunctionCallOutputPayload::from_text(
+            output: omc_protocol::models::FunctionCallOutputPayload::from_text(
                 "repo visibility: public".to_string(),
             ),
             internal_chat_message_metadata_passthrough: None,
@@ -105,11 +105,11 @@ fn guardian_mcp_request(server: &str, tool_name: &str) -> GuardianApprovalReques
     }
 }
 
-fn guardian_prompt_text(items: &[codex_protocol::user_input::UserInput]) -> String {
+fn guardian_prompt_text(items: &[omc_protocol::user_input::UserInput]) -> String {
     items
         .iter()
         .map(|item| match item {
-            codex_protocol::user_input::UserInput::Text { text, .. } => text.as_str(),
+            omc_protocol::user_input::UserInput::Text { text, .. } => text.as_str(),
             _ => "",
         })
         .collect::<String>()

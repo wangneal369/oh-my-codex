@@ -64,7 +64,7 @@ async fn stale_saved_grant_keeps_valid_denial_on_native_proxy_and_mcp(
         &permission_profile,
         crate::config::McpNetworkRoute {
             target_allows_proxy: true,
-            local_binding: codex_network_proxy::LocalBindingPolicy::DefaultFalse,
+            local_binding: omc_network_proxy::LocalBindingPolicy::DefaultFalse,
             owner: None,
         },
         &permission_profile,
@@ -103,7 +103,7 @@ async fn failed_network_rule_write_keeps_native_denial_in_mcp_policy(
     )?;
     let controller = shared_proxy.then_some(&spec);
     let owner = (!shared_proxy).then(|| spec.environment_policy());
-    let binding = codex_network_proxy::LocalBindingPolicy::DefaultFalse;
+    let binding = omc_network_proxy::LocalBindingPolicy::DefaultFalse;
     let session = make_session_with_config(|config| {
         config.codex_home = home.path().abs();
         config
@@ -209,16 +209,16 @@ async fn managed_network_proxy_respects_approval_policy_after_profile_change(
     )?;
     let exec_policy = Policy::empty();
     let decider_calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let network_policy_decider: Arc<dyn codex_network_proxy::NetworkPolicyDecider> = Arc::new({
+    let network_policy_decider: Arc<dyn omc_network_proxy::NetworkPolicyDecider> = Arc::new({
         let decider_calls = Arc::clone(&decider_calls);
         move |_request| {
             decider_calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            async { codex_network_proxy::NetworkDecision::ask("not_allowed") }
+            async { omc_network_proxy::NetworkDecision::ask("not_allowed") }
         }
     });
 
     let (blocked_tx, mut blocked_rx) = tokio::sync::mpsc::unbounded_channel();
-    let observer = move |request: codex_network_proxy::BlockedRequest| {
+    let observer = move |request: omc_network_proxy::BlockedRequest| {
         blocked_tx
             .send(request.host)
             .expect("blocked request receiver");

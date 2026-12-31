@@ -3,13 +3,13 @@
 
 use std::sync::Mutex;
 
-use codex_config::McpEmaRegistration;
-use codex_config::McpServerIdpOAuthConfig;
-use codex_login::AccountOAuthGrantRevision;
-use codex_login::CodexAuth;
-use codex_login::TokenData;
-use codex_rmcp_client::account_oidc_identity_is_usable;
-use codex_rmcp_client::account_oidc_issuer_hint;
+use omc_config::McpEmaRegistration;
+use omc_config::McpServerIdpOAuthConfig;
+use omc_login::AccountOAuthGrantRevision;
+use omc_login::CodexAuth;
+use omc_login::TokenData;
+use omc_rmcp_client::account_oidc_identity_is_usable;
+use omc_rmcp_client::account_oidc_issuer_hint;
 
 /// Remembers a rejected account credential only for the affected EMA registration.
 #[derive(Default)]

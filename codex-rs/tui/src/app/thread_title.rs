@@ -15,18 +15,18 @@ use crate::temporary_structured_request::TemporaryThreadKind;
 use crate::temporary_structured_request::run_temporary_structured_turn;
 use crate::temporary_structured_request::start_temporary_thread;
 use crate::temporary_structured_request::unsubscribe_temporary_thread;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::SortDirection;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadItemsListResponse;
-use codex_app_server_protocol::UserInput;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::SortDirection;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadItemsListResponse;
+use omc_app_server_protocol::UserInput;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::openai_models::ReasoningEffort;
 use pulldown_cmark::Event;
 use pulldown_cmark::Parser;
 use pulldown_cmark::TagEnd;
@@ -177,7 +177,7 @@ impl App {
     pub(super) fn on_thread_title_started(
         &mut self,
         app_server: &mut AppServerSession,
-        request_handle: codex_app_server_client::AppServerRequestHandle,
+        request_handle: omc_app_server_client::AppServerRequestHandle,
         thread_id: ThreadId,
         destination: ThreadTitleDestination,
         prompt: String,

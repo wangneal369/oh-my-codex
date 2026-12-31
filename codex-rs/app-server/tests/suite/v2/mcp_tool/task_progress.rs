@@ -9,9 +9,9 @@ use std::time::Duration;
 use anyhow::Result;
 use app_test_support::MockResponsesConfig;
 use app_test_support::TestAppServer;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_features::Feature;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_features::Feature;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 use rmcp::model::TASKS_EXTENSION_ID;
@@ -27,11 +27,11 @@ use wiremock::matchers::path;
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn progress_stays_on_the_original_mcp_tool_item() -> Result<()> {
     use app_test_support::create_final_assistant_message_sse_response;
-    use codex_app_server_protocol::JSONRPCMessage;
-    use codex_app_server_protocol::McpToolCallProgressNotification;
-    use codex_app_server_protocol::TurnStartParams;
-    use codex_app_server_protocol::TurnStartResponse;
-    use codex_app_server_protocol::UserInput;
+    use omc_app_server_protocol::JSONRPCMessage;
+    use omc_app_server_protocol::McpToolCallProgressNotification;
+    use omc_app_server_protocol::TurnStartParams;
+    use omc_app_server_protocol::TurnStartResponse;
+    use omc_app_server_protocol::UserInput;
 
     const SCANNING: &str = "Scanning 12 of 30 partitions";
     let server = responses::start_mock_server().await;

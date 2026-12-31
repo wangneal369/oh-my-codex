@@ -6,8 +6,8 @@
 
 use crate::RolloutItem;
 use crate::parse_rollout_item;
-use codex_protocol::items::TurnItem;
-use codex_protocol::protocol::EventMsg;
+use omc_protocol::items::TurnItem;
+use omc_protocol::protocol::EventMsg;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::Map;

@@ -4,14 +4,14 @@ use super::AuthDocument;
 use super::AuthDotJson;
 use super::AuthStorageBackend;
 use super::storage_error;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_otel::auth_storage::AuthStorageOriginator;
-use codex_otel::auth_storage::CredentialKind;
-use codex_otel::auth_storage::Operation;
-use codex_otel::auth_storage::StorageTelemetry;
-use codex_otel::auth_storage::Store;
-use codex_otel::auth_storage::StoreMode;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_otel::auth_storage::AuthStorageOriginator;
+use omc_otel::auth_storage::CredentialKind;
+use omc_otel::auth_storage::Operation;
+use omc_otel::auth_storage::StorageTelemetry;
+use omc_otel::auth_storage::Store;
+use omc_otel::auth_storage::StoreMode;
 use std::sync::Arc;
 
 pub(super) fn keyring_store(kind: AuthKeyringBackendKind) -> Store {

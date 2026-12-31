@@ -81,81 +81,81 @@ use crate::tools::spec_plan::build_tool_router;
 use crate::turn_diff_tracker::TurnDiffTracker;
 use crate::turn_metadata::SampleResult;
 use crate::util::error_or_panic;
-use codex_analytics::AppInvocation;
-use codex_analytics::CompactionPhase;
-use codex_analytics::CompactionReason;
-use codex_analytics::InvocationType;
-use codex_analytics::TurnResolvedConfigFact;
-use codex_analytics::build_track_events_context;
-use codex_async_utils::OrCancelExt;
-use codex_core_plugins::RecommendedPluginCandidatesInput;
-use codex_extension_api::AgentMessageRenderer;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::SessionIsolation;
-use codex_extension_api::TurnInputContext;
-use codex_extension_api::TurnInputEnvironment;
-use codex_features::Feature;
-use codex_file_system::EnvironmentAccess;
-use codex_file_system::FindUpErrorPolicy;
-use codex_file_system::find_nearest_ancestor_with_markers;
-use codex_history::ResponseItemEnvelope;
-use codex_hooks::SamplingKind;
-use codex_login::CodexAuth;
-use codex_model_provider::RemoteCompactionSupport;
-use codex_models_manager::EtagHint;
-use codex_protocol::config_types::AutoCompactTokenLimitScope;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::error::UsageLimitReachedError;
-use codex_protocol::items::PlanItem;
-use codex_protocol::items::TurnItem;
-use codex_protocol::items::build_hook_prompt_message;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::protocol::AgentMessageContentDeltaEvent;
-use codex_protocol::protocol::AgentReasoningSectionBreakEvent;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::ErrorEvent;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookExecutionMode;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::PlanDeltaEvent;
-use codex_protocol::protocol::ReasoningContentDeltaEvent;
-use codex_protocol::protocol::ReasoningRawContentDeltaEvent;
-use codex_protocol::protocol::SafetyBufferingEvent;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::WarningEvent;
-use codex_protocol::user_input::UserInput;
-use codex_skills::ToolMentionKind;
-use codex_skills::app_id_from_path;
-use codex_skills::build_skill_name_counts;
-use codex_skills::collect_explicit_skill_mentions;
-use codex_skills::tool_kind_for_path;
-use codex_skills_extension::HostSkillPrompts;
-use codex_skills_extension::HostSkillsSnapshot;
-use codex_skills_extension::InjectedHostSkillPrompts;
-use codex_skills_extension::validate_required_skills;
-use codex_thread_store::PersistContext;
-use codex_tools::DiscoverableTool;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
-use codex_tools::filter_request_plugin_install_discoverable_tools_for_client;
-use codex_user_input::ResolvedUserInput;
-use codex_utils_output_truncation::approx_tokens_from_byte_count;
-use codex_utils_path_uri::PathUri;
-use codex_utils_stream_parser::AssistantTextChunk;
-use codex_utils_stream_parser::AssistantTextStreamParser;
-use codex_utils_stream_parser::ProposedPlanSegment;
-use codex_utils_stream_parser::extract_proposed_plan_text;
-use codex_utils_stream_parser::strip_citations;
+use omc_analytics::AppInvocation;
+use omc_analytics::CompactionPhase;
+use omc_analytics::CompactionReason;
+use omc_analytics::InvocationType;
+use omc_analytics::TurnResolvedConfigFact;
+use omc_analytics::build_track_events_context;
+use omc_async_utils::OrCancelExt;
+use omc_core_plugins::RecommendedPluginCandidatesInput;
+use omc_extension_api::AgentMessageRenderer;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::SessionIsolation;
+use omc_extension_api::TurnInputContext;
+use omc_extension_api::TurnInputEnvironment;
+use omc_features::Feature;
+use omc_file_system::EnvironmentAccess;
+use omc_file_system::FindUpErrorPolicy;
+use omc_file_system::find_nearest_ancestor_with_markers;
+use omc_history::ResponseItemEnvelope;
+use omc_hooks::SamplingKind;
+use omc_login::CodexAuth;
+use omc_model_provider::RemoteCompactionSupport;
+use omc_models_manager::EtagHint;
+use omc_protocol::config_types::AutoCompactTokenLimitScope;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::error::UsageLimitReachedError;
+use omc_protocol::items::PlanItem;
+use omc_protocol::items::TurnItem;
+use omc_protocol::items::build_hook_prompt_message;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::protocol::AgentMessageContentDeltaEvent;
+use omc_protocol::protocol::AgentReasoningSectionBreakEvent;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::ErrorEvent;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookExecutionMode;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::PlanDeltaEvent;
+use omc_protocol::protocol::ReasoningContentDeltaEvent;
+use omc_protocol::protocol::ReasoningRawContentDeltaEvent;
+use omc_protocol::protocol::SafetyBufferingEvent;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::WarningEvent;
+use omc_protocol::user_input::UserInput;
+use omc_skills::ToolMentionKind;
+use omc_skills::app_id_from_path;
+use omc_skills::build_skill_name_counts;
+use omc_skills::collect_explicit_skill_mentions;
+use omc_skills::tool_kind_for_path;
+use omc_skills_extension::HostSkillPrompts;
+use omc_skills_extension::HostSkillsSnapshot;
+use omc_skills_extension::InjectedHostSkillPrompts;
+use omc_skills_extension::validate_required_skills;
+use omc_thread_store::PersistContext;
+use omc_tools::DiscoverableTool;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
+use omc_tools::filter_request_plugin_install_discoverable_tools_for_client;
+use omc_user_input::ResolvedUserInput;
+use omc_utils_output_truncation::approx_tokens_from_byte_count;
+use omc_utils_path_uri::PathUri;
+use omc_utils_stream_parser::AssistantTextChunk;
+use omc_utils_stream_parser::AssistantTextStreamParser;
+use omc_utils_stream_parser::ProposedPlanSegment;
+use omc_utils_stream_parser::extract_proposed_plan_text;
+use omc_utils_stream_parser::strip_citations;
 use futures::prelude::*;
 use futures::stream::FuturesOrdered;
 use tokio_util::sync::CancellationToken;
@@ -168,7 +168,7 @@ use tracing::trace;
 use tracing::trace_span;
 use tracing::warn;
 
-const POST_SAMPLING_TOKEN_ESTIMATE_TARGET: &str = "codex_core::post_sampling_token_estimate";
+const POST_SAMPLING_TOKEN_ESTIMATE_TARGET: &str = "omc_core::post_sampling_token_estimate";
 
 /// Explicit MCP startup requirements retained across restarts within one user turn.
 #[derive(Default)]
@@ -227,7 +227,7 @@ async fn admit_guardian_input(
     auto_summarization_enabled: bool,
     phase: CompactionPhase,
 ) -> CodexResult<Option<Arc<crate::context::world_state::WorldState>>> {
-    use codex_guardian_context::HistoryTruncation;
+    use omc_guardian_context::HistoryTruncation;
     let truncation = if !auto_summarization_enabled && matches!(input, GuardianInput::Mail { .. }) {
         HistoryTruncation::Allow
     } else {
@@ -1322,7 +1322,7 @@ impl TurnCompletionHooks {
         sess: &Arc<Session>,
         step_context: &Arc<StepContext>,
         stop_hook_active: bool,
-    ) -> codex_hooks::StopOutcome {
+    ) -> omc_hooks::StopOutcome {
         debug_assert!(!self.stop_ran);
         let outcome = run_turn_stop_hooks(
             sess,
@@ -1615,7 +1615,7 @@ async fn build_skills_and_plugins(
         mcp_tools,
         &available_connectors,
         &turn_context.config.features,
-        codex_prompts::ResolvedModelMessages::from_model(&step_context.settings.model_info),
+        omc_prompts::ResolvedModelMessages::from_model(&step_context.settings.model_info),
     );
     let mut explicitly_enabled_connectors = collect_explicit_app_ids(user_input);
     explicitly_enabled_connectors.extend(skill_connector_ids);
@@ -1748,7 +1748,7 @@ async fn track_turn_resolved_config_analytics(
             active_plugin_ids_at_turn_start: turn_context.active_plugin_ids_for_telemetry(
                 first_step
                     .extension_data
-                    .get::<codex_extension_api::SelectedPluginSnapshot>()
+                    .get::<omc_extension_api::SelectedPluginSnapshot>()
                     .as_deref(),
             ),
             num_input_images: user_input_items(input)
@@ -1774,7 +1774,7 @@ async fn track_turn_resolved_config_analytics(
             guardian_v2_enabled: sess
                 .services
                 .thread_extension_data
-                .get::<codex_extension_api::GuardianV2Enabled>()
+                .get::<omc_extension_api::GuardianV2Enabled>()
                 .is_some(),
             sandbox_network_access: turn_context.network_sandbox_policy().is_enabled(),
             windows_mxc_opt_out: turn_context.config.windows_mxc_opt_out,
@@ -2144,7 +2144,7 @@ pub(crate) fn build_prompt(
 struct SamplingInput {
     pending_reports: Arc<crate::turn_metadata::PendingReports>,
     history: crate::context_manager::ContextManager,
-    native_realtime_origin: codex_extension_api::NativeRealtimeOrigin,
+    native_realtime_origin: omc_extension_api::NativeRealtimeOrigin,
 }
 
 impl SamplingInput {
@@ -2501,12 +2501,12 @@ impl PreparedToolRecommendations {
 pub(super) async fn built_tools(
     sess: &Session,
     turn_context: &TurnContext,
-    model_info: &codex_protocol::openai_models::ModelInfo,
+    model_info: &omc_protocol::openai_models::ModelInfo,
     environments: &TurnEnvironmentSnapshot,
-    mcp: &Arc<codex_mcp::McpBinding>,
+    mcp: &Arc<omc_mcp::McpBinding>,
     step_store: &ExtensionData,
     prepared_recommendations: Option<PreparedToolRecommendations>,
-    dynamic_tools: &[codex_protocol::dynamic_tools::DynamicToolSpec],
+    dynamic_tools: &[omc_protocol::dynamic_tools::DynamicToolSpec],
 ) -> CodexResult<Arc<ToolRouter>> {
     let apps_enabled = turn_context.apps_enabled();
     let tool_suggest_candidates = match prepared_recommendations {
@@ -2644,7 +2644,7 @@ struct PlanModeStreamState {
 
 impl PlanModeStreamState {
     fn new(
-        ids: &codex_thread_context_ids::ThreadContextIds,
+        ids: &omc_thread_context_ids::ThreadContextIds,
         unfinished_plan_id: Option<String>,
     ) -> Self {
         Self {
@@ -2794,7 +2794,7 @@ pub(super) fn realtime_text_for_event(msg: &EventMsg) -> Option<RealtimeEventTex
         EventMsg::ElicitationRequest(request)
             if matches!(
                 &request.request,
-                codex_protocol::approvals::ElicitationRequest::UserVerification { .. }
+                omc_protocol::approvals::ElicitationRequest::UserVerification { .. }
             ) =>
         {
             Some(RealtimeEventText::Handoff(
@@ -3094,7 +3094,7 @@ async fn maybe_complete_plan_item_from_message(
 async fn emit_agent_message_in_plan_mode(
     sess: &Session,
     step_context: &StepContext,
-    agent_message: codex_protocol::items::AgentMessageItem,
+    agent_message: omc_protocol::items::AgentMessageItem,
     content_token_count: Option<u64>,
     state: &mut PlanModeStreamState,
 ) {
@@ -3117,7 +3117,7 @@ async fn emit_agent_message_in_plan_mode(
             .pending_agent_message_items
             .remove(&agent_message_id)
             .unwrap_or_else(|| {
-                TurnItem::AgentMessage(codex_protocol::items::AgentMessageItem {
+                TurnItem::AgentMessage(omc_protocol::items::AgentMessageItem {
                     file_environment: agent_message.file_environment.clone(),
                     moderation: None,
                     id: agent_message_id.clone(),
@@ -3185,7 +3185,7 @@ async fn handle_assistant_item_done_in_plan_mode(
     state: &mut PlanModeStreamState,
     previously_active_item: Option<&TurnItem>,
     last_agent_message: &mut AssistantMessages,
-    moderation: Option<&codex_protocol::protocol::TargetedAnswerModeration>,
+    moderation: Option<&omc_protocol::protocol::TargetedAnswerModeration>,
 ) -> bool {
     let turn_context = &step_context.turn;
     if let ResponseItem::Message { role, .. } = item
@@ -3276,7 +3276,7 @@ async fn try_run_sampling_request(
     reports: Vec<u64>,
     prompt: Prompt,
     audio_recovery: &mut crate::compact_audio::Recovery,
-    mut pending_audio: Option<codex_history::AcceptedFileAudio>,
+    mut pending_audio: Option<omc_history::AcceptedFileAudio>,
     input_item_count: usize,
     unfinished_plan_id: &mut Option<String>,
     cancellation_token: CancellationToken,
@@ -3332,8 +3332,8 @@ async fn try_run_sampling_request(
         .turn_timing_state
         .begin_sampling(&step_context.session_telemetry);
     let mut response_id_for_assessment = None;
-    let mut answer_moderation: Option<codex_protocol::protocol::TargetedAnswerModeration> = None;
-    let mut pending_assessment: Option<codex_api::GuardianAssessment> = None;
+    let mut answer_moderation: Option<omc_protocol::protocol::TargetedAnswerModeration> = None;
+    let mut pending_assessment: Option<omc_api::GuardianAssessment> = None;
     let mut response_completed = false;
     let mut terminal_response = None;
     let mut requested_drain = false;
@@ -3398,7 +3398,7 @@ async fn try_run_sampling_request(
         return Err(CodexErr::TurnAborted);
     }
     let streaming = turn_context.config.response_process_mode
-        == codex_config::config_toml::ResponseProcessMode::Streaming;
+        == omc_config::config_toml::ResponseProcessMode::Streaming;
     let mut wait_for_bill_only = false;
     let mut in_flight = FuturesOrdered::new();
     let mut response_work = ResponseWork::default();
@@ -3518,7 +3518,7 @@ async fn try_run_sampling_request(
                     && let Some(interrupt) = stream.interrupt.take()
                     && step_context.settings.model_info.use_responses_lite
                 {
-                    requested_drain = interrupt.send(codex_api::ResponseInterrupt::Drain).is_ok();
+                    requested_drain = interrupt.send(omc_api::ResponseInterrupt::Drain).is_ok();
                 }
                 // A steer cannot start another request before the accounting owner returns its decision.
                 preempt = CancellationToken::new();
@@ -3608,7 +3608,7 @@ async fn try_run_sampling_request(
                         });
                     turn_context
                         .extension_data
-                        .insert(codex_api::ResponseId(response_id));
+                        .insert(omc_api::ResponseId(response_id));
                 }
             }
             ResponseEvent::OutputItemDone(item) => {
@@ -3630,7 +3630,7 @@ async fn try_run_sampling_request(
                         | ResponseItem::LocalShellCall { call_id, .. } => call_id.as_deref(),
                         ResponseItem::WebSearchCall { id, .. }
                         | ResponseItem::ImageGenerationCall { id, .. } => {
-                            id.as_ref().map(codex_protocol::ResponseItemId::as_str)
+                            id.as_ref().map(omc_protocol::ResponseItemId::as_str)
                         }
                         _ => None,
                     };
@@ -3778,7 +3778,7 @@ async fn try_run_sampling_request(
                         {
                             // Completion can already be buffered when the interrupt receiver closes.
                             requested_drain =
-                                interrupt.send(codex_api::ResponseInterrupt::Drain).is_ok();
+                                interrupt.send(omc_api::ResponseInterrupt::Drain).is_ok();
                         }
                     } else {
                         wait_for_bill_only =
@@ -3833,7 +3833,7 @@ async fn try_run_sampling_request(
                             assistant_message_stream_parsers.seed_item_text(&item_id, &raw_text);
                         if let TurnItem::AgentMessage(agent_message) = &mut turn_item {
                             agent_message.content =
-                                vec![codex_protocol::items::AgentMessageContent::Text {
+                                vec![omc_protocol::items::AgentMessageContent::Text {
                                     text: if plan_mode {
                                         String::new()
                                     } else {
@@ -3957,7 +3957,7 @@ async fn try_run_sampling_request(
                 );
                 if let Some(accepted) = pending_audio.take() {
                     sess.record_retained_context(
-                        codex_history::RetainedContextEvent::AcceptedFileAudio {
+                        omc_history::RetainedContextEvent::AcceptedFileAudio {
                             evidence: Arc::new(accepted),
                         },
                     )
@@ -3971,7 +3971,7 @@ async fn try_run_sampling_request(
                 sess.services
                     .analytics_events_client
                     .track_code_mode_tool_call(
-                        codex_analytics::CodeModeToolCallFact::SamplingResponseCompleted {
+                        omc_analytics::CodeModeToolCallFact::SamplingResponseCompleted {
                             thread_id: sess.thread_id.to_string(),
                             turn_id: turn_context.sub_id.clone(),
                             response_id: response_id.clone(),
@@ -4191,7 +4191,7 @@ async fn try_run_sampling_request(
     if tool_cancellation.is_cancelled() && !response_completed && can_interrupt {
         let deadline = tokio::time::Instant::now() + Duration::from_secs(1);
         if let Some(interrupt) = stream.interrupt.take() {
-            let _ = interrupt.send(codex_api::ResponseInterrupt::Cancel { deadline });
+            let _ = interrupt.send(omc_api::ResponseInterrupt::Cancel { deadline });
         }
     }
     drop(stream);

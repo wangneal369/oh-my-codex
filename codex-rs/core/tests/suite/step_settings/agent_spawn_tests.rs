@@ -1,11 +1,11 @@
 //! Children inherit captured model settings and persistent environment attachments.
 
 use super::*;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::TurnEnvironmentRequests;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_protocol::turn_input::InjectedResponseItem;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::TurnEnvironmentRequests;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::turn_input::InjectedResponseItem;
 use core_test_support::submit_thread_settings;
 use core_test_support::test_codex::environment_config_for_selection;
 use pretty_assertions::assert_eq;

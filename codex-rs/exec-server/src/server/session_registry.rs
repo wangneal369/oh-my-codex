@@ -4,7 +4,7 @@ use std::sync::Mutex as StdMutex;
 use std::sync::Weak;
 use std::time::Duration;
 
-use codex_exec_server_protocol::JSONRPCErrorError;
+use omc_exec_server_protocol::JSONRPCErrorError;
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;

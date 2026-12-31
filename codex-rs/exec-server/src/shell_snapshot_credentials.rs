@@ -5,20 +5,20 @@
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 
-use codex_network_proxy::CredentialMaskingFailureMode;
-use codex_network_proxy::NetworkProxy;
-use codex_network_proxy::RemoteCredentialBrokerCache;
-use codex_network_proxy::brokered_credential_value_env_keys;
-use codex_network_proxy::is_managed_proxy_env_var;
-use codex_protocol::config_types::ShellEnvironmentPolicyInherit;
-use codex_protocol::shell_environment;
-use codex_shell_command::shell_detect::ShellType;
-use codex_shell_command::shell_snapshot::CapturedSnapshot;
-use codex_shell_command::shell_snapshot::SNAPSHOT_BROKERED_UNSET_ENV_PREFIX;
-use codex_shell_command::shell_snapshot::SNAPSHOT_BROKERED_VALUE_ENV_PREFIX;
-use codex_shell_command::shell_snapshot::SnapshotCredentialEnvironment;
-use codex_shell_command::shell_snapshot::build_brokered_credential_exports;
-use codex_shell_command::shell_snapshot::prepare_snapshot_credentials;
+use omc_network_proxy::CredentialMaskingFailureMode;
+use omc_network_proxy::NetworkProxy;
+use omc_network_proxy::RemoteCredentialBrokerCache;
+use omc_network_proxy::brokered_credential_value_env_keys;
+use omc_network_proxy::is_managed_proxy_env_var;
+use omc_protocol::config_types::ShellEnvironmentPolicyInherit;
+use omc_protocol::shell_environment;
+use omc_shell_command::shell_detect::ShellType;
+use omc_shell_command::shell_snapshot::CapturedSnapshot;
+use omc_shell_command::shell_snapshot::SNAPSHOT_BROKERED_UNSET_ENV_PREFIX;
+use omc_shell_command::shell_snapshot::SNAPSHOT_BROKERED_VALUE_ENV_PREFIX;
+use omc_shell_command::shell_snapshot::SnapshotCredentialEnvironment;
+use omc_shell_command::shell_snapshot::build_brokered_credential_exports;
+use omc_shell_command::shell_snapshot::prepare_snapshot_credentials;
 
 use super::CaptureResult;
 use super::MAX_FILE_SNAPSHOT_BYTES;

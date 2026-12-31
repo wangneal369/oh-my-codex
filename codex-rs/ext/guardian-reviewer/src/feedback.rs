@@ -2,9 +2,9 @@
 
 use crate::GuardianReviewResponse;
 use crate::GuardianReviewSessionOutcome;
-use codex_protocol::ThreadId;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::GuardianAssessmentOutcome;
+use omc_protocol::ThreadId;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::GuardianAssessmentOutcome;
 
 pub struct ReviewFeedbackContext<'a> {
     pub review_id: Option<&'a str>,

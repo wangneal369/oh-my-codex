@@ -3,12 +3,12 @@
 
 use super::DiscoveryPass;
 use super::ReconciliationPolicy;
-use codex_exec_server::EnvironmentCapabilities;
-use codex_exec_server::ExecutorPluginReconciliation::Background;
-use codex_exec_server::ExecutorPluginReconciliation::Blocking;
-use codex_exec_server::ExecutorPluginReconciliation::Disabled;
-use codex_features::Feature;
-use codex_features::Features;
+use omc_exec_server::EnvironmentCapabilities;
+use omc_exec_server::ExecutorPluginReconciliation::Background;
+use omc_exec_server::ExecutorPluginReconciliation::Blocking;
+use omc_exec_server::ExecutorPluginReconciliation::Disabled;
+use omc_features::Feature;
+use omc_features::Features;
 
 #[test]
 fn skills_only_discovery_skips_sync_even_when_session_sync_is_enabled() {

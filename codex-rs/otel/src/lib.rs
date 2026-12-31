@@ -10,7 +10,7 @@ mod provider;
 mod session_telemetry;
 mod trace_context;
 
-use codex_protocol::auth::AuthMode;
+use omc_protocol::auth::AuthMode;
 use serde::Serialize;
 use strum_macros::Display;
 
@@ -53,7 +53,7 @@ pub use crate::trace_context::traceparent_context_from_env;
 pub use crate::trace_context::validate_tracestate_entries;
 pub use crate::trace_context::validate_tracestate_member;
 pub use crate::trace_context::w3c_trace_context_from_context;
-pub use codex_utils_string::sanitize_metric_tag_value;
+pub use omc_utils_string::sanitize_metric_tag_value;
 
 #[derive(Debug, Clone, Serialize, Display)]
 #[serde(rename_all = "snake_case")]
@@ -111,8 +111,8 @@ mod tests {
     fn noop_metrics_and_provider_never_enable_export() {
         let settings = OtelSettings {
             headers_helper: None,
-            http_client_factory: codex_http_client::HttpClientFactory::new(
-                codex_http_client::OutboundProxyPolicy::ReqwestDefault,
+            http_client_factory: omc_http_client::HttpClientFactory::new(
+                omc_http_client::OutboundProxyPolicy::ReqwestDefault,
             ),
             environment: "test".to_string(),
             service_name: "codex".to_string(),

@@ -8,7 +8,7 @@ use std::sync::atomic::Ordering;
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::ensure;
-use codex_windows_sandbox::prepare_packaged_windows_sandbox_cleanup_with_retained_tokens;
+use omc_windows_sandbox::prepare_packaged_windows_sandbox_cleanup_with_retained_tokens;
 use windows::ApplicationModel::Package;
 use windows::ApplicationModel::PackageUninstallingEventArgs;
 use windows::Management::Deployment::PackageManager;

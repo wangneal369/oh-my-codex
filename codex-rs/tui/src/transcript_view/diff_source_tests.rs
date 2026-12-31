@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::history_cell::HistoryCell;
-use codex_app_server_protocol::convert_patch_changes;
-use codex_protocol::protocol::FileChange;
+use omc_app_server_protocol::convert_patch_changes;
+use omc_protocol::protocol::FileChange;
 use pretty_assertions::assert_eq;
 use std::collections::HashMap;
 use std::path::Path;

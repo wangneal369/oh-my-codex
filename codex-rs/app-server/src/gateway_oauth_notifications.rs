@@ -2,11 +2,11 @@
 
 use crate::config_manager::ConfigManager;
 use crate::outgoing_message::OutgoingMessageSender;
-use codex_app_server_protocol::GatewayOAuthChangedNotification;
-use codex_app_server_protocol::GatewayOAuthStatus;
-use codex_app_server_protocol::ServerNotification;
-use codex_login::AuthManager;
-use codex_login::GatewayAuthStatus;
+use omc_app_server_protocol::GatewayOAuthChangedNotification;
+use omc_app_server_protocol::GatewayOAuthStatus;
+use omc_app_server_protocol::ServerNotification;
+use omc_login::AuthManager;
+use omc_login::GatewayAuthStatus;
 use std::sync::Arc;
 use tokio::sync::broadcast::error::RecvError;
 use tokio_util::task::AbortOnDropHandle;
@@ -47,7 +47,7 @@ pub(crate) fn spawn(
     config_manager: ConfigManager,
     outgoing: Arc<OutgoingMessageSender>,
 ) -> AbortOnDropHandle<()> {
-    let mut events = codex_login::subscribe_gateway_auth_status(&auth_manager.runtime_config());
+    let mut events = omc_login::subscribe_gateway_auth_status(&auth_manager.runtime_config());
     AbortOnDropHandle::new(tokio::spawn(async move {
         loop {
             let change = match events.recv().await {
@@ -62,7 +62,7 @@ pub(crate) fn spawn(
                 continue;
             };
             for (provider_id, provider) in &config.model_providers {
-                let Ok(Some(manager)) = codex_model_provider::create_model_provider(
+                let Ok(Some(manager)) = omc_model_provider::create_model_provider(
                     provider.clone(),
                     Some(Arc::clone(&auth_manager)),
                 )

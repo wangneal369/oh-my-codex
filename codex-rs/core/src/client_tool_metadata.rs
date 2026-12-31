@@ -2,10 +2,10 @@
 //! Only the wire copy changes; model-visible input and WebSocket continuation history stay intact.
 
 use crate::tools::metadata_metrics;
-use codex_api::MAX_RESPONSE_MESSAGE_BYTES;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::bound_executed_tool_calls_for_message;
-use codex_utils_string::serialized_json_bytes;
+use omc_api::MAX_RESPONSE_MESSAGE_BYTES;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::bound_executed_tool_calls_for_message;
+use omc_utils_string::serialized_json_bytes;
 use serde::Serialize;
 
 pub(super) fn bounded_input<T: Serialize>(
@@ -34,7 +34,7 @@ pub(super) fn bounded_input<T: Serialize>(
     if before == after {
         return None;
     }
-    metadata_metrics::record_shedding("message", before, after, codex_otel::global().as_ref());
+    metadata_metrics::record_shedding("message", before, after, omc_otel::global().as_ref());
     // Ordinary content alone can exceed the soft limit. Preserve it and existing error handling.
     Some(bounded)
 }

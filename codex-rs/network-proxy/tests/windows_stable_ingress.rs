@@ -1,23 +1,23 @@
 #![cfg(target_os = "windows")]
 
 use anyhow::Context;
-use codex_network_proxy::ConfigReloader;
-use codex_network_proxy::ConfigReloaderFuture;
-use codex_network_proxy::ConfigState;
-use codex_network_proxy::NetworkDecision;
-use codex_network_proxy::NetworkMode;
-use codex_network_proxy::NetworkPolicyDecider;
-use codex_network_proxy::NetworkPolicyRequest;
-use codex_network_proxy::NetworkProtocol;
-use codex_network_proxy::NetworkProxy;
-use codex_network_proxy::NetworkProxyConfig;
-use codex_network_proxy::NetworkProxyState;
-use codex_windows_sandbox::ConsoleMode;
-use codex_windows_sandbox::LaunchDesktop;
-use codex_windows_sandbox::LocalSid;
-use codex_windows_sandbox::create_process_as_user;
-use codex_windows_sandbox::create_readonly_token_with_caps_and_user_from;
-use codex_windows_sandbox::get_current_token_for_restriction;
+use omc_network_proxy::ConfigReloader;
+use omc_network_proxy::ConfigReloaderFuture;
+use omc_network_proxy::ConfigState;
+use omc_network_proxy::NetworkDecision;
+use omc_network_proxy::NetworkMode;
+use omc_network_proxy::NetworkPolicyDecider;
+use omc_network_proxy::NetworkPolicyRequest;
+use omc_network_proxy::NetworkProtocol;
+use omc_network_proxy::NetworkProxy;
+use omc_network_proxy::NetworkProxyConfig;
+use omc_network_proxy::NetworkProxyState;
+use omc_windows_sandbox::ConsoleMode;
+use omc_windows_sandbox::LaunchDesktop;
+use omc_windows_sandbox::LocalSid;
+use omc_windows_sandbox::create_process_as_user;
+use omc_windows_sandbox::create_readonly_token_with_caps_and_user_from;
+use omc_windows_sandbox::get_current_token_for_restriction;
 use pretty_assertions::assert_eq;
 use std::collections::HashMap;
 use std::io::BufRead;
@@ -312,7 +312,7 @@ async fn build_proxy(
     let config_state = ConfigState::new(
         config,
         Default::default(),
-        codex_network_proxy::Platform::native(),
+        omc_network_proxy::Platform::native(),
     )?;
     let reloader = Arc::new(StaticReloader(config_state.clone()));
     let state = Arc::new(NetworkProxyState::with_reloader(config_state, reloader));

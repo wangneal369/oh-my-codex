@@ -15,7 +15,7 @@
 use std::sync::Arc;
 use std::sync::LazyLock;
 
-use codex_protocol::models::ResponseItem;
+use omc_protocol::models::ResponseItem;
 
 use authorization::RootConversationSection;
 use authorization::TrustedUserAnswersSection;
@@ -109,7 +109,7 @@ pub use cursor::TranscriptCursor;
 pub use cursor::TranscriptMode;
 pub use cursor::TranscriptSelection;
 mod preparation;
-pub use codex_protocol::TranscriptFormat;
+pub use omc_protocol::TranscriptFormat;
 pub use composition::CollectedContext;
 pub use composition::ComposedContext;
 pub use composition::ContextPresentation;
@@ -243,8 +243,8 @@ pub enum HistoryScope {
 /// One response item with its retained provenance and host-owned metadata.
 pub type SectionHistoryItem<'a> = (
     &'a ResponseItem,
-    Option<&'a codex_history::RetainedSource>,
-    Option<&'a codex_history::CodexHarnessMetadata>,
+    Option<&'a omc_history::RetainedSource>,
+    Option<&'a omc_history::CodexHarnessMetadata>,
 );
 
 /// Supplies repeatable, zero-copy access to a host-owned conversation snapshot.
@@ -273,13 +273,13 @@ pub trait SectionHistory: Send + Sync {
     fn audio_transcripts_for<'a>(
         &'a self,
         _item: &'a ResponseItem,
-        _metadata: Option<&'a codex_history::CodexHarnessMetadata>,
+        _metadata: Option<&'a omc_history::CodexHarnessMetadata>,
     ) -> Box<dyn Iterator<Item = AudioTranscript<'a>> + Send + 'a> {
         Box::new(std::iter::empty())
     }
 
     /// Bounded host-owned facts from the same snapshot as the current items.
-    fn retained_context(&self) -> Option<&codex_history::RetainedContext> {
+    fn retained_context(&self) -> Option<&omc_history::RetainedContext> {
         None
     }
 
@@ -287,7 +287,7 @@ pub trait SectionHistory: Send + Sync {
     /// Request preparation applies admission after collection; hosts preserve their fragment boundary.
     fn render_original_assistant(
         &self,
-        message: &codex_history::RetainedUserMessage,
+        message: &omc_history::RetainedUserMessage,
     ) -> Option<GuardianRootMessage> {
         message
             .complete
@@ -299,7 +299,7 @@ pub trait SectionHistory: Send + Sync {
     /// shared role-labeled rendering while preserving the same size limit.
     fn render_retained_assistant(
         &self,
-        message: &codex_history::RetainedUserMessage,
+        message: &omc_history::RetainedUserMessage,
     ) -> Option<GuardianRootMessage> {
         retained_assistant_message(message)
     }

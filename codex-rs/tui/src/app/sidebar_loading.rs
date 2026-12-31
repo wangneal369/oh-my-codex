@@ -350,7 +350,7 @@ impl App {
                 prepared.close_check = match view.thread_read(child, /*include_turns*/ false).await
                 {
                     Ok(thread) => {
-                        Ok(thread.status == codex_app_server_protocol::ThreadStatus::NotLoaded)
+                        Ok(thread.status == omc_app_server_protocol::ThreadStatus::NotLoaded)
                     }
                     Err(err) if App::is_terminal_thread_read_error(&err) => Ok(true),
                     Err(err) => Err(err.to_string()),

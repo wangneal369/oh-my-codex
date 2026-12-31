@@ -14,28 +14,28 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::anyhow;
 use anyhow::bail;
-use codex_exec_server::Environment;
-use codex_network_proxy::CHILD_ONLY_CA_ENV_KEYS;
-use codex_network_proxy::CREDENTIAL_BROKER_ACTIVE_ENV_KEY;
-use codex_network_proxy::CredentialBrokerContext;
-use codex_network_proxy::NetworkProxy;
-use codex_network_proxy::brokered_credential_marker_env_keys;
-use codex_network_proxy::brokered_credential_value_env_keys;
-use codex_network_proxy::is_managed_mitm_ca_trust_bundle_path;
-use codex_otel::SessionTelemetry;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::ShellEnvironmentPolicy;
-use codex_protocol::shell_environment::CODEX_TOOL_CALL_ID_ENV_VAR;
-use codex_protocol::shell_environment::create_env_from_vars;
-use codex_shell_command::shell_snapshot::CapturedSnapshot;
-use codex_shell_command::shell_snapshot::PreparedSnapshot;
-use codex_shell_command::shell_snapshot::SnapshotCaptureOptions;
-use codex_shell_command::shell_snapshot::SnapshotCredentialEnvironment;
-use codex_shell_command::shell_snapshot::SnapshotStartup;
-use codex_shell_command::shell_snapshot::prepare_snapshot_credentials;
-use codex_shell_command::shell_snapshot::snapshot_capture_script;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server::Environment;
+use omc_network_proxy::CHILD_ONLY_CA_ENV_KEYS;
+use omc_network_proxy::CREDENTIAL_BROKER_ACTIVE_ENV_KEY;
+use omc_network_proxy::CredentialBrokerContext;
+use omc_network_proxy::NetworkProxy;
+use omc_network_proxy::brokered_credential_marker_env_keys;
+use omc_network_proxy::brokered_credential_value_env_keys;
+use omc_network_proxy::is_managed_mitm_ca_trust_bundle_path;
+use omc_otel::SessionTelemetry;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::ShellEnvironmentPolicy;
+use omc_protocol::shell_environment::CODEX_TOOL_CALL_ID_ENV_VAR;
+use omc_protocol::shell_environment::create_env_from_vars;
+use omc_shell_command::shell_snapshot::CapturedSnapshot;
+use omc_shell_command::shell_snapshot::PreparedSnapshot;
+use omc_shell_command::shell_snapshot::SnapshotCaptureOptions;
+use omc_shell_command::shell_snapshot::SnapshotCredentialEnvironment;
+use omc_shell_command::shell_snapshot::SnapshotStartup;
+use omc_shell_command::shell_snapshot::prepare_snapshot_credentials;
+use omc_shell_command::shell_snapshot::snapshot_capture_script;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use tokio::fs;
 use tokio::process::Command;
 use tokio::sync::watch;
@@ -1092,7 +1092,7 @@ async fn run_script_with_timeout(
 
     // Handler is kept as guard to control the drop. The `mut` pattern is required because .args()
     // returns a ref of handler.
-    let mut handler = Command::from(codex_utils_process::background_command(&args[0]));
+    let mut handler = Command::from(omc_utils_process::background_command(&args[0]));
     handler.args(&args[1..]);
     handler.stdin(Stdio::null());
     handler.current_dir(cwd);
@@ -1107,12 +1107,12 @@ async fn run_script_with_timeout(
         handler.envs(env);
     }
     handler.env_remove(CODEX_TOOL_CALL_ID_ENV_VAR);
-    codex_protocol::shell_environment::scrub_non_inheritable_env_vars(handler.as_std_mut());
+    omc_protocol::shell_environment::scrub_non_inheritable_env_vars(handler.as_std_mut());
     #[cfg(unix)]
     let output = {
         let settings = handler.as_std();
         // Preserve original inputs: std replaces strings containing NUL bytes.
-        let mut command = codex_utils_pty::Command::new(&args[0]);
+        let mut command = omc_utils_pty::Command::new(&args[0]);
         command
             .args(&args[1..])
             .envs(
@@ -1121,10 +1121,10 @@ async fn run_script_with_timeout(
                     .filter_map(|(key, value)| value.map(|value| (key, value))),
             )
             .current_dir(cwd)
-            .stdin(codex_utils_pty::ChildStdin::File(
+            .stdin(omc_utils_pty::ChildStdin::File(
                 std::fs::File::open("/dev/null")?.into(),
             ))
-            .process_mode(codex_utils_pty::ProcessMode::NewSession);
+            .process_mode(omc_utils_pty::ProcessMode::NewSession);
         async move { command.spawn()?.wait_with_output().await }
     };
     #[cfg(not(unix))]

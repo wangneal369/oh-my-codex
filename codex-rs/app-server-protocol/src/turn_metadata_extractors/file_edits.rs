@@ -8,8 +8,8 @@ use crate::ThreadItem;
 use crate::ThreadItemPayload;
 use crate::ThreadTurnMetadataFileEdit;
 use crate::ThreadTurnMetadataRecord;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_string::serialized_json_bytes;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_string::serialized_json_bytes;
 
 pub struct FilePatch {
     pub ordinal: i64,

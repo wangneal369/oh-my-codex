@@ -62,35 +62,35 @@ use crate::tools::ToolInfo;
 use anyhow::Result;
 use anyhow::anyhow;
 use async_channel::Sender;
-use codex_async_utils::CancelErr;
-use codex_async_utils::OrCancelExt;
-use codex_config::McpServerAuth;
-use codex_config::McpServerConfig;
-use codex_config::McpServerTransportConfig;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_exec_server::Environment;
-use codex_login::AuthChangeState;
-use codex_otel::auth_storage::AuthStorageOriginator;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::mcp::McpServerInfo;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::McpStartupStatus;
-use codex_protocol::protocol::McpStartupUpdateEvent;
-use codex_rmcp_client::EmaAuthFailure;
-use codex_rmcp_client::EmaTokenSourceError;
-use codex_rmcp_client::ExecutorStdioServerLauncher;
-use codex_rmcp_client::LocalStdioServerLauncher;
-use codex_rmcp_client::McpOAuthRefreshMode;
-use codex_rmcp_client::McpProtocolMode;
-use codex_rmcp_client::RmcpClient;
-use codex_rmcp_client::StdioServerLauncher;
-use codex_rmcp_client::StreamableHttpBearerToken;
-use codex_rmcp_client::StreamableHttpRedirectMode;
-use codex_rmcp_client::ToolWithConnectorId;
-use codex_rmcp_client::is_authentication_required_error;
-use codex_rmcp_client::startup_http_status;
+use omc_async_utils::CancelErr;
+use omc_async_utils::OrCancelExt;
+use omc_config::McpServerAuth;
+use omc_config::McpServerConfig;
+use omc_config::McpServerTransportConfig;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_exec_server::Environment;
+use omc_login::AuthChangeState;
+use omc_otel::auth_storage::AuthStorageOriginator;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::mcp::McpServerInfo;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::McpStartupStatus;
+use omc_protocol::protocol::McpStartupUpdateEvent;
+use omc_rmcp_client::EmaAuthFailure;
+use omc_rmcp_client::EmaTokenSourceError;
+use omc_rmcp_client::ExecutorStdioServerLauncher;
+use omc_rmcp_client::LocalStdioServerLauncher;
+use omc_rmcp_client::McpOAuthRefreshMode;
+use omc_rmcp_client::McpProtocolMode;
+use omc_rmcp_client::RmcpClient;
+use omc_rmcp_client::StdioServerLauncher;
+use omc_rmcp_client::StreamableHttpBearerToken;
+use omc_rmcp_client::StreamableHttpRedirectMode;
+use omc_rmcp_client::ToolWithConnectorId;
+use omc_rmcp_client::is_authentication_required_error;
+use omc_rmcp_client::startup_http_status;
 use futures::future::BoxFuture;
 use futures::future::FutureExt;
 use futures::future::Shared;
@@ -524,7 +524,7 @@ impl ManagedClientStartup {
             startup_complete.store(true, Ordering::Release);
             outcome
         };
-        originator.scope(codex_rmcp_client::McpRequestTrace::current().scope(Box::pin(startup)))
+        originator.scope(omc_rmcp_client::McpRequestTrace::current().scope(Box::pin(startup)))
     }
 }
 
@@ -934,7 +934,7 @@ pub(crate) async fn list_tools_for_client_uncached(
                 if let Some(model) = model {
                     let meta = params.get_or_insert_default().meta.get_or_insert_default();
                     meta.insert(
-                        codex_api::X_CODEX_TURN_METADATA_HEADER.into(),
+                        omc_api::X_CODEX_TURN_METADATA_HEADER.into(),
                         serde_json::json!({"model": model}),
                     );
                 }
@@ -1406,7 +1406,7 @@ fn record_protocol_discovery_metrics(
     started_at: Instant,
     result: &Result<ServerPeerInfo>,
 ) {
-    let Some(metrics) = codex_otel::global() else {
+    let Some(metrics) = omc_otel::global() else {
         return;
     };
 
@@ -1653,7 +1653,7 @@ pub(crate) async fn make_rmcp_client(
                 )) as Arc<dyn StdioServerLauncher>
             };
 
-            let cwd = cwd.map(codex_utils_path_uri::LegacyAppPathString::into_string);
+            let cwd = cwd.map(omc_utils_path_uri::LegacyAppPathString::into_string);
             RmcpClient::new_stdio_client_with_protocol_mode(
                 command_os,
                 args_os,
@@ -1739,7 +1739,7 @@ pub(crate) async fn make_rmcp_client(
                     Arc::new(ExecutorEnvironmentHttpClient {
                         bearer_token_env_var: env_var.clone(),
                         http_client,
-                    }) as Arc<dyn codex_exec_server::HttpClient>,
+                    }) as Arc<dyn omc_exec_server::HttpClient>,
                     Some(StreamableHttpBearerToken::ProvidedByHttpClient),
                 )
             } else {
@@ -1784,8 +1784,8 @@ pub(crate) async fn make_rmcp_client(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use codex_protocol::mcp::MCP_APP_UI_EXTENSION_ID;
-    use codex_protocol::mcp::OPENAI_FORM_EXTENSION_ID;
+    use omc_protocol::mcp::MCP_APP_UI_EXTENSION_ID;
+    use omc_protocol::mcp::OPENAI_FORM_EXTENSION_ID;
     use pretty_assertions::assert_eq;
     use rmcp::model::JsonObject;
     use rmcp::model::MetaObject;

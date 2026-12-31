@@ -104,7 +104,7 @@ impl ChatWidget {
             }) | ServerNotification::ThreadNameUpdated(_)
                 | ServerNotification::ThreadGoalCleared(_)
                 | ServerNotification::ThreadGoalUpdated(
-                    codex_app_server_protocol::ThreadGoalUpdatedNotification { turn_id: None, .. }
+                    omc_app_server_protocol::ThreadGoalUpdatedNotification { turn_id: None, .. }
                 )
         );
         if !is_resume_initial_replay && !preserve_retry_status {
@@ -156,7 +156,7 @@ impl ChatWidget {
             ServerNotification::ThreadStatusChanged(notification) => {
                 // Idle has no turn ID. Only retire activity restored from history;
                 // a newer live turn must finish through its own completion event.
-                if notification.status == codex_app_server_protocol::ThreadStatus::Idle
+                if notification.status == omc_app_server_protocol::ThreadStatus::Idle
                     && self.turn_lifecycle.agent_turn_running
                     && self.turn_lifecycle.running_from_history
                 {
@@ -644,7 +644,7 @@ impl ChatWidget {
         if replay_kind.is_none() && notification.turn.status != TurnStatus::InProgress {
             for item in notification.turn.item_payloads() {
                 if let ThreadItemPayload::CommandExecution { id, status, .. } = item
-                    && *status != codex_app_server_protocol::CommandExecutionStatus::InProgress
+                    && *status != omc_app_server_protocol::CommandExecutionStatus::InProgress
                     && self.running_commands.contains_key(id)
                     && !self.interrupts.has_item_completion(id)
                 {

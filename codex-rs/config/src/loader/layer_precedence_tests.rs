@@ -21,7 +21,7 @@ use crate::loader::test_support::TestFileSystem;
 use crate::loader::test_support::load_layers;
 use crate::merge::merge_toml_values;
 use crate::state::ConfigLoadOptions;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeMap;
 use std::io;
@@ -558,7 +558,7 @@ async fn local_layers_keep_raw_paths_order_and_legacy_requirements() {
     let tmp = tempdir().expect("tempdir");
     let codex_home = tmp.path().join("codex-home");
     let project = tmp.path().join("project");
-    let dot_codex = project.join(".codex");
+    let dot_codex = project.join(".omc");
     let system_dir = tmp.path().join("system");
     let managed_dir = tmp.path().join("managed");
     for dir in [&codex_home, &dot_codex, &system_dir, &managed_dir] {

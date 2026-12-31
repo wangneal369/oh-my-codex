@@ -10,27 +10,27 @@ use super::turn_context::TurnContext;
 use super::turn_context::publish_next_step_settings;
 use crate::agent::helper_daybreak::saved_choice;
 use crate::state::ActiveTurn;
-use codex_analytics::ModelFallbackSkipReason as Skip;
-use codex_login::AuthOwner;
-use codex_model_provider::provider_uses_first_party_auth_path;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::OPENAI_PROVIDER_ID;
-use codex_models_manager::model_info::with_config_overrides;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::CyberFallbackPolicy;
-use codex_protocol::openai_models::CatalogModel;
-use codex_protocol::openai_models::ModelOrigin;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::turn_input::CyberAccessProgram;
-use codex_protocol::turn_input::CyberFallbackMode;
-use codex_protocol::turn_input::CyberFallbackRequest;
-use codex_protocol::turn_input::NotSubmittedReason;
-use codex_protocol::turn_input::TurnInput;
-use codex_protocol::turn_input::TurnInputRequest;
-use codex_user_input::ResolvedUserInput;
+use omc_analytics::ModelFallbackSkipReason as Skip;
+use omc_login::AuthOwner;
+use omc_model_provider::provider_uses_first_party_auth_path;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::OPENAI_PROVIDER_ID;
+use omc_models_manager::model_info::with_config_overrides;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::CyberFallbackPolicy;
+use omc_protocol::openai_models::CatalogModel;
+use omc_protocol::openai_models::ModelOrigin;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::turn_input::CyberAccessProgram;
+use omc_protocol::turn_input::CyberFallbackMode;
+use omc_protocol::turn_input::CyberFallbackRequest;
+use omc_protocol::turn_input::NotSubmittedReason;
+use omc_protocol::turn_input::TurnInput;
+use omc_protocol::turn_input::TurnInputRequest;
+use omc_user_input::ResolvedUserInput;
 use selection::Selection;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -38,7 +38,7 @@ use std::sync::OnceLock;
 
 mod selection;
 
-pub(crate) const RETRY_MARKER: &str = codex_api::CYBER_FALLBACK_CLIENT_METADATA_KEY;
+pub(crate) const RETRY_MARKER: &str = omc_api::CYBER_FALLBACK_CLIENT_METADATA_KEY;
 pub(super) const POLICY: CyberFallbackPolicy = CyberFallbackPolicy::DaybreakBlueV1;
 pub(crate) const TARGET_PROGRAM: CyberAccessProgram = selection::TARGET_PROGRAM;
 
@@ -76,7 +76,7 @@ pub(crate) fn mark_request(
     route: Option<&RetryRoute>,
     owner: Option<&AuthOwner>,
     model: &str,
-    programs: Option<codex_api::AccessPrograms>,
+    programs: Option<omc_api::AccessPrograms>,
     metadata: &mut Option<HashMap<String, String>>,
 ) -> Result<(), CodexErr> {
     if let Some(metadata) = metadata {

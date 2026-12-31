@@ -1,12 +1,12 @@
 //! Server collaboration-mode discovery and TUI-visible selection. Missing discovery adds no presets.
 
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::CollaborationModeListParams;
-use codex_app_server_protocol::CollaborationModeListResponse;
-use codex_app_server_protocol::RequestId;
-use codex_protocol::config_types::CollaborationModeMask;
-use codex_protocol::config_types::ModeKind;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::CollaborationModeListParams;
+use omc_app_server_protocol::CollaborationModeListResponse;
+use omc_app_server_protocol::RequestId;
+use omc_protocol::config_types::CollaborationModeMask;
+use omc_protocol::config_types::ModeKind;
 use std::time::Duration;
 
 use crate::model_catalog::ModelCatalog;

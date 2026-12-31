@@ -11,7 +11,7 @@ use crate::tui::Tui;
 use chrono::Datelike;
 use chrono::Local;
 use chrono::NaiveDate;
-use codex_app_server_client::AppServerRequestHandle;
+use omc_app_server_client::AppServerRequestHandle;
 use ratatui::style::Stylize;
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
@@ -87,7 +87,7 @@ impl ChatWidget {
 
     fn can_watch_year_recap(&self) -> bool {
         self.has_chatgpt_account()
-            && self.local_settings.tui.alternate_screen != codex_config::types::AltScreenMode::Never
+            && self.local_settings.tui.alternate_screen != omc_config::types::AltScreenMode::Never
             && self.has_codex_backend_auth()
             && self.is_session_configured()
             && !self.is_read_only_view()

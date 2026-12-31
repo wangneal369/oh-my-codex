@@ -1,12 +1,12 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-http-client"
+name = "omc-http-client"
 version.workspace = true
 
 [dependencies]
 bytes = { workspace = true }
-codex-utils-rustls-provider = { workspace = true }
+omc-utils-rustls-provider = { workspace = true }
 futures = { workspace = true }
 http = { workspace = true }
 http-body = "1.0.1"
@@ -48,7 +48,7 @@ windows-sys = { workspace = true, features = [
 workspace = true
 
 [dev-dependencies]
-codex-utils-cargo-bin = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
 pretty_assertions = { workspace = true }
 rcgen = { workspace = true }
 tempfile = { workspace = true }

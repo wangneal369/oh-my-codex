@@ -5,8 +5,8 @@
 use super::StatuslineState;
 use crate::bottom_pane::StatusLineItem;
 use crate::ui_tree::UI_EXTENSIONS_VERSION;
-use codex_protocol::protocol::RateLimitWindow;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::protocol::RateLimitWindow;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -25,9 +25,9 @@ fn ui_extensions_reference_in_statusline_skill() -> color_eyre::Result<()> {
     }
 
     let home = AbsolutePathBuf::try_from(output.path().to_path_buf())?;
-    codex_skills::install_system_skills(&home)?;
+    omc_skills::install_system_skills(&home)?;
     let references =
-        codex_skills::system_cache_root_dir(&home).join("create-statusline/references");
+        omc_skills::system_cache_root_dir(&home).join("create-statusline/references");
     let reference = std::fs::read_to_string(references.join("statusline.d.ts").as_path())?;
     assert_eq!(
         reference.replace("\r\n", "\n"),

@@ -3,14 +3,14 @@
 use super::RequestEffortUsage;
 use crate::session::step_settings::ResolvedStepSettings;
 use crate::session::tests::make_session_and_context_with_auth_and_config_and_rx;
-use codex_features::Feature;
-use codex_history::InitialHistory;
-use codex_history::ResumedHistory;
-use codex_login::CodexAuth;
-use codex_protocol::ThreadId;
-use codex_protocol::openai_models::ModelOrigin;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::openai_models::ReasoningEffortPreset;
+use omc_features::Feature;
+use omc_history::InitialHistory;
+use omc_history::ResumedHistory;
+use omc_login::CodexAuth;
+use omc_protocol::ThreadId;
+use omc_protocol::openai_models::ModelOrigin;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::ReasoningEffortPreset;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 use test_case::test_case;
@@ -128,7 +128,7 @@ async fn initial_replay_preserves_prewarmed_effort(history: InitialHistory) {
     let prewarm_settings = ResolvedStepSettings::new(
         Arc::new(selected.clone()),
         Arc::clone(&model_info),
-        &codex_features::Features::default(),
+        &omc_features::Features::default(),
     );
     // Force the ordering where prewarm pins its request before initial replay finishes.
     assert_eq!(
@@ -143,7 +143,7 @@ async fn initial_replay_preserves_prewarmed_effort(history: InitialHistory) {
     let turn_settings = ResolvedStepSettings::new(
         Arc::new(selected),
         model_info,
-        &codex_features::Features::default(),
+        &omc_features::Features::default(),
     );
     assert_eq!(
         session

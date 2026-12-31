@@ -1,21 +1,21 @@
 use anyhow::Context;
 use anyhow::Result;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::LoaderOverrides;
-use codex_config::loader::load_guardian_policy_snapshot;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_config::types::WindowsSandboxModeToml;
-use codex_core::config::ConfigBuilder;
-use codex_exec_server::LOCAL_FS;
-use codex_features::Feature;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::sandbox::SandboxType;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::LoaderOverrides;
+use omc_config::loader::load_guardian_policy_snapshot;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_config::types::WindowsSandboxModeToml;
+use omc_core::config::ConfigBuilder;
+use omc_exec_server::LOCAL_FS;
+use omc_features::Feature;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::sandbox::SandboxType;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_target_windows;
 use core_test_support::submit_thread_settings;
@@ -49,7 +49,7 @@ async fn session_requires_managed_configuration_from_configured_service() -> Res
     let server = start_mock_server().await;
     let home = TempDir::new()?;
     let requirements_path = home.path().join("requirements.toml");
-    let required_config_server = codex_config::ConfigServer {
+    let required_config_server = omc_config::ConfigServer {
         base_url: "https://required.example/managed/settings".into(),
         oauth: None,
     };
@@ -69,7 +69,7 @@ async fn session_requires_managed_configuration_from_configured_service() -> Res
         (
             policy
                 .clone()
-                .with_config_server(codex_config::ConfigServer {
+                .with_config_server(omc_config::ConfigServer {
                     base_url: "https://other.example/managed/settings".into(),
                     oauth: None,
                 }),
@@ -122,11 +122,11 @@ async fn guardian_refresh_reports_live_thread_rejection() -> Result<()> {
         home: Arc<TempDir>,
         bundle: RwLock<CloudConfigBundleLoader>,
     }
-    impl codex_core::GuardianPolicyLoader for TestPolicyLoader {
+    impl omc_core::GuardianPolicyLoader for TestPolicyLoader {
         fn load_guardian_policy_snapshot(
             &self,
             revision: u64,
-        ) -> futures::future::BoxFuture<'_, std::io::Result<codex_config::GuardianPolicySnapshot>>
+        ) -> futures::future::BoxFuture<'_, std::io::Result<omc_config::GuardianPolicySnapshot>>
         {
             let bundle = self.bundle.read().unwrap().clone();
             Box::pin(async move {

@@ -1,22 +1,22 @@
 //! MCP server elicitations preserve approval policy and signal abandonment before shutdown.
 
 use anyhow::Result;
-use codex_core::RestrictRootCapabilities;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_protocol::approvals::ElicitationAction;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::mcp::OPENAI_STANDARD_FORM_INPUT_EXTENSION_ID;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::user_input::UserInput;
+use omc_core::RestrictRootCapabilities;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_protocol::approvals::ElicitationAction;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::mcp::OPENAI_STANDARD_FORM_INPUT_EXTENSION_ID;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::user_input::UserInput;
 use core_test_support::responses;
 use core_test_support::responses::ResponsesRequest;
 use core_test_support::skip_if_no_network;
@@ -296,7 +296,7 @@ pub(super) async fn mcp_server_elicitation_scenario(
             };
             assert_eq!(
                 abandoned,
-                codex_protocol::approvals::ElicitationAbandonedEvent {
+                omc_protocol::approvals::ElicitationAbandonedEvent {
                     server_name: request.server_name,
                     id: request.id,
                 }

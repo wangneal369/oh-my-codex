@@ -2,10 +2,10 @@
 //! A blocker can outlive its originating turn, so a later stage can observe it.
 
 use super::TurnTimingState;
-use codex_analytics::IncompleteReason;
-use codex_analytics::IncompleteReason::UnattributedReview;
-use codex_analytics::IncompleteReason::Unclassified;
-use codex_analytics::IncompleteReason::UnsupportedOperation;
+use omc_analytics::IncompleteReason;
+use omc_analytics::IncompleteReason::UnattributedReview;
+use omc_analytics::IncompleteReason::Unclassified;
+use omc_analytics::IncompleteReason::UnsupportedOperation;
 use tokio::sync::watch;
 
 #[derive(Default)]

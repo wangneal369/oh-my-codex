@@ -4,9 +4,9 @@
 use super::*;
 use crate::ConfigRefreshOutcome;
 use crate::session::tests::make_session_and_context_with_auth_config_home_and_rx;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_mcp::McpServerKey;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_mcp::McpServerKey;
 use core_test_support::PathExt;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::apps_test_server::recorded_apps_tool_calls;
@@ -119,7 +119,7 @@ async fn app_hook_dispatch_follows_current_policy() -> anyhow::Result<()> {
 async fn search_mcp_hooks_cannot_bypass_managed_search() -> anyhow::Result<()> {
     skip_if_no_network!(Ok(()));
     let server = start_mock_server().await;
-    let connector = codex_api::SEARCH_MCP_CONNECTOR_ID;
+    let connector = omc_api::SEARCH_MCP_CONNECTOR_ID;
     let resource_uri = format!("/{connector}/link_search/web_run");
     let apps = AppsTestServer::mount_with_tools(
         &server,

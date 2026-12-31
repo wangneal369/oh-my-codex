@@ -5,14 +5,14 @@
 use std::sync::Arc;
 
 use clap::Parser;
-use codex_arg0::Arg0DispatchPaths;
-use codex_core::config::Config;
-use codex_exec_server::ExecServerRuntimeOptions;
-use codex_exec_server::RequestDispatchMode;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_utils_cli::CliConfigOverrides;
-use codex_websocket_auth::WebsocketAuthArgs;
+use omc_arg0::Arg0DispatchPaths;
+use omc_core::config::Config;
+use omc_exec_server::ExecServerRuntimeOptions;
+use omc_exec_server::RequestDispatchMode;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_utils_cli::CliConfigOverrides;
+use omc_websocket_auth::WebsocketAuthArgs;
 
 use crate::config::load_exec_server_config;
 use crate::config::load_exec_server_remote_auth_provider;
@@ -39,7 +39,7 @@ pub struct ExecServerCommand {
     /// Linux PID namespace: isolate (default) or inherit. Inherit allows signals to
     /// other same-UID processes; enable only when provisioning a dedicated environment.
     #[arg(long, value_name = "MODE", default_value = "isolate", global = true)]
-    linux_sandbox_pid_namespace: codex_sandboxing::LinuxSandboxPidNamespace,
+    linux_sandbox_pid_namespace: omc_sandboxing::LinuxSandboxPidNamespace,
 
     /// Route managed Linux sandbox TCP through the SOCKS proxy.
     #[arg(long, global = true)]
@@ -47,7 +47,7 @@ pub struct ExecServerCommand {
 
     /// Require this HTTP CONNECT proxy for raw TCP from the managed SOCKS listener.
     #[arg(long, value_name = "HOST:PORT", global = true)]
-    tcp_upstream_proxy: Option<codex_exec_server::TcpUpstreamProxy>,
+    tcp_upstream_proxy: Option<omc_exec_server::TcpUpstreamProxy>,
 
     /// Allow permitted private IP destinations to use the configured upstream proxy.
     /// If no valid upstream proxy applies to the request protocol, connect directly.
@@ -177,7 +177,7 @@ pub struct ExecServerCommand {
     /// Exit when the parent-owned standard-input pipe closes.
     #[arg(
         long = "exit-on-stdin-close",
-        env = codex_exec_server::CODEX_EXEC_SERVER_EXIT_ON_STDIN_CLOSE_ENV_VAR,
+        env = omc_exec_server::CODEX_EXEC_SERVER_EXIT_ON_STDIN_CLOSE_ENV_VAR,
         requires_if("true", "exec_server_remote"),
         global = true
     )]
@@ -213,7 +213,7 @@ impl ExecServerCommand {
         // Config loading below owns error handling (non-strict stdio can proceed
         // without config). Never retain other startup flags in the executor.
         if let Ok(overrides) = root_config_overrides.parse_overrides() {
-            let cli_flags = codex_config::build_cli_overrides_layer(&overrides);
+            let cli_flags = omc_config::build_cli_overrides_layer(&overrides);
             runtime_paths.prefer_mxc = cli_flags
                 .get("features")
                 .and_then(|features| features.get("prefer_mxc"))
@@ -225,10 +225,10 @@ impl ExecServerCommand {
             })?;
             let registration_auth = self
                 .registration_bearer_stdin
-                .then(codex_exec_server::registration_auth_from_stdin)
+                .then(omc_exec_server::registration_auth_from_stdin)
                 .transpose()?;
             let stdin_auth = if self.chatgpt_token_stdin {
-                codex_http_client::validate_https_endpoint_url(&base_url, "ChatGPT token registry")
+                omc_http_client::validate_https_endpoint_url(&base_url, "ChatGPT token registry")
                     .map_err(anyhow::Error::msg)?;
                 Some(read_chatgpt_stdin_auth(self.chatgpt_account_id.take())?)
             } else {
@@ -262,7 +262,7 @@ impl ExecServerCommand {
             let (_otel, telemetry) = exec_server_telemetry::init(telemetry_config);
             let mut credential_provider = None;
             let mut plugin_config = None;
-            let auth_provider: codex_api::SharedAuthProvider = if self.executor_credential_stdin {
+            let auth_provider: omc_api::SharedAuthProvider = if self.executor_credential_stdin {
                 let ExecutorCredentialPipe {
                     provider,
                     parent_closed,
@@ -276,7 +276,7 @@ impl ExecServerCommand {
                     config.auth_config().allows_auth(&auth),
                     "ChatGPT authentication is not permitted for this account"
                 );
-                codex_model_provider::auth_provider_from_auth(&auth)
+                omc_model_provider::auth_provider_from_auth(&auth)
             } else if self.aws_sigv4 {
                 anyhow::bail!("AWS SigV4 authentication is not available in this build")
             } else if let Some(provider) = registration_auth {
@@ -292,7 +292,7 @@ impl ExecServerCommand {
                 plugin_config = plugins;
                 provider
             };
-            let mut remote_config = codex_exec_server::RemoteEnvironmentConfig::new_with_transport(
+            let mut remote_config = omc_exec_server::RemoteEnvironmentConfig::new_with_transport(
                 base_url,
                 environment_id,
                 if let Some(listen) = self.listen.as_deref() {
@@ -300,11 +300,11 @@ impl ExecServerCommand {
                         .strip_prefix("ws://")
                         .and_then(|s| s.parse().ok())
                         .ok_or_else(|| anyhow::anyhow!("remote --listen requires ws://IP:PORT"))?;
-                    codex_exec_server::RemoteEnvironmentTransport::NoiseInbound(address)
+                    omc_exec_server::RemoteEnvironmentTransport::NoiseInbound(address)
                 } else if direct_transport {
-                    codex_exec_server::RemoteEnvironmentTransport::Direct
+                    omc_exec_server::RemoteEnvironmentTransport::Direct
                 } else {
-                    codex_exec_server::RemoteEnvironmentTransport::Noise
+                    omc_exec_server::RemoteEnvironmentTransport::Noise
                 },
                 auth_provider,
                 config.http_client_factory(),
@@ -325,7 +325,7 @@ impl ExecServerCommand {
             let (shutdown_sender, shutdown_receiver) = tokio::sync::oneshot::channel();
             #[cfg(target_os = "macos")]
             let runtime_paths = runtime_paths.with_allowed_symlinked_codex_home(
-                codex_config::allowed_symlinked_codex_home(
+                omc_config::allowed_symlinked_codex_home(
                     &config.config_layer_stack,
                     &config.codex_home,
                 ),
@@ -337,7 +337,7 @@ impl ExecServerCommand {
                     };
                     match self.command {
                         Some(ExecServerSubcommand::Forward { connect }) => {
-                            codex_exec_server::run_remote_environment_forward_until_shutdown(
+                            omc_exec_server::run_remote_environment_forward_until_shutdown(
                                 remote_config,
                                 connect,
                                 shutdown,
@@ -345,7 +345,7 @@ impl ExecServerCommand {
                             .await
                         }
                         None => {
-                            codex_exec_server::run_remote_environment_until_shutdown(
+                            omc_exec_server::run_remote_environment_until_shutdown(
                                 remote_config,
                                 runtime_paths,
                                 shutdown,
@@ -381,7 +381,7 @@ impl ExecServerCommand {
             #[cfg(target_os = "macos")]
             let runtime_paths = runtime_paths.with_allowed_symlinked_codex_home(
                 config.as_ref().and_then(|config| {
-                    codex_config::allowed_symlinked_codex_home(
+                    omc_config::allowed_symlinked_codex_home(
                         &config.config_layer_stack,
                         &config.codex_home,
                     )
@@ -393,9 +393,9 @@ impl ExecServerCommand {
                 .unwrap_or_else(|| HttpClientFactory::new(OutboundProxyPolicy::ReqwestDefault));
             let listen_url = self
                 .listen
-                .unwrap_or_else(|| codex_exec_server::DEFAULT_LISTEN_URL.to_string());
+                .unwrap_or_else(|| omc_exec_server::DEFAULT_LISTEN_URL.to_string());
             let run = exec_server_telemetry::run_until_shutdown(
-                codex_exec_server::run_main_with_telemetry(
+                omc_exec_server::run_main_with_telemetry(
                     &listen_url,
                     runtime_paths,
                     telemetry,

@@ -193,8 +193,8 @@ mod windows_sandbox_setup;
 mod workspace_routing;
 
 
-fn local_file(path: &std::path::Path) -> codex_utils_path_uri::EnvironmentPathUri {
+fn local_file(path: &std::path::Path) -> omc_utils_path_uri::EnvironmentPathUri {
     let path =
-        codex_utils_path_uri::PathUri::from_host_native_path(path).expect("absolute test path");
-    codex_utils_path_uri::EnvironmentPathUri::new("local".into(), path).expect("local file URI")
+        omc_utils_path_uri::PathUri::from_host_native_path(path).expect("absolute test path");
+    omc_utils_path_uri::EnvironmentPathUri::new("local".into(), path).expect("local file URI")
 }

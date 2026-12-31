@@ -4,26 +4,26 @@
 use std::time::Duration;
 
 use crate::config::PermissionProfileSnapshot;
-use codex_exec_server::Environment;
-use codex_exec_server::ExecServerRuntimeOptions;
-use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-use codex_exec_server::REMOTE_ENVIRONMENT_ID;
-use codex_exec_server_test_support::environment_manager_without_environments;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemSandboxPolicyContext;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EnvironmentConnectionEvent;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::TurnEnvironmentRequest;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_protocol::sandbox::SandboxType;
-use codex_state::SessionModelIdMapping;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server::Environment;
+use omc_exec_server::ExecServerRuntimeOptions;
+use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+use omc_exec_server::REMOTE_ENVIRONMENT_ID;
+use omc_exec_server_test_support::environment_manager_without_environments;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemSandboxPolicyContext;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EnvironmentConnectionEvent;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::TurnEnvironmentRequest;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::sandbox::SandboxType;
+use omc_state::SessionModelIdMapping;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use futures::SinkExt;
 use futures::StreamExt;
 use pretty_assertions::assert_eq;
@@ -71,7 +71,7 @@ pub(super) fn test_environment_config() -> EnvironmentConfig {
         allow_login_shell: true,
         workspace_roots: Vec::new(),
         windows_sandbox_level: WindowsSandboxLevel::Disabled,
-        windows_sandbox_type: codex_protocol::sandbox::SandboxType::None,
+        windows_sandbox_type: omc_protocol::sandbox::SandboxType::None,
         use_legacy_landlock: false,
         permission_profile: PermissionProfileSnapshot::legacy(PermissionProfile::read_only()),
         shell_environment_policy: Default::default(),
@@ -255,7 +255,7 @@ async fn local_environment_uses_configured_shell_and_login_policy() {
         allow_login_shell: false,
         workspace_roots: Vec::new(),
         windows_sandbox_level: WindowsSandboxLevel::Disabled,
-        windows_sandbox_type: codex_protocol::sandbox::SandboxType::None,
+        windows_sandbox_type: omc_protocol::sandbox::SandboxType::None,
         use_legacy_landlock: false,
         permission_profile: PermissionProfileSnapshot::active_with_profile_workspace_roots(
             PermissionProfile::read_only(),
@@ -583,9 +583,9 @@ async fn snapshot_refreshes_readiness_in_selection_order(
         /*non_blocking_snapshots*/ true,
         /*executor_discovery*/ None,
     );
-    let session = codex_protocol::SessionId::new();
-    let store: Arc<dyn codex_state::SessionModelIdStore> =
-        Arc::new(codex_state::MemoryModelIdStore::default());
+    let session = omc_protocol::SessionId::new();
+    let store: Arc<dyn omc_state::SessionModelIdStore> =
+        Arc::new(omc_state::MemoryModelIdStore::default());
     let mapping = SessionModelIdMapping::new(session, Ok(Arc::clone(&store)));
     turn_environments.update_selections(std::slice::from_ref(&local));
     let resolution = turn_environments.state.lock().unwrap().environments[0]
@@ -1015,7 +1015,7 @@ async fn inherited_environment_reuses_parent_handle_and_uses_child_config() {
         allow_login_shell: false,
         workspace_roots: Vec::new(),
         windows_sandbox_level: WindowsSandboxLevel::Disabled,
-        windows_sandbox_type: codex_protocol::sandbox::SandboxType::None,
+        windows_sandbox_type: omc_protocol::sandbox::SandboxType::None,
         use_legacy_landlock: false,
         permission_profile: PermissionProfileSnapshot::active_with_profile_workspace_roots(
             PermissionProfile::read_only(),
@@ -1096,7 +1096,7 @@ async fn owner_environment_config_is_inherited_and_reset_for_new_cwd() {
         allow_login_shell: false,
         workspace_roots: selection.workspace_roots.clone(),
         windows_sandbox_level: WindowsSandboxLevel::Disabled,
-        windows_sandbox_type: codex_protocol::sandbox::SandboxType::None,
+        windows_sandbox_type: omc_protocol::sandbox::SandboxType::None,
         use_legacy_landlock: false,
         permission_profile: PermissionProfileSnapshot::legacy(PermissionProfile::read_only()),
         shell_environment_policy: Default::default(),

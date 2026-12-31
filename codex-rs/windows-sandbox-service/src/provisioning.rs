@@ -12,9 +12,9 @@ use std::sync::atomic::AtomicBool;
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::bail;
-use codex_windows_sandbox::SandboxProvisioningResponse;
-use codex_windows_sandbox::SetupRuntime;
-use codex_windows_sandbox::run_elevated_provisioning_setup_with_retained_handles;
+use omc_windows_sandbox::SandboxProvisioningResponse;
+use omc_windows_sandbox::SetupRuntime;
+use omc_windows_sandbox::run_elevated_provisioning_setup_with_retained_handles;
 use windows_sys::Win32::Storage::FileSystem as filesystem;
 
 use crate::installation_record::InstallationRecord;
@@ -27,7 +27,7 @@ fn register_owner(
     on_authenticated_user: &dyn Fn(
         InstallationRecord,
         OwnedHandle,
-        codex_windows_sandbox::SetupRuntime,
+        omc_windows_sandbox::SetupRuntime,
     ) -> Result<InstallationRecord>,
 ) -> Result<InstallationRecord> {
     let token = identity
@@ -49,11 +49,11 @@ fn register_owner(
 
 fn setup_is_complete(
     identity: &ClientIdentity,
-    settings: &codex_windows_sandbox::WindowsSandboxProvisioningSettings,
+    settings: &omc_windows_sandbox::WindowsSandboxProvisioningSettings,
 ) -> Result<bool> {
     crate::package_lifecycle::with_owner_impersonation(identity.token.as_raw_handle(), || {
         Ok(
-            codex_windows_sandbox::sandbox_setup_is_complete_with_settings(
+            omc_windows_sandbox::sandbox_setup_is_complete_with_settings(
                 &identity.codex_home,
                 settings,
             ),
@@ -69,7 +69,7 @@ pub(crate) fn run(
     on_authenticated_user: &dyn Fn(
         InstallationRecord,
         OwnedHandle,
-        codex_windows_sandbox::SetupRuntime,
+        omc_windows_sandbox::SetupRuntime,
     ) -> Result<InstallationRecord>,
 ) -> Result<SandboxProvisioningResponse> {
     let request = match request {

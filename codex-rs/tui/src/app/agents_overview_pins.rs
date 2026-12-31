@@ -6,9 +6,9 @@ use super::agents_overview_discovery::AgentsOverviewDiscovery;
 use super::agents_overview_discovery::supports_pinning;
 use crate::app_event::OverviewThreads;
 use crate::backend_id::BackendId;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_protocol::ThreadId;
-use codex_utils_path::write_atomically;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_protocol::ThreadId;
+use omc_utils_path::write_atomically;
 use futures::StreamExt;
 use sha2::Digest;
 use sha2::Sha256;
@@ -168,7 +168,7 @@ impl DevicePins {
         refresh_older_pins: bool,
         mut lookup: impl FnMut(ThreadId) -> F,
     ) where
-        F: Future<Output = color_eyre::Result<Option<(codex_app_server_protocol::Thread, bool)>>>,
+        F: Future<Output = color_eyre::Result<Option<(omc_app_server_protocol::Thread, bool)>>>,
     {
         const BATCH: usize = 8;
         const RECHECK: Duration = Duration::from_secs(/*secs*/ 60);

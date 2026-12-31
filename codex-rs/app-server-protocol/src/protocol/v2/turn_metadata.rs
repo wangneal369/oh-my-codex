@@ -2,8 +2,8 @@
 
 use crate::JsonSchema;
 use crate::TS;
-use codex_utils_path_uri::EnvironmentPathUri;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::EnvironmentPathUri;
+use omc_utils_path_uri::LegacyAppPathString;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_with::rust::unwrap_or_skip;
@@ -115,7 +115,7 @@ pub enum ThreadTurnMetadataRecord {
         image_ref: Option<super::ThreadImageRef>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
-        detail: Option<codex_protocol::models::ImageDetail>,
+        detail: Option<omc_protocol::models::ImageDetail>,
         #[serde(rename = "contentIndex")]
         #[ts(rename = "contentIndex")]
         content_index: u32,

@@ -4,27 +4,27 @@ use std::path::PathBuf;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
 
-use codex_app_server_protocol::CollabAgentTool;
-use codex_app_server_protocol::CollabAgentToolCallStatus;
-use codex_app_server_protocol::CommandExecutionStatus;
-use codex_app_server_protocol::McpToolCallStatus;
-use codex_app_server_protocol::PatchApplyStatus;
-use codex_app_server_protocol::PatchChangeKind;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::SubAgentActivityKind;
-use codex_app_server_protocol::ThreadItem;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::WebSearchAction as ApiWebSearchAction;
-use codex_core::config::Config;
-use codex_exec_server::BoundOutput;
-use codex_protocol::ToolName;
-use codex_protocol::models::LocalShellStatus;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::VIEW_IMAGE_TOOL_NAME;
-use codex_protocol::models::WebSearchAction;
-use codex_protocol::protocol::SessionConfiguredEvent;
-use codex_utils_path_uri::PathUri;
+use omc_app_server_protocol::CollabAgentTool;
+use omc_app_server_protocol::CollabAgentToolCallStatus;
+use omc_app_server_protocol::CommandExecutionStatus;
+use omc_app_server_protocol::McpToolCallStatus;
+use omc_app_server_protocol::PatchApplyStatus;
+use omc_app_server_protocol::PatchChangeKind;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::SubAgentActivityKind;
+use omc_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::WebSearchAction as ApiWebSearchAction;
+use omc_core::config::Config;
+use omc_exec_server::BoundOutput;
+use omc_protocol::ToolName;
+use omc_protocol::models::LocalShellStatus;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::VIEW_IMAGE_TOOL_NAME;
+use omc_protocol::models::WebSearchAction;
+use omc_protocol::protocol::SessionConfiguredEvent;
+use omc_utils_path_uri::PathUri;
 use serde_json::json;
 
 pub use crate::event_processor::CodexStatus;
@@ -148,13 +148,13 @@ impl EventProcessorWithJsonOutput {
         self.output.stdout(line);
     }
 
-    pub fn map_todo_items(plan: &[codex_app_server_protocol::TurnPlanStep]) -> Vec<TodoItem> {
+    pub fn map_todo_items(plan: &[omc_app_server_protocol::TurnPlanStep]) -> Vec<TodoItem> {
         plan.iter()
             .map(|step| TodoItem {
                 text: step.step.clone(),
                 completed: matches!(
                     step.status,
-                    codex_app_server_protocol::TurnPlanStepStatus::Completed
+                    omc_app_server_protocol::TurnPlanStepStatus::Completed
                 ),
             })
             .collect()
@@ -293,25 +293,25 @@ impl EventProcessorWithJsonOutput {
                                 thread_id,
                                 CollabAgentState {
                                     status: match state.status {
-                                        codex_app_server_protocol::CollabAgentStatus::PendingInit => {
+                                        omc_app_server_protocol::CollabAgentStatus::PendingInit => {
                                             CollabAgentStatus::PendingInit
                                         }
-                                        codex_app_server_protocol::CollabAgentStatus::Running => {
+                                        omc_app_server_protocol::CollabAgentStatus::Running => {
                                             CollabAgentStatus::Running
                                         }
-                                        codex_app_server_protocol::CollabAgentStatus::Interrupted => {
+                                        omc_app_server_protocol::CollabAgentStatus::Interrupted => {
                                             CollabAgentStatus::Interrupted
                                         }
-                                        codex_app_server_protocol::CollabAgentStatus::Completed => {
+                                        omc_app_server_protocol::CollabAgentStatus::Completed => {
                                             CollabAgentStatus::Completed
                                         }
-                                        codex_app_server_protocol::CollabAgentStatus::Errored => {
+                                        omc_app_server_protocol::CollabAgentStatus::Errored => {
                                             CollabAgentStatus::Errored
                                         }
-                                        codex_app_server_protocol::CollabAgentStatus::Shutdown => {
+                                        omc_app_server_protocol::CollabAgentStatus::Shutdown => {
                                             CollabAgentStatus::Shutdown
                                         }
-                                        codex_app_server_protocol::CollabAgentStatus::NotFound => {
+                                        omc_app_server_protocol::CollabAgentStatus::NotFound => {
                                             CollabAgentStatus::NotFound
                                         }
                                     },

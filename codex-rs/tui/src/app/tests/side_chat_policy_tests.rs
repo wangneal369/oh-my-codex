@@ -8,10 +8,10 @@ use crate::app_event::AgentsOverviewAction;
 use crate::app_server_session::AppServerSessionEvent;
 use crate::app_server_session::SideChatStorage;
 use crate::sidebar_chooser::side_chat_label;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -69,7 +69,7 @@ async fn saved_side_chats_preserve_the_parent_prefix_and_retire_persistent_mode(
 async fn check_side_chat_first_request(storage: SideChatStorage) -> Result<()> {
     let mut app = make_test_app().await;
     let model = responses::start_mock_server().await;
-    let mut info = codex_models_manager::model_info::model_info_from_slug("mock-model");
+    let mut info = omc_models_manager::model_info::model_info_from_slug("mock-model");
     info.supports_reasoning_effort_updates = true;
     info.use_responses_lite = true;
     info.default_reasoning_level = Some(ReasoningEffortConfig::Low);
@@ -493,7 +493,7 @@ async fn check_background_side_chat(departure: SideDeparture) -> Result<()> {
         tui.set_owned_screen(/*owned*/ true)?;
     }
     // Give the short side transcript an older cursor and hold its reply across the switch.
-    let history = codex_app_server_protocol::ThreadRevertResponse {
+    let history = omc_app_server_protocol::ThreadRevertResponse {
         thread: source.thread_read(child, /*include_turns*/ false).await?,
         turns_backwards_cursor: None,
         items_backwards_cursor: Some("older".to_string()),
@@ -514,7 +514,7 @@ async fn check_background_side_chat(departure: SideDeparture) -> Result<()> {
     let page = AppEvent::OlderThreadHistoryLoaded {
         key: owner.thread(child),
         cursor: source.begin_older_history_page(child).unwrap(),
-        result: Ok(codex_app_server_protocol::ThreadItemsListResponse {
+        result: Ok(omc_app_server_protocol::ThreadItemsListResponse {
             data: vec![entry],
             next_cursor: None,
             backwards_cursor: None,
@@ -565,7 +565,7 @@ async fn check_background_side_chat(departure: SideDeparture) -> Result<()> {
     let gap = lagged.then_some(AppServerEvent::Lagged { skipped: 1 });
     let apps = matches!(departure, SideDeparture::Parent).then(|| {
         AppServerEvent::ServerNotification(Box::new(ServerNotification::AppListUpdated(
-            codex_app_server_protocol::AppListUpdatedNotification { data: vec![] },
+            omc_app_server_protocol::AppListUpdatedNotification { data: vec![] },
         )))
     });
     let notifications = [
@@ -817,7 +817,7 @@ async fn scrollback_cycles_saved_side_chats_after_resume() -> Result<()> {
     app.threads.dots.memberships.insert(parent, "room".into());
     let unarchive = || {
         AppServerEvent::ServerNotification(Box::new(ServerNotification::ThreadUnarchived(
-            codex_app_server_protocol::ThreadUnarchivedNotification {
+            omc_app_server_protocol::ThreadUnarchivedNotification {
                 thread_id: children[0].to_string(),
             },
         )))
@@ -964,11 +964,11 @@ async fn overview_delete_removes_only_verified_saved_side_chats() -> Result<()> 
         action: AgentsOverviewAction::Delete,
     };
     for attach_to_source in [true, false] {
-        let other: codex_app_server_protocol::ThreadForkResponse = server
+        let other: omc_app_server_protocol::ThreadForkResponse = server
             .request_handle()
             .request_typed(ClientRequest::ThreadFork {
                 request_id: server.next_request_id(),
-                params: codex_app_server_protocol::ThreadForkParams {
+                params: omc_app_server_protocol::ThreadForkParams {
                     thread_id: parent.to_string(),
                     attach_to_source,
                     exclude_turns: true,

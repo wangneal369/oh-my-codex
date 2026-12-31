@@ -7,17 +7,17 @@ use anyhow::Context;
 use anyhow::Result;
 use app_test_support::ChatGptAuthFixture;
 use app_test_support::write_chatgpt_auth;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::CLIENT_ID;
-use codex_login::CODEX_ACCESS_TOKEN_ENV_VAR;
-use codex_login::REVOKE_TOKEN_URL_OVERRIDE_ENV_VAR;
-use codex_login::login_with_bedrock_access_keys;
-use codex_protocol::shell_environment::OPENAI_FEDERATION_RULE_ID_ENV_VAR;
-use codex_protocol::shell_environment::OPENAI_IDENTITY_TOKEN_FILE_ENV_VAR;
-use codex_protocol::shell_environment::OPENAI_IDENTITY_TOKEN_SOURCE_ENV_VAR;
-use codex_protocol::shell_environment::OPENAI_SPIFFE_AUDIENCE_ENV_VAR;
-use codex_protocol::shell_environment::OPENAI_SPIFFE_ID_ENV_VAR;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::CLIENT_ID;
+use omc_login::CODEX_ACCESS_TOKEN_ENV_VAR;
+use omc_login::REVOKE_TOKEN_URL_OVERRIDE_ENV_VAR;
+use omc_login::login_with_bedrock_access_keys;
+use omc_protocol::shell_environment::OPENAI_FEDERATION_RULE_ID_ENV_VAR;
+use omc_protocol::shell_environment::OPENAI_IDENTITY_TOKEN_FILE_ENV_VAR;
+use omc_protocol::shell_environment::OPENAI_IDENTITY_TOKEN_SOURCE_ENV_VAR;
+use omc_protocol::shell_environment::OPENAI_SPIFFE_AUDIENCE_ENV_VAR;
+use omc_protocol::shell_environment::OPENAI_SPIFFE_ID_ENV_VAR;
 use predicates::str::contains;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
@@ -31,8 +31,8 @@ use wiremock::matchers::method;
 use wiremock::matchers::path;
 
 fn codex_command(codex_home: &Path) -> Result<assert_cmd::Command> {
-    let mut cmd = assert_cmd::Command::new(codex_utils_cargo_bin::cargo_bin("codex")?);
-    cmd.env("CODEX_HOME", codex_home);
+    let mut cmd = assert_cmd::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?);
+    cmd.env("OMC_HOME", codex_home);
     Ok(cmd)
 }
 
@@ -352,8 +352,8 @@ async fn logout_attempts_enterprise_cleanup_for_personal_tokens_and_agent_identi
         })))
         .mount(&server)
         .await;
-    let manager = codex_login::test_support::auth_manager_with_agent_identity().await?;
-    let Some(codex_login::CodexAuth::AgentIdentity(agent)) = manager.auth_cached() else {
+    let manager = omc_login::test_support::auth_manager_with_agent_identity().await?;
+    let Some(omc_login::CodexAuth::AgentIdentity(agent)) = manager.auth_cached() else {
         anyhow::bail!("expected Agent Identity fixture");
     };
     let home = TempDir::new()?;
@@ -374,7 +374,7 @@ client_id = "enterprise-client""#
     for auth in [
         json!({"personal_access_token": "at-synthetic-logout"}),
         json!({
-            "auth_mode": codex_protocol::auth::AuthMode::AgentIdentity,
+            "auth_mode": omc_protocol::auth::AuthMode::AgentIdentity,
             "agent_identity": agent.record(),
         }),
     ] {
@@ -403,7 +403,7 @@ async fn logout_survives_enterprise_cleanup_failure_with_xaa_disabled() -> Resul
         .and(header("chatgpt-account-id", "inactive"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(
-                codex_config::test_support::CloudConfigBundleFixture::enterprise_config(
+                omc_config::test_support::CloudConfigBundleFixture::enterprise_config(
                     r#"[mcp_enterprise_managed_auth.idp]
 issuer = "https://inactive-idp.example"
 client_id = "inactive-client""#,

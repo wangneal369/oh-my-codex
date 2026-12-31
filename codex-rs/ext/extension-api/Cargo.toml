@@ -1,11 +1,11 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-extension-api"
+name = "omc-extension-api"
 version.workspace = true
 
 [lib]
-name = "codex_extension_api"
+name = "omc_extension_api"
 path = "src/lib.rs"
 test = false
 doctest = false
@@ -14,20 +14,20 @@ doctest = false
 workspace = true
 
 [dependencies]
-codex-core-plugin-common = { workspace = true }
-codex-api = { workspace = true }
+omc-core-plugin-common = { workspace = true }
+omc-api = { workspace = true }
 futures = { workspace = true }
-codex-guardian-context = { workspace = true }
-codex-history = { workspace = true }
-codex-config = { workspace = true }
-codex-context-fragments = { workspace = true }
-codex-exec-server-protocol = { workspace = true }
-codex-file-system = { workspace = true }
-codex-mcp = { workspace = true }
-codex-protocol = { workspace = true }
-codex-tools = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-path-uri = { workspace = true }
+omc-guardian-context = { workspace = true }
+omc-history = { workspace = true }
+omc-config = { workspace = true }
+omc-context-fragments = { workspace = true }
+omc-exec-server-protocol = { workspace = true }
+omc-file-system = { workspace = true }
+omc-mcp = { workspace = true }
+omc-protocol = { workspace = true }
+omc-tools = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-path-uri = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["time"] }
 

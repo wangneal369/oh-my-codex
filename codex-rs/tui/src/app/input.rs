@@ -29,7 +29,7 @@ enum KeyAction {
 }
 
 impl App {
-    pub(super) fn update_chat_keymap(&mut self, config: codex_config::types::TuiKeymap) {
+    pub(super) fn update_chat_keymap(&mut self, config: omc_config::types::TuiKeymap) {
         self.thread_ledger
             .current_mut()
             .chat_widget

@@ -43,10 +43,10 @@ use tokio::sync::Semaphore;
 use tokio::sync::watch;
 use tracing::instrument;
 
-use codex_agent_identity::ChatGptEnvironment;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::config_types::ForcedLoginMethod;
-use codex_protocol::config_types::ModelProviderAuthInfo;
+use omc_agent_identity::ChatGptEnvironment;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::config_types::ForcedLoginMethod;
+use omc_protocol::config_types::ModelProviderAuthInfo;
 
 use super::access_token::CodexAccessToken;
 use super::access_token::classify_codex_access_token;
@@ -94,17 +94,17 @@ use crate::token_data::TokenData;
 use crate::token_data::parse_chatgpt_account_user_id;
 use crate::token_data::parse_chatgpt_jwt_claims;
 use crate::token_data::parse_jwt_expiration;
-use codex_config::ManagedAuthPolicy;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_http_client::CHATGPT_ACCOUNT_ID_HEADER;
-use codex_http_client::HttpClient;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_protocol::account::PlanType as AccountPlanType;
-use codex_protocol::auth::PlanType as InternalPlanType;
-use codex_protocol::auth::RefreshTokenFailedError;
-use codex_protocol::auth::RefreshTokenFailedReason;
-use codex_protocol::protocol::SessionSource;
+use omc_config::ManagedAuthPolicy;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_http_client::CHATGPT_ACCOUNT_ID_HEADER;
+use omc_http_client::HttpClient;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_protocol::account::PlanType as AccountPlanType;
+use omc_protocol::auth::PlanType as InternalPlanType;
+use omc_protocol::auth::RefreshTokenFailedError;
+use omc_protocol::auth::RefreshTokenFailedReason;
+use omc_protocol::protocol::SessionSource;
 use thiserror::Error;
 pub use workspace_routing::WorkspaceRouting;
 pub use workspace_routing::WorkspaceRoutingRequest;
@@ -256,7 +256,7 @@ pub enum RefreshTokenError {
     Transient(#[from] std::io::Error),
     /// Denied by application policy; neither retry nor cache as a credential failure.
     #[error(transparent)]
-    Policy(#[from] codex_http_client::NetworkPolicyDenied),
+    Policy(#[from] omc_http_client::NetworkPolicyDenied),
 }
 
 /// Error returned when constructing an [`AuthManager`] from resolved configuration.
@@ -332,10 +332,10 @@ impl RefreshTokenError {
     }
 }
 
-impl From<codex_http_client::HttpError> for RefreshTokenError {
-    fn from(error: codex_http_client::HttpError) -> Self {
+impl From<omc_http_client::HttpError> for RefreshTokenError {
+    fn from(error: omc_http_client::HttpError) -> Self {
         match error {
-            codex_http_client::HttpError::Policy(denied) => Self::Policy(denied),
+            omc_http_client::HttpError::Policy(denied) => Self::Policy(denied),
             error => Self::Transient(std::io::Error::other(error)),
         }
     }
@@ -1777,7 +1777,7 @@ async fn load_auth(
 
 // Blocking keyring access must not prevent an async caller's deadline from firing.
 async fn load_stored_auth(storage: Arc<CommittedStorage>) -> std::io::Result<Option<AuthDotJson>> {
-    let originator = codex_otel::auth_storage::AuthStorageOriginator::current();
+    let originator = omc_otel::auth_storage::AuthStorageOriginator::current();
     tokio::task::spawn_blocking(move || originator.sync_scope(|| storage.load()))
         .await
         .map_err(|_| std::io::Error::other("credential storage read failed"))?
@@ -1916,7 +1916,7 @@ async fn request_chatgpt_token_refresh(
     {
         Ok(response) => Ok(response),
         Err(OAuthError::Rejected(rejection)) => {
-            if let Some(codex_http_client::HttpError::Policy(denied)) = rejection.body_read_error {
+            if let Some(omc_http_client::HttpError::Policy(denied)) = rejection.body_read_error {
                 return Err(denied.into());
             }
             let status = rejection.status;
@@ -2366,7 +2366,7 @@ pub struct AuthManager {
 ///
 /// Implementations should return the auth-related config values for the
 /// already-resolved runtime configuration. The primary implementation is
-/// `codex_core::config::Config`, but this trait keeps `codex-login` independent
+/// `omc_core::config::Config`, but this trait keeps `codex-login` independent
 /// from `codex-core`.
 pub trait AuthManagerConfig {
     /// Returns the Codex home directory used for auth storage.
@@ -2436,7 +2436,7 @@ fn default_agent_identity_authapi_base_url() -> Option<String> {
 
 impl AuthManager {
     /// Returns the application policy associated with this account owner.
-    pub fn application_network_policy(&self) -> codex_http_client::NetworkPolicy {
+    pub fn application_network_policy(&self) -> omc_http_client::NetworkPolicy {
         self.auth_route_config.application_network_policy().clone()
     }
 
@@ -2961,7 +2961,7 @@ impl AuthManager {
         let home = self.codex_home.clone();
         let mode = self.auth_credentials_store_mode;
         let backend = self.keyring_backend_kind;
-        let originator = codex_otel::auth_storage::AuthStorageOriginator::current();
+        let originator = omc_otel::auth_storage::AuthStorageOriginator::current();
         let stored = tokio::task::spawn_blocking(move || {
             originator.sync_scope(|| {
                 let _commit = auth_storage_commit_guard()?;
@@ -3902,7 +3902,7 @@ impl AuthManager {
         let result: Result<(), RefreshTokenError> = async {
             let (refresh_response, provenance) = refresh_saved_oauth(auth, &tokens, reason).await?;
             let storage = Arc::clone(auth.storage());
-            let originator = codex_otel::auth_storage::AuthStorageOriginator::current();
+            let originator = omc_otel::auth_storage::AuthStorageOriginator::current();
             tokio::task::spawn_blocking(move || {
                 originator.sync_scope(|| {
                     persist_tokens(

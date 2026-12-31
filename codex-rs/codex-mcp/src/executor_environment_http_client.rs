@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use codex_exec_server::ExecServerError;
-use codex_exec_server::HttpClient;
-use codex_exec_server::HttpHeader;
-use codex_exec_server::HttpRequestParams;
-use codex_exec_server::HttpRequestResponse;
-use codex_exec_server::HttpResponseBodyStream;
+use omc_exec_server::ExecServerError;
+use omc_exec_server::HttpClient;
+use omc_exec_server::HttpHeader;
+use omc_exec_server::HttpRequestParams;
+use omc_exec_server::HttpRequestResponse;
+use omc_exec_server::HttpResponseBodyStream;
 use futures::future::BoxFuture;
 
 pub(crate) struct ExecutorEnvironmentHttpClient {

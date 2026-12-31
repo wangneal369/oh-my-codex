@@ -9,12 +9,12 @@ use crate::store::PLUGINS_CACHE_DIR;
 use crate::store::PluginStoreError;
 use crate::store::RemoteCacheGate;
 use crate::store::RemoteCacheWriter;
-use codex_config::types::PluginsConfigToml;
-use codex_login::CodexAuth;
-use codex_plugin::PluginId;
-use codex_plugin_materialization::reconcile::BundleSelection;
-use codex_plugin_materialization::reconcile::PrepareError;
-use codex_plugin_materialization::reconcile::PreparedReconcile;
+use omc_config::types::PluginsConfigToml;
+use omc_login::CodexAuth;
+use omc_plugin::PluginId;
+use omc_plugin_materialization::reconcile::BundleSelection;
+use omc_plugin_materialization::reconcile::PrepareError;
+use omc_plugin_materialization::reconcile::PreparedReconcile;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::path::Path;
@@ -137,7 +137,7 @@ fn staged_hook_hashes(plan: &PreparedReconcile) -> HashMap<PluginId, BTreeMap<St
             &loaded.manifest.paths,
             loaded.format,
         );
-        let hooks = codex_hooks::list_hooks(codex_hooks::HooksConfig {
+        let hooks = omc_hooks::list_hooks(omc_hooks::HooksConfig {
             feature_enabled: true,
             plugin_hook_sources: sources,
             ..Default::default()

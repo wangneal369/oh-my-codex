@@ -7,11 +7,11 @@ use std::time::Duration;
 use std::time::Instant;
 
 use anyhow::Result;
-use codex_config::types::McpServerTransportConfig;
-use codex_core::config::edit::ConfigEditsBuilder;
-use codex_core::config::load_global_mcp_servers;
-use codex_login::CODEX_API_KEY_ENV_VAR;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::types::McpServerTransportConfig;
+use omc_core::config::edit::ConfigEditsBuilder;
+use omc_core::config::load_global_mcp_servers;
+use omc_login::CODEX_API_KEY_ENV_VAR;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use predicates::prelude::PredicateBooleanExt;
 use predicates::str::contains;
 use pretty_assertions::assert_eq;
@@ -30,8 +30,8 @@ use wiremock::matchers::method;
 use wiremock::matchers::path;
 
 fn codex_command(codex_home: &Path) -> Result<assert_cmd::Command> {
-    let mut cmd = assert_cmd::Command::new(codex_utils_cargo_bin::cargo_bin("codex")?);
-    cmd.env("CODEX_HOME", codex_home);
+    let mut cmd = assert_cmd::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?);
+    cmd.env("OMC_HOME", codex_home);
     Ok(cmd)
 }
 

@@ -1,18 +1,18 @@
 use std::time::Duration;
 
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ClientResponsePayload;
-use codex_app_server_protocol::InitializeParams;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::ServerResponse;
-use codex_plugin::PluginTelemetryMetadata;
-use codex_protocol::ThreadId;
-use codex_protocol::items::CollabAgentToolCallItem;
-use codex_protocol::protocol::Event;
-use codex_protocol::request_permissions::RequestPermissionsResponse;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ClientResponsePayload;
+use omc_app_server_protocol::InitializeParams;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::ServerResponse;
+use omc_plugin::PluginTelemetryMetadata;
+use omc_protocol::ThreadId;
+use omc_protocol::items::CollabAgentToolCallItem;
+use omc_protocol::protocol::Event;
+use omc_protocol::request_permissions::RequestPermissionsResponse;
 
 use crate::events::AppServerRpcTransport;
 use crate::events::GuardianReviewAnalyticsResult;

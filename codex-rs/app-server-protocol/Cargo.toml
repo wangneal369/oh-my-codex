@@ -1,11 +1,11 @@
 [package]
-name = "codex-app-server-protocol"
+name = "omc-app-server-protocol"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [lib]
-name = "codex_app_server_protocol"
+name = "omc_app_server_protocol"
 path = "src/lib.rs"
 doctest = false
 
@@ -16,18 +16,18 @@ workspace = true
 anyhow = { workspace = true }
 base64 = { workspace = true }
 chrono = { workspace = true }
-codex-experimental-api-macros = { workspace = true }
-codex-app-server-protocol-noop-macros = { workspace = true }
-codex-extension-items = { workspace = true }
-codex-history = { workspace = true }
-codex-protocol = { workspace = true }
-codex-rollout = { workspace = true }
-codex-secrets = { workspace = true }
-codex-shell-command = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-path-uri = { workspace = true }
-codex-utils-redacted-string = { workspace = true }
-codex-utils-string = { workspace = true }
+omc-experimental-api-macros = { workspace = true }
+omc-app-server-protocol-noop-macros = { workspace = true }
+omc-extension-items = { workspace = true }
+omc-history = { workspace = true }
+omc-protocol = { workspace = true }
+omc-rollout = { workspace = true }
+omc-secrets = { workspace = true }
+omc-shell-command = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-path-uri = { workspace = true }
+omc-utils-redacted-string = { workspace = true }
+omc-utils-string = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 serde_with = { workspace = true }
@@ -46,7 +46,7 @@ zstd = { workspace = true }
 
 [dev-dependencies]
 anyhow = { workspace = true }
-codex-utils-cargo-bin = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
 pretty_assertions = { workspace = true }
 rmcp = { workspace = true, default-features = false, features = [
     "base64",

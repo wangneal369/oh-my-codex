@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::RemoteEnvironmentOptions;
-use codex_config::ScopedSkillsConfig;
-use codex_utils_redacted_string::RedactedString;
+use omc_config::ScopedSkillsConfig;
+use omc_utils_redacted_string::RedactedString;
 use serde::Deserialize;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
@@ -370,8 +370,8 @@ mod option_duration_secs {
 #[cfg(test)]
 mod tests {
     use crate::EnvironmentManager;
-    use codex_http_client::HttpClientFactory;
-    use codex_http_client::OutboundProxyPolicy;
+    use omc_http_client::HttpClientFactory;
+    use omc_http_client::OutboundProxyPolicy;
     use pretty_assertions::assert_eq;
     use tempfile::tempdir;
 

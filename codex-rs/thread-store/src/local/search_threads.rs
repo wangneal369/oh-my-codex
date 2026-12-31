@@ -2,12 +2,12 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::path::PathBuf;
 
-use codex_install_context::InstallContext;
-use codex_rollout::RolloutConfig;
-use codex_rollout::RolloutSnippetMatcher;
-use codex_rollout::parse_cursor;
-use codex_rollout::search_rollout_matches_with_progress;
-use codex_utils_absolute_path::normalize_windows_device_path;
+use omc_install_context::InstallContext;
+use omc_rollout::RolloutConfig;
+use omc_rollout::RolloutSnippetMatcher;
+use omc_rollout::parse_cursor;
+use omc_rollout::search_rollout_matches_with_progress;
+use omc_utils_absolute_path::normalize_windows_device_path;
 use futures::FutureExt;
 use futures::future::pending;
 use tokio::sync::mpsc;
@@ -36,7 +36,7 @@ mod tests;
 mod progress;
 
 struct ThreadSearchItem {
-    item: codex_rollout::ThreadItem,
+    item: omc_rollout::ThreadItem,
     snippet: String,
 }
 
@@ -77,9 +77,9 @@ pub(super) async fn search_threads_observed(
         })
         .transpose()?;
     let sort_key = match params.sort_key {
-        ThreadSortKey::CreatedAt => codex_rollout::ThreadSortKey::CreatedAt,
-        ThreadSortKey::UpdatedAt => codex_rollout::ThreadSortKey::UpdatedAt,
-        ThreadSortKey::RecencyAt => codex_rollout::ThreadSortKey::RecencyAt,
+        ThreadSortKey::CreatedAt => omc_rollout::ThreadSortKey::CreatedAt,
+        ThreadSortKey::UpdatedAt => omc_rollout::ThreadSortKey::UpdatedAt,
+        ThreadSortKey::RecencyAt => omc_rollout::ThreadSortKey::RecencyAt,
         ThreadSortKey::SectionPosition => {
             return Err(ThreadStoreError::InvalidRequest {
                 message: "section-position sorting requires a section filter".to_owned(),
@@ -87,8 +87,8 @@ pub(super) async fn search_threads_observed(
         }
     };
     let sort_direction = match params.sort_direction {
-        SortDirection::Asc => codex_rollout::SortDirection::Asc,
-        SortDirection::Desc => codex_rollout::SortDirection::Desc,
+        SortDirection::Asc => omc_rollout::SortDirection::Asc,
+        SortDirection::Desc => omc_rollout::SortDirection::Desc,
     };
     let state_db = tokio::select! {
         biased;
@@ -173,17 +173,17 @@ fn search_cancelled() -> ThreadStoreError {
 struct SearchContext<'a, 'term> {
     store: &'a LocalThreadStore,
     params: &'a SearchThreadsParams,
-    state_db: Option<codex_rollout::StateDbHandle>,
+    state_db: Option<omc_rollout::StateDbHandle>,
     rollout_config: &'a RolloutConfig,
-    cursor: Option<codex_rollout::Cursor>,
-    sort_key: codex_rollout::ThreadSortKey,
-    sort_direction: codex_rollout::SortDirection,
+    cursor: Option<omc_rollout::Cursor>,
+    sort_key: omc_rollout::ThreadSortKey,
+    sort_direction: omc_rollout::SortDirection,
     matcher: &'a mut RolloutSnippetMatcher<'term>,
 }
 
 async fn finish_search(
     context: SearchContext<'_, '_>,
-    matching_rollouts: codex_rollout::RolloutSearchMatches,
+    matching_rollouts: omc_rollout::RolloutSearchMatches,
 ) -> ThreadStoreResult<ThreadSearchPage> {
     let SearchContext {
         store,
@@ -238,7 +238,7 @@ async fn finish_search(
             sort_direction,
         )
         .await?;
-        let page = codex_rollout::ThreadsPage::from(page);
+        let page = omc_rollout::ThreadsPage::from(page);
         let page_thread_ids: Vec<_> = page
             .items
             .iter()
@@ -312,9 +312,9 @@ async fn verified_snippet(
 async fn eligible_search_item(
     store: &LocalThreadStore,
     params: &SearchThreadsParams,
-    item: &codex_rollout::ThreadItem,
-    ids: &[codex_protocol::ThreadId],
-    originals: &mut Option<HashMap<codex_protocol::ThreadId, PathBuf>>,
+    item: &omc_rollout::ThreadItem,
+    ids: &[omc_protocol::ThreadId],
+    originals: &mut Option<HashMap<omc_protocol::ThreadId, PathBuf>>,
 ) -> bool {
     if !matches_source(params, item) {
         return false;
@@ -336,13 +336,13 @@ async fn eligible_search_item(
     }
 }
 
-fn matches_source(params: &SearchThreadsParams, item: &codex_rollout::ThreadItem) -> bool {
+fn matches_source(params: &SearchThreadsParams, item: &omc_rollout::ThreadItem) -> bool {
     params.source_kinds.as_ref().is_none_or(|kinds| {
         kinds.iter().any(|kind| {
             kind.matches(
                 item.source
                     .as_ref()
-                    .unwrap_or(&codex_protocol::protocol::SessionSource::Unknown),
+                    .unwrap_or(&omc_protocol::protocol::SessionSource::Unknown),
             )
         })
     })
@@ -350,7 +350,7 @@ fn matches_source(params: &SearchThreadsParams, item: &codex_rollout::ThreadItem
 
 async fn materialize_search_results(
     store: &LocalThreadStore,
-    state_db: Option<&codex_state::StateRuntime>,
+    state_db: Option<&omc_state::StateRuntime>,
     archived: bool,
     matching_items: Vec<ThreadSearchItem>,
 ) -> Vec<StoredThreadSearchResult> {
@@ -391,7 +391,7 @@ async fn materialize_search_results(
 }
 
 fn rollout_search_path(path: &Path) -> PathBuf {
-    let path = codex_rollout::plain_rollout_path(path);
+    let path = omc_rollout::plain_rollout_path(path);
     // Resume can persist a Windows namespace prefix while filesystem search returns the
     // ordinary spelling. Normalize both join keys without requiring the uncompressed file
     // to exist, and retain the filename identifying the selected rollout after a revert.
@@ -406,7 +406,7 @@ fn rollout_search_path(path: &Path) -> PathBuf {
 fn cursor_from_thread_search_item(
     item: &ThreadSearchItem,
     sort_key: ThreadSortKey,
-) -> Option<codex_rollout::Cursor> {
+) -> Option<omc_rollout::Cursor> {
     let timestamp = match sort_key {
         ThreadSortKey::CreatedAt => item.item.created_at.as_deref()?,
         ThreadSortKey::UpdatedAt => item

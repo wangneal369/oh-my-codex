@@ -1,14 +1,14 @@
 use std::collections::BTreeMap;
 
-use codex_history::RolloutItem;
-use codex_hooks::HooksConfig;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ResponseInputItem;
-use codex_protocol::models::ToolResultMetadata;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::SessionMetaLine;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_thread_context_ids_test_support::thread_context_ids;
+use omc_history::RolloutItem;
+use omc_hooks::HooksConfig;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ResponseInputItem;
+use omc_protocol::models::ToolResultMetadata;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::SessionMetaLine;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_thread_context_ids_test_support::thread_context_ids;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -124,7 +124,7 @@ async fn nested_arguments_follow_matching_blockers_before_completion(
     let cell = CellId::new("pending-cell".to_string());
     recorder.start_cell(&cell, "exec");
     let call = ToolCall {
-        tool_name: codex_tools::ToolName::plain(name),
+        tool_name: omc_tools::ToolName::plain(name),
         call_id: "nested".into(),
         payload: if name == "apply_patch" {
             ToolPayload::Custom {
@@ -771,7 +771,7 @@ async fn recorder_refreshes_without_changing_execution_features_or_claiming_miss
         ));
 
         let call = ToolCall {
-            tool_name: codex_tools::ToolName::plain("test_tool"),
+            tool_name: omc_tools::ToolName::plain("test_tool"),
             call_id: format!("call-{index}").into(),
             payload: ToolPayload::Function {
                 arguments: r#"{"value":7}"#.to_string(),
@@ -871,7 +871,7 @@ async fn executed_tool_call_recorder_bounds_pending_calls_and_preserves_overflow
         recorder.record_tool_call(
             &session,
             &ToolCall {
-                tool_name: codex_tools::ToolName::plain(crate::tools::code_mode::PUBLIC_TOOL_NAME),
+                tool_name: omc_tools::ToolName::plain(crate::tools::code_mode::PUBLIC_TOOL_NAME),
                 call_id: format!("failed-wrapper-{index}").into(),
                 payload: ToolPayload::Custom {
                     input: "".to_string(),
@@ -1145,7 +1145,7 @@ async fn tool_call_completeness_survives_waits_without_changing_deltas() {
                 recorder.record_tool_call(
                     &session,
                     &ToolCall {
-                        tool_name: codex_tools::ToolName::plain(
+                        tool_name: omc_tools::ToolName::plain(
                             crate::tools::code_mode::WAIT_TOOL_NAME,
                         ),
                         call_id: call_id.into(),
@@ -1417,7 +1417,7 @@ async fn completeness_rejects_direct_id_collision_and_late_calls() {
     recorder.record_tool_call(
         &session,
         &ToolCall {
-            tool_name: codex_tools::ToolName::plain("direct_tool"),
+            tool_name: omc_tools::ToolName::plain("direct_tool"),
             call_id: "exec-collision".into(),
             payload: ToolPayload::Function {
                 arguments: "{}".to_string(),
@@ -1458,7 +1458,7 @@ fn large_wrapped_arguments_preserve_later_wait_completeness() {
         "padding": "x".repeat(40 * 1024),
     });
     let (call, original_bytes) = recorded_call(&ToolCall {
-        tool_name: codex_tools::ToolName::plain("nested_tool"),
+        tool_name: omc_tools::ToolName::plain("nested_tool"),
         call_id: "nested".into(),
         payload: ToolPayload::Function {
             arguments: arguments.to_string(),
@@ -1500,7 +1500,7 @@ fn captured_mcp_output(
         result_metadata_capture_allowed: true,
         wall_time: std::time::Duration::ZERO,
         original_image_detail_supported: false,
-        truncation_policy: codex_utils_output_truncation::TruncationPolicy::Bytes(1024),
+        truncation_policy: omc_utils_output_truncation::TruncationPolicy::Bytes(1024),
     }
 }
 
@@ -2033,7 +2033,7 @@ fn late_truncated_metadata_with_wrapped_arguments_rejects_ambiguous_outputs() {
     })
     .to_string();
     let (wrapped_call, original_bytes) = recorded_call(&ToolCall {
-        tool_name: codex_tools::ToolName::plain("other"),
+        tool_name: omc_tools::ToolName::plain("other"),
         call_id: "other".into(),
         payload: ToolPayload::Function { arguments },
         encrypted_function_args: None,

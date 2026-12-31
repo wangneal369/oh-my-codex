@@ -6,8 +6,8 @@ use anyhow::Context;
 use anyhow::Result;
 use app_test_support::ChatGptAuthFixture;
 use app_test_support::write_chatgpt_auth;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_utils_cargo_bin::cargo_bin;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_utils_cargo_bin::cargo_bin;
 use common::ALLOW_HTTP_BUNDLE_DOWNLOADS;
 use common::PluginArchiveSigningFixture;
 use pretty_assertions::assert_eq;
@@ -135,7 +135,7 @@ remote_plugin = true
         r#"otel.exporter={{otlp-http={{endpoint="{}/v1/logs",protocol="json"}}}}"#,
         collector.uri(),
     );
-    let output = Command::new(cargo_bin("codex")?)
+    let output = Command::new(cargo_bin("omc")?)
         .current_dir(home.path())
         .env("CODEX_HOME", home.path())
         .env("HOME", home.path())

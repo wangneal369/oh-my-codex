@@ -1,39 +1,39 @@
 use anyhow::Context;
 use anyhow::Result;
-use codex_exec_server::CopyOptions;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_exec_server::EnvironmentAccess;
-use codex_exec_server::EnvironmentAccessExt;
+use omc_exec_server::CopyOptions;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_exec_server::EnvironmentAccess;
+use omc_exec_server::EnvironmentAccessExt;
 #[cfg(unix)]
-use codex_exec_server::ExecServerRuntimeOptions;
-use codex_exec_server::ExecutorFileSystem;
-use codex_exec_server::FILE_READ_CHUNK_SIZE;
-use codex_exec_server::FileMetadata;
-use codex_exec_server::FileSystemEnvironmentAccessor;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_exec_server::LocalFileSystem;
-use codex_exec_server::ReadDirectoryEntry;
-use codex_exec_server::RemoveOptions;
-use codex_exec_server::WalkEntry;
-use codex_exec_server::WalkEntryKind;
-use codex_exec_server::WalkOptions;
-use codex_exec_server::WalkOutcome;
-use codex_exec_server::WriteFileOptions;
-use codex_file_system::MAX_WALK_DEPTH;
-use codex_file_system::MAX_WALK_DIRECTORIES;
-use codex_file_system::MAX_WALK_ENTRIES;
-use codex_protocol::models::AdditionalPermissionProfile;
-use codex_protocol::models::FileSystemPermissions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_sandboxing::policy_transforms::effective_file_system_sandbox_policy;
-use codex_sandboxing::policy_transforms::effective_network_sandbox_policy;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server::ExecServerRuntimeOptions;
+use omc_exec_server::ExecutorFileSystem;
+use omc_exec_server::FILE_READ_CHUNK_SIZE;
+use omc_exec_server::FileMetadata;
+use omc_exec_server::FileSystemEnvironmentAccessor;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_exec_server::LocalFileSystem;
+use omc_exec_server::ReadDirectoryEntry;
+use omc_exec_server::RemoveOptions;
+use omc_exec_server::WalkEntry;
+use omc_exec_server::WalkEntryKind;
+use omc_exec_server::WalkOptions;
+use omc_exec_server::WalkOutcome;
+use omc_exec_server::WriteFileOptions;
+use omc_file_system::MAX_WALK_DEPTH;
+use omc_file_system::MAX_WALK_DIRECTORIES;
+use omc_file_system::MAX_WALK_ENTRIES;
+use omc_protocol::models::AdditionalPermissionProfile;
+use omc_protocol::models::FileSystemPermissions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_sandboxing::policy_transforms::effective_file_system_sandbox_policy;
+use omc_sandboxing::policy_transforms::effective_network_sandbox_policy;
+use omc_utils_path_uri::PathUri;
 use futures::TryStreamExt;
 use pretty_assertions::assert_eq;
 use std::path::Path;
@@ -1250,11 +1250,11 @@ async fn sandboxed_file_operations_cannot_read_or_write_helper_siblings() -> Res
 
     let helper = runtime_dir.join("codex-test-helper");
     std::fs::hard_link(&helper_paths.codex_exe, &helper)
-        .or_else(|_| codex_utils_cargo_bin::copy_executable(&helper_paths.codex_exe, &helper))?;
+        .or_else(|_| omc_utils_cargo_bin::copy_executable(&helper_paths.codex_exe, &helper))?;
     let linux_sandbox = if helper_paths.codex_linux_sandbox_exe.is_some() {
         let alias = runtime_dir.join("codex-linux-sandbox");
         std::fs::hard_link(&helper, &alias)
-            .or_else(|_| codex_utils_cargo_bin::copy_executable(&helper, &alias))?;
+            .or_else(|_| omc_utils_cargo_bin::copy_executable(&helper, &alias))?;
         Some(alias)
     } else {
         None

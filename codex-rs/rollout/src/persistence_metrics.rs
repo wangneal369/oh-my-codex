@@ -3,12 +3,12 @@ use std::io::Write;
 use std::sync::Arc;
 use std::sync::Mutex;
 
-use codex_otel::MetricsClient;
-use codex_protocol::ThreadId;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ThreadHistoryMode;
+use omc_otel::MetricsClient;
+use omc_protocol::ThreadId;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ThreadHistoryMode;
 
 use crate::ResponseItemEnvelope;
 use crate::RolloutItem;
@@ -270,25 +270,25 @@ fn rollout_item_type(item: &RolloutItem) -> String {
         RolloutItem::RetainedContext(_) => "retained_context".to_string(),
         RolloutItem::SecurityRiskScore(_) => "security_risk_score".to_string(),
         RolloutItem::RealtimeItem(item) => match &item.content {
-            codex_protocol::realtime::RealtimeItemContent::RealtimeSessionStarted => {
+            omc_protocol::realtime::RealtimeItemContent::RealtimeSessionStarted => {
                 "realtime.session_started".to_string()
             }
-            codex_protocol::realtime::RealtimeItemContent::Frame { .. } => {
+            omc_protocol::realtime::RealtimeItemContent::Frame { .. } => {
                 "realtime.frame".to_string()
             }
-            codex_protocol::realtime::RealtimeItemContent::TranscriptSegment { .. } => {
+            omc_protocol::realtime::RealtimeItemContent::TranscriptSegment { .. } => {
                 "realtime.transcript_segment".to_string()
             }
-            codex_protocol::realtime::RealtimeItemContent::BemItemPromoted { .. } => {
+            omc_protocol::realtime::RealtimeItemContent::BemItemPromoted { .. } => {
                 "realtime.bem_item_promoted".to_string()
             }
-            codex_protocol::realtime::RealtimeItemContent::RealtimeSessionClosed { .. } => {
+            omc_protocol::realtime::RealtimeItemContent::RealtimeSessionClosed { .. } => {
                 "realtime.session_closed".to_string()
             }
-            codex_protocol::realtime::RealtimeItemContent::TurnInputAccepted { .. } => {
+            omc_protocol::realtime::RealtimeItemContent::TurnInputAccepted { .. } => {
                 "realtime.turn_input_accepted".to_string()
             }
-            codex_protocol::realtime::RealtimeItemContent::SessionInputSaved { .. } => {
+            omc_protocol::realtime::RealtimeItemContent::SessionInputSaved { .. } => {
                 "realtime.session_input_saved".to_string()
             }
         },
@@ -380,7 +380,7 @@ pub struct RolloutPersistenceTelemetry {
 
 impl RolloutPersistenceTelemetry {
     pub fn new(thread_id: ThreadId) -> Self {
-        let metrics = codex_otel::global();
+        let metrics = omc_otel::global();
         let sampled = metrics.is_some() && is_thread_sampled(thread_id);
         Self {
             metrics,

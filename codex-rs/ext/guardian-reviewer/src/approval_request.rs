@@ -1,16 +1,16 @@
 //! Owns Guardian approval-request data, classification, and assessment/reporting mappings.
 //! Request debug output excludes action arguments, which may contain credentials.
 
-use codex_analytics::GuardianReviewedAction;
-use codex_protocol::approvals::GuardianAssessmentAction;
-use codex_protocol::approvals::GuardianCommandSource;
-use codex_protocol::approvals::NetworkApprovalProtocol;
-use codex_protocol::models::AdditionalPermissionProfile;
-use codex_protocol::models::SandboxPermissions;
-use codex_protocol::openai_models::GuardianScope;
-use codex_protocol::request_permissions::RequestPermissionProfile;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_analytics::GuardianReviewedAction;
+use omc_protocol::approvals::GuardianAssessmentAction;
+use omc_protocol::approvals::GuardianCommandSource;
+use omc_protocol::approvals::NetworkApprovalProtocol;
+use omc_protocol::models::AdditionalPermissionProfile;
+use omc_protocol::models::SandboxPermissions;
+use omc_protocol::openai_models::GuardianScope;
+use omc_protocol::request_permissions::RequestPermissionProfile;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use serde::Serialize;
 use serde_json::Value;
 use std::sync::Arc;
@@ -19,7 +19,7 @@ use std::sync::Arc;
 pub enum GuardianApprovalRequest {
     NativeToolCall {
         id: String,
-        call: Box<codex_protocol::models::ResponseItem>,
+        call: Box<omc_protocol::models::ResponseItem>,
     },
     ExecCommand {
         id: String,
@@ -77,7 +77,7 @@ pub enum GuardianApprovalRequest {
         annotations: Option<GuardianMcpAnnotations>,
         /// Rules captured for an environment-owned call. Used for direct approval and
         /// for a server's follow-up when its call ID matches that still-running call.
-        prompt_permissions: Option<(String, Arc<codex_file_system::FileSystemSandboxContext>)>,
+        prompt_permissions: Option<(String, Arc<omc_file_system::FileSystemSandboxContext>)>,
     },
     RequestPermissions {
         id: String,
@@ -162,7 +162,7 @@ fn command_assessment_action(
 ) -> GuardianAssessmentAction {
     GuardianAssessmentAction::Command {
         source,
-        command: codex_shell_command::parse_command::shlex_join(command),
+        command: omc_shell_command::parse_command::shlex_join(command),
         cwd: cwd.clone(),
     }
 }

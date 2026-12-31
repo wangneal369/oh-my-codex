@@ -2,9 +2,9 @@
 use super::*;
 use crate::auth::storage::create_auth_storage_with_store;
 use base64::Engine;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_keyring_store::tests::MockKeyringStore;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_keyring_store::tests::MockKeyringStore;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::sync::Arc;

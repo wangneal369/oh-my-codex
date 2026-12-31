@@ -1,8 +1,8 @@
 //! Voice settings require the removed ChatGPT backend API.
 
 use super::*;
-use codex_app_server_protocol::AccountVoiceSettingsReadParams;
-use codex_app_server_protocol::AccountVoiceSettingsWriteParams;
+use omc_app_server_protocol::AccountVoiceSettingsReadParams;
+use omc_app_server_protocol::AccountVoiceSettingsWriteParams;
 
 impl AccountRequestProcessor {
     pub(crate) async fn read_voice_settings(

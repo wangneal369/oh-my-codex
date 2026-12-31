@@ -154,7 +154,7 @@ impl ChatWidget {
                 .config_layer_stack
                 .layers_high_to_low()
                 .any(|layer| {
-                    matches!(layer.name, codex_config::ConfigLayerSource::SessionFlags)
+                    matches!(layer.name, omc_config::ConfigLayerSource::SessionFlags)
                         && ["permissions", "sandbox_workspace_write", "network"]
                             .iter()
                             .any(|key| layer.config.get(*key).is_some())
@@ -760,7 +760,7 @@ impl ChatWidget {
             }
             SlashCommand::TestApproval => {
                 use crate::approval_events::ApplyPatchApprovalRequestEvent;
-                use codex_app_server_protocol::PatchChangeKind;
+                use omc_app_server_protocol::PatchChangeKind;
 
                 self.on_apply_patch_approval_request(
                     "1".to_string(),

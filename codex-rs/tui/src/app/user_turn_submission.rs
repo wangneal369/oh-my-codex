@@ -88,7 +88,7 @@ pub(super) async fn try_submit_user_turn(
             | Ok((UserMessageAdmission::Queued(_), _))
     ) {
         for item in items {
-            if let codex_app_server_protocol::UserInput::LocalImage { path, .. } = item {
+            if let omc_app_server_protocol::UserInput::LocalImage { path, .. } = item {
                 app.app_event_tx.pasted_images.keep(path);
             }
         }
@@ -215,8 +215,8 @@ pub(super) async fn try_submit_user_turn(
                 .thread_ledger.current_mut().chat_widget
                 .is_pending_startup_prompt(client_user_message_id)
                 && app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud
-                && matches!(error.downcast_ref::<codex_app_server_client::TypedRequestError>(),
-                    Some(codex_app_server_client::TypedRequestError::Server { source, .. })
+                && matches!(error.downcast_ref::<omc_app_server_client::TypedRequestError>(),
+                    Some(omc_app_server_client::TypedRequestError::Server { source, .. })
                         if source.data.as_ref().and_then(serde_json::Value::as_str) == Some("missingReplyAttachment"))
             {
                 app.drain_ready_cloud_events(app_server).await;

@@ -1,5 +1,5 @@
 use super::*;
-use codex_app_server_protocol::ModelProviderError;
+use omc_app_server_protocol::ModelProviderError;
 
 pub(crate) fn cloud_config_bundle_load_error(
     err: &std::io::Error,

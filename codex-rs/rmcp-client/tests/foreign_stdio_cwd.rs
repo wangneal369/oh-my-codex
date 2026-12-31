@@ -2,13 +2,13 @@ use std::ffi::OsString;
 use std::sync::Arc;
 use std::sync::Mutex;
 
-use codex_exec_server::ExecBackend;
-use codex_exec_server::ExecBackendFuture;
-use codex_exec_server::ExecParams;
-use codex_exec_server::ExecServerError;
-use codex_rmcp_client::ExecutorStdioServerLauncher;
-use codex_rmcp_client::RmcpClient;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server::ExecBackend;
+use omc_exec_server::ExecBackendFuture;
+use omc_exec_server::ExecParams;
+use omc_exec_server::ExecServerError;
+use omc_rmcp_client::ExecutorStdioServerLauncher;
+use omc_rmcp_client::RmcpClient;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 
 #[derive(Default)]

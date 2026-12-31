@@ -1,8 +1,8 @@
 //! Tracks client runtime changes and turn starts admitted before a shutdown drain.
 //! Reopening a temporary workspace pause wakes pending work to retry admission.
 
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_extension_api::TurnStartAdmission;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_extension_api::TurnStartAdmission;
 use std::sync::Arc;
 use std::sync::Mutex;
 use tokio::sync::watch;

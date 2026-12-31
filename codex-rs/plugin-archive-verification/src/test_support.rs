@@ -1,8 +1,8 @@
 //! Builds key requests for the hermetic Plugin Service fixtures.
 
 use crate::ArchiveVerificationFailure;
-use codex_http_client::HttpClientBuilder;
-use codex_http_client::RequestBuilder;
+use omc_http_client::HttpClientBuilder;
+use omc_http_client::RequestBuilder;
 use http::HeaderMap;
 use http::header::AUTHORIZATION;
 use serde_json::Value;

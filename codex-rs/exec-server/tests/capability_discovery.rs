@@ -10,38 +10,38 @@ mod mount_watch;
 use anyhow::Context as _;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use codex_exec_server::CAPABILITY_ROOTS_DISCOVER_METHOD;
-use codex_exec_server::CapabilityRootDiscovery;
-use codex_exec_server::CapabilityRootsDiscoverParams;
-use codex_exec_server::CapabilityRootsDiscoverResponse;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_exec_server::InitializeParams;
-use codex_exec_server::InitializeResponse;
-use codex_exec_server::WindowsSandboxSelection;
-use codex_exec_server_protocol::CapabilityRootDiscoverRequest;
-use codex_exec_server_protocol::EXEC_METHOD;
+use omc_exec_server::CAPABILITY_ROOTS_DISCOVER_METHOD;
+use omc_exec_server::CapabilityRootDiscovery;
+use omc_exec_server::CapabilityRootsDiscoverParams;
+use omc_exec_server::CapabilityRootsDiscoverResponse;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_exec_server::InitializeParams;
+use omc_exec_server::InitializeResponse;
+use omc_exec_server::WindowsSandboxSelection;
+use omc_exec_server_protocol::CapabilityRootDiscoverRequest;
+use omc_exec_server_protocol::EXEC_METHOD;
 #[cfg(unix)]
-use codex_exec_server_protocol::EXEC_READ_METHOD;
-use codex_exec_server_protocol::FS_OPEN_METHOD;
+use omc_exec_server_protocol::EXEC_READ_METHOD;
+use omc_exec_server_protocol::FS_OPEN_METHOD;
 #[cfg(unix)]
-use codex_exec_server_protocol::FS_READ_BLOCK_METHOD;
-use codex_exec_server_protocol::FS_READ_FILE_METHOD;
+use omc_exec_server_protocol::FS_READ_BLOCK_METHOD;
+use omc_exec_server_protocol::FS_READ_FILE_METHOD;
 #[cfg(unix)]
-use codex_exec_server_protocol::FsReadBlockResponse;
-use codex_exec_server_protocol::FsReadFileResponse;
-use codex_exec_server_protocol::JSONRPCMessage;
-use codex_exec_server_protocol::JSONRPCResponse;
+use omc_exec_server_protocol::FsReadBlockResponse;
+use omc_exec_server_protocol::FsReadFileResponse;
+use omc_exec_server_protocol::JSONRPCMessage;
+use omc_exec_server_protocol::JSONRPCResponse;
 #[cfg(unix)]
-use codex_exec_server_protocol::ReadResponse;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server_protocol::ReadResponse;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use common::exec_server::exec_server;
 #[cfg(target_os = "linux")]
 use common::exec_server::exec_server_with_env;
@@ -996,7 +996,7 @@ async fn v2_helper_batches_roots_and_bounds_its_response() -> anyhow::Result<()>
     });
     let (helper_binary, _) = common::current_test_binary_helper_paths()?;
     let mut child = tokio::process::Command::new(helper_binary)
-        .arg(codex_exec_server::CODEX_FS_HELPER_ARG1)
+        .arg(omc_exec_server::CODEX_FS_HELPER_ARG1)
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -1021,7 +1021,7 @@ async fn v2_helper_batches_roots_and_bounds_its_response() -> anyhow::Result<()>
     let wire: serde_json::Value = serde_json::from_slice(&output.stdout)?;
     assert_eq!(wire["status"], "ok", "helper response: {wire}");
     assert_eq!(wire["payload"]["operation"], "capabilities/loadDiscoveries");
-    let response: codex_exec_server_protocol::DiscoverV2CapabilitiesResponse =
+    let response: omc_exec_server_protocol::DiscoverV2CapabilitiesResponse =
         serde_json::from_value(wire["payload"]["response"].clone())?;
     assert_eq!(
         response

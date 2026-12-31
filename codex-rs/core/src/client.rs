@@ -25,7 +25,7 @@
 //! WebSocket prewarm is treated as the first websocket connection attempt for a turn. If it
 //! fails, normal stream retry/fallback logic handles recovery on the same turn.
 
-use codex_login::AuthOwner;
+use omc_login::AuthOwner;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::Mutex as StdMutex;
@@ -45,70 +45,70 @@ use crate::PromptCacheKey;
 use crate::UsageAttributionPolicy;
 use crate::tools::ExecutedToolCalls;
 use async_channel::Sender;
-use codex_api::AgentIdentityTelemetry;
-use codex_api::ApiError;
-use codex_api::AuthProvider;
-use codex_api::Compression;
-use codex_api::MemoriesClient as ApiMemoriesClient;
-use codex_api::MemorySummarizeInput as ApiMemorySummarizeInput;
-use codex_api::MemorySummarizeOutput as ApiMemorySummarizeOutput;
-use codex_api::Provider as ApiProvider;
-use codex_api::RESPONSES_PATH;
-use codex_api::RawMemory as ApiRawMemory;
-use codex_api::RealtimeCallClient as ApiRealtimeCallClient;
-use codex_api::RealtimeSessionConfig as ApiRealtimeSessionConfig;
-use codex_api::Reasoning;
-use codex_api::ReasoningContext;
-use codex_api::RequestTelemetry;
-use codex_api::ResponseCreateWsRequest;
-use codex_api::ResponsesApiRequest;
-use codex_api::ResponsesClient as ApiResponsesClient;
-use codex_api::ResponsesOptions as ApiResponsesOptions;
-use codex_api::ResponsesWebsocketClient as ApiWebSocketResponsesClient;
-use codex_api::ResponsesWebsocketConnection as ApiWebSocketConnection;
-use codex_api::ResponsesWsRequest;
-use codex_api::SharedAuthProvider;
-use codex_api::SseTelemetry;
-use codex_api::StreamOptions;
-use codex_api::TransportError;
-use codex_api::WebsocketTelemetry;
-pub use codex_api::X_CODEX_TURN_METADATA_HEADER;
-use codex_api::auth_header_telemetry;
-use codex_api::build_session_headers;
-use codex_api::create_text_param_for_request;
-use codex_api::response_create_client_metadata;
-use codex_http_client::HttpClientFactory;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::RefreshTokenError;
-use codex_login::UnauthorizedRecovery;
-use codex_login::default_client::add_originator_header;
-use codex_otel::SessionTelemetry;
-use codex_otel::WEBSOCKET_CONTINUATION_COUNT_METRIC;
-use codex_otel::current_span_w3c_trace_context;
-use codex_otel::inject_span_w3c_trace_headers;
-use codex_protocol::ResponseItemId;
-use codex_protocol::auth::AuthMode;
+use omc_api::AgentIdentityTelemetry;
+use omc_api::ApiError;
+use omc_api::AuthProvider;
+use omc_api::Compression;
+use omc_api::MemoriesClient as ApiMemoriesClient;
+use omc_api::MemorySummarizeInput as ApiMemorySummarizeInput;
+use omc_api::MemorySummarizeOutput as ApiMemorySummarizeOutput;
+use omc_api::Provider as ApiProvider;
+use omc_api::RESPONSES_PATH;
+use omc_api::RawMemory as ApiRawMemory;
+use omc_api::RealtimeCallClient as ApiRealtimeCallClient;
+use omc_api::RealtimeSessionConfig as ApiRealtimeSessionConfig;
+use omc_api::Reasoning;
+use omc_api::ReasoningContext;
+use omc_api::RequestTelemetry;
+use omc_api::ResponseCreateWsRequest;
+use omc_api::ResponsesApiRequest;
+use omc_api::ResponsesClient as ApiResponsesClient;
+use omc_api::ResponsesOptions as ApiResponsesOptions;
+use omc_api::ResponsesWebsocketClient as ApiWebSocketResponsesClient;
+use omc_api::ResponsesWebsocketConnection as ApiWebSocketConnection;
+use omc_api::ResponsesWsRequest;
+use omc_api::SharedAuthProvider;
+use omc_api::SseTelemetry;
+use omc_api::StreamOptions;
+use omc_api::TransportError;
+use omc_api::WebsocketTelemetry;
+pub use omc_api::X_CODEX_TURN_METADATA_HEADER;
+use omc_api::auth_header_telemetry;
+use omc_api::build_session_headers;
+use omc_api::create_text_param_for_request;
+use omc_api::response_create_client_metadata;
+use omc_http_client::HttpClientFactory;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::RefreshTokenError;
+use omc_login::UnauthorizedRecovery;
+use omc_login::default_client::add_originator_header;
+use omc_otel::SessionTelemetry;
+use omc_otel::WEBSOCKET_CONTINUATION_COUNT_METRIC;
+use omc_otel::current_span_w3c_trace_context;
+use omc_otel::inject_span_w3c_trace_headers;
+use omc_protocol::ResponseItemId;
+use omc_protocol::auth::AuthMode;
 
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::ReasoningSummary as ReasoningSummaryConfig;
-use codex_protocol::config_types::Verbosity as VerbosityConfig;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::ToolResultBody;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
-use codex_protocol::protocol::AuthRecoveryEvent;
-use codex_protocol::protocol::Event as ProtocolEvent;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::W3cTraceContext;
-use codex_rollout_trace::InferenceTraceAttempt;
-use codex_rollout_trace::InferenceTraceContext;
-use codex_tools::ToolSpec;
-use codex_tools::create_tools_json_for_responses_lite;
-use codex_tools::create_tools_raw_json_for_responses_api;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::ReasoningSummary as ReasoningSummaryConfig;
+use omc_protocol::config_types::Verbosity as VerbosityConfig;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::ToolResultBody;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
+use omc_protocol::protocol::AuthRecoveryEvent;
+use omc_protocol::protocol::Event as ProtocolEvent;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::W3cTraceContext;
+use omc_rollout_trace::InferenceTraceAttempt;
+use omc_rollout_trace::InferenceTraceContext;
+use omc_tools::ToolSpec;
+use omc_tools::create_tools_json_for_responses_lite;
+use omc_tools::create_tools_raw_json_for_responses_api;
 use eventsource_stream::Event;
 use eventsource_stream::EventStreamError;
 use futures::StreamExt;
@@ -146,30 +146,30 @@ use crate::responses_metadata::subagent_header_value;
 use crate::session::cyber_fallback;
 use crate::session::turn_context::TurnContext;
 use crate::util::emit_feedback_auth_recovery_tags;
-use codex_login::auth::AgentIdentityAuthPolicy;
-use codex_login::auth_env_telemetry::AuthEnvTelemetry;
-use codex_login::auth_env_telemetry::collect_auth_env_telemetry;
-use codex_model_provider::AgentIdentitySessionFallback;
-use codex_model_provider::ProviderAuthScope;
-use codex_model_provider::ProviderUnauthorizedRecovery;
-use codex_model_provider::ResolvedProviderRequest as CurrentClientSetup;
-use codex_model_provider::ResponsesConnectionKey;
-use codex_model_provider::SharedModelProvider;
-use codex_model_provider::WorkspaceRoutingContext;
+use omc_login::auth::AgentIdentityAuthPolicy;
+use omc_login::auth_env_telemetry::AuthEnvTelemetry;
+use omc_login::auth_env_telemetry::collect_auth_env_telemetry;
+use omc_model_provider::AgentIdentitySessionFallback;
+use omc_model_provider::ProviderAuthScope;
+use omc_model_provider::ProviderUnauthorizedRecovery;
+use omc_model_provider::ResolvedProviderRequest as CurrentClientSetup;
+use omc_model_provider::ResponsesConnectionKey;
+use omc_model_provider::SharedModelProvider;
+use omc_model_provider::WorkspaceRoutingContext;
 #[cfg(test)]
-use codex_model_provider_info::DEFAULT_WEBSOCKET_CONNECT_TIMEOUT_MS;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::OPENAI_PROVIDER_NAME;
-use codex_model_provider_info::WireApi;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::CodexErrKind;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::Result;
-use codex_response_debug_context::extract_response_debug_context;
-use codex_response_debug_context::extract_response_debug_context_from_api_error;
-use codex_response_debug_context::telemetry_api_error_message;
-use codex_response_debug_context::telemetry_transport_error_message;
-use codex_thread_context_ids::ThreadContextIds;
+use omc_model_provider_info::DEFAULT_WEBSOCKET_CONNECT_TIMEOUT_MS;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::OPENAI_PROVIDER_NAME;
+use omc_model_provider_info::WireApi;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::CodexErrKind;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::Result;
+use omc_response_debug_context::extract_response_debug_context;
+use omc_response_debug_context::extract_response_debug_context_from_api_error;
+use omc_response_debug_context::telemetry_api_error_message;
+use omc_response_debug_context::telemetry_transport_error_message;
+use omc_thread_context_ids::ThreadContextIds;
 
 pub const OPENAI_BETA_HEADER: &str = "OpenAI-Beta";
 pub const X_CODEX_INSTALLATION_ID_HEADER: &str = "x-codex-installation-id";
@@ -289,7 +289,7 @@ pub(crate) fn is_local_connector_result_gateway(base_url: &str) -> bool {
     let url = base_url.strip_suffix('/').unwrap_or(base_url);
     matches!(
         url,
-        codex_model_provider_info::CHATGPT_CODEX_BASE_URL
+        omc_model_provider_info::CHATGPT_CODEX_BASE_URL
             | "https://chatgpt-staging.com/backend-api/codex"
     )
 }
@@ -327,8 +327,8 @@ fn sampling_result_destination(
         && headers.keys().all(|name| {
             matches!(
                 name.as_str(),
-                codex_model_provider::ACCOUNT_ROUTING_HEADER
-                    | codex_model_provider_info::RESIDENCY_HEADER_NAME
+                omc_model_provider::ACCOUNT_ROUTING_HEADER
+                    | omc_model_provider_info::RESIDENCY_HEADER_NAME
             ) || ExecutedToolCalls::is_result_body_provider_header(name.as_str())
         }))
     .then_some(ResultBodyDestination { owner })
@@ -341,7 +341,7 @@ fn allows_tls_websocket_session_attribution(base_url: &str) -> bool {
     if url.scheme() == "wss" && url.set_scheme("https").is_err() {
         return false;
     }
-    codex_http_client::is_openai_api_url(url.as_str())
+    omc_http_client::is_openai_api_url(url.as_str())
 }
 
 #[derive(Clone, Copy)]
@@ -382,7 +382,7 @@ pub struct ModelClient {
     event_sender: Option<Sender<ProtocolEvent>>,
     http_client_factory: HttpClientFactory,
     restored_history: bool,
-    request_contributors: Vec<Arc<dyn codex_extension_api::ModelRequestContributor>>,
+    request_contributors: Vec<Arc<dyn omc_extension_api::ModelRequestContributor>>,
     budget_policy: Option<crate::rollout_budget::ThreadBudgetPolicy>,
     executed_tool_calls: Option<ExecutedToolCalls>,
     // Resolved once when the session is created, like other session feature flags.
@@ -467,7 +467,7 @@ struct WebsocketSession {
     // providers without managed auth. Keep it across resets so retries compare to the last socket.
     last_connected_auth_revision: Option<Option<u64>>,
     responses_headers: ApiHeaderMap,
-    parent_routing_affinity: Option<codex_http_client::ChatGptRoutingAffinity>,
+    parent_routing_affinity: Option<omc_http_client::ChatGptRoutingAffinity>,
     runtime_id: Option<String>,
     /// Owner of the cached state, including before a connection is opened.
     auth_owner: Option<AuthOwner>,
@@ -703,7 +703,7 @@ impl ModelClient {
         attestation_provider: Option<Arc<dyn AttestationProvider>>,
         http_client_factory: HttpClientFactory,
         workspace_routing: WorkspaceRoutingContext,
-        request_contributors: Vec<Arc<dyn codex_extension_api::ModelRequestContributor>>,
+        request_contributors: Vec<Arc<dyn omc_extension_api::ModelRequestContributor>>,
     ) -> Self {
         let codex_api_key_env_enabled = model_provider
             .auth_manager()
@@ -797,7 +797,7 @@ impl ModelClient {
         self.cyber_policy = cyber_access_program::SessionPolicy::for_session(
             config,
             &SessionSource::Internal(InternalSessionSource::MemoryConsolidation),
-            codex_extension_api::SessionIsolation::Inherit,
+            omc_extension_api::SessionIsolation::Inherit,
             &thread.session.services.models_manager,
         );
         self
@@ -808,7 +808,7 @@ impl ModelClient {
         prompt_cache_key: PromptCacheKey,
         session_id_override: Option<String>,
         event_sender: Sender<ProtocolEvent>,
-        thread_extension_data: &codex_extension_api::ExtensionData,
+        thread_extension_data: &omc_extension_api::ExtensionData,
         cyber_policy: cyber_access_program::SessionPolicy,
         required_cyber_access_programs: Option<
             Arc<cyber_access_program::RequiredCyberAccessPrograms>,
@@ -835,7 +835,7 @@ impl ModelClient {
         prompt: &Prompt,
         setup: &CurrentClientSetup,
         generation_model: Option<&ModelInfo>,
-    ) -> Result<Option<codex_api::AccessPrograms>> {
+    ) -> Result<Option<omc_api::AccessPrograms>> {
         if let Some(saved) = &prompt.saved_program
             && setup.auth_owner.as_ref() != Some(saved.validate()?)
         {
@@ -859,7 +859,7 @@ impl ModelClient {
 
     pub(crate) fn validate_required_cyber_access_program(
         &self,
-        programs: Option<codex_api::AccessPrograms>,
+        programs: Option<omc_api::AccessPrograms>,
     ) -> Result<()> {
         if let Some(required) = &self.required_cyber_access_programs
             && !required
@@ -942,7 +942,7 @@ impl ModelClient {
     }
 
     pub(crate) fn auth_owner(&self) -> Option<AuthOwner> {
-        codex_model_provider::request_auth_owner(self.state.provider.as_ref())
+        omc_model_provider::request_auth_owner(self.state.provider.as_ref())
     }
 
     fn websocket_state(&self) -> std::sync::MutexGuard<'_, WebsocketState> {
@@ -957,7 +957,7 @@ impl ModelClient {
     pub(crate) fn inherit_websocket_settings(
         &self,
         provider: &mut ModelProviderInfo,
-        init: &mut codex_extension_api::ExtensionDataInit,
+        init: &mut omc_extension_api::ExtensionDataInit,
     ) {
         provider.supports_websockets &= self.state.provider.info().supports_websockets;
         if let Some(fallback) = self.websocket_state().fallback {
@@ -982,7 +982,7 @@ impl ModelClient {
     async fn realtime_client_setup(
         &self,
         provider_info: &ModelProviderInfo,
-        auth_context: &codex_model_provider::ProviderAuthContext,
+        auth_context: &omc_model_provider::ProviderAuthContext,
         http_client_factory: HttpClientFactory,
         base_url: Option<&str>,
         headers: Option<&ApiHeaderMap>,
@@ -1044,7 +1044,7 @@ impl ModelClient {
         if info
             .base_url
             .as_deref()
-            .is_none_or(codex_runtime_agent_instance::is_openai_api_url)
+            .is_none_or(omc_runtime_agent_instance::is_openai_api_url)
         {
             info.requires_openai_auth = true;
         }
@@ -1066,7 +1066,7 @@ impl ModelClient {
                 http_client_factory,
             });
         }
-        let mut setup = codex_model_provider::resolve_request(
+        let mut setup = omc_model_provider::resolve_request(
             provider.as_ref(),
             Some(ProviderAuthScope {
                 agent_identity_policy: self.agent_identity_policy,
@@ -1082,19 +1082,19 @@ impl ModelClient {
             call_setup.and_then(|setup| setup.auth.as_ref()),
         ) {
             let credentials = provider.auth_manager();
-            let runtime = codex_model_provider::select_runtime_provider(
+            let runtime = omc_model_provider::select_runtime_provider(
                 &info,
                 credentials.as_ref(),
                 runtime,
             )?;
-            let selected = codex_model_provider::select_runtime_auth_for(
+            let selected = omc_model_provider::select_runtime_auth_for(
                 &runtime,
                 expected_auth,
                 &setup.api_provider.headers,
             )
             .await?;
             let mut resolved =
-                codex_model_provider::ResolvedProviderAuth::for_runtime(selected.clone(), *mode);
+                omc_model_provider::ResolvedProviderAuth::for_runtime(selected.clone(), *mode);
             resolved.agent_identity_telemetry = setup.agent_identity_telemetry.clone();
             let resolved = provider.compose_auth(resolved).await?;
             setup.auth_owner = resolved.auth_owner(/*primary*/ None);
@@ -1104,7 +1104,7 @@ impl ModelClient {
             setup.runtime_id = Some(selected.runtime().id().to_string());
             setup.http_client_factory = selected
                 .bind_http_client_factory(setup.http_client_factory)
-                .map_err(|error| codex_api::map_api_error(error.into()))?;
+                .map_err(|error| omc_api::map_api_error(error.into()))?;
         }
         Ok(setup)
     }
@@ -1117,7 +1117,7 @@ impl ModelClient {
         mut extra_headers: ApiHeaderMap,
         api_provider_override: Option<ApiProvider>,
         sideband_base_url: &str,
-        auth_context: &codex_model_provider::ProviderAuthContext,
+        auth_context: &omc_model_provider::ProviderAuthContext,
         http_client_factory: HttpClientFactory,
     ) -> Result<RealtimeWebrtcCallStart> {
         let mut setup = self
@@ -1170,7 +1170,7 @@ impl ModelClient {
         &self,
         mut extra_headers: ApiHeaderMap,
         base_url: &str,
-        auth_context: &codex_model_provider::ProviderAuthContext,
+        auth_context: &omc_model_provider::ProviderAuthContext,
         http_client_factory: HttpClientFactory,
     ) -> Result<(SharedAuthProvider, ApiHeaderMap, HttpClientFactory)> {
         let provider = self.state.provider.info();
@@ -1506,7 +1506,7 @@ impl ModelClient {
             && is_openai
             && reasoning.summary.is_some())
         .then_some(StreamOptions {
-            reasoning_summary_delivery: codex_api::ReasoningSummaryDelivery::SequentialCutoff,
+            reasoning_summary_delivery: omc_api::ReasoningSummaryDelivery::SequentialCutoff,
         });
         let mut include = vec!["reasoning.encrypted_content".to_string()];
         if self.state.output_token_replay_enabled && is_openai {
@@ -1542,7 +1542,7 @@ impl ModelClient {
         // Project only the request copy. Reviewer history keeps native IDs for deduplication.
         if self.quotes_guardian_replies() {
             for item in &mut input {
-                if let Some(output) = codex_guardian_context::subagent_reply_output(item) {
+                if let Some(output) = omc_guardian_context::subagent_reply_output(item) {
                     *item = output;
                 }
             }
@@ -1562,7 +1562,7 @@ impl ModelClient {
             prompt_cache_key: self.prompt_cache_key(responses_metadata),
             prompt_cache_options: prompt
                 .prompt_cache_ttl
-                .map(|ttl| codex_api::PromptCacheOptions { ttl }),
+                .map(|ttl| omc_api::PromptCacheOptions { ttl }),
             text,
             client_metadata: None,
             access_programs: None,
@@ -1627,7 +1627,7 @@ impl ModelClient {
             ClientRouting::Workspace => Some(&self.state.workspace_routing),
             ClientRouting::ConfiguredProvider => None,
         };
-        codex_model_provider::resolve_request(
+        omc_model_provider::resolve_request(
             provider.as_ref(),
             Some(ProviderAuthScope {
                 agent_identity_policy: self.agent_identity_policy,
@@ -1775,14 +1775,14 @@ impl ModelClient {
     async fn connect_websocket(
         &self,
         session_telemetry: &SessionTelemetry,
-        api_provider: codex_api::Provider,
+        api_provider: omc_api::Provider,
         api_auth: SharedAuthProvider,
         http_client_factory: &HttpClientFactory,
         responses_metadata: &CodexResponsesMetadata,
         auth_context: AuthRequestTelemetryContext,
         request_route_telemetry: RequestRouteTelemetry,
         mut headers: ApiHeaderMap,
-        parent_routing_affinity: Option<&codex_http_client::ChatGptRoutingAffinity>,
+        parent_routing_affinity: Option<&omc_http_client::ChatGptRoutingAffinity>,
         reauth: bool,
     ) -> std::result::Result<ApiWebSocketConnection, ApiError> {
         if auth_context.auth_header_attached {
@@ -1822,7 +1822,7 @@ impl ModelClient {
             .connect(
                 http_client_factory,
                 headers,
-                codex_login::default_client::default_headers(),
+                omc_login::default_client::default_headers(),
                 /*turn_state*/ None,
                 Some(websocket_telemetry),
             ),
@@ -2433,7 +2433,7 @@ impl ResponsesHttpExecutor<'_> {
                 );
             }
             let thread_id = self.client.state.thread_id.to_string();
-            let kind = codex_extension_api::ModelRequestKind::Generation;
+            let kind = omc_extension_api::ModelRequestKind::Generation;
             let contributors = &self.client.request_contributors;
             crate::model_request::check_budget(contributors, &thread_id, kind).await?;
             let (transport, preparation) = turn_state.http.for_request(&client_setup).await?;
@@ -2585,9 +2585,9 @@ impl ModelClientSession {
         let auth_manager = provider.auth_manager();
         let thread_id = self.client.state.thread_id.to_string();
         let kind = if warmup {
-            codex_extension_api::ModelRequestKind::Warmup
+            omc_extension_api::ModelRequestKind::Warmup
         } else {
-            codex_extension_api::ModelRequestKind::Generation
+            omc_extension_api::ModelRequestKind::Generation
         };
 
         let mut auth_recovery = auth_manager
@@ -3232,12 +3232,12 @@ fn stamp_ws_stream_request_start_ms(request: &mut ResponsesWsRequest<'_>) {
 }
 
 pub(crate) fn guardian_replay_tools<'a>(
-    declaration: &codex_tools::ResponsesApiNamespace,
+    declaration: &omc_tools::ResponsesApiNamespace,
     input: impl Iterator<Item = &'a ResponseItem> + Clone,
-) -> serde_json::Result<codex_api::ResponsesApiTools> {
+) -> serde_json::Result<omc_api::ResponsesApiTools> {
     let mut namespace = declaration.clone();
     namespace.tools.retain(|entry| {
-        let codex_tools::ResponsesApiNamespaceTool::Function(tool) = entry else {
+        let omc_tools::ResponsesApiNamespaceTool::Function(tool) = entry else {
             return false;
         };
         input.clone().any(|item| {
@@ -3247,7 +3247,7 @@ pub(crate) fn guardian_replay_tools<'a>(
             )
         })
     });
-    let deferred = codex_tools::deferred_namespace(namespace);
+    let deferred = omc_tools::deferred_namespace(namespace);
     create_tools_raw_json_for_responses_api(&[ToolSpec::Namespace(deferred)]).map(Into::into)
 }
 
@@ -3267,7 +3267,7 @@ fn add_responses_installation_id(
         if url.scheme() == "wss" {
             let _ = url.set_scheme("https");
         }
-        url.fragment().is_none() && codex_http_client::is_openai_api_url(url.as_str())
+        url.fragment().is_none() && omc_http_client::is_openai_api_url(url.as_str())
     });
     if trusted
         && !metadata.installation_id.is_empty()
@@ -3340,13 +3340,13 @@ const STREAM_DROPPED_REASON: &str = "response stream dropped before provider ter
 /// The transport has opened the provider stream. Its caller now chooses whether
 /// a synchronous post-hook must finish before Core can use the response.
 pub(crate) struct OpenedModelResponse {
-    stream: codex_api::ResponseStream,
+    stream: omc_api::ResponseStream,
     /// Defer provisional events until this attempt has output to publish.
     pub(crate) wait_for_output: bool,
     telemetry: SessionTelemetry,
     trace: InferenceTraceAttempt,
     client: Arc<ModelClientState>,
-    interceptors: Vec<Box<dyn codex_extension_api::ModelResponseInterceptor>>,
+    interceptors: Vec<Box<dyn omc_extension_api::ModelResponseInterceptor>>,
     continuation: Option<oneshot::Sender<LastResponse>>,
     http_completed: Option<oneshot::Sender<()>>,
 }
@@ -3678,7 +3678,7 @@ impl AuthRequestTelemetryContext {
 struct WebsocketConnectParams<'a> {
     runtime_id: Option<String>,
     session_telemetry: &'a SessionTelemetry,
-    api_provider: codex_api::Provider,
+    api_provider: omc_api::Provider,
     auth_revision: Option<u64>,
     api_auth: SharedAuthProvider,
     http_client_factory: HttpClientFactory,

@@ -1,6 +1,6 @@
 //! Bounded app-server transcript loading for resume, fork, and transcript views.
 
-use codex_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItem;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::path::Path;
@@ -11,22 +11,22 @@ use crate::legacy_core::config::Config;
 use crate::terminal_capabilities::resize_reflow_max_rows;
 use crate::thread_transcript::RawReasoningVisibility;
 use crate::thread_transcript::thread_items_to_transcript_cells;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::SortDirection;
-use codex_app_server_protocol::Thread;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadItemsListCursor;
-use codex_app_server_protocol::ThreadItemsListParams;
-use codex_app_server_protocol::ThreadItemsListResponse;
-use codex_app_server_protocol::ThreadRevertParams;
-use codex_app_server_protocol::ThreadRevertResponse;
-use codex_app_server_protocol::ThreadTurnsListParams;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnItemsView;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::TurnsPage;
-use codex_protocol::ThreadId;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::SortDirection;
+use omc_app_server_protocol::Thread;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadItemsListCursor;
+use omc_app_server_protocol::ThreadItemsListParams;
+use omc_app_server_protocol::ThreadItemsListResponse;
+use omc_app_server_protocol::ThreadRevertParams;
+use omc_app_server_protocol::ThreadRevertResponse;
+use omc_app_server_protocol::ThreadTurnsListParams;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnItemsView;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::TurnsPage;
+use omc_protocol::ThreadId;
 use color_eyre::eyre::Result;
 use color_eyre::eyre::WrapErr;
 use tokio_util::task::AbortOnDropHandle;
@@ -259,7 +259,7 @@ impl AppServerSession {
         &mut self,
         thread_id: ThreadId,
         before_turn_id: String,
-    ) -> std::result::Result<ThreadRevertResponse, codex_app_server_client::TypedRequestError> {
+    ) -> std::result::Result<ThreadRevertResponse, omc_app_server_client::TypedRequestError> {
         let request_id = self.next_request_id();
         self.request_handle
             .request_typed(ClientRequest::ThreadRevert {

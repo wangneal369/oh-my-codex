@@ -9,25 +9,25 @@ use app_test_support::create_final_assistant_message_sse_response;
 use app_test_support::to_response;
 use app_test_support::write_chatgpt_auth;
 use app_test_support::write_mock_responses_config_toml_with_chatgpt_base_url;
-use codex_app_server_protocol::AppInfo;
-use codex_app_server_protocol::CapabilityRootLocation;
-use codex_app_server_protocol::EnvironmentAddResponse;
-use codex_app_server_protocol::EnvironmentInfoResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SelectedCapabilityRoot;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::TurnEnvironmentParams;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::UserInput;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-use codex_protocol::protocol::PLUGINS_INSTRUCTIONS_OPEN_TAG;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_app_server_protocol::AppInfo;
+use omc_app_server_protocol::CapabilityRootLocation;
+use omc_app_server_protocol::EnvironmentAddResponse;
+use omc_app_server_protocol::EnvironmentInfoResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SelectedCapabilityRoot;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::TurnEnvironmentParams;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::UserInput;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+use omc_protocol::protocol::PLUGINS_INSTRUCTIONS_OPEN_TAG;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use core_test_support::process::wait_for_pid_file;
 use core_test_support::responses;
 use core_test_support::responses::ResponsesRequest;
@@ -826,7 +826,7 @@ async fn add_environment(app_server: &mut TestAppServer, exec_server_url: &str) 
 }
 
 async fn spawn_exec_server(codex_home: &std::path::Path) -> Result<(Child, String)> {
-    let mut child = Command::new(codex_utils_cargo_bin::cargo_bin("codex")?)
+    let mut child = Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
         .args(["exec-server", "--listen", "ws://127.0.0.1:0"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

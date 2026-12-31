@@ -7,7 +7,7 @@ use super::STARTUP_TIMEOUT;
 use super::write_test_config_with_bundled_models;
 use anyhow::Result;
 use anyhow::ensure;
-use codex_state::SqliteConfig;
+use omc_state::SqliteConfig;
 use std::process::Command;
 use std::time::Instant;
 use wiremock::Mock;
@@ -40,8 +40,8 @@ async fn ollama_pull_waits_for_embedded_storage() -> Result<()> {
         if blocked {
             std::fs::create_dir(sqlite.state_db_path())?;
         }
-        let binary = codex_utils_cargo_bin::cargo_bin("codex-tui")
-            .or_else(|_| codex_utils_cargo_bin::cargo_bin("codex"))?;
+        let binary = omc_utils_cargo_bin::cargo_bin("codex-tui")
+            .or_else(|_| omc_utils_cargo_bin::cargo_bin("omc"))?;
         let mut command = Command::new(binary);
         command.env("CODEX_OSS_BASE_URL", format!("{}/v1", server.uri()));
         let mut terminal = PtyCodex::start_command(

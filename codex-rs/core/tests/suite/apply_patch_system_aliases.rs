@@ -1,12 +1,12 @@
 //! Local system aliases must admit whole patches before ordinary sandboxed execution.
 
 use anyhow::Result;
-use codex_core::TurnInputRequest;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::user_input::UserInput;
+use omc_core::TurnInputRequest;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::user_input::UserInput;
 use core_test_support::responses::ev_apply_patch_custom_tool_call;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;

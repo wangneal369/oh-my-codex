@@ -1,19 +1,19 @@
 //! Exercise the shipped executor through its public stdio interface, including child re-exec.
 
 use anyhow::Context;
-use codex_exec_server::FileSystemSandboxContext;
+use omc_exec_server::FileSystemSandboxContext;
 #[cfg(unix)]
-use codex_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfile;
 #[cfg(unix)]
-use codex_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemAccessMode;
 #[cfg(unix)]
-use codex_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxEntry;
 #[cfg(unix)]
-use codex_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::permissions::NetworkSandboxPolicy;
 #[cfg(unix)]
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_cargo_bin::cargo_bin;
-use codex_utils_process::background_command;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_cargo_bin::cargo_bin;
+use omc_utils_process::background_command;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use serde_json::json;
@@ -150,7 +150,7 @@ async fn standalone_initializes_reports_version_and_runs_helpers() -> anyhow::Re
     #[cfg(unix)]
     let sandboxes = {
         let mut sandboxes = vec![None];
-        if codex_sandboxing::system_bwrap_warning(&PermissionProfile::read_only(), directory.path())
+        if omc_sandboxing::system_bwrap_warning(&PermissionProfile::read_only(), directory.path())
             .is_none()
         {
             // Restrict reads as well, so fs/readFile must dispatch the filesystem helper.

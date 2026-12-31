@@ -16,16 +16,16 @@ use crate::lookup::Resolution;
 use crate::model_info;
 use chrono::DateTime;
 use chrono::Utc;
-use codex_http_client::HttpClientFactory;
-use codex_login::AuthManager;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::config_types::CollaborationModeMask;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::Result as CoreResult;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelPreset;
-use codex_protocol::openai_models::ModelVisibility;
-use codex_protocol::openai_models::ModelsResponse;
+use omc_http_client::HttpClientFactory;
+use omc_login::AuthManager;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::config_types::CollaborationModeMask;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::Result as CoreResult;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelPreset;
+use omc_protocol::openai_models::ModelVisibility;
+use omc_protocol::openai_models::ModelsResponse;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt;
@@ -950,7 +950,7 @@ impl OpenAiModelsManager {
                     (Some(_), Some(_)) => ("mismatch", None),
                     _ => ("no_baseline", None),
                 };
-                if let Some(metrics) = codex_otel::global() {
+                if let Some(metrics) = omc_otel::global() {
                     let _ = metrics.counter(
                         "codex.remote_models.etag_hint",
                         /*inc*/ 1,
@@ -1259,7 +1259,7 @@ impl OpenAiModelsManager {
     async fn try_load_cache(&self, mode: CatalogLoadMode) -> Option<Resolution> {
         let cache = self.settings.cache.as_ref()?;
         let _timer =
-            codex_otel::start_global_timer("codex.remote_models.load_cache.duration_ms", &[]);
+            omc_otel::start_global_timer("codex.remote_models.load_cache.duration_ms", &[]);
         let client_version = crate::client_version_to_whole();
         info!(client_version, "models cache: evaluating cache eligibility");
         let identity = self.endpoint_client.identity()?;

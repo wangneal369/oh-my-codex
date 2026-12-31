@@ -9,11 +9,11 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use codex_core::config::Config;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::RouteAwareClientPool;
-use codex_install_context::InstallContext;
-use codex_install_context::InstallMethod;
+use omc_core::config::Config;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::RouteAwareClientPool;
+use omc_install_context::InstallContext;
+use omc_install_context::InstallMethod;
 use http::Method;
 use serde::Deserialize;
 #[cfg(target_os = "macos")]
@@ -501,8 +501,8 @@ mod tests {
 
     #[tokio::test]
     async fn version_http_probe_decodes_json_and_rejects_invalid_responses() {
-        use codex_http_client::HttpClientFactory;
-        use codex_http_client::OutboundProxyPolicy;
+        use omc_http_client::HttpClientFactory;
+        use omc_http_client::OutboundProxyPolicy;
         use wiremock::Mock;
         use wiremock::MockServer;
         use wiremock::ResponseTemplate;

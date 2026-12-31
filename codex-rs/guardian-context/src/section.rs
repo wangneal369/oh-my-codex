@@ -32,7 +32,7 @@ pub enum ContextSection<T = ConversationTranscriptEntry> {
     },
     SenderUserMessages {
         text: String,
-        source: Option<codex_history::RetainedSource>,
+        source: Option<omc_history::RetainedSource>,
     },
     /// Starts a separate user message for the exact pending request and its permissions.
     PendingActionIntro,

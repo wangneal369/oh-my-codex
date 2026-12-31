@@ -1,6 +1,6 @@
 use super::super::test_support::render_section_cases;
 use super::*;
-use codex_protocol_test_support::ContentItemTestExt;
+use omc_protocol_test_support::ContentItemTestExt;
 
 fn state(active: bool, start_instructions: Option<&str>) -> RealtimeState {
     RealtimeState::new(
@@ -56,7 +56,7 @@ fn identical_override_and_default_do_not_repeat_start_instructions() {
         let default = state(/*active*/ true, configured);
         let explicit = RealtimeState::new(
             /*active*/ true,
-            Some(configured.unwrap_or(codex_prompts::START_INSTRUCTIONS.trim())),
+            Some(configured.unwrap_or(omc_prompts::START_INSTRUCTIONS.trim())),
             configured,
             /*end_instructions*/ None,
         );

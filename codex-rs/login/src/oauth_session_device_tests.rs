@@ -51,7 +51,7 @@ async fn device_login_presents_prompt_and_persists_grant() {
 async fn rejected_refresh_recovers_after_external_device_login() -> anyhow::Result<()> {
     // Give only this test an SSH terminal, even on machines with a browser.
     if std::env::var_os("SSH_TTY").is_none() {
-        let output = codex_utils_process::background_command(std::env::current_exe()?)
+        let output = omc_utils_process::background_command(std::env::current_exe()?)
             .args(["--exact", std::thread::current().name().unwrap()])
             .env("SSH_TTY", "/dev/pts/0")
             .output()?;
@@ -189,7 +189,7 @@ async fn device_login_reports_network_policy_denial_for_either_endpoint() {
         config.token_url.as_str(),
         config.device_authorization_url.as_deref().unwrap(),
     ] {
-        let policy = codex_http_client::NetworkPolicy::unmanaged()
+        let policy = omc_http_client::NetworkPolicy::unmanaged()
             .restrict_to_endpoints([url::Url::parse(allowed).unwrap()].into());
         let factory = transport_default_auth_route_config()
             .http_client_factory()
@@ -211,7 +211,7 @@ async fn device_login_reports_network_policy_denial_for_either_endpoint() {
             .unwrap_err();
         assert_eq!(
             error.to_string(),
-            codex_http_client::NetworkPolicyDenied::Destination.to_string()
+            omc_http_client::NetworkPolicyDenied::Destination.to_string()
         );
     }
 }

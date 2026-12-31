@@ -28,46 +28,46 @@ use std::time::Instant;
 
 use anyhow::Context;
 use clap::Parser;
-use codex_api::ApiError;
-use codex_api::ResponsesWebsocketClient;
-use codex_api::TransportError;
-use codex_api::is_azure_responses_provider;
-use codex_arg0::Arg0DispatchPaths;
-use codex_config::ConfigLoadError;
-use codex_config::types::McpServerConfig;
-use codex_config::types::McpServerTransportConfig;
-use codex_core::config::Config;
-use codex_core::config::ConfigOverrides;
-use codex_core::config::LoaderOverrides;
-use codex_core::config::find_codex_home;
-use codex_features::FEATURES;
-use codex_features::Feature;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_http_client::RouteAwareClientPool;
-use codex_install_context::CodexPackageLayout;
-use codex_install_context::InstallContext;
-use codex_install_context::InstallMethod;
-use codex_install_context::StandalonePlatform;
-use codex_login::AuthDotJson;
-use codex_login::AuthManager;
-use codex_login::CODEX_ACCESS_TOKEN_ENV_VAR;
-use codex_login::CODEX_API_KEY_ENV_VAR;
-use codex_login::CodexAuth;
-use codex_login::OPENAI_API_KEY_ENV_VAR;
-use codex_login::default_client::create_client_without_request_logging;
-use codex_login::default_client::default_headers;
-use codex_login::load_auth_dot_json;
-use codex_model_provider::create_model_provider;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::protocol::AskForApproval;
-use codex_terminal_detection::Multiplexer;
-use codex_terminal_detection::TerminalInfo;
-use codex_terminal_detection::TerminalName;
-use codex_terminal_detection::terminal_info;
-use codex_tui::Cli as TuiCli;
-use codex_utils_cli::CliConfigOverrides;
+use omc_api::ApiError;
+use omc_api::ResponsesWebsocketClient;
+use omc_api::TransportError;
+use omc_api::is_azure_responses_provider;
+use omc_arg0::Arg0DispatchPaths;
+use omc_config::ConfigLoadError;
+use omc_config::types::McpServerConfig;
+use omc_config::types::McpServerTransportConfig;
+use omc_core::config::Config;
+use omc_core::config::ConfigOverrides;
+use omc_core::config::LoaderOverrides;
+use omc_core::config::find_codex_home;
+use omc_features::FEATURES;
+use omc_features::Feature;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_http_client::RouteAwareClientPool;
+use omc_install_context::CodexPackageLayout;
+use omc_install_context::InstallContext;
+use omc_install_context::InstallMethod;
+use omc_install_context::StandalonePlatform;
+use omc_login::AuthDotJson;
+use omc_login::AuthManager;
+use omc_login::CODEX_ACCESS_TOKEN_ENV_VAR;
+use omc_login::CODEX_API_KEY_ENV_VAR;
+use omc_login::CodexAuth;
+use omc_login::OPENAI_API_KEY_ENV_VAR;
+use omc_login::default_client::create_client_without_request_logging;
+use omc_login::default_client::default_headers;
+use omc_login::load_auth_dot_json;
+use omc_model_provider::create_model_provider;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::protocol::AskForApproval;
+use omc_terminal_detection::Multiplexer;
+use omc_terminal_detection::TerminalInfo;
+use omc_terminal_detection::TerminalName;
+use omc_terminal_detection::terminal_info;
+use omc_tui::Cli as TuiCli;
+use omc_utils_cli::CliConfigOverrides;
 use http::HeaderMap;
 use http::HeaderValue;
 use http::Method;
@@ -663,7 +663,7 @@ fn config_overrides_from_interactive(
         interactive.approval_policy.map(Into::into)
     };
     let sandbox_mode = if interactive.dangerously_bypass_approvals_and_sandbox {
-        Some(codex_protocol::config_types::SandboxMode::DangerFullAccess)
+        Some(omc_protocol::config_types::SandboxMode::DangerFullAccess)
     } else {
         interactive.sandbox_mode.map(Into::into)
     };
@@ -1208,7 +1208,7 @@ fn feature_flag_details(config: &Config, details: &mut Vec<String>) {
 }
 
 fn config_toml_details(config: &Config, details: &mut Vec<String>) {
-    let config_path = config.codex_home.join(codex_config::CONFIG_TOML_FILE);
+    let config_path = config.codex_home.join(omc_config::CONFIG_TOML_FILE);
     details.push(format!("config.toml: {}", config_path.display()));
     match std::fs::read_to_string(&config_path) {
         Ok(contents) => match toml::from_str::<toml::Value>(&contents) {
@@ -1391,7 +1391,7 @@ fn provider_specific_auth_check(
     }
 }
 
-fn stored_auth_mode(auth: &codex_login::AuthDotJson) -> &'static str {
+fn stored_auth_mode(auth: &omc_login::AuthDotJson) -> &'static str {
     match stored_auth_mode_value(auth) {
         AuthMode::ApiKey => "api_key",
         AuthMode::Chatgpt => "chatgpt",
@@ -2203,7 +2203,7 @@ async fn state_check(config: &Config, command: &DoctorCommand) -> DoctorCheck {
 }
 
 async fn sqlite_integrity_detail(
-    sqlite: &codex_state::SqliteConfig,
+    sqlite: &omc_state::SqliteConfig,
     details: &mut Vec<String>,
     label: &str,
     path: &Path,
@@ -2214,10 +2214,10 @@ async fn sqlite_integrity_detail(
         return CheckStatus::Ok;
     }
 
-    let (rows, timed_out) = match codex_state::sqlite_integrity_check(sqlite, path, deadline).await
+    let (rows, timed_out) = match omc_state::sqlite_integrity_check(sqlite, path, deadline).await
     {
-        Ok(codex_state::SqliteIntegrityCheck::Complete(rows)) => (rows, false),
-        Ok(codex_state::SqliteIntegrityCheck::TimedOut(rows)) => (rows, true),
+        Ok(omc_state::SqliteIntegrityCheck::Complete(rows)) => (rows, false),
+        Ok(omc_state::SqliteIntegrityCheck::TimedOut(rows)) => (rows, true),
         Err(err) => {
             details.push(format!("{label} integrity: {err}"));
             return CheckStatus::Fail;
@@ -2316,7 +2316,7 @@ fn collect_rollout_stats_inner(path: &Path, stats: &mut RolloutStats) {
 }
 
 fn is_rollout_file(path: &Path) -> bool {
-    let path = codex_rollout::plain_rollout_path(path);
+    let path = omc_rollout::plain_rollout_path(path);
     path.extension() == Some(OsStr::new("jsonl"))
         && path
             .file_name()
@@ -2356,8 +2356,8 @@ async fn websocket_reachability_check(
         let runtime_auth = if config.features.enabled(Feature::RuntimeAgentInstances)
             && let Some(credentials) = &auth_manager
         {
-            let installation_id = codex_core::resolve_installation_id(&config.codex_home).await?;
-            codex_core::build_runtime_auth_manager(
+            let installation_id = omc_core::resolve_installation_id(&config.codex_home).await?;
+            omc_core::build_runtime_auth_manager(
                 config,
                 Arc::clone(credentials),
                 &installation_id,
@@ -2367,14 +2367,14 @@ async fn websocket_reachability_check(
             None
         };
         let runtime_provider = match auth_manager {
-            Some(credentials) => codex_model_provider::ProviderAuthContext {
+            Some(credentials) => omc_model_provider::ProviderAuthContext {
                 credentials,
                 runtime_auth,
             }
             .model_provider(provider.clone()),
             None => create_model_provider(provider.clone(), /*auth_manager*/ None),
         };
-        codex_model_provider::resolve_request(
+        omc_model_provider::resolve_request(
             runtime_provider.as_ref(),
             /*scope*/ None,
             Some(&config.workspace_routing_context()),
@@ -3205,7 +3205,7 @@ mod tests {
     use std::sync::Mutex;
 
     use clap::Parser;
-    use codex_protocol::config_types::SandboxMode;
+    use omc_protocol::config_types::SandboxMode;
     use pretty_assertions::assert_eq;
 
     use super::*;
@@ -3372,7 +3372,7 @@ mod tests {
             },
             ApiError::Stream(message()),
             ApiError::ResponseIncomplete(Box::new(
-                codex_protocol::error::ResponseIncompleteError {
+                omc_protocol::error::ResponseIncompleteError {
                     partial_output: vec![],
                     reason: message(),
                     response_id: Some(message()),
@@ -3391,7 +3391,7 @@ mod tests {
             ApiError::InvalidRequest { message: message() },
             ApiError::InvalidAudioInput {
                 message: message(),
-                kind: codex_protocol::error::AudioInputErrorKind::Recording,
+                kind: omc_protocol::error::AudioInputErrorKind::Recording,
             },
             ApiError::ModelNotFound {
                 message: message(),

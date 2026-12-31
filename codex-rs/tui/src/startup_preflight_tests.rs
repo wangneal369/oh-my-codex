@@ -1,4 +1,4 @@
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use tempfile::TempDir;
 
 use super::should_delay_startup_composer_for_first_login;
@@ -20,7 +20,7 @@ fn startup_delays_composer_for_homes_without_authentication_state() -> std::io::
         &codex_home,
         Ok(system_config_path.clone()),
         || Ok(false),
-        |name| (name == codex_login::CODEX_ACCESS_TOKEN_ENV_VAR).then(|| "  ".into()),
+        |name| (name == omc_login::CODEX_ACCESS_TOKEN_ENV_VAR).then(|| "  ".into()),
     ));
 
     std::fs::create_dir_all(codex_home.join("tmp").join("arg0"))?;
@@ -53,11 +53,11 @@ fn startup_delays_composer_for_homes_without_authentication_state() -> std::io::
         &codex_home,
         Ok(system_config_path.clone()),
         || Ok(false),
-        |name| { (name == codex_login::CODEX_ACCESS_TOKEN_ENV_VAR).then(|| "access-token".into()) },
+        |name| { (name == omc_login::CODEX_ACCESS_TOKEN_ENV_VAR).then(|| "access-token".into()) },
     ));
     for disabled_credential in [
-        codex_login::OPENAI_API_KEY_ENV_VAR,
-        codex_login::CODEX_API_KEY_ENV_VAR,
+        omc_login::OPENAI_API_KEY_ENV_VAR,
+        omc_login::CODEX_API_KEY_ENV_VAR,
     ] {
         assert!(should_delay_startup_composer_for_first_login(
             &codex_home,
@@ -93,7 +93,7 @@ fn startup_delays_composer_for_homes_without_authentication_state() -> std::io::
         || panic!("process credentials should not probe managed configuration"),
         |name| match name {
             "CODEX_HOME" => Some("/custom/home".into()),
-            codex_login::CODEX_ACCESS_TOKEN_ENV_VAR => Some("access-token".into()),
+            omc_login::CODEX_ACCESS_TOKEN_ENV_VAR => Some("access-token".into()),
             _ => None,
         },
     ));
@@ -197,8 +197,8 @@ fn startup_keeps_composer_for_workload_identity_markers() -> std::io::Result<()>
         AbsolutePathBuf::from_absolute_path(temporary_directory.path().join("system.toml"))?;
 
     for marker in [
-        codex_protocol::shell_environment::OPENAI_FEDERATION_RULE_ID_ENV_VAR,
-        codex_protocol::shell_environment::OPENAI_IDENTITY_TOKEN_FILE_ENV_VAR,
+        omc_protocol::shell_environment::OPENAI_FEDERATION_RULE_ID_ENV_VAR,
+        omc_protocol::shell_environment::OPENAI_IDENTITY_TOKEN_FILE_ENV_VAR,
     ] {
         for value in ["", "configured"] {
             assert!(!should_delay_startup_composer_for_first_login(
@@ -219,7 +219,7 @@ fn startup_keeps_composer_for_workload_identity_markers() -> std::io::Result<()>
             Ok(system_config_path),
             || panic!("workload identity should not probe managed configuration"),
             |name| {
-                (name == codex_protocol::shell_environment::OPENAI_IDENTITY_TOKEN_FILE_ENV_VAR)
+                (name == omc_protocol::shell_environment::OPENAI_IDENTITY_TOKEN_FILE_ENV_VAR)
                     .then(|| std::ffi::OsString::from_vec(vec![b'/', 0xff]))
             },
         ));

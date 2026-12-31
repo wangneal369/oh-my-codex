@@ -3,28 +3,28 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::Utc;
-use codex_app_server_protocol::CodexErrorInfo;
-use codex_app_server_protocol::ImageReference;
-use codex_app_server_protocol::ThreadItem;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadTimelineEntry;
-use codex_app_server_protocol::UserInput;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::HistoryPosition;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::SessionMetaLine;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::realtime::BemItemPresentation;
-use codex_protocol::realtime::RealtimeItem;
-use codex_protocol::realtime::RealtimeItemContent;
-use codex_protocol::realtime::RealtimeSessionOutcome;
-use codex_protocol::realtime::RealtimeTranscriptRole;
-use codex_rollout::RolloutImageOwner;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutLine;
-use codex_rollout::UNAVAILABLE_IMAGE_TEXT;
+use omc_app_server_protocol::CodexErrorInfo;
+use omc_app_server_protocol::ImageReference;
+use omc_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadTimelineEntry;
+use omc_app_server_protocol::UserInput;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::HistoryPosition;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::SessionMetaLine;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::realtime::BemItemPresentation;
+use omc_protocol::realtime::RealtimeItem;
+use omc_protocol::realtime::RealtimeItemContent;
+use omc_protocol::realtime::RealtimeSessionOutcome;
+use omc_protocol::realtime::RealtimeTranscriptRole;
+use omc_rollout::RolloutImageOwner;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutLine;
+use omc_rollout::UNAVAILABLE_IMAGE_TEXT;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 
@@ -2008,7 +2008,7 @@ async fn lineage_reads_nested_forks() -> Result<(), Box<dyn std::error::Error>> 
     let image_db = store
         .config
         .sqlite
-        .open_read_write_pool(&codex_rollout::image_db_path(home.path()))
+        .open_read_write_pool(&omc_rollout::image_db_path(home.path()))
         .await?;
     sqlx::query("DELETE FROM image_owners")
         .execute(&image_db)
@@ -2095,13 +2095,13 @@ async fn store_with_mode(history_mode: ThreadHistoryMode) -> (TempDir, LocalThre
             /*history_base*/ None,
         );
     }
-    let runtime = codex_state::StateRuntime::init(
+    let runtime = omc_state::StateRuntime::init(
         config.sqlite.clone(),
         config.default_model_provider_id.clone(),
     )
     .await
     .expect("state runtime");
-    let builder = codex_state::ThreadMetadataBuilder::new(
+    let builder = omc_state::ThreadMetadataBuilder::new(
         thread_id,
         rollout_path,
         Utc::now(),
@@ -2193,7 +2193,7 @@ fn rollout_end_byte_offset(path: &std::path::Path, end_ordinal_exclusive: u64) -
     let end_byte_offset = bytes
         .split_inclusive(|byte| *byte == b'\n')
         .take_while(|line| {
-            codex_rollout::parse_rollout_line_bytes(line)
+            omc_rollout::parse_rollout_line_bytes(line)
                 .expect("parse rollout fixture")
                 .ordinal
                 .expect("paginated rollout ordinal")

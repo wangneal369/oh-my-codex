@@ -144,7 +144,7 @@ async fn selecting_loaded_threads_keeps_local_history_and_the_edit_position() ->
 
 #[tokio::test]
 async fn selecting_a_thread_after_lost_events_refreshes_it_and_keeps_the_draft() -> Result<()> {
-    use codex_app_server_client::AppServerEvent;
+    use omc_app_server_client::AppServerEvent;
 
     let (mut app, mut tui, mut server, mut events) = Box::pin(live_app()).await?;
     let (main, agent) = start_agent_thread_pair(&mut app, &mut server).await?;
@@ -246,7 +246,7 @@ async fn held_vim_open_key_cannot_trigger_a_remapped_stop() -> Result<()> {
     let (mut app, mut events, _) = make_test_app_with_channels().await;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let mut server = start_config_write_test_app_server(&app).await?;
-    let config: codex_config::types::TuiKeymap =
+    let config: omc_config::types::TuiKeymap =
         toml::from_str("[agents]\nstop = 'h'\n[vim_normal]\nmove_left = ['h', 'z x']")?;
     app.keymap = crate::keymap::RuntimeKeymap::from_config(&config)
         .map_err(|err| color_eyre::eyre::eyre!(err))?;
@@ -314,7 +314,7 @@ async fn externally_archived_thread_keeps_advertised_agents_navigation() -> Resu
     app.ensure_thread_channel(id);
     app.handle_app_server_event(
         &app_server,
-        codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+        omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
             ServerNotification::ThreadArchived(ThreadArchivedNotification {
                 thread_id: id.to_string(),
             }),
@@ -376,7 +376,7 @@ async fn provider_error_opens_command_center_with_left() -> Result<()> {
         let (mut app, _, _) = make_test_app_with_channels().await;
         app.thread_ledger.current_mut().chat_widget.insert_str("Retained draft");
         app.thread_ledger.current_mut().chat_widget.show_provider_error(
-            codex_app_server_protocol::ModelProviderError::ModelProviderNotConfigured {
+            omc_app_server_protocol::ModelProviderError::ModelProviderNotConfigured {
                 model_provider: "missing".into(),
             },
             /*rejected_message_id*/ None,
@@ -428,7 +428,7 @@ async fn pending_windows_sandbox_setup_blocks_thread_replacement() -> Result<()>
     let other = ThreadId::new();
     app.bind_thread_view(Some(current));
     app.bind_task_root(current);
-    let preset = codex_utils_approval_presets::builtin_approval_presets()
+    let preset = omc_utils_approval_presets::builtin_approval_presets()
         .into_iter()
         .find(|preset| preset.id == "auto")
         .expect("auto preset");
@@ -558,8 +558,8 @@ fn thread_links_navigate_and_missing_threads_preserve_the_draft() -> Result<()> 
                     "Linked child",
                     Some(app.config.model_provider_id.as_str()),
                     /*git_info*/ None,
-                    codex_protocol::protocol::SessionSource::SubAgent(
-                        codex_protocol::protocol::SubAgentSource::ThreadSpawn {
+                    omc_protocol::protocol::SessionSource::SubAgent(
+                        omc_protocol::protocol::SubAgentSource::ThreadSpawn {
                             parent_thread_id: target,
                             depth,
                             agent_path: None,
@@ -946,8 +946,8 @@ async fn collab_history_resolves_replayed_and_live_names_in_background() -> Resu
     };
     let spawn = call(
         "spawn-1",
-        codex_app_server_protocol::CollabAgentTool::SpawnAgent,
-        codex_app_server_protocol::CollabAgentToolCallStatus::Completed,
+        omc_app_server_protocol::CollabAgentTool::SpawnAgent,
+        omc_app_server_protocol::CollabAgentToolCallStatus::Completed,
     );
     app.thread_ledger.current_mut().chat_widget.replay_thread_turns(
         vec![test_turn("saved-turn", TurnStatus::Completed, vec![spawn])],
@@ -974,8 +974,8 @@ async fn collab_history_resolves_replayed_and_live_names_in_background() -> Resu
             "turn-1".to_string(),
             call(
                 "wait-1",
-                codex_app_server_protocol::CollabAgentTool::Wait,
-                codex_app_server_protocol::CollabAgentToolCallStatus::InProgress,
+                omc_app_server_protocol::CollabAgentTool::Wait,
+                omc_app_server_protocol::CollabAgentToolCallStatus::InProgress,
             ),
             /*started_at_ms*/ 0,
         )),

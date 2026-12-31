@@ -3,8 +3,8 @@
 mod metadata;
 
 use super::*;
-use codex_app_server_protocol::TurnError;
-use codex_app_server_protocol::TurnModerationMetadataNotification;
+use omc_app_server_protocol::TurnError;
+use omc_app_server_protocol::TurnModerationMetadataNotification;
 use metadata::Domain;
 use metadata::Recourse;
 

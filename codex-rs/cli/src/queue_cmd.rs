@@ -6,9 +6,9 @@ use clap::Parser;
 use clap::builder::NonEmptyStringValueParser;
 use clap::error::ErrorKind;
 use clap::parser::ValueSource;
-use codex_arg0::Arg0DispatchPaths;
-use codex_tui::Cli as TuiCli;
-use codex_utils_cli::CliConfigOverrides;
+use omc_arg0::Arg0DispatchPaths;
+use omc_tui::Cli as TuiCli;
+use omc_utils_cli::CliConfigOverrides;
 
 use crate::SessionArchiveConfigOverrides;
 use crate::finalize_session_archive_interactive;
@@ -114,11 +114,11 @@ pub(crate) async fn run_queue_command(
             "`codex queue` does not support a `model` config override; queued messages use the thread's model"
         );
     }
-    codex_tui::run_session_queue_command(
+    omc_tui::run_session_queue_command(
         thread,
         message,
         resume,
-        codex_tui::SessionArchiveCommandOptions {
+        omc_tui::SessionArchiveCommandOptions {
             cli,
             arg0_paths,
         },

@@ -1,4 +1,4 @@
-use codex_thread_context_ids_test_support::thread_context_ids;
+use omc_thread_context_ids_test_support::thread_context_ids;
 use std::fs;
 use std::io::Write;
 use std::path::Path;
@@ -8,54 +8,54 @@ use std::sync::Arc;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 
-use codex_app_server_protocol::build_turns_from_rollout_items;
-use codex_extension_items::ExtensionItem;
-use codex_extension_items::image_generation::GeneratedImageRef;
-use codex_extension_items::image_generation::ImageGenerationFailure;
-use codex_extension_items::image_generation::ImageGenerationInputImage;
-use codex_extension_items::image_generation::ImageGenerationItem;
-use codex_protocol::AgentPath;
-use codex_protocol::ResponseItemId;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::items::ReasoningItem;
-use codex_protocol::items::TurnItem;
-use codex_protocol::mcp::McpResourceOrigin;
-use codex_protocol::mcp::McpResourceOriginCheckpoint;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::InternalChatMessageMetadataPassthrough;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AgentMessageEvent;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ImageGenerationEndEvent;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::SessionMeta;
-use codex_protocol::protocol::SessionMetaLine;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadRolledBackEvent;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_protocol::protocol::TurnContextItem;
-use codex_protocol::protocol::TurnStartedEvent;
-use codex_protocol::protocol::UserMessageAudioKind;
-use codex_protocol::protocol::UserMessageEvent;
-use codex_protocol::protocol::UserMessageImageKind;
-use codex_protocol::user_input::ByteRange;
-use codex_protocol::user_input::TextElement;
-use codex_protocol::user_input::UserInput;
-use codex_rollout::CompactedItem;
-use codex_rollout::RetainedContextEvent;
-use codex_rollout::RolloutConfig;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutLine;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_app_server_protocol::build_turns_from_rollout_items;
+use omc_extension_items::ExtensionItem;
+use omc_extension_items::image_generation::GeneratedImageRef;
+use omc_extension_items::image_generation::ImageGenerationFailure;
+use omc_extension_items::image_generation::ImageGenerationInputImage;
+use omc_extension_items::image_generation::ImageGenerationItem;
+use omc_protocol::AgentPath;
+use omc_protocol::ResponseItemId;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::items::ReasoningItem;
+use omc_protocol::items::TurnItem;
+use omc_protocol::mcp::McpResourceOrigin;
+use omc_protocol::mcp::McpResourceOriginCheckpoint;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::InternalChatMessageMetadataPassthrough;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AgentMessageEvent;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ImageGenerationEndEvent;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::SessionMeta;
+use omc_protocol::protocol::SessionMetaLine;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadRolledBackEvent;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_protocol::protocol::TurnContextItem;
+use omc_protocol::protocol::TurnStartedEvent;
+use omc_protocol::protocol::UserMessageAudioKind;
+use omc_protocol::protocol::UserMessageEvent;
+use omc_protocol::protocol::UserMessageImageKind;
+use omc_protocol::user_input::ByteRange;
+use omc_protocol::user_input::TextElement;
+use omc_protocol::user_input::UserInput;
+use omc_rollout::CompactedItem;
+use omc_rollout::RetainedContextEvent;
+use omc_rollout::RolloutConfig;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutLine;
+use omc_utils_path_uri::LegacyAppPathString;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use tempfile::TempDir;
@@ -145,7 +145,7 @@ fn write_rollout_with_fork(
 }
 
 fn move_to_archived(home: &Path, path: PathBuf) -> PathBuf {
-    let directory = home.join(codex_rollout::ARCHIVED_SESSIONS_SUBDIR);
+    let directory = home.join(omc_rollout::ARCHIVED_SESSIONS_SUBDIR);
     fs::create_dir_all(&directory).expect("create archived rollout directory");
     let archived_path = directory.join(path.file_name().expect("rollout filename"));
     fs::rename(path, &archived_path).expect("archive rollout");
@@ -287,7 +287,7 @@ fn read_rollout(path: &Path) -> Vec<RolloutLine> {
     fs::read_to_string(path)
         .expect("read migrated rollout")
         .lines()
-        .map(|line| codex_rollout::parse_rollout_line(line).expect("parse migrated rollout"))
+        .map(|line| omc_rollout::parse_rollout_line(line).expect("parse migrated rollout"))
         .collect()
 }
 
@@ -318,7 +318,7 @@ async fn indexed_store(home: &Path) -> LocalThreadStore {
         model_provider_id: config.default_model_provider_id.clone(),
         generate_memories: false,
     };
-    let state_db = codex_rollout::state_db::try_init(&rollout_config)
+    let state_db = omc_rollout::state_db::try_init(&rollout_config)
         .await
         .expect("backfill legacy thread metadata");
     LocalThreadStore::new(config, Some(state_db))
@@ -1488,7 +1488,7 @@ async fn migration_preserves_answers_before_a_rolled_back_steer() {
         .expect("request_user_input call");
         call.set_turn_id_if_missing("shared-turn");
         items.push(rollout_response_item(call));
-        let answer: codex_rollout::RetainedContextEvent = serde_json::from_value(json!({
+        let answer: omc_rollout::RetainedContextEvent = serde_json::from_value(json!({
             "type": "verified_answer", "turn_id": "shared-turn", "call_id": call_id,
             "questions": [{"question": "Publish?", "answer": "Only privately."}]
         }))
@@ -1534,7 +1534,7 @@ async fn migration_preserves_answers_before_a_rolled_back_steer() {
             .verified_answers()
             .cloned()
             .map(
-                |answer| codex_rollout::RetainedContextEvent::VerifiedAnswer {
+                |answer| omc_rollout::RetainedContextEvent::VerifiedAnswer {
                     answer,
                     acceptance_order: None,
                 }
@@ -1554,7 +1554,7 @@ fn delivery(turn_id: &str, message_id: &str, text: &str, order: u64) -> Retained
 }
 
 fn ordered_response(item: ResponseItem, order: u64) -> RolloutItem {
-    let mut envelope = codex_rollout::ResponseItemEnvelope::new(item);
+    let mut envelope = omc_rollout::ResponseItemEnvelope::new(item);
     envelope.metadata.get_or_insert_default().user_input_order = Some(order);
     RolloutItem::ResponseItem(envelope)
 }
@@ -1618,7 +1618,7 @@ async fn migration_rolls_back_nested_deliveries_by_acceptance_order() {
                 "turn_id": "shared-turn", "message_id": text, "text": text, "complete": true
             }))
             .expect("retained instruction"),
-            codex_rollout::RetainedInputSource::Local(Some(order)),
+            omc_rollout::RetainedInputSource::Local(Some(order)),
             &thread_context_ids(),
         );
     }
@@ -1808,7 +1808,7 @@ async fn migration_does_not_count_session_end_input_in_checkpoint_rollback() {
         "<environment_context>saved speech</environment_context>",
     );
     let next = input_response_message("user", "next turn");
-    let mut saved_tail = codex_rollout::ResponseItemEnvelope::new(tail.clone());
+    let mut saved_tail = omc_rollout::ResponseItemEnvelope::new(tail.clone());
     saved_tail
         .metadata
         .get_or_insert_default()
@@ -1863,7 +1863,7 @@ async fn migration_does_not_count_session_end_input_in_checkpoint_rollback() {
         assert_eq!(
             replacement
                 .into_iter()
-                .map(codex_rollout::ResponseItemEnvelope::into_item)
+                .map(omc_rollout::ResponseItemEnvelope::into_item)
                 .collect::<Vec<_>>(),
             expected
         );
@@ -1930,7 +1930,7 @@ async fn assert_migrated_evidence_order(steer_order: Option<u64>) {
         .map(|answer| {
             let acceptance_order =
                 steer_order.map(|_| if answer.call_id == "before" { 2 } else { 3 });
-            codex_rollout::RetainedContextEvent::VerifiedAnswer {
+            omc_rollout::RetainedContextEvent::VerifiedAnswer {
                 answer,
                 acceptance_order,
             }
@@ -1974,7 +1974,7 @@ async fn assert_migrated_evidence_order(steer_order: Option<u64>) {
             rollout_response_item(initial.clone()),
             user_message(INITIAL),
             RolloutItem::RetainedContext(answers[0].clone()),
-            RolloutItem::ResponseItem(codex_rollout::ResponseItemEnvelope {
+            RolloutItem::ResponseItem(omc_rollout::ResponseItemEnvelope {
                 item: serde_json::from_value(json!({
                     "type": "message", "id": "late-assistant", "role": "assistant",
                     "content": [{"type": "output_text", "text": "Late assistant question?"}],
@@ -1987,7 +1987,7 @@ async fn assert_migrated_evidence_order(steer_order: Option<u64>) {
                 ),
             }),
             RolloutItem::Compacted(before_steer),
-            RolloutItem::ResponseItem(codex_rollout::ResponseItemEnvelope {
+            RolloutItem::ResponseItem(omc_rollout::ResponseItemEnvelope {
                 item: steer,
                 metadata: steer_order.map(|order| {
                     serde_json::from_value(json!({
@@ -2159,7 +2159,7 @@ async fn migration_uses_turn_context_to_select_reverse_replay_anchor() {
             RolloutItem::Compacted(item) => item.replacement_history.map(|items| {
                 items
                     .into_iter()
-                    .map(codex_rollout::ResponseItemEnvelope::into_item)
+                    .map(omc_rollout::ResponseItemEnvelope::into_item)
                     .collect::<Vec<_>>()
             }),
             _ => None,
@@ -2362,7 +2362,7 @@ async fn migration_compacts_subagent_prefix_and_does_not_project_it() {
                 cwd: serde_json::from_value(json!(home.path())).expect("absolute cwd"),
                 approval_policy: AskForApproval::Never,
                 approvals_reviewer: None,
-                permission_profile: codex_protocol::models::PermissionProfile::read_only(),
+                permission_profile: omc_protocol::models::PermissionProfile::read_only(),
                 active_permission_profile: None,
                 model: "test-model".to_string(),
                 comp_hash: None,
@@ -2635,7 +2635,7 @@ async fn migration_preserves_compressed_rollouts_during_publish_and_recovery() {
     assert!(!path.exists());
     assert!(compressed_path.exists());
     assert_eq!(
-        codex_rollout::read_session_meta_line(&compressed_path)
+        omc_rollout::read_session_meta_line(&compressed_path)
             .await
             .expect("read compressed metadata")
             .meta
@@ -2782,10 +2782,10 @@ async fn migration_preserves_legacy_displayed_thread_names() {
         })
         .await
         .expect("rename legacy thread");
-    codex_rollout::append_thread_name(home.path(), title_thread_id, "stale index title")
+    omc_rollout::append_thread_name(home.path(), title_thread_id, "stale index title")
         .await
         .expect("write stale legacy index name");
-    codex_rollout::append_thread_name(home.path(), index_thread_id, "indexed title")
+    omc_rollout::append_thread_name(home.path(), index_thread_id, "indexed title")
         .await
         .expect("write legacy index name");
 
@@ -2796,12 +2796,12 @@ async fn migration_preserves_legacy_displayed_thread_names() {
         .await
         .expect("read Guardian metadata")
         .expect("Guardian metadata");
-    guardian_metadata.name = Some(codex_state::GUARDIAN_THREAD_TITLE.to_string());
+    guardian_metadata.name = Some(omc_state::GUARDIAN_THREAD_TITLE.to_string());
     state_db
         .upsert_thread(&guardian_metadata)
         .await
         .expect("seed legacy Guardian name");
-    codex_rollout::append_thread_name(home.path(), guardian_thread_id, "indexed Guardian name")
+    omc_rollout::append_thread_name(home.path(), guardian_thread_id, "indexed Guardian name")
         .await
         .expect("write legacy Guardian name");
 
@@ -2949,7 +2949,7 @@ fn cancelled_compression_workers_hold_migration_locks() {
             let store = LocalThreadStore::new(test_config(home.path()), /*state_db*/ None);
             let locks = Arc::new(MigrationLocks {
                 _maintenance: Some(Arc::new(
-                    codex_rollout::try_acquire_rollout_maintenance_lock(home.path())
+                    omc_rollout::try_acquire_rollout_maintenance_lock(home.path())
                         .expect("acquire maintenance lock")
                         .expect("maintenance lock is available"),
                 )),
@@ -2988,7 +2988,7 @@ fn cancelled_compression_workers_hold_migration_locks() {
             drop(locks);
 
             assert!(
-                codex_rollout::try_acquire_rollout_maintenance_lock(home.path())
+                omc_rollout::try_acquire_rollout_maintenance_lock(home.path())
                     .expect("probe maintenance lock")
                     .is_none()
             );
@@ -3003,7 +3003,7 @@ fn cancelled_compression_workers_hold_migration_locks() {
             // This guard is released last, after the worker's file I/O and other locks.
             let _live_writer_guard = coordination.writer.lock().await;
             assert!(
-                codex_rollout::try_acquire_rollout_maintenance_lock(home.path())
+                omc_rollout::try_acquire_rollout_maintenance_lock(home.path())
                     .expect("probe released maintenance lock")
                     .is_some()
             );
@@ -3071,7 +3071,7 @@ async fn migration_apply_conflicts_with_rollout_maintenance() {
         vec![user_message("maintenance question")],
     );
     let original = fs::read(&path).expect("read legacy rollout");
-    let _maintenance_guard = codex_rollout::try_acquire_rollout_maintenance_lock(home.path())
+    let _maintenance_guard = omc_rollout::try_acquire_rollout_maintenance_lock(home.path())
         .expect("acquire rollout maintenance lock")
         .expect("claim rollout maintenance lock");
     let store = LocalThreadStore::new(test_config(home.path()), /*state_db*/ None);
@@ -3379,11 +3379,11 @@ async fn selected_migration_prunes_unrelated_indexed_rollouts() {
     ));
     fs::copy(&legacy, &misnamed).expect("copy under a different canonical thread ID");
     let config = test_config(home.path());
-    let db = codex_state::StateRuntime::init(config.sqlite.clone(), "test-provider".to_string())
+    let db = omc_state::StateRuntime::init(config.sqlite.clone(), "test-provider".to_string())
         .await
         .expect("initialize SQLite");
     for path in [&other, &archived_reverted, &reverted, &misnamed] {
-        let mut row = codex_rollout::builder_from_items(&[], path)
+        let mut row = omc_rollout::builder_from_items(&[], path)
             .expect("read indexed filename")
             .build("test-provider");
         if path == &misnamed {

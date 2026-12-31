@@ -218,7 +218,7 @@ fn iterm2_sidebar_preview_is_erased_before_history_and_redrawn_from_memory() {
         /*x*/ 0, /*y*/ 4, /*width*/ 32, /*height*/ 4,
     );
     let path =
-        codex_utils_cargo_bin::find_resource!("tests/fixtures/progressive-squares.jpg").unwrap();
+        omc_utils_cargo_bin::find_resource!("tests/fixtures/progressive-squares.jpg").unwrap();
     let mut sidebar = SidebarImage::decode(&std::fs::read(path).unwrap()).unwrap();
     let preview = sidebar
         .paint(

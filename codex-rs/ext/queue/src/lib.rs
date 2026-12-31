@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use codex_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ExtensionRegistryBuilder;
 
 mod service;
 

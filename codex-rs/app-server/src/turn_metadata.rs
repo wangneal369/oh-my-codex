@@ -1,12 +1,12 @@
 //! Stage facts privately until the completion transaction publishes their history position.
 //! Equal positions assume the same rollout prefix, including across restarts.
 use anyhow::Result;
-use codex_app_server_protocol::TURN_METADATA_FORMAT;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_protocol::ThreadId;
-use codex_state::SqliteConfig;
-use codex_state::SqlitePoolWriteExt;
-use codex_state::retry_on_sqlite_busy;
+use omc_app_server_protocol::TURN_METADATA_FORMAT;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_protocol::ThreadId;
+use omc_state::SqliteConfig;
+use omc_state::SqlitePoolWriteExt;
+use omc_state::retry_on_sqlite_busy;
 use sqlx::SqliteConnection;
 use sqlx::SqlitePool;
 use tokio::sync::OnceCell;

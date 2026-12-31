@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::request_processors::thread_list_state::ThreadListResumePermit;
-use codex_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SessionSource;
 
 pub(super) struct ResumePermit<'a> {
     list: ThreadListResumePermit<'a>,

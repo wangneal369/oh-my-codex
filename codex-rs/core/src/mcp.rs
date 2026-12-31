@@ -4,43 +4,43 @@ use std::sync::Arc;
 
 use crate::config::Config;
 use crate::mcp_tool_exposure::SharedMcpDefinitions;
-use codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
-use codex_config::McpServerConfig;
-use codex_config::types::PluginsConfigToml;
-use codex_core_plugins::PluginIdentity as CatalogPluginIdentity;
-use codex_core_plugins::PluginsManager;
-use codex_exec_server::ExecutorCapabilityDiscoverySnapshot;
-use codex_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
-use codex_exec_server::ExecutorFileSystem;
-use codex_exec_server::ResolvedSelectedCapabilityRoot;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionDataInit;
-use codex_extension_api::ExtensionRegistry;
-use codex_extension_api::McpServerContribution;
-use codex_extension_api::McpServerContributionContext;
-use codex_extension_api::PluginEnablement;
-use codex_extension_api::SelectedPlugin;
-use codex_extension_api::SelectedPluginIdentity;
-use codex_extension_api::SelectedPluginSnapshot;
-use codex_extension_api::SessionIsolation;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_mcp::EffectiveMcpServer;
-use codex_mcp::McpConfig;
-use codex_mcp::McpEnvironmentAuthority;
-use codex_mcp::McpPluginAttribution;
-use codex_mcp::McpServerRegistration;
-use codex_mcp::McpToolCatalogCache;
-use codex_mcp::ParentMcpBindings;
-use codex_mcp::ToolInfo;
-use codex_mcp::codex_apps_mcp_server_config;
-use codex_mcp::configured_mcp_servers;
-use codex_mcp::effective_mcp_servers;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::TurnEnvironmentSelection;
+use omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
+use omc_config::McpServerConfig;
+use omc_config::types::PluginsConfigToml;
+use omc_core_plugins::PluginIdentity as CatalogPluginIdentity;
+use omc_core_plugins::PluginsManager;
+use omc_exec_server::ExecutorCapabilityDiscoverySnapshot;
+use omc_exec_server::ExecutorCapabilityDiscoveryV2Snapshot;
+use omc_exec_server::ExecutorFileSystem;
+use omc_exec_server::ResolvedSelectedCapabilityRoot;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionDataInit;
+use omc_extension_api::ExtensionRegistry;
+use omc_extension_api::McpServerContribution;
+use omc_extension_api::McpServerContributionContext;
+use omc_extension_api::PluginEnablement;
+use omc_extension_api::SelectedPlugin;
+use omc_extension_api::SelectedPluginIdentity;
+use omc_extension_api::SelectedPluginSnapshot;
+use omc_extension_api::SessionIsolation;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_mcp::EffectiveMcpServer;
+use omc_mcp::McpConfig;
+use omc_mcp::McpEnvironmentAuthority;
+use omc_mcp::McpPluginAttribution;
+use omc_mcp::McpServerRegistration;
+use omc_mcp::McpToolCatalogCache;
+use omc_mcp::ParentMcpBindings;
+use omc_mcp::ToolInfo;
+use omc_mcp::codex_apps_mcp_server_config;
+use omc_mcp::configured_mcp_servers;
+use omc_mcp::effective_mcp_servers;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::TurnEnvironmentSelection;
 
 const LEGACY_CODEX_APPS_REGISTRATION_ID: &str = "legacy_codex_apps";
 
@@ -114,19 +114,19 @@ enum OrderedMcpOverlay {
 #[derive(Clone)]
 pub struct McpManager {
     pub(crate) parent_bindings: ParentMcpBindings,
-    connection_pool: codex_mcp::McpConnectionPool,
+    connection_pool: omc_mcp::McpConnectionPool,
     plugins_manager: Arc<PluginsManager>,
     extensions: Arc<ExtensionRegistry<Config>>,
     tool_catalog_cache: McpToolCatalogCache,
     shared_definitions: Arc<SharedMcpDefinitions>,
-    ema_state: Arc<codex_mcp::EmaState>,
+    ema_state: Arc<omc_mcp::EmaState>,
 }
 
 impl McpManager {
     pub fn new(plugins_manager: Arc<PluginsManager>) -> Self {
         Self::new_with_extensions(
             plugins_manager,
-            codex_extension_api::empty_extension_registry(),
+            omc_extension_api::empty_extension_registry(),
         )
     }
 
@@ -137,7 +137,7 @@ impl McpManager {
         ) -> Self {
         Self {
             parent_bindings: Default::default(),
-            connection_pool: codex_mcp::McpConnectionPool::default(),
+            connection_pool: omc_mcp::McpConnectionPool::default(),
             plugins_manager,
             extensions,
             tool_catalog_cache: McpToolCatalogCache::default(),
@@ -160,7 +160,7 @@ impl McpManager {
         Arc::clone(&self.plugins_manager)
     }
 
-    pub fn auth_manager(&self) -> Arc<codex_login::AuthManager> {
+    pub fn auth_manager(&self) -> Arc<omc_login::AuthManager> {
         self.plugins_manager.auth_manager()
     }
 
@@ -168,8 +168,8 @@ impl McpManager {
         &self,
         config: &Config,
     ) -> Option<(
-        codex_runtime_agent_instance::RuntimeAuthSlot,
-        codex_features::RuntimeAuthMode,
+        omc_runtime_agent_instance::RuntimeAuthSlot,
+        omc_features::RuntimeAuthMode,
     )> {
         config
             .features
@@ -186,7 +186,7 @@ impl McpManager {
         self.tool_catalog_cache.clone()
     }
 
-    pub(crate) fn connection_pool(&self) -> codex_mcp::McpConnectionPool {
+    pub(crate) fn connection_pool(&self) -> omc_mcp::McpConnectionPool {
         self.connection_pool.clone()
     }
 
@@ -511,7 +511,7 @@ impl McpManager {
         if mcp_config.apps_enabled
             && context
                 .thread_init()
-                .and_then(codex_extension_api::ExtensionDataInit::get::<SessionIsolation>)
+                .and_then(omc_extension_api::ExtensionDataInit::get::<SessionIsolation>)
                 .is_none_or(|isolation| *isolation == SessionIsolation::Inherit)
         {
             catalog.register(McpServerRegistration::from_compatibility(
@@ -585,7 +585,7 @@ impl McpManager {
         &self,
         config: &Config,
         auth: Option<&CodexAuth>,
-    ) -> HashMap<codex_mcp::McpServerKey, EffectiveMcpServer> {
+    ) -> HashMap<omc_mcp::McpServerKey, EffectiveMcpServer> {
         let mcp_config = self
             .runtime_config(McpServerContributionContext::global(config))
             .await;

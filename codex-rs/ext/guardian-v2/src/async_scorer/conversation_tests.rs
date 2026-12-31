@@ -11,9 +11,9 @@ use crate::async_scorer::sampler::tests::sample_request;
 use crate::async_scorer::sampler::tests::sampler_config;
 use crate::async_scorer::score::PendingScore;
 use crate::async_scorer::transcript::ContextInput;
-use codex_extension_api::ThreadStopInput;
-use codex_guardian_context::ContextBudgeting;
-use codex_guardian_context::ContextTarget;
+use omc_extension_api::ThreadStopInput;
+use omc_guardian_context::ContextBudgeting;
+use omc_guardian_context::ContextTarget;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
 use core_test_support::context_snapshot::SnapshotEntry;
 use core_test_support::context_snapshot::format_context_snapshot;
@@ -116,8 +116,8 @@ async fn configured_reset_limit_rebuilds_history_without_rejecting_fresh_evidenc
     budgeting: ContextBudgeting,
 ) -> Result<()> {
     use crate::async_scorer::decisions::DecisionsSampler;
-    use codex_http_client::HttpClientFactory;
-    use codex_http_client::OutboundProxyPolicy;
+    use omc_http_client::HttpClientFactory;
+    use omc_http_client::OutboundProxyPolicy;
 
     skip_if_no_network!(Ok(()));
     let elastic = budgeting == ContextBudgeting::Elastic;
@@ -235,17 +235,17 @@ async fn configured_reset_limit_rebuilds_history_without_rejecting_fresh_evidenc
                     serde_json::from_value(request.body_json()["input"].clone()).unwrap();
                 let tokens = input
                     .iter()
-                    .map(codex_guardian_context::estimate_input_tokens)
+                    .map(omc_guardian_context::estimate_input_tokens)
                     .sum();
                 RecordedMetric::Histogram(
-                    codex_guardian_context::REQUEST_TOKENS_METRIC.to_owned(),
+                    omc_guardian_context::REQUEST_TOKENS_METRIC.to_owned(),
                     i64::try_from(tokens).unwrap(),
                     vec![
                         ("target".to_owned(), "async".to_owned()),
                         ("component".to_owned(), "total".to_owned()),
                         (
                             "token_bucket".to_owned(),
-                            codex_guardian_context::request_token_bucket(tokens).to_owned(),
+                            omc_guardian_context::request_token_bucket(tokens).to_owned(),
                         ),
                     ],
                 )
@@ -258,7 +258,7 @@ async fn configured_reset_limit_rebuilds_history_without_rejecting_fresh_evidenc
             .iter()
             .filter(|sample| {
                 matches!(sample, RecordedMetric::Histogram(name, _, tags)
-                if name == codex_guardian_context::REQUEST_TOKENS_METRIC
+                if name == omc_guardian_context::REQUEST_TOKENS_METRIC
                     && tags.iter().any(|(key, _)| key == "token_bucket"))
             })
             .cloned()

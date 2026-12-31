@@ -11,10 +11,10 @@ use crate::goal_display::goal_status_label;
 use crate::goal_display::goal_usage_summary;
 use crate::goal_files;
 use crate::text_formatting::truncate_text;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::ThreadGoal;
-use codex_app_server_protocol::ThreadGoalStatus;
-use codex_protocol::ThreadId;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::ThreadGoal;
+use omc_app_server_protocol::ThreadGoalStatus;
+use omc_protocol::ThreadId;
 
 const PERSISTENT_GOAL_USAGE: &str = "Use /goal to enable persistent mode, then send your task.";
 const EPHEMERAL_THREAD_GOAL_ERROR_MESSAGE: &str = concat!(
@@ -40,7 +40,7 @@ impl App {
         let features = rx.await.ok().and_then(Result::ok);
         if let Some(features) = &features
             && !features.iter().any(|feature| {
-                feature.name == codex_features::Feature::Goals.key() && !feature.enabled
+                feature.name == omc_features::Feature::Goals.key() && !feature.enabled
             })
         {
             return false;

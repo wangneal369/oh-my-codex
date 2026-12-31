@@ -9,9 +9,9 @@ use crate::app_server_session::AppServerSession;
 use crate::app_server_session::AppServerSessionEvent;
 use crate::backend_id::BackendId;
 use crate::backend_id::ThreadKey;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadItemPayload;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadItemPayload;
 
 impl App {
     pub(super) fn disconnect_backend(&mut self, owner: BackendId) {

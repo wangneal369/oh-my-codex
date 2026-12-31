@@ -1,11 +1,11 @@
 //! Shared instructions and the inherited-history boundary for side conversations.
 
 use crate::ContextualUserFragment;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ResponseInputItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::input_text;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ResponseInputItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::input_text;
 
 pub const SIDE_BOUNDARY_TITLE: &str = "Side conversation boundary.";
 

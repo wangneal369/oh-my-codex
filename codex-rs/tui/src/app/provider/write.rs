@@ -16,11 +16,11 @@ use super::rpc;
 use crate::model_catalog::ModelCatalog;
 use crate::model_catalog::ProviderChange;
 use crate::model_catalog::is_display_rename;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::ModelProviderConfigWriteParams;
-use codex_app_server_protocol::ProviderSettingsPatch;
-use codex_app_server_protocol::WriteStatus;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::ModelProviderConfigWriteParams;
+use omc_app_server_protocol::ProviderSettingsPatch;
+use omc_app_server_protocol::WriteStatus;
 use std::sync::Arc;
 use tokio::sync::watch;
 

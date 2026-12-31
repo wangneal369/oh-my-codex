@@ -4,9 +4,9 @@ use std::time::Duration;
 
 use crate::AuthProvider;
 use bytes::Bytes;
-use codex_http_client::RequestBuilder;
-use codex_http_client::RouteAwareClientPool;
-use codex_http_client::RouteAwareRequestError;
+use omc_http_client::RequestBuilder;
+use omc_http_client::RouteAwareClientPool;
+use omc_http_client::RouteAwareRequestError;
 use futures::Stream;
 use http::HeaderMap;
 use http::Method;
@@ -337,7 +337,7 @@ where
             }
         };
         retry_delay = server_delay
-            .unwrap_or_else(|| codex_client::backoff(Duration::from_millis(125), attempt));
+            .unwrap_or_else(|| omc_client::backoff(Duration::from_millis(125), attempt));
         let will_retry = retryable
             && attempt < MAX_BLOB_UPLOAD_ATTEMPTS
             && retry_delay < deadline.saturating_duration_since(Instant::now());
@@ -492,9 +492,9 @@ mod retry_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use codex_http_client::ClientRouteClass;
-    use codex_http_client::HttpClientFactory;
-    use codex_http_client::OutboundProxyPolicy;
+    use omc_http_client::ClientRouteClass;
+    use omc_http_client::HttpClientFactory;
+    use omc_http_client::OutboundProxyPolicy;
     use http::header::HeaderValue;
     use pretty_assertions::assert_eq;
     use std::sync::Arc;

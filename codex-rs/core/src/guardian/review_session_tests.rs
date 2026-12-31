@@ -5,23 +5,23 @@ use crate::context_manager::ContextManager;
 use crate::guardian_review::ReviewRetrieval;
 use crate::session::Submission;
 use crate::session::submission::SubmissionOp;
-use codex_guardian_reviewer::GuardianReviewResponse;
-use codex_guardian_reviewer::ReviewerRequest;
-use codex_guardian_reviewer::guardian_output_contract_prompt;
-use codex_history::CodexHarnessMetadata;
-use codex_history::ResponseItemEnvelope;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_prompts::GuardianPolicyInstructions;
-use codex_prompts::ResolvedModelMessages;
-use codex_protocol::TranscriptFormat;
-use codex_protocol::openai_models::AutoReviewMessages;
-use codex_protocol::openai_models::ModelMessages;
-use codex_protocol::protocol::AgentStatus;
-use codex_protocol::protocol::ErrorEvent;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_protocol::protocol::TurnAbortedEvent;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_protocol_test_support::ContentItemTestExt;
+use omc_guardian_reviewer::GuardianReviewResponse;
+use omc_guardian_reviewer::ReviewerRequest;
+use omc_guardian_reviewer::guardian_output_contract_prompt;
+use omc_history::CodexHarnessMetadata;
+use omc_history::ResponseItemEnvelope;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_prompts::GuardianPolicyInstructions;
+use omc_prompts::ResolvedModelMessages;
+use omc_protocol::TranscriptFormat;
+use omc_protocol::openai_models::AutoReviewMessages;
+use omc_protocol::openai_models::ModelMessages;
+use omc_protocol::protocol::AgentStatus;
+use omc_protocol::protocol::ErrorEvent;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_protocol::protocol::TurnAbortedEvent;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_protocol_test_support::ContentItemTestExt;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -45,7 +45,7 @@ async fn run_review_preserves_evidence_during_parent_compaction() {
     const EVIDENCE: &str = "The inspected repository is public.";
     let (parent, turn, _events) =
         crate::session::tests::make_session_and_context_with_auth_and_config_and_rx(
-            codex_login::CodexAuth::from_api_key("Test API Key"),
+            omc_login::CodexAuth::from_api_key("Test API Key"),
             Vec::new(),
             |config| {
                 config.features.disable(Feature::TokenBudget).unwrap();
@@ -78,7 +78,7 @@ async fn run_review_preserves_evidence_during_parent_compaction() {
     );
     turn.extension_data.insert(super::super::ParentResponse {
         id: "original-response".to_owned(),
-        routing_affinity: codex_http_client::ChatGptRoutingAffinity::from_response(
+        routing_affinity: omc_http_client::ChatGptRoutingAffinity::from_response(
             &parent_uri,
             &headers,
         ),
@@ -161,7 +161,7 @@ async fn run_review_preserves_evidence_during_parent_compaction() {
         let SubmissionOp::TurnInput { request, reply, .. } = submission.op else {
             panic!("expected reviewer prompt");
         };
-        let codex_protocol::turn_input::TurnInput::UserInput { content, .. } = request.input else {
+        let omc_protocol::turn_input::TurnInput::UserInput { content, .. } = request.input else {
             panic!("expected user input");
         };
         let text = serde_json::to_string(&content).unwrap();
@@ -312,10 +312,10 @@ async fn test_review_params() -> GuardianReviewSessionParams {
         category: GuardianScope::Shell,
         request: GuardianApprovalRequest::ExecCommand {
             id: "shell-1".to_string(),
-            environment_id: codex_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
+            environment_id: omc_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
             command: vec!["git".to_string(), "status".to_string()],
             cwd: cwd.clone().into(),
-            guardian_cwd: codex_utils_path_uri::LegacyAppPathString::from_abs_path(&cwd),
+            guardian_cwd: omc_utils_path_uri::LegacyAppPathString::from_abs_path(&cwd),
             sandbox_permissions: crate::sandboxing::SandboxPermissions::UseDefault,
             additional_permissions: None,
             justification: Some("Inspect repo state.".to_string()),
@@ -332,7 +332,7 @@ async fn test_review_params() -> GuardianReviewSessionParams {
             model_override: None,
         },
         external_cancel: None,
-        deadline: codex_guardian_reviewer::ReviewDeadline::At(
+        deadline: omc_guardian_reviewer::ReviewDeadline::At(
             tokio::time::Instant::now() + Duration::from_secs(30),
         ),
     }
@@ -349,7 +349,7 @@ async fn guardian_inherits_temporary_websocket_fallback(retrieval: ReviewRetriev
     let client = &parent.services.model_client;
     assert!(client.new_session().try_switch_fallback_transport(
         &turn.session_telemetry,
-        &codex_protocol::error::CodexErr::Timeout,
+        &omc_protocol::error::CodexErr::Timeout,
     ));
     let manager = parent
         .guardian_review_session()
@@ -381,12 +381,12 @@ async fn guardian_inherits_temporary_websocket_fallback(retrieval: ReviewRetriev
 #[tokio::test]
 async fn spawned_guardian_reuse_key_matches_inherited_instructions() {
     struct SharedProvider;
-    impl codex_extension_api::ThreadInstructionsProvider for SharedProvider {
+    impl omc_extension_api::ThreadInstructionsProvider for SharedProvider {
         fn share_with_subagents(&self) -> bool {
             true
         }
 
-        fn load_thread_instructions(&self) -> codex_extension_api::LoadInstructionsFuture<'_> {
+        fn load_thread_instructions(&self) -> omc_extension_api::LoadInstructionsFuture<'_> {
             panic!("isolated reviewers must not load the parent's provider")
         }
     }
@@ -583,7 +583,7 @@ async fn encrypted_parent_compaction_requires_original_item_id(mode: GuardianCon
 
     let policy = ReviewContextPolicy::for_context(mode, &features);
     let item = ResponseItem::Compaction {
-        id: Some(codex_protocol::ResponseItemId::from_server(
+        id: Some(omc_protocol::ResponseItemId::from_server(
             "cmp_guardian_parent_summary".to_string(),
         )),
         encrypted_content: "encrypted guardian parent summary".to_string(),
@@ -785,7 +785,7 @@ async fn run_review_on_reused_session_waits_for_submitted_turn() {
             &review_session,
             &params,
             GuardianReviewSessionKind::TrunkReused,
-            codex_guardian_reviewer::ReviewDeadline::At(
+            omc_guardian_reviewer::ReviewDeadline::At(
                 tokio::time::Instant::now() + Duration::from_secs(1),
             ),
         )
@@ -907,14 +907,14 @@ async fn wait_for_guardian_review_ignores_prior_turn_errors() {
         .expect("queue current turn completion");
 
     let mut analytics_result = GuardianReviewAnalyticsResult::without_session();
-    let codex_guardian_reviewer::ReviewTurnResult {
+    let omc_guardian_reviewer::ReviewTurnResult {
         outcome,
         disposition,
         turn_completed,
     } = wait_for_guardian_review(
         &review_session,
         "current-turn",
-        codex_guardian_reviewer::ReviewDeadline::At(
+        omc_guardian_reviewer::ReviewDeadline::At(
             tokio::time::Instant::now() + Duration::from_secs(1),
         ),
         /*external_cancel*/ None,
@@ -956,14 +956,14 @@ async fn wait_for_guardian_review_preserves_structured_session_error() {
         .expect("queue current turn completion");
 
     let mut analytics_result = GuardianReviewAnalyticsResult::without_session();
-    let codex_guardian_reviewer::ReviewTurnResult {
+    let omc_guardian_reviewer::ReviewTurnResult {
         outcome,
         disposition,
         turn_completed,
     } = wait_for_guardian_review(
         &review_session,
         "current-turn",
-        codex_guardian_reviewer::ReviewDeadline::At(
+        omc_guardian_reviewer::ReviewDeadline::At(
             tokio::time::Instant::now() + Duration::from_secs(1),
         ),
         /*external_cancel*/ None,
@@ -1003,7 +1003,7 @@ fn optional_sync_verdict_falls_back_only_for_local_input_exhaustion(
         turn_completed: true,
     };
     let turn = finish_budgeted_verdict(turn, budget.as_ref());
-    let completion = codex_guardian_reviewer::complete_review(
+    let completion = omc_guardian_reviewer::complete_review(
         turn.outcome.into(),
         &model_info_from_slug("active-model"),
         /*require_guardian*/ false,
@@ -1012,7 +1012,7 @@ fn optional_sync_verdict_falls_back_only_for_local_input_exhaustion(
     );
     match completion.decision {
         None => assert!(expect_user_approval),
-        Some(codex_protocol::protocol::ReviewDecision::Denied { .. }) => {
+        Some(omc_protocol::protocol::ReviewDecision::Denied { .. }) => {
             assert!(!expect_user_approval)
         }
         other => panic!("unexpected review decision: {other:?}"),
@@ -1040,14 +1040,14 @@ async fn wait_for_guardian_review_ignores_prior_turn_aborts() {
         .expect("queue current turn completion");
 
     let mut analytics_result = GuardianReviewAnalyticsResult::without_session();
-    let codex_guardian_reviewer::ReviewTurnResult {
+    let omc_guardian_reviewer::ReviewTurnResult {
         outcome,
         disposition,
         turn_completed,
     } = wait_for_guardian_review(
         &review_session,
         "current-turn",
-        codex_guardian_reviewer::ReviewDeadline::At(
+        omc_guardian_reviewer::ReviewDeadline::At(
             tokio::time::Instant::now() + Duration::from_secs(1),
         ),
         /*external_cancel*/ None,
@@ -1086,14 +1086,14 @@ async fn wait_for_guardian_review_timeout_drains_expected_turn_after_stale_termi
     });
 
     let mut analytics_result = GuardianReviewAnalyticsResult::without_session();
-    let codex_guardian_reviewer::ReviewTurnResult {
+    let omc_guardian_reviewer::ReviewTurnResult {
         outcome,
         disposition,
         turn_completed,
     } = wait_for_guardian_review(
         &review_session,
         "current-turn",
-        codex_guardian_reviewer::ReviewDeadline::At(
+        omc_guardian_reviewer::ReviewDeadline::At(
             tokio::time::Instant::now() + Duration::from_millis(10),
         ),
         /*external_cancel*/ None,
@@ -1130,14 +1130,14 @@ async fn wait_for_guardian_review_cancel_drains_expected_turn_after_stale_termin
     external_cancel.cancel();
 
     let mut analytics_result = GuardianReviewAnalyticsResult::without_session();
-    let codex_guardian_reviewer::ReviewTurnResult {
+    let omc_guardian_reviewer::ReviewTurnResult {
         outcome,
         disposition,
         turn_completed,
     } = wait_for_guardian_review(
         &review_session,
         "current-turn",
-        codex_guardian_reviewer::ReviewDeadline::At(
+        omc_guardian_reviewer::ReviewDeadline::At(
             tokio::time::Instant::now() + Duration::from_secs(1),
         ),
         Some(&external_cancel),
@@ -1171,7 +1171,7 @@ async fn interrupt_and_drain_turn_ignores_prior_turn_completion() {
     let result = wait_for_guardian_review(
         &review_session,
         "current-turn",
-        codex_guardian_reviewer::ReviewDeadline::At(tokio::time::Instant::now()),
+        omc_guardian_reviewer::ReviewDeadline::At(tokio::time::Instant::now()),
         Some(&cancellation),
         &mut GuardianReviewAnalyticsResult::without_session(),
         /*deny_threshold_basis_points*/ None,
@@ -1190,14 +1190,14 @@ async fn prewarm_test_session(
     let key = session.reuse_key.clone();
     let session = Arc::new(Mutex::new(Some(session)));
     let pool = GuardianReviewSessionManager::new(
-        Arc::new(codex_guardian_reviewer::ReviewerTasks::default()),
+        Arc::new(omc_guardian_reviewer::ReviewerTasks::default()),
         move |_, _, _, _, _| {
             let session = Arc::clone(&session);
             Box::pin(async move { Ok(session.lock().await.take().expect("one fixture spawn")) })
         },
     );
     params.parent_session.services.thread_extension_data.insert(
-        codex_guardian_reviewer::ReviewerConfig::<Config>(
+        omc_guardian_reviewer::ReviewerConfig::<Config>(
             crate::guardian::test_host::build_reviewer_config,
         ),
     );
@@ -1224,7 +1224,7 @@ async fn parent_checkpoint_recovery_stops_after_one_restart() {
     let spawns = Arc::new(std::sync::atomic::AtomicUsize::default());
     let observed_spawns = Arc::clone(&spawns);
     let pool = Arc::new(GuardianReviewSessionManager::new(
-        Arc::new(codex_guardian_reviewer::ReviewerTasks::default()),
+        Arc::new(omc_guardian_reviewer::ReviewerTasks::default()),
         move |_, key, _, _, _| {
             let spawns = Arc::clone(&spawns);
             Box::pin(async move {
@@ -1264,7 +1264,7 @@ async fn compaction_and_review_submissions_share_execution_observer() {
     let (review_session, events, submissions) = test_review_session().await;
     let child_session = Arc::clone(&review_session.session);
     let mut params = test_review_params().await;
-    let expected_country = codex_protocol::RequestCountry::UNKNOWN;
+    let expected_country = omc_protocol::RequestCountry::UNKNOWN;
     params.parent_context.request_country = expected_country.clone();
     params
         .spawn_config
@@ -1276,14 +1276,14 @@ async fn compaction_and_review_submissions_share_execution_observer() {
     let turn = Arc::get_mut(&mut params.parent_context.turn).expect("unshared turn fixture");
     turn.configured_token_budget = None;
     turn.use_model_token_budget_defaults = false;
-    let execution = codex_utils_critical_path::ReviewExecution::default();
+    let execution = omc_utils_critical_path::ReviewExecution::default();
     execution.observe();
     let review = tokio::spawn(async move {
         run_review_on_session(
             &review_session,
             &params,
             GuardianReviewSessionKind::TrunkReused,
-            codex_guardian_reviewer::ReviewDeadline::At(
+            omc_guardian_reviewer::ReviewDeadline::At(
                 tokio::time::Instant::now() + Duration::from_secs(30),
             ),
         )
@@ -1347,7 +1347,7 @@ async fn compaction_and_review_submissions_share_execution_observer() {
     );
     execution.seal();
     let end = start + Duration::from_millis(100);
-    let totals = codex_utils_critical_path::CriticalPath::default()
+    let totals = omc_utils_critical_path::CriticalPath::default()
         .auto_review(start, end, vec![execution])
         .durations(start, end);
     assert_eq!(totals.auto_review, Duration::from_millis(100));

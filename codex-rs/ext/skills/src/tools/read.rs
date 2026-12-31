@@ -1,17 +1,17 @@
 use std::sync::Arc;
 
-use codex_analytics::InvocationType;
-use codex_exec_server::EnvironmentAccess;
-use codex_exec_server::FileSystemEnvironmentAccessor;
-use codex_extension_api::ExtensionMetrics;
-use codex_extension_api::FunctionCallError;
-use codex_extension_api::ToolCall;
-use codex_extension_api::ToolExecutor;
-use codex_extension_api::ToolExecutorFuture;
-use codex_extension_api::ToolName;
-use codex_extension_api::ToolSpec;
-use codex_tools::ToolExposure;
-use codex_utils_path_uri::PathUri;
+use omc_analytics::InvocationType;
+use omc_exec_server::EnvironmentAccess;
+use omc_exec_server::FileSystemEnvironmentAccessor;
+use omc_extension_api::ExtensionMetrics;
+use omc_extension_api::FunctionCallError;
+use omc_extension_api::ToolCall;
+use omc_extension_api::ToolExecutor;
+use omc_extension_api::ToolExecutorFuture;
+use omc_extension_api::ToolName;
+use omc_extension_api::ToolSpec;
+use omc_tools::ToolExposure;
+use omc_utils_path_uri::PathUri;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;
@@ -267,7 +267,7 @@ impl ToolExecutor for ReadTool {
                             accessors: call
                                 .environments
                                 .iter()
-                                .map(codex_extension_api::ToolEnvironment::fs)
+                                .map(omc_extension_api::ToolEnvironment::fs)
                                 .collect(),
                         },
                         None,
@@ -291,7 +291,7 @@ impl ToolExecutor for ReadTool {
                                     .iter()
                                     .find(|env| env.environment_id == id)
                             })
-                            .map(codex_extension_api::ToolEnvironment::fs)
+                            .map(omc_extension_api::ToolEnvironment::fs)
                             .ok_or_else(|| {
                                 outcome = "environment_unavailable";
                                 FunctionCallError::RespondToModel(

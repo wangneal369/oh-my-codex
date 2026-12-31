@@ -10,14 +10,14 @@ fn file_logs_filter_events_and_spans() -> io::Result<()> {
     let (files, mut guard) = start(root.path().to_owned());
     let subscriber = tracing_subscriber::registry().with(files);
     tracing::subscriber::with_default(subscriber, || {
-        tracing::debug!(target: "codex_tui::streaming::controller", "shared");
-        tracing::trace!(target: "codex_tui::markdown_stream", "raw response");
-        tracing::debug!(target: "codex_tui::chatwidget::protocol_requests", "raw diff");
-        tracing::warn!(target: "codex_mcp::rmcp_client", "server error");
+        tracing::debug!(target: "omc_tui::streaming::controller", "shared");
+        tracing::trace!(target: "omc_tui::markdown_stream", "raw response");
+        tracing::debug!(target: "omc_tui::chatwidget::protocol_requests", "raw diff");
+        tracing::warn!(target: "omc_mcp::rmcp_client", "server error");
         tracing::warn!(target: "codex_tui_other", "unrelated crate");
         let server = tracing::info_span!(target: "codex_core", "server", body = "provider body");
         let _server = server.enter();
-        let span = tracing::trace_span!(target: "codex_tui::streaming::controller", "private", data = "hidden");
+        let span = tracing::trace_span!(target: "omc_tui::streaming::controller", "private", data = "hidden");
         let _entered = span.enter();
         let shared = tracing::info_span!("request", client = tracing::field::Empty);
         shared.record("client", "test-client");

@@ -48,7 +48,7 @@ pub(crate) enum ReceivedFile {
 }
 
 /// Owned by the room, so cancelling an offscreen GET cannot shorten server backoff.
-pub(crate) type RetryDeadline = tokio::sync::watch::Sender<Option<codex_http_client::RetryAfter>>;
+pub(crate) type RetryDeadline = tokio::sync::watch::Sender<Option<omc_http_client::RetryAfter>>;
 
 /// One budget across sends, downloads and room switches in a Dot session.
 #[derive(Clone)]
@@ -224,7 +224,7 @@ impl Client {
             };
             let status = response.status();
             if status.is_server_error() || matches!(status.as_u16(), 408 | 429) {
-                retry.send_replace(codex_http_client::RetryAfter::from_headers(
+                retry.send_replace(omc_http_client::RetryAfter::from_headers(
                     response.headers(),
                 ));
                 continue;

@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::path::PathBuf;
 
-use codex_core::config::Config;
+use omc_core::config::Config;
 use dirs::home_dir;
 
 const MAX_TRUSTED_SKILLS: usize = 16;

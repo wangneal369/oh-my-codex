@@ -3,13 +3,13 @@ use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
 
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::UserMessageEvent;
-use codex_rollout::ARCHIVED_SESSIONS_SUBDIR;
-use codex_rollout::RolloutImageOwner;
-use codex_rollout::RolloutItem;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::UserMessageEvent;
+use omc_rollout::ARCHIVED_SESSIONS_SUBDIR;
+use omc_rollout::RolloutImageOwner;
+use omc_rollout::RolloutItem;
+use omc_utils_absolute_path::test_support::PathExt;
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -20,7 +20,7 @@ pub(super) async fn store_image(home: &Path, owner: RolloutImageOwner, url: &str
         images: Some(vec![url.into()]),
         ..Default::default()
     }));
-    codex_rollout::externalize_rollout_images(home, owner, std::slice::from_mut(&mut item))
+    omc_rollout::externalize_rollout_images(home, owner, std::slice::from_mut(&mut item))
         .await
         .expect("store image");
     let Some(EventMsg::UserMessage(event)) = item.event_msg() else {
@@ -32,7 +32,7 @@ pub(super) async fn store_image(home: &Path, owner: RolloutImageOwner, url: &str
 pub(super) fn test_config(codex_home: &Path) -> LocalThreadStoreConfig {
     LocalThreadStoreConfig {
         codex_home: codex_home.to_path_buf(),
-        sqlite: codex_state::SqliteConfig::new_for_testing(codex_home.abs()),
+        sqlite: omc_state::SqliteConfig::new_for_testing(codex_home.abs()),
         default_model_provider_id: "test-provider".to_string(),
     }
 }

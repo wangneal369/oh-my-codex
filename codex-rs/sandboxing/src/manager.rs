@@ -10,16 +10,16 @@ use crate::WindowsSandboxProxySettingsMode;
 use crate::bwrap::WSL1_BWRAP_WARNING;
 use crate::policy_transforms::effective_permission_profile;
 use crate::policy_transforms::should_require_platform_sandbox_for_convention;
-use codex_network_proxy::NetworkProxy;
-use codex_network_proxy::PreparedNetworkRoute;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::AdditionalPermissionProfile;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::sandbox::SandboxOverride;
-pub use codex_protocol::sandbox::SandboxType;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_network_proxy::NetworkProxy;
+use omc_network_proxy::PreparedNetworkRoute;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::AdditionalPermissionProfile;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::sandbox::SandboxOverride;
+pub use omc_protocol::sandbox::SandboxType;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 use lru::LruCache;
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -666,7 +666,7 @@ impl SandboxManager {
             #[cfg(not(target_os = "macos"))]
             SandboxType::MacosSeatbelt => return Err(SandboxTransformError::SeatbeltUnavailable),
             SandboxType::WindowsMxc => {
-                if !codex_mxc_sandbox::is_available() {
+                if !omc_mxc_sandbox::is_available() {
                     return Err(SandboxTransformError::WindowsMxcPreparation(
                         "native MXC is unavailable on this executor".into(),
                     ));
@@ -761,7 +761,7 @@ pub(super) fn wrap_windows_file_system_helper(
     // transform() may have made the inner command a Codex helper. Only that
     // helper needs materializing; an arbitrary workload such as cmd.exe does not.
     if Path::new(program.as_str()) == sandbox_exe {
-        let helper = codex_windows_sandbox::resolve_exe_for_launch(sandbox_exe, codex_home);
+        let helper = omc_windows_sandbox::resolve_exe_for_launch(sandbox_exe, codex_home);
         *program = helper.to_string_lossy().into_owned();
     }
 
@@ -796,7 +796,7 @@ pub(super) fn wrap_windows_file_system_helper(
         overrides.additional_deny_write_paths.as_slice()
     });
     let mut wrapper_args =
-        codex_windows_sandbox::create_windows_sandbox_command_args_for_permission_profile(
+        omc_windows_sandbox::create_windows_sandbox_command_args_for_permission_profile(
             inner_command,
             &native_cwd,
             workspace_roots,
@@ -833,7 +833,7 @@ fn add_windows_sandbox_wrapper_setup_env(env: &mut HashMap<String, String>) {
     add_windows_sandbox_wrapper_setup_env_from_vars(
         env,
         std::env::vars_os(),
-        codex_windows_sandbox::registered_core_requested(),
+        omc_windows_sandbox::registered_core_requested(),
     );
 }
 

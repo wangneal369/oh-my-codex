@@ -13,12 +13,12 @@ use crate::McpServerCommandMatcher;
 use crate::McpServerIdentity;
 use crate::McpServerValueMatcher;
 use anyhow::Result;
-use codex_execpolicy_rules::Decision;
-use codex_execpolicy_rules::Evaluation;
-use codex_execpolicy_rules::RuleMatch;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_absolute_path::AbsolutePathBufGuard;
+use omc_execpolicy_rules::Decision;
+use omc_execpolicy_rules::Evaluation;
+use omc_execpolicy_rules::RuleMatch;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::AbsolutePathBufGuard;
 use pretty_assertions::assert_eq;
 use toml::from_str;
 

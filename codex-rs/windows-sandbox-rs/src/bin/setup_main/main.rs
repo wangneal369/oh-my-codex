@@ -1,6 +1,6 @@
 #[cfg(target_os = "windows")]
 fn main() -> anyhow::Result<()> {
-    codex_windows_sandbox::setup_helper_main()
+    omc_windows_sandbox::setup_helper_main()
 }
 
 #[cfg(not(target_os = "windows"))]

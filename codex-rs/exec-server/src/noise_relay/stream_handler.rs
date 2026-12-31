@@ -3,8 +3,8 @@ use std::sync::Arc;
 use std::sync::Weak;
 
 use bytes::Bytes;
-use codex_exec_server_protocol::JSONRPCMessage;
-use codex_protocol::protocol::W3cTraceContext;
+use omc_exec_server_protocol::JSONRPCMessage;
+use omc_protocol::protocol::W3cTraceContext;
 use tokio::sync::mpsc;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;

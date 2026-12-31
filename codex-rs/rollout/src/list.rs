@@ -1,6 +1,6 @@
 #![allow(warnings, clippy::all)]
 
-use codex_utils_path as path_utils;
+use omc_utils_path as path_utils;
 use memchr::memmem::Finder;
 use std::cmp::Reverse;
 use std::collections::HashMap;
@@ -35,16 +35,16 @@ use super::rollout_file_name::RolloutFileName;
 use crate::RolloutItem;
 use crate::protocol::EventMsg;
 use crate::state_db;
-use codex_file_search as file_search;
-use codex_protocol::RolloutId;
-use codex_protocol::SanitizedGitUrl;
-use codex_protocol::ThreadId;
-use codex_protocol::items::TurnItem;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::SessionMetaLine;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::user_message_preview;
+use omc_file_search as file_search;
+use omc_protocol::RolloutId;
+use omc_protocol::SanitizedGitUrl;
+use omc_protocol::ThreadId;
+use omc_protocol::items::TurnItem;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::SessionMetaLine;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::user_message_preview;
 use serde_json::Value;
 
 /// Returned page of thread (thread) summaries.
@@ -74,7 +74,7 @@ pub struct ThreadItem {
     /// Best available user-facing preview for discovery and list display.
     pub preview: Option<String>,
     /// The user-selected section in SQLite-owned metadata.
-    pub section: Option<codex_state::ThreadSection>,
+    pub section: Option<omc_state::ThreadSection>,
     /// Canonical project assignment in SQLite-owned metadata.
     pub project_id: Option<String>,
     /// Saved Daybreak choice in SQLite-owned metadata, when available.
@@ -333,8 +333,8 @@ impl<'de> serde::Deserialize<'de> for Cursor {
     }
 }
 
-impl From<codex_state::Anchor> for Cursor {
-    fn from(anchor: codex_state::Anchor) -> Self {
+impl From<omc_state::Anchor> for Cursor {
+    fn from(anchor: omc_state::Anchor) -> Self {
         let ts = anchor
             .ts
             .timestamp_nanos_opt()
@@ -1044,9 +1044,9 @@ fn read_head_summary(
                         return Ok(None);
                     }
 
-                    if codex_state::is_guardian_review_source(&session_meta_line.meta.source) {
+                    if omc_state::is_guardian_review_source(&session_meta_line.meta.source) {
                         // The synthetic prompt is not needed for the thread summary.
-                        summary.preview = Some(codex_state::GUARDIAN_THREAD_PREVIEW.to_string());
+                        summary.preview = Some(omc_state::GUARDIAN_THREAD_PREVIEW.to_string());
                         break;
                     }
                 }
@@ -1162,7 +1162,7 @@ fn event_msg_preview(event: &EventMsg) -> Option<String> {
             TurnItem::UserMessage(user) => {
                 user_message_preview(&user.as_legacy_user_message_event())
             }
-            TurnItem::FunctionCallOutput(output) => codex_state::delivered_prompt_preview(output),
+            TurnItem::FunctionCallOutput(output) => omc_state::delivered_prompt_preview(output),
             _ => None,
         },
         EventMsg::ThreadGoalUpdated(event) => {
@@ -1298,7 +1298,7 @@ async fn find_thread_path_by_id_str_in_subdir(
     codex_home: &Path,
     subdir: &str,
     id_str: &str,
-    state_db_ctx: Option<&codex_state::StateRuntime>,
+    state_db_ctx: Option<&omc_state::StateRuntime>,
 ) -> io::Result<Option<PathBuf>> {
     // Validate UUID format early.
     if Uuid::parse_str(id_str).is_err() {
@@ -1339,7 +1339,7 @@ async fn find_thread_path_by_id_str_in_subdir(
                             tracing::warn!(
                                 "state db discrepancy during find_thread_path_by_id_str_in_subdir: mismatched_db_path"
                             );
-                            codex_state::record_fallback(
+                            omc_state::record_fallback(
                                 "find_thread_path",
                                 "mismatch",
                                 /*telemetry_override*/ None,
@@ -1361,7 +1361,7 @@ async fn find_thread_path_by_id_str_in_subdir(
                     tracing::warn!(
                         "state db discrepancy during find_thread_path_by_id_str_in_subdir: stale_db_path"
                     );
-                    codex_state::record_fallback(
+                    omc_state::record_fallback(
                         "find_thread_path",
                         "stale_path",
                         /*telemetry_override*/ None,
@@ -1439,7 +1439,7 @@ async fn find_thread_path_by_id_str_in_subdir(
             "state db discrepancy during find_thread_path_by_id_str_in_subdir: falling_back"
         );
         if let Some(reason) = fallback_reason {
-            codex_state::record_fallback(
+            omc_state::record_fallback(
                 "find_thread_path",
                 reason,
                 /*telemetry_override*/ None,
@@ -1571,7 +1571,7 @@ async fn find_rollout_path_by_rollout_id_from_filenames(
 pub async fn find_thread_path_by_id_str(
     codex_home: &Path,
     id_str: &str,
-    state_db_ctx: Option<&codex_state::StateRuntime>,
+    state_db_ctx: Option<&omc_state::StateRuntime>,
 ) -> io::Result<Option<PathBuf>> {
     find_thread_path_by_id_str_in_subdir(codex_home, SESSIONS_SUBDIR, id_str, state_db_ctx).await
 }
@@ -1580,7 +1580,7 @@ pub async fn find_thread_path_by_id_str(
 pub async fn find_archived_thread_path_by_id_str(
     codex_home: &Path,
     id_str: &str,
-    state_db_ctx: Option<&codex_state::StateRuntime>,
+    state_db_ctx: Option<&omc_state::StateRuntime>,
 ) -> io::Result<Option<PathBuf>> {
     find_thread_path_by_id_str_in_subdir(codex_home, ARCHIVED_SESSIONS_SUBDIR, id_str, state_db_ctx)
         .await

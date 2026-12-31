@@ -1,21 +1,21 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-features"
+name = "omc-features"
 version.workspace = true
 
 [lib]
 doctest = false
-name = "codex_features"
+name = "omc_features"
 path = "src/lib.rs"
 
 [lints]
 workspace = true
 
 [dependencies]
-codex-network-policy-types = { workspace = true }
-codex-protocol = { workspace = true }
-codex-utils-redacted-string = { workspace = true }
+omc-network-policy-types = { workspace = true }
+omc-protocol = { workspace = true }
+omc-utils-redacted-string = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 toml = { workspace = true }

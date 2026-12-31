@@ -3,7 +3,7 @@
 use crate::app_server_session::AppServerSession;
 use anyhow::Context;
 use anyhow::Result;
-use codex_app_server_client::AppServerPath;
+use omc_app_server_client::AppServerPath;
 use uuid::Uuid;
 
 pub(crate) const ATTACHMENT_DIR: &str = "attachments";

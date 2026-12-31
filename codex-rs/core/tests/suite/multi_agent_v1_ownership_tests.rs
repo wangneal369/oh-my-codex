@@ -1,9 +1,9 @@
 //! V1 tool ownership across live threads and saved rollouts.
 
 use anyhow::Result;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::ThreadHistoryMode;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_function_call_with_namespace;
 use core_test_support::responses::mount_sse_once_match;

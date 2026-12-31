@@ -1,6 +1,6 @@
 use crate::SandboxType;
-use codex_network_proxy::BlockedRequest;
-use codex_protocol::exec_output::ExecToolCallOutput;
+use omc_network_proxy::BlockedRequest;
+use omc_protocol::exec_output::ExecToolCallOutput;
 use tracing::warn;
 
 #[cfg(unix)]

@@ -1,11 +1,11 @@
 use super::*;
 use crate::sandboxing::SandboxPermissions;
-use codex_network_proxy::BlockedRequestArgs;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_utils_critical_path::CriticalPath;
-use codex_utils_path_uri::PathUri;
+use omc_network_proxy::BlockedRequestArgs;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_utils_critical_path::CriticalPath;
+use omc_utils_path_uri::PathUri;
 use core_test_support::PathBufExt;
 use core_test_support::test_path_buf;
 use futures::poll;
@@ -55,7 +55,7 @@ async fn execution_cancellation_respects_network_approval_boundary(
             crate::session::SessionSettingsUpdate {
                 step_settings: crate::session::step_settings::StepSettingsUpdate {
                     approval_policy: Some(AskForApproval::OnRequest),
-                    approvals_reviewer: Some(codex_config::types::ApprovalsReviewer::User),
+                    approvals_reviewer: Some(omc_config::types::ApprovalsReviewer::User),
                     ..Default::default()
                 },
                 ..Default::default()
@@ -260,7 +260,7 @@ async fn execution_cancellation_respects_network_approval_boundary(
         .await;
     assert!(session.turn_coordinator.has_turn().await);
     session
-        .abort_turn(codex_protocol::protocol::TurnAbortReason::Interrupted)
+        .abort_turn(omc_protocol::protocol::TurnAbortReason::Interrupted)
         .await;
 }
 
@@ -883,7 +883,7 @@ async fn blocked_request_observer_logs_denial_and_sets_policy_outcome_for_owner_
     let mut blocked = denied_blocked_request("example.com");
     blocked.client = Some("curl".to_string());
     blocked.method = Some("GET".to_string());
-    blocked.mode = Some(codex_network_proxy::NetworkMode::Limited);
+    blocked.mode = Some(omc_network_proxy::NetworkMode::Limited);
     observer.on_blocked_request(blocked).await;
 
     assert!(logs_contain(concat!(
@@ -1004,7 +1004,7 @@ fn approval_denial_messages_are_bounded_for_model_context() {
         panic!("approval denial should produce a rejected tool error");
     };
 
-    assert!(codex_utils_string::approx_token_count(&message) < 1_000);
+    assert!(omc_utils_string::approx_token_count(&message) < 1_000);
     assert!(message.contains("tokens truncated"));
 }
 

@@ -3,15 +3,15 @@
 use std::io;
 use std::path::Path;
 
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::HistoryPosition;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_rollout::ModelContextScan;
-use codex_rollout::ModelContextScanProgress;
-use codex_rollout::ReverseJsonlScanner;
-use codex_rollout::RolloutItem;
-use codex_rollout::ScanOutcome;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::HistoryPosition;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_rollout::ModelContextScan;
+use omc_rollout::ModelContextScanProgress;
+use omc_rollout::ReverseJsonlScanner;
+use omc_rollout::RolloutItem;
+use omc_rollout::ScanOutcome;
 
 use super::LocalThreadStore;
 use super::read_thread;
@@ -113,7 +113,7 @@ pub(super) async fn load_latest_fork_settings(
         items
             .iter()
             .rev()
-            .find_map(codex_rollout::resume_multi_agent_version)
+            .find_map(omc_rollout::resume_multi_agent_version)
     });
     items.retain(|item| {
         matches!(
@@ -135,7 +135,7 @@ pub(super) async fn next_fork_item_ordinal(
     base: HistoryPosition,
 ) -> ThreadStoreResult<u64> {
     let (items, _) = scan_stored_context(lineage.truncate_at(base).await?).await?;
-    Ok(codex_rollout::next_model_id_ordinals(&items).0)
+    Ok(omc_rollout::next_model_id_ordinals(&items).0)
 }
 
 /// Loads startup context from a fork's frozen inherited prefix.
@@ -151,7 +151,7 @@ pub(super) async fn load_for_fork(
         // Recover only the runtime version before applying the fork cutoff. Stop at the
         // newest version-bearing context instead of retaining the source's full replay.
         let (version, _) = scan_lineage(lineage.clone(), /*state*/ None, |version, item| {
-            *version = codex_rollout::resume_multi_agent_version(&item);
+            *version = omc_rollout::resume_multi_agent_version(&item);
             version.is_some()
         })
         .await?;

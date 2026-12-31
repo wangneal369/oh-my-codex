@@ -7,11 +7,11 @@ use pretty_assertions::assert_eq;
 #[tokio::test]
 async fn audio_checkpoint_orders_realtime_carryover_for_cold_replay() -> anyhow::Result<()> {
     use crate::realtime_history::RealtimeHistoryState;
-    use codex_protocol::protocol::RealtimeConversationRealtimeEvent;
-    use codex_protocol::protocol::RealtimeConversationStartedEvent;
-    use codex_protocol::protocol::RealtimeConversationVersion;
-    use codex_protocol::protocol::RealtimeEvent;
-    use codex_protocol::protocol::RealtimeTranscriptDone;
+    use omc_protocol::protocol::RealtimeConversationRealtimeEvent;
+    use omc_protocol::protocol::RealtimeConversationStartedEvent;
+    use omc_protocol::protocol::RealtimeConversationVersion;
+    use omc_protocol::protocol::RealtimeEvent;
+    use omc_protocol::protocol::RealtimeTranscriptDone;
 
     let (mut session, turn) = make_session_and_context().await;
     // Only paginated threads persist the realtime receipt used on resume.
@@ -20,7 +20,7 @@ async fn audio_checkpoint_orders_realtime_carryover_for_cold_replay() -> anyhow:
         .lock()
         .await
         .session_configuration
-        .history_mode = codex_protocol::protocol::ThreadHistoryMode::Paginated;
+        .history_mode = omc_protocol::protocol::ThreadHistoryMode::Paginated;
     let path = attach_thread_persistence(&mut session).await;
     let mut history = RealtimeHistoryState::default();
     history.frame_enrollment = Some(true);

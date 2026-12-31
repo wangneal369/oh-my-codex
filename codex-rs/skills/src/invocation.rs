@@ -1,11 +1,11 @@
 use std::path::Path;
 
-use codex_protocol::parse_command::ParsedCommand;
-use codex_shell_command::parse_command::parse_command_impl;
-use codex_shell_command::parse_command::tokenize_powershell_command;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_protocol::parse_command::ParsedCommand;
+use omc_shell_command::parse_command::parse_command_impl;
+use omc_shell_command::parse_command::tokenize_powershell_command;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 
 use crate::SkillMetadata;
 

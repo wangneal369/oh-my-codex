@@ -7,16 +7,16 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use anyhow::Context;
-use codex_analytics::ImagePreparationMetadata;
-use codex_features::Feature;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ModelInfo;
-use codex_utils_audio::PreparedAudio;
-use codex_utils_string::truncate_middle_with_marker;
+use omc_analytics::ImagePreparationMetadata;
+use omc_features::Feature;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ModelInfo;
+use omc_utils_audio::PreparedAudio;
+use omc_utils_string::truncate_middle_with_marker;
 use tokio_util::sync::CancellationToken;
 
 use super::HistorySource;
@@ -91,7 +91,7 @@ impl Session {
                 continue;
             };
             let Some(resolve) = resolve else {
-                codex_utils_audio::prepare_message_content(content, drop);
+                omc_utils_audio::prepare_message_content(content, drop);
                 if let Some(meta) = &mut envelope.metadata
                     && !meta.file_audio_transcripts.is_empty()
                 {
@@ -107,7 +107,7 @@ impl Session {
             let mut parts = std::mem::take(content);
             let (prepared, recordings) = tokio::task::spawn_blocking(move || {
                 let mut recordings = Vec::new();
-                codex_utils_audio::prepare_message_content(&mut parts, |clip| {
+                omc_utils_audio::prepare_message_content(&mut parts, |clip| {
                     recordings.push(clip)
                 });
                 (parts, recordings)
@@ -164,7 +164,7 @@ impl Session {
         };
         // An ineligible host must not opt raw outputs into history truncation.
         if !file_backed && resolve.is_none() {
-            codex_utils_audio::prepare_response_items(std::slice::from_mut(&mut envelope.item));
+            omc_utils_audio::prepare_response_items(std::slice::from_mut(&mut envelope.item));
             return;
         }
         let recordings = Box::pin(file_audio::prepare_new_item(

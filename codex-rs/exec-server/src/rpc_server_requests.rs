@@ -5,8 +5,8 @@ use std::sync::atomic::AtomicI64;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use codex_exec_server_protocol::JSONRPCRequest;
-use codex_exec_server_protocol::RequestId;
+use omc_exec_server_protocol::JSONRPCRequest;
+use omc_exec_server_protocol::RequestId;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -99,7 +99,7 @@ impl RpcServerRequestSender {
             inner: Arc::clone(&self.inner),
             request_id: request_id.clone(),
         };
-        let trace = codex_otel::current_span_w3c_trace_context().map(|mut trace| {
+        let trace = omc_otel::current_span_w3c_trace_context().map(|mut trace| {
             if trace
                 .tracestate
                 .as_ref()

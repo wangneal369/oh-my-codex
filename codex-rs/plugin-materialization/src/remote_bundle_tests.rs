@@ -2,9 +2,9 @@
 //! Tests for remote bundle validation, extraction, and installation.
 
 use super::*;
-use codex_core_plugin_common::installed::MAX_REMOTE_PLUGIN_ID_BYTES;
-use codex_core_plugin_common::installed::REMOTE_PLUGIN_INSTALL_METADATA_FILE;
-use codex_utils_plugins::AGENT_PLUGIN_SCHEMA_URI;
+use omc_core_plugin_common::installed::MAX_REMOTE_PLUGIN_ID_BYTES;
+use omc_core_plugin_common::installed::REMOTE_PLUGIN_INSTALL_METADATA_FILE;
+use omc_utils_plugins::AGENT_PLUGIN_SCHEMA_URI;
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use pretty_assertions::assert_eq;

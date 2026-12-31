@@ -5,7 +5,7 @@ use anyhow::Result;
 use app_test_support::TestAppServer;
 use app_test_support::create_fake_rollout;
 use app_test_support::rollout_path;
-use codex_app_server_protocol::RequestId;
+use omc_app_server_protocol::RequestId;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use tempfile::TempDir;
@@ -38,7 +38,7 @@ model_providers.other.name = "Other"
                 .account_id("account-123")
                 .chatgpt_user_id("user-123")
                 .plan_type("plus"),
-            codex_config::types::AuthCredentialsStoreMode::File,
+            omc_config::types::AuthCredentialsStoreMode::File,
         )?;
         let mut app = TestAppServer::builder()
             .with_codex_home(home.path())
@@ -68,7 +68,7 @@ model_providers.other.name = "Other"
                 })),
             )
             .await?;
-        let fork: codex_app_server_protocol::ThreadForkResponse = app.read_response(id).await?;
+        let fork: omc_app_server_protocol::ThreadForkResponse = app.read_response(id).await?;
         let absent = uuid::Uuid::new_v4().to_string();
         let workspace = Some("account-123");
         for (thread_id, pin, workspace, include_logs) in [
@@ -319,8 +319,8 @@ async fn feedback_upload_recovers_persisted_evidence_and_reports_sqlite_failures
     use std::sync::Arc;
 
     use app_test_support::MockResponsesConfig;
-    use codex_app_server_protocol::ClientNotification;
-    use codex_protocol::ThreadId;
+    use omc_app_server_protocol::ClientNotification;
+    use omc_protocol::ThreadId;
     use tokio::io::AsyncReadExt;
     use tokio_rustls::TlsAcceptor;
     use tokio_rustls::rustls;
@@ -419,7 +419,7 @@ async fn feedback_upload_recovers_persisted_evidence_and_reports_sqlite_failures
         .await
         .sqlite;
     let state =
-        codex_state::StateRuntime::init(sqlite.clone(), "mock_provider".to_string()).await?;
+        omc_state::StateRuntime::init(sqlite.clone(), "mock_provider".to_string()).await?;
     let review = json!({
         "reviewed_thread_id": thread_id,
         "status": "denied",
@@ -438,11 +438,11 @@ async fn feedback_upload_recovers_persisted_evidence_and_reports_sqlite_failures
             .path()
             .join(format!("rollout-2026-10-01T12-00-00-{id}.jsonl"));
         std::fs::write(&rollout_path, serde_json::to_vec(&id)?)?;
-        let mut metadata = codex_state::ThreadMetadataBuilder::new(
+        let mut metadata = omc_state::ThreadMetadataBuilder::new(
             id,
             rollout_path,
             chrono::Utc::now(),
-            codex_protocol::protocol::SessionSource::Cli,
+            omc_protocol::protocol::SessionSource::Cli,
         )
         .build("mock_provider");
         metadata.attached_thread_parent_id = parent;
@@ -513,9 +513,9 @@ async fn feedback_upload_recovers_persisted_evidence_and_reports_sqlite_failures
                 app_server.read_stream_until_notification_message("warning"),
             )
             .await??;
-            let warning: codex_app_server_protocol::WarningNotification =
+            let warning: omc_app_server_protocol::WarningNotification =
                 serde_json::from_value(notification.params.unwrap())?;
-            assert_eq!(warning, codex_app_server_protocol::WarningNotification {
+            assert_eq!(warning, omc_app_server_protocol::WarningNotification {
                 thread_id: None,
                 message: "Codex couldn't save diagnostic logs to its local database. Use /feedback with logs included before closing Codex, or run `codex doctor` for diagnostics.".to_string(),
             });
@@ -765,7 +765,7 @@ async fn feedback_save_preserves_selected_rollout_or_fails_without_upload() -> R
     let directory = tempfile::tempdir()?;
     let filename = format!(
         "rollout-2026-10-19T12-00-00-{}.jsonl",
-        codex_protocol::ThreadId::new()
+        omc_protocol::ThreadId::new()
     );
     let rollout = directory.path().join(&filename);
     let bytes = b"{\"synthetic\":true}\n";
@@ -814,7 +814,7 @@ async fn feedback_save_preserves_selected_rollout_or_fails_without_upload() -> R
 /// Automatic untouched rollouts are omitted; explicit missing and deleted persisted files fail.
 #[tokio::test]
 async fn feedback_save_handles_rollout_materialization() -> Result<()> {
-    use codex_app_server_protocol::ThreadStartParams;
+    use omc_app_server_protocol::ThreadStartParams;
     use std::io::Read;
     let server = app_test_support::create_mock_responses_server_repeating_assistant("Done").await;
     let home = tempfile::tempdir()?;
@@ -943,14 +943,14 @@ async fn feedback_save_bundles_explicit_rollout_images_without_automatic_logs() 
         /*git_info*/ None,
     )?;
     let rollout = rollout_path(home.path(), timestamp, &thread_id);
-    let owner = codex_rollout::rollout_image_owner(&rollout).await?;
-    let mut image_line = codex_rollout::decode_rollout_line(json!({
+    let owner = omc_rollout::rollout_image_owner(&rollout).await?;
+    let mut image_line = omc_rollout::decode_rollout_line(json!({
         "timestamp": "2026-07-24T00:00:01Z", "type": "response_item",
         "payload": {"type": "message", "role": "user", "content": [
             {"type": "input_image", "image_url": "data:image/png;base64,aW1hZ2U="}
         ]}
     }))?;
-    codex_rollout::externalize_rollout_images(
+    omc_rollout::externalize_rollout_images(
         home.path(),
         owner,
         std::slice::from_mut(&mut image_line.item),
@@ -959,7 +959,7 @@ async fn feedback_save_bundles_explicit_rollout_images_without_automatic_logs() 
     writeln!(
         std::fs::OpenOptions::new().append(true).open(&rollout)?,
         "{}",
-        codex_rollout::encode_rollout_line(&image_line)?
+        omc_rollout::encode_rollout_line(&image_line)?
     )?;
     let persisted = std::fs::read(&rollout)?;
     let binary = home.path().join("explicit-feedback.bin");
@@ -1000,7 +1000,7 @@ async fn feedback_save_bundles_explicit_rollout_images_without_automatic_logs() 
     let db_file = home.path().join("export.sqlite");
     let images = std::ffi::OsStr::new(codex_feedback::ROLLOUT_IMAGES_FILENAME);
     std::fs::write(&db_file, &files[images])?;
-    let db = codex_state::rollout_images::standalone_config(home.path())?
+    let db = omc_state::rollout_images::standalone_config(home.path())?
         .open_read_only_pool(&db_file, /*busy_timeout*/ None)
         .await?;
     let payload: Vec<u8> = sqlx::query_scalar("SELECT bytes FROM images JOIN image_owners USING(digest) WHERE thread_id = ? AND session_id = ?")
@@ -1009,7 +1009,7 @@ async fn feedback_save_bundles_explicit_rollout_images_without_automatic_logs() 
     db.close().await;
 
     std::fs::rename(
-        codex_rollout::image_db_path(home.path()),
+        omc_rollout::image_db_path(home.path()),
         home.path().join("missing-images"),
     )?;
     let files = save("incomplete.zip").await?;

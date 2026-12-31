@@ -8,22 +8,22 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use codex_attachment_store::AttachmentStore;
-use codex_attachment_store::FormatSpecificMetadata;
-use codex_attachment_store::ResolveRequest;
-use codex_attachment_store::UploadContent;
-use codex_attachment_store::UploadRequest;
-use codex_attachment_store::UploadResult;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_utils_audio::PreparedAudio;
-use codex_utils_audio::RESPONSES_SAMPLE_RATE;
-use codex_utils_audio::estimate_file_audio_tokens;
-use codex_utils_output_truncation::TruncationPolicy;
-use codex_utils_output_truncation::approx_token_count;
-use codex_utils_output_truncation::truncate_measured_tool_output_with_metadata;
+use omc_attachment_store::AttachmentStore;
+use omc_attachment_store::FormatSpecificMetadata;
+use omc_attachment_store::ResolveRequest;
+use omc_attachment_store::UploadContent;
+use omc_attachment_store::UploadRequest;
+use omc_attachment_store::UploadResult;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_utils_audio::PreparedAudio;
+use omc_utils_audio::RESPONSES_SAMPLE_RATE;
+use omc_utils_audio::estimate_file_audio_tokens;
+use omc_utils_output_truncation::TruncationPolicy;
+use omc_utils_output_truncation::approx_token_count;
+use omc_utils_output_truncation::truncate_measured_tool_output_with_metadata;
 use futures::StreamExt;
 use futures::stream;
 
@@ -50,15 +50,15 @@ impl FileAudioDurations {
                     tokio::runtime::Handle::try_current().map(|h| h.runtime_flavor()),
                     Ok(tokio::runtime::RuntimeFlavor::MultiThread)
                 ) {
-                    codex_utils_audio::cached_audio_sample_count(audio_url)
+                    omc_utils_audio::cached_audio_sample_count(audio_url)
                 } else {
-                    codex_utils_audio::audio_sample_count(audio_url)
+                    omc_utils_audio::audio_sample_count(audio_url)
                 }
             }
         };
         samples
             .filter(|s| *s > 0)
-            .unwrap_or(codex_utils_audio::MAX_AUDIO_SECONDS * RESPONSES_SAMPLE_RATE)
+            .unwrap_or(omc_utils_audio::MAX_AUDIO_SECONDS * RESPONSES_SAMPLE_RATE)
     }
 }
 
@@ -107,7 +107,7 @@ pub(super) async fn prepare_new_item(
     })
     .await
     else {
-        *output = codex_protocol::models::FunctionCallOutputPayload::from_text(
+        *output = omc_protocol::models::FunctionCallOutputPayload::from_text(
             "audio content omitted because it could not be processed".into(),
         );
         return Vec::new();
@@ -154,7 +154,7 @@ pub(super) async fn prepare_new_item(
         }
         content.push(part);
     }
-    output.body = codex_protocol::models::FunctionCallOutputBody::ContentItems(content);
+    output.body = omc_protocol::models::FunctionCallOutputBody::ContentItems(content);
     metadata.tool_audio_budget_applied = true;
     recordings
 }
@@ -169,7 +169,7 @@ fn admit_tool_audio(
         let charge = match &mut part {
             FunctionCallOutputContentItem::InputAudio {
                 audio: AudioReference::Inline { audio_url },
-            } => match codex_utils_audio::prepare_inline_audio(audio_url) {
+            } => match omc_utils_audio::prepare_inline_audio(audio_url) {
                 Ok(audio) => {
                     let tokens = audio.token_count(audio_url);
                     prepared = Some(audio);
@@ -214,7 +214,7 @@ fn admit_tool_audio(
 }
 
 fn tool_audio_after_upload(
-    result: Result<UploadResult, codex_attachment_store::AttachmentStoreError>,
+    result: Result<UploadResult, omc_attachment_store::AttachmentStoreError>,
     mime: &'static str,
     mut inline_url: String,
     prepared: &mut Option<PreparedAudio>,
@@ -226,11 +226,11 @@ fn tool_audio_after_upload(
             }
         }
         Ok(UploadResult::Inline { bytes }) => {
-            let url = codex_utils_audio::audio_data_url(mime, &bytes);
+            let url = omc_utils_audio::audio_data_url(mime, &bytes);
             *prepared = Some(PreparedAudio { mime, bytes });
             FunctionCallOutputContentItem::inline_audio(url)
         }
-        Err(error) if error.kind() == codex_attachment_store::AttachmentStoreErrorKind::Backend => {
+        Err(error) if error.kind() == omc_attachment_store::AttachmentStoreErrorKind::Backend => {
             tracing::warn!(kind = ?error.kind(), "tool audio upload failed; using inline audio");
             // decode_audio validated the base64 and normalized the MIME alias.
             if let Some(separator) = inline_url.find(',') {
@@ -240,7 +240,7 @@ fn tool_audio_after_upload(
         }
         Err(error)
             if error.kind()
-                == codex_attachment_store::AttachmentStoreErrorKind::InvalidAttachment =>
+                == omc_attachment_store::AttachmentStoreErrorKind::InvalidAttachment =>
         {
             FunctionCallOutputContentItem::InputText {
                 text: "audio content omitted because the attachment store rejected the clip".into(),

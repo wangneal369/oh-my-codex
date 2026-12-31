@@ -12,12 +12,12 @@ use crate::context::DeveloperInstructions;
 use crate::context::world_state::TopLevelToolsState;
 use crate::context::world_state::WorldStateSnapshot;
 use crate::state::SessionState;
-use codex_history::ResponseItemEnvelope;
-use codex_login::AuthOwner;
-use codex_prompts::ResolvedModelMessages;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ModelInfo;
+use omc_history::ResponseItemEnvelope;
+use omc_login::AuthOwner;
+use omc_prompts::ResolvedModelMessages;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ModelInfo;
 
 pub(crate) struct PrefixCompactionInstallation<'a> {
     pub(crate) prefix: CompactionPrefix,

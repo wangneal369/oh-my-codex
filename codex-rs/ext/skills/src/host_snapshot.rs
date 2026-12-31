@@ -2,9 +2,9 @@ use std::io;
 use std::sync::Arc;
 
 use crate::SkillLoadOutcome;
-use codex_exec_server::EnvironmentAccess;
-use codex_extension_api::ExtensionData;
-use codex_skills::SkillMetadata;
+use omc_exec_server::EnvironmentAccess;
+use omc_extension_api::ExtensionData;
+use omc_skills::SkillMetadata;
 
 /// Immutable snapshot of host-owned skills and their source filesystems.
 #[derive(Debug, Clone)]

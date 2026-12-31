@@ -92,7 +92,7 @@ async fn split_links(remote: Option<PaneFocus>) -> Result<SplitLinks> {
     drain_app_events(&mut app, &mut tui, &mut server, &mut events).await?;
     enable_side_retention(&mut app)?;
     app.local_settings.tui.animations = false;
-    app.local_settings.tui.copy_on_select = codex_config::types::CopyOnSelect::Never;
+    app.local_settings.tui.copy_on_select = omc_config::types::CopyOnSelect::Never;
     boxed_future!(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Draw)).await?;
     let frame = side_frame(&mut app, &mut tui, size)?;
     let (column, row) = frame
@@ -478,7 +478,7 @@ async fn parking_preserves_link_rows_under_the_current_preview_policy() -> Resul
     );
     let layout = SidePaneLayout {
         passive: area,
-        passive_thread: codex_protocol::ThreadId::new(),
+        passive_thread: omc_protocol::ThreadId::new(),
         focused: Rect::default(),
         divider: area.right(),
         tab_strip: Rect::default(),

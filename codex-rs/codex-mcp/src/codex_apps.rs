@@ -3,7 +3,7 @@
 //! This module owns the normalization that turns ChatGPT-hosted app
 //! connector/tool metadata into model-visible MCP callable names.
 
-use codex_utils_plugins::mcp_connector::sanitize_name;
+use omc_utils_plugins::mcp_connector::sanitize_name;
 
 mod file_params;
 

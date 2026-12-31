@@ -3,9 +3,9 @@ use super::tests::snapshot_composer_state_with_width;
 use super::tests::type_chars_humanlike;
 use super::*;
 use assert_matches::assert_matches;
-use codex_config::types::KeybindingSpec;
-use codex_config::types::KeybindingsSpec;
-use codex_config::types::TuiKeymap;
+use omc_config::types::KeybindingSpec;
+use omc_config::types::KeybindingsSpec;
+use omc_config::types::TuiKeymap;
 use pretty_assertions::assert_eq;
 
 #[test]
@@ -145,9 +145,9 @@ fn agents_navigation_hint_snapshots() {
 
 #[test]
 fn left_respects_editor_and_edit_history_remaps() {
-    use codex_config::types::KeybindingSpec;
-    use codex_config::types::KeybindingsSpec;
-    use codex_config::types::TuiKeymap;
+    use omc_config::types::KeybindingSpec;
+    use omc_config::types::KeybindingsSpec;
+    use omc_config::types::TuiKeymap;
 
     for vim in [false, true] {
         let (mut composer, mut events) = new_test_composer();

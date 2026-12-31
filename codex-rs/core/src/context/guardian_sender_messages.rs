@@ -2,14 +2,14 @@
 //! User evidence gets the available space before preceding assistant context.
 
 use super::ContextualUserFragment;
-use codex_guardian_context::ElasticBudgetConfig;
-use codex_guardian_context::ElasticSection;
-use codex_guardian_context::GuardianRootMessage;
-pub(crate) use codex_guardian_reviewer::GuardianSenderExchange;
-use codex_protocol::ThreadId;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::input_text;
+use omc_guardian_context::ElasticBudgetConfig;
+use omc_guardian_context::ElasticSection;
+use omc_guardian_context::GuardianRootMessage;
+pub(crate) use omc_guardian_reviewer::GuardianSenderExchange;
+use omc_protocol::ThreadId;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::input_text;
 
 const FIXED_SENDER_EXCHANGES: usize = 3;
 const FIXED_EXCHANGE_BYTES: usize = 900;
@@ -54,7 +54,7 @@ impl GuardianSenderMessages {
         let tokens = budget
             .section_limits(ElasticSection::SenderUserMessages)
             .max_section_entry_tokens();
-        let bytes = codex_guardian_context::elastic_sender_text_entry_bytes(tokens);
+        let bytes = omc_guardian_context::elastic_sender_text_entry_bytes(tokens);
         let (start, end) = Self::type_markers();
         let text = self.sender_text(Some(bytes));
         if text.is_empty() {

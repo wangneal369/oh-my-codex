@@ -4,67 +4,67 @@ use crate::app_event::AppEvent;
 use crate::app_event_sender::AppEventSender;
 use crate::app_server_session::AppServerSession;
 use crate::app_server_session::ResumeClaim;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::Account;
-use codex_app_server_protocol::AudioReference;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::DynamicToolCallOutputContentItem;
-use codex_app_server_protocol::DynamicToolCallParams;
-use codex_app_server_protocol::DynamicToolCallResponse;
-use codex_app_server_protocol::DynamicToolFunctionSpec;
-use codex_app_server_protocol::DynamicToolNamespaceSpec;
-use codex_app_server_protocol::DynamicToolNamespaceTool;
-use codex_app_server_protocol::DynamicToolSpec;
-use codex_app_server_protocol::FunctionCallOutputKind;
-use codex_app_server_protocol::GeneratedImageRef;
-use codex_app_server_protocol::GetAccountParams;
-use codex_app_server_protocol::GetAccountResponse;
-use codex_app_server_protocol::ImageReference;
-use codex_app_server_protocol::PatchChangeKind;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SortDirection;
-use codex_app_server_protocol::Thread;
-use codex_app_server_protocol::ThreadArchiveParams;
-use codex_app_server_protocol::ThreadArchiveResponse;
-use codex_app_server_protocol::ThreadForkParams;
-use codex_app_server_protocol::ThreadForkResponse;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadItemEntry;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadItemsListParams;
-use codex_app_server_protocol::ThreadItemsListResponse;
-use codex_app_server_protocol::ThreadListParams;
-use codex_app_server_protocol::ThreadListResponse;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadSetNameParams;
-use codex_app_server_protocol::ThreadSetNameResponse;
-use codex_app_server_protocol::ThreadSortKey;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStatus;
-use codex_app_server_protocol::ThreadStatusChangedNotification;
-use codex_app_server_protocol::ThreadTurnsListParams;
-use codex_app_server_protocol::ThreadUnarchiveParams;
-use codex_app_server_protocol::ThreadUnarchiveResponse;
-use codex_app_server_protocol::ThreadUnsubscribeParams;
-use codex_app_server_protocol::ThreadUnsubscribeResponse;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnItemsView;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnToolOutput;
-use codex_app_server_protocol::TurnsPage;
-use codex_app_server_protocol::UserInput;
-use codex_features::Feature;
-use codex_features::Features;
-use codex_protocol::ThreadId;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::openai_models::ModelAccessPrograms;
-use codex_utils_path_uri::EnvironmentPathUri;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::Account;
+use omc_app_server_protocol::AudioReference;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::DynamicToolCallOutputContentItem;
+use omc_app_server_protocol::DynamicToolCallParams;
+use omc_app_server_protocol::DynamicToolCallResponse;
+use omc_app_server_protocol::DynamicToolFunctionSpec;
+use omc_app_server_protocol::DynamicToolNamespaceSpec;
+use omc_app_server_protocol::DynamicToolNamespaceTool;
+use omc_app_server_protocol::DynamicToolSpec;
+use omc_app_server_protocol::FunctionCallOutputKind;
+use omc_app_server_protocol::GeneratedImageRef;
+use omc_app_server_protocol::GetAccountParams;
+use omc_app_server_protocol::GetAccountResponse;
+use omc_app_server_protocol::ImageReference;
+use omc_app_server_protocol::PatchChangeKind;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SortDirection;
+use omc_app_server_protocol::Thread;
+use omc_app_server_protocol::ThreadArchiveParams;
+use omc_app_server_protocol::ThreadArchiveResponse;
+use omc_app_server_protocol::ThreadForkParams;
+use omc_app_server_protocol::ThreadForkResponse;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadItemEntry;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadItemsListParams;
+use omc_app_server_protocol::ThreadItemsListResponse;
+use omc_app_server_protocol::ThreadListParams;
+use omc_app_server_protocol::ThreadListResponse;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadSetNameParams;
+use omc_app_server_protocol::ThreadSetNameResponse;
+use omc_app_server_protocol::ThreadSortKey;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStatus;
+use omc_app_server_protocol::ThreadStatusChangedNotification;
+use omc_app_server_protocol::ThreadTurnsListParams;
+use omc_app_server_protocol::ThreadUnarchiveParams;
+use omc_app_server_protocol::ThreadUnarchiveResponse;
+use omc_app_server_protocol::ThreadUnsubscribeParams;
+use omc_app_server_protocol::ThreadUnsubscribeResponse;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnItemsView;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnToolOutput;
+use omc_app_server_protocol::TurnsPage;
+use omc_app_server_protocol::UserInput;
+use omc_features::Feature;
+use omc_features::Features;
+use omc_protocol::ThreadId;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::openai_models::ModelAccessPrograms;
+use omc_utils_path_uri::EnvironmentPathUri;
+use omc_utils_path_uri::LegacyAppPathString;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -765,7 +765,7 @@ async fn execute_inner(
                 };
                 turns
                     .into_iter()
-                    .find(|turn| turn.status == codex_app_server_protocol::TurnStatus::InProgress)
+                    .find(|turn| turn.status == omc_app_server_protocol::TurnStatus::InProgress)
                     .map(|turn| turn.id)
             } else {
                 None
@@ -1103,7 +1103,7 @@ async fn execute_inner(
                                     (ThreadStatus::Idle, Some(turn))
                                         if changed
                                             && turn.status
-                                                != codex_app_server_protocol::TurnStatus::InProgress =>
+                                                != omc_app_server_protocol::TurnStatus::InProgress =>
                                     {
                                         Some(json!({
                                             "threadId": thread.id,
@@ -1345,7 +1345,7 @@ pub(crate) fn marked_delegation_text(item: &ThreadItemPayload) -> Option<Cow<'_,
     else {
         return None;
     };
-    let prompt = codex_state::delegation_input(text)
+    let prompt = omc_state::delegation_input(text)
         .map(Cow::Owned)
         .unwrap_or(Cow::Borrowed(text.as_str()));
     (!prompt.trim().is_empty()).then_some(prompt)
@@ -1536,7 +1536,7 @@ async fn start_turn(
     prompt: String,
     model: Option<String>,
     turn_start_params: TurnStartParams,
-    cyber_access_program: Option<codex_app_server_protocol::CyberAccessProgram>,
+    cyber_access_program: Option<omc_app_server_protocol::CyberAccessProgram>,
 ) -> Result<TurnStartResponse, String> {
     request(handle, |request_id| ClientRequest::TurnStart {
         request_id,
@@ -1579,7 +1579,7 @@ async fn background_turn_program(
     target: BackgroundModel<'_>,
     enabled: Option<bool>,
     config: BackgroundConfig<'_>,
-) -> Result<Option<codex_app_server_protocol::CyberAccessProgram>, String> {
+) -> Result<Option<omc_app_server_protocol::CyberAccessProgram>, String> {
     let BackgroundModel {
         model,
         provider,

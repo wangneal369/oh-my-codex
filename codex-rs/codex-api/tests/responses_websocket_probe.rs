@@ -1,15 +1,15 @@
 #![allow(clippy::expect_used)]
 //! Exercise TLS, upgrade, rejection, and post-upgrade fault evidence with local wire fixtures.
 
-use codex_api::ApiError;
-use codex_api::AuthProvider;
-use codex_api::Provider;
-use codex_api::ResponsesWebsocketClient;
-use codex_api::ResponsesWebsocketProbeFailureStage;
-use codex_api::RetryConfig;
-use codex_api::TransportError;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
+use omc_api::ApiError;
+use omc_api::AuthProvider;
+use omc_api::Provider;
+use omc_api::ResponsesWebsocketClient;
+use omc_api::ResponsesWebsocketProbeFailureStage;
+use omc_api::RetryConfig;
+use omc_api::TransportError;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
 use http::HeaderMap;
 use http::HeaderValue;
 use pretty_assertions::assert_eq;
@@ -22,7 +22,7 @@ use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
 
 struct NoAuth;
 impl AuthProvider for NoAuth {
-    fn add_auth_headers(&self, _headers: &mut HeaderMap) -> Result<(), codex_api::AuthError> {
+    fn add_auth_headers(&self, _headers: &mut HeaderMap) -> Result<(), omc_api::AuthError> {
         Ok(())
     }
 }
@@ -49,7 +49,7 @@ fn probe_client(base_url: String) -> ResponsesWebsocketClient {
 
 #[tokio::test]
 async fn probe_distinguishes_untrusted_certificates_from_io_failures() -> anyhow::Result<()> {
-    codex_utils_rustls_provider::ensure_rustls_crypto_provider();
+    omc_utils_rustls_provider::ensure_rustls_crypto_provider();
     let timeout = Duration::from_secs(/*secs*/ 5);
     let certificate = rcgen::generate_simple_self_signed(vec!["localhost".to_string()])?;
     let config = Arc::new(

@@ -49,9 +49,9 @@ fn sandbox_available() -> Result<bool> {
         home.path().join("config.toml"),
         "default_permissions = \"p\"\n[permissions.p.filesystem]\n\"/\" = \"read\"\n[permissions.p.network]\nenabled = false\n",
     )?;
-    let probe = std::process::Command::new(codex_utils_cargo_bin::cargo_bin("codex")?)
+    let probe = std::process::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
         .args(["sandbox", "--", "/usr/bin/true"])
-        .env("CODEX_HOME", home.path())
+        .env("OMC_HOME", home.path())
         .output()?;
     let stderr = String::from_utf8_lossy(&probe.stderr);
     if !probe.status.success()
@@ -78,8 +78,8 @@ fn terminal_resume_credentials_stay_out_of_sandbox_children() -> Result<()> {
         home.path().join(".env"),
         "RESUME_ENV_CONTROL=loaded\nOSC7577_TOKEN=dotenv-pane-token-0123456789\n",
     )?;
-    assert_cmd::Command::new(codex_utils_cargo_bin::cargo_bin("codex")?)
-        .env("CODEX_HOME", home.path())
+    assert_cmd::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
+        .env("OMC_HOME", home.path())
         .env("OSC7577_TOKEN", "test-pane-token-0123456789")
         .env("PROGRAM_RESUME_TOKEN", "legacy-pane-token-0123456789")
         .args([
@@ -97,9 +97,9 @@ fn spawn_launcher(home: &TempDir, stdin: Stdio, stdout: Stdio) -> Result<Child> 
         home.path().join("config.toml"),
         "default_permissions = \"p\"\n[permissions.p.filesystem]\n\"/\" = \"read\"\n[permissions.p.network]\nenabled = false\n",
     )?;
-    Ok(Command::new(codex_utils_cargo_bin::cargo_bin("codex")?)
+    Ok(Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
         .arg("--codex-run-as-sandbox-launcher")
-        .env("CODEX_HOME", home.path())
+        .env("OMC_HOME", home.path())
         .stdin(stdin)
         .stdout(stdout)
         .stderr(Stdio::inherit())

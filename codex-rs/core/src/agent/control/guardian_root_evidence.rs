@@ -14,14 +14,14 @@ use crate::codex_thread::GuardianAuthorizationVersion;
 use crate::codex_thread::GuardianRootSnapshot;
 use crate::context::GuardianReviewEvidence;
 use crate::context_manager::ContextManager;
-use codex_guardian_context::ContextBudgeting;
-use codex_guardian_context::PreparedRootCandidates;
-use codex_guardian_context::RootConversationInput;
-use codex_protocol::AgentPath;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
+use omc_guardian_context::ContextBudgeting;
+use omc_guardian_context::PreparedRootCandidates;
+use omc_guardian_context::RootConversationInput;
+use omc_protocol::AgentPath;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -91,7 +91,7 @@ impl CodexThread {
         let (mut capture, history) = self
             .capture_root(
                 &evidence,
-                self.enabled(codex_features::Feature::GuardianRootHandoffContext),
+                self.enabled(omc_features::Feature::GuardianRootHandoffContext),
             )
             .await;
         capture.authorization_version.root_runtime_id = Some(self.agent_tree_id().into_bytes());

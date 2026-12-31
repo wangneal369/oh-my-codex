@@ -8,8 +8,8 @@ use std::sync::MutexGuard;
 use std::sync::Weak;
 
 use bytes::Bytes;
-use codex_exec_server_protocol::JSONRPCErrorError;
-use codex_exec_server_protocol::RequestId;
+use omc_exec_server_protocol::JSONRPCErrorError;
+use omc_exec_server_protocol::RequestId;
 use tokio::sync::Notify;
 use tokio::sync::OwnedSemaphorePermit;
 use tokio::sync::Semaphore;

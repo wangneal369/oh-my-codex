@@ -1,10 +1,10 @@
 use clap::Args;
 use clap::FromArgMatches;
 use clap::Parser;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_cli::ApprovalModeCliArg;
-use codex_utils_cli::CliConfigOverrides;
-use codex_utils_cli::SharedCliOptions;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_cli::ApprovalModeCliArg;
+use omc_utils_cli::CliConfigOverrides;
+use omc_utils_cli::SharedCliOptions;
 
 /// Permission preset and its precedence for the initial thread.
 #[derive(Clone, Debug)]
@@ -78,7 +78,7 @@ pub struct Cli {
     pub fork_show_all: bool,
 
     #[clap(flatten)]
-    pub cloud: codex_utils_cli::CloudOptions,
+    pub cloud: omc_utils_cli::CloudOptions,
 
     #[clap(flatten)]
     pub shared: TuiSharedCliOptions,

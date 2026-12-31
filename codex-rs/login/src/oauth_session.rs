@@ -22,12 +22,12 @@ use crate::oauth::build_authorization_url;
 use crate::oauth::generate_pkce;
 use crate::oauth::generate_state;
 use chrono::Utc;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::HttpClient;
-use codex_http_client::HttpClientBuilder;
-use codex_http_client::HttpClientFactory;
-use codex_keyring_store::KeyringStore;
-use codex_otel::GatewayTokenProvider;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::HttpClient;
+use omc_http_client::HttpClientBuilder;
+use omc_http_client::HttpClientFactory;
+use omc_keyring_store::KeyringStore;
+use omc_otel::GatewayTokenProvider;
 use http::StatusCode;
 use sha2::Digest;
 use sha2::Sha256;
@@ -46,7 +46,7 @@ mod storage;
 mod token;
 
 pub use crate::oauth::OAuthDeviceCodePrompt;
-pub use codex_model_provider_info::OAuthSessionConfig;
+pub use omc_model_provider_info::OAuthSessionConfig;
 pub use login::OAuthLoginAttempt;
 pub use login::OAuthLoginControl;
 pub use login::OAuthSessionStatus;
@@ -706,7 +706,7 @@ fn validate_config(config: &OAuthSessionConfig) -> io::Result<()> {
 }
 
 fn validate_oauth_url(value: &str, description: &str) -> io::Result<Url> {
-    codex_http_client::validate_endpoint_url(value, description).map_err(io::Error::other)
+    omc_http_client::validate_endpoint_url(value, description).map_err(io::Error::other)
 }
 
 #[cfg(test)]

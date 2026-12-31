@@ -2,22 +2,22 @@
 
 use super::*;
 use base64::Engine;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ModelRequestInput;
-use codex_extension_api::ModelResponseInterceptor;
-use codex_features::RuntimeAuthMode;
-use codex_login::ExternalAuth;
-use codex_login::ExternalAuthFuture;
-use codex_login::ExternalAuthRefreshContext;
-use codex_login::OAuthLoginControl;
-use codex_model_provider::test_support::seed_gateway_auth;
-use codex_model_provider_info::GatewayOAuthConfig;
-use codex_model_provider_info::GatewayOAuthDelivery;
-use codex_model_provider_info::GatewayOAuthSettings;
-use codex_runtime_agent_instance::AgentHostAuthorization;
-use codex_runtime_agent_instance::RuntimeAuthManager;
-use codex_runtime_agent_instance::RuntimeRegistrationMetadata;
-use codex_runtime_agent_instance::RuntimeRole;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ModelRequestInput;
+use omc_extension_api::ModelResponseInterceptor;
+use omc_features::RuntimeAuthMode;
+use omc_login::ExternalAuth;
+use omc_login::ExternalAuthFuture;
+use omc_login::ExternalAuthRefreshContext;
+use omc_login::OAuthLoginControl;
+use omc_model_provider::test_support::seed_gateway_auth;
+use omc_model_provider_info::GatewayOAuthConfig;
+use omc_model_provider_info::GatewayOAuthDelivery;
+use omc_model_provider_info::GatewayOAuthSettings;
+use omc_runtime_agent_instance::AgentHostAuthorization;
+use omc_runtime_agent_instance::RuntimeAuthManager;
+use omc_runtime_agent_instance::RuntimeRegistrationMetadata;
+use omc_runtime_agent_instance::RuntimeRole;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
@@ -110,7 +110,7 @@ async fn runtime_harness(
                 },
                 registration_url,
             ));
-            codex_model_provider::test_support::runtime_model_provider(
+            omc_model_provider::test_support::runtime_model_provider(
                 provider,
                 credentials,
                 (runtime, mode),
@@ -169,7 +169,7 @@ async fn responses_websocket_observes_gateway_logout(during_budget_check: bool) 
     ) else {
         unreachable!()
     };
-    settings.credentials_store = codex_model_provider_info::OAuthCredentialsStore::File;
+    settings.credentials_store = omc_model_provider_info::OAuthCredentialsStore::File;
     provider.gateway_oauth = Some(GatewayOAuthConfig::OAuth(settings.clone()));
     let checks = Arc::new(BudgetChecks::default());
     let harness = websocket_harness_with_provider_factory(
@@ -179,10 +179,10 @@ async fn responses_websocket_observes_gateway_logout(during_budget_check: bool) 
         &[],
         Some(CodexAuth::from_api_key("unchanged-primary")),
         vec![checks.clone()],
-        codex_model_provider::create_model_provider,
+        omc_model_provider::create_model_provider,
     )
     .await;
-    let live = codex_model_provider::GatewayAuthManager::shared_oauth_session(
+    let live = omc_model_provider::GatewayAuthManager::shared_oauth_session(
         &settings,
         &harness.auth_manager.runtime_config(),
     )
@@ -282,7 +282,7 @@ fn assertion_payload(
 async fn complete(
     session: &mut ModelClientSession,
     harness: &WebsocketTestHarness,
-) -> codex_protocol::error::Result<()> {
+) -> omc_protocol::error::Result<()> {
     let prompt = prompt_with_input(vec![message_item("hello")]);
     let mut stream = session
         .stream(
@@ -466,7 +466,7 @@ fn http_turn_during_blocked_client_build(scenario: ClientBuildScenario) {
             &[],
             /*auth*/ None,
             vec![checks, budget.clone()],
-            codex_model_provider::create_model_provider,
+            omc_model_provider::create_model_provider,
         )
         .await;
         let mut session = harness.client.new_session();
@@ -849,7 +849,7 @@ async fn gateway_refresh_failure_blocks_runtime_inference(mode: RuntimeAuthMode)
         },
     ));
     let (harness, _) = runtime_harness(&server, provider.clone(), mode, Vec::new()).await;
-    let _gateway = codex_model_provider::test_support::seed_gateway_auth(
+    let _gateway = omc_model_provider::test_support::seed_gateway_auth(
         &provider,
         &harness.auth_manager,
         json!({
@@ -1042,8 +1042,8 @@ async fn paused_runtime_is_rejected_after_server_closes_connection(mode: Runtime
         while connections.join_next().await.is_some() {}
     });
 
-    let assert_paused = |error: &codex_protocol::error::CodexErr| {
-        let codex_protocol::error::CodexErrorDetails::UnexpectedStatus(response) = error.details()
+    let assert_paused = |error: &omc_protocol::error::CodexErr| {
+        let omc_protocol::error::CodexErrorDetails::UnexpectedStatus(response) = error.details()
         else {
             panic!("expected a paused-runtime HTTP response: {error:?}");
         };

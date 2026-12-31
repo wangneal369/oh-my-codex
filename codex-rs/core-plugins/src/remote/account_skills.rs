@@ -6,8 +6,8 @@ use super::authenticated_request;
 use super::ensure_chatgpt_auth;
 use super::is_valid_remote_plugin_id;
 use super::send_and_decode;
-use codex_config::types::McpServerTransportConfig;
-use codex_login::CodexAuth;
+use omc_config::types::McpServerTransportConfig;
+use omc_login::CodexAuth;
 use http::Method;
 use serde::Deserialize;
 use serde_json::json;
@@ -181,7 +181,7 @@ async fn fetch_linked_skills(
     config: &RemotePluginServiceConfig,
     auth: &CodexAuth,
 ) -> Result<(Vec<AccountSkill>, HashSet<String>), RemotePluginCatalogError> {
-    let hosted = codex_mcp::hosted_plugin_runtime_mcp_server_config(
+    let hosted = omc_mcp::hosted_plugin_runtime_mcp_server_config(
         &config.chatgpt_base_url,
         Some(&config.product_sku),
         /*originator*/ None,
@@ -473,7 +473,7 @@ async fn fetch_chatgpt_skills(
 }
 
 async fn read_skill_response(
-    request: codex_http_client::RequestBuilder,
+    request: omc_http_client::RequestBuilder,
     url: &str,
     limit: usize,
 ) -> Result<Vec<u8>, RemotePluginCatalogError> {

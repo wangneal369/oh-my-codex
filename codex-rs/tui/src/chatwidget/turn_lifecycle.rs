@@ -4,9 +4,9 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 use std::time::Instant;
 
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnStatus;
-use codex_utils_sleep_inhibitor::SleepInhibitor;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnStatus;
+use omc_utils_sleep_inhibitor::SleepInhibitor;
 
 /// State of the interrupt-and-send hint in the last terminal frame.
 #[derive(Debug, PartialEq, Eq)]

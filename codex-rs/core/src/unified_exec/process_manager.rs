@@ -73,24 +73,24 @@ use crate::unified_exec::process::UnifiedExecProcess;
 use crate::unified_exec::shell_snapshot::shell_snapshot_request;
 use crate::unified_exec::take_plugin_metrics_sidecar;
 use crate::unified_exec::trace_id;
-use codex_core_plugins::PLUGIN_METRICS_OUTPUT_ENV_VAR;
-use codex_core_plugins::PluginCommandAttribution;
-use codex_core_plugins::PluginMetricsSidecar;
-use codex_core_plugins::strip_output_env;
-use codex_exec_server::ExecStartOptions;
-use codex_network_proxy::NetworkProxy;
-use codex_protocol::config_types::ShellEnvironmentPolicy;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::SandboxErr;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ExecCommandSource;
-use codex_protocol::protocol::TerminalInteractionEvent;
-use codex_protocol::sandbox::SandboxType;
-use codex_protocol::shell_environment::is_non_inheritable_env_var;
-use codex_tools::ToolName;
-use codex_utils_head_tail_buffer::HeadTailBuffer;
-use codex_utils_output_truncation::approx_tokens_from_byte_count;
-use codex_utils_path_uri::PathUri;
+use omc_core_plugins::PLUGIN_METRICS_OUTPUT_ENV_VAR;
+use omc_core_plugins::PluginCommandAttribution;
+use omc_core_plugins::PluginMetricsSidecar;
+use omc_core_plugins::strip_output_env;
+use omc_exec_server::ExecStartOptions;
+use omc_network_proxy::NetworkProxy;
+use omc_protocol::config_types::ShellEnvironmentPolicy;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::SandboxErr;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ExecCommandSource;
+use omc_protocol::protocol::TerminalInteractionEvent;
+use omc_protocol::sandbox::SandboxType;
+use omc_protocol::shell_environment::is_non_inheritable_env_var;
+use omc_tools::ToolName;
+use omc_utils_head_tail_buffer::HeadTailBuffer;
+use omc_utils_output_truncation::approx_tokens_from_byte_count;
+use omc_utils_path_uri::PathUri;
 
 const UNIFIED_EXEC_ENV: [(&str, &str); 10] = [
     ("NO_COLOR", "1"),
@@ -134,7 +134,7 @@ pub(super) fn apply_unified_exec_env(mut env: HashMap<String, String>) -> HashMa
 
 pub(crate) fn exec_env_policy_from_shell_policy(
     policy: &ShellEnvironmentPolicy,
-) -> codex_exec_server::ExecEnvPolicy {
+) -> omc_exec_server::ExecEnvPolicy {
     let mut exclude = policy
         .exclude
         .iter()
@@ -143,7 +143,7 @@ pub(crate) fn exec_env_policy_from_shell_policy(
     exclude.extend([
         CODEX_PERMISSION_PROFILE_ENV_VAR.to_string(),
         CODEX_VERSION_ENV_VAR.to_string(),
-        codex_apply_patch::CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS_ENV_VAR.to_string(),
+        omc_apply_patch::CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS_ENV_VAR.to_string(),
         PLUGIN_METRICS_OUTPUT_ENV_VAR.to_string(),
     ]);
     let mut r#set = policy.r#set.clone();
@@ -151,14 +151,14 @@ pub(crate) fn exec_env_policy_from_shell_policy(
         ![
             CODEX_PERMISSION_PROFILE_ENV_VAR,
             CODEX_VERSION_ENV_VAR,
-            codex_apply_patch::CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS_ENV_VAR,
+            omc_apply_patch::CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS_ENV_VAR,
             PLUGIN_METRICS_OUTPUT_ENV_VAR,
         ]
         .iter()
         .any(|runtime_key| key.eq_ignore_ascii_case(runtime_key))
             && !is_non_inheritable_env_var(key)
     });
-    codex_exec_server::ExecEnvPolicy {
+    omc_exec_server::ExecEnvPolicy {
         inherit: policy.inherit.clone(),
         ignore_default_excludes: policy.ignore_default_excludes,
         exclude,
@@ -183,7 +183,7 @@ fn env_overlay_for_exec_server(
                     key.as_str(),
                     CODEX_PERMISSION_PROFILE_ENV_VAR
                         | CODEX_VERSION_ENV_VAR
-                        | codex_apply_patch::CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS_ENV_VAR
+                        | omc_apply_patch::CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS_ENV_VAR
                 ) || local_policy_env.get(*key) != Some(*value))
         })
         .map(|(key, value)| (key.clone(), value.clone()))
@@ -193,7 +193,7 @@ fn env_overlay_for_exec_server(
 fn exec_server_env_for_request(
     request: &ExecRequest,
 ) -> (
-    Option<codex_exec_server::ExecEnvPolicy>,
+    Option<omc_exec_server::ExecEnvPolicy>,
     HashMap<String, String>,
 ) {
     if let Some(exec_server_env_config) = &request.exec_server_env_config {
@@ -221,9 +221,9 @@ fn exec_server_params_for_request(
     process_id: i32,
     request: &ExecRequest,
     tool_ctx: Option<&ToolCtx>,
-    windows_sandbox_proxy_settings_mode: codex_sandboxing::WindowsSandboxProxySettingsMode,
+    windows_sandbox_proxy_settings_mode: omc_sandboxing::WindowsSandboxProxySettingsMode,
     tty: bool,
-) -> codex_exec_server::ExecParams {
+) -> omc_exec_server::ExecParams {
     let (env_policy, env) = exec_server_env_for_request(request);
     let sandbox = request.exec_server_sandbox.clone().map(|mut sandbox| {
         sandbox.windows_sandbox_proxy_settings_mode = Some(windows_sandbox_proxy_settings_mode);
@@ -232,9 +232,9 @@ fn exec_server_params_for_request(
     // Threads sharing an executor and sandbox retries can reuse a public handle
     // while the executor still retains its previous process.
     let exec_server_process_id = format!("{process_id}-{}", Uuid::new_v4());
-    let mut params = codex_exec_server::ExecParams {
+    let mut params = omc_exec_server::ExecParams {
         process_id: exec_server_process_id.into(),
-        metadata: tool_ctx.map(|ctx| codex_exec_server::ExecMetadata {
+        metadata: tool_ctx.map(|ctx| omc_exec_server::ExecMetadata {
             thread_id: Some(ctx.session.thread_id()),
             tool_call_id: Some(ctx.call_id.clone()),
         }),
@@ -1032,7 +1032,7 @@ impl UnifiedExecProcessManager {
                     "terminal input and permission details are too large to review safely; use a smaller input or start a new terminal with fewer grants".to_string(),
                 ))
             };
-            let mut reviewed = codex_guardian_reviewer::guardian_approval_request_to_json(
+            let mut reviewed = omc_guardian_reviewer::guardian_approval_request_to_json(
                 &approval
                     .clone()
                     .into_guardian_request(/*exec_command_cwd_convention*/ None)
@@ -1322,7 +1322,7 @@ impl UnifiedExecProcessManager {
             hook_command: entry.hook_command.clone(),
             // Capture the original process's locality before it can be removed
             // from the store. A later turn may select a different environment.
-            tool_cwd: (entry.environment_id == codex_exec_server::LOCAL_ENVIRONMENT_ID)
+            tool_cwd: (entry.environment_id == omc_exec_server::LOCAL_ENVIRONMENT_ID)
                 .then(|| entry.cwd.clone()),
             process_id: entry.process_id,
             tty: entry.tty,
@@ -1422,8 +1422,8 @@ impl UnifiedExecProcessManager {
         mut request: ExecRequest,
         network: Option<&NetworkProxy>,
         exec_server_env_config: Option<ExecServerEnvConfig>,
-        shell_snapshot: Option<codex_exec_server::ShellSnapshotRequest>,
-        windows_sandbox_proxy_settings_mode: codex_sandboxing::WindowsSandboxProxySettingsMode,
+        shell_snapshot: Option<omc_exec_server::ShellSnapshotRequest>,
+        windows_sandbox_proxy_settings_mode: omc_sandboxing::WindowsSandboxProxySettingsMode,
         prepared: &PreparedExecCommand,
     ) -> Result<UnifiedExecProcess, UnifiedExecError> {
         let network_policy_decider = request
@@ -1457,10 +1457,10 @@ impl UnifiedExecProcessManager {
         process_id: i32,
         request: &ExecRequest,
         tool_ctx: Option<&ToolCtx>,
-        windows_sandbox_proxy_settings_mode: codex_sandboxing::WindowsSandboxProxySettingsMode,
+        windows_sandbox_proxy_settings_mode: omc_sandboxing::WindowsSandboxProxySettingsMode,
         start_options: ExecStartOptions,
         tty: bool,
-        environment: &codex_exec_server::Environment,
+        environment: &omc_exec_server::Environment,
     ) -> Result<UnifiedExecProcess, UnifiedExecError> {
         if environment.is_remote() || request.exec_server_shell_snapshot.is_some() {
             let backend = environment.get_exec_backend();
@@ -1484,7 +1484,7 @@ impl UnifiedExecProcessManager {
                 .start_with_options(params, start_options)
                 .await
                 .map_err(|err| match err {
-                    codex_exec_server::ExecServerError::StartCancelled => {
+                    omc_exec_server::ExecServerError::StartCancelled => {
                         UnifiedExecError::Cancelled
                     }
                     err => UnifiedExecError::create_process(err.to_string()),
@@ -1544,7 +1544,7 @@ impl UnifiedExecProcessManager {
         let windows_sandbox =
             request
                 .native_windows()
-                .map(|launch| codex_sandboxing::WindowsSandboxSpawnRequest {
+                .map(|launch| omc_sandboxing::WindowsSandboxSpawnRequest {
                     permission_profile: &launch.permission_profile,
                     workspace_roots: &request.windows_sandbox_workspace_roots,
                     windows_sandbox_level: launch.windows_sandbox_level,
@@ -1553,7 +1553,7 @@ impl UnifiedExecProcessManager {
                     proxy_settings_mode: windows_sandbox_proxy_settings_mode,
                     filesystem_overrides: request.windows_sandbox_filesystem_overrides.as_ref(),
                 });
-        let spawn_result = codex_sandboxing::spawn_process(codex_sandboxing::SpawnRequest {
+        let spawn_result = omc_sandboxing::spawn_process(omc_sandboxing::SpawnRequest {
             program,
             args,
             cwd: native_cwd.as_path(),
@@ -1563,7 +1563,7 @@ impl UnifiedExecProcessManager {
             windows_sandbox,
             tty,
             stdin_open: tty,
-            inherited_fds: codex_utils_pty::ChildFds::Attached(request.attachments()),
+            inherited_fds: omc_utils_pty::ChildFds::Attached(request.attachments()),
         })
         .await;
         let spawned =

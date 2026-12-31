@@ -1,10 +1,10 @@
-use codex_exec_server_protocol::EXEC_CLOSED_METHOD;
-use codex_exec_server_protocol::EXEC_EXITED_METHOD;
-use codex_exec_server_protocol::EXEC_OUTPUT_DELTA_METHOD;
-use codex_exec_server_protocol::HTTP_REQUEST_BODY_DELTA_METHOD;
-use codex_exec_server_protocol::HttpRequestBodyDeltaNotification;
-use codex_exec_server_protocol::JSONRPCMessage;
-use codex_exec_server_protocol::MAX_HTTP_BODY_DELTA_BYTES;
+use omc_exec_server_protocol::EXEC_CLOSED_METHOD;
+use omc_exec_server_protocol::EXEC_EXITED_METHOD;
+use omc_exec_server_protocol::EXEC_OUTPUT_DELTA_METHOD;
+use omc_exec_server_protocol::HTTP_REQUEST_BODY_DELTA_METHOD;
+use omc_exec_server_protocol::HttpRequestBodyDeltaNotification;
+use omc_exec_server_protocol::JSONRPCMessage;
+use omc_exec_server_protocol::MAX_HTTP_BODY_DELTA_BYTES;
 
 use super::MAX_CLIENT_INBOUND_NOTIFICATION_LEN;
 use super::MAX_CLIENT_INBOUND_REQUEST_LEN;

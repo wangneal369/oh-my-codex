@@ -1,9 +1,9 @@
 //! Public JSON-RPC coverage for caller metadata on MCP resource reads.
 
 use super::*;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::JSONRPCRequest;
-use codex_protocol::protocol::W3cTraceContext;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::JSONRPCRequest;
+use omc_protocol::protocol::W3cTraceContext;
 use core_test_support::stdio_server_bin;
 use pretty_assertions::assert_eq;
 

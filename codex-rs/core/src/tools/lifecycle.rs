@@ -1,17 +1,17 @@
 use std::sync::Arc;
 
-use codex_extension_api::CommandStartInput;
-use codex_extension_api::ConversationHistorySnapshot;
-use codex_extension_api::McpToolContext;
-use codex_extension_api::McpToolResultInput;
-use codex_extension_api::ToolCallOutcome;
-use codex_extension_api::ToolCallSource as ExtensionToolCallSource;
-use codex_extension_api::ToolFinishInput;
-use codex_extension_api::ToolStartInput;
-use codex_file_system::ExecutorFileSystem;
-use codex_protocol::mcp::CallToolResult;
-use codex_tools::ToolName;
-use codex_utils_path_uri::PathUri;
+use omc_extension_api::CommandStartInput;
+use omc_extension_api::ConversationHistorySnapshot;
+use omc_extension_api::McpToolContext;
+use omc_extension_api::McpToolResultInput;
+use omc_extension_api::ToolCallOutcome;
+use omc_extension_api::ToolCallSource as ExtensionToolCallSource;
+use omc_extension_api::ToolFinishInput;
+use omc_extension_api::ToolStartInput;
+use omc_file_system::ExecutorFileSystem;
+use omc_protocol::mcp::CallToolResult;
+use omc_tools::ToolName;
+use omc_utils_path_uri::PathUri;
 
 use crate::guardian::tool_permission_context;
 use crate::session::session::Session;

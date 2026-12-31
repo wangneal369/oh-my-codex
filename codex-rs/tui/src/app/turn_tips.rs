@@ -5,7 +5,7 @@ use super::*;
 use crate::history_cell::FinalMessageSeparator;
 use crate::terminal_hyperlinks::prefix_hyperlink_lines;
 use crate::turn_tip::TurnTip;
-use codex_protocol::models::MessagePhase;
+use omc_protocol::models::MessagePhase;
 use rand::seq::SliceRandom;
 use std::sync::Weak;
 

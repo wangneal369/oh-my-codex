@@ -6,56 +6,56 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::Utc;
-use codex_app_server_protocol::McpToolCallResult;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_protocol::ResponseItemId;
-use codex_protocol::ThreadId;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::items::AgentMessageItem;
-use codex_protocol::items::CommandExecutionItem;
-use codex_protocol::items::CommandExecutionStatus;
-use codex_protocol::items::ContextCompactionItem;
-use codex_protocol::items::FunctionCallOutputItem;
-use codex_protocol::items::FunctionCallOutputKind;
-use codex_protocol::items::McpToolCallItem;
-use codex_protocol::items::McpToolCallStatus;
-use codex_protocol::items::TurnItem;
-use codex_protocol::items::UserMessageItem;
-use codex_protocol::mcp::CallToolResult;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::parse_command::ParsedCommand;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ExecCommandSource;
-use codex_protocol::protocol::HistoryPosition;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::RateLimitSnapshot;
-use codex_protocol::protocol::RateLimitWindow;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadMemoryMode;
-use codex_protocol::protocol::TokenCountEvent;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_protocol::protocol::TurnStartedEvent;
-use codex_protocol::protocol::UserMessageEvent;
-use codex_protocol::realtime::BemItemPresentation;
-use codex_protocol::realtime::RealtimeItem;
-use codex_protocol::realtime::RealtimeItemContent;
-use codex_protocol::realtime::RealtimeSessionOutcome;
-use codex_protocol::realtime::RealtimeTranscriptRole;
-use codex_protocol::user_input::UserInput;
-use codex_rollout::ResponseItemEnvelope;
-use codex_rollout::RolloutConfig;
-use codex_rollout::RolloutImageMode;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutLine;
-use codex_rollout::RolloutRecorder;
-use codex_rollout::RolloutRecorderParams;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_app_server_protocol::McpToolCallResult;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_protocol::ResponseItemId;
+use omc_protocol::ThreadId;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::items::AgentMessageItem;
+use omc_protocol::items::CommandExecutionItem;
+use omc_protocol::items::CommandExecutionStatus;
+use omc_protocol::items::ContextCompactionItem;
+use omc_protocol::items::FunctionCallOutputItem;
+use omc_protocol::items::FunctionCallOutputKind;
+use omc_protocol::items::McpToolCallItem;
+use omc_protocol::items::McpToolCallStatus;
+use omc_protocol::items::TurnItem;
+use omc_protocol::items::UserMessageItem;
+use omc_protocol::mcp::CallToolResult;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::parse_command::ParsedCommand;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ExecCommandSource;
+use omc_protocol::protocol::HistoryPosition;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::RateLimitSnapshot;
+use omc_protocol::protocol::RateLimitWindow;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadMemoryMode;
+use omc_protocol::protocol::TokenCountEvent;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_protocol::protocol::TurnStartedEvent;
+use omc_protocol::protocol::UserMessageEvent;
+use omc_protocol::realtime::BemItemPresentation;
+use omc_protocol::realtime::RealtimeItem;
+use omc_protocol::realtime::RealtimeItemContent;
+use omc_protocol::realtime::RealtimeSessionOutcome;
+use omc_protocol::realtime::RealtimeTranscriptRole;
+use omc_protocol::user_input::UserInput;
+use omc_rollout::ResponseItemEnvelope;
+use omc_rollout::RolloutConfig;
+use omc_rollout::RolloutImageMode;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutLine;
+use omc_rollout::RolloutRecorder;
+use omc_rollout::RolloutRecorderParams;
+use omc_utils_absolute_path::test_support::PathExt;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 
@@ -126,7 +126,7 @@ async fn split_homes_support_backfill_listing_and_paginated_history() {
     let codex_home = root.path().join("codex");
     let sqlite_home = root.path().join("sqlite");
     let thread_id = ThreadId::new();
-    let sqlite = codex_state::SqliteConfig::new_for_testing(sqlite_home.as_path().abs());
+    let sqlite = omc_state::SqliteConfig::new_for_testing(sqlite_home.as_path().abs());
     let rollout_config = RolloutConfig {
         codex_home: codex_home.clone(),
         sqlite: sqlite.clone(),
@@ -147,7 +147,7 @@ async fn split_homes_support_backfill_listing_and_paginated_history() {
             Vec::new(),
         )
         .with_history_mode(ThreadHistoryMode::Paginated)
-        .with_initial_window_id(codex_protocol::ContextWindowId::new_uuid_v7()),
+        .with_initial_window_id(omc_protocol::ContextWindowId::new_uuid_v7()),
     )
     .await
     .expect("create paginated rollout");
@@ -164,7 +164,7 @@ async fn split_homes_support_backfill_listing_and_paginated_history() {
     let rollout_path = recorder.rollout_path().to_path_buf();
     recorder.shutdown().await.expect("close paginated rollout");
 
-    let runtime = codex_rollout::state_db::try_init(&rollout_config)
+    let runtime = omc_rollout::state_db::try_init(&rollout_config)
         .await
         .expect("backfill state from Codex home");
     assert!(
@@ -373,7 +373,7 @@ async fn paginated_live_append_materializes_turn_items_and_state() {
         rollout_line_byte_offsets(rollout_path.as_path(), /*ordinal*/ 1);
     let (_, turn_end_byte_offset) =
         rollout_line_byte_offsets(rollout_path.as_path(), /*ordinal*/ 4);
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -506,7 +506,7 @@ async fn paginated_command_history_caps_aggregated_output() {
         .await
         .expect("append command history");
 
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -581,7 +581,7 @@ async fn paginated_mcp_history_caps_large_results() {
         .await
         .expect("append MCP history");
 
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -735,7 +735,7 @@ async fn paginated_realtime_items_materialize_separately_in_rollout_order() {
     let expected_rows = fs::read_to_string(rollout_path.as_path())
         .expect("read canonical rollout")
         .lines()
-        .map(|line| codex_rollout::parse_rollout_line(line).expect("parse rollout line"))
+        .map(|line| omc_rollout::parse_rollout_line(line).expect("parse rollout line"))
         .filter_map(|line| {
             line.item.realtime_item().map(|item| {
                 (
@@ -769,7 +769,7 @@ async fn paginated_realtime_items_materialize_separately_in_rollout_order() {
         ]
     );
 
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -846,7 +846,7 @@ async fn paginated_realtime_items_materialize_separately_in_rollout_order() {
             last_inherited_turn_id: None,
             inherited_history_visibility: Default::default(),
             subagent_history_start_ordinal: None,
-            initial_window_id: codex_protocol::ContextWindowId::new_uuid_v7(),
+            initial_window_id: omc_protocol::ContextWindowId::new_uuid_v7(),
             runtime_workspace_roots: None,
             metadata: ThreadPersistenceMetadata {
                 rollout_image_mode: RolloutImageMode::Inline,
@@ -989,7 +989,7 @@ async fn referenced_paginated_rollout_projects_inherited_ordinal_range() {
         );
     }
 
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -1063,7 +1063,7 @@ async fn referenced_paginated_rollout_projects_inherited_ordinal_range() {
 
     // An incomplete parent must not silently turn into a child-only page.
     pool.close().await;
-    codex_state::backup_runtime_db_for_fresh_start(&store.config.sqlite.thread_history_db_path())
+    omc_state::backup_runtime_db_for_fresh_start(&store.config.sqlite.thread_history_db_path())
         .await
         .unwrap();
     let original = fs::read(&source_path).unwrap();
@@ -1253,7 +1253,7 @@ async fn active_turn_stores_only_its_start_position() {
         .expect("rollout path");
     let (turn_start_byte_offset, _) =
         rollout_line_byte_offsets(rollout_path.as_path(), /*ordinal*/ 1);
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -1771,7 +1771,7 @@ async fn subagent_prefix_advances_projection_without_materializing_history() {
         .expect("rollout path");
     let (child_start_byte_offset, _) =
         rollout_line_byte_offsets(rollout_path.as_path(), /*ordinal*/ 5);
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -1843,7 +1843,7 @@ async fn projection_preserves_exact_lifecycle_timestamps() {
         .shutdown_thread(thread_id)
         .await
         .expect("shutdown thread");
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -1886,7 +1886,7 @@ async fn unexpected_duplicate_item_completion_does_not_poison_projection() {
     let revision = items_revision(&store, thread_id)
         .await
         .expect("initial revision");
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -2141,7 +2141,7 @@ async fn terminal_turn_does_not_change_after_later_records() {
         .expect("project later records");
     assert_eq!(metadata_source().await, None);
 
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -2197,13 +2197,13 @@ WHERE thread_id = ? AND turn_id = ?
 async fn readable_projection_store(home: &Path) -> (LocalThreadStore, ThreadId) {
     let config = test_config(home);
     let thread_id = ThreadId::default();
-    let runtime = codex_state::StateRuntime::init(
+    let runtime = omc_state::StateRuntime::init(
         config.sqlite.clone(),
         config.default_model_provider_id.clone(),
     )
     .await
     .expect("state runtime");
-    let builder = codex_state::ThreadMetadataBuilder::new(
+    let builder = omc_state::ThreadMetadataBuilder::new(
         thread_id,
         home.join("missing-rollout.jsonl"),
         Utc::now(),
@@ -2261,7 +2261,7 @@ async fn summary_items_use_final_answers_and_ignore_nonterminal_messages() {
         .await
         .expect("append items before turn lifecycle");
 
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -2436,7 +2436,7 @@ async fn paginated_projection_accepts_float_rate_limits_and_later_final_answers(
         .await
         .expect("append projected turn start");
 
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -2571,7 +2571,7 @@ async fn next_write_catches_up_unprojected_durable_suffix() {
         .await
         .expect("persist session metadata");
 
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -2658,7 +2658,7 @@ async fn flush_projects_only_the_durable_suffix() {
         .await
         .expect("append turn start");
 
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -2726,7 +2726,7 @@ async fn catch_up_preserves_trailing_partial_line_boundaries() {
         .await
         .expect("persist session metadata");
 
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -2816,8 +2816,8 @@ async fn catch_up_skips_invalid_complete_suffixes_and_projects_later_history() {
             .await
             .expect("persist session metadata");
 
-        let pool = codex_state::open_thread_history_db(
-            &codex_state::SqliteConfig::new_for_testing(home.path().abs()),
+        let pool = omc_state::open_thread_history_db(
+            &omc_state::SqliteConfig::new_for_testing(home.path().abs()),
         )
         .await
         .expect("open thread history db");
@@ -2866,7 +2866,7 @@ async fn jsonl_failure_does_not_create_projection_database() {
         .expect_err("JSONL append should fail");
 
     assert!(
-        !codex_state::SqliteConfig::new_for_testing(home.path().abs())
+        !omc_state::SqliteConfig::new_for_testing(home.path().abs())
             .thread_history_db_path()
             .exists()
     );
@@ -2889,8 +2889,8 @@ async fn catch_up_preserves_committed_batches_on_reader_or_writer_failure() {
             .persist_thread(thread_id, PersistContext::Standard)
             .await
             .expect("persist session metadata");
-        let pool = codex_state::open_thread_history_db(
-            &codex_state::SqliteConfig::new_for_testing(home.path().abs()),
+        let pool = omc_state::open_thread_history_db(
+            &omc_state::SqliteConfig::new_for_testing(home.path().abs()),
         )
         .await
         .expect("open thread history db");
@@ -3194,7 +3194,7 @@ async fn blank_and_rejected_rollout_lines_advance_projection() {
         .await
         .expect("persist session metadata");
 
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -3297,7 +3297,7 @@ async fn unknown_rollout_lines_leave_ordinals_pending_for_valid_retries() {
         .await
         .expect("persist session metadata");
 
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -3394,7 +3394,7 @@ async fn event_timestamps_allow_invalid_rollout_timestamps() {
         .await
         .expect("project records with event timestamps");
 
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -3442,7 +3442,7 @@ async fn malformed_rollout_lines_skip_inferred_ordinal_gaps() {
         .await
         .expect("skip malformed gap and project later history");
 
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -3485,7 +3485,7 @@ async fn shutdown_materializes_items_queued_without_a_flush() {
         .await
         .expect("shutdown live thread");
 
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -3539,7 +3539,7 @@ async fn delete_waits_for_in_flight_projection_before_removing_rows() {
         .expect("finish in-flight append");
     delete.await.expect("join delete").expect("delete thread");
 
-    let pool = codex_state::open_thread_history_db(&codex_state::SqliteConfig::new_for_testing(
+    let pool = omc_state::open_thread_history_db(&omc_state::SqliteConfig::new_for_testing(
         home.path().abs(),
     ))
     .await
@@ -3563,7 +3563,7 @@ SELECT
 
 async fn projection_store(codex_home: &Path) -> LocalThreadStore {
     let config = test_config(codex_home);
-    let state_db = codex_state::StateRuntime::init(
+    let state_db = omc_state::StateRuntime::init(
         config.sqlite.clone(),
         config.default_model_provider_id.clone(),
     )
@@ -3627,7 +3627,7 @@ async fn create_paginated_subagent_thread(
             last_inherited_turn_id: None,
             inherited_history_visibility: Default::default(),
             subagent_history_start_ordinal,
-            initial_window_id: codex_protocol::ContextWindowId::new_uuid_v7(),
+            initial_window_id: omc_protocol::ContextWindowId::new_uuid_v7(),
             runtime_workspace_roots: None,
             metadata: ThreadPersistenceMetadata {
                 cwd: Some(std::env::current_dir().expect("cwd")),
@@ -3743,7 +3743,7 @@ fn rollout_line_byte_offsets(path: &std::path::Path, ordinal: u64) -> (i64, i64)
     let mut start_byte_offset = 0;
     for line in bytes.split_inclusive(|byte| *byte == b'\n') {
         let end_byte_offset = start_byte_offset + line.len();
-        if codex_rollout::parse_rollout_line_bytes(line)
+        if omc_rollout::parse_rollout_line_bytes(line)
             .ok()
             .and_then(|line| line.ordinal)
             == Some(ordinal)
@@ -3776,7 +3776,7 @@ async fn items_revision(store: &LocalThreadStore, thread_id: ThreadId) -> Option
         .live_rollout_path(thread_id)
         .await
         .expect("rollout path");
-    codex_rollout::state_db::reconcile_rollout(
+    omc_rollout::state_db::reconcile_rollout(
         store.state_db().await.as_deref(),
         path.as_path(),
         "test-provider",
@@ -3922,7 +3922,7 @@ async fn live_paginated_history_is_readable_before_metadata_is_indexed()
     })
     .await?;
     let metadata =
-        codex_state::ThreadMetadataBuilder::new(thread_id, path, Utc::now(), SessionSource::Exec)
+        omc_state::ThreadMetadataBuilder::new(thread_id, path, Utc::now(), SessionSource::Exec)
             .with_history_mode(ThreadHistoryMode::Paginated)
             .build("test-provider");
     runtime.upsert_thread(&metadata).await?;
@@ -3949,7 +3949,7 @@ async fn live_paginated_history_is_readable_before_metadata_is_indexed()
     // A resumed archive cannot use the creation-time fallback to bypass archive filtering.
     let path = store.live_rollout_path(thread_id).await?;
     store.shutdown_thread(thread_id).await?;
-    let archive = home.path().join(codex_rollout::ARCHIVED_SESSIONS_SUBDIR);
+    let archive = home.path().join(omc_rollout::ARCHIVED_SESSIONS_SUBDIR);
     std::fs::create_dir_all(&archive)?;
     let archived_path = archive.join(path.file_name().unwrap());
     std::fs::rename(path, &archived_path)?;

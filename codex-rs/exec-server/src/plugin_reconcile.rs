@@ -1,10 +1,10 @@
 //! Reconcile only on request using the executor's own service configuration and account.
 use crate::account_auth::ReloadingChatgptAuthProvider;
-use codex_plugin_materialization::reconcile::BundleSelection;
-use codex_plugin_materialization::reconcile::PrepareError;
-use codex_plugin_materialization::reconcile::PreparedReconcile;
-use codex_plugin_materialization::remote::RemotePluginServiceConfig;
-use codex_plugin_materialization::store::RemoteCacheGate;
+use omc_plugin_materialization::reconcile::BundleSelection;
+use omc_plugin_materialization::reconcile::PrepareError;
+use omc_plugin_materialization::reconcile::PreparedReconcile;
+use omc_plugin_materialization::remote::RemotePluginServiceConfig;
+use omc_plugin_materialization::store::RemoteCacheGate;
 use std::path::PathBuf;
 use std::sync::Arc;
 

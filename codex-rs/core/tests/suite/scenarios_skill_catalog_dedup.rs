@@ -5,22 +5,22 @@ use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use anyhow::Result;
-use codex_core::config::Config;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_skills_extension::HostSkillProvider;
-use codex_skills_extension::SkillProviders;
-use codex_skills_extension::SkillsExtensionConfig;
-use codex_skills_extension::catalog::SkillAuthority;
-use codex_skills_extension::catalog::SkillCatalog;
-use codex_skills_extension::catalog::SkillCatalogEntry;
-use codex_skills_extension::catalog::SkillPackageId;
-use codex_skills_extension::catalog::SkillResourceId;
-use codex_skills_extension::catalog::SkillSourceKind;
-use codex_skills_extension::install_with_providers;
+use omc_core::config::Config;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_skills_extension::HostSkillProvider;
+use omc_skills_extension::SkillProviders;
+use omc_skills_extension::SkillsExtensionConfig;
+use omc_skills_extension::catalog::SkillAuthority;
+use omc_skills_extension::catalog::SkillCatalog;
+use omc_skills_extension::catalog::SkillCatalogEntry;
+use omc_skills_extension::catalog::SkillPackageId;
+use omc_skills_extension::catalog::SkillResourceId;
+use omc_skills_extension::catalog::SkillSourceKind;
+use omc_skills_extension::install_with_providers;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
 use core_test_support::responses;
@@ -120,7 +120,7 @@ async fn grouped_skill_catalog_updates_survive_resume_and_rebuild_at_compaction(
             })
             .with_model_info_override("gpt-6-astra", |model| {
                 model.skill_catalog_layout =
-                    Some(codex_config::SkillCatalogLayout::DescriptionsAndNames);
+                    Some(omc_config::SkillCatalogLayout::DescriptionsAndNames);
             })
     };
     let replies = (0..5).map(|i| {
@@ -285,7 +285,7 @@ async fn cloud_preference_preserves_executor_aliases_and_description_budget(
             include_instructions: config.include_skill_instructions,
             omit_descriptions: config
                 .features
-                .enabled(codex_features::Feature::OmitSkillDescriptions),
+                .enabled(omc_features::Feature::OmitSkillDescriptions),
             max_context_tokens: config.skill_max_context_tokens,
             bundled_skills_enabled: false,
             cloud_skill_enabled: true,
@@ -671,11 +671,11 @@ async fn skill_catalog_deltas_survive_resume_and_rebuild_after_compaction() -> R
     Ok(())
 }
 
-#[test_case::test_case(codex_config::SkillCatalogLayout::Legacy; "legacy")]
-#[test_case::test_case(codex_config::SkillCatalogLayout::Descriptions; "descriptions")]
-#[test_case::test_case(codex_config::SkillCatalogLayout::DescriptionsAndNames; "descriptions and names")]
+#[test_case::test_case(omc_config::SkillCatalogLayout::Legacy; "legacy")]
+#[test_case::test_case(omc_config::SkillCatalogLayout::Descriptions; "descriptions")]
+#[test_case::test_case(omc_config::SkillCatalogLayout::DescriptionsAndNames; "descriptions and names")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn repository_skill_turn_grant(layout: codex_config::SkillCatalogLayout) -> Result<()> {
+async fn repository_skill_turn_grant(layout: omc_config::SkillCatalogLayout) -> Result<()> {
     let Some((requests, skill_root)) =
         repository_skill_grant_history(RepositoryGrant::Turn, layout).await?
     else {
@@ -699,7 +699,7 @@ async fn repository_skill_turn_grant(layout: codex_config::SkillCatalogLayout) -
                 text.contains("Some previously unavailable skills are available again.")
             })
     );
-    if layout != codex_config::SkillCatalogLayout::Legacy {
+    if layout != omc_config::SkillCatalogLayout::Legacy {
         let history = requests[3].message_input_texts("developer").join("\n");
         assert_eq!(
             history

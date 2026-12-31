@@ -5,15 +5,15 @@ use super::spawn_response_stream;
 use crate::api_bridge::map_api_error;
 use crate::common::ResponseEvent;
 use bytes::Bytes;
-use codex_client::StreamResponse;
-use codex_http_client::RetryAfter;
-use codex_protocol::error::AudioInputErrorKind;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::CyberFallbackPolicy;
-use codex_protocol::error::CyberPolicyContext;
-use codex_protocol::error::SpendLimitScope;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::turn_input::CyberAccessProgram;
+use omc_client::StreamResponse;
+use omc_http_client::RetryAfter;
+use omc_protocol::error::AudioInputErrorKind;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::CyberFallbackPolicy;
+use omc_protocol::error::CyberPolicyContext;
+use omc_protocol::error::SpendLimitScope;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::turn_input::CyberAccessProgram;
 use futures::StreamExt;
 use futures::stream;
 use http::HeaderMap;
@@ -295,7 +295,7 @@ fn audio_validation_codes_map_to_non_retryable_audio_input_errors_on_all_transpo
             assert!(
                 matches!(
                     error.details(),
-                    codex_protocol::error::CodexErrorDetails::InvalidAudioInput { kind, .. } if *kind == expected
+                    omc_protocol::error::CodexErrorDetails::InvalidAudioInput { kind, .. } if *kind == expected
                 ),
                 "{code} / {message}: {error:?}"
             );

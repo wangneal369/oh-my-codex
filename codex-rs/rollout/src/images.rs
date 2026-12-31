@@ -6,7 +6,7 @@ use crate::RolloutItem;
 use crate::is_rollout_image_reference;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use codex_utils_image::image_dimensions;
+use omc_utils_image::image_dimensions;
 use envelope::Image;
 use std::collections::HashMap;
 use std::io;
@@ -107,7 +107,7 @@ pub async fn externalize_rollout_images(
     let db = OnceCell::new();
     let result = externalize_with_db(
         codex_home,
-        &codex_state::rollout_images::standalone_config(codex_home)?,
+        &omc_state::rollout_images::standalone_config(codex_home)?,
         &db,
         owner,
         items,
@@ -123,7 +123,7 @@ pub async fn externalize_rollout_images(
 
 pub(crate) async fn externalize_with_db(
     codex_home: &Path,
-    sqlite: &codex_state::SqliteConfig,
+    sqlite: &omc_state::SqliteConfig,
     db: &OnceCell<RolloutImageDb>,
     owner: RolloutImageOwner,
     items: &mut [RolloutItem],

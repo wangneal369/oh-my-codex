@@ -3,58 +3,58 @@
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_config::LoaderOverrides;
-use codex_config::config_toml::ResponseProcessMode;
-use codex_config::loader::load_guardian_policy_snapshot;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_config::types::AppToolApproval;
-use codex_core::ConfigRefreshOutcome;
-use codex_core::TurnInputRequest;
-use codex_core::TurnStartOptions;
-use codex_core::WithTurnExtensionData;
-use codex_core::config::Config;
-use codex_core::turn_milestones::DirectAppsToolStart;
-use codex_core::turn_milestones::MilestoneSourceId;
-use codex_core::turn_milestones::MilestoneWatches;
-use codex_core::turn_milestones::TurnMilestoneWatches;
-use codex_exec_server::LOCAL_FS;
-use codex_extension_api::ExtensionDataInit;
-use codex_features::Feature;
-use codex_guardian_context::ElasticBudgetConfig;
-use codex_guardian_context::ElasticSection;
-use codex_guardian_context::ElasticSectionLimits;
-use codex_history::RolloutItem;
-use codex_models_manager::bundled_models_response;
-use codex_protocol::approvals::ElicitationRequest;
-use codex_protocol::approvals::ElicitationRequestEvent;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::items::McpAppDisplayMode;
-use codex_protocol::items::McpAppUi;
-use codex_protocol::items::McpToolCallStatus;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::NetworkPermissions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::ElicitationAction;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::ItemStartedEvent;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TurnEnvironmentRequests;
-use codex_protocol::protocol::TurnSettingsUpdate;
-use codex_protocol::protocol::TurnSettingsUpdateOutcome;
-use codex_protocol::request_permissions::PermissionGrantScope;
-use codex_protocol::request_permissions::RequestPermissionProfile;
-use codex_protocol::request_permissions::RequestPermissionsResponse;
-use codex_protocol::request_user_input::RequestUserInputAnswer;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_protocol::user_input::UserInput;
+use omc_config::LoaderOverrides;
+use omc_config::config_toml::ResponseProcessMode;
+use omc_config::loader::load_guardian_policy_snapshot;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_config::types::AppToolApproval;
+use omc_core::ConfigRefreshOutcome;
+use omc_core::TurnInputRequest;
+use omc_core::TurnStartOptions;
+use omc_core::WithTurnExtensionData;
+use omc_core::config::Config;
+use omc_core::turn_milestones::DirectAppsToolStart;
+use omc_core::turn_milestones::MilestoneSourceId;
+use omc_core::turn_milestones::MilestoneWatches;
+use omc_core::turn_milestones::TurnMilestoneWatches;
+use omc_exec_server::LOCAL_FS;
+use omc_extension_api::ExtensionDataInit;
+use omc_features::Feature;
+use omc_guardian_context::ElasticBudgetConfig;
+use omc_guardian_context::ElasticSection;
+use omc_guardian_context::ElasticSectionLimits;
+use omc_history::RolloutItem;
+use omc_models_manager::bundled_models_response;
+use omc_protocol::approvals::ElicitationRequest;
+use omc_protocol::approvals::ElicitationRequestEvent;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::items::McpAppDisplayMode;
+use omc_protocol::items::McpAppUi;
+use omc_protocol::items::McpToolCallStatus;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::NetworkPermissions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::ElicitationAction;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::ItemStartedEvent;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TurnEnvironmentRequests;
+use omc_protocol::protocol::TurnSettingsUpdate;
+use omc_protocol::protocol::TurnSettingsUpdateOutcome;
+use omc_protocol::request_permissions::PermissionGrantScope;
+use omc_protocol::request_permissions::RequestPermissionProfile;
+use omc_protocol::request_permissions::RequestPermissionsResponse;
+use omc_protocol::request_user_input::RequestUserInputAnswer;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_protocol::user_input::UserInput;
 use core_test_support::AnswerPrompt;
 use core_test_support::PathExt;
 use core_test_support::apps_test_server::AppsTestServer;
@@ -789,7 +789,7 @@ async fn submit_user_turn(
     Ok(())
 }
 
-fn attribution_models(model_slugs: [&str; 2]) -> Vec<codex_protocol::openai_models::ModelInfo> {
+fn attribution_models(model_slugs: [&str; 2]) -> Vec<omc_protocol::openai_models::ModelInfo> {
     let base_model = bundled_models_response()
         .expect("bundled models should parse")
         .models
@@ -1249,7 +1249,7 @@ async fn apps_prompt_with_auto_review_routes_actual_mcp_approval_to_guardian(
             if let Some(entry_tokens) = planned_action_entry_tokens {
                 let mut budget = ElasticBudgetConfig::default();
                 let section = ElasticSection::PlannedAction;
-                let minimum = codex_guardian_context::DEFAULT_MAX_INPUT_TOKENS
+                let minimum = omc_guardian_context::DEFAULT_MAX_INPUT_TOKENS
                     - usize::try_from(budget.total_minimum_tokens()).unwrap()
                     + budget.section_limits(section).min_total_section_tokens();
                 let limits = ElasticSectionLimits::new(minimum, entry_tokens).unwrap();
@@ -1360,10 +1360,10 @@ approvals_reviewer = "auto_review"
         .0;
     let action: Value = serde_json::from_str(action_json)?;
     if expect_preview {
-        let escaped_bytes = codex_utils_string::serialized_json_bytes(action_json)? - "\"\"".len();
+        let escaped_bytes = omc_utils_string::serialized_json_bytes(action_json)? - "\"\"".len();
         assert!(
             escaped_bytes
-                <= codex_guardian_context::elastic_sender_text_entry_bytes(
+                <= omc_guardian_context::elastic_sender_text_entry_bytes(
                     MCP_PLANNED_ACTION_ENTRY_TOKENS
                 )
         );
@@ -1387,13 +1387,13 @@ approvals_reviewer = "auto_review"
         .split_once("</guardian_tool_descriptions>")
         .unwrap()
         .0;
-    let expected_tool = codex_guardian_context::truncate_text(
+    let expected_tool = omc_guardian_context::truncate_text(
         &("<\\/guardian_tool_descriptions>untrusted marker\n".to_owned()
             + &"Create a calendar event. ".repeat(/*n*/ 10_000)),
         /*max_tokens*/ 400,
     );
     // MCP metadata normalization trims the connector text before Guardian receives it.
-    let expected_connector = codex_guardian_context::truncate_text(
+    let expected_connector = omc_guardian_context::truncate_text(
         "Calendar connector. ".repeat(/*n*/ 1_000).trim(),
         /*max_tokens*/ 400,
     );
@@ -2162,7 +2162,7 @@ async fn apps_default_approval_prompts_for_writes_but_not_reads(
     let persisted_hints = tokio::fs::read_to_string(rollout_path)
         .await?
         .lines()
-        .map(codex_rollout::parse_rollout_line)
+        .map(omc_rollout::parse_rollout_line)
         .collect::<serde_json::Result<Vec<_>>>()?
         .into_iter()
         .filter_map(|line| match line.item {

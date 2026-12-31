@@ -3,15 +3,15 @@ use std::time::Duration;
 use anyhow::Result;
 use app_test_support::TestAppServer;
 use app_test_support::to_response;
-use codex_app_server_protocol::EnvironmentAddResponse;
-use codex_app_server_protocol::EnvironmentConnectionNotification;
-use codex_app_server_protocol::EnvironmentInfoResponse;
-use codex_app_server_protocol::EnvironmentShellInfo;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::TurnEnvironmentParams;
+use omc_app_server_protocol::EnvironmentAddResponse;
+use omc_app_server_protocol::EnvironmentConnectionNotification;
+use omc_app_server_protocol::EnvironmentInfoResponse;
+use omc_app_server_protocol::EnvironmentShellInfo;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::TurnEnvironmentParams;
 use futures::SinkExt;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -103,7 +103,7 @@ async fn selected_environment_emits_connection_lifecycle_notifications() -> Resu
 
     let environment = TurnEnvironmentParams {
         environment_id: "remote-a".to_string(),
-        cwd: codex_utils_absolute_path::AbsolutePathBuf::try_from(codex_home.path().to_path_buf())?
+        cwd: omc_utils_absolute_path::AbsolutePathBuf::try_from(codex_home.path().to_path_buf())?
             .into(),
         runtime_workspace_roots: None,
     };

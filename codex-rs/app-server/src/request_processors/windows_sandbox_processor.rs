@@ -1,8 +1,8 @@
 use super::*;
 #[cfg(target_os = "windows")]
 use anyhow::Context as _;
-use codex_protocol::sandbox::SandboxType;
-use codex_utils_path_uri::PathUri;
+use omc_protocol::sandbox::SandboxType;
+use omc_utils_path_uri::PathUri;
 
 #[derive(Clone)]
 pub(crate) struct WindowsSandboxRequestProcessor {
@@ -19,7 +19,7 @@ impl WindowsSandboxRequestProcessor {
         config: Arc<Config>,
         config_manager: ConfigManager,
     ) -> Self {
-        codex_core::windows_sandbox::log_windows_sandbox_startup(&config);
+        omc_core::windows_sandbox::log_windows_sandbox_startup(&config);
         Self {
             outgoing,
             config,
@@ -34,7 +34,7 @@ impl WindowsSandboxRequestProcessor {
         request_id: &ConnectionRequestId,
     ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
         #[cfg(target_os = "windows")]
-        if codex_windows_sandbox::registered_core_requested()
+        if omc_windows_sandbox::registered_core_requested()
             && self.config.effective_local_windows_sandbox_type() != SandboxType::WindowsMxc
             && matches!(
                 WindowsSandboxLevel::from_config(&self.config),
@@ -49,7 +49,7 @@ impl WindowsSandboxRequestProcessor {
                 processor.registration_refresh.get_or_init(|| async {
                     let config = Arc::clone(&processor.config);
                     let result = tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
-                        if !codex_windows_sandbox::registered_core_needs_refresh(&config.codex_home)? {
+                        if !omc_windows_sandbox::registered_core_needs_refresh(&config.codex_home)? {
                             return Ok(());
                         }
                         let env_map = std::env::vars().collect();
@@ -57,11 +57,11 @@ impl WindowsSandboxRequestProcessor {
                         let (settings, listeners) = match config.permissions.network.as_ref() {
                             Some(network) => network.windows_sandbox_proxy_listeners()?,
                             None => (
-                                codex_windows_sandbox::WindowsSandboxProvisioningSettings::from_environment(&policy, &env_map),
-                                codex_windows_sandbox::WindowsSandboxProxyListeners::from_environment(&policy, &env_map),
+                                omc_windows_sandbox::WindowsSandboxProvisioningSettings::from_environment(&policy, &env_map),
+                                omc_windows_sandbox::WindowsSandboxProxyListeners::from_environment(&policy, &env_map),
                             ),
                         };
-                        codex_windows_sandbox::refresh_registered_core_via_service(
+                        omc_windows_sandbox::refresh_registered_core_via_service(
                             &config.codex_home, settings, listeners,
                         )?;
                         Ok(())
@@ -153,7 +153,7 @@ impl WindowsSandboxRequestProcessor {
                 // the caller's resolved configuration instead of loading auth in the service.
                 #[cfg(target_os = "windows")]
                 if setup_mode == CoreWindowsSandboxSetupMode::Elevated
-                    && (codex_windows_sandbox::registered_core_requested()
+                    && (omc_windows_sandbox::registered_core_requested()
                         || config.features.enabled(Feature::WindowsSandboxService))
                 {
                     let provisioning = match config
@@ -163,22 +163,22 @@ impl WindowsSandboxRequestProcessor {
                         .map_or_else(
                             || {
                                 Ok((
-                                    codex_windows_sandbox::WindowsSandboxProvisioningSettings::from_environment(
+                                    omc_windows_sandbox::WindowsSandboxProvisioningSettings::from_environment(
                                         &setup_request.permission_profile,
                                         &setup_request.env_map,
                                     ),
-                                    codex_windows_sandbox::WindowsSandboxProxyListeners::from_environment(
+                                    omc_windows_sandbox::WindowsSandboxProxyListeners::from_environment(
                                         &setup_request.permission_profile,
                                         &setup_request.env_map,
                                     ),
                                 ))
                             },
-                            codex_core::config::NetworkProxySpec::windows_sandbox_proxy_listeners,
+                            omc_core::config::NetworkProxySpec::windows_sandbox_proxy_listeners,
                         )
                     {
                         Ok(provisioning) => Some(provisioning),
                         Err(error) => {
-                            if codex_windows_sandbox::registered_core_requested() {
+                            if omc_windows_sandbox::registered_core_requested() {
                                 return Err(error).context("registered Core requires service-compatible proxy settings");
                             }
                             warn!(
@@ -193,19 +193,19 @@ impl WindowsSandboxRequestProcessor {
                         tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
                             if matches!(
                                 &service_setup_request.permission_profile,
-                                codex_protocol::models::PermissionProfile::Disabled
+                                omc_protocol::models::PermissionProfile::Disabled
                             ) {
                                 // Only registered Core needs service provisioning for full access;
                                 // legacy setup keeps using the shared setup path below.
-                                if !codex_windows_sandbox::registered_core_requested() {
+                                if !omc_windows_sandbox::registered_core_requested() {
                                     return Ok(());
                                 }
                             } else {
-                                let Ok(permissions) = codex_windows_sandbox::ResolvedWindowsSandboxPermissions::try_from_permission_profile_for_workspace_roots(
+                                let Ok(permissions) = omc_windows_sandbox::ResolvedWindowsSandboxPermissions::try_from_permission_profile_for_workspace_roots(
                                     &service_setup_request.permission_profile,
                                     &service_setup_request.workspace_roots,
                                 ) else {
-                                    anyhow::ensure!(!codex_windows_sandbox::registered_core_requested(),
+                                    anyhow::ensure!(!omc_windows_sandbox::registered_core_requested(),
                                         "registered Core requires a service-compatible sandbox policy");
                                     // The existing setup path can still succeed for completed
                                     // provisioning without resolving the current profile.
@@ -215,12 +215,12 @@ impl WindowsSandboxRequestProcessor {
                                     &service_setup_request.command_cwd,
                                 )?;
                             }
-                            if codex_windows_sandbox::registered_core_requested() {
-                                codex_windows_sandbox::start_windows_sandbox_service_for_setup()?;
+                            if omc_windows_sandbox::registered_core_requested() {
+                                omc_windows_sandbox::start_windows_sandbox_service_for_setup()?;
                             }
                             // The shared setup path below handles helper fallback and
                             // refreshes workspace ACLs after provisioning.
-                            codex_windows_sandbox::provision_windows_sandbox_via_service(
+                            omc_windows_sandbox::provision_windows_sandbox_via_service(
                                 &service_setup_request.codex_home,
                                 settings,
                                 listeners,
@@ -235,7 +235,7 @@ impl WindowsSandboxRequestProcessor {
                         })
                         .and_then(std::convert::identity)
                         .inspect_err(|error| {
-                            codex_core::windows_sandbox::emit_windows_sandbox_setup_failure_metrics(
+                            omc_core::windows_sandbox::emit_windows_sandbox_setup_failure_metrics(
                                 setup_mode,
                                 service_setup_start.elapsed(),
                                 error,
@@ -243,7 +243,7 @@ impl WindowsSandboxRequestProcessor {
                         })?;
                     }
                 }
-                codex_core::windows_sandbox::run_windows_sandbox_setup(setup_request).await
+                omc_core::windows_sandbox::run_windows_sandbox_setup(setup_request).await
             }
             .await;
             let notification = WindowsSandboxSetupCompletedNotification {
@@ -293,17 +293,17 @@ mod setup_config_tests;
 
 /// Resolves the requested API mode after checking that managed requirements allow it.
 fn resolve_allowed_windows_sandbox_setup_mode(
-    requirements: &codex_config::ConfigRequirements,
+    requirements: &omc_config::ConfigRequirements,
     requested_mode: WindowsSandboxSetupMode,
 ) -> Result<CoreWindowsSandboxSetupMode, JSONRPCErrorError> {
     let (setup_mode, config_mode) = match requested_mode {
         WindowsSandboxSetupMode::Elevated => (
             CoreWindowsSandboxSetupMode::Elevated,
-            codex_config::types::WindowsSandboxModeToml::Elevated,
+            omc_config::types::WindowsSandboxModeToml::Elevated,
         ),
         WindowsSandboxSetupMode::Unelevated => (
             CoreWindowsSandboxSetupMode::Unelevated,
-            codex_config::types::WindowsSandboxModeToml::Unelevated,
+            omc_config::types::WindowsSandboxModeToml::Unelevated,
         ),
     };
     requirements
@@ -355,10 +355,10 @@ fn determine_windows_sandbox_readiness_from_state(
 mod tests {
     use super::*;
     use crate::error_code::INVALID_REQUEST_ERROR_CODE;
-    use codex_config::ConfigRequirements;
-    use codex_config::Constrained;
-    use codex_config::ConstrainedWithSource;
-    use codex_config::types::WindowsSandboxModeToml;
+    use omc_config::ConfigRequirements;
+    use omc_config::Constrained;
+    use omc_config::ConstrainedWithSource;
+    use omc_config::types::WindowsSandboxModeToml;
 
     #[test]
     fn resolve_allowed_windows_sandbox_setup_mode_rejects_disallowed_mode() {

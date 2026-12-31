@@ -1,11 +1,11 @@
 //! Covers literal instruction templates and missing-versus-empty inputs.
 
 use super::*;
-use codex_protocol::openai_models::AsyncCompactionMessages;
-use codex_protocol::openai_models::ConfigShellToolType;
-use codex_protocol::openai_models::ModelMessages;
-use codex_protocol::openai_models::ModelVisibility;
-use codex_protocol::openai_models::TruncationPolicyConfig;
+use omc_protocol::openai_models::AsyncCompactionMessages;
+use omc_protocol::openai_models::ConfigShellToolType;
+use omc_protocol::openai_models::ModelMessages;
+use omc_protocol::openai_models::ModelVisibility;
+use omc_protocol::openai_models::TruncationPolicyConfig;
 use pretty_assertions::assert_eq;
 
 fn test_model(model_messages: Option<ModelMessages>) -> ModelInfo {
@@ -159,7 +159,7 @@ fn intelligent_ui_requires_a_complete_nonblank_guide_within_the_byte_limit() {
         assert_eq!(
             messages
                 .intelligent_ui_instructions()
-                .map(codex_utils_cached_str::CodexCachedStr::as_str),
+                .map(omc_utils_cached_str::CodexCachedStr::as_str),
             expected
         );
     }

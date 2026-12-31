@@ -2,18 +2,18 @@
 //! Each case uses an isolated process so SQLite workers share its tracing collector.
 
 use assert_matches::assert_matches;
-use codex_core::RecoverTurnRequest;
-use codex_core::StartIfIdleSubmission;
-use codex_core::StartThreadOptions;
-use codex_core::SteerSubmission;
-use codex_core::TurnInputRequest;
-use codex_core::TurnInputSubmission;
-use codex_protocol::dynamic_tools::DynamicToolFunctionSpec;
-use codex_protocol::dynamic_tools::DynamicToolResponse;
-use codex_protocol::dynamic_tools::DynamicToolSpec;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::user_input::UserInput;
+use omc_core::RecoverTurnRequest;
+use omc_core::StartIfIdleSubmission;
+use omc_core::StartThreadOptions;
+use omc_core::SteerSubmission;
+use omc_core::TurnInputRequest;
+use omc_core::TurnInputSubmission;
+use omc_protocol::dynamic_tools::DynamicToolFunctionSpec;
+use omc_protocol::dynamic_tools::DynamicToolResponse;
+use omc_protocol::dynamic_tools::DynamicToolSpec;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::user_input::UserInput;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_function_call;
@@ -84,7 +84,7 @@ async fn steer_joins_existing_turn_without_extending_sampling(
             tracing_opentelemetry::layer()
                 .with_tracer(telemetry.tracer("turn-phase-test"))
                 .with_filter(tracing_subscriber::filter::filter_fn(
-                    codex_otel::OtelProvider::trace_export_filter,
+                    omc_otel::OtelProvider::trace_export_filter,
                 )),
         )
         .try_init()?;
@@ -103,12 +103,12 @@ async fn steer_joins_existing_turn_without_extending_sampling(
         .with_config(move |config| {
             config
                 .features
-                .enable(codex_features::Feature::RuntimeMetrics)
+                .enable(omc_features::Feature::RuntimeMetrics)
                 .expect("runtime metrics feature can be configured");
             config
                 .features
                 .set_enabled(
-                    codex_features::Feature::CriticalPathTiming,
+                    omc_features::Feature::CriticalPathTiming,
                     critical_path_timing,
                 )
                 .expect("critical path capture can be configured independently");
@@ -139,7 +139,7 @@ async fn steer_joins_existing_turn_without_extending_sampling(
     let initial = tracing::info_span!(parent: None, "initial_request");
     test.codex
         .start_or_steer_turn(
-            input("Start checking").with_trace(codex_otel::span_w3c_trace_context(&initial)),
+            input("Start checking").with_trace(omc_otel::span_w3c_trace_context(&initial)),
         )
         .await?;
     let EventMsg::DynamicToolCallRequest(call) = wait_for_event(&test.codex, |event| {
@@ -151,14 +151,14 @@ async fn steer_joins_existing_turn_without_extending_sampling(
     };
     first.single_request();
     let timing_start = std::time::Instant::now();
-    let observe_timing = codex_core::test_support::observe_turn_timing(&test.codex)
+    let observe_timing = omc_core::test_support::observe_turn_timing(&test.codex)
         .await
         .expect("active turn");
     // The tool is still blocked. Sampling must already be exportable, even though
     // the dispatch future and its trace remain alive until the host responds.
     let sampling = wait_for_span(&exported, |span| span.name == "codex.sampling").await?;
     let steer = tracing::info_span!(parent: None, "steer_request");
-    let request = input("New question").with_trace(codex_otel::span_w3c_trace_context(&steer));
+    let request = input("New question").with_trace(omc_otel::span_w3c_trace_context(&steer));
     match finish {
         Finish::Reply => assert_matches!(
             test.codex.start_or_steer_turn(request).await?,
@@ -174,7 +174,7 @@ async fn steer_joins_existing_turn_without_extending_sampling(
     assert!(matches!(
         test.codex
             .steer_turn(
-                input("Stale steer").with_trace(codex_otel::span_w3c_trace_context(&stale)),
+                input("Stale steer").with_trace(omc_otel::span_w3c_trace_context(&stale)),
                 "stale-turn".to_string(),
             )
             .await?,
@@ -234,7 +234,7 @@ async fn steer_joins_existing_turn_without_extending_sampling(
                     .recover_turn_if_idle(RecoverTurnRequest {
                         turn_id: call.turn_id.clone(),
                         thread_settings: Default::default(),
-                        trace: codex_otel::span_w3c_trace_context(&recovery),
+                        trace: omc_otel::span_w3c_trace_context(&recovery),
                         prompt_cache_ttl: None,
                         cyber_access_program: None,
                     })

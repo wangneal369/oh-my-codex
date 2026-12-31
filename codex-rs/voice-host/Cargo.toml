@@ -1,11 +1,11 @@
 [package]
-name = "codex-voice-host"
+name = "omc-voice-host"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "codex-voice-host"
+name = "omc-voice-host"
 path = "src/main.rs"
 
 # These tests need a correctly linked helper and a matching prepared runtime.
@@ -19,8 +19,8 @@ test = false
 workspace = true
 
 [dependencies]
-codex-process-hardening = { workspace = true }
-codex-realtime-webrtc = { workspace = true }
+omc-process-hardening = { workspace = true }
+omc-realtime-webrtc = { workspace = true }
 futures = { workspace = true }
 libloading = "=0.8.9"
 rand = { workspace = true }
@@ -40,8 +40,8 @@ sonora = { version = "=0.2.0", default-features = false }
 
 [dev-dependencies]
 anyhow = { workspace = true }
-codex-install-context = { workspace = true }
-codex-utils-cargo-bin = { workspace = true }
+omc-install-context = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
 p384 = { version = "0.13.1", default-features = false, features = ["ecdsa", "std"] }
 sha2 = { workspace = true }
 pretty_assertions = { workspace = true }

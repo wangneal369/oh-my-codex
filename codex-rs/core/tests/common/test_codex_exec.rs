@@ -1,4 +1,4 @@
-use codex_login::CODEX_API_KEY_ENV_VAR;
+use omc_login::CODEX_API_KEY_ENV_VAR;
 use std::path::Path;
 use tempfile::TempDir;
 use wiremock::MockServer;
@@ -11,14 +11,14 @@ pub struct TestCodexExecBuilder {
 impl TestCodexExecBuilder {
     pub fn cmd(&self) -> assert_cmd::Command {
         let mut cmd = assert_cmd::Command::new(
-            codex_utils_cargo_bin::cargo_bin("codex-exec")
+            omc_utils_cargo_bin::cargo_bin("codex-exec")
                 .expect("should find binary for codex-exec"),
         );
         cmd.current_dir(self.cwd.path())
             // A suite can run many CLI processes. Each only needs a small runtime.
             .env("TOKIO_WORKER_THREADS", "2")
-            .env("CODEX_HOME", self.home.path())
-            .env("CODEX_SQLITE_HOME", self.home.path())
+            .env("OMC_HOME", self.home.path())
+            .env("OMC_SQLITE_HOME", self.home.path())
             .env(CODEX_API_KEY_ENV_VAR, "dummy");
         cmd
     }

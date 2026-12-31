@@ -14,41 +14,41 @@ use crate::PluginsManager;
 use crate::http_client_selector::HttpClientSelector;
 use crate::remote::RemotePluginClientCache;
 use crate::remote::RemotePluginServiceConfig;
-use codex_config::LoaderOverrides;
-use codex_config::NoopThreadConfigLoader;
-use codex_config::loader::load_config_layers_state;
-use codex_exec_server::LOCAL_FS;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_http_client::RequestBuilder;
-use codex_http_client::RouteAwareClientPool;
-use codex_login::AuthHeaders;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::ExternalAuth;
-use codex_login::ExternalAuthFuture;
-use codex_login::ExternalAuthRefreshContext;
-use codex_login::auth::BedrockAccessKeysAuth;
-use codex_login::auth::BedrockApiKeyAuth;
-use codex_login::test_support::auth_manager_from_optional_auth;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::protocol::Product;
-use codex_protocol::protocol::SkillScope;
-use codex_runtime_agent_instance::RuntimeAuthSlot;
-use codex_skills::LoadedSkillRoot;
-use codex_skills::LoadedSkills;
-use codex_skills::SkillError;
-use codex_skills::SkillLoadFuture;
-use codex_skills::SkillMetadata;
-use codex_skills::SkillRootLoadRequest;
-use codex_skills::SkillRootLoader;
-use codex_skills::parse_skill_frontmatter_metadata;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
-use codex_utils_plugins::PluginSkillRoot;
-use codex_utils_plugins::SkillDiscoveryMode;
-use codex_utils_plugins::migrated_command_skills_root;
+use omc_config::LoaderOverrides;
+use omc_config::NoopThreadConfigLoader;
+use omc_config::loader::load_config_layers_state;
+use omc_exec_server::LOCAL_FS;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_http_client::RequestBuilder;
+use omc_http_client::RouteAwareClientPool;
+use omc_login::AuthHeaders;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::ExternalAuth;
+use omc_login::ExternalAuthFuture;
+use omc_login::ExternalAuthRefreshContext;
+use omc_login::auth::BedrockAccessKeysAuth;
+use omc_login::auth::BedrockApiKeyAuth;
+use omc_login::test_support::auth_manager_from_optional_auth;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::protocol::Product;
+use omc_protocol::protocol::SkillScope;
+use omc_runtime_agent_instance::RuntimeAuthSlot;
+use omc_skills::LoadedSkillRoot;
+use omc_skills::LoadedSkills;
+use omc_skills::SkillError;
+use omc_skills::SkillLoadFuture;
+use omc_skills::SkillMetadata;
+use omc_skills::SkillRootLoadRequest;
+use omc_skills::SkillRootLoader;
+use omc_skills::parse_skill_frontmatter_metadata;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
+use omc_utils_plugins::PluginSkillRoot;
+use omc_utils_plugins::SkillDiscoveryMode;
+use omc_utils_plugins::migrated_command_skills_root;
 use http::Method;
 use toml::Value;
 
@@ -58,7 +58,7 @@ pub(crate) const TEST_CURATED_PLUGIN_CACHE_VERSION: &str = "01234567";
 #[cfg(windows)]
 /// Model redirected directories without requiring Windows symlink privileges.
 pub(crate) fn create_directory_junction(target: &Path, alias: &Path) {
-    let output = codex_utils_process::background_command("cmd")
+    let output = omc_utils_process::background_command("cmd")
         .args(["/D", "/C", "mklink", "/J"])
         .arg(alias)
         .arg(target)
@@ -374,7 +374,7 @@ impl HttpClientSelector for RecordingHttpClientSelector {
         &self,
         method: Method,
         url: &str,
-        binding: &codex_http_client::NetworkPolicy,
+        binding: &omc_http_client::NetworkPolicy,
     ) -> Option<RequestBuilder> {
         self.record_url(url);
         self.delegate.request_for_account(method, url, binding)
@@ -563,7 +563,7 @@ pub(crate) async fn load_plugins_config(codex_home: &Path, cwd: &Path) -> Plugin
         config_layer_stack,
         effective_config
             .clone()
-            .try_into::<codex_config::config_toml::ConfigToml>()
+            .try_into::<omc_config::config_toml::ConfigToml>()
             .unwrap()
             .plugins,
         model_provider_id,

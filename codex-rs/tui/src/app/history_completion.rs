@@ -1,10 +1,10 @@
 //! Split older items at turn boundaries so each terminal row is rendered on its owning page.
 //! Item IDs are unique only within their turn.
 
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnItemsView;
-use codex_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnItemsView;
+use omc_app_server_protocol::TurnStatus;
 use std::collections::HashMap;
 
 pub(super) fn group_turn_items<'a>(

@@ -6,27 +6,27 @@ use crate::AgentIdentitySessionFallback;
 use crate::ProviderAuthScope;
 use crate::create_model_provider;
 use crate::test_support::seed_gateway_auth;
-use codex_api::Compression;
-use codex_api::ResponsesClient;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_http_client::ReqwestTransport;
-use codex_login::AuthHeaders;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::auth::AgentIdentityAuthPolicy;
-use codex_login::default_client::ClientRedirectPolicy;
-use codex_login::default_client::create_client_for_route;
-use codex_model_provider_info::GatewayOAuthConfig;
-use codex_model_provider_info::GatewayOAuthDelivery;
-use codex_model_provider_info::GatewayOAuthSettings;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::OAuthCredentialsStore;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::SessionSource;
+use omc_api::Compression;
+use omc_api::ResponsesClient;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_http_client::ReqwestTransport;
+use omc_login::AuthHeaders;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::auth::AgentIdentityAuthPolicy;
+use omc_login::default_client::ClientRedirectPolicy;
+use omc_login::default_client::create_client_for_route;
+use omc_model_provider_info::GatewayOAuthConfig;
+use omc_model_provider_info::GatewayOAuthDelivery;
+use omc_model_provider_info::GatewayOAuthSettings;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::OAuthCredentialsStore;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::SessionSource;
 use http::HeaderMap;
 use http::HeaderName;
 use http::HeaderValue;
@@ -200,11 +200,11 @@ async fn gateway_credentials_accompany_primary_auth_in_models_and_responses() {
 
 #[tokio::test]
 async fn gateway_preserves_runtime_auth_and_rejects_header_collisions() {
-    use codex_features::RuntimeAuthMode;
-    use codex_runtime_agent_instance::AgentHostAuthorization;
-    use codex_runtime_agent_instance::RuntimeAuthManager;
-    use codex_runtime_agent_instance::RuntimeRegistrationMetadata;
-    use codex_runtime_agent_instance::RuntimeRole;
+    use omc_features::RuntimeAuthMode;
+    use omc_runtime_agent_instance::AgentHostAuthorization;
+    use omc_runtime_agent_instance::RuntimeAuthManager;
+    use omc_runtime_agent_instance::RuntimeRegistrationMetadata;
+    use omc_runtime_agent_instance::RuntimeRole;
 
     for mode in [RuntimeAuthMode::DualHeader, RuntimeAuthMode::AssertionOnly] {
         let server = MockServer::start().await;
@@ -301,7 +301,7 @@ async fn gateway_preserves_runtime_auth_and_rejects_header_collisions() {
                 "authorization"
             }
         };
-        let mut request = codex_http_client::Request::new(http::Method::POST, server.uri());
+        let mut request = omc_http_client::Request::new(http::Method::POST, server.uri());
         request.headers = stale_headers.clone();
         let signed = auth.apply_auth(request).await.unwrap();
         assert_eq!(signed.headers["x-gateway-auth"], "Bearer gateway-token");
@@ -310,7 +310,7 @@ async fn gateway_preserves_runtime_auth_and_rejects_header_collisions() {
         let mut collision = stale_headers;
         collision.insert("x-gateway-auth", HeaderValue::from_static("caller-token"));
         assert!(auth.apply_auth_headers(collision.clone()).await.is_err());
-        let mut request = codex_http_client::Request::new(http::Method::POST, server.uri());
+        let mut request = omc_http_client::Request::new(http::Method::POST, server.uri());
         request.headers = collision;
         assert!(auth.apply_auth(request).await.is_err());
         assert_eq!(server.received_requests().await.unwrap().len(), 1);
@@ -426,7 +426,7 @@ async fn models_cache_is_reused_only_for_matching_gateway_configuration() {
     let mut info = ModelProviderInfo {
         model_catalog_url: Some(format!("{}/models", server.uri()).into()),
         http_headers: Some(std::collections::HashMap::from([(
-            codex_login::default_client::RESIDENCY_HEADER_NAME.to_string(),
+            omc_login::default_client::RESIDENCY_HEADER_NAME.to_string(),
             "us".into(),
         )])),
         gateway_oauth: Some(GatewayOAuthConfig::OAuth(GatewayOAuthSettings {
@@ -448,7 +448,7 @@ async fn models_cache_is_reused_only_for_matching_gateway_configuration() {
         ..ModelProviderInfo::create_openai_provider(Some(server.uri()))
     };
     let factory = HttpClientFactory::new(OutboundProxyPolicy::ReqwestDefault);
-    let mut model = codex_models_manager::bundled_models_response()
+    let mut model = omc_models_manager::bundled_models_response()
         .unwrap()
         .models
         .remove(0);
@@ -544,7 +544,7 @@ async fn models_observe_gateway_rotation(instance: ProviderInstance) {
         ProviderInstance::Same => provider,
         ProviderInstance::Separate => create_model_provider(info, Some(primary)),
     };
-    let mut first = codex_models_manager::bundled_models_response()
+    let mut first = omc_models_manager::bundled_models_response()
         .unwrap()
         .models
         .remove(0);
@@ -630,7 +630,7 @@ async fn models_observe_gateway_rotation(instance: ProviderInstance) {
 
 #[tokio::test]
 async fn gateway_setup_errors_are_reported_when_authentication_is_requested() {
-    use codex_models_manager::manager::ModelsEndpointClient;
+    use omc_models_manager::manager::ModelsEndpointClient;
 
     let server = MockServer::start().await;
     let mut info = ModelProviderInfo {
@@ -692,7 +692,7 @@ async fn gateway_setup_errors_are_reported_when_authentication_is_requested() {
         .unwrap();
     assert!(matches!(
         error.details(),
-        codex_protocol::error::CodexErrorDetails::InvalidRequest(_)
+        omc_protocol::error::CodexErrorDetails::InvalidRequest(_)
     ));
     assert!(server.received_requests().await.unwrap().is_empty());
 }
@@ -723,7 +723,7 @@ async fn gateway_login_required_invalidates_the_last_successful_catalog() {
         })),
         ..Default::default()
     };
-    let login_control = codex_login::GatewayLoginControl::for_runtime(&primary.runtime_config());
+    let login_control = omc_login::GatewayLoginControl::for_runtime(&primary.runtime_config());
     login_control.require_explicit_login();
     let gateway = seed_gateway_auth(
         &info,
@@ -738,7 +738,7 @@ async fn gateway_login_required_invalidates_the_last_successful_catalog() {
     // Only the gateway token should enable this fetch; the saved API key is unrelated.
     models.set_api_key_model_discovery_enabled(/*enabled*/ false);
     let factory = HttpClientFactory::new(OutboundProxyPolicy::ReqwestDefault);
-    let catalog = codex_models_manager::bundled_models_response().unwrap();
+    let catalog = omc_models_manager::bundled_models_response().unwrap();
     Mock::given(method("GET"))
         .and(path("/catalog"))
         .and(wiremock::matchers::header("authorization", "Bearer first"))
@@ -763,14 +763,14 @@ async fn gateway_login_required_invalidates_the_last_successful_catalog() {
     assert!(matches!(
         error
             .get_ref()
-            .and_then(|source| source.downcast_ref::<codex_login::GatewayAuthError>()),
-        Some(codex_login::GatewayAuthError::LoginRequired)
+            .and_then(|source| source.downcast_ref::<omc_login::GatewayAuthError>()),
+        Some(omc_login::GatewayAuthError::LoginRequired)
     ));
     assert_eq!(
         models
             .raw_model_catalog(RefreshStrategy::Online, factory.clone())
             .await,
-        codex_protocol::openai_models::ModelsResponse::default()
+        omc_protocol::openai_models::ModelsResponse::default()
     );
     // Recreate the manager to verify persistent invalidation as well as the in-memory result.
     let restarted = provider.models_manager(
@@ -782,7 +782,7 @@ async fn gateway_login_required_invalidates_the_last_successful_catalog() {
         restarted
             .raw_model_catalog(RefreshStrategy::Offline, factory)
             .await,
-        codex_protocol::openai_models::ModelsResponse::default()
+        omc_protocol::openai_models::ModelsResponse::default()
     );
 }
 
@@ -812,7 +812,7 @@ async fn gateway_login_states_stop_request_retries() {
         })),
         ..ModelProviderInfo::create_openai_provider(Some(server.uri()))
     };
-    let login_control = codex_login::GatewayLoginControl::for_runtime(&primary.runtime_config());
+    let login_control = omc_login::GatewayLoginControl::for_runtime(&primary.runtime_config());
     login_control.require_explicit_login();
     let provider = create_model_provider(info, Some(primary));
     let gateway = provider.gateway_auth_manager().unwrap().unwrap();
@@ -828,7 +828,7 @@ async fn gateway_login_states_stop_request_retries() {
             error.to_codex_protocol_error()
         ),
         (
-            codex_login::GatewayAuthError::LoginRequired.to_string(),
+            omc_login::GatewayAuthError::LoginRequired.to_string(),
             None,
             CodexErrorInfo::Other
         ),
@@ -849,7 +849,7 @@ async fn gateway_login_states_stop_request_retries() {
         assert_eq!(
             (error.to_string(), error.retry_delay(/*retry_count*/ 1)),
             (
-                codex_login::GatewayAuthError::LoginInProgress.to_string(),
+                omc_login::GatewayAuthError::LoginInProgress.to_string(),
                 None
             ),
         );

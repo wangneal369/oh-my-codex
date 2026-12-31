@@ -2,51 +2,51 @@ use super::config_processor::reload_user_config;
 use super::*;
 use crate::error_code::internal_error;
 use crate::error_code::invalid_request;
-use codex_analytics::PluginEventMetadata;
-use codex_analytics::PluginInstallSource;
-use codex_app_server_protocol::PluginAvailability;
-use codex_app_server_protocol::PluginSharePrincipalRole;
-use codex_app_server_protocol::PluginShareTargetRole;
-use codex_config::types::McpServerConfig;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_config::types::PluginsConfigToml;
-use codex_core::McpRefreshReason;
-use codex_core_plugins::MarketplaceSources;
-use codex_core_plugins::OPENAI_CURATED_MARKETPLACE_NAME;
-use codex_core_plugins::PluginListBackgroundTaskOptions;
-use codex_core_plugins::PluginMarketplaceContext;
-use codex_core_plugins::RemotePluginInstallRequest;
-use codex_core_plugins::RemotePluginOperationError;
-use codex_core_plugins::RemotePluginOperationErrorKind;
-use codex_core_plugins::is_openai_curated_marketplace_name;
-use codex_core_plugins::loader::load_configured_plugin_mcp_servers;
-use codex_core_plugins::manifest::is_agent_plugin_manifest;
-use codex_core_plugins::remote::REMOTE_CREATED_BY_ME_MARKETPLACE_NAME;
-use codex_core_plugins::remote::REMOTE_GLOBAL_MARKETPLACE_NAME;
-use codex_core_plugins::remote::REMOTE_WORKSPACE_MARKETPLACE_NAME;
-use codex_core_plugins::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_MARKETPLACE_NAME;
-use codex_core_plugins::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_PRIVATE_MARKETPLACE_NAME;
-use codex_core_plugins::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_UNLISTED_MARKETPLACE_NAME;
-use codex_core_plugins::remote::RemoteAppTemplateUnavailableReason;
-use codex_core_plugins::remote::RemotePluginCatalogCacheMode;
-use codex_core_plugins::remote::RemotePluginScope;
-use codex_core_plugins::remote::is_valid_remote_plugin_id;
-use codex_core_plugins::remote::validate_remote_plugin_id;
-use codex_core_plugins::remote_bundle::PluginInstallTelemetry;
-use codex_core_plugins::remote_bundle::RemotePluginBundleInstallError;
-use codex_mcp::McpOAuthLoginSupport;
-use codex_mcp::McpRuntimeContext;
-use codex_mcp::oauth_login_support;
-use codex_mcp::resolve_oauth_callback;
-use codex_mcp::should_retry_without_scopes;
-use codex_plugin::PluginId;
-use codex_plugin::PluginTelemetryMetadata;
-use codex_rmcp_client::McpOAuthClientRegistration;
-use codex_rmcp_client::OAuthDiscoveryTimeout;
-use codex_rmcp_client::StreamableHttpRedirectMode;
-use codex_rmcp_client::perform_oauth_login_silent;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_analytics::PluginEventMetadata;
+use omc_analytics::PluginInstallSource;
+use omc_app_server_protocol::PluginAvailability;
+use omc_app_server_protocol::PluginSharePrincipalRole;
+use omc_app_server_protocol::PluginShareTargetRole;
+use omc_config::types::McpServerConfig;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_config::types::PluginsConfigToml;
+use omc_core::McpRefreshReason;
+use omc_core_plugins::MarketplaceSources;
+use omc_core_plugins::OPENAI_CURATED_MARKETPLACE_NAME;
+use omc_core_plugins::PluginListBackgroundTaskOptions;
+use omc_core_plugins::PluginMarketplaceContext;
+use omc_core_plugins::RemotePluginInstallRequest;
+use omc_core_plugins::RemotePluginOperationError;
+use omc_core_plugins::RemotePluginOperationErrorKind;
+use omc_core_plugins::is_openai_curated_marketplace_name;
+use omc_core_plugins::loader::load_configured_plugin_mcp_servers;
+use omc_core_plugins::manifest::is_agent_plugin_manifest;
+use omc_core_plugins::remote::REMOTE_CREATED_BY_ME_MARKETPLACE_NAME;
+use omc_core_plugins::remote::REMOTE_GLOBAL_MARKETPLACE_NAME;
+use omc_core_plugins::remote::REMOTE_WORKSPACE_MARKETPLACE_NAME;
+use omc_core_plugins::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_MARKETPLACE_NAME;
+use omc_core_plugins::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_PRIVATE_MARKETPLACE_NAME;
+use omc_core_plugins::remote::REMOTE_WORKSPACE_SHARED_WITH_ME_UNLISTED_MARKETPLACE_NAME;
+use omc_core_plugins::remote::RemoteAppTemplateUnavailableReason;
+use omc_core_plugins::remote::RemotePluginCatalogCacheMode;
+use omc_core_plugins::remote::RemotePluginScope;
+use omc_core_plugins::remote::is_valid_remote_plugin_id;
+use omc_core_plugins::remote::validate_remote_plugin_id;
+use omc_core_plugins::remote_bundle::PluginInstallTelemetry;
+use omc_core_plugins::remote_bundle::RemotePluginBundleInstallError;
+use omc_mcp::McpOAuthLoginSupport;
+use omc_mcp::McpRuntimeContext;
+use omc_mcp::oauth_login_support;
+use omc_mcp::resolve_oauth_callback;
+use omc_mcp::should_retry_without_scopes;
+use omc_plugin::PluginId;
+use omc_plugin::PluginTelemetryMetadata;
+use omc_rmcp_client::McpOAuthClientRegistration;
+use omc_rmcp_client::OAuthDiscoveryTimeout;
+use omc_rmcp_client::StreamableHttpRedirectMode;
+use omc_rmcp_client::perform_oauth_login_silent;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 
 mod local;
 mod reconcile;
@@ -68,11 +68,11 @@ pub(crate) struct PluginRequestProcessor {
     analytics_events_client: AnalyticsEventsClient,
     config_manager: ConfigManager,
     on_effective_plugins_changed:
-        Arc<dyn Fn(codex_core_plugins::EffectivePluginsChange) + Send + Sync>,
+        Arc<dyn Fn(omc_core_plugins::EffectivePluginsChange) + Send + Sync>,
 }
 
 fn plugin_skills_to_info<'a>(
-    skills: impl IntoIterator<Item = &'a codex_skills::SkillMetadata>,
+    skills: impl IntoIterator<Item = &'a omc_skills::SkillMetadata>,
     disabled_skill_paths: &HashSet<PathUri>,
 ) -> Vec<SkillSummary> {
     skills
@@ -82,7 +82,7 @@ fn plugin_skills_to_info<'a>(
             description: skill.description.clone(),
             short_description: skill.short_description.clone(),
             interface: skill.interface.clone().map(|interface| {
-                codex_app_server_protocol::SkillInterface {
+                omc_app_server_protocol::SkillInterface {
                     display_name: interface.display_name,
                     short_description: interface.short_description,
                     icon_small: interface.icon_small,
@@ -152,7 +152,7 @@ fn marketplace_plugin_source_to_info(source: MarketplacePluginSource) -> PluginS
 fn load_shared_plugin_ids_by_local_path(
     config: &Config,
 ) -> Result<std::collections::BTreeMap<AbsolutePathBuf, String>, JSONRPCErrorError> {
-    codex_core_plugins::remote::load_plugin_share_remote_ids_by_local_path(
+    omc_core_plugins::remote::load_plugin_share_remote_ids_by_local_path(
         config.codex_home.as_path(),
     )
     .map_err(|err| {
@@ -197,8 +197,8 @@ fn share_context_for_source(
 }
 
 fn convert_configured_marketplace_plugin_to_plugin_summary(
-    plugin: codex_core_plugins::ConfiguredMarketplacePlugin,
-    manager: &codex_core_plugins::PluginsManager,
+    plugin: omc_core_plugins::ConfiguredMarketplacePlugin,
+    manager: &omc_core_plugins::PluginsManager,
     shared_plugin_ids_by_local_path: &std::collections::BTreeMap<AbsolutePathBuf, String>,
 ) -> PluginSummary {
     let share_context = share_context_for_source(&plugin.source, shared_plugin_ids_by_local_path);
@@ -289,32 +289,32 @@ fn installed_plugin_names(plugins: &[PluginSummary]) -> HashSet<String> {
 
 fn remote_plugin_share_discoverability(
     discoverability: PluginShareDiscoverability,
-) -> codex_core_plugins::remote::RemotePluginShareDiscoverability {
+) -> omc_core_plugins::remote::RemotePluginShareDiscoverability {
     match discoverability {
         PluginShareDiscoverability::Listed => {
-            codex_core_plugins::remote::RemotePluginShareDiscoverability::Listed
+            omc_core_plugins::remote::RemotePluginShareDiscoverability::Listed
         }
         PluginShareDiscoverability::Unlisted => {
-            codex_core_plugins::remote::RemotePluginShareDiscoverability::Unlisted
+            omc_core_plugins::remote::RemotePluginShareDiscoverability::Unlisted
         }
         PluginShareDiscoverability::Private => {
-            codex_core_plugins::remote::RemotePluginShareDiscoverability::Private
+            omc_core_plugins::remote::RemotePluginShareDiscoverability::Private
         }
     }
 }
 
 fn remote_plugin_share_update_discoverability(
     discoverability: PluginShareUpdateDiscoverability,
-) -> codex_core_plugins::remote::RemotePluginShareUpdateDiscoverability {
+) -> omc_core_plugins::remote::RemotePluginShareUpdateDiscoverability {
     match discoverability {
         PluginShareUpdateDiscoverability::Listed => {
-            codex_core_plugins::remote::RemotePluginShareUpdateDiscoverability::Listed
+            omc_core_plugins::remote::RemotePluginShareUpdateDiscoverability::Listed
         }
         PluginShareUpdateDiscoverability::Unlisted => {
-            codex_core_plugins::remote::RemotePluginShareUpdateDiscoverability::Unlisted
+            omc_core_plugins::remote::RemotePluginShareUpdateDiscoverability::Unlisted
         }
         PluginShareUpdateDiscoverability::Private => {
-            codex_core_plugins::remote::RemotePluginShareUpdateDiscoverability::Private
+            omc_core_plugins::remote::RemotePluginShareUpdateDiscoverability::Private
         }
     }
 }
@@ -335,28 +335,28 @@ fn validate_client_plugin_share_targets(
 
 fn remote_plugin_share_target_role(
     role: PluginShareTargetRole,
-) -> codex_core_plugins::remote::RemotePluginShareTargetRole {
+) -> omc_core_plugins::remote::RemotePluginShareTargetRole {
     match role {
         PluginShareTargetRole::Reader => {
-            codex_core_plugins::remote::RemotePluginShareTargetRole::Reader
+            omc_core_plugins::remote::RemotePluginShareTargetRole::Reader
         }
         PluginShareTargetRole::Editor => {
-            codex_core_plugins::remote::RemotePluginShareTargetRole::Editor
+            omc_core_plugins::remote::RemotePluginShareTargetRole::Editor
         }
     }
 }
 
 fn plugin_share_principal_role_from_remote(
-    role: codex_core_plugins::remote::RemotePluginSharePrincipalRole,
+    role: omc_core_plugins::remote::RemotePluginSharePrincipalRole,
 ) -> PluginSharePrincipalRole {
     match role {
-        codex_core_plugins::remote::RemotePluginSharePrincipalRole::Reader => {
+        omc_core_plugins::remote::RemotePluginSharePrincipalRole::Reader => {
             PluginSharePrincipalRole::Reader
         }
-        codex_core_plugins::remote::RemotePluginSharePrincipalRole::Editor => {
+        omc_core_plugins::remote::RemotePluginSharePrincipalRole::Editor => {
             PluginSharePrincipalRole::Editor
         }
-        codex_core_plugins::remote::RemotePluginSharePrincipalRole::Owner => {
+        omc_core_plugins::remote::RemotePluginSharePrincipalRole::Owner => {
             PluginSharePrincipalRole::Owner
         }
     }
@@ -364,20 +364,20 @@ fn plugin_share_principal_role_from_remote(
 
 fn remote_plugin_share_targets(
     targets: Vec<PluginShareTarget>,
-) -> Vec<codex_core_plugins::remote::RemotePluginShareTarget> {
+) -> Vec<omc_core_plugins::remote::RemotePluginShareTarget> {
     targets
         .into_iter()
         .map(
-            |target| codex_core_plugins::remote::RemotePluginShareTarget {
+            |target| omc_core_plugins::remote::RemotePluginShareTarget {
                 principal_type: match target.principal_type {
                     PluginSharePrincipalType::User => {
-                        codex_core_plugins::remote::RemotePluginSharePrincipalType::User
+                        omc_core_plugins::remote::RemotePluginSharePrincipalType::User
                     }
                     PluginSharePrincipalType::Group => {
-                        codex_core_plugins::remote::RemotePluginSharePrincipalType::Group
+                        omc_core_plugins::remote::RemotePluginSharePrincipalType::Group
                     }
                     PluginSharePrincipalType::Workspace => {
-                        codex_core_plugins::remote::RemotePluginSharePrincipalType::Workspace
+                        omc_core_plugins::remote::RemotePluginSharePrincipalType::Workspace
                     }
                 },
                 principal_id: target.principal_id,
@@ -388,17 +388,17 @@ fn remote_plugin_share_targets(
 }
 
 fn plugin_share_principal_from_remote(
-    principal: codex_core_plugins::remote::RemotePluginSharePrincipal,
+    principal: omc_core_plugins::remote::RemotePluginSharePrincipal,
 ) -> PluginSharePrincipal {
     PluginSharePrincipal {
         principal_type: match principal.principal_type {
-            codex_core_plugins::remote::RemotePluginSharePrincipalType::User => {
+            omc_core_plugins::remote::RemotePluginSharePrincipalType::User => {
                 PluginSharePrincipalType::User
             }
-            codex_core_plugins::remote::RemotePluginSharePrincipalType::Group => {
+            omc_core_plugins::remote::RemotePluginSharePrincipalType::Group => {
                 PluginSharePrincipalType::Group
             }
-            codex_core_plugins::remote::RemotePluginSharePrincipalType::Workspace => {
+            omc_core_plugins::remote::RemotePluginSharePrincipalType::Workspace => {
                 PluginSharePrincipalType::Workspace
             }
         },
@@ -416,7 +416,7 @@ impl PluginRequestProcessor {
         analytics_events_client: AnalyticsEventsClient,
         config_manager: ConfigManager,
         on_effective_plugins_changed: Arc<
-            dyn Fn(codex_core_plugins::EffectivePluginsChange) + Send + Sync,
+            dyn Fn(omc_core_plugins::EffectivePluginsChange) + Send + Sync,
         >,
     ) -> Self {
         Self {
@@ -530,7 +530,7 @@ impl PluginRequestProcessor {
 
     pub(crate) fn effective_plugins_changed_callback(
         &self,
-    ) -> Arc<dyn Fn(codex_core_plugins::EffectivePluginsChange) + Send + Sync> {
+    ) -> Arc<dyn Fn(omc_core_plugins::EffectivePluginsChange) + Send + Sync> {
         Arc::clone(&self.on_effective_plugins_changed)
     }
 
@@ -634,8 +634,8 @@ impl PluginRequestProcessor {
                 Ok::<
                     (
                         Vec<PluginMarketplaceEntry>,
-                        Vec<codex_app_server_protocol::MarketplaceLoadErrorInfo>,
-                        Vec<codex_core_plugins::ConfiguredMarketplace>,
+                        Vec<omc_app_server_protocol::MarketplaceLoadErrorInfo>,
+                        Vec<omc_core_plugins::ConfiguredMarketplace>,
                     ),
                     MarketplaceError,
                 >((
@@ -666,7 +666,7 @@ impl PluginRequestProcessor {
                     outcome
                         .errors
                         .into_iter()
-                        .map(|err| codex_app_server_protocol::MarketplaceLoadErrorInfo {
+                        .map(|err| omc_app_server_protocol::MarketplaceLoadErrorInfo {
                             marketplace_path: err.path,
                             message: err.message,
                         })
@@ -694,7 +694,7 @@ impl PluginRequestProcessor {
         // TODO(remote plugins): Remove this once remote plugins are ready and vertical plugins are
         // served directly from the normal remote catalog.
         if include_vertical && !config.features.enabled(Feature::RemotePlugin) {
-            match codex_core_plugins::remote::fetch_openai_curated_remote_collection_marketplace(
+            match omc_core_plugins::remote::fetch_openai_curated_remote_collection_marketplace(
                 &remote_plugin_service_config,
                 auth.as_ref(),
                 /*catalog_cache_root*/ None,
@@ -742,7 +742,7 @@ impl PluginRequestProcessor {
         tokio::pin!(featured);
         let mut featured_result = None;
         if !remote_sources.is_empty() {
-            let marketplaces = codex_core_plugins::remote::fetch_remote_marketplaces(
+            let marketplaces = omc_core_plugins::remote::fetch_remote_marketplaces(
                 &remote_plugin_service_config,
                 auth.as_ref(),
                 &remote_sources,
@@ -874,7 +874,7 @@ impl PluginRequestProcessor {
             &context.global_config,
             auth.clone(),
             Some(self.effective_plugins_changed_callback()),
-            codex_core_plugins::InstalledPluginSyncSource::PluginInstalled,
+            omc_core_plugins::InstalledPluginSyncSource::PluginInstalled,
         );
 
         let (mut data, marketplace_load_errors) = self
@@ -913,7 +913,7 @@ impl PluginRequestProcessor {
     async fn convert_remote_plugins<T>(
         &self,
         plugin_policy: &PluginsConfigToml,
-        convert: impl FnOnce(&codex_core_plugins::PluginsManager, &PluginsConfigToml) -> T
+        convert: impl FnOnce(&omc_core_plugins::PluginsManager, &PluginsConfigToml) -> T
         + Send
         + 'static,
     ) -> Result<T, JSONRPCErrorError>
@@ -948,7 +948,7 @@ impl PluginRequestProcessor {
 
     async fn load_local_installed_and_suggested_plugins(
         &self,
-        plugins_manager: Arc<codex_core_plugins::PluginsManager>,
+        plugins_manager: Arc<omc_core_plugins::PluginsManager>,
         config: &Config,
         context: &PluginMarketplaceContext,
         install_suggestion_plugin_names: HashSet<String>,
@@ -956,7 +956,7 @@ impl PluginRequestProcessor {
     ) -> Result<
         (
             Vec<PluginMarketplaceEntry>,
-            Vec<codex_app_server_protocol::MarketplaceLoadErrorInfo>,
+            Vec<omc_app_server_protocol::MarketplaceLoadErrorInfo>,
         ),
         JSONRPCErrorError,
     > {
@@ -971,7 +971,7 @@ impl PluginRequestProcessor {
             Ok::<
                 (
                     Vec<PluginMarketplaceEntry>,
-                    Vec<codex_app_server_protocol::MarketplaceLoadErrorInfo>,
+                    Vec<omc_app_server_protocol::MarketplaceLoadErrorInfo>,
                 ),
                 MarketplaceError,
             >((
@@ -1010,7 +1010,7 @@ impl PluginRequestProcessor {
                 outcome
                     .errors
                     .into_iter()
-                    .map(|err| codex_app_server_protocol::MarketplaceLoadErrorInfo {
+                    .map(|err| omc_app_server_protocol::MarketplaceLoadErrorInfo {
                         marketplace_path: err.path,
                         message: err.message,
                     })
@@ -1032,8 +1032,8 @@ impl PluginRequestProcessor {
 
     async fn load_remote_installed_plugins(
         &self,
-        plugins_manager: Arc<codex_core_plugins::PluginsManager>,
-        plugins_input: &codex_core_plugins::PluginsConfigInput,
+        plugins_manager: Arc<omc_core_plugins::PluginsManager>,
+        plugins_input: &omc_core_plugins::PluginsConfigInput,
         visible_marketplaces: &[&str],
         auth: Option<&CodexAuth>,
     ) -> Vec<RemoteMarketplace> {
@@ -1121,7 +1121,7 @@ impl PluginRequestProcessor {
                     Some(context) => {
                         let remote_plugin_service_config =
                             remote_plugin_service_config(&self.thread_manager, &config)?;
-                        match codex_core_plugins::remote::fetch_remote_plugin_share_context(
+                        match omc_core_plugins::remote::fetch_remote_plugin_share_context(
                             &remote_plugin_service_config,
                             auth.as_ref(),
                             &context.remote_plugin_id,
@@ -1254,7 +1254,7 @@ impl PluginRequestProcessor {
                 let remote_plugin_service_config =
                     remote_plugin_service_config(&self.thread_manager, &config)?;
                 validate_remote_plugin_id(&plugin_name)?;
-                let remote_detail = codex_core_plugins::remote::fetch_remote_plugin_detail(
+                let remote_detail = omc_core_plugins::remote::fetch_remote_plugin_detail(
                     &remote_plugin_service_config,
                     auth.as_ref(),
                     &remote_marketplace_name,
@@ -1268,7 +1268,7 @@ impl PluginRequestProcessor {
                     .app_ids
                     .iter()
                     .cloned()
-                    .map(codex_plugin::AppConnectorId)
+                    .map(omc_plugin::AppConnectorId)
                     .collect::<Vec<_>>();
                 let app_category_by_id = remote_detail
                     .app_manifest
@@ -1319,7 +1319,7 @@ impl PluginRequestProcessor {
         let auth = self.auth_manager.auth().await;
         let remote_plugin_service_config =
             remote_plugin_service_config(&self.thread_manager, &config)?;
-        let remote_skill_detail = codex_core_plugins::remote::fetch_remote_plugin_skill_detail(
+        let remote_skill_detail = omc_core_plugins::remote::fetch_remote_plugin_skill_detail(
             &remote_plugin_service_config,
             auth.as_ref(),
             &remote_marketplace_name,
@@ -1371,11 +1371,11 @@ impl PluginRequestProcessor {
 
         let remote_plugin_service_config =
             remote_plugin_service_config(&self.thread_manager, &config)?;
-        let access_policy = codex_core_plugins::remote::RemotePluginShareAccessPolicy {
+        let access_policy = omc_core_plugins::remote::RemotePluginShareAccessPolicy {
             discoverability: discoverability.map(remote_plugin_share_discoverability),
             share_targets: share_targets.map(remote_plugin_share_targets),
         };
-        let result = codex_core_plugins::remote::save_remote_plugin_share(
+        let result = omc_core_plugins::remote::save_remote_plugin_share(
             &remote_plugin_service_config,
             auth.as_ref(),
             config.codex_home.as_path(),
@@ -1385,7 +1385,7 @@ impl PluginRequestProcessor {
         )
         .await
         .map_err(|err| remote_plugin_catalog_error_to_jsonrpc(err, "save remote plugin share"))?;
-        codex_core_plugins::remote::invalidate_cached_remote_plugin_catalog_scopes(
+        omc_core_plugins::remote::invalidate_cached_remote_plugin_catalog_scopes(
             config.codex_home.as_path(),
             &remote_plugin_service_config,
             auth.as_ref(),
@@ -1420,7 +1420,7 @@ impl PluginRequestProcessor {
 
         let remote_plugin_service_config =
             remote_plugin_service_config(&self.thread_manager, &config)?;
-        let result = codex_core_plugins::remote::update_remote_plugin_share_targets(
+        let result = omc_core_plugins::remote::update_remote_plugin_share_targets(
             &remote_plugin_service_config,
             auth.as_ref(),
             &remote_plugin_id,
@@ -1431,7 +1431,7 @@ impl PluginRequestProcessor {
         .map_err(|err| {
             remote_plugin_catalog_error_to_jsonrpc(err, "update remote plugin share targets")
         })?;
-        codex_core_plugins::remote::invalidate_cached_remote_plugin_catalog_scopes(
+        omc_core_plugins::remote::invalidate_cached_remote_plugin_catalog_scopes(
             config.codex_home.as_path(),
             &remote_plugin_service_config,
             auth.as_ref(),
@@ -1455,7 +1455,7 @@ impl PluginRequestProcessor {
         let (config, auth) = self.load_plugin_share_config_and_auth().await?;
         let remote_plugin_service_config =
             remote_plugin_service_config(&self.thread_manager, &config)?;
-        let shares = codex_core_plugins::remote::list_remote_plugin_shares(
+        let shares = omc_core_plugins::remote::list_remote_plugin_shares(
             &remote_plugin_service_config,
             auth.as_ref(),
             config.codex_home.as_path(),
@@ -1498,7 +1498,7 @@ impl PluginRequestProcessor {
 
         let remote_plugin_service_config =
             remote_plugin_service_config(&self.thread_manager, &config)?;
-        let result = codex_core_plugins::remote::checkout_remote_plugin_share(
+        let result = omc_core_plugins::remote::checkout_remote_plugin_share(
             &remote_plugin_service_config,
             auth.as_ref(),
             config.codex_home.as_path(),
@@ -1530,7 +1530,7 @@ impl PluginRequestProcessor {
 
         let remote_plugin_service_config =
             remote_plugin_service_config(&self.thread_manager, &config)?;
-        codex_core_plugins::remote::delete_remote_plugin_share(
+        omc_core_plugins::remote::delete_remote_plugin_share(
             &remote_plugin_service_config,
             auth.as_ref(),
             config.codex_home.as_path(),
@@ -1538,7 +1538,7 @@ impl PluginRequestProcessor {
         )
         .await
         .map_err(|err| remote_plugin_catalog_error_to_jsonrpc(err, "delete remote plugin share"))?;
-        codex_core_plugins::remote::invalidate_cached_remote_plugin_catalog_scopes(
+        omc_core_plugins::remote::invalidate_cached_remote_plugin_catalog_scopes(
             config.codex_home.as_path(),
             &remote_plugin_service_config,
             auth.as_ref(),
@@ -1835,7 +1835,7 @@ impl PluginRequestProcessor {
                 } else {
                     let plugin_apps = app_ids_needing_auth
                         .into_iter()
-                        .map(codex_plugin::AppConnectorId)
+                        .map(omc_plugin::AppConnectorId)
                         .collect::<Vec<_>>();
                     let app_category_by_id = remote_detail
                         .app_manifest
@@ -1913,7 +1913,7 @@ impl PluginRequestProcessor {
         config: &Config,
         auth: Option<&CodexAuth>,
         _plugin_id: &str,
-        plugin_app_declarations: &[codex_plugin::AppDeclaration],
+        plugin_app_declarations: &[omc_plugin::AppDeclaration],
     ) -> Vec<AppSummary> {
         if plugin_app_declarations.is_empty()
             || !config
@@ -1924,7 +1924,7 @@ impl PluginRequestProcessor {
         }
 
         let plugin_apps =
-            codex_plugin::app_connector_ids_from_declarations(plugin_app_declarations);
+            omc_plugin::app_connector_ids_from_declarations(plugin_app_declarations);
         let app_category_by_id = plugin_app_declarations
             .iter()
             .filter_map(|app| {
@@ -1962,7 +1962,7 @@ impl PluginRequestProcessor {
         );
         for (name, server) in plugin_mcp_servers {
             // EMA uses the account's enterprise grant, never per-plugin OAuth fallback.
-            if !server.enabled || matches!(server.auth, codex_config::types::McpServerAuth::EmaAuth)
+            if !server.enabled || matches!(server.auth, omc_config::types::McpServerAuth::EmaAuth)
             {
                 continue;
             }
@@ -2103,7 +2103,7 @@ impl PluginRequestProcessor {
         params: PluginUninstallParams,
     ) -> Result<PluginUninstallResponse, JSONRPCErrorError> {
         let PluginUninstallParams { plugin_id } = params;
-        if codex_plugin::PluginId::parse(&plugin_id).is_err()
+        if omc_plugin::PluginId::parse(&plugin_id).is_err()
             && !is_valid_remote_plugin_id(&plugin_id)
         {
             return Err(invalid_request("invalid remote plugin id"));
@@ -2234,7 +2234,7 @@ async fn load_plugin_app_summaries(
     _thread_manager: &ThreadManager,
     _config: &Config,
     _auth: Option<&CodexAuth>,
-    plugin_apps: &[codex_plugin::AppConnectorId],
+    plugin_apps: &[omc_plugin::AppConnectorId],
     app_category_by_id: &HashMap<String, String>,
 ) -> Vec<AppSummary> {
     let mut seen_app_ids = HashSet::new();
@@ -2259,7 +2259,7 @@ async fn load_plugin_app_summaries(
 }
 
 fn plugin_app_category_by_id_from_value(value: &serde_json::Value) -> HashMap<String, String> {
-    codex_core_plugins::loader::plugin_app_declarations_from_value(value)
+    omc_core_plugins::loader::plugin_app_declarations_from_value(value)
         .into_iter()
         .filter_map(|app| app.category.map(|category| (app.connector_id.0, category)))
         .collect()
@@ -2268,7 +2268,7 @@ fn plugin_app_category_by_id_from_value(value: &serde_json::Value) -> HashMap<St
 fn remote_marketplace_to_info(
     marketplace: RemoteMarketplace,
     plugin_policy: &PluginsConfigToml,
-    manager: &codex_core_plugins::PluginsManager,
+    manager: &omc_core_plugins::PluginsManager,
 ) -> PluginMarketplaceEntry {
     PluginMarketplaceEntry {
         name: marketplace.name,
@@ -2287,7 +2287,7 @@ fn remote_marketplace_to_info(
 fn installed_remote_plugin_summary_to_info(
     summary: RemoteCatalogPluginSummary,
     plugin_policy: &PluginsConfigToml,
-    manager: &codex_core_plugins::PluginsManager,
+    manager: &omc_core_plugins::PluginsManager,
 ) -> PluginSummary {
     let installation = if summary.installed {
         manager.matching_remote_installation(&summary.id, &summary.remote_plugin_id)
@@ -2300,7 +2300,7 @@ fn installed_remote_plugin_summary_to_info(
 fn remote_plugin_summary_to_info(
     summary: RemoteCatalogPluginSummary,
     plugin_policy: &PluginsConfigToml,
-    installation: Option<codex_core_plugins::store::ActivePluginInstallation>,
+    installation: Option<omc_core_plugins::store::ActivePluginInstallation>,
 ) -> PluginSummary {
     let enabled = summary.enabled && plugin_policy.allows_plugin(&summary.id);
     let (local_version, installed_path) = installation
@@ -2357,25 +2357,25 @@ fn remote_plugin_share_context_to_info(
 }
 
 fn remote_plugin_share_discoverability_to_info(
-    discoverability: codex_core_plugins::remote::RemotePluginShareDiscoverability,
+    discoverability: omc_core_plugins::remote::RemotePluginShareDiscoverability,
 ) -> PluginShareDiscoverability {
     match discoverability {
-        codex_core_plugins::remote::RemotePluginShareDiscoverability::Listed => {
+        omc_core_plugins::remote::RemotePluginShareDiscoverability::Listed => {
             PluginShareDiscoverability::Listed
         }
-        codex_core_plugins::remote::RemotePluginShareDiscoverability::Unlisted => {
+        omc_core_plugins::remote::RemotePluginShareDiscoverability::Unlisted => {
             PluginShareDiscoverability::Unlisted
         }
-        codex_core_plugins::remote::RemotePluginShareDiscoverability::Private => {
+        omc_core_plugins::remote::RemotePluginShareDiscoverability::Private => {
             PluginShareDiscoverability::Private
         }
     }
 }
 
 fn plugin_hook_summary_to_info(
-    hook: codex_core_plugins::PluginHookSummary,
-) -> codex_app_server_protocol::PluginHookSummary {
-    codex_app_server_protocol::PluginHookSummary {
+    hook: omc_core_plugins::PluginHookSummary,
+) -> omc_app_server_protocol::PluginHookSummary {
+    omc_app_server_protocol::PluginHookSummary {
         key: hook.key,
         event_name: hook.event_name.into(),
     }
@@ -2385,7 +2385,7 @@ fn remote_plugin_detail_to_info(
     detail: RemoteCatalogPluginDetail,
     apps: Vec<AppSummary>,
     plugin_policy: &PluginsConfigToml,
-    manager: &codex_core_plugins::PluginsManager,
+    manager: &omc_core_plugins::PluginsManager,
 ) -> PluginDetail {
     let (installation, hooks) = if detail.summary.installed {
         manager.local_remote_plugin_details(&detail.summary.id, &detail.summary.remote_plugin_id)
@@ -2583,7 +2583,7 @@ fn remote_plugin_catalog_error_to_jsonrpc(
 }
 
 fn remote_plugin_bundle_install_error_to_jsonrpc(
-    err: codex_core_plugins::remote_bundle::RemotePluginBundleInstallError,
+    err: omc_core_plugins::remote_bundle::RemotePluginBundleInstallError,
 ) -> JSONRPCErrorError {
     internal_error(format!("install remote plugin bundle: {err}"))
 }

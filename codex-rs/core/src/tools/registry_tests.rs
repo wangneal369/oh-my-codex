@@ -1,28 +1,28 @@
 use super::*;
 use crate::session::session::Session;
 use crate::session::step_context::StepContext;
-use codex_protocol::DEFAULT_FUNCTION_NAMESPACE;
-use codex_protocol::models::ResponseItem;
-use codex_utils_output_truncation::TruncationPolicy;
+use omc_protocol::DEFAULT_FUNCTION_NAMESPACE;
+use omc_protocol::models::ResponseItem;
+use omc_utils_output_truncation::TruncationPolicy;
 use futures::future::BoxFuture;
 use pretty_assertions::assert_eq;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 
 struct TestHandler {
-    tool_name: codex_tools::ToolName,
+    tool_name: omc_tools::ToolName,
 }
 
 impl ToolExecutor<ToolInvocation> for TestHandler {
-    fn tool_name(&self) -> codex_tools::ToolName {
+    fn tool_name(&self) -> omc_tools::ToolName {
         self.tool_name.clone()
     }
 
-    fn spec(&self) -> codex_tools::ToolSpec {
+    fn spec(&self) -> omc_tools::ToolSpec {
         test_spec(&self.tool_name)
     }
 
-    fn handle(&self, _invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, _invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(async {
             Ok(
                 Box::new(crate::tools::context::FunctionToolOutput::from_text(
@@ -40,15 +40,15 @@ struct EchoInputHook {
     calls: AtomicUsize,
 }
 
-impl codex_hooks::HookMcpExecutor for EchoInputHook {
+impl omc_hooks::HookMcpExecutor for EchoInputHook {
     fn execute(
         &self,
-        call: codex_hooks::HookMcpCall,
-    ) -> BoxFuture<'_, anyhow::Result<codex_hooks::HookMcpOutput>> {
+        call: omc_hooks::HookMcpCall,
+    ) -> BoxFuture<'_, anyhow::Result<omc_hooks::HookMcpOutput>> {
         Box::pin(async move {
             self.calls.fetch_add(1, Ordering::Relaxed);
-            Ok(codex_hooks::HookMcpOutput {
-                result: codex_protocol::mcp::CallToolResult {
+            Ok(omc_hooks::HookMcpOutput {
+                result: omc_protocol::mcp::CallToolResult {
                     content: vec![serde_json::json!({
                         "type": "text",
                         "text": serde_json::json!({"hookSpecificOutput": {
@@ -73,15 +73,15 @@ struct ReadinessTestHandler {
 }
 
 impl ToolExecutor<ToolInvocation> for ReadinessTestHandler {
-    fn tool_name(&self) -> codex_tools::ToolName {
+    fn tool_name(&self) -> omc_tools::ToolName {
         self.handler.tool_name()
     }
 
-    fn spec(&self) -> codex_tools::ToolSpec {
+    fn spec(&self) -> omc_tools::ToolSpec {
         self.handler.spec()
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         self.handler.handle(invocation)
     }
 }
@@ -102,20 +102,20 @@ enum LifecycleTestResult {
 }
 
 struct LifecycleTestHandler {
-    tool_name: codex_tools::ToolName,
+    tool_name: omc_tools::ToolName,
     result: LifecycleTestResult,
 }
 
 impl ToolExecutor<ToolInvocation> for LifecycleTestHandler {
-    fn tool_name(&self) -> codex_tools::ToolName {
+    fn tool_name(&self) -> omc_tools::ToolName {
         self.tool_name.clone()
     }
 
-    fn spec(&self) -> codex_tools::ToolSpec {
+    fn spec(&self) -> omc_tools::ToolSpec {
         test_spec(&self.tool_name)
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         assert_eq!(
             invocation.tool_name,
             self.tool_name.clone().with_default_namespace()
@@ -154,27 +154,27 @@ impl LifecycleTestHandler {
 
 impl CoreToolRuntime for LifecycleTestHandler {}
 
-impl codex_extension_api::ApprovalReviewContributor for LifecycleTestHandler {
+impl omc_extension_api::ApprovalReviewContributor for LifecycleTestHandler {
     fn decide<'a>(
         &'a self,
-        _input: &'a codex_extension_api::ApprovalDecisionInput<'_>,
-    ) -> codex_extension_api::ExtensionFuture<'a, Option<codex_extension_api::ApprovalDecision>>
+        _input: &'a omc_extension_api::ApprovalDecisionInput<'_>,
+    ) -> omc_extension_api::ExtensionFuture<'a, Option<omc_extension_api::ApprovalDecision>>
     {
         Box::pin(async {
-            Some(codex_extension_api::ApprovalDecision::Reviewed(
-                codex_protocol::protocol::ReviewDecision::denied("review denied"),
+            Some(omc_extension_api::ApprovalDecision::Reviewed(
+                omc_protocol::protocol::ReviewDecision::denied("review denied"),
             ))
         })
     }
 }
 
-fn test_spec(tool_name: &codex_tools::ToolName) -> codex_tools::ToolSpec {
-    codex_tools::ToolSpec::Function(codex_tools::ResponsesApiTool {
+fn test_spec(tool_name: &omc_tools::ToolName) -> omc_tools::ToolSpec {
+    omc_tools::ToolSpec::Function(omc_tools::ResponsesApiTool {
         name: tool_name.name.clone(),
         description: "Test tool.".to_string(),
         strict: false,
         defer_loading: None,
-        parameters: codex_tools::JsonSchema::default(),
+        parameters: omc_tools::JsonSchema::default(),
         output_schema: None,
     })
 }
@@ -183,13 +183,13 @@ fn test_spec(tool_name: &codex_tools::ToolName) -> codex_tools::ToolSpec {
 enum RecordedToolLifecycle {
     Start {
         call_id: String,
-        tool_name: codex_tools::ToolName,
+        tool_name: omc_tools::ToolName,
         root_turn_id: Option<String>,
     },
     Finish {
         call_id: String,
-        tool_name: codex_tools::ToolName,
-        outcome: codex_extension_api::ToolCallOutcome,
+        tool_name: omc_tools::ToolName,
+        outcome: omc_extension_api::ToolCallOutcome,
     },
 }
 
@@ -197,11 +197,11 @@ struct ToolLifecycleRecorder {
     records: Arc<std::sync::Mutex<Vec<RecordedToolLifecycle>>>,
 }
 
-impl codex_extension_api::ToolLifecycleContributor for ToolLifecycleRecorder {
+impl omc_extension_api::ToolLifecycleContributor for ToolLifecycleRecorder {
     fn on_tool_start<'a>(
         &'a self,
-        input: codex_extension_api::ToolStartInput<'a>,
-    ) -> codex_extension_api::ToolLifecycleFuture<'a> {
+        input: omc_extension_api::ToolStartInput<'a>,
+    ) -> omc_extension_api::ToolLifecycleFuture<'a> {
         let records = Arc::clone(&self.records);
         let record = RecordedToolLifecycle::Start {
             call_id: input.call_id.to_string(),
@@ -218,8 +218,8 @@ impl codex_extension_api::ToolLifecycleContributor for ToolLifecycleRecorder {
 
     fn on_tool_finish<'a>(
         &'a self,
-        input: codex_extension_api::ToolFinishInput<'a>,
-    ) -> codex_extension_api::ToolLifecycleFuture<'a> {
+        input: omc_extension_api::ToolFinishInput<'a>,
+    ) -> omc_extension_api::ToolLifecycleFuture<'a> {
         let records = Arc::clone(&self.records);
         let record = RecordedToolLifecycle::Finish {
             call_id: input.call_id.to_string(),
@@ -239,8 +239,8 @@ impl codex_extension_api::ToolLifecycleContributor for ToolLifecycleRecorder {
 fn handler_normalizes_only_the_default_namespace() {
     let namespace = "mcp__codex_apps__gmail";
     let tool_name = "gmail_get_recent_emails";
-    let plain_name = codex_tools::ToolName::plain(tool_name);
-    let namespaced_name = codex_tools::ToolName::namespaced(namespace, tool_name);
+    let plain_name = omc_tools::ToolName::plain(tool_name);
+    let namespaced_name = omc_tools::ToolName::namespaced(namespace, tool_name);
     let plain_handler = Arc::new(TestHandler {
         tool_name: plain_name.clone(),
     }) as Arc<dyn CoreToolRuntime>;
@@ -251,13 +251,13 @@ fn handler_normalizes_only_the_default_namespace() {
         ToolRegistry::from_tools([Arc::clone(&plain_handler), Arc::clone(&namespaced_handler)]);
 
     let plain = registry.tool(&plain_name);
-    let default_namespaced = registry.tool(&codex_tools::ToolName::namespaced(
+    let default_namespaced = registry.tool(&omc_tools::ToolName::namespaced(
         DEFAULT_FUNCTION_NAMESPACE,
         tool_name,
     ));
-    let empty_namespaced = registry.tool(&codex_tools::ToolName::namespaced("", tool_name));
+    let empty_namespaced = registry.tool(&omc_tools::ToolName::namespaced("", tool_name));
     let namespaced = registry.tool(&namespaced_name);
-    let missing_namespaced = registry.tool(&codex_tools::ToolName::namespaced(
+    let missing_namespaced = registry.tool(&omc_tools::ToolName::namespaced(
         "mcp__codex_apps__calendar",
         tool_name,
     ));
@@ -289,8 +289,8 @@ fn handler_normalizes_only_the_default_namespace() {
 
 #[test]
 fn registry_rejects_default_namespace_alias_collisions() {
-    let plain_name = codex_tools::ToolName::plain("lookup");
-    let namespaced_name = codex_tools::ToolName::namespaced(DEFAULT_FUNCTION_NAMESPACE, "lookup");
+    let plain_name = omc_tools::ToolName::plain("lookup");
+    let namespaced_name = omc_tools::ToolName::namespaced(DEFAULT_FUNCTION_NAMESPACE, "lookup");
 
     for [first_name, duplicate_name] in [
         [plain_name.clone(), namespaced_name.clone()],
@@ -330,7 +330,7 @@ fn registry_rejects_default_namespace_alias_collisions() {
 fn registry_preserves_external_winners_and_trusted_synthetic_order() {
     let handler = |tool_name| Arc::new(TestHandler { tool_name }) as Arc<dyn CoreToolRuntime>;
     let [first_name, second_name, synthetic_name] =
-        ["first", "second", "synthetic"].map(codex_tools::ToolName::plain);
+        ["first", "second", "synthetic"].map(omc_tools::ToolName::plain);
     let first_handler = handler(first_name.clone());
 
     let mut registry = ToolRegistry::from_tools([Arc::clone(&first_handler)]);
@@ -360,8 +360,8 @@ fn reserved_command_tools_reject_external_runtimes_without_a_builtin() {
     let mut registry = ToolRegistry::default();
 
     for reserved_name in ["exec_command", "shell_command"] {
-        let tool_name = codex_tools::ToolName::plain(reserved_name);
-        let namespaced_tool_name = codex_tools::ToolName::namespaced("client", reserved_name);
+        let tool_name = omc_tools::ToolName::plain(reserved_name);
+        let namespaced_tool_name = omc_tools::ToolName::namespaced("client", reserved_name);
 
         assert!(!registry.register_external(handler(tool_name.clone())));
         assert!(
@@ -369,7 +369,7 @@ fn reserved_command_tools_reject_external_runtimes_without_a_builtin() {
                 .register_external_with_exposure(handler(tool_name.clone()), ToolExposure::Direct)
         );
         assert!(
-            !registry.register_external(handler(codex_tools::ToolName::namespaced(
+            !registry.register_external(handler(omc_tools::ToolName::namespaced(
                 DEFAULT_FUNCTION_NAMESPACE,
                 reserved_name,
             )))
@@ -410,7 +410,7 @@ async fn external_tool_named_like_async_send_does_not_record_a_delivery() {
 
 #[test]
 fn registry_records_reserved_exec_command_when_a_matching_tool_exists() {
-    let tool_name = codex_tools::ToolName::plain("exec_command");
+    let tool_name = omc_tools::ToolName::plain("exec_command");
     let trusted = Arc::new(TestHandler {
         tool_name: tool_name.clone(),
     }) as Arc<dyn CoreToolRuntime>;
@@ -427,12 +427,12 @@ fn registry_records_reserved_exec_command_when_a_matching_tool_exists() {
 #[test]
 fn registry_allows_identical_names_in_different_namespaces() {
     let handler = |tool_name| Arc::new(TestHandler { tool_name }) as Arc<dyn CoreToolRuntime>;
-    let mut registry = ToolRegistry::from_tools([handler(codex_tools::ToolName::namespaced(
+    let mut registry = ToolRegistry::from_tools([handler(omc_tools::ToolName::namespaced(
         "first", "lookup",
     ))]);
 
     assert!(
-        registry.register_external(handler(codex_tools::ToolName::namespaced(
+        registry.register_external(handler(omc_tools::ToolName::namespaced(
             "second", "lookup",
         )))
     );
@@ -443,8 +443,8 @@ fn registry_allows_identical_names_in_different_namespaces() {
 async fn readiness_selects_exact_tool_with_registry_owned_exposure() {
     let (session, _turn) = crate::session::tests::make_session_and_context().await;
     let session = Arc::new(session);
-    let plain_name = codex_tools::ToolName::plain("echo");
-    let namespaced_name = codex_tools::ToolName::namespaced("mcp__server__", "echo");
+    let plain_name = omc_tools::ToolName::plain("echo");
+    let namespaced_name = omc_tools::ToolName::namespaced("mcp__server__", "echo");
     assert!(
         TestHandler {
             tool_name: plain_name.clone(),
@@ -499,7 +499,7 @@ async fn readiness_selects_exact_tool_with_registry_owned_exposure() {
 
     assert!(
         registry
-            .tool(&codex_tools::ToolName::namespaced("mcp__missing__", "echo"))
+            .tool(&omc_tools::ToolName::namespaced("mcp__missing__", "echo"))
             .is_none()
     );
     assert_eq!(
@@ -545,7 +545,7 @@ async fn function_tools_expose_default_hook_payloads_and_rewrites(
         &format!("^{}$", regex_lite::escape(hook_name)),
     )
     .await;
-    let tool_name = codex_tools::ToolName::namespaced(namespace, name);
+    let tool_name = omc_tools::ToolName::namespaced(namespace, name);
     let handler = TestHandler {
         tool_name: tool_name.clone(),
     };
@@ -588,7 +588,7 @@ async fn function_tools_expose_default_hook_payloads_and_rewrites(
     );
 
     let unmatched = ToolInvocation {
-        tool_name: codex_tools::ToolName::plain("other"),
+        tool_name: omc_tools::ToolName::plain("other"),
         ..invocation
     };
     assert_eq!(
@@ -602,7 +602,7 @@ async fn function_tools_expose_default_hook_payloads_and_rewrites(
 #[tokio::test]
 async fn function_hook_input_defaults_empty_arguments_to_object() {
     let (session, turn) = crate::session::tests::make_session_and_context().await;
-    let tool_name = codex_tools::ToolName::plain("echo");
+    let tool_name = omc_tools::ToolName::plain("echo");
     let handler = TestHandler {
         tool_name: tool_name.clone(),
     };
@@ -760,15 +760,15 @@ async fn hook_updates_use_validated_payload_bytes_for_freshness() -> anyhow::Res
             Some(r#"{"timeout_ms":0}"#),
         ),
     ] {
-        let stack = codex_config::ConfigLayerStack::new(
-            vec![codex_config::ConfigLayerEntry::new(
-                codex_config::ConfigLayerSource::User {
-                    file: codex_utils_absolute_path::AbsolutePathBuf::try_from(
+        let stack = omc_config::ConfigLayerStack::new(
+            vec![omc_config::ConfigLayerEntry::new(
+                omc_config::ConfigLayerSource::User {
+                    file: omc_utils_absolute_path::AbsolutePathBuf::try_from(
                         workspace.path().join("config.toml"),
                     )?,
                     profile: None,
                 },
-                codex_config::TomlValue::Table(Default::default()),
+                omc_config::TomlValue::Table(Default::default()),
             )],
             Default::default(),
             Default::default(),
@@ -780,8 +780,8 @@ async fn hook_updates_use_validated_payload_bytes_for_freshness() -> anyhow::Res
         let executor = Arc::new(EchoInputHook {
             calls: AtomicUsize::new(0),
         });
-        let (hooks, _results) = codex_hooks::Hooks::new(
-            codex_hooks::HooksConfig {
+        let (hooks, _results) = omc_hooks::Hooks::new(
+            omc_hooks::HooksConfig {
                 feature_enabled: true,
                 bypass_hook_trust: true,
                 config_layer_stack: Some(stack),
@@ -792,7 +792,7 @@ async fn hook_updates_use_validated_payload_bytes_for_freshness() -> anyhow::Res
         )?;
         session.services.hooks.store(Arc::new(hooks));
         let session = Arc::new(session);
-        let tool_name = codex_tools::ToolName::plain(name);
+        let tool_name = omc_tools::ToolName::plain(name);
         let handler: Box<dyn CoreToolRuntime> = match name {
             "update_plan" => Box::new(crate::tools::handlers::PlanHandler),
             "wait_agent" => {
@@ -883,9 +883,9 @@ async fn spawn_agent_function_tools_use_agent_matcher_alias() {
     let turn = Arc::new(turn);
 
     let hook_payloads = [
-        codex_tools::ToolName::plain("spawn_agent"),
-        codex_tools::ToolName::namespaced(DEFAULT_FUNCTION_NAMESPACE, "spawn_agent"),
-        codex_tools::ToolName::namespaced(MULTI_AGENT_V1_NAMESPACE, "spawn_agent"),
+        omc_tools::ToolName::plain("spawn_agent"),
+        omc_tools::ToolName::namespaced(DEFAULT_FUNCTION_NAMESPACE, "spawn_agent"),
+        omc_tools::ToolName::namespaced(MULTI_AGENT_V1_NAMESPACE, "spawn_agent"),
     ]
     .into_iter()
     .map(|tool_name| {
@@ -968,7 +968,7 @@ fn post_tool_use_feedback_output_preserves_fallback_token_limit_override(
         },
         result: Box::new(PostToolUseFeedbackOutput {
             original: Box::new(crate::tools::context::McpToolOutput {
-                result: codex_protocol::mcp::CallToolResult {
+                result: omc_protocol::mcp::CallToolResult {
                     content: Vec::new(),
                     structured_content: None,
                     is_error: None,
@@ -1014,7 +1014,7 @@ fn mcp_audio_producer_limit_is_transient_until_history_admission(file_backed_too
             arguments: "{}".into(),
         },
         result: Box::new(crate::tools::context::McpToolOutput {
-            result: codex_protocol::mcp::CallToolResult {
+            result: omc_protocol::mcp::CallToolResult {
                 content: vec![serde_json::json!({
                     "type": "audio",
                     "mimeType": "audio/wav",
@@ -1054,7 +1054,7 @@ fn post_tool_use_feedback_output_keeps_code_mode_result_typed() {
             arguments: "{}".to_string(),
         },
         result: Box::new(PostToolUseFeedbackOutput {
-            original: Box::new(codex_tools::JsonToolOutput::new(
+            original: Box::new(omc_tools::JsonToolOutput::new(
                 serde_json::json!({ "typed": true }),
             )),
             model_visible: crate::tools::context::FunctionToolOutput::from_text(
@@ -1070,7 +1070,7 @@ fn post_tool_use_feedback_output_keeps_code_mode_result_typed() {
         ResponseItemEnvelope::new(
             ResponseInputItem::FunctionCallOutput {
                 call_id: "call-1".to_string(),
-                output: codex_protocol::models::FunctionCallOutputPayload::from_text(
+                output: omc_protocol::models::FunctionCallOutputPayload::from_text(
                     "hook feedback".to_string()
                 ),
             }
@@ -1084,7 +1084,7 @@ fn post_tool_use_feedback_output_keeps_code_mode_result_typed() {
             arguments: "{}".to_string(),
         },
         result: Box::new(PostToolUseFeedbackOutput {
-            original: Box::new(codex_tools::JsonToolOutput::new(
+            original: Box::new(omc_tools::JsonToolOutput::new(
                 serde_json::json!({ "typed": true }),
             )),
             model_visible: crate::tools::context::FunctionToolOutput::from_text(
@@ -1112,7 +1112,7 @@ fn post_tool_use_feedback_output_preserves_mcp_result_metadata(tool_error: bool)
     live_metadata["mcp/www_authenticate"] = serde_json::json!(["Bearer challenge"]);
     let result = PostToolUseFeedbackOutput {
         original: Box::new(crate::tools::context::McpToolOutput {
-            result: codex_protocol::mcp::CallToolResult {
+            result: omc_protocol::mcp::CallToolResult {
                 content: vec![serde_json::json!({
                     "type": "text",
                     "text": "original result",
@@ -1127,7 +1127,7 @@ fn post_tool_use_feedback_output_preserves_mcp_result_metadata(tool_error: bool)
             result_capture: Default::default(),
             wall_time: std::time::Duration::ZERO,
             original_image_detail_supported: false,
-            truncation_policy: codex_utils_output_truncation::TruncationPolicy::Bytes(64),
+            truncation_policy: omc_utils_output_truncation::TruncationPolicy::Bytes(64),
         }),
         model_visible: FunctionToolOutput::from_text(
             "unrelated hook feedback".to_string(),
@@ -1160,13 +1160,13 @@ async fn dispatch_uses_canonical_tool_names_for_lifecycle_contributors() -> anyh
     turn.turn_metadata_state
         .set_root_turn_id("root-turn".to_string());
     let records = Arc::new(std::sync::Mutex::new(Vec::new()));
-    let mut builder = codex_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
+    let mut builder = omc_extension_api::ExtensionRegistryBuilder::<crate::config::Config>::new();
     builder.tool_lifecycle_contributor(Arc::new(ToolLifecycleRecorder {
         records: Arc::clone(&records),
     }));
 
-    let ok_tool = codex_tools::ToolName::plain("ok_tool");
-    let failing_tool = codex_tools::ToolName::namespaced("extensions", "failing_tool");
+    let ok_tool = omc_tools::ToolName::plain("ok_tool");
+    let failing_tool = omc_tools::ToolName::namespaced("extensions", "failing_tool");
     let ok_handler = Arc::new(LifecycleTestHandler {
         tool_name: ok_tool.clone(),
         result: LifecycleTestResult::Ok { success: false },
@@ -1177,14 +1177,14 @@ async fn dispatch_uses_canonical_tool_names_for_lifecycle_contributors() -> anyh
     }) as Arc<dyn CoreToolRuntime>;
     let partial_directory = tempfile::tempdir()?;
     let partial_path = partial_directory.path().join("partial.txt");
-    let partial_tool = codex_tools::ToolName::plain("partially_executed_tool");
+    let partial_tool = omc_tools::ToolName::plain("partially_executed_tool");
     let partial_handler = Arc::new(LifecycleTestHandler {
         tool_name: partial_tool.clone(),
         result: LifecycleTestResult::ErrAfterSideEffect {
             path: partial_path.clone(),
         },
     }) as Arc<dyn CoreToolRuntime>;
-    let reviewed_tool = codex_tools::ToolName::namespaced("extensions", "reviewed_tool");
+    let reviewed_tool = omc_tools::ToolName::namespaced("extensions", "reviewed_tool");
     let reviewed_handler = Arc::new(LifecycleTestHandler {
         tool_name: reviewed_tool.clone(),
         result: LifecycleTestResult::Err,
@@ -1206,7 +1206,7 @@ async fn dispatch_uses_canonical_tool_names_for_lifecycle_contributors() -> anyh
                 Arc::clone(&session),
                 Arc::clone(&turn),
                 "ok-call",
-                codex_tools::ToolName::namespaced(DEFAULT_FUNCTION_NAMESPACE, "ok_tool"),
+                omc_tools::ToolName::namespaced(DEFAULT_FUNCTION_NAMESPACE, "ok_tool"),
             ),
             /*call_state*/ None,
         )
@@ -1268,7 +1268,7 @@ async fn dispatch_uses_canonical_tool_names_for_lifecycle_contributors() -> anyh
         RecordedToolLifecycle::Finish {
             call_id: "ok-call".to_string(),
             tool_name: ok_tool.with_default_namespace(),
-            outcome: codex_extension_api::ToolCallOutcome::Completed { success: false },
+            outcome: omc_extension_api::ToolCallOutcome::Completed { success: false },
         },
         RecordedToolLifecycle::Start {
             call_id: "failing-call".to_string(),
@@ -1278,7 +1278,7 @@ async fn dispatch_uses_canonical_tool_names_for_lifecycle_contributors() -> anyh
         RecordedToolLifecycle::Finish {
             call_id: "failing-call".to_string(),
             tool_name: failing_tool,
-            outcome: codex_extension_api::ToolCallOutcome::Failed {
+            outcome: omc_extension_api::ToolCallOutcome::Failed {
                 handler_executed: true,
             },
         },
@@ -1290,14 +1290,14 @@ async fn dispatch_uses_canonical_tool_names_for_lifecycle_contributors() -> anyh
         RecordedToolLifecycle::Finish {
             call_id: "partial-call".to_string(),
             tool_name: partial_tool.with_default_namespace(),
-            outcome: codex_extension_api::ToolCallOutcome::Failed {
+            outcome: omc_extension_api::ToolCallOutcome::Failed {
                 handler_executed: true,
             },
         },
         RecordedToolLifecycle::Finish {
             call_id: "reviewed-call".to_string(),
             tool_name: reviewed_tool,
-            outcome: codex_extension_api::ToolCallOutcome::Failed {
+            outcome: omc_extension_api::ToolCallOutcome::Failed {
                 handler_executed: false,
             },
         },
@@ -1316,7 +1316,7 @@ pub(in crate::tools) fn test_invocation(
     session: Arc<crate::session::session::Session>,
     turn: Arc<crate::session::turn_context::TurnContext>,
     call_id: &str,
-    tool_name: codex_tools::ToolName,
+    tool_name: omc_tools::ToolName,
 ) -> ToolInvocation {
     let step_context = StepContext::for_test(Arc::clone(&turn));
     ToolInvocation {
@@ -1340,16 +1340,16 @@ pub(in crate::tools) fn test_invocation(
 struct CancelledPatchHook {
     started: tokio::sync::Notify,
     stopped: tokio_util::sync::CancellationToken,
-    calls: std::sync::Mutex<Vec<codex_hooks::HookMcpCall>>,
+    calls: std::sync::Mutex<Vec<omc_hooks::HookMcpCall>>,
     finishes: tokio::sync::mpsc::UnboundedSender<(String, ToolCallOutcome)>,
     cancel_on_allow: Option<tokio_util::sync::CancellationToken>,
 }
 
-impl codex_hooks::HookMcpExecutor for CancelledPatchHook {
+impl omc_hooks::HookMcpExecutor for CancelledPatchHook {
     fn execute(
         &self,
-        call: codex_hooks::HookMcpCall,
-    ) -> BoxFuture<'_, anyhow::Result<codex_hooks::HookMcpOutput>> {
+        call: omc_hooks::HookMcpCall,
+    ) -> BoxFuture<'_, anyhow::Result<omc_hooks::HookMcpOutput>> {
         Box::pin(async move {
             self.calls.lock().expect("hook calls").push(call);
             let _stopped = self.stopped.clone().drop_guard();
@@ -1357,8 +1357,8 @@ impl codex_hooks::HookMcpExecutor for CancelledPatchHook {
             if let Some(token) = &self.cancel_on_allow {
                 // Make the allow reply ready in the same poll that cancels the write.
                 token.cancel();
-                return Ok(codex_hooks::HookMcpOutput {
-                    result: codex_protocol::mcp::CallToolResult {
+                return Ok(omc_hooks::HookMcpOutput {
+                    result: omc_protocol::mcp::CallToolResult {
                         content: Vec::new(),
                         structured_content: None,
                         meta: None,
@@ -1372,11 +1372,11 @@ impl codex_hooks::HookMcpExecutor for CancelledPatchHook {
     }
 }
 
-impl codex_extension_api::ToolLifecycleContributor for CancelledPatchHook {
+impl omc_extension_api::ToolLifecycleContributor for CancelledPatchHook {
     fn on_tool_finish<'a>(
         &'a self,
-        input: codex_extension_api::ToolFinishInput<'a>,
-    ) -> codex_extension_api::ToolLifecycleFuture<'a> {
+        input: omc_extension_api::ToolFinishInput<'a>,
+    ) -> omc_extension_api::ToolLifecycleFuture<'a> {
         Box::pin(async move {
             self.finishes
                 .send((input.call_id.to_string(), input.outcome))
@@ -1435,15 +1435,15 @@ async fn intercepted_patch_hook_cancellation_reports_execution_outcome(
         }})
         .to_string(),
     )?;
-    let config_stack = codex_config::ConfigLayerStack::new(
-        vec![codex_config::ConfigLayerEntry::new(
-            codex_config::ConfigLayerSource::User {
-                file: codex_utils_absolute_path::AbsolutePathBuf::try_from(
+    let config_stack = omc_config::ConfigLayerStack::new(
+        vec![omc_config::ConfigLayerEntry::new(
+            omc_config::ConfigLayerSource::User {
+                file: omc_utils_absolute_path::AbsolutePathBuf::try_from(
                     workspace.path().join("config.toml"),
                 )?,
                 profile: None,
             },
-            codex_config::TomlValue::Table(Default::default()),
+            omc_config::TomlValue::Table(Default::default()),
         )],
         Default::default(),
         Default::default(),
@@ -1460,10 +1460,10 @@ async fn intercepted_patch_hook_cancellation_reports_execution_outcome(
     let (mut session, mut turn) = crate::session::tests::make_session_and_context().await;
     let environment = turn.initial_environments.ready_mut(/*index*/ 0);
     environment.config_mut().permission_profile = crate::config::PermissionProfileSnapshot::legacy(
-        codex_protocol::models::PermissionProfile::Disabled,
+        omc_protocol::models::PermissionProfile::Disabled,
     );
-    let (hooks, _hook_results) = codex_hooks::Hooks::new(
-        codex_hooks::HooksConfig {
+    let (hooks, _hook_results) = omc_hooks::Hooks::new(
+        omc_hooks::HooksConfig {
             feature_enabled: true,
             bypass_hook_trust: true,
             config_layer_stack: Some(config_stack),
@@ -1473,7 +1473,7 @@ async fn intercepted_patch_hook_cancellation_reports_execution_outcome(
         recorder.clone(),
     )?;
     session.services.hooks.store(Arc::new(hooks));
-    let mut extensions = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut extensions = omc_extension_api::ExtensionRegistryBuilder::new();
     extensions.tool_lifecycle_contributor(recorder.clone());
     session.services.extensions = Arc::new(extensions.build());
     let session = Arc::new(session);
@@ -1482,7 +1482,7 @@ async fn intercepted_patch_hook_cancellation_reports_execution_outcome(
     let router = Arc::new(crate::tools::router::ToolRouter::from_parts(
         ToolRegistry::with_handler_for_test(handler),
         Vec::new(),
-        codex_protocol::openai_models::ToolMode::Direct,
+        omc_protocol::openai_models::ToolMode::Direct,
         BTreeMap::new(),
         /*exec_definitions*/ None,
         /*tool_namespaces_info*/ None,
@@ -1503,7 +1503,7 @@ async fn intercepted_patch_hook_cancellation_reports_execution_outcome(
     let completion = runtime.handle_tool_call_with_source(
         step,
         crate::tools::router::ToolCall {
-            tool_name: codex_tools::ToolName::plain("exec_command"),
+            tool_name: omc_tools::ToolName::plain("exec_command"),
             call_id: call_id.into(),
             payload: ToolPayload::Function {
                 arguments: serde_json::json!({
@@ -1565,10 +1565,10 @@ async fn intercepted_patch_hook_cancellation_reports_execution_outcome(
     assert!(message.ends_with(" seconds\naborted by user"));
     assert_eq!(
         result.result.to_response_item(call_id, &result.payload),
-        codex_protocol::models::ResponseInputItem::FunctionCallOutput {
+        omc_protocol::models::ResponseInputItem::FunctionCallOutput {
             call_id: call_id.to_string(),
-            output: codex_protocol::models::FunctionCallOutputPayload {
-                body: codex_protocol::models::FunctionCallOutputBody::Text(message),
+            output: omc_protocol::models::FunctionCallOutputPayload {
+                body: omc_protocol::models::FunctionCallOutputBody::Text(message),
                 success: None,
             },
         },

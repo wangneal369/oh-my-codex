@@ -8,18 +8,18 @@ use super::RealtimeWebrtcSidebandInputTask;
 use super::spawn_webrtc_sideband_input_task;
 use crate::client::ModelClient;
 use async_channel::Sender;
-use codex_api::RealtimeEventParser;
-use codex_api::RealtimeSessionConfig;
-use codex_api::RealtimeTranscriptState;
-use codex_api::RealtimeWebsocketClient;
-use codex_api::map_api_error;
-use codex_async_utils::OrCancelExt;
-use codex_http_client::HttpClientFactory;
-use codex_login::CodexAuth;
-use codex_login::default_client::default_headers;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::protocol::RealtimeExistingCallAuth;
+use omc_api::RealtimeEventParser;
+use omc_api::RealtimeSessionConfig;
+use omc_api::RealtimeTranscriptState;
+use omc_api::RealtimeWebsocketClient;
+use omc_api::map_api_error;
+use omc_async_utils::OrCancelExt;
+use omc_http_client::HttpClientFactory;
+use omc_login::CodexAuth;
+use omc_login::default_client::default_headers;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::protocol::RealtimeExistingCallAuth;
 use http::HeaderMap;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -31,7 +31,7 @@ pub(super) struct ExistingCallAttachment {
     pub(super) existing_call_auth: RealtimeExistingCallAuth,
     pub(super) client: RealtimeWebsocketClient,
     pub(super) model_client: ModelClient,
-    pub(super) auth_context: codex_model_provider::ProviderAuthContext,
+    pub(super) auth_context: omc_model_provider::ProviderAuthContext,
     pub(super) http_client_factory: HttpClientFactory,
     pub(super) sideband_base_url: String,
     pub(super) session_config: RealtimeSessionConfig,
@@ -94,7 +94,7 @@ pub(super) async fn attach(attachment: ExistingCallAttachment) -> CodexResult<Jo
                 ));
             };
             (
-                codex_model_provider::auth_provider_from_auth(&auth),
+                omc_model_provider::auth_provider_from_auth(&auth),
                 extra_headers,
                 http_client_factory,
             )

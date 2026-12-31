@@ -13,24 +13,24 @@ use crate::tools::sandboxing::ToolError;
 use crate::tools::sandboxing::ToolRuntime;
 use crate::tools::sandboxing::ensure_native_sandbox;
 use crate::tools::sandboxing::executor_windows_sandbox_selection;
-use codex_apply_patch::AppliedPatchDelta;
-use codex_apply_patch::AppliedPatchFileChange;
-use codex_apply_patch::ApplyPatchAction;
-use codex_apply_patch::ApplyPatchOptions;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::SandboxErr;
-use codex_protocol::exec_output::ExecToolCallOutput;
-use codex_protocol::exec_output::StreamOutput;
-use codex_protocol::models::AdditionalPermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::FileChange;
-use codex_sandboxing::SandboxDenial;
-use codex_sandboxing::SandboxType;
-use codex_sandboxing::SandboxablePreference;
-use codex_sandboxing::is_likely_executor_managed_sandbox_denied;
-use codex_sandboxing::policy_transforms::effective_permission_profile;
-use codex_utils_path_uri::PathUri;
+use omc_apply_patch::AppliedPatchDelta;
+use omc_apply_patch::AppliedPatchFileChange;
+use omc_apply_patch::ApplyPatchAction;
+use omc_apply_patch::ApplyPatchOptions;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::SandboxErr;
+use omc_protocol::exec_output::ExecToolCallOutput;
+use omc_protocol::exec_output::StreamOutput;
+use omc_protocol::models::AdditionalPermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::FileChange;
+use omc_sandboxing::SandboxDenial;
+use omc_sandboxing::SandboxType;
+use omc_sandboxing::SandboxablePreference;
+use omc_sandboxing::is_likely_executor_managed_sandbox_denied;
+use omc_sandboxing::policy_transforms::effective_permission_profile;
+use omc_utils_path_uri::PathUri;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -183,7 +183,7 @@ impl ToolRuntime<ApplyPatchRequest, ApplyPatchRuntimeOutput> for ApplyPatchRunti
         let sandbox = Self::file_system_sandbox_context_for_attempt(req, attempt);
         let mut stdout = Vec::new();
         let mut stderr = Vec::new();
-        let result = codex_apply_patch::apply_patch_with_options(
+        let result = omc_apply_patch::apply_patch_with_options(
             &req.action.patch,
             ApplyPatchOptions {
                 // Only reject links when an otherwise-required sandbox was bypassed.

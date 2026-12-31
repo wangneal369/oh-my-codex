@@ -9,18 +9,18 @@ use crate::chatwidget::commit_realtime_history_events;
 use crate::chatwidget::tests::make_chatwidget_manual_with_sender;
 use app_test_support::ChatGptAuthFixture;
 use app_test_support::write_chatgpt_auth;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::ItemStartedNotification;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ThreadItem;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnItemsView;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::UserInput;
-use codex_login::AuthCredentialsStoreMode;
-use codex_protocol::models::MessagePhase;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::ItemStartedNotification;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnItemsView;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::UserInput;
+use omc_login::AuthCredentialsStoreMode;
+use omc_protocol::models::MessagePhase;
 use pretty_assertions::assert_eq;
 use std::path::Path;
 
@@ -158,7 +158,7 @@ async fn remote_voice_start_routes_v3_offer_and_effective_preference() -> Result
             /*failed_thread_name*/ None,
             crate::app_server_session::ThreadParamsMode::Remote,
             RealtimeRequestBehavior::AcceptStart,
-            codex_config::LoaderOverrides::default(),
+            omc_config::LoaderOverrides::default(),
         )
         .await?;
     let calls = wiremock::MockServer::start().await;
@@ -471,7 +471,7 @@ async fn stalled_sleep_stop_allows_the_app_to_process_the_logical_close() -> Res
     assert!(app.thread_ledger.current_mut().chat_widget.waiting_for_sleep_stop());
     app.handle_thread_event_now(ThreadBufferedEvent::Notification(Box::new(
         ServerNotification::ThreadRealtimeClosed(
-            codex_app_server_protocol::ThreadRealtimeClosedNotification {
+            omc_app_server_protocol::ThreadRealtimeClosedNotification {
                 thread_id: id.to_string(),
                 reason: Some("requested".into()),
             },
@@ -589,7 +589,7 @@ async fn switching_agent_threads_preserves_backend_voice_and_routes_pending_spee
     app.enqueue_thread_notification(
         source,
         ServerNotification::ThreadRealtimeTranscriptDone(
-            codex_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
+            omc_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
                 thread_id: source.to_string(),
                 role: "user".into(),
                 text: "queued before switch".into(),
@@ -680,7 +680,7 @@ async fn switching_threads_keeps_the_source_voice_partial_only_on_reattach() {
     crate::chatwidget::activate_voice_for_thread(&mut app.thread_ledger.current_mut().chat_widget, source);
     app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::ThreadRealtimeTranscriptDelta(
-            codex_app_server_protocol::ThreadRealtimeTranscriptDeltaNotification {
+            omc_app_server_protocol::ThreadRealtimeTranscriptDeltaNotification {
                 thread_id: source.to_string(),
                 role: "user".into(),
                 delta: "spoken partial".into(),
@@ -719,7 +719,7 @@ async fn switching_threads_keeps_the_source_voice_partial_only_on_reattach() {
     );
     app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::ThreadRealtimeTranscriptDone(
-            codex_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
+            omc_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
                 thread_id: source.to_string(),
                 role: "user".into(),
                 text: "spoken partial completed".into(),
@@ -796,7 +796,7 @@ async fn queued_voice_caption_after_switch_returns_once_to_its_source_thread() {
     app.enqueue_thread_notification(
         source,
         ServerNotification::ThreadRealtimeTranscriptDone(
-            codex_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
+            omc_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
                 thread_id: source.to_string(),
                 role: "assistant".into(),
                 text: "arrived after two switches".into(),
@@ -809,7 +809,7 @@ async fn queued_voice_caption_after_switch_returns_once_to_its_source_thread() {
     app.enqueue_thread_notification(
         source,
         ServerNotification::ThreadRealtimeClosed(
-            codex_app_server_protocol::ThreadRealtimeClosedNotification {
+            omc_app_server_protocol::ThreadRealtimeClosedNotification {
                 thread_id: source.to_string(),
                 reason: Some("requested".into()),
             },
@@ -820,21 +820,21 @@ async fn queued_voice_caption_after_switch_returns_once_to_its_source_thread() {
 
     for notification in [
         ServerNotification::ThreadRealtimeTranscriptDelta(
-            codex_app_server_protocol::ThreadRealtimeTranscriptDeltaNotification {
+            omc_app_server_protocol::ThreadRealtimeTranscriptDeltaNotification {
                 thread_id: source.to_string(),
                 role: "user".into(),
                 delta: "last ".into(),
             },
         ),
         ServerNotification::ThreadRealtimeTranscriptDelta(
-            codex_app_server_protocol::ThreadRealtimeTranscriptDeltaNotification {
+            omc_app_server_protocol::ThreadRealtimeTranscriptDeltaNotification {
                 thread_id: source.to_string(),
                 role: "user".into(),
                 delta: "words".into(),
             },
         ),
         ServerNotification::ThreadRealtimeTranscriptDone(
-            codex_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
+            omc_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
                 thread_id: source.to_string(),
                 role: "user".into(),
                 text: "last words".into(),
@@ -848,7 +848,7 @@ async fn queued_voice_caption_after_switch_returns_once_to_its_source_thread() {
     app.enqueue_thread_notification(
         source,
         ServerNotification::ThreadRealtimeTranscriptDelta(
-            codex_app_server_protocol::ThreadRealtimeTranscriptDeltaNotification {
+            omc_app_server_protocol::ThreadRealtimeTranscriptDeltaNotification {
                 thread_id: source.to_string(),
                 role: "assistant".into(),
                 delta: "discarded partial".into(),
@@ -860,7 +860,7 @@ async fn queued_voice_caption_after_switch_returns_once_to_its_source_thread() {
     app.enqueue_thread_notification(
         source,
         ServerNotification::ThreadRealtimeTranscriptDone(
-            codex_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
+            omc_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
                 thread_id: source.to_string(),
                 role: "assistant".into(),
                 text: String::new(),
@@ -1058,7 +1058,7 @@ async fn inactive_voice_replay_is_bounded_and_discarded_with_its_thread() {
         app.threads.retain_inactive_realtime_transcript(
             *thread_id,
             &ServerNotification::ThreadRealtimeTranscriptDone(
-                codex_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
+                omc_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
                     thread_id: thread_id.to_string(),
                     role: "assistant".into(),
                     text: format!("caption {index}"),
@@ -1285,7 +1285,7 @@ async fn switching_after_voice_ends_keeps_the_caption_for_display_and_replay() {
     crate::chatwidget::activate_voice_for_thread(&mut app.thread_ledger.current_mut().chat_widget, parent);
     app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::ThreadRealtimeTranscriptDone(
-            codex_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
+            omc_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
                 thread_id: parent.to_string(),
                 role: "assistant".into(),
                 text: "spoken complete".into(),
@@ -1317,7 +1317,7 @@ async fn completed_voice_caption_survives_repeated_thread_replacement() {
     crate::chatwidget::activate_voice_for_thread(&mut app.thread_ledger.current_mut().chat_widget, source);
     app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::ThreadRealtimeTranscriptDone(
-            codex_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
+            omc_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
                 thread_id: source.to_string(),
                 role: "assistant".into(),
                 text: "spoken complete".into(),
@@ -1422,7 +1422,7 @@ async fn inactive_caption_precedes_later_buffered_turn_without_start_event() {
         app.threads.retain_inactive_realtime_transcript(
             source,
             &ServerNotification::ThreadRealtimeTranscriptDone(
-                codex_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
+                omc_app_server_protocol::ThreadRealtimeTranscriptDoneNotification {
                     thread_id: source.to_string(),
                     role: "assistant".into(),
                     text: "Earlier spoken answer".into(),
@@ -1442,7 +1442,7 @@ async fn inactive_caption_precedes_later_buffered_turn_without_start_event() {
                 .events
                 .push(ThreadBufferedEvent::Notification(Box::new(
                     ServerNotification::AgentMessageDelta(
-                        codex_app_server_protocol::AgentMessageDeltaNotification {
+                        omc_app_server_protocol::AgentMessageDeltaNotification {
                             thread_id: source.to_string(),
                             turn_id: "later-turn".into(),
                             item_id: "later-answer".into(),
@@ -1650,7 +1650,7 @@ async fn switching_threads_retains_undelivered_voice_answer_after_replay_evictio
     app.enqueue_thread_notification(
         original,
         ServerNotification::ThreadRealtimeClosed(
-            codex_app_server_protocol::ThreadRealtimeClosedNotification {
+            omc_app_server_protocol::ThreadRealtimeClosedNotification {
                 thread_id: original.to_string(),
                 reason: Some("requested".into()),
             },
@@ -2158,7 +2158,7 @@ async fn remote_voice_catalog_success_and_failure() -> Result<()> {
 #[tokio::test]
 async fn microphone_channel_is_persisted_locally_and_reloaded() -> Result<()> {
     let mut app = make_test_app().await;
-    use codex_config::config_toml::MicrophoneChannels;
+    use omc_config::config_toml::MicrophoneChannels;
     for (saved, overridden, expected) in [
         (Some("1"), None, Some("1")),
         (Some("[1, 2]"), None, Some("[1, 2]")),
@@ -2167,7 +2167,7 @@ async fn microphone_channel_is_persisted_locally_and_reloaded() -> Result<()> {
         (None, None, None),
     ] {
         let parse = |value: &str| -> MicrophoneChannels {
-            toml::from_str::<codex_config::config_toml::RealtimeAudioToml>(&format!(
+            toml::from_str::<omc_config::config_toml::RealtimeAudioToml>(&format!(
                 "microphone_channel = {value}"
             ))
             .unwrap()
@@ -2199,7 +2199,7 @@ async fn microphone_channel_is_persisted_locally_and_reloaded() -> Result<()> {
 
 #[tokio::test]
 async fn audio_devices_are_persisted_and_input_changes_clear_channels() -> Result<()> {
-    use codex_realtime_webrtc::AudioDeviceKind;
+    use omc_realtime_webrtc::AudioDeviceKind;
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
     app.cli_kv_overrides = vec![("audio.microphone_channel".into(), 3.into())];
     app.persist_realtime_device(AudioDeviceKind::Input, Some("Mono mic".into()))
@@ -2218,7 +2218,7 @@ async fn audio_devices_are_persisted_and_input_changes_clear_channels() -> Resul
     assert!(messages.contains("input channel is overridden"));
     app.cli_kv_overrides.clear();
     app.persist_realtime_input_channel(Some(
-        codex_config::config_toml::MicrophoneChannels::Multiple(vec![
+        omc_config::config_toml::MicrophoneChannels::Multiple(vec![
             std::num::NonZeroU16::new(/*n*/ 1).unwrap(),
             std::num::NonZeroU16::new(/*n*/ 3).unwrap(),
         ]),
@@ -2228,7 +2228,7 @@ async fn audio_devices_are_persisted_and_input_changes_clear_channels() -> Resul
         .await;
     app.persist_realtime_device(AudioDeviceKind::Input, Some("Interface".into()))
         .await;
-    let expected = codex_config::config_toml::RealtimeAudioToml {
+    let expected = omc_config::config_toml::RealtimeAudioToml {
         microphone: Some("Interface".into()),
         speaker: Some("Headphones".into()),
         microphone_channel: None,
@@ -2241,7 +2241,7 @@ async fn audio_devices_are_persisted_and_input_changes_clear_channels() -> Resul
     app.persist_realtime_device(AudioDeviceKind::Input, /*name*/ None)
         .await;
     app.persist_realtime_input_channel(Some(
-        codex_config::config_toml::MicrophoneChannels::Multiple(vec![
+        omc_config::config_toml::MicrophoneChannels::Multiple(vec![
             std::num::NonZeroU16::new(/*n*/ 1).unwrap(),
             std::num::NonZeroU16::new(/*n*/ 3).unwrap(),
         ]),
@@ -2280,7 +2280,7 @@ async fn microphone_channel_is_machine_local_across_project_and_remote_transitio
     crate::legacy_core::config::set_project_trust_level(
         &app.config.codex_home,
         project.path(),
-        codex_protocol::config_types::TrustLevel::Trusted,
+        omc_protocol::config_types::TrustLevel::Trusted,
     )
     .map_err(|error| color_eyre::eyre::eyre!(error.to_string()))?;
     app.cli_kv_overrides = vec![("default_permissions".into(), "work".into())];
@@ -2292,7 +2292,7 @@ async fn microphone_channel_is_machine_local_across_project_and_remote_transitio
     ));
     app.persist_realtime_input_channel(
         std::num::NonZeroU16::new(/*n*/ 1)
-            .map(codex_config::config_toml::MicrophoneChannels::Single),
+            .map(omc_config::config_toml::MicrophoneChannels::Single),
     )
     .await;
     app.cli_kv_overrides.clear();
@@ -2307,7 +2307,7 @@ async fn microphone_channel_is_machine_local_across_project_and_remote_transitio
         assert_eq!(
             reloaded.audio.as_ref().unwrap().microphone_channel,
             std::num::NonZeroU16::new(/*n*/ 1)
-                .map(codex_config::config_toml::MicrophoneChannels::Single)
+                .map(omc_config::config_toml::MicrophoneChannels::Single)
         );
     }
     // A project value must not hide invalid machine audio and silently enable mixed capture.
@@ -2334,7 +2334,7 @@ async fn microphone_discovery_ignores_another_threads_completion() -> Result<()>
     let mut tui = crate::tui::test_support::make_test_tui()?;
     app.bind_thread_view(Some(ThreadId::new()));
     for origin in [Some(ThreadId::new()), app.active_thread_id()] {
-        let result = Ok(vec![codex_realtime_webrtc::AudioDevice {
+        let result = Ok(vec![omc_realtime_webrtc::AudioDevice {
             name: "Interface".into(),
             channels: 16,
             is_default: true,
@@ -2344,7 +2344,7 @@ async fn microphone_discovery_ignores_another_threads_completion() -> Result<()>
             &mut server,
             AppEvent::RealtimeDevicesListed {
                 origin,
-                kind: codex_realtime_webrtc::AudioDeviceKind::Input,
+                kind: omc_realtime_webrtc::AudioDeviceKind::Input,
                 result,
             },
         ))

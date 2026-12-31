@@ -3,51 +3,51 @@ use anyhow::Context;
 use anyhow::Result;
 use assert_matches::assert_matches;
 use chrono::Utc;
-use codex_app_server_protocol::ThreadRealtimeItemContent;
-use codex_app_server_protocol::ThreadRealtimeSessionOutcome;
-use codex_app_server_protocol::ThreadRealtimeTranscriptRole;
-use codex_app_server_protocol::ThreadTimelineEntry;
-use codex_config::config_toml::RealtimeWsMode;
-use codex_config::config_toml::RealtimeWsVersion;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_core::TurnInputSubmission;
-use codex_core::test_support::auth_manager_from_auth;
-use codex_features::Feature;
-use codex_history::CodexHarnessMetadata;
-use codex_history::InitialHistory;
-use codex_history::RealtimeHandoffMetadata;
-use codex_history::ResponseItemEnvelope;
-use codex_history::RolloutItem;
-use codex_login::CodexAuth;
-use codex_login::OPENAI_API_KEY_ENV_VAR;
-use codex_protocol::ThreadId;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::CodexResponseHandoffMode;
-use codex_protocol::protocol::ConversationAudioParams;
-use codex_protocol::protocol::ConversationStartParams;
-use codex_protocol::protocol::ConversationStartTransport;
-use codex_protocol::protocol::ConversationTextParams;
-use codex_protocol::protocol::ConversationTextRole;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::RealtimeAudioFrame;
-use codex_protocol::protocol::RealtimeConversationRealtimeEvent;
-use codex_protocol::protocol::RealtimeConversationVersion;
-use codex_protocol::protocol::RealtimeEvent;
-use codex_protocol::protocol::RealtimeHandoffRequested;
-use codex_protocol::protocol::RealtimeNoopRequested;
-use codex_protocol::protocol::RealtimeOutputModality;
-use codex_protocol::protocol::RealtimeTranscriptEntry;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::user_input::UserInput;
-use codex_thread_store::ListTimelineParams;
+use omc_app_server_protocol::ThreadRealtimeItemContent;
+use omc_app_server_protocol::ThreadRealtimeSessionOutcome;
+use omc_app_server_protocol::ThreadRealtimeTranscriptRole;
+use omc_app_server_protocol::ThreadTimelineEntry;
+use omc_config::config_toml::RealtimeWsMode;
+use omc_config::config_toml::RealtimeWsVersion;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_core::TurnInputSubmission;
+use omc_core::test_support::auth_manager_from_auth;
+use omc_features::Feature;
+use omc_history::CodexHarnessMetadata;
+use omc_history::InitialHistory;
+use omc_history::RealtimeHandoffMetadata;
+use omc_history::ResponseItemEnvelope;
+use omc_history::RolloutItem;
+use omc_login::CodexAuth;
+use omc_login::OPENAI_API_KEY_ENV_VAR;
+use omc_protocol::ThreadId;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::CodexResponseHandoffMode;
+use omc_protocol::protocol::ConversationAudioParams;
+use omc_protocol::protocol::ConversationStartParams;
+use omc_protocol::protocol::ConversationStartTransport;
+use omc_protocol::protocol::ConversationTextParams;
+use omc_protocol::protocol::ConversationTextRole;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::RealtimeAudioFrame;
+use omc_protocol::protocol::RealtimeConversationRealtimeEvent;
+use omc_protocol::protocol::RealtimeConversationVersion;
+use omc_protocol::protocol::RealtimeEvent;
+use omc_protocol::protocol::RealtimeHandoffRequested;
+use omc_protocol::protocol::RealtimeNoopRequested;
+use omc_protocol::protocol::RealtimeOutputModality;
+use omc_protocol::protocol::RealtimeTranscriptEntry;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::user_input::UserInput;
+use omc_thread_store::ListTimelineParams;
 use core_test_support::responses;
 use core_test_support::responses::WebSocketConnectionConfig;
 use core_test_support::responses::start_mock_server;
@@ -98,7 +98,7 @@ pub(super) mod realtime_history_store;
 const STARTUP_CONTEXT_HEADER: &str = "Startup context from Codex.";
 const STARTUP_CONTEXT_OPEN_TAG: &str = "<startup_context>";
 const STARTUP_CONTEXT_CLOSE_TAG: &str = "</startup_context>";
-const REALTIME_BACKEND_PROMPT: &str = codex_prompts::BACKEND_PROMPT;
+const REALTIME_BACKEND_PROMPT: &str = omc_prompts::BACKEND_PROMPT;
 const USER_FIRST_NAME_PLACEHOLDER: &str = "{{ user_first_name }}";
 const MEMORY_PROMPT_PHRASE: &str =
     "You have access to a memory folder with guidance from prior runs.";
@@ -286,7 +286,7 @@ fn run_realtime_conversation_test_in_subprocess(
         .env(REALTIME_CONVERSATION_TEST_SUBPROCESS_ENV_VAR, "1");
     // The child talks to a loopback websocket server; parent proxy settings can
     // route that connection away from the test server in Bazel environments.
-    for &key in codex_network_proxy::PROXY_ENV_KEYS {
+    for &key in omc_network_proxy::PROXY_ENV_KEYS {
         command.env_remove(key);
     }
     match openai_api_key {
@@ -322,7 +322,7 @@ async fn seed_recent_thread(
     // rollout path no longer exists, so create the placeholder path that the test metadata points
     // at without exercising rollout writing in this realtime-context test.
     std::fs::write(&rollout_path, "")?;
-    let metadata_builder = codex_state::ThreadMetadataBuilder::new(
+    let metadata_builder = omc_state::ThreadMetadataBuilder::new(
         thread_id,
         rollout_path,
         updated_at,
@@ -2180,10 +2180,10 @@ async fn two_existing_calls_on_one_thread_keep_distinct_openings_and_saved_tails
     for (call_id, tail) in calls {
         let page = test
             .thread_store
-            .list_realtime(codex_thread_store::ListRealtimeParams {
+            .list_realtime(omc_thread_store::ListRealtimeParams {
                 thread_id: test.session_configured.thread_id,
                 session_id: Some(call_id.into()),
-                order: codex_app_server_protocol::ThreadRealtimeOrder::Position,
+                order: omc_app_server_protocol::ThreadRealtimeOrder::Position,
                 page_size: 20,
                 from_observed_at_ms: None,
                 to_observed_at_ms: None,
@@ -2210,7 +2210,7 @@ async fn two_existing_calls_on_one_thread_keep_distinct_openings_and_saved_tails
             .iter()
             .filter_map(|entry| match &entry.item.content {
                 ThreadRealtimeItemContent::SessionInputSaved {
-                    reason: codex_app_server_protocol::ThreadRealtimeSessionInputReason::SessionEnd,
+                    reason: omc_app_server_protocol::ThreadRealtimeSessionInputReason::SessionEnd,
                     input,
                     ..
                 } => Some(input),
@@ -2308,7 +2308,7 @@ async fn assert_transport_close_tail_flush(
     .await;
     assert_eq!(closed.reason.as_deref(), Some("transport_closed"));
     // Closed must be a history barrier, including when there is no active turn.
-    let (history, _, parse_errors) = codex_rollout::RolloutRecorder::load_rollout_items(
+    let (history, _, parse_errors) = omc_rollout::RolloutRecorder::load_rollout_items(
         &test.codex.rollout_path().expect("local rollout path"),
     )
     .await?;
@@ -2320,8 +2320,8 @@ async fn assert_transport_close_tail_flush(
                     && text.contains("user: transport tail"))))
     }).count();
     let saved_tails = history.iter().filter(|item| {
-        matches!(item, RolloutItem::RealtimeItem(codex_protocol::realtime::RealtimeItem {
-                content: codex_protocol::realtime::RealtimeItemContent::SessionInputSaved { reason: codex_protocol::realtime::SessionInputReason::SessionEnd, input, .. }, ..
+        matches!(item, RolloutItem::RealtimeItem(omc_protocol::realtime::RealtimeItem {
+                content: omc_protocol::realtime::RealtimeItemContent::SessionInputSaved { reason: omc_protocol::realtime::SessionInputReason::SessionEnd, input, .. }, ..
             }) if input.contains("user: transport tail"))
     }).count();
     let expected = usize::from(flush_transcript_tail_on_session_end);
@@ -3481,7 +3481,7 @@ async fn conversation_user_text_turn_is_not_sent_to_realtime(ephemeral: bool) ->
                     assert!(!ephemeral);
                     if matches!(
                         item.content,
-                        codex_protocol::realtime::RealtimeItemContent::Frame { .. }
+                        omc_protocol::realtime::RealtimeItemContent::Frame { .. }
                     ) {
                         transcript_started = Some(item.clone());
                     }
@@ -3516,7 +3516,7 @@ async fn conversation_user_text_turn_is_not_sent_to_realtime(ephemeral: bool) ->
         assert_eq!(sealed.observed_at_ms, started.observed_at_ms);
         assert!(matches!(
             &sealed.content,
-            codex_protocol::realtime::RealtimeItemContent::Frame { channels }
+            omc_protocol::realtime::RealtimeItemContent::Frame { channels }
                 if channels.voice_transcript.text == "spoken before typed input"
         ));
         // Completion is the persistence barrier; no additional flush is needed to read it.
@@ -3538,7 +3538,7 @@ async fn conversation_user_text_turn_is_not_sent_to_realtime(ephemeral: bool) ->
             .expect("completed realtime item is already readable");
         assert_eq!(
             persisted,
-            &codex_app_server_protocol::ThreadRealtimeItem::from(sealed)
+            &omc_app_server_protocol::ThreadRealtimeItem::from(sealed)
         );
     }
 
@@ -3566,7 +3566,7 @@ async fn conversation_user_text_turn_is_not_sent_to_realtime(ephemeral: bool) ->
                 ThreadTimelineEntry::Realtime { item, .. }
                     if matches!(&item.content, ThreadRealtimeItemContent::TranscriptSegment { text, .. } if text == "spoken before typed input") => Some("speech"),
                 ThreadTimelineEntry::Item { item, .. }
-                    if matches!(&item.payload, codex_app_server_protocol::ThreadItemPayload::UserMessage { .. }) => Some("typed input"),
+                    if matches!(&item.payload, omc_app_server_protocol::ThreadItemPayload::UserMessage { .. }) => Some("typed input"),
                 _ => None,
             }).collect::<Vec<_>>(),
             vec!["speech", "typed input"]
@@ -3825,7 +3825,7 @@ async fn conversation_relays_only_public_reasoning_as_quiet_status(enabled: bool
             config.experimental_realtime_ws_base_url = Some(realtime_base_url);
             config.realtime.version = RealtimeWsVersion::V3;
             config.model_reasoning_summary =
-                Some(codex_protocol::config_types::ReasoningSummary::None);
+                Some(omc_protocol::config_types::ReasoningSummary::None);
             config
                 .features
                 .disable(Feature::ConcurrentReasoningSummaries)
@@ -3866,7 +3866,7 @@ async fn conversation_relays_only_public_reasoning_as_quiet_status(enabled: bool
     assert_eq!(model_request["reasoning"].get("summary"), None);
     let _ = item_tx.send(());
     wait_for_event(&test.codex, |event| matches!(event,
-        EventMsg::ItemCompleted(item) if matches!(&item.item, codex_protocol::items::TurnItem::Reasoning(reasoning) if reasoning.id == "reasoning")
+        EventMsg::ItemCompleted(item) if matches!(&item.item, omc_protocol::items::TurnItem::Reasoning(reasoning) if reasoning.id == "reasoning")
     )).await;
     if enabled {
         assert_eq!(
@@ -4475,7 +4475,7 @@ async fn realtime_handoff_history_scenario_inner(
         test.thread_store
             .flush_thread(test.session_configured.thread_id)
             .await?;
-        let (history, _, parse_errors) = codex_rollout::RolloutRecorder::load_rollout_items(
+        let (history, _, parse_errors) = omc_rollout::RolloutRecorder::load_rollout_items(
             &test.codex.rollout_path().expect("local rollout path"),
         )
         .await?;
@@ -4486,13 +4486,13 @@ async fn realtime_handoff_history_scenario_inner(
                 .filter_map(RolloutItem::realtime_item)
                 .any(|item| matches!(
                     item.content,
-                    codex_protocol::realtime::RealtimeItemContent::TurnInputAccepted { .. }
+                    omc_protocol::realtime::RealtimeItemContent::TurnInputAccepted { .. }
                 )),
             "a hook-blocked prompt must not become recoverable accepted input"
         );
         assert!(history.iter().any(|item| matches!(item,
-            RolloutItem::RealtimeItem(codex_protocol::realtime::RealtimeItem {
-                content: codex_protocol::realtime::RealtimeItemContent::SessionInputSaved { reason: codex_protocol::realtime::SessionInputReason::SessionEnd, input, .. }, ..
+            RolloutItem::RealtimeItem(omc_protocol::realtime::RealtimeItem {
+                content: omc_protocol::realtime::RealtimeItemContent::SessionInputSaved { reason: omc_protocol::realtime::SessionInputReason::SessionEnd, input, .. }, ..
             }) if input.contains("user: text from realtime")
         )), "rejected handoff speech remains available for closure carryover");
         return Ok(Vec::new());
@@ -4529,11 +4529,11 @@ async fn realtime_handoff_history_scenario_inner(
             turn_id,
             item_id: "msg-1".to_string(),
             presentation:
-                codex_app_server_protocol::ThreadRealtimeBemItemPresentation::InlineMarkdown,
+                omc_app_server_protocol::ThreadRealtimeBemItemPresentation::InlineMarkdown,
         }]
     );
 
-    let (history, _, parse_errors) = codex_rollout::RolloutRecorder::load_rollout_items(
+    let (history, _, parse_errors) = omc_rollout::RolloutRecorder::load_rollout_items(
         &test.codex.rollout_path().expect("local rollout path"),
     )
     .await?;
@@ -4543,7 +4543,7 @@ async fn realtime_handoff_history_scenario_inner(
         .filter_map(RolloutItem::realtime_item)
         .map(std::borrow::Cow::into_owned)
         .find_map(|item| match item.content {
-            codex_protocol::realtime::RealtimeItemContent::TurnInputAccepted {
+            omc_protocol::realtime::RealtimeItemContent::TurnInputAccepted {
                 source_event_ids,
                 input,
                 input_item_id,
@@ -4555,7 +4555,7 @@ async fn realtime_handoff_history_scenario_inner(
     assert_eq!(receipt.0.len(), 1);
     assert!(history.iter().any(|item| matches!(item,
         RolloutItem::RealtimeItem(item) if item.id == receipt.0[0]
-            && matches!(&item.content, codex_protocol::realtime::RealtimeItemContent::Frame { channels } if channels.voice_transcript.text == "text from realtime")
+            && matches!(&item.content, omc_protocol::realtime::RealtimeItemContent::Frame { channels } if channels.voice_transcript.text == "text from realtime")
     )));
     assert!(history.iter().any(|item| matches!(item,
         RolloutItem::ResponseItem(item) if item.id().is_some_and(|id| id.as_str() == receipt.2)
@@ -4564,8 +4564,8 @@ async fn realtime_handoff_history_scenario_inner(
     assert!(
         !history.iter().any(|item| matches!(
             item,
-            RolloutItem::RealtimeItem(codex_protocol::realtime::RealtimeItem {
-                content: codex_protocol::realtime::RealtimeItemContent::TurnInputAccepted { .. },
+            RolloutItem::RealtimeItem(omc_protocol::realtime::RealtimeItem {
+                content: omc_protocol::realtime::RealtimeItemContent::TurnInputAccepted { .. },
                 ..
             })
         )),
@@ -4622,17 +4622,17 @@ async fn explicit_recovery_dispatches_the_committed_handoff_on_its_receiving_tur
     let receipt_id = uuid::Uuid::now_v7();
     let mut input: ResponseItem = serde_json::from_value(json!({
         "type": "message",
-        "id": codex_protocol::ResponseItemId::for_admitted_user_input(receipt_id),
+        "id": omc_protocol::ResponseItemId::for_admitted_user_input(receipt_id),
         "role": "user",
         "content": [{"type": "input_text", "text": accepted}],
     }))?;
     input.set_turn_id_if_missing(turn_id);
     test.thread_store
-        .append_items(codex_thread_store::AppendThreadItemsParams {
+        .append_items(omc_thread_store::AppendThreadItemsParams {
             thread_id,
             items: vec![
                 RolloutItem::EventMsg(EventMsg::TurnStarted(
-                    codex_protocol::protocol::TurnStartedEvent {
+                    omc_protocol::protocol::TurnStartedEvent {
                         turn_attribution: None,
                         turn_id: turn_id.to_string(),
                         client_turn_id: None,
@@ -4651,7 +4651,7 @@ async fn explicit_recovery_dispatches_the_committed_handoff_on_its_receiving_tur
                             realtime_session_id: "voice".to_string(),
                             observed_at_ms: 1_000,
                             handoff_id: "handoff".to_string(),
-                            mode: codex_protocol::realtime::RealtimeHandoffMode::Start,
+                            mode: omc_protocol::realtime::RealtimeHandoffMode::Start,
                             source_event_ids: Vec::new(),
                         })),
                         ..Default::default()
@@ -4666,7 +4666,7 @@ async fn explicit_recovery_dispatches_the_committed_handoff_on_its_receiving_tur
     test.thread_manager.remove_thread(&thread_id).await;
     let context = test
         .thread_store
-        .load_latest_model_context(codex_thread_store::LoadThreadHistoryParams {
+        .load_latest_model_context(omc_thread_store::LoadThreadHistoryParams {
             thread_id,
             include_archived: false,
         })
@@ -4675,7 +4675,7 @@ async fn explicit_recovery_dispatches_the_committed_handoff_on_its_receiving_tur
         .thread_manager
         .resume_thread_with_history(
             test.config.clone(),
-            InitialHistory::Resumed(codex_history::ResumedHistory {
+            InitialHistory::Resumed(omc_history::ResumedHistory {
                 conversation_id: thread_id,
                 history: Arc::new(context.items),
                 history_revision: context.revision,
@@ -4690,7 +4690,7 @@ async fn explicit_recovery_dispatches_the_committed_handoff_on_its_receiving_tur
     assert!(model.requests().is_empty());
 
     let recovery = resumed
-        .recover_turn_if_idle(codex_core::RecoverTurnRequest {
+        .recover_turn_if_idle(omc_core::RecoverTurnRequest {
             turn_id: turn_id.into(),
             thread_settings: Default::default(),
             trace: None,
@@ -4700,7 +4700,7 @@ async fn explicit_recovery_dispatches_the_committed_handoff_on_its_receiving_tur
         .await?;
     assert_eq!(
         recovery,
-        codex_core::StartIfIdleSubmission::Started {
+        omc_core::StartIfIdleSubmission::Started {
             user_item_uuid: None,
             turn_id: turn_id.into(),
             root_turn_id: turn_id.into(),
@@ -4735,7 +4735,7 @@ async fn explicit_recovery_dispatches_the_committed_handoff_on_its_receiving_tur
                 }) if item.realtime_session_id == call_id
                     && matches!(
                         item.content,
-                        codex_protocol::realtime::RealtimeItemContent::RealtimeSessionStarted
+                        omc_protocol::realtime::RealtimeItemContent::RealtimeSessionStarted
                     ) =>
                 {
                     Some(item.observed_at_ms)
@@ -5046,7 +5046,7 @@ async fn conversation_close_routes_only_remaining_transcript_tail_once() -> Resu
     .await;
     assert_eq!(closed.reason.as_deref(), Some("requested"));
 
-    let (history, _, parse_errors) = codex_rollout::RolloutRecorder::load_rollout_items(
+    let (history, _, parse_errors) = omc_rollout::RolloutRecorder::load_rollout_items(
         &test.codex.rollout_path().expect("local rollout path"),
     )
     .await?;
@@ -5602,15 +5602,15 @@ async fn inbound_handoff_request_updates_realtime_state_during_active_turn(
     .context("steered request did not start")?;
 
     if history_mode == ThreadHistoryMode::Paginated {
-        let (history, _, parse_errors) = codex_rollout::RolloutRecorder::load_rollout_items(
+        let (history, _, parse_errors) = omc_rollout::RolloutRecorder::load_rollout_items(
             &test.codex.rollout_path().expect("local rollout path"),
         )
         .await?;
         assert_eq!(parse_errors, 0);
         assert!(history.iter().filter_map(RolloutItem::realtime_item).any(|item| matches!(
             &item.content,
-            codex_protocol::realtime::RealtimeItemContent::TurnInputAccepted {
-                    turn_id: receiving_turn, mode: codex_protocol::realtime::RealtimeHandoffMode::Steer,
+            omc_protocol::realtime::RealtimeItemContent::TurnInputAccepted {
+                    turn_id: receiving_turn, mode: omc_protocol::realtime::RealtimeHandoffMode::Steer,
                     source_event_ids, input, ..
                 } if receiving_turn == &turn_id && source_event_ids.len() == 1 && input.contains("steer via realtime")
         )), "the steering receipt must be durable before the second model request");
@@ -5625,7 +5625,7 @@ async fn inbound_handoff_request_updates_realtime_state_during_active_turn(
     .await;
     assert_eq!(closed.reason.as_deref(), Some("requested"));
     if flush_transcript_tail_on_session_end {
-        let (history, _, parse_errors) = codex_rollout::RolloutRecorder::load_rollout_items(
+        let (history, _, parse_errors) = omc_rollout::RolloutRecorder::load_rollout_items(
             &test.codex.rollout_path().expect("local rollout path"),
         )
         .await?;
@@ -5640,8 +5640,8 @@ async fn inbound_handoff_request_updates_realtime_state_during_active_turn(
             })
             .count();
         let saved_tails = history.iter().filter(|item| {
-            matches!(item, RolloutItem::RealtimeItem(codex_protocol::realtime::RealtimeItem {
-                    content: codex_protocol::realtime::RealtimeItemContent::SessionInputSaved { reason: codex_protocol::realtime::SessionInputReason::SessionEnd, input, .. }, ..
+            matches!(item, RolloutItem::RealtimeItem(omc_protocol::realtime::RealtimeItem {
+                    content: omc_protocol::realtime::RealtimeItemContent::SessionInputSaved { reason: omc_protocol::realtime::SessionInputReason::SessionEnd, input, .. }, ..
                 }) if input.contains("user: final transcript tail"))
         }).count();
         assert_eq!((ordinary_tails, saved_tails), (1, 0));

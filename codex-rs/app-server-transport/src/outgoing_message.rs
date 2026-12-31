@@ -1,8 +1,8 @@
-use codex_app_server_protocol::ClientResponsePayload;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerNotificationEnvelope;
-use codex_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::ClientResponsePayload;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerNotificationEnvelope;
+use omc_app_server_protocol::ServerRequest;
 use serde::Serialize;
 use std::fmt;
 use tokio::sync::oneshot;

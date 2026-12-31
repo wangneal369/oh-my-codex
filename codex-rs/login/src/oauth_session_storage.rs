@@ -11,14 +11,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use codex_keyring_store::KeyringStore;
-use codex_model_provider_info::OAuthCredentialsStore;
-use codex_secrets::LocalSecretsNamespace;
-use codex_secrets::SecretName;
-use codex_secrets::SecretScope;
-use codex_secrets::SecretsBackendKind;
-use codex_secrets::SecretsManager;
-use codex_utils_path::write_atomically;
+use omc_keyring_store::KeyringStore;
+use omc_model_provider_info::OAuthCredentialsStore;
+use omc_secrets::LocalSecretsNamespace;
+use omc_secrets::SecretName;
+use omc_secrets::SecretScope;
+use omc_secrets::SecretsBackendKind;
+use omc_secrets::SecretsManager;
+use omc_utils_path::write_atomically;
 
 use super::StoredToken;
 

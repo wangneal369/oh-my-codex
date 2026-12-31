@@ -89,7 +89,7 @@ async fn service_tier_commands_and_saved_selection_respect_independent_speed_pol
         let mut preset = get_available_model(&chat, "gpt-5.5");
         preset.service_tiers = ["priority", "ultrafast"]
             .into_iter()
-            .map(|tier| codex_protocol::openai_models::ModelServiceTier {
+            .map(|tier| omc_protocol::openai_models::ModelServiceTier {
                 id: tier.to_string(),
                 name: tier.to_string(),
                 description: format!("{tier} processing"),
@@ -684,7 +684,7 @@ async fn queued_bare_rename_drains_next_input_after_name_update() {
 
     chat.handle_server_notification(
         ServerNotification::ThreadNameUpdated(
-            codex_app_server_protocol::ThreadNameUpdatedNotification {
+            omc_app_server_protocol::ThreadNameUpdatedNotification {
                 thread_id: thread_id.to_string(),
                 thread_name: Some("Queued rename".to_string()),
             },
@@ -768,7 +768,7 @@ async fn queued_inline_rename_does_not_drain_again_before_turn_started() {
 
     chat.handle_server_notification(
         ServerNotification::ThreadNameUpdated(
-            codex_app_server_protocol::ThreadNameUpdatedNotification {
+            omc_app_server_protocol::ThreadNameUpdatedNotification {
                 thread_id: thread_id.to_string(),
                 thread_name: Some("Queued rename".to_string()),
             },
@@ -861,7 +861,7 @@ async fn ctrl_d_with_modal_open_does_not_quit() {
 #[tokio::test]
 async fn slash_init_does_not_depend_on_loaded_instruction_sources() {
     let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
-    chat.instruction_source_paths = vec![codex_utils_path_uri::PathUri::from_abs_path(
+    chat.instruction_source_paths = vec![omc_utils_path_uri::PathUri::from_abs_path(
         &chat.config.cwd.join("project-instructions.md"),
     )];
 
@@ -1113,7 +1113,7 @@ async fn persistent_turn_footer_tracks_work_and_sleep() {
         .reset_status_timer(Duration::from_secs(/*secs*/ 135));
     chat.refresh_goal_status_indicator_for_time_tick();
     let working = render_bottom_popup(&chat, /*width*/ 80);
-    let sleep = AppServerThreadItemPayload::Sleep(codex_app_server_protocol::SleepItem {
+    let sleep = AppServerThreadItemPayload::Sleep(omc_app_server_protocol::SleepItem {
         id: "clock".into(),
         duration_ms: 1000,
     });
@@ -1160,7 +1160,7 @@ async fn persistent_catalog_rejects_saved_goal_objectives() {
     set_test_model_catalog(&mut chat, vec![model]);
     chat.local_settings.tui.quick_dials.insert(
         "1".into(),
-        codex_config::types::QuickDial {
+        omc_config::types::QuickDial {
             input: "/goal improve benchmark coverage".into(),
             label: None,
         },
@@ -1373,12 +1373,12 @@ async fn persistent_goal_prompt_validates_paste_before_queueing() {
     set_test_model_catalog(&mut chat, vec![model]);
     chat.sync_model_commands();
     handle_turn_started(&mut chat, "turn-1");
-    let paste = "x".repeat(codex_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS + 1);
+    let paste = "x".repeat(omc_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS + 1);
     queue_goal_with_large_paste(&mut chat, paste.clone());
     assert!(chat.input_queue.queued_user_messages.is_empty());
     assert_eq!(chat.bottom_pane.composer_pending_pastes()[0].1, paste);
 
-    let padding = " ".repeat(codex_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS);
+    let padding = " ".repeat(omc_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS);
     chat.bottom_pane
         .set_composer_text("/goal".into(), Vec::new(), Vec::new());
     chat.handle_paste(format!(" clear{padding}"));
@@ -1405,7 +1405,7 @@ async fn queued_goal_slash_command_preserves_large_paste() {
     let thread_id = ThreadId::new();
     chat.thread_id = Some(thread_id);
     handle_turn_started(&mut chat, "turn-1");
-    let paste = "x".repeat(codex_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS + 1);
+    let paste = "x".repeat(omc_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS + 1);
 
     queue_goal_with_large_paste(&mut chat, paste.clone());
 
@@ -1430,7 +1430,7 @@ async fn queued_goal_slash_command_restores_large_paste_for_edit() {
     let thread_id = ThreadId::new();
     chat.thread_id = Some(thread_id);
     handle_turn_started(&mut chat, "turn-1");
-    let paste = "x".repeat(codex_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS + 1);
+    let paste = "x".repeat(omc_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS + 1);
 
     queue_goal_with_large_paste(&mut chat, paste.clone());
     chat.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::ALT));
@@ -1450,7 +1450,7 @@ async fn interrupt_disambiguates_same_sized_goal_pastes() {
     let (mut chat, _rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
     enable_traditional_goals(&mut chat);
     handle_turn_started(&mut chat, "turn-1");
-    let first = "a".repeat(codex_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS + 1);
+    let first = "a".repeat(omc_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS + 1);
     let second = "b".repeat(first.len());
 
     queue_goal_with_large_paste(&mut chat, first);
@@ -1976,7 +1976,7 @@ async fn usage_command_follows_the_active_provider_with_a_chatgpt_login() {
     chat.thread_id = Some(ThreadId::new());
     chat.config.model_providers.insert(
         "gateway".into(),
-        codex_model_provider_info::ModelProviderInfo {
+        omc_model_provider_info::ModelProviderInfo {
             name: "Gateway".into(),
             usage_url: Some("https://gateway.example.com/v1/usage/me".into()),
             ..Default::default()
@@ -2019,7 +2019,7 @@ async fn usage_command_on_a_chatgpt_gateway_opens_account_analytics_without_rese
     chat.local_worktree_operations = false;
     chat.config.model_providers.insert(
         "gateway".into(),
-        codex_model_provider_info::ModelProviderInfo {
+        omc_model_provider_info::ModelProviderInfo {
             name: "Gateway".into(),
             requires_openai_auth: true,
             usage_url: Some("https://gateway.example.com/v1/usage/me".into()),
@@ -2042,7 +2042,7 @@ async fn usage_command_on_a_chatgpt_gateway_opens_account_analytics_without_rese
     chat.finish_rate_limit_reset_hint_refresh(
         request_id,
         Vec::new(),
-        Ok(codex_app_server_protocol::RateLimitResetCreditsSummary {
+        Ok(omc_app_server_protocol::RateLimitResetCreditsSummary {
             available_count: 1,
             credits: None,
         }),
@@ -2749,7 +2749,7 @@ async fn assert_daybreak_catalog_and_account_gates(provider_id: &str) {
     if provider_id == "proxy" {
         for capability in [None, Some(false)] {
             chat.config.model_provider.capabilities =
-                Some(codex_model_provider_info::ModelProviderCapabilities {
+                Some(omc_model_provider_info::ModelProviderCapabilities {
                     cyber_access_programs: capability,
                     ..Default::default()
                 });
@@ -2760,7 +2760,7 @@ async fn assert_daybreak_catalog_and_account_gates(provider_id: &str) {
             assert!(chat.daybreak_command_description().is_none());
         }
         chat.config.model_provider.capabilities =
-            Some(codex_model_provider_info::ModelProviderCapabilities {
+            Some(omc_model_provider_info::ModelProviderCapabilities {
                 cyber_access_programs: Some(true),
                 ..Default::default()
             });
@@ -2776,10 +2776,10 @@ async fn assert_daybreak_catalog_and_account_gates(provider_id: &str) {
     chat.config.model_provider_id = provider_id.into();
     let mut model = crate::test_support::TEST_MODEL_PRESETS[0].clone();
     model.model = chat.current_model().to_owned();
-    model.available_access_programs = Some(codex_protocol::openai_models::ModelAccessPrograms {
+    model.available_access_programs = Some(omc_protocol::openai_models::ModelAccessPrograms {
         daybreak_availability: Default::default(),
         has_unknown_cyber_programs: false,
-        cyber: vec![codex_protocol::turn_input::CyberAccessProgram::Standard],
+        cyber: vec![omc_protocol::turn_input::CyberAccessProgram::Standard],
     });
     set_test_model_catalog(&mut chat, vec![model.clone()]);
 
@@ -2824,7 +2824,7 @@ async fn assert_daybreak_catalog_and_account_gates(provider_id: &str) {
         .as_mut()
         .unwrap()
         .cyber
-        .push(codex_protocol::turn_input::CyberAccessProgram::DaybreakBlue);
+        .push(omc_protocol::turn_input::CyberAccessProgram::DaybreakBlue);
     set_test_model_catalog(&mut chat, vec![model]);
     chat.has_chatgpt_account = false;
     chat.status_account_display = Some(StatusAccountDisplay::ApiKey);
@@ -3261,8 +3261,8 @@ async fn copy_shortcut_can_be_remapped() {
             .set_composer_text(String::new(), Vec::new(), Vec::new());
     }
     let mut keymap_config = chat.config_ref().tui_keymap.clone();
-    keymap_config.global.copy = Some(codex_config::types::KeybindingsSpec::One(
-        codex_config::types::KeybindingSpec("alt-v".to_string()),
+    keymap_config.global.copy = Some(omc_config::types::KeybindingsSpec::One(
+        omc_config::types::KeybindingSpec("alt-v".to_string()),
     ));
     let runtime_keymap =
         crate::keymap::RuntimeKeymap::from_config(&keymap_config).expect("valid copy remap");
@@ -3413,13 +3413,13 @@ async fn active_goal_without_follow_up_suppresses_agent_turn_complete_notificati
     chat.set_feature_enabled(Feature::Goals, /*enabled*/ true);
     chat.handle_server_notification(
         ServerNotification::ThreadGoalUpdated(
-            codex_app_server_protocol::ThreadGoalUpdatedNotification {
+            omc_app_server_protocol::ThreadGoalUpdatedNotification {
                 thread_id: "thread-1".to_string(),
                 turn_id: None,
-                goal: codex_app_server_protocol::ThreadGoal {
+                goal: omc_app_server_protocol::ThreadGoal {
                     thread_id: "thread-1".to_string(),
                     objective: "finish the benchmark".to_string(),
-                    status: codex_app_server_protocol::ThreadGoalStatus::Active,
+                    status: omc_app_server_protocol::ThreadGoalStatus::Active,
                     token_budget: None,
                     tokens_used: 0,
                     time_used_seconds: 0,

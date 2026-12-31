@@ -10,11 +10,11 @@ use crate::CodexThread;
 use crate::environment_selection::TurnEnvironmentSnapshot;
 use crate::environment_selection::validate_environment_ids_and_cwds;
 use crate::state::ActiveTurn;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::protocol::TurnEnvironmentRequest;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_protocol::protocol::W3cTraceContext;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::protocol::TurnEnvironmentRequest;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::protocol::W3cTraceContext;
 use tokio::sync::oneshot;
 
 pub(crate) struct EnvironmentAttach {

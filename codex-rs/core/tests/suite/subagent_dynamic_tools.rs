@@ -1,14 +1,14 @@
 //! Verifies fresh V2 subagents can use inherited client tools when enabled.
 
 use anyhow::Result;
-use codex_core::StartThreadOptions;
-use codex_features::Feature;
-use codex_protocol::dynamic_tools::DynamicToolCallOutputContentItem;
-use codex_protocol::dynamic_tools::DynamicToolFunctionSpec;
-use codex_protocol::dynamic_tools::DynamicToolResponse;
-use codex_protocol::dynamic_tools::DynamicToolSpec;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
+use omc_core::StartThreadOptions;
+use omc_features::Feature;
+use omc_protocol::dynamic_tools::DynamicToolCallOutputContentItem;
+use omc_protocol::dynamic_tools::DynamicToolFunctionSpec;
+use omc_protocol::dynamic_tools::DynamicToolResponse;
+use omc_protocol::dynamic_tools::DynamicToolSpec;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_function_call;

@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::chatwidget::UserMessage;
-use codex_app_server_protocol::GetAccountRateLimitsResponse;
-use codex_app_server_protocol::ThreadSettingsUpdateParams;
+use omc_app_server_protocol::GetAccountRateLimitsResponse;
+use omc_app_server_protocol::ThreadSettingsUpdateParams;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -156,7 +156,7 @@ async fn luna_reserve_entry_dispatches_an_already_queued_turn_with_accepted_sett
         assert_eq!(methods, ["thread/settings/update", "turn/start"]);
         let settings: ThreadSettingsUpdateParams =
             serde_json::from_value(sent[0].params.clone().unwrap())?;
-        let turn: codex_app_server_protocol::TurnStartParams =
+        let turn: omc_app_server_protocol::TurnStartParams =
             serde_json::from_value(sent[1].params.clone().unwrap())?;
         assert_eq!(
             (
@@ -231,7 +231,7 @@ async fn luna_reserve_recovery_restores_task_and_pending_turn_after_fresh_backen
 
         let mut recovered = reserve_response();
         recovered.ordinary_usage_allowed = Some(!has_credits);
-        recovered.rate_limits.credits = Some(codex_app_server_protocol::CreditsSnapshot {
+        recovered.rate_limits.credits = Some(omc_app_server_protocol::CreditsSnapshot {
             has_credits,
             unlimited: false,
             balance: None,

@@ -1,6 +1,6 @@
 //! Prompt rendering for IDE context injected into TUI user turns.
 
-use codex_app_server_protocol::UserInput;
+use omc_app_server_protocol::UserInput;
 
 use super::IdeContext;
 
@@ -122,9 +122,9 @@ mod tests {
     use super::super::Position;
     use super::super::Range;
     use super::*;
-    use codex_app_server_protocol::ByteRange;
-    use codex_app_server_protocol::TextElement;
-    use codex_protocol_test_support::ContentItemTestExt;
+    use omc_app_server_protocol::ByteRange;
+    use omc_app_server_protocol::TextElement;
+    use omc_protocol_test_support::ContentItemTestExt;
     use pretty_assertions::assert_eq;
     use std::path::PathBuf;
 
@@ -137,8 +137,8 @@ mod tests {
 
     #[test]
     fn async_question_reply_stays_recognizable_with_ide_context() {
-        use codex_context_fragments::AnsweredQuestion;
-        use codex_context_fragments::ContextualUserFragment;
+        use omc_context_fragments::AnsweredQuestion;
+        use omc_context_fragments::ContextualUserFragment;
 
         let context = IdeContext {
             active_file: None,

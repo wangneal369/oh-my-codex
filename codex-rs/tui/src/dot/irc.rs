@@ -11,7 +11,7 @@ use crate::terminal_hyperlinks::prefix_hyperlink_lines;
 use crate::terminal_hyperlinks::visible_lines;
 use crate::transcript_view::TextLayout;
 use chrono::Local;
-use codex_protocol::ThreadId;
+use omc_protocol::ThreadId;
 use ratatui::style::Stylize;
 use ratatui::text::Line;
 use ratatui::text::Span;

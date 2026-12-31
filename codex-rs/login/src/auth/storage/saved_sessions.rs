@@ -31,7 +31,7 @@ impl<'de> Deserialize<'de> for AuthDocument {
             extra: std::collections::BTreeMap<String, serde_json::Value>,
         }
         let Root { auth, mut extra } = Root::deserialize(deserializer)?;
-        if auth.resolved_mode() != codex_protocol::auth::AuthMode::Chatgpt {
+        if auth.resolved_mode() != omc_protocol::auth::AuthMode::Chatgpt {
             return Ok(Self::single(auth));
         }
         let session = extra
@@ -106,7 +106,7 @@ fn login_user(auth: &AuthDotJson) -> Option<&str> {
 /// Stable across workspace changes and refreshes. Legacy credentials without an
 /// OAuth login owner keep the identifier already returned by accountSession/list.
 pub(in crate::auth) fn credential_id(auth: &AuthDotJson) -> Option<&str> {
-    if auth.resolved_mode() != codex_protocol::auth::AuthMode::Chatgpt {
+    if auth.resolved_mode() != omc_protocol::auth::AuthMode::Chatgpt {
         return None;
     }
     auth.tokens.as_ref()?.managed_session_id()

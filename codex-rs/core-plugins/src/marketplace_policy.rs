@@ -13,18 +13,18 @@ use crate::remote::RemotePluginScope;
 use crate::startup_sync::OPENAI_PLUGINS_GIT_URL;
 use crate::startup_sync::curated_plugins_api_marketplace_path;
 use crate::startup_sync::curated_plugins_repo_path;
-use codex_config::ConfigLayerStack;
-use codex_config::ConfigRequirements;
-use codex_config::MarketplaceAllowedSourceKind;
-use codex_config::MarketplaceAllowedSourceToml;
-use codex_config::RequirementSource;
-use codex_config::types::MarketplaceConfig;
-use codex_config::types::MarketplaceSourceType;
-use codex_config::types::PluginConfig;
-use codex_config::types::PluginsConfigToml;
-use codex_plugin::PluginId;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path::paths_match_after_normalization;
+use omc_config::ConfigLayerStack;
+use omc_config::ConfigRequirements;
+use omc_config::MarketplaceAllowedSourceKind;
+use omc_config::MarketplaceAllowedSourceToml;
+use omc_config::RequirementSource;
+use omc_config::types::MarketplaceConfig;
+use omc_config::types::MarketplaceSourceType;
+use omc_config::types::PluginConfig;
+use omc_config::types::PluginsConfigToml;
+use omc_plugin::PluginId;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path::paths_match_after_normalization;
 use regex::Regex;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -567,7 +567,7 @@ fn is_expected_managed_path(path: &Path, expected: &Path) -> bool {
     #[cfg(windows)]
     {
         let path = path.to_string_lossy();
-        let path = codex_utils_absolute_path::normalize_windows_device_path(&path)
+        let path = omc_utils_absolute_path::normalize_windows_device_path(&path)
             .unwrap_or_else(|| path.into_owned())
             .replace('/', "\\");
         // Resolve only the owned root; arbitrary aliases must not borrow managed provenance.
@@ -576,7 +576,7 @@ fn is_expected_managed_path(path: &Path, expected: &Path) -> bool {
             .chain(canonical_expected.as_deref())
             .any(|expected| {
                 let expected = expected.to_string_lossy();
-                let expected = codex_utils_absolute_path::normalize_windows_device_path(&expected)
+                let expected = omc_utils_absolute_path::normalize_windows_device_path(&expected)
                     .unwrap_or_else(|| expected.into_owned());
                 path.eq_ignore_ascii_case(&expected.replace('/', "\\"))
             })

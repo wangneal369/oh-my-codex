@@ -34,25 +34,25 @@ use crate::keymap::ListKeymap;
 use crate::render::highlight::highlight_bash_to_lines;
 use crate::render::renderable::ColumnRenderable;
 use crate::render::renderable::Renderable;
-use codex_app_server_protocol::AdditionalPermissionProfile;
-use codex_app_server_protocol::CommandExecutionApprovalDecision;
-use codex_app_server_protocol::CommandExecutionApprovalKind;
-use codex_app_server_protocol::FileChangeApprovalDecision;
-use codex_app_server_protocol::FileSystemAccessMode;
-use codex_app_server_protocol::FileSystemPath;
-use codex_app_server_protocol::FileSystemSandboxEntry;
-use codex_app_server_protocol::FileSystemSpecialPath;
-use codex_app_server_protocol::FileUpdateChange;
-use codex_app_server_protocol::McpServerElicitationAction;
-use codex_app_server_protocol::NetworkApprovalContext;
-use codex_app_server_protocol::NetworkApprovalProtocol;
-use codex_app_server_protocol::NetworkPolicyRuleAction;
-use codex_app_server_protocol::RequestId;
-use codex_features::Features;
-use codex_protocol::ThreadId;
-use codex_protocol::request_permissions::PermissionGrantScope;
-use codex_protocol::request_permissions::RequestPermissionProfile;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_app_server_protocol::AdditionalPermissionProfile;
+use omc_app_server_protocol::CommandExecutionApprovalDecision;
+use omc_app_server_protocol::CommandExecutionApprovalKind;
+use omc_app_server_protocol::FileChangeApprovalDecision;
+use omc_app_server_protocol::FileSystemAccessMode;
+use omc_app_server_protocol::FileSystemPath;
+use omc_app_server_protocol::FileSystemSandboxEntry;
+use omc_app_server_protocol::FileSystemSpecialPath;
+use omc_app_server_protocol::FileUpdateChange;
+use omc_app_server_protocol::McpServerElicitationAction;
+use omc_app_server_protocol::NetworkApprovalContext;
+use omc_app_server_protocol::NetworkApprovalProtocol;
+use omc_app_server_protocol::NetworkPolicyRuleAction;
+use omc_app_server_protocol::RequestId;
+use omc_features::Features;
+use omc_protocol::ThreadId;
+use omc_protocol::request_permissions::PermissionGrantScope;
+use omc_protocol::request_permissions::RequestPermissionProfile;
+use omc_utils_path_uri::LegacyAppPathString;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
 use crossterm::event::KeyEventKind;
@@ -105,7 +105,7 @@ impl PermissionsApprovalRequest {
     pub(crate) fn from_params(
         thread_label: Option<String>,
         request_id: RequestId,
-        params: codex_app_server_protocol::PermissionsRequestApprovalParams,
+        params: omc_app_server_protocol::PermissionsRequestApprovalParams,
     ) -> std::io::Result<Self> {
         Ok(Self {
             thread_id: ThreadId::from_string(&params.thread_id)
@@ -466,7 +466,7 @@ impl ApprovalOverlay {
         self.app_event_tx.request_permissions_response(
             request.thread_id,
             request.request_id.clone(),
-            codex_protocol::request_permissions::RequestPermissionsResponse {
+            omc_protocol::request_permissions::RequestPermissionsResponse {
                 permissions: granted_permissions,
                 scope,
                 strict_auto_review,
@@ -1162,22 +1162,22 @@ mod tests {
     use crate::app_event::AppEvent;
     use crate::diff_render::DiffSummary;
     use crate::keymap::RuntimeKeymap;
-    use codex_app_server_protocol::AdditionalFileSystemPermissions;
-    use codex_app_server_protocol::AdditionalNetworkPermissions;
-    use codex_app_server_protocol::ExecPolicyAmendment;
-    use codex_app_server_protocol::NetworkApprovalProtocol;
-    use codex_app_server_protocol::NetworkPolicyAmendment;
-    use codex_config::types::KeybindingSpec;
-    use codex_config::types::KeybindingsSpec;
-    use codex_config::types::TuiKeymap;
-    use codex_protocol::models::FileSystemPermissions;
-    use codex_protocol::models::NetworkPermissions;
-    use codex_protocol::protocol::FileChange;
-    use codex_utils_absolute_path::AbsolutePathBuf;
-    use codex_utils_absolute_path::test_support::PathExt;
-    use codex_utils_absolute_path::test_support::test_path_buf;
-    use codex_utils_path_uri::EnvironmentPathUri;
-    use codex_utils_path_uri::PathUri;
+    use omc_app_server_protocol::AdditionalFileSystemPermissions;
+    use omc_app_server_protocol::AdditionalNetworkPermissions;
+    use omc_app_server_protocol::ExecPolicyAmendment;
+    use omc_app_server_protocol::NetworkApprovalProtocol;
+    use omc_app_server_protocol::NetworkPolicyAmendment;
+    use omc_config::types::KeybindingSpec;
+    use omc_config::types::KeybindingsSpec;
+    use omc_config::types::TuiKeymap;
+    use omc_protocol::models::FileSystemPermissions;
+    use omc_protocol::models::NetworkPermissions;
+    use omc_protocol::protocol::FileChange;
+    use omc_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_absolute_path::test_support::PathExt;
+    use omc_utils_absolute_path::test_support::test_path_buf;
+    use omc_utils_path_uri::EnvironmentPathUri;
+    use omc_utils_path_uri::PathUri;
     use crossterm::event::KeyModifiers;
     use insta::assert_snapshot;
     use pretty_assertions::assert_eq;
@@ -2289,26 +2289,26 @@ mod tests {
             },
         );
         // A remote rename can have exactly the same native names as the local edit.
-        let remote = codex_app_server_protocol::FileUpdateChange {
+        let remote = omc_app_server_protocol::FileUpdateChange {
             path: "old.txt".into(),
             path_uri: Some("env://build/work/old.txt".to_owned().try_into().unwrap()),
-            kind: codex_app_server_protocol::PatchChangeKind::Update {
+            kind: omc_app_server_protocol::PatchChangeKind::Update {
                 move_path: Some("new.txt".into()),
                 move_path_uri: Some("env://build/work/new.txt".to_owned().try_into().unwrap()),
             },
             diff: String::new(),
         };
-        let mut changes = codex_app_server_protocol::convert_patch_changes(
+        let mut changes = omc_app_server_protocol::convert_patch_changes(
             &changes, /*environment_cwd*/ None,
         );
-        changes.push(codex_app_server_protocol::FileUpdateChange {
-            kind: codex_app_server_protocol::PatchChangeKind::Update {
+        changes.push(omc_app_server_protocol::FileUpdateChange {
+            kind: omc_app_server_protocol::PatchChangeKind::Update {
                 move_path: Some("/C:/a.md".into()),
                 move_path_uri: None,
             },
             ..remote.clone()
         });
-        changes.push(codex_app_server_protocol::FileUpdateChange {
+        changes.push(omc_app_server_protocol::FileUpdateChange {
             path_uri: Some(
                 "env://local/%5Cserver/share/a.md"
                     .to_owned()
@@ -2316,7 +2316,7 @@ mod tests {
                     .unwrap(),
             ),
             path: r"/\server/share/a.md".into(),
-            kind: codex_app_server_protocol::PatchChangeKind::Add,
+            kind: omc_app_server_protocol::PatchChangeKind::Add,
             diff: String::new(),
         });
         changes.push(remote);

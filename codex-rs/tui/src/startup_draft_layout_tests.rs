@@ -73,7 +73,7 @@ fn new_startup_decoration_tracks_draft_and_session_action() {
 #[tokio::test]
 async fn configured_welcome_opt_out_disables_blossom_and_clicks() -> anyhow::Result<()> {
     use clap::Parser;
-    use codex_config::LoaderOverrides;
+    use omc_config::LoaderOverrides;
     use crossterm::event::KeyModifiers;
     use crossterm::event::MouseButton;
     use crossterm::event::MouseEvent;

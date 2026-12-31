@@ -1,7 +1,7 @@
 use super::ResumePermissions;
 use crate::legacy_core::config::ConfigBuilder;
 use crate::legacy_core::config::ConfigOverrides;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -14,10 +14,10 @@ async fn only_direct_launch_choices_override_saved_permissions() -> color_eyre::
     )?;
     let builder = ConfigBuilder::default()
         .codex_home(home.path().to_path_buf())
-        .loader_overrides(codex_config::LoaderOverrides {
+        .loader_overrides(omc_config::LoaderOverrides {
             user_config_path: Some(AbsolutePathBuf::try_from(profile)?),
             user_config_profile: Some("work".parse()?),
-            ..codex_config::LoaderOverrides::without_managed_config_for_tests()
+            ..omc_config::LoaderOverrides::without_managed_config_for_tests()
         });
     let config = builder.clone().build().await?;
     assert_eq!(
@@ -28,7 +28,7 @@ async fn only_direct_launch_choices_override_saved_permissions() -> color_eyre::
     assert_eq!(fork.profile_id.as_deref(), Some(":read-only"));
     assert_eq!(
         fork.approval_policy,
-        Some(codex_protocol::protocol::AskForApproval::Never)
+        Some(omc_protocol::protocol::AskForApproval::Never)
     );
     let direct_rules = builder
         .clone()

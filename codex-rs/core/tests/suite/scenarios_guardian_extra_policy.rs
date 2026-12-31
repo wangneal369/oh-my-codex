@@ -1,17 +1,17 @@
 //! Managed policies and explicit user goals reach Guardian through their distinct trusted sources.
 
 use anyhow::Context;
-use codex_config::LoaderOverrides;
-use codex_config::loader::load_guardian_policy_snapshot;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::ConfigRefreshOutcome;
-use codex_core::config::Constrained;
-use codex_core::context::UserGoalUpdate;
-use codex_exec_server::LOCAL_FS;
-use codex_prompts::ResolvedModelMessages;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
+use omc_config::LoaderOverrides;
+use omc_config::loader::load_guardian_policy_snapshot;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::ConfigRefreshOutcome;
+use omc_core::config::Constrained;
+use omc_core::context::UserGoalUpdate;
+use omc_exec_server::LOCAL_FS;
+use omc_prompts::ResolvedModelMessages;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
 use core_test_support::responses;
@@ -157,7 +157,7 @@ guardian_extra_policy = "Draft reminders without sending them."
         !reviewer_text.contains(catalog_instruction),
         "{reviewer_text}"
     );
-    assert!(reviewer_text.contains(codex_guardian_context::TRANSCRIPT_JSON_INSTRUCTIONS));
+    assert!(reviewer_text.contains(omc_guardian_context::TRANSCRIPT_JSON_INSTRUCTIONS));
     let records = reviewer
         .message_input_texts("user")
         .into_iter()

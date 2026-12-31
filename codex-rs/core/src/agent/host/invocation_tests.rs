@@ -11,13 +11,13 @@ use crate::tools::parallel::ToolCallRuntime;
 use crate::tools::registry::ToolRegistry;
 use crate::tools::router::ToolCall;
 use crate::tools::router::ToolRouter;
-use codex_extension_api::ToolFinishInput;
-use codex_extension_api::ToolLifecycleContributor;
-use codex_extension_api::ToolLifecycleFuture;
-use codex_extension_api::ToolStartInput;
-use codex_protocol::openai_models::ToolMode;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_tools::ToolName;
+use omc_extension_api::ToolFinishInput;
+use omc_extension_api::ToolLifecycleContributor;
+use omc_extension_api::ToolLifecycleFuture;
+use omc_extension_api::ToolStartInput;
+use omc_protocol::openai_models::ToolMode;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_tools::ToolName;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -36,7 +36,7 @@ impl ToolLifecycleContributor for CallbackGate {
             self.release.notified().await;
             if matches!(
                 input.source,
-                codex_extension_api::ToolCallSource::CodeMode { .. }
+                omc_extension_api::ToolCallSource::CodeMode { .. }
             ) {
                 panic!("dispatch unwound");
             }
@@ -61,7 +61,7 @@ async fn dispatch_revokes_access_and_holds_call_id_through_callbacks() -> anyhow
         .thread_extension_data
         .insert(HostToolInvocationLookup);
     let gate = Arc::new(CallbackGate::default());
-    let mut extensions = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut extensions = omc_extension_api::ExtensionRegistryBuilder::new();
     extensions.tool_lifecycle_contributor(gate.clone());
     Arc::get_mut(&mut session).unwrap().services.extensions = Arc::new(extensions.build());
     let mut registry = ToolRegistry::default();

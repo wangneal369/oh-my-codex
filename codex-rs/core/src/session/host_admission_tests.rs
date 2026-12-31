@@ -2,10 +2,10 @@
 //! Prompt submission while the worker is waiting for host capacity.
 
 use super::*;
-use codex_protocol::protocol::AdditionalContextEntry;
-use codex_protocol::protocol::AdditionalContextKind;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookExecutionMode;
+use omc_protocol::protocol::AdditionalContextEntry;
+use omc_protocol::protocol::AdditionalContextKind;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookExecutionMode;
 use futures::FutureExt;
 use pretty_assertions::assert_eq;
 

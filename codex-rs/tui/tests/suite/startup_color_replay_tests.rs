@@ -76,9 +76,9 @@ async fn startup_color_reply_consumed_inside_paste_does_not_delay_escape() -> Re
 }
 
 async fn prepare_consumed_color_paste() -> Result<(PtyCodex, Instant)> {
-    let repo_root = codex_utils_cargo_bin::repo_root()?;
-    let codex = codex_utils_cargo_bin::cargo_bin("codex-tui")
-        .or_else(|_| codex_utils_cargo_bin::cargo_bin("codex"))?;
+    let repo_root = omc_utils_cargo_bin::repo_root()?;
+    let codex = omc_utils_cargo_bin::cargo_bin("codex-tui")
+        .or_else(|_| omc_utils_cargo_bin::cargo_bin("omc"))?;
     let home = tempfile::tempdir()?;
     prepare_timed_startup(home.path(), &repo_root).await?;
     let mut terminal = PtyCodex::start_binary(
@@ -128,9 +128,9 @@ async fn prepare_consumed_color_paste() -> Result<(PtyCodex, Instant)> {
 }
 
 fn check_split_color_reply(continuation: Continuation) -> Result<()> {
-    let repo_root = codex_utils_cargo_bin::repo_root()?;
-    let codex = codex_utils_cargo_bin::cargo_bin("codex-tui")
-        .or_else(|_| codex_utils_cargo_bin::cargo_bin("codex"))?;
+    let repo_root = omc_utils_cargo_bin::repo_root()?;
+    let codex = omc_utils_cargo_bin::cargo_bin("codex-tui")
+        .or_else(|_| omc_utils_cargo_bin::cargo_bin("omc"))?;
     let slots: &[u8] = if matches!(continuation, Continuation::EntirelyLate) {
         &[10, 11]
     } else {
@@ -151,7 +151,7 @@ fn check_split_color_reply(continuation: Continuation) -> Result<()> {
         let home = tempfile::tempdir()?;
         write_test_config_with_bundled_models(home.path(), &repo_root)?;
         let editor = home.path().join("editor.sh");
-        codex_utils_cargo_bin::write_executable(
+        omc_utils_cargo_bin::write_executable(
             &editor,
             "#!/bin/sh\ncp \"$1\" \"$0.draft\" && : > \"$0.invoked\"\n",
         )?;

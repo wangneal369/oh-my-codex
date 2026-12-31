@@ -16,7 +16,7 @@ use crate::app_server_session::fs::windows_preview::WindowsPreview;
 use crate::sidebar_file::LocalFile;
 use crate::sidebar_image::DocumentContent;
 use cap_fs_ext::MetadataExt;
-use codex_utils_path_uri::PathUri;
+use omc_utils_path_uri::PathUri;
 use color_eyre::Result;
 use color_eyre::eyre::ensure;
 use std::time::Duration;
@@ -56,7 +56,7 @@ impl Subscription {
         &self,
         request: uuid::Uuid,
         path: &PathUri,
-        changed: &[codex_utils_absolute_path::AbsolutePathBuf],
+        changed: &[omc_utils_absolute_path::AbsolutePathBuf],
     ) -> bool {
         let status = self.status.borrow();
         let watched = match &*status {
@@ -482,7 +482,7 @@ impl Document {
 // needs a retry even if the metadata has not changed.
 #[cfg(windows)]
 pub(super) async fn poll_windows_file<F>(
-    path: &codex_utils_path_uri::PathUri,
+    path: &omc_utils_path_uri::PathUri,
     changes: &mut watch::Receiver<()>,
     preview: &WindowsPreview,
     load: impl Fn() -> F,

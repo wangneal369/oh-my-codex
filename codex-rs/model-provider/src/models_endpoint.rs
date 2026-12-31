@@ -7,37 +7,37 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::GatewayAuthManager;
-use codex_api::AgentIdentityTelemetry;
-use codex_api::ModelsClient;
-use codex_api::RequestTelemetry;
-use codex_api::ReqwestTransport;
-use codex_api::TransportError;
-use codex_api::auth_header_telemetry;
-use codex_api::map_api_error;
-use codex_features::RuntimeAuthMode;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::HttpClientFactory;
-use codex_login::AuthEnvTelemetry;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::collect_auth_env_telemetry;
-use codex_login::default_client::ClientRedirectPolicy;
-use codex_login::default_client::create_client_for_route_async;
-use codex_model_provider_info::CHATGPT_CODEX_BASE_URL;
-use codex_model_provider_info::GatewayOAuthConfig;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_models_manager::CatalogLookupPurpose;
-use codex_models_manager::ModelCatalogOriginator;
-use codex_models_manager::manager::ModelsEndpointClient;
-use codex_models_manager::manager::ModelsEndpointFuture;
-use codex_models_manager::manager::ModelsEndpointResponse;
-use codex_otel::TelemetryAuthMode;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CoreResult;
-use codex_response_debug_context::extract_response_debug_context;
-use codex_response_debug_context::telemetry_transport_error_message;
-use codex_runtime_agent_instance::RuntimeAuthManager;
+use omc_api::AgentIdentityTelemetry;
+use omc_api::ModelsClient;
+use omc_api::RequestTelemetry;
+use omc_api::ReqwestTransport;
+use omc_api::TransportError;
+use omc_api::auth_header_telemetry;
+use omc_api::map_api_error;
+use omc_features::RuntimeAuthMode;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::HttpClientFactory;
+use omc_login::AuthEnvTelemetry;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::collect_auth_env_telemetry;
+use omc_login::default_client::ClientRedirectPolicy;
+use omc_login::default_client::create_client_for_route_async;
+use omc_model_provider_info::CHATGPT_CODEX_BASE_URL;
+use omc_model_provider_info::GatewayOAuthConfig;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_models_manager::CatalogLookupPurpose;
+use omc_models_manager::ModelCatalogOriginator;
+use omc_models_manager::manager::ModelsEndpointClient;
+use omc_models_manager::manager::ModelsEndpointFuture;
+use omc_models_manager::manager::ModelsEndpointResponse;
+use omc_otel::TelemetryAuthMode;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CoreResult;
+use omc_response_debug_context::extract_response_debug_context;
+use omc_response_debug_context::telemetry_transport_error_message;
+use omc_runtime_agent_instance::RuntimeAuthManager;
 use http::HeaderMap;
 use tokio::time::timeout;
 
@@ -92,12 +92,12 @@ fn supports_gateway_catalog(info: &ModelProviderInfo) -> bool {
     let Some(base) = info
         .base_url
         .as_deref()
-        .and_then(|url| codex_http_client::validate_endpoint_url(url, "base_url").ok())
+        .and_then(|url| omc_http_client::validate_endpoint_url(url, "base_url").ok())
     else {
         return false;
     };
     match info.model_catalog_url.as_deref() {
-        Some(url) => codex_http_client::validate_endpoint_url(url, "model_catalog_url")
+        Some(url) => omc_http_client::validate_endpoint_url(url, "model_catalog_url")
             .is_ok_and(|url| url.origin() == base.origin()),
         None => base.scheme() == "https" && base.query().is_none(),
     }
@@ -228,7 +228,7 @@ impl OpenAiModelsEndpoint {
         } else {
             "none"
         };
-        let _timer = codex_otel::start_global_timer(
+        let _timer = omc_otel::start_global_timer(
             "codex.remote_models.fetch_update.duration_ms",
             &[("auth_mode", metric_auth_mode)],
         );
@@ -302,7 +302,7 @@ impl OpenAiModelsEndpoint {
                 .await
                 .map_err(|mut error| {
                     if provider_catalog
-                        && let codex_api::ApiError::Transport(TransportError::Http {
+                        && let omc_api::ApiError::Transport(TransportError::Http {
                             url,
                             headers,
                             body,
@@ -511,7 +511,7 @@ struct ModelsRequestTelemetry {
 
 impl RequestTelemetry for ModelsRequestTelemetry {
     fn on_dispatch(&self) {
-        if let Some(metrics) = codex_otel::global() {
+        if let Some(metrics) = omc_otel::global() {
             let _ = metrics.counter(
                 "codex.remote_models.http_get_attempt",
                 /*inc*/ 1,

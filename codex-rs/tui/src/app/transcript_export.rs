@@ -9,12 +9,12 @@ use std::sync::Arc;
 use cap_fs_ext::DirExt;
 use cap_fs_ext::MetadataExt;
 use cap_std::fs::Dir;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnItemsView;
-use codex_protocol::ThreadId;
-use codex_protocol::models::local_image_label_text;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnItemsView;
+use omc_protocol::ThreadId;
+use omc_protocol::models::local_image_label_text;
 
 use super::App;
 use crate::app_event::TranscriptExportDestination;

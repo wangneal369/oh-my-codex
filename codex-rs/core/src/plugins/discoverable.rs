@@ -1,9 +1,9 @@
 use crate::config::Config;
-use codex_config::types::ToolSuggestDiscoverableType;
-use codex_core_plugins::PluginsManager;
-use codex_core_plugins::ToolSuggestPluginDiscoveryInput;
-use codex_login::CodexAuth;
-use codex_tools::DiscoverablePluginInfo;
+use omc_config::types::ToolSuggestDiscoverableType;
+use omc_core_plugins::PluginsManager;
+use omc_core_plugins::ToolSuggestPluginDiscoveryInput;
+use omc_login::CodexAuth;
+use omc_tools::DiscoverablePluginInfo;
 use std::collections::HashSet;
 use tracing::instrument;
 

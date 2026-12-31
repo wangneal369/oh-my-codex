@@ -41,16 +41,16 @@ pub(crate) use score_authorization::ServingAssessment;
 #[cfg(test)]
 pub(crate) mod test_host;
 
-use codex_protocol::RequestCountry;
-use codex_protocol::items::ModelInvocationContext;
-use codex_protocol::openai_models::CatalogModel;
+use omc_protocol::RequestCountry;
+use omc_protocol::items::ModelInvocationContext;
+use omc_protocol::openai_models::CatalogModel;
 use std::sync::Arc;
 
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::Personality;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::AskForApproval;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::Personality;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::AskForApproval;
 
 use crate::agents_md::LoadedAgentsMd;
 use crate::environment_selection::TurnEnvironmentSnapshot;
@@ -64,8 +64,8 @@ pub(crate) use approval_request::GuardianMcpAnnotations;
 pub(crate) use approval_request::GuardianNetworkAccessTrigger;
 #[cfg(test)]
 pub(crate) use approval_request::guardian_approval_request_to_json;
-pub(crate) use codex_guardian_reviewer::guardian_truncate_text;
-pub(crate) use codex_guardian_reviewer::is_basic_session_source;
+pub(crate) use omc_guardian_reviewer::guardian_truncate_text;
+pub(crate) use omc_guardian_reviewer::is_basic_session_source;
 pub(crate) use decision::decide_approval;
 pub(crate) use decision::spawn_approval_decision;
 pub(crate) use review::GuardianReviewOptions;
@@ -77,28 +77,28 @@ pub use review_session::GuardianReviewState;
 pub use review_session::PreparedGuardianContext;
 pub use review_session::prepare_review_prewarm;
 
-pub(crate) use codex_guardian_reviewer::prompt_cache_key_override_for_review_session;
+pub(crate) use omc_guardian_reviewer::prompt_cache_key_override_for_review_session;
 pub(crate) use runtime::ReviewAction;
 pub(crate) use runtime::from_approval_action;
 
-pub(crate) use codex_guardian_reviewer::GUARDIAN_REVIEWER_NAME;
-pub(crate) use codex_guardian_reviewer::REVIEW_TIMEOUT as GUARDIAN_REVIEW_TIMEOUT;
+pub(crate) use omc_guardian_reviewer::GUARDIAN_REVIEWER_NAME;
+pub(crate) use omc_guardian_reviewer::REVIEW_TIMEOUT as GUARDIAN_REVIEW_TIMEOUT;
 pub(crate) const AUTO_REVIEW_DENIED_ACTION_APPROVAL_DEVELOPER_PREFIX: &str =
-    codex_guardian_context::MANUAL_APPROVAL_DEVELOPER_PREFIX;
+    omc_guardian_context::MANUAL_APPROVAL_DEVELOPER_PREFIX;
 const GUARDIAN_MAX_TOOL_ENTRY_TOKENS: usize = {
-    const PROFILE: &codex_guardian_context::ContextProfile =
-        &codex_guardian_context::ContextProfile::synchronous();
+    const PROFILE: &omc_guardian_context::ContextProfile =
+        &omc_guardian_context::ContextProfile::synchronous();
     PROFILE.transcript.entry_limits.tool_tokens
 };
 pub(crate) const GUARDIAN_MAX_ROOT_MESSAGE_TOKENS: usize = 900;
-pub(crate) use codex_guardian_reviewer::GUARDIAN_MAX_NODE_REPL_TOOL_RESULT_TOKENS;
+pub(crate) use omc_guardian_reviewer::GUARDIAN_MAX_NODE_REPL_TOOL_RESULT_TOKENS;
 
 /// Evidence from the issuing MCP binding. The declaration is only for Responses replay.
 #[derive(Clone)]
 pub(crate) struct EncryptedMcpCall {
-    pub(crate) call: Arc<codex_protocol::models::ResponseItem>,
+    pub(crate) call: Arc<omc_protocol::models::ResponseItem>,
     pub(crate) connector_id: Option<String>,
-    pub(crate) declaration: Arc<codex_tools::ResponsesApiNamespace>,
+    pub(crate) declaration: Arc<omc_tools::ResponsesApiNamespace>,
 }
 
 /// Captures review inputs from the issuing step without retaining its MCP bindings or tool router.
@@ -111,7 +111,7 @@ pub(crate) struct GuardianReviewContext {
     /// The approval ID assigned during preparation. Direct transcript replays have none.
     review_id: Option<String>,
     /// Parent evidence supplied for a direct review of recorded worker history.
-    root_evidence: Option<Arc<codex_app_server_protocol::GuardianRootEvidence>>,
+    root_evidence: Option<Arc<omc_app_server_protocol::GuardianRootEvidence>>,
     pub(crate) request_country: RequestCountry,
     pub(crate) serving_assessment: Option<Arc<ServingAssessment>>,
     /// Observational serving probe; never an approval decision.
@@ -258,7 +258,7 @@ impl From<&Arc<TurnContext>> for GuardianReviewContext {
 #[cfg(test)]
 use approval_request::guardian_assessment_action;
 #[cfg(test)]
-use codex_guardian_reviewer::GuardianReviewOutcome;
+use omc_guardian_reviewer::GuardianReviewOutcome;
 #[cfg(test)]
 use prompt::GuardianPromptMode;
 #[cfg(test)]

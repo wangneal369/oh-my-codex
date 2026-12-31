@@ -1,11 +1,11 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-skills-extension"
+name = "omc-skills-extension"
 version.workspace = true
 
 [lib]
-name = "codex_skills_extension"
+name = "omc_skills_extension"
 path = "src/lib.rs"
 doctest = false
 
@@ -14,19 +14,19 @@ workspace = true
 
 [dependencies]
 blake3 = { workspace = true }
-codex-analytics = { workspace = true }
-codex-config = { workspace = true }
-codex-exec-server = { workspace = true }
-codex-extension-api = { workspace = true }
-codex-mcp = { workspace = true }
-codex-otel = { workspace = true }
-codex-protocol = { workspace = true }
-codex-skills = { workspace = true }
-codex-tools = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-path-uri = { workspace = true }
-codex-utils-plugins = { workspace = true }
-codex-utils-string = { workspace = true }
+omc-analytics = { workspace = true }
+omc-config = { workspace = true }
+omc-exec-server = { workspace = true }
+omc-extension-api = { workspace = true }
+omc-mcp = { workspace = true }
+omc-otel = { workspace = true }
+omc-protocol = { workspace = true }
+omc-skills = { workspace = true }
+omc-tools = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-path-uri = { workspace = true }
+omc-utils-plugins = { workspace = true }
+omc-utils-string = { workspace = true }
 dirs = { workspace = true }
 futures = { workspace = true }
 schemars = { workspace = true }
@@ -38,11 +38,11 @@ tracing = { workspace = true }
 
 [dev-dependencies]
 assert_matches = { workspace = true }
-codex-attachment-store = { workspace = true }
-codex-core-plugin-common = { workspace = true }
-codex-models-manager = { workspace = true }
-codex-protocol-test-support = { workspace = true }
-codex-utils-cargo-bin = { workspace = true }
+omc-attachment-store = { workspace = true }
+omc-core-plugin-common = { workspace = true }
+omc-models-manager = { workspace = true }
+omc-protocol-test-support = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
 dunce = { workspace = true }
 insta = { workspace = true }
 pretty_assertions = { workspace = true }

@@ -14,17 +14,17 @@ use crate::session::turn_context::TurnContext;
 use chrono::DurationRound;
 use chrono::TimeDelta;
 use chrono::Utc;
-use codex_analytics::CompactionPhase;
-use codex_client::RetryOperation;
-use codex_features::Feature;
-use codex_http_client::RetryAfter;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::CodexErrKind;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::protocol::ErrorEvent;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::StreamErrorEvent;
-use codex_protocol::protocol::WarningEvent;
+use omc_analytics::CompactionPhase;
+use omc_client::RetryOperation;
+use omc_features::Feature;
+use omc_http_client::RetryAfter;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::CodexErrKind;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::protocol::ErrorEvent;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::StreamErrorEvent;
+use omc_protocol::protocol::WarningEvent;
 use http::StatusCode;
 use tokio::time::Instant;
 use tracing::warn;
@@ -120,7 +120,7 @@ pub(crate) async fn handle_response_stream_error(
     {
         let model_info = &step_context.settings.model_info;
         let guidance = ContentFilterGuidance {
-            text: codex_prompts::ResolvedModelMessages::from_model(model_info)
+            text: omc_prompts::ResolvedModelMessages::from_model(model_info)
                 .content_filter_guidance()
                 .to_string(),
         };
@@ -166,7 +166,7 @@ pub(crate) async fn handle_response_stream_error(
         sess.notify_stream_error(turn_context, "Reconnecting... waiting for network", err)
             .await;
         retry_state.connection_retries = retry_state.connection_retries.saturating_add(1);
-        codex_client::record_retry!(retry_state.connection_retries, retry_delay, operation);
+        omc_client::record_retry!(retry_state.connection_retries, retry_delay, operation);
         tokio::time::sleep(retry_delay).await;
         retry_state.connection_retry_delay = retry_delay
             .saturating_mul(2)
@@ -232,7 +232,7 @@ pub(crate) async fn handle_response_stream_error(
         let now = Instant::now();
         let retry_at = retry_after.map(RetryAfter::deadline).unwrap_or(now + delay);
         let delay = retry_at.saturating_duration_since(now);
-        codex_client::record_retry!(retry_count, delay, operation);
+        omc_client::record_retry!(retry_count, delay, operation);
         tokio::time::sleep_until(retry_at).await;
         return Ok(());
     }

@@ -4,14 +4,14 @@ use app_test_support::TestAppServer;
 use app_test_support::create_mock_responses_server_sequence_unchecked;
 use app_test_support::to_response;
 use app_test_support::write_mock_responses_config_toml;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::WindowsSandboxReadiness;
-use codex_app_server_protocol::WindowsSandboxReadinessResponse;
-use codex_app_server_protocol::WindowsSandboxSetupCompletedNotification;
-use codex_app_server_protocol::WindowsSandboxSetupMode;
-use codex_app_server_protocol::WindowsSandboxSetupStartParams;
-use codex_app_server_protocol::WindowsSandboxSetupStartResponse;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::WindowsSandboxReadiness;
+use omc_app_server_protocol::WindowsSandboxReadinessResponse;
+use omc_app_server_protocol::WindowsSandboxSetupCompletedNotification;
+use omc_app_server_protocol::WindowsSandboxSetupMode;
+use omc_app_server_protocol::WindowsSandboxSetupStartParams;
+use omc_app_server_protocol::WindowsSandboxSetupStartResponse;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeMap;
 use tempfile::TempDir;
@@ -42,7 +42,7 @@ async fn startup_mxc_preference_is_resolved_before_readiness(
         .build_initialized_with_timeout(DEFAULT_READ_TIMEOUT)
         .await?;
     let mxc_selected =
-        prefer_mxc && !deny_local_binding && codex_sandboxing::windows_mxc_available();
+        prefer_mxc && !deny_local_binding && omc_sandboxing::windows_mxc_available();
     let request_id = mcp
         .send_raw_request("windowsSandbox/readiness", /*params*/ None)
         .await?;
@@ -169,11 +169,11 @@ async fn setup_validates_permissions_before_provisioning(
                 Some(&service_family),
             ),
             (
-                codex_protocol::shell_environment::OPENAI_FEDERATION_RULE_ID_ENV_VAR,
+                omc_protocol::shell_environment::OPENAI_FEDERATION_RULE_ID_ENV_VAR,
                 None,
             ),
             (
-                codex_protocol::shell_environment::OPENAI_IDENTITY_TOKEN_FILE_ENV_VAR,
+                omc_protocol::shell_environment::OPENAI_IDENTITY_TOKEN_FILE_ENV_VAR,
                 None,
             ),
         ])

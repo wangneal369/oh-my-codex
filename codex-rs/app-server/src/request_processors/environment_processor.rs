@@ -1,6 +1,6 @@
 use super::*;
-use codex_config::ScopedSkillsConfig;
-use codex_exec_server::RemoteEnvironmentOptions;
+use omc_config::ScopedSkillsConfig;
+use omc_exec_server::RemoteEnvironmentOptions;
 use std::time::Duration;
 
 #[derive(Clone)]

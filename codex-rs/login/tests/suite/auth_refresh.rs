@@ -3,25 +3,25 @@ use anyhow::Result;
 use base64::Engine;
 use chrono::Duration;
 use chrono::Utc;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_http_client::DestinationPolicy;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::NetworkPolicyController;
-use codex_http_client::OutboundProxyPolicy;
-use codex_http_client::cache_system_proxy_route_for_test;
-use codex_login::AuthDotJson;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::AuthManager;
-use codex_login::CLIENT_ID_OVERRIDE_ENV_VAR;
-use codex_login::REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR;
-use codex_login::RefreshTokenError;
-use codex_login::load_auth_dot_json;
-use codex_login::save_auth;
-use codex_login::token_data::AccountOAuthProvenance;
-use codex_login::token_data::IdTokenInfo;
-use codex_login::token_data::TokenData;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::auth::RefreshTokenFailedReason;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_http_client::DestinationPolicy;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::NetworkPolicyController;
+use omc_http_client::OutboundProxyPolicy;
+use omc_http_client::cache_system_proxy_route_for_test;
+use omc_login::AuthDotJson;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::AuthManager;
+use omc_login::CLIENT_ID_OVERRIDE_ENV_VAR;
+use omc_login::REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR;
+use omc_login::RefreshTokenError;
+use omc_login::load_auth_dot_json;
+use omc_login::save_auth;
+use omc_login::token_data::AccountOAuthProvenance;
+use omc_login::token_data::IdTokenInfo;
+use omc_login::token_data::TokenData;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::auth::RefreshTokenFailedReason;
 use core_test_support::skip_if_no_network;
 use pretty_assertions::assert_eq;
 use serde::Serialize;
@@ -149,7 +149,7 @@ async fn refresh_token_honors_respect_system_proxy() -> Result<()> {
         /*chatgpt_base_url*/ None,
         AuthKeyringBackendKind::default(),
         /*auth_route_config*/
-        codex_login::AuthRouteConfig::from_http_client_factory(HttpClientFactory::new(
+        omc_login::AuthRouteConfig::from_http_client_factory(HttpClientFactory::new(
             OutboundProxyPolicy::RespectSystemProxy,
         )),
     )
@@ -215,7 +215,7 @@ async fn account_grant_tracks_refresh_replacement_and_logout() -> Result<()> {
         /*forced_chatgpt_workspace_id*/ None,
         /*chatgpt_base_url*/ None,
         AuthKeyringBackendKind::default(),
-        codex_login::test_support::transport_default_auth_route_config()
+        omc_login::test_support::transport_default_auth_route_config()
             .with_application_network_policy(policy_controller.policy()),
     )
     .await;
@@ -227,7 +227,7 @@ async fn account_grant_tracks_refresh_replacement_and_logout() -> Result<()> {
     let initial_last_refresh = Utc::now() - Duration::days(1);
     let mut initial_tokens = build_tokens(INITIAL_ACCESS_TOKEN, INITIAL_REFRESH_TOKEN);
     initial_tokens.login_owner_id = Some("completed-login".into());
-    initial_tokens.id_token = codex_login::token_data::parse_chatgpt_jwt_claims(
+    initial_tokens.id_token = omc_login::token_data::parse_chatgpt_jwt_claims(
         &jwt_with_payload(json!({
             "sub": "user-123",
             "https://api.openai.com/auth": { "chatgpt_user_id": "user-123", "chatgpt_account_id": "account-id" }
@@ -1914,7 +1914,7 @@ impl RefreshTokenTestContext {
             /*forced_chatgpt_workspace_id*/ None,
             /*chatgpt_base_url*/ None,
             AuthKeyringBackendKind::default(),
-            codex_login::test_support::transport_default_auth_route_config(),
+            omc_login::test_support::transport_default_auth_route_config(),
         )
         .await;
 

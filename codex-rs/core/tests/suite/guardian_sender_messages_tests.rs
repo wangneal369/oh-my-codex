@@ -1,21 +1,21 @@
 //! Genuine sender context stays reviewer-only and is replaced on every delivery.
 
 use anyhow::Result;
-use codex_core::InheritedSessionId;
-use codex_core::RestrictRootCapabilities;
-use codex_core::TurnInputRequest;
-use codex_core::config::Constrained;
-use codex_features::Feature;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::turn_input::TurnInput;
-use codex_protocol::user_input::UserInput;
-use codex_thread_store::ForkBoundary;
-use codex_thread_store::PrepareForkParams;
+use omc_core::InheritedSessionId;
+use omc_core::RestrictRootCapabilities;
+use omc_core::TurnInputRequest;
+use omc_core::config::Constrained;
+use omc_features::Feature;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::turn_input::TurnInput;
+use omc_protocol::user_input::UserInput;
+use omc_thread_store::ForkBoundary;
+use omc_thread_store::PrepareForkParams;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::test_codex::test_codex;
@@ -252,7 +252,7 @@ async fn stored_fork_sender_evidence_matches_live_sender() -> Result<()> {
         .fork_prepared_thread(
             options,
             prepared,
-            codex_thread_store::InheritedHistoryVisibility::Full,
+            omc_thread_store::InheritedHistoryVisibility::Full,
         )
         .await?;
     responses::mount_sse_once(

@@ -1,78 +1,78 @@
 use anyhow::Context;
 use anyhow::Result;
-use codex_analytics::AnalyticsEventsClient;
-use codex_analytics::AppServerRpcTransport;
-use codex_app_server_protocol as app;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_config::types::ApprovalsReviewer;
-use codex_core::EnvironmentConfig;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_core::config::Constrained;
-use codex_core::config::NetworkProxySpec;
-use codex_core::shell::ShellType;
-use codex_core::shell::get_shell;
-use codex_core::windows_sandbox::WindowsSandboxLevelExt;
-use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-use codex_exec_server::REMOTE_ENVIRONMENT_ID;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ToolFinishInput;
-use codex_extension_api::ToolLifecycleContributor;
-use codex_extension_api::ToolLifecycleFuture;
-use codex_features::Feature;
-use codex_history::RolloutItem;
-use codex_login::CodexAuth;
+use omc_analytics::AnalyticsEventsClient;
+use omc_analytics::AppServerRpcTransport;
+use omc_app_server_protocol as app;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_config::types::ApprovalsReviewer;
+use omc_core::EnvironmentConfig;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_core::config::Constrained;
+use omc_core::config::NetworkProxySpec;
+use omc_core::shell::ShellType;
+use omc_core::shell::get_shell;
+use omc_core::windows_sandbox::WindowsSandboxLevelExt;
+use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+use omc_exec_server::REMOTE_ENVIRONMENT_ID;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ToolFinishInput;
+use omc_extension_api::ToolLifecycleContributor;
+use omc_extension_api::ToolLifecycleFuture;
+use omc_features::Feature;
+use omc_history::RolloutItem;
+use omc_login::CodexAuth;
 #[cfg(unix)]
-use codex_network_proxy::CredentialProviderConfig;
+use omc_network_proxy::CredentialProviderConfig;
 #[cfg(unix)]
-use codex_network_proxy::MitmHookActionsConfig;
+use omc_network_proxy::MitmHookActionsConfig;
 #[cfg(unix)]
-use codex_network_proxy::MitmHookConfig;
+use omc_network_proxy::MitmHookConfig;
 #[cfg(unix)]
-use codex_network_proxy::MitmHookMatchConfig;
-use codex_network_proxy::NetworkProxyConfig;
-use codex_network_proxy::PROXY_ACTIVE_ENV_KEY;
-use codex_network_proxy::environment_policy_from_config;
-use codex_protocol::approvals::ExecApprovalKind;
-use codex_protocol::approvals::GuardianAssessmentAction;
-use codex_protocol::approvals::NetworkApprovalContext;
-use codex_protocol::approvals::NetworkApprovalProtocol;
-use codex_protocol::approvals::NetworkPolicyAmendment;
-use codex_protocol::approvals::NetworkPolicyRuleAction;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::NetworkPermissions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::openai_models::AutoReviewMessages;
-use codex_protocol::openai_models::ModelVisibility;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ExecApprovalRequestEvent;
-use codex_protocol::protocol::GuardianAssessmentStatus;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TurnEnvironmentRequests;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_protocol::protocol::TurnEnvironmentSelections;
-use codex_protocol::request_permissions::PermissionGrantScope;
-use codex_protocol::request_permissions::RequestPermissionProfile;
-use codex_protocol::request_permissions::RequestPermissionsResponse;
-use codex_protocol::turn_input::TurnStartOptions;
-use codex_protocol::user_input::UserInput;
-use codex_thread_store::LoadThreadHistoryParams;
+use omc_network_proxy::MitmHookMatchConfig;
+use omc_network_proxy::NetworkProxyConfig;
+use omc_network_proxy::PROXY_ACTIVE_ENV_KEY;
+use omc_network_proxy::environment_policy_from_config;
+use omc_protocol::approvals::ExecApprovalKind;
+use omc_protocol::approvals::GuardianAssessmentAction;
+use omc_protocol::approvals::NetworkApprovalContext;
+use omc_protocol::approvals::NetworkApprovalProtocol;
+use omc_protocol::approvals::NetworkPolicyAmendment;
+use omc_protocol::approvals::NetworkPolicyRuleAction;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::NetworkPermissions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::openai_models::AutoReviewMessages;
+use omc_protocol::openai_models::ModelVisibility;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ExecApprovalRequestEvent;
+use omc_protocol::protocol::GuardianAssessmentStatus;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TurnEnvironmentRequests;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::protocol::TurnEnvironmentSelections;
+use omc_protocol::request_permissions::PermissionGrantScope;
+use omc_protocol::request_permissions::RequestPermissionProfile;
+use omc_protocol::request_permissions::RequestPermissionsResponse;
+use omc_protocol::turn_input::TurnStartOptions;
+use omc_protocol::user_input::UserInput;
+use omc_thread_store::LoadThreadHistoryParams;
 use core_test_support::AnswerPrompt;
 use core_test_support::PathBufExt;
 use core_test_support::PathExt;
@@ -905,7 +905,7 @@ async fn background_network_approval_uses_current_review_settings_and_original_e
         .mount(&server)
         .await;
     let analytics = AnalyticsEventsClient::new(
-        codex_core::test_support::auth_manager_from_auth(
+        omc_core::test_support::auth_manager_from_auth(
             CodexAuth::create_dummy_chatgpt_auth_for_testing(),
         ),
         server.uri(),
@@ -1092,7 +1092,7 @@ async fn background_network_approval_uses_current_review_settings_and_original_e
                         settings: Settings {
                             model: "guardian-parent-b".to_string(),
                             reasoning_effort: Some(
-                                codex_protocol::openai_models::ReasoningEffort::Medium,
+                                omc_protocol::openai_models::ReasoningEffort::Medium,
                             ),
                             developer_instructions: None,
                         },
@@ -1128,9 +1128,9 @@ async fn background_network_approval_uses_current_review_settings_and_original_e
         test.codex
             .submit(Op::TurnSettings {
                 turn_id: active_turn_id.clone(),
-                update: codex_protocol::protocol::TurnSettingsUpdate {
+                update: omc_protocol::protocol::TurnSettingsUpdate {
                     model: Some("guardian-parent-b".to_string()),
-                    effort: Some(Some(codex_protocol::openai_models::ReasoningEffort::Medium)),
+                    effort: Some(Some(omc_protocol::openai_models::ReasoningEffort::Medium)),
                     ..Default::default()
                 },
                 reply,
@@ -1138,7 +1138,7 @@ async fn background_network_approval_uses_current_review_settings_and_original_e
             .await?;
         assert_eq!(
             tokio::time::timeout(Duration::from_secs(10), outcome).await??,
-            codex_protocol::protocol::TurnSettingsUpdateOutcome::Applied,
+            omc_protocol::protocol::TurnSettingsUpdateOutcome::Applied,
         );
     }
     test.codex
@@ -2021,7 +2021,7 @@ async fn unattributed_network_request_uses_active_turn_environment_fallback(
         let thread_id = request["client_metadata"]["thread_id"]
             .as_str()
             .context("Guardian thread id")?;
-        let thread_id = codex_protocol::ThreadId::from_string(thread_id)?;
+        let thread_id = omc_protocol::ThreadId::from_string(thread_id)?;
         // Internal reviewers are hidden from get_thread. Their persisted terminal event
         // confirms the reviewer's own retries finished before testing Guardian's retry wait.
         tokio::time::timeout(Duration::from_secs(5), async {
@@ -2185,7 +2185,7 @@ async fn thread_turnover_closes_managed_proxy_tunnels() -> Result<()> {
     let mut config = test.config.clone();
     let mut network = NetworkProxyConfig {
         enabled: true,
-        mode: codex_network_proxy::NetworkMode::Full,
+        mode: omc_network_proxy::NetworkMode::Full,
         allow_local_binding: Some(true),
         allow_upstream_proxy: false,
         ..NetworkProxyConfig::default()
@@ -3447,7 +3447,7 @@ async fn agent_started_proxy_denies_brokered_provider_alias() -> Result<()> {
 }
 
 pub(super) fn guardian_parent_catalog() -> ModelsResponse {
-    let template = codex_models_manager::bundled_models_response()
+    let template = omc_models_manager::bundled_models_response()
         .expect("bundled model catalog")
         .models
         .into_iter()
@@ -3463,7 +3463,7 @@ pub(super) fn guardian_parent_catalog() -> ModelsResponse {
                 model.visibility = ModelVisibility::List;
                 model.auto_review_model_override = None;
                 model.supported_reasoning_levels.retain(|level| {
-                    level.effort != codex_protocol::openai_models::ReasoningEffort::Low
+                    level.effort != omc_protocol::openai_models::ReasoningEffort::Low
                 });
                 model
                     .model_messages

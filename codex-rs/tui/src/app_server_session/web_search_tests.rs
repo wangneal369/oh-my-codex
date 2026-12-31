@@ -1,8 +1,8 @@
 use super::super::LaunchOverrides;
 use super::super::ThreadParamsMode;
 use crate::legacy_core::config::ConfigBuilder;
-use codex_protocol::config_types::WebSearchMode;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::config_types::WebSearchMode;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use color_eyre::Result;
 use pretty_assertions::assert_eq;
 
@@ -45,7 +45,7 @@ async fn search_overrides_respect_launch_origins() -> Result<()> {
                     .into_iter()
                     .collect(),
             )
-            .loader_overrides(codex_config::LoaderOverrides::without_managed_config_for_tests())
+            .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
             .build()
             .await?;
         let overrides = request_overrides(&config, ThreadParamsMode::Remote).unwrap_or_default();
@@ -89,7 +89,7 @@ async fn web_search_overrides_preserve_explicit_legacy_choices() -> Result<()> {
                     .into_iter()
                     .collect(),
             )
-            .loader_overrides(codex_config::LoaderOverrides::without_managed_config_for_tests())
+            .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
             .build()
             .await?;
         assert_eq!(
@@ -142,9 +142,9 @@ async fn embedded_legacy_search_honors_shared_feature_requirements() -> Result<(
                     .into_iter()
                     .collect(),
             )
-            .loader_overrides(codex_config::LoaderOverrides {
+            .loader_overrides(omc_config::LoaderOverrides {
                 system_requirements_path: Some(requirements_path.clone()),
-                ..codex_config::LoaderOverrides::without_managed_config_for_tests()
+                ..omc_config::LoaderOverrides::without_managed_config_for_tests()
             })
             .build()
             .await?;
@@ -188,10 +188,10 @@ async fn legacy_search_disables_keep_indexed_default_implicit() -> Result<()> {
                         .into_iter()
                         .collect()
                 })
-                .loader_overrides(codex_config::LoaderOverrides {
+                .loader_overrides(omc_config::LoaderOverrides {
                     user_config_path: selected_profile.then(|| profile.clone()),
                     user_config_profile: selected_profile.then(|| "work".parse()).transpose()?,
-                    ..codex_config::LoaderOverrides::without_managed_config_for_tests()
+                    ..omc_config::LoaderOverrides::without_managed_config_for_tests()
                 })
                 .build()
                 .await?;
@@ -206,7 +206,7 @@ async fn legacy_search_disables_keep_indexed_default_implicit() -> Result<()> {
                             .collect::<Result<_>>()?,
                     )
                     .loader_overrides(
-                        codex_config::LoaderOverrides::without_managed_config_for_tests(),
+                        omc_config::LoaderOverrides::without_managed_config_for_tests(),
                     )
                     .build()
                     .await?;
@@ -239,7 +239,7 @@ async fn local_indexed_default_preserves_remote_legacy_search_disable() -> Resul
             "features.web_search_request".to_string(),
             toml::Value::Boolean(false),
         )])
-        .loader_overrides(codex_config::LoaderOverrides::without_managed_config_for_tests())
+        .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
         .build()
         .await?;
     let overrides = request_overrides(&config, ThreadParamsMode::Remote).unwrap_or_default();
@@ -255,7 +255,7 @@ async fn local_indexed_default_preserves_remote_legacy_search_disable() -> Resul
                 .map(|(key, value)| Ok((key, toml::Value::try_from(value)?)))
                 .collect::<Result<_>>()?,
         )
-        .loader_overrides(codex_config::LoaderOverrides::without_managed_config_for_tests())
+        .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
         .build()
         .await?;
     assert_eq!(forwarded.web_search_mode.value(), WebSearchMode::Cached);
@@ -278,7 +278,7 @@ async fn legacy_search_disables_preserve_server_policy_with_indexed_default() ->
                 .into_iter()
                 .collect(),
             )
-            .loader_overrides(codex_config::LoaderOverrides::without_managed_config_for_tests())
+            .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
             .build()
             .await?;
         let overrides = request_overrides(&config, ThreadParamsMode::Remote).unwrap_or_default();
@@ -315,9 +315,9 @@ async fn legacy_search_disables_preserve_server_policy_with_indexed_default() ->
                         .map(|(key, value)| Ok((key.clone(), toml::Value::try_from(value)?)))
                         .collect::<Result<_>>()?,
                 )
-                .loader_overrides(codex_config::LoaderOverrides {
+                .loader_overrides(omc_config::LoaderOverrides {
                     system_requirements_path: Some(requirements_path.clone()),
-                    ..codex_config::LoaderOverrides::without_managed_config_for_tests()
+                    ..omc_config::LoaderOverrides::without_managed_config_for_tests()
                 })
                 .build()
                 .await?;

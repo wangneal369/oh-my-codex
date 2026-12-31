@@ -27,7 +27,7 @@ use startup::mcp_startup_failure_reason;
 pub(crate) use tool_catalog::BindingCatalogRevision;
 pub use tool_catalog::tool_is_model_visible;
 
-use codex_config::McpServerAuth;
+use omc_config::McpServerAuth;
 use std::cell::LazyCell;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -72,24 +72,24 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::anyhow;
 use anyhow::bail;
-use codex_config::McpServerTransportConfig;
-use codex_config::McpStartupReadiness;
-use codex_diagnostics::Gauge;
-use codex_diagnostics::GaugeGuard;
-use codex_otel::auth_storage::AuthStorageOriginator;
-use codex_protocol::mcp::CallToolResult;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::mcp::ENTERPRISE_MANAGED_AUTHORIZATION_EXTENSION_ID;
-use codex_protocol::mcp::McpServerInfo;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::McpStartupCompleteEvent;
-use codex_protocol::protocol::McpStartupFailure;
-use codex_protocol::protocol::McpStartupFailureReason;
-use codex_protocol::protocol::McpStartupStatus;
-use codex_protocol::protocol::McpStartupUpdateEvent;
-use codex_rmcp_client::ToolCallTimeout;
-use codex_rmcp_client::determine_streamable_http_auth_status_from_credentials;
+use omc_config::McpServerTransportConfig;
+use omc_config::McpStartupReadiness;
+use omc_diagnostics::Gauge;
+use omc_diagnostics::GaugeGuard;
+use omc_otel::auth_storage::AuthStorageOriginator;
+use omc_protocol::mcp::CallToolResult;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::mcp::ENTERPRISE_MANAGED_AUTHORIZATION_EXTENSION_ID;
+use omc_protocol::mcp::McpServerInfo;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::McpStartupCompleteEvent;
+use omc_protocol::protocol::McpStartupFailure;
+use omc_protocol::protocol::McpStartupFailureReason;
+use omc_protocol::protocol::McpStartupStatus;
+use omc_protocol::protocol::McpStartupUpdateEvent;
+use omc_rmcp_client::ToolCallTimeout;
+use omc_rmcp_client::determine_streamable_http_auth_status_from_credentials;
 use futures::FutureExt;
 use futures::future::join_all;
 use tokio::sync::watch;
@@ -108,7 +108,7 @@ pub(crate) struct McpServerConnection {
     startup_trigger: Option<watch::Sender<bool>>,
     // Only the initial host-owned Apps attempt publishes here. A retry uses normal readiness.
     initialized_apps:
-        Option<watch::Receiver<Option<std::sync::Weak<codex_rmcp_client::RmcpClient>>>>,
+        Option<watch::Receiver<Option<std::sync::Weak<omc_rmcp_client::RmcpClient>>>>,
     _diagnostics_guard: GaugeGuard,
 }
 
@@ -537,10 +537,10 @@ impl McpConnectionSet {
         let startup_submit_id = submit_id;
         let static_chatgpt_auth_provider = auth
             .filter(|auth| auth.uses_codex_backend())
-            .map(codex_model_provider::auth_provider_from_auth);
+            .map(omc_model_provider::auth_provider_from_auth);
         let codex_apps_auth_provider = auth_manager.as_ref().and_then(|auth_manager| {
             auth.filter(|auth| auth.uses_codex_backend()).map(|auth| {
-                codex_model_provider::auth_provider_from_auth_manager(
+                omc_model_provider::auth_provider_from_auth_manager(
                     Arc::clone(auth_manager),
                     auth,
                 )
@@ -653,12 +653,12 @@ impl McpConnectionSet {
             let openai_runtime = runtime_auth.as_ref().filter(|_| {
                 !uses_env_bearer_token
                     && configured_config.is_local_environment()
-                    && matches!(configured_config.auth, codex_config::McpServerAuth::ChatGpt)
-                    && auth.is_some_and(codex_login::CodexAuth::uses_codex_backend)
+                    && matches!(configured_config.auth, omc_config::McpServerAuth::ChatGpt)
+                    && auth.is_some_and(omc_login::CodexAuth::uses_codex_backend)
                     && matches!(&configured_config.transport,
                         McpServerTransportConfig::StreamableHttp { url, .. }
-                            if codex_http_client::classify_openai_api_url(url)
-                                != codex_http_client::OpenAiDestination::Other)
+                            if omc_http_client::classify_openai_api_url(url)
+                                != omc_http_client::OpenAiDestination::Other)
             });
             let runtime_auth_mode = openai_runtime.map(|(_, mode)| *mode);
             // The reserved Codex Apps registration follows the shared
@@ -834,7 +834,7 @@ impl McpConnectionSet {
                     if pending
                         || ready
                         || auth.store_mode
-                            == codex_config::types::OAuthCredentialsStoreMode::Disabled
+                            == omc_config::types::OAuthCredentialsStoreMode::Disabled
                     {
                         servers.insert(
                             server_key.clone(),
@@ -1218,7 +1218,7 @@ impl McpConnectionSet {
                 // Dormant servers must not hold the initial startup summary open.
                 deferred_workers.push(startup);
             } else {
-                let trace = codex_rmcp_client::McpRequestTrace::current();
+                let trace = omc_rmcp_client::McpRequestTrace::current();
                 eager_workers.push(trace.scope(startup).boxed());
             }
         }

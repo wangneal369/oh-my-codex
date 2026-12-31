@@ -12,12 +12,12 @@
 //! leaves requests blocked.
 
 use super::*;
-use codex_app_server_protocol::ApplicationNetworkRequirements;
-use codex_app_server_protocol::NetworkDomainPermission;
-use codex_config::ApplicationRequirementsToml;
-use codex_config::NetworkDomainPermissionToml;
-use codex_http_client::DestinationPolicy;
-use codex_http_client::NetworkPolicyController;
+use omc_app_server_protocol::ApplicationNetworkRequirements;
+use omc_app_server_protocol::NetworkDomainPermission;
+use omc_config::ApplicationRequirementsToml;
+use omc_config::NetworkDomainPermissionToml;
+use omc_http_client::DestinationPolicy;
+use omc_http_client::NetworkPolicyController;
 
 /// A server can narrow the client's permitted destinations, never expand them.
 #[derive(Clone)]
@@ -51,7 +51,7 @@ impl NetworkPolicy {
         }
     }
 
-    pub(crate) fn policy(&self) -> codex_http_client::NetworkPolicy {
+    pub(crate) fn policy(&self) -> omc_http_client::NetworkPolicy {
         self.controller.policy()
     }
 

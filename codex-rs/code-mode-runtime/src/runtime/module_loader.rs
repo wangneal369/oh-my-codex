@@ -1,4 +1,4 @@
-use codex_code_mode_protocol::CodeModeToolResult;
+use omc_code_mode_protocol::CodeModeToolResult;
 
 use super::CompletionState;
 use super::RuntimeState;

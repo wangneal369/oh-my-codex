@@ -10,9 +10,9 @@ use crate::LoaderOverrides;
 use crate::RequirementSource;
 use crate::loader::test_support::load_layers;
 use crate::test_support::CloudConfigBundleFixture;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use tempfile::tempdir;
 use toml::Value as TomlValue;
@@ -143,7 +143,7 @@ async fn managed_preferences_requirements_resolve_paths_against_codex_home() -> 
         base64::prelude::BASE64_STANDARD.encode(
             r#"
 sqlite_home = "state"
-log_dir = "~/.codex/logs"
+log_dir = "~/.omc/logs"
 model_catalog_json = "models.json"
 "#
             .as_bytes(),
@@ -156,7 +156,7 @@ model_catalog_json = "models.json"
         loader_overrides,
     )
     .await?;
-    let expected_log_dir = AbsolutePathBuf::resolve_path_against_base("~/.codex/logs", &codex_home);
+    let expected_log_dir = AbsolutePathBuf::resolve_path_against_base("~/.omc/logs", &codex_home);
     let requirements = layers.requirements_toml();
 
     assert_eq!(

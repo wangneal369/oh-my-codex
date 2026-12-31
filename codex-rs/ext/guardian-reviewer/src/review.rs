@@ -9,19 +9,19 @@ use crate::ReviewDeadline;
 use crate::ReviewDenials;
 use crate::ReviewReport;
 use crate::ReviewRequest;
-use codex_analytics::GuardianReviewAnalyticsResult;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::SynchronousApprovalReviewer;
-use codex_guardian_context::CachedApprovalContext;
-use codex_protocol::approvals::GuardianReviewReason;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::ErrorEvent;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::GuardianAssessmentEvent;
-use codex_protocol::protocol::GuardianAssessmentOutcome;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::protocol::WarningEvent;
+use omc_analytics::GuardianReviewAnalyticsResult;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::SynchronousApprovalReviewer;
+use omc_guardian_context::CachedApprovalContext;
+use omc_protocol::approvals::GuardianReviewReason;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::ErrorEvent;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::GuardianAssessmentEvent;
+use omc_protocol::protocol::GuardianAssessmentOutcome;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::protocol::WarningEvent;
 use std::future::Future;
 use std::sync::Arc;
 use std::sync::atomic::AtomicI64;
@@ -39,7 +39,7 @@ pub trait ReviewHost: Clone + Send + Sync + 'static {
     /// Evidence captured for one completed assessment, never reused by another attempt.
     type Evidence: Send + 'static;
     /// Returns the target's rules, or no evidence when they cannot be resolved.
-    fn permissions(&self) -> Option<codex_guardian_context::PermissionContext>;
+    fn permissions(&self) -> Option<omc_guardian_context::PermissionContext>;
     /// Captures the turn currently servicing reviews, which may differ from a yielded cell's origin.
     fn servicing_turn(&self) -> impl Future<Output = Option<(String, Arc<ModelInfo>)>> + Send;
     /// Returns the owning turn and optional target item after validating the action.
@@ -290,7 +290,7 @@ impl<H: ReviewHost> SynchronousApprovalReviewer for ReviewRequest<'_, H> {
                     return Some(decision);
                 }
             };
-            let completed_at_ms = codex_analytics::now_unix_millis();
+            let completed_at_ms = omc_analytics::now_unix_millis();
             let cached_approval = matches!(outcome, GuardianReviewOutcome::CachedApproval);
             if let Some(sample) = baseline {
                 sample.finish(&outcome, &analytics);

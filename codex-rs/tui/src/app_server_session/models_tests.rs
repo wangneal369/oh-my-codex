@@ -4,8 +4,8 @@
 use super::*;
 use crate::backend_id::BackendId;
 use assert_matches::assert_matches;
-use codex_app_server_client::AppServerClient;
-use codex_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_client::AppServerClient;
+use omc_app_server_protocol::JSONRPCErrorError;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 

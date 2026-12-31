@@ -8,16 +8,16 @@ use crate::tools::context::boxed_tool_output;
 use crate::tools::handlers::parse_arguments;
 use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::ToolExecutor;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::items::AgentMessageDelivery;
-use codex_protocol::items::AgentMessageItem;
-use codex_protocol::items::AsyncUserInputQuestion;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::MessagePhase;
-use codex_tools::JsonSchema;
-use codex_tools::ResponsesApiTool;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::items::AgentMessageDelivery;
+use omc_protocol::items::AgentMessageItem;
+use omc_protocol::items::AsyncUserInputQuestion;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::MessagePhase;
+use omc_tools::JsonSchema;
+use omc_tools::ResponsesApiTool;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
@@ -67,7 +67,7 @@ impl ToolExecutor<ToolInvocation> for RequestUserInputAsyncHandler {
             /*additional_properties*/ Some(false.into()),
         );
         if let Some(parameters_override) = &self.parameters {
-            match codex_tools::parse_catalog_tool_parameters(parameters_override) {
+            match omc_tools::parse_catalog_tool_parameters(parameters_override) {
                 Ok(schema) => parameters = schema,
                 Err(reason) => tracing::warn!(
                     tool = TOOL_NAME,
@@ -87,7 +87,7 @@ impl ToolExecutor<ToolInvocation> for RequestUserInputAsyncHandler {
         })
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(async move {
             let ToolInvocation {
                 session,

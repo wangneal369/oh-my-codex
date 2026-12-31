@@ -1,7 +1,7 @@
-use codex_app_server_protocol::ThreadItem;
-use codex_app_server_protocol::ThreadTimelineEntry;
-use codex_protocol::ThreadId;
-use codex_protocol::realtime::RealtimeItem;
+use omc_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadTimelineEntry;
+use omc_protocol::ThreadId;
+use omc_protocol::realtime::RealtimeItem;
 use serde::Deserialize;
 use serde::Serialize;
 

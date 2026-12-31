@@ -23,19 +23,19 @@ use crate::SubscriptionRequest;
 use crate::SubscriptionTarget;
 use crate::ThreadQuery;
 use crate::ThreadSort;
-use codex_protocol::AgentPath;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::openai_models::MultiAgentToolMessages;
-use codex_tools::FunctionCallError;
-use codex_tools::JsonToolOutput;
-use codex_tools::ToolCall;
-use codex_tools::ToolCallSource;
-use codex_tools::ToolExecutor;
-use codex_tools::ToolExecutorFuture;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
-use codex_utils_cached_str::CodexCachedStr;
+use omc_protocol::AgentPath;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::openai_models::MultiAgentToolMessages;
+use omc_tools::FunctionCallError;
+use omc_tools::JsonToolOutput;
+use omc_tools::ToolCall;
+use omc_tools::ToolCallSource;
+use omc_tools::ToolExecutor;
+use omc_tools::ToolExecutorFuture;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
+use omc_utils_cached_str::CodexCachedStr;
 use futures::future::BoxFuture;
 use serde::Serialize;
 use serde_json::Value;
@@ -135,7 +135,7 @@ impl ToolExecutor for BoardTool {
             Ok(
                 Box::new(
                     JsonToolOutput::with_success(result, Some(success)).with_external_context(),
-                ) as Box<dyn codex_tools::ToolOutput>,
+                ) as Box<dyn omc_tools::ToolOutput>,
             )
         })
     }
@@ -454,7 +454,7 @@ impl BoardTool {
 async fn bounded_read<'a, T: Serialize>(
     budget: usize,
     largest_limit: u32,
-    fetch: impl Fn(u32) -> BoxFuture<'a, codex_protocol::error::Result<T>>,
+    fetch: impl Fn(u32) -> BoxFuture<'a, omc_protocol::error::Result<T>>,
 ) -> Result<Value, BoardToolError> {
     let mut scale = 1;
     loop {
@@ -488,7 +488,7 @@ impl From<FunctionCallError> for BoardToolError {
     }
 }
 
-fn encode<T: Serialize>(value: codex_protocol::error::Result<T>) -> Result<Value, BoardToolError> {
+fn encode<T: Serialize>(value: omc_protocol::error::Result<T>) -> Result<Value, BoardToolError> {
     let value = value.map_err(|error| {
         if let CodexErrorDetails::Io(io) = error.details()
             && let Some(denied) = io

@@ -22,23 +22,23 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::anyhow;
 use async_channel::Sender;
-use codex_protocol::approvals::ElicitationAbandonedEvent;
-use codex_protocol::approvals::ElicitationRequest;
-use codex_protocol::approvals::ElicitationRequestEvent;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::mcp::OPENAI_ELICITATION_EXTENSION_ID;
-use codex_protocol::mcp::RequestId as ProtocolRequestId;
-use codex_protocol::mcp_approval_meta::APPROVAL_KIND_KEY;
-use codex_protocol::mcp_approval_meta::APPROVAL_KIND_MCP_TOOL_CALL;
-use codex_protocol::mcp_approval_meta::APPROVAL_KIND_TOOL_SUGGESTION;
-use codex_protocol::mcp_approval_meta::APPROVALS_REVIEWER_KEY;
-use codex_protocol::mcp_approval_meta::STRICT_AUTO_REVIEW_KEY;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_rmcp_client::Elicitation;
-use codex_rmcp_client::ElicitationResponse;
-use codex_rmcp_client::SendElicitation;
+use omc_protocol::approvals::ElicitationAbandonedEvent;
+use omc_protocol::approvals::ElicitationRequest;
+use omc_protocol::approvals::ElicitationRequestEvent;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::mcp::OPENAI_ELICITATION_EXTENSION_ID;
+use omc_protocol::mcp::RequestId as ProtocolRequestId;
+use omc_protocol::mcp_approval_meta::APPROVAL_KIND_KEY;
+use omc_protocol::mcp_approval_meta::APPROVAL_KIND_MCP_TOOL_CALL;
+use omc_protocol::mcp_approval_meta::APPROVAL_KIND_TOOL_SUGGESTION;
+use omc_protocol::mcp_approval_meta::APPROVALS_REVIEWER_KEY;
+use omc_protocol::mcp_approval_meta::STRICT_AUTO_REVIEW_KEY;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_rmcp_client::Elicitation;
+use omc_rmcp_client::ElicitationResponse;
+use omc_rmcp_client::SendElicitation;
 use futures::future::BoxFuture;
 use futures::future::FutureExt;
 use rmcp::model::ElicitationAction;
@@ -516,7 +516,7 @@ impl ElicitationRequestManager {
                             action: ElicitationAction::Cancel,
                             content: None,
                             meta: Some(
-                                codex_rmcp_client::UserVerificationReason::ApprovalUnavailable
+                                omc_rmcp_client::UserVerificationReason::ApprovalUnavailable
                                     .into_meta(),
                             ),
                         });

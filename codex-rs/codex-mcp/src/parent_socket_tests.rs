@@ -6,7 +6,7 @@ use crate::McpServerRegistration;
 use crate::ResolvedMcpCatalog;
 use crate::mcp::effective_mcp_server;
 use crate::mcp::tests::test_mcp_config;
-use codex_config::McpServerConfig;
+use omc_config::McpServerConfig;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 

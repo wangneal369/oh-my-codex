@@ -2,13 +2,13 @@
 
 use crate::legacy_core::config::edit::ConfigEdit;
 use crate::legacy_core::config::edit::session_picker_view_edit;
-use codex_config::types::CopyOnSelect;
-use codex_config::types::NotificationCondition;
-use codex_config::types::Notifications;
-use codex_config::types::ResumeCwdMode;
-use codex_config::types::RightClickPaste;
-use codex_config::types::SessionPickerViewMode;
-use codex_config::types::Tui;
+use omc_config::types::CopyOnSelect;
+use omc_config::types::NotificationCondition;
+use omc_config::types::Notifications;
+use omc_config::types::ResumeCwdMode;
+use omc_config::types::RightClickPaste;
+use omc_config::types::SessionPickerViewMode;
+use omc_config::types::Tui;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ConfigToggle {

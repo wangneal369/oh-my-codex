@@ -1,17 +1,17 @@
 mod common;
 
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::ConfigLayerSource;
-use codex_config::format_config_layer_source;
-use codex_config::loader::project_trust_key;
-use codex_exec_server::Environment;
-use codex_exec_server::EnvironmentConfigLayer;
-use codex_exec_server::EnvironmentConfigLayerStack;
-use codex_exec_server::EnvironmentConfigReadParams;
-use codex_exec_server::EnvironmentConfigReadResponse;
-use codex_exec_server::ExecServerError;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::ConfigLayerSource;
+use omc_config::format_config_layer_source;
+use omc_config::loader::project_trust_key;
+use omc_exec_server::Environment;
+use omc_exec_server::EnvironmentConfigLayer;
+use omc_exec_server::EnvironmentConfigLayerStack;
+use omc_exec_server::EnvironmentConfigReadParams;
+use omc_exec_server::EnvironmentConfigReadResponse;
+use omc_exec_server::ExecServerError;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use common::exec_server::exec_server;
 use common::exec_server::exec_server_with_env;
 use pretty_assertions::assert_eq;
@@ -79,7 +79,7 @@ private_startup_value = "unselected-private-value"
             user_home_dir: dirs::home_dir()
                 .and_then(|home_dir| PathUri::from_host_native_path(home_dir).ok()),
             codex_home_dir: PathUri::from_abs_path(&codex_home),
-            hostname: codex_config::host_name(),
+            hostname: omc_config::host_name(),
             config: EnvironmentConfigLayerStack {
                 layers: vec![EnvironmentConfigLayer {
                     source: format_config_layer_source(

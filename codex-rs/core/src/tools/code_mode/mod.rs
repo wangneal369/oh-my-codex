@@ -13,19 +13,19 @@ use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use codex_code_mode::CellId;
-use codex_code_mode::CodeModeNestedToolCall;
-use codex_code_mode::CodeModeOutputTruncation;
-use codex_code_mode::CodeModeSession;
-use codex_code_mode::CodeModeSessionOptions;
-use codex_code_mode::CodeModeSessionProvider;
-use codex_code_mode::CodeModeToolKind;
-use codex_code_mode::CodeModeToolResult;
-use codex_code_mode::RuntimeResponse;
-use codex_features::Feature;
-use codex_protocol::ThreadId;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_tool_call_id::ToolCallId;
+use omc_code_mode::CellId;
+use omc_code_mode::CodeModeNestedToolCall;
+use omc_code_mode::CodeModeOutputTruncation;
+use omc_code_mode::CodeModeSession;
+use omc_code_mode::CodeModeSessionOptions;
+use omc_code_mode::CodeModeSessionProvider;
+use omc_code_mode::CodeModeToolKind;
+use omc_code_mode::CodeModeToolResult;
+use omc_code_mode::RuntimeResponse;
+use omc_features::Feature;
+use omc_protocol::ThreadId;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_tool_call_id::ToolCallId;
 use futures::future::join_all;
 use serde_json::Value as JsonValue;
 use tokio::sync::OnceCell;
@@ -47,11 +47,11 @@ use crate::tools::parallel::ToolCallRuntime;
 use crate::tools::router::ToolCall;
 use crate::tools::router::ToolCallSource;
 use crate::unified_exec::resolve_max_tokens;
-use codex_protocol::openai_models::ToolMode;
-use codex_tools::ToolName;
-use codex_utils_audio::estimate_tool_audio_tokens_without_cache;
-use codex_utils_output_truncation::TruncationPolicy;
-use codex_utils_output_truncation::formatted_truncate_function_output_items_with_policy;
+use omc_protocol::openai_models::ToolMode;
+use omc_tools::ToolName;
+use omc_utils_audio::estimate_tool_audio_tokens_without_cache;
+use omc_utils_output_truncation::TruncationPolicy;
+use omc_utils_output_truncation::formatted_truncate_function_output_items_with_policy;
 
 use delegate::CodeModeCellDelegate;
 use delegate::CodeModeDispatchBroker;
@@ -63,9 +63,9 @@ pub(crate) use tool_definitions::code_mode_schema_options;
 pub(crate) use tool_definitions::prepare_code_mode_tool_definitions;
 pub(crate) use wait_handler::CodeModeWaitHandler;
 
-pub(crate) const PUBLIC_TOOL_NAME: &str = codex_code_mode::PUBLIC_TOOL_NAME;
-pub(crate) const WAIT_TOOL_NAME: &str = codex_code_mode::WAIT_TOOL_NAME;
-pub(crate) const DEFAULT_WAIT_YIELD_TIME_MS: u64 = codex_code_mode::DEFAULT_WAIT_YIELD_TIME_MS;
+pub(crate) const PUBLIC_TOOL_NAME: &str = omc_code_mode::PUBLIC_TOOL_NAME;
+pub(crate) const WAIT_TOOL_NAME: &str = omc_code_mode::WAIT_TOOL_NAME;
+pub(crate) const DEFAULT_WAIT_YIELD_TIME_MS: u64 = omc_code_mode::DEFAULT_WAIT_YIELD_TIME_MS;
 
 /// Returns true for the code-mode `exec` tool in the default namespace.
 pub(crate) fn is_exec_tool_name(tool_name: &ToolName) -> bool {
@@ -150,9 +150,9 @@ impl CodeModeService {
 
     pub(crate) async fn execute(
         &self,
-        mut request: codex_code_mode::ExecuteRequest,
+        mut request: omc_code_mode::ExecuteRequest,
         step_context: Arc<StepContext>,
-    ) -> Result<codex_code_mode::StartedCell, String> {
+    ) -> Result<omc_code_mode::StartedCell, String> {
         request
             .yield_time_ms
             .get_or_insert(self.default_exec_yield_time_ms);
@@ -168,16 +168,16 @@ impl CodeModeService {
 
     pub(crate) async fn wait(
         &self,
-        request: codex_code_mode::WaitRequest,
+        request: omc_code_mode::WaitRequest,
         preempt: Option<CancellationToken>,
-    ) -> Result<codex_code_mode::WaitOutcome, String> {
+    ) -> Result<omc_code_mode::WaitOutcome, String> {
         self.session().await?.wait(request, preempt).await
     }
 
     pub(crate) async fn terminate(
         &self,
-        request: codex_code_mode::TerminateRequest,
-    ) -> Result<codex_code_mode::WaitOutcome, String> {
+        request: omc_code_mode::TerminateRequest,
+    ) -> Result<omc_code_mode::WaitOutcome, String> {
         self.session().await?.terminate(request).await
     }
 
@@ -219,7 +219,7 @@ impl CodeModeService {
 
     pub(crate) fn cell_originating_call(
         &self,
-        cell_id: &codex_code_mode::CellId,
+        cell_id: &omc_code_mode::CellId,
     ) -> Option<crate::tools::context::ToolCallOrigin> {
         self.dispatch_broker.cell_originating_call(cell_id)
     }
@@ -281,7 +281,7 @@ impl CodeModeService {
 }
 
 fn handle_runtime_response(
-    model_info: &codex_protocol::openai_models::ModelInfo,
+    model_info: &omc_protocol::openai_models::ModelInfo,
     response: RuntimeResponse,
     max_output_tokens: Option<usize>,
     output_truncation: CodeModeOutputTruncation,
@@ -419,7 +419,7 @@ fn submit_nested_tool(
     session
         .services
         .analytics_events_client
-        .track_code_mode_tool_call(codex_analytics::CodeModeToolCallFact::ChildStarted {
+        .track_code_mode_tool_call(omc_analytics::CodeModeToolCallFact::ChildStarted {
             thread_id: session.thread_id.to_string(),
             turn_id: step_context.turn.sub_id.clone(),
             call_id: call.call_id.to_string(),
@@ -514,10 +514,10 @@ mod tests {
     use crate::tools::registry::ToolRegistry;
     use crate::tools::router::ToolRouter;
     use crate::turn_diff_tracker::TurnDiffTracker;
-    use codex_code_mode::CodeModeToolKind;
-    use codex_protocol::models::FunctionCallOutputContentItem;
-    use codex_protocol::openai_models::ToolMode;
-    use codex_tools::ToolName;
+    use omc_code_mode::CodeModeToolKind;
+    use omc_protocol::models::FunctionCallOutputContentItem;
+    use omc_protocol::openai_models::ToolMode;
+    use omc_tools::ToolName;
     use serde_json::json;
 
     #[tokio::test]

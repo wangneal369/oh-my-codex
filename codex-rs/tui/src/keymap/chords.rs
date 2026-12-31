@@ -20,8 +20,8 @@ use super::parse_keybinding;
 use super::runtime_action_bindings;
 use crate::key_hint::KeyBinding;
 use crate::key_hint::ctrl;
-use codex_config::types::KeybindingsSpec;
-use codex_config::types::TuiKeymap;
+use omc_config::types::KeybindingsSpec;
+use omc_config::types::TuiKeymap;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
 use crossterm::event::KeyEventKind;
@@ -32,7 +32,7 @@ use tokio::time::Instant;
 pub(crate) const CHORD_REVEAL_DELAY: Duration = Duration::from_millis(/*millis*/ 350);
 pub(crate) const KEY_CHORD_TIMEOUT: Duration = Duration::from_secs(/*secs*/ 1);
 
-const FIRST_DISPATCH_FUNCTION_KEY: u8 = codex_config::types::MAX_FUNCTION_KEY + 1;
+const FIRST_DISPATCH_FUNCTION_KEY: u8 = omc_config::types::MAX_FUNCTION_KEY + 1;
 const LAST_DISPATCH_FUNCTION_KEY: u8 = u8::MAX;
 const MAX_LEADER_CHORD_BINDINGS: usize = 1024;
 

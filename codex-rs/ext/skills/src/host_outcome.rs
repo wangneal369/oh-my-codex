@@ -4,18 +4,18 @@ use std::fmt;
 use std::io;
 use std::sync::Arc;
 
-use codex_exec_server::EnvironmentAccess;
-use codex_exec_server::EnvironmentAccessExt;
-use codex_exec_server::EnvironmentAccessKey;
-use codex_exec_server::FileSystemEnvironmentAccessor;
-use codex_exec_server::GetMetadataOptions;
-use codex_exec_server::LOCAL_FS;
-use codex_exec_server::ReadFileOptions;
-use codex_protocol::protocol::SkillScope;
-use codex_skills::SkillError;
-use codex_skills::SkillMetadata;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server::EnvironmentAccess;
+use omc_exec_server::EnvironmentAccessExt;
+use omc_exec_server::EnvironmentAccessKey;
+use omc_exec_server::FileSystemEnvironmentAccessor;
+use omc_exec_server::GetMetadataOptions;
+use omc_exec_server::LOCAL_FS;
+use omc_exec_server::ReadFileOptions;
+use omc_protocol::protocol::SkillScope;
+use omc_skills::SkillError;
+use omc_skills::SkillMetadata;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use futures::StreamExt;
 
 use crate::loader::MAX_CONCURRENT_SKILL_LOADS;
@@ -232,7 +232,7 @@ impl SkillLoadOutcome {
     }
 }
 
-impl codex_skills::ImplicitSkillLookup for SkillLoadOutcome {
+impl omc_skills::ImplicitSkillLookup for SkillLoadOutcome {
     fn implicit_skill_for_scripts_dir(&self, path: &AbsolutePathBuf) -> Option<&SkillMetadata> {
         self.implicit_skills_by_scripts_dir
             .get(&PathUri::from_abs_path(path))
@@ -244,7 +244,7 @@ impl codex_skills::ImplicitSkillLookup for SkillLoadOutcome {
     }
 }
 
-impl codex_skills::ExplicitSkillLookup for SkillLoadOutcome {
+impl omc_skills::ExplicitSkillLookup for SkillLoadOutcome {
     fn skills(&self) -> &[SkillMetadata] {
         &self.skills
     }

@@ -1,1 +1,1 @@
-pub use codex_utils_path::*;
+pub use omc_utils_path::*;

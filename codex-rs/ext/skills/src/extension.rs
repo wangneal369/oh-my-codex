@@ -2,30 +2,30 @@ use std::sync::Arc;
 
 use crate::HostSkillsSnapshot;
 use crate::InjectedHostSkillPrompts;
-use codex_analytics::InvocationType;
-use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-use codex_extension_api::ConfigContributor;
-use codex_extension_api::ContextContributor;
-use codex_extension_api::ContextualUserFragment;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionEventSink;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionMetrics;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ExtensionWarning;
-use codex_extension_api::PromptFragment;
-use codex_extension_api::PromptSlot;
-use codex_extension_api::SkillInvocationContributor;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ThreadStartInput;
-use codex_extension_api::ToolContributor;
-use codex_extension_api::ToolExecutor;
-use codex_extension_api::TurnInputContext;
-use codex_extension_api::TurnInputContributor;
-use codex_extension_api::WorldStateContributionInput;
-use codex_extension_api::WorldStateSectionContribution;
-use codex_mcp::McpResourceClient;
-use codex_protocol::openai_models::ModelInfo;
+use omc_analytics::InvocationType;
+use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+use omc_extension_api::ConfigContributor;
+use omc_extension_api::ContextContributor;
+use omc_extension_api::ContextualUserFragment;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionEventSink;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionMetrics;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ExtensionWarning;
+use omc_extension_api::PromptFragment;
+use omc_extension_api::PromptSlot;
+use omc_extension_api::SkillInvocationContributor;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ThreadStartInput;
+use omc_extension_api::ToolContributor;
+use omc_extension_api::ToolExecutor;
+use omc_extension_api::TurnInputContext;
+use omc_extension_api::TurnInputContributor;
+use omc_extension_api::WorldStateContributionInput;
+use omc_extension_api::WorldStateSectionContribution;
+use omc_mcp::McpResourceClient;
+use omc_protocol::openai_models::ModelInfo;
 
 use crate::SkillsExtensionConfig;
 use crate::catalog::SkillCatalog;
@@ -269,7 +269,7 @@ where
             {
                 let plugins = input
                     .step_store
-                    .get::<codex_utils_plugins::PluginIndex>()
+                    .get::<omc_utils_plugins::PluginIndex>()
                     .unwrap_or_default();
                 if !step.config.include_instructions {
                     return Vec::new();
@@ -303,7 +303,7 @@ where
 {
     fn prepare_for_step<'a>(
         &'a self,
-        input: codex_extension_api::StepPreparationInput<'a>,
+        input: omc_extension_api::StepPreparationInput<'a>,
     ) -> ExtensionFuture<'a, ()> {
         Box::pin(async move {
             if input.step_store.get::<SkillsStepState>().is_some() {
@@ -389,7 +389,7 @@ where
             if !host_catalog_in_world_state && let Some(host_skills) = host_skills {
                 catalog.extend(host_skills.clone());
             }
-            if step_state.catalog_layout == codex_config::SkillCatalogLayout::Legacy {
+            if step_state.catalog_layout == omc_config::SkillCatalogLayout::Legacy {
                 catalog.extend(self.providers.list_for_turn(query).await);
             }
             for warning in bounded_warnings(&catalog.warnings) {
@@ -400,7 +400,7 @@ where
             let mut fragments: Vec<Box<dyn ContextualUserFragment + Send>> = Vec::new();
             if config.include_instructions
                 && !host_catalog_in_world_state
-                && step_state.catalog_layout == codex_config::SkillCatalogLayout::Legacy
+                && step_state.catalog_layout == omc_config::SkillCatalogLayout::Legacy
             {
                 let mut turn_catalog = catalog.clone();
                 turn_catalog.entries.retain(|entry| {

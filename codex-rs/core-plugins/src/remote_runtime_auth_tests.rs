@@ -2,20 +2,20 @@
 
 use super::*;
 use base64::Engine;
-use codex_features::RuntimeAuthMode;
-use codex_http_client::DestinationPolicy;
-use codex_http_client::NetworkPolicyController;
-use codex_http_client::NetworkPolicyDenied;
-use codex_http_client::OutboundProxyPolicy;
-use codex_login::AuthCredentialsStoreMode;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::AuthManager;
-use codex_login::AuthRouteConfig;
-use codex_runtime_agent_instance::AgentHostAuthorization;
-use codex_runtime_agent_instance::RuntimeAuthManager;
-use codex_runtime_agent_instance::RuntimeAuthSlot;
-use codex_runtime_agent_instance::RuntimeRegistrationMetadata;
-use codex_runtime_agent_instance::RuntimeRole;
+use omc_features::RuntimeAuthMode;
+use omc_http_client::DestinationPolicy;
+use omc_http_client::NetworkPolicyController;
+use omc_http_client::NetworkPolicyDenied;
+use omc_http_client::OutboundProxyPolicy;
+use omc_login::AuthCredentialsStoreMode;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::AuthManager;
+use omc_login::AuthRouteConfig;
+use omc_runtime_agent_instance::AgentHostAuthorization;
+use omc_runtime_agent_instance::RuntimeAuthManager;
+use omc_runtime_agent_instance::RuntimeAuthSlot;
+use omc_runtime_agent_instance::RuntimeRegistrationMetadata;
+use omc_runtime_agent_instance::RuntimeRole;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use uuid::Uuid;
@@ -86,7 +86,7 @@ async fn plugin_runtime_auth_shares_registration_and_rejects_cross_origin_redire
         let factory = HttpClientFactory::new(OutboundProxyPolicy::ReqwestDefault)
             .with_network_policy(policy.clone());
         let home = tempfile::tempdir().unwrap();
-        codex_login::auth::login_with_chatgpt_auth_tokens(
+        omc_login::auth::login_with_chatgpt_auth_tokens(
             home.path(),
             &token,
             "account-a",

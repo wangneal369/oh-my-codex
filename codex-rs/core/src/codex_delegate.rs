@@ -3,16 +3,16 @@ use std::sync::Arc;
 use crate::session::Submission;
 use async_channel::Receiver;
 use async_channel::Sender;
-use codex_async_utils::OrCancelExt;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_user_input::ResolvedUserInput;
+use omc_async_utils::OrCancelExt;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_user_input::ResolvedUserInput;
 use serde_json::Value;
 use std::time::Duration;
 use tokio::time::timeout;
@@ -31,16 +31,16 @@ use crate::session::session::Session;
 use crate::session::startup::SessionStartup;
 use crate::session::startup::SessionStartupGuard;
 use crate::session::turn_context::TurnContext;
-use codex_history::HistoryInitialization;
-use codex_history::InitialHistory;
-use codex_login::AuthManager;
-use codex_models_manager::manager::SharedModelsManager;
-use codex_protocol::error::CodexErr;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::turn_input::TurnInputMode;
-use codex_protocol::turn_input::TurnInputRequest;
-use codex_protocol::turn_input::TurnInputSubmission;
-use codex_protocol::turn_input::TurnStartOptions;
+use omc_history::HistoryInitialization;
+use omc_history::InitialHistory;
+use omc_login::AuthManager;
+use omc_models_manager::manager::SharedModelsManager;
+use omc_protocol::error::CodexErr;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::turn_input::TurnInputMode;
+use omc_protocol::turn_input::TurnInputRequest;
+use omc_protocol::turn_input::TurnInputSubmission;
+use omc_protocol::turn_input::TurnStartOptions;
 
 #[cfg(test)]
 use crate::session::completed_session_loop_termination;
@@ -59,12 +59,12 @@ pub(crate) async fn run_codex_thread_interactive(
     parent_environments: TurnEnvironmentSnapshot,
     cancel_token: CancellationToken,
     subagent_source: SubAgentSource,
-    isolation: codex_extension_api::SessionIsolation,
+    isolation: omc_extension_api::SessionIsolation,
     initial_history: Option<InitialHistory>,
     git_enrichment_policy: GitEnrichmentPolicy,
-    windows_sandbox_proxy_settings_mode: codex_sandboxing::WindowsSandboxProxySettingsMode,
+    windows_sandbox_proxy_settings_mode: omc_sandboxing::WindowsSandboxProxySettingsMode,
 ) -> Result<(Arc<Session>, SessionIo), CodexErr> {
-    if isolation == codex_extension_api::SessionIsolation::Explicit {
+    if isolation == omc_extension_api::SessionIsolation::Explicit {
         return Err(CodexErr::InvalidRequest(
             "explicit isolation does not allow inherited delegate context".into(),
         ));
@@ -96,12 +96,12 @@ pub(crate) async fn run_codex_thread_interactive(
     let instructions = parent_session.inherited_instructions().await;
     let session_source = SessionSource::SubAgent(subagent_source.clone());
     let is_guardian_reviewer = crate::guardian::is_basic_session_source(&session_source);
-    let extensions = if isolation == codex_extension_api::SessionIsolation::Isolated {
-        codex_extension_api::empty_extension_registry()
+    let extensions = if isolation == omc_extension_api::SessionIsolation::Isolated {
+        omc_extension_api::empty_extension_registry()
     } else {
         Arc::clone(&parent_session.services.extensions)
     };
-    let mut thread_extension_init = codex_extension_api::ExtensionDataInit::default();
+    let mut thread_extension_init = omc_extension_api::ExtensionDataInit::default();
     thread_extension_init.insert(isolation);
     parent_session
         .services
@@ -147,7 +147,7 @@ pub(crate) async fn run_codex_thread_interactive(
         create_preparation: None,
         resume_preparation: None,
         history_initialization,
-        disabled_plugin_ids: (isolation == codex_extension_api::SessionIsolation::Inherit)
+        disabled_plugin_ids: (isolation == omc_extension_api::SessionIsolation::Inherit)
             .then(|| parent_ctx.disabled_plugin_ids.clone()),
         requested_history_mode: None,
         fork_persistence: ForkPersistence::Copied,
@@ -170,7 +170,7 @@ pub(crate) async fn run_codex_thread_interactive(
         inherited_environments: Some(parent_environments.clone()),
         inherited_model_id_mapping: Some(Arc::clone(&parent_session.services.model_id_mapping)),
         inherited_exec_policy: Some(Arc::clone(&parent_session.services.exec_policy)),
-        parent_rollout_thread_trace: codex_rollout_trace::ThreadTraceContext::disabled(),
+        parent_rollout_thread_trace: omc_rollout_trace::ThreadTraceContext::disabled(),
         parent_trace: None,
         environment_requests: parent_environments
             .to_selections()
@@ -280,10 +280,10 @@ pub(crate) async fn run_codex_thread_one_shot(
         parent_environments,
         child_cancel.clone(),
         subagent_source,
-        codex_extension_api::SessionIsolation::Inherit,
+        omc_extension_api::SessionIsolation::Inherit,
         initial_history,
         GitEnrichmentPolicy::Fresh,
-        codex_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
+        omc_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
     ))
     .await?;
 

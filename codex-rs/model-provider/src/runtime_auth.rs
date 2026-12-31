@@ -1,23 +1,23 @@
 //! Keep model requests and catalog refreshes bound to the same registered actor.
 
-use codex_api::AuthError;
-use codex_features::RuntimeAuthMode;
-use codex_http_client::CHATGPT_ACCOUNT_ID_HEADER;
-use codex_http_client::OPENAI_ORGANIZATION_HEADER;
-use codex_http_client::OPENAI_PROJECT_HEADER;
-use codex_http_client::OpenAiDestination;
-use codex_http_client::classify_openai_api_url;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
-use codex_runtime_agent_instance::ActorInfo;
-use codex_runtime_agent_instance::PlatformResourceSelection;
-use codex_runtime_agent_instance::RuntimeAuth;
-use codex_runtime_agent_instance::RuntimeAuthBinding;
-use codex_runtime_agent_instance::RuntimeAuthError;
-use codex_runtime_agent_instance::RuntimeAuthManager;
+use omc_api::AuthError;
+use omc_features::RuntimeAuthMode;
+use omc_http_client::CHATGPT_ACCOUNT_ID_HEADER;
+use omc_http_client::OPENAI_ORGANIZATION_HEADER;
+use omc_http_client::OPENAI_PROJECT_HEADER;
+use omc_http_client::OpenAiDestination;
+use omc_http_client::classify_openai_api_url;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
+use omc_runtime_agent_instance::ActorInfo;
+use omc_runtime_agent_instance::PlatformResourceSelection;
+use omc_runtime_agent_instance::RuntimeAuth;
+use omc_runtime_agent_instance::RuntimeAuthBinding;
+use omc_runtime_agent_instance::RuntimeAuthError;
+use omc_runtime_agent_instance::RuntimeAuthManager;
 use http::HeaderMap;
 use std::sync::Arc;
 
@@ -49,7 +49,7 @@ pub async fn select_runtime_auth_for(
 fn map_runtime_auth_error(error: RuntimeAuthError) -> CodexErr {
     match error {
         RuntimeAuthError::RefreshTokenFailed(error) => CodexErr::RefreshTokenFailed(error),
-        error => codex_api::map_api_error(AuthError::from(error).into()),
+        error => omc_api::map_api_error(AuthError::from(error).into()),
     }
 }
 

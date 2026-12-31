@@ -1,12 +1,12 @@
 [package]
-name = "codex-execpolicy"
+name = "omc-execpolicy"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Codex exec policy: prefix-based Starlark rules for command decisions."
 
 [lib]
-name = "codex_execpolicy"
+name = "omc_execpolicy"
 path = "src/lib.rs"
 doctest = false
 
@@ -20,8 +20,8 @@ workspace = true
 [dependencies]
 anyhow = { workspace = true }
 clap = { workspace = true, features = ["derive"] }
-codex-execpolicy-rules = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
+omc-execpolicy-rules = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
 multimap = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }

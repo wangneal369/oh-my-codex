@@ -2,8 +2,8 @@
 
 use crate::ErrorLocation;
 use crate::RuleError;
-use codex_execpolicy_rules::TextPosition;
-use codex_execpolicy_rules::TextRange;
+use omc_execpolicy_rules::TextPosition;
+use omc_execpolicy_rules::TextRange;
 use starlark::codemap::FileSpan;
 use thiserror::Error;
 

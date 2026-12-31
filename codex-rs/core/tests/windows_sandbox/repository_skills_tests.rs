@@ -1,14 +1,14 @@
 //! Verifies cached repository skills cannot bypass the elevated Windows read policy.
 
 use super::*;
-use codex_core::config::Config;
-use codex_exec_server::FileSystemEnvironmentAccessor;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_exec_server::WindowsSandboxSelection;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_skills_extension::HostSkillsLoadInput;
-use codex_skills_extension::SkillsExtensionConfig;
-use codex_skills_extension::install;
+use omc_core::config::Config;
+use omc_exec_server::FileSystemEnvironmentAccessor;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_exec_server::WindowsSandboxSelection;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_skills_extension::HostSkillsLoadInput;
+use omc_skills_extension::SkillsExtensionConfig;
+use omc_skills_extension::install;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 

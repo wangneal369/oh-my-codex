@@ -23,8 +23,8 @@ use crate::loader::test_support::TestFileSystem;
 use crate::loader::test_support::load_layers;
 use crate::loader::test_support::write_project_config;
 use crate::test_support::CloudConfigBundleFixture;
-use codex_protocol::config_types::TrustLevel;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::config_types::TrustLevel;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use std::io;
 use std::path::Path;
@@ -80,7 +80,7 @@ async fn ignore_project_config_skips_project_discovery() -> std::io::Result<()> 
         /*project_root_markers*/ None,
     )
     .await?;
-    let project_config_dir = workspace.join(".codex");
+    let project_config_dir = workspace.join(".omc");
     tokio::fs::create_dir_all(&project_config_dir).await?;
     tokio::fs::write(
         project_config_dir.join(CONFIG_TOML_FILE),
@@ -152,10 +152,9 @@ async fn ignore_rules_marks_config_stack_for_exec_policy_rule_skip() -> std::io:
 fn windows_codex_system_dir_uses_expected_suffix() {
     let expected = windows_program_data_dir_from_known_folder()
         .unwrap_or_else(|_| PathBuf::from(DEFAULT_PROGRAM_DATA_DIR_WINDOWS))
-        .join("OpenAI")
-        .join("Codex");
+        .join("omc");
     assert_eq!(windows_codex_system_dir(), expected);
-    assert!(windows_codex_system_dir().ends_with(Path::new("OpenAI").join("Codex")));
+    assert!(windows_codex_system_dir().ends_with(Path::new("omc")));
 }
 
 #[cfg(windows)]
@@ -163,8 +162,7 @@ fn windows_codex_system_dir_uses_expected_suffix() {
 fn windows_system_config_toml_file_uses_expected_suffix() {
     let expected = windows_program_data_dir_from_known_folder()
         .unwrap_or_else(|_| PathBuf::from(DEFAULT_PROGRAM_DATA_DIR_WINDOWS))
-        .join("OpenAI")
-        .join("Codex")
+        .join("omc")
         .join("config.toml");
     assert_eq!(
         windows_system_config_toml_file()
@@ -176,7 +174,7 @@ fn windows_system_config_toml_file_uses_expected_suffix() {
         windows_system_config_toml_file()
             .expect("config.toml path")
             .as_path()
-            .ends_with(Path::new("OpenAI").join("Codex").join("config.toml"))
+            .ends_with(Path::new("omc").join("config.toml"))
     );
 }
 
@@ -225,7 +223,7 @@ sandbox_mode = "danger-full-access"
         ConfigLayerSource::LegacyManagedConfigTomlFromFile { .. }
     )));
     let expected_warnings = vec![format!(
-        "Ignoring deprecated managed config file at {}; CODEX_HOME/managed_config.toml is no longer supported on Windows. Use %ProgramData%\\OpenAI\\Codex\\requirements.toml for enforced settings or config.toml for defaults.",
+        "Ignoring deprecated managed config file at {}; OMC_HOME/managed_config.toml is no longer supported on Windows. Use %ProgramData%\\omc\\requirements.toml for enforced settings or config.toml for defaults.",
         managed_config_path.display()
     )];
     assert_eq!(stack.startup_warnings(), Some(expected_warnings.as_slice()));

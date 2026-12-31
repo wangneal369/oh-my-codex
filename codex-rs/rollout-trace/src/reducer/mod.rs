@@ -12,7 +12,7 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
-use codex_protocol::ResponseItemId;
+use omc_protocol::ResponseItemId;
 
 use crate::bundle::MANIFEST_FILE_NAME;
 use crate::bundle::RAW_EVENT_LOG_FILE_NAME;
@@ -159,7 +159,7 @@ pub fn replay_bundle(bundle_dir: impl AsRef<Path>) -> Result<RolloutTrace> {
     // materialized cells, after both sides of the dispatch have been replayed.
     for tool in reducer.rollout.tool_calls.values_mut() {
         if tool.requester == crate::ToolCallRequester::Model
-            && matches!(&tool.kind, crate::ToolCallKind::Other { name } if name == codex_code_mode::PUBLIC_TOOL_NAME)
+            && matches!(&tool.kind, crate::ToolCallKind::Other { name } if name == omc_code_mode::PUBLIC_TOOL_NAME)
             && let Some(call_id) = &tool.model_visible_call_id
             && let Some(cell) = reducer.rollout.code_cells.get(
                 &TraceReducer::reduced_code_cell_id_for_model_visible_call(call_id),

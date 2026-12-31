@@ -4,8 +4,8 @@ use crate::app::tests::make_test_app_with_channels;
 use crate::app_event::AppEvent;
 use crate::chatwidget::tests::helpers::render_bottom_popup;
 use crate::legacy_core::config::ConfigBuilder;
-use codex_config::LoaderOverrides;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::LoaderOverrides;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use crossterm::event::KeyCode;
 use pretty_assertions::assert_eq;
 

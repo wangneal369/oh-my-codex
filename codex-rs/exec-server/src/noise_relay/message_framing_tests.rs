@@ -1,9 +1,9 @@
-use codex_exec_server_protocol::EXEC_OUTPUT_DELTA_METHOD;
-use codex_exec_server_protocol::JSONRPCMessage;
-use codex_exec_server_protocol::JSONRPCNotification;
-use codex_exec_server_protocol::JSONRPCRequest;
-use codex_exec_server_protocol::JSONRPCResponse;
-use codex_exec_server_protocol::RequestId;
+use omc_exec_server_protocol::EXEC_OUTPUT_DELTA_METHOD;
+use omc_exec_server_protocol::JSONRPCMessage;
+use omc_exec_server_protocol::JSONRPCNotification;
+use omc_exec_server_protocol::JSONRPCRequest;
+use omc_exec_server_protocol::JSONRPCResponse;
+use omc_exec_server_protocol::RequestId;
 use pretty_assertions::assert_eq;
 
 use super::ClientJsonRpcMessageDecoder;

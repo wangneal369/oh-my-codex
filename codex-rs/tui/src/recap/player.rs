@@ -1,5 +1,5 @@
 //! Play the title while gathering stats, then reuse the prepared highlights on replay.
-use codex_app_server_client::AppServerRequestHandle;
+use omc_app_server_client::AppServerRequestHandle;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEventKind;
 use crossterm::event::KeyModifiers;

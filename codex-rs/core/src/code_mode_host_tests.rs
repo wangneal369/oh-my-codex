@@ -7,15 +7,15 @@ use std::time::Duration;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_code_mode::CodeModeProcessMetricsSample;
-use codex_code_mode::CodeModeSession;
-use codex_code_mode::CodeModeSessionProvider;
-use codex_code_mode::ExecuteRequest;
-use codex_code_mode::FunctionCallOutputContentItem;
-use codex_code_mode::GrpcCodeModeSessionProvider;
-use codex_code_mode::NoopCodeModeSessionDelegate;
-use codex_code_mode::RuntimeResponse;
-use codex_utils_process::background_command;
+use omc_code_mode::CodeModeProcessMetricsSample;
+use omc_code_mode::CodeModeSession;
+use omc_code_mode::CodeModeSessionProvider;
+use omc_code_mode::ExecuteRequest;
+use omc_code_mode::FunctionCallOutputContentItem;
+use omc_code_mode::GrpcCodeModeSessionProvider;
+use omc_code_mode::NoopCodeModeSessionDelegate;
+use omc_code_mode::RuntimeResponse;
+use omc_utils_process::background_command;
 #[cfg(unix)]
 use core_test_support::code_mode_host::CodeModeHostRecorder;
 use hyper_util::rt::TokioIo;
@@ -92,7 +92,7 @@ async fn grpc_stdio_sessions_share_a_host_and_isolate_state() -> Result<()> {
     #[cfg(unix)]
     let host_program = recorder.program();
     #[cfg(not(unix))]
-    let host_program = codex_utils_cargo_bin::cargo_bin("codex-code-mode-host")?;
+    let host_program = omc_utils_cargo_bin::cargo_bin("codex-code-mode-host")?;
     let provider = ProcessOwnedGrpcCodeModeSessionProvider::with_host_program(host_program);
     assert_eq!(
         provider
@@ -160,7 +160,7 @@ async fn grpc_stdio_sessions_share_a_host_and_isolate_state() -> Result<()> {
 
 #[tokio::test]
 async fn default_host_serves_grpc_and_exits_when_stdin_closes() -> Result<()> {
-    let program = codex_utils_cargo_bin::cargo_bin("codex-code-mode-host")?;
+    let program = omc_utils_cargo_bin::cargo_bin("codex-code-mode-host")?;
     let mut child = Command::from(background_command(program))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

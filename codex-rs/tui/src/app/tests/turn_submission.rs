@@ -1,14 +1,14 @@
 use super::*;
 use crate::chatwidget::UserMessage;
-use codex_app_server_protocol::CodexErrorInfo;
-use codex_app_server_protocol::ErrorNotification;
-use codex_app_server_protocol::ThreadGoalStatus;
-use codex_protocol::models::ManagedFileSystemPermissions;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
+use omc_app_server_protocol::CodexErrorInfo;
+use omc_app_server_protocol::ErrorNotification;
+use omc_app_server_protocol::ThreadGoalStatus;
+use omc_protocol::models::ManagedFileSystemPermissions;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -81,7 +81,7 @@ async fn worktree_creation_rejects_untrusted_source_before_allocation() -> Resul
 
     let (mut app, mut events, _op_rx) = make_test_app_with_channels().await;
     app.config.active_project.trust_level =
-        Some(codex_protocol::config_types::TrustLevel::Untrusted);
+        Some(omc_protocol::config_types::TrustLevel::Untrusted);
     let thread_id = ThreadId::new();
     app.bind_task_root(thread_id);
     app.configure_test_thread_quiet(thread_id);
@@ -90,11 +90,11 @@ async fn worktree_creation_rejects_untrusted_source_before_allocation() -> Resul
     for mode in [ManagedWorktreeMode::New, ManagedWorktreeMode::Fork] {
         if mode == ManagedWorktreeMode::Fork {
             app.config.active_project.trust_level =
-                Some(codex_protocol::config_types::TrustLevel::Trusted);
+                Some(omc_protocol::config_types::TrustLevel::Trusted);
             crate::legacy_core::config::set_project_trust_level(
                 &app.config.codex_home,
                 app.config.cwd.as_path(),
-                codex_protocol::config_types::TrustLevel::Untrusted,
+                omc_protocol::config_types::TrustLevel::Untrusted,
             )
             .map_err(|error| color_eyre::eyre::eyre!(error.to_string()))?;
         }
@@ -128,7 +128,7 @@ async fn worktree_creation_rejects_running_agent_and_terminal_before_allocation(
     let (mut app, mut events, _op_rx) = make_test_app_with_channels().await;
     let home = tempfile::tempdir()?;
     app.config.codex_home = home.path().to_path_buf().abs();
-    app.config.active_project.trust_level = Some(codex_protocol::config_types::TrustLevel::Trusted);
+    app.config.active_project.trust_level = Some(omc_protocol::config_types::TrustLevel::Trusted);
     let primary = ThreadId::new();
     app.bind_task_root(primary);
     app.configure_test_thread_quiet(primary);
@@ -166,7 +166,7 @@ async fn worktree_creation_rejects_running_agent_and_terminal_before_allocation(
     insta::assert_snapshot!(attempt(&mut app).await?, @"■ Cannot change: another agent is running.");
 
     app.agents_mut().set_running(child, /*is_running*/ false);
-    let terminal = codex_app_server_protocol::ThreadBackgroundTerminal {
+    let terminal = omc_app_server_protocol::ThreadBackgroundTerminal {
         item_id: "call".into(),
         process_id: "42".into(),
         command: "sleep 60".into(),
@@ -308,7 +308,7 @@ async fn misalignment_policy_blocks_queued_turns_and_goal_resumption() -> Result
         AppEvent::CodexOp(crate::app_command::AppCommand::ExecApproval {
             id: "queued-approval".to_string(),
             turn_id: None,
-            decision: codex_app_server_protocol::CommandExecutionApprovalDecision::Accept,
+            decision: omc_app_server_protocol::CommandExecutionApprovalDecision::Accept,
         }),
         AppEvent::SetThreadGoalStatus {
             thread_id,
@@ -408,7 +408,7 @@ async fn misalignment_policy_in_parent_stops_active_side_conversation() -> Resul
 async fn launch_permissions_preserve_server_owned_constrained_profile() -> Result<()> {
     let (mut app, _events, _ops) = make_test_app_with_channels().await;
     app.harness_overrides.sandbox_mode =
-        Some(codex_protocol::config_types::SandboxMode::DangerFullAccess);
+        Some(omc_protocol::config_types::SandboxMode::DangerFullAccess);
     app.config
         .permissions
         .set_permission_profile(PermissionProfile::Disabled)?;
@@ -430,7 +430,7 @@ async fn launch_permissions_preserve_server_owned_constrained_profile() -> Resul
     });
     app.config.permissions.set_permission_profile(profile)?;
     app.harness_overrides.sandbox_mode =
-        Some(codex_protocol::config_types::SandboxMode::WorkspaceWrite);
+        Some(omc_protocol::config_types::SandboxMode::WorkspaceWrite);
     app.remember_launch_permissions();
     assert_eq!(app.runtime_permission_profile_override, None);
     let mut server = start_config_write_test_app_server(&app).await?;
@@ -438,7 +438,7 @@ async fn launch_permissions_preserve_server_owned_constrained_profile() -> Resul
     let thread_id = session.thread_id;
     let cwd = session.cwd.clone();
     server
-        .thread_settings_update(codex_app_server_protocol::ThreadSettingsUpdateParams {
+        .thread_settings_update(omc_app_server_protocol::ThreadSettingsUpdateParams {
             thread_id: thread_id.to_string(),
             permissions: Some(":read-only".into()),
             ..Default::default()
@@ -482,7 +482,7 @@ async fn unsupported_legacy_permissions_are_shown_without_exiting() -> Result<()
     app.bind_thread_view(Some(thread_id));
     app.configure_test_thread(thread_id);
 
-    let extra_root = codex_utils_absolute_path::AbsolutePathBuf::resolve_path_against_base(
+    let extra_root = omc_utils_absolute_path::AbsolutePathBuf::resolve_path_against_base(
         "extra",
         app.config.cwd.as_path(),
     );
@@ -628,7 +628,7 @@ async fn interrupt_after_steer_commit_follows_the_displayed_preview() -> Result<
             }
             app.thread_ledger.current_mut().chat_widget.handle_server_notification(
                 ServerNotification::ItemCompleted(
-                    codex_app_server_protocol::ItemCompletedNotification::new(
+                    omc_app_server_protocol::ItemCompletedNotification::new(
                         id.to_string(),
                         "turn".into(),
                         ThreadItemPayload::UserMessage {

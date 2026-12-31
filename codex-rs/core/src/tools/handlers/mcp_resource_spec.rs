@@ -1,11 +1,11 @@
-use codex_protocol::openai_models::ToolMessage;
-use codex_tools::JsonSchema;
-use codex_tools::ResponsesApiNamespace;
-use codex_tools::ResponsesApiNamespaceTool;
-use codex_tools::ResponsesApiTool;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
-use codex_tools::with_catalog_tool_message;
+use omc_protocol::openai_models::ToolMessage;
+use omc_tools::JsonSchema;
+use omc_tools::ResponsesApiNamespace;
+use omc_tools::ResponsesApiNamespaceTool;
+use omc_tools::ResponsesApiTool;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
+use omc_tools::with_catalog_tool_message;
 use std::collections::BTreeMap;
 
 pub(crate) const MCP_RESOURCE_NAMESPACE: &str = "mcp_utils";

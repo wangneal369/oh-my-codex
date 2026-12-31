@@ -14,9 +14,9 @@ use std::time::Instant;
 use super::command_output_line;
 use super::live_output::LiveCommandOutput;
 use crate::history_cell::ActivityGroup;
-use codex_app_server_protocol::CommandExecutionSource as ExecCommandSource;
-use codex_app_server_protocol::CommandExecutionStatus;
-use codex_protocol::parse_command::ParsedCommand;
+use omc_app_server_protocol::CommandExecutionSource as ExecCommandSource;
+use omc_app_server_protocol::CommandExecutionStatus;
+use omc_protocol::parse_command::ParsedCommand;
 use itertools::Either;
 
 #[derive(Clone, Debug)]

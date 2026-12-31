@@ -63,13 +63,13 @@ pub(crate) const STATUS_VIEW_ID: &str = "status";
 pub(crate) use bottom_pane_view::BottomPaneView;
 pub(crate) use bottom_pane_view::ViewCompletion;
 pub(crate) use bottom_pane_view::ViewPresentation;
-use codex_app_server_protocol::SkillMetadata;
-use codex_features::Features;
-use codex_file_search::FileMatch;
-use codex_plugin::PluginCapabilitySummary;
-use codex_protocol::ThreadId;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::user_input::TextElement;
+use omc_app_server_protocol::SkillMetadata;
+use omc_features::Features;
+use omc_file_search::FileMatch;
+use omc_plugin::PluginCapabilitySummary;
+use omc_protocol::ThreadId;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::user_input::TextElement;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
 use crossterm::event::KeyEventKind;
@@ -353,7 +353,7 @@ pub(crate) struct BottomPane {
     is_task_running: bool,
     esc_backtrack_hint: bool,
     animations_enabled: bool,
-    effects: codex_config::types::TuiEffects,
+    effects: omc_config::types::TuiEffects,
 
     /// Inline status indicator shown above the composer while a task is running.
     status: Option<StatusIndicatorWidget>,
@@ -424,7 +424,7 @@ pub(crate) struct BottomPaneParams {
     pub(crate) placeholder_text: String,
     pub(crate) disable_paste_burst: bool,
     pub(crate) animations_enabled: bool,
-    pub(crate) effects: codex_config::types::TuiEffects,
+    pub(crate) effects: omc_config::types::TuiEffects,
     pub(crate) skills: Option<Vec<SkillMetadata>>,
 }
 
@@ -436,7 +436,7 @@ impl BottomPane {
     pub(crate) fn set_picker_usage_home(
         &mut self,
         codex_home: &std::path::Path,
-        persistence: codex_config::types::HistoryPersistence,
+        persistence: omc_config::types::HistoryPersistence,
     ) {
         self.composer.picker_usage = PickerUsage::load(codex_home, persistence);
     }
@@ -539,7 +539,7 @@ impl BottomPane {
         changed
     }
 
-    pub(crate) fn set_motion_preferences(&mut self, tui: &codex_config::types::Tui) {
+    pub(crate) fn set_motion_preferences(&mut self, tui: &omc_config::types::Tui) {
         self.animations_enabled = tui.animations;
         self.effects = tui.effects;
         if let Some(status) = self.status.as_mut() {
@@ -2391,7 +2391,7 @@ impl BottomPane {
                     request.thread_id(),
                     request.server_name().to_string(),
                     request.request_id().clone(),
-                    codex_app_server_protocol::McpServerElicitationAction::Decline,
+                    omc_app_server_protocol::McpServerElicitationAction::Decline,
                     /*content*/ None,
                     /*meta*/ None,
                 );
@@ -3018,7 +3018,7 @@ mod tests {
     use crate::status_indicator_widget::StatusDetailsCapitalization;
     use crate::test_support::PathBufExt;
     use crate::test_support::test_path_buf;
-    use codex_app_server_protocol::CommandExecutionApprovalDecision;
+    use omc_app_server_protocol::CommandExecutionApprovalDecision;
     use crossterm::event::KeyCode;
     use crossterm::event::KeyEvent;
     use crossterm::event::KeyEventKind;
@@ -3194,7 +3194,7 @@ mod tests {
         ApprovalRequest::Exec(ExecApprovalRequest {
             kind: Default::default(),
             has_command_row: false,
-            thread_id: codex_protocol::ThreadId::new(),
+            thread_id: omc_protocol::ThreadId::new(),
             thread_label: None,
             id: "1".to_string(),
             environment_id: None,
@@ -3219,10 +3219,10 @@ mod tests {
         }
         assert!(pane.composer.is_in_paste_burst());
         let request = UserInputRequest {
-            request_id: codex_app_server_protocol::RequestId::String("call".into()),
-            thread_id: codex_protocol::ThreadId::new(),
+            request_id: omc_app_server_protocol::RequestId::String("call".into()),
+            thread_id: omc_protocol::ThreadId::new(),
             is_blocking: true,
-            questions: vec![codex_app_server_protocol::ToolRequestUserInputQuestion {
+            questions: vec![omc_app_server_protocol::ToolRequestUserInputQuestion {
                 id: "question".into(),
                 header: String::new(),
                 question: "Which way?".into(),

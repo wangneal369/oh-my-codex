@@ -13,7 +13,7 @@ use crate::terminal_hyperlinks::lines_with_sources_eq;
 use crate::terminal_hyperlinks::remap_source_wrapped_line;
 use crate::wrapping::url_preserving_wrap_options;
 use crate::wrapping::word_wrap_line_with_source;
-pub(crate) use codex_utils_cli::sanitize_terminal_text as sanitize_user_text;
+pub(crate) use omc_utils_cli::sanitize_terminal_text as sanitize_user_text;
 use std::borrow::Cow;
 use std::sync::Arc;
 
@@ -605,7 +605,7 @@ pub(crate) struct AgentMarkdownCell {
     pub(crate) interrupted_item: Option<(String, String)>,
     pub(crate) completed_item_id: Option<String>,
     pub(crate) file_environment: Option<crate::terminal_hyperlinks::FileEnvironment>,
-    pub(crate) phase: Option<codex_protocol::models::MessagePhase>,
+    pub(crate) phase: Option<omc_protocol::models::MessagePhase>,
     markdown_source: String,
     copy_source: Option<String>,
     cwd: PathBuf,
@@ -621,7 +621,7 @@ impl AgentMarkdownCell {
         source: String,
         cwd: &Path,
         context: Option<crate::inline_visualization::InlineVisualizationContext>,
-        questions: &[codex_protocol::items::AsyncUserInputQuestion],
+        questions: &[omc_protocol::items::AsyncUserInputQuestion],
     ) -> Self {
         Self::new_with_inline_visualizations(visible_markdown, cwd, context)
             .with_questions(questions)
@@ -684,7 +684,7 @@ impl AgentMarkdownCell {
 
     pub(crate) fn with_phase(
         mut self,
-        phase: Option<codex_protocol::models::MessagePhase>,
+        phase: Option<omc_protocol::models::MessagePhase>,
     ) -> Self {
         self.phase = phase;
         self
@@ -692,7 +692,7 @@ impl AgentMarkdownCell {
 
     pub(crate) fn with_questions(
         mut self,
-        questions: &[codex_protocol::items::AsyncUserInputQuestion],
+        questions: &[omc_protocol::items::AsyncUserInputQuestion],
     ) -> Self {
         self.question_titles =
             super::async_questions::title_ranges(&self.markdown_source, questions);

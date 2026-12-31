@@ -25,33 +25,33 @@ use chrono::Duration as ChronoDuration;
 use chrono::Local;
 use chrono::TimeZone;
 use chrono::Utc;
-use codex_app_server_protocol::AskForApproval;
-use codex_app_server_protocol::CreditsSnapshot;
-use codex_app_server_protocol::RateLimitSnapshot;
-use codex_app_server_protocol::RateLimitWindow;
-use codex_app_server_protocol::SpendControlLimitSnapshot;
-use codex_app_server_protocol::SpendControlUnit;
-use codex_config::LoaderOverrides;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_model_provider_info::ModelProviderAwsAuthInfo;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_models_manager::test_support::construct_model_info_offline_for_tests;
-use codex_models_manager::test_support::get_model_offline_for_tests;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
-use codex_protocol::models::ManagedFileSystemPermissions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_app_server_protocol::AskForApproval;
+use omc_app_server_protocol::CreditsSnapshot;
+use omc_app_server_protocol::RateLimitSnapshot;
+use omc_app_server_protocol::RateLimitWindow;
+use omc_app_server_protocol::SpendControlLimitSnapshot;
+use omc_app_server_protocol::SpendControlUnit;
+use omc_config::LoaderOverrides;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_model_provider_info::ModelProviderAwsAuthInfo;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_models_manager::test_support::construct_model_info_offline_for_tests;
+use omc_models_manager::test_support::get_model_offline_for_tests;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
+use omc_protocol::models::ManagedFileSystemPermissions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use insta::assert_snapshot;
 use pretty_assertions::assert_eq;
 use ratatui::prelude::*;
@@ -385,7 +385,7 @@ async fn status_snapshot_shows_chatgpt_plan_without_email() {
         &crate::AppServerTarget::Embedded,
         Vec::new(),
         loader_overrides,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     )
     .await
     .expect("start embedded app server");

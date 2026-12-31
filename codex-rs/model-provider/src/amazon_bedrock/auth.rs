@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
-use codex_api::SharedAuthProvider;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_model_provider_info::ModelProviderAwsAuthInfo;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result;
+use omc_api::SharedAuthProvider;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_model_provider_info::ModelProviderAwsAuthInfo;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result;
 
 use crate::BearerAuthProvider;
 
@@ -81,7 +81,7 @@ pub(super) async fn resolve_auth_method(
     managed_auth: Option<&CodexAuth>,
     aws: &ModelProviderAwsAuthInfo,
     _endpoint: BedrockEndpoint,
-    _http_client_factory: &codex_http_client::HttpClientFactory,
+    _http_client_factory: &omc_http_client::HttpClientFactory,
 ) -> Result<BedrockAuthMethod> {
     match source {
         BedrockAuthSource::CommandBearerToken => Err(CodexErr::Fatal(
@@ -127,7 +127,7 @@ pub(super) async fn resolve_provider_auth(
     managed_auth: Option<&CodexAuth>,
     aws: &ModelProviderAwsAuthInfo,
     endpoint: BedrockEndpoint,
-    http_client_factory: &codex_http_client::HttpClientFactory,
+    http_client_factory: &omc_http_client::HttpClientFactory,
 ) -> Result<SharedAuthProvider> {
     match resolve_auth_method(source, managed_auth, aws, endpoint, http_client_factory).await? {
         BedrockAuthMethod::ManagedBearerToken { token, .. }
@@ -144,7 +144,7 @@ pub(super) async fn resolve_region(
     managed_auth: Option<&CodexAuth>,
     aws: &ModelProviderAwsAuthInfo,
     endpoint: BedrockEndpoint,
-    http_client_factory: &codex_http_client::HttpClientFactory,
+    http_client_factory: &omc_http_client::HttpClientFactory,
 ) -> Result<String> {
     if source == BedrockAuthSource::CommandBearerToken {
         return bearer_token_region(aws, std::env::var);
@@ -186,10 +186,10 @@ pub(super) fn bearer_token_region(
 mod tests {
     use std::num::NonZeroU64;
 
-    use codex_api::AuthProvider;
-    use codex_login::auth::BedrockAccessKeysAuth;
-    use codex_login::auth::BedrockApiKeyAuth;
-    use codex_model_provider_info::AwsCredentialExportConfig;
+    use omc_api::AuthProvider;
+    use omc_login::auth::BedrockAccessKeysAuth;
+    use omc_login::auth::BedrockApiKeyAuth;
+    use omc_model_provider_info::AwsCredentialExportConfig;
     use pretty_assertions::assert_eq;
 
     use super::*;

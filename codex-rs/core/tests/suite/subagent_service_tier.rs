@@ -2,18 +2,18 @@
 
 use super::agent_control::HostRuntime;
 use anyhow::Result;
-use codex_core::AgentRuntimeOwnership;
-use codex_core::ThreadEvictionOutcome;
-use codex_core::TurnInputRequest;
-use codex_core::config::AgentRoleConfig;
-use codex_core::config::Config;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_features::Feature;
-use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
+use omc_core::AgentRuntimeOwnership;
+use omc_core::ThreadEvictionOutcome;
+use omc_core::TurnInputRequest;
+use omc_core::config::AgentRoleConfig;
+use omc_core::config::Config;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_features::Feature;
+use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
 use core_test_support::ThreadIdle;
 use core_test_support::responses::ResponseMock;
 use core_test_support::responses::ev_assistant_message;
@@ -90,7 +90,7 @@ fn configure_priority_role(config: &mut Config) {
     );
 }
 
-async fn wait_for_turn_complete(thread: &codex_core::CodexThread) {
+async fn wait_for_turn_complete(thread: &omc_core::CodexThread) {
     wait_for_event(thread, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 }
 

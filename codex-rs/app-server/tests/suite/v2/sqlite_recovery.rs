@@ -2,11 +2,11 @@
 
 use anyhow::Result;
 use app_test_support::TestAppServer;
-use codex_app_server_protocol::ConfigWarningNotification;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_state::SqliteConfig;
-use codex_state::StateRuntime;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_app_server_protocol::ConfigWarningNotification;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_state::SqliteConfig;
+use omc_state::StateRuntime;
+use omc_utils_absolute_path::test_support::PathExt;
 use pretty_assertions::assert_eq;
 use std::time::Duration;
 use tempfile::TempDir;
@@ -117,13 +117,13 @@ async fn startup_reports_shared_and_fallback_recovery() -> Result<()> {
 
 #[tokio::test]
 async fn state_recovery_restores_saved_threads() -> Result<()> {
-    use codex_app_server_protocol::ThreadListParams;
-    use codex_app_server_protocol::ThreadListResponse;
-    use codex_app_server_protocol::ThreadReadParams;
-    use codex_app_server_protocol::ThreadReadResponse;
-    use codex_app_server_protocol::TurnStartParams;
-    use codex_app_server_protocol::TurnStatus;
-    use codex_app_server_protocol::UserInput;
+    use omc_app_server_protocol::ThreadListParams;
+    use omc_app_server_protocol::ThreadListResponse;
+    use omc_app_server_protocol::ThreadReadParams;
+    use omc_app_server_protocol::ThreadReadResponse;
+    use omc_app_server_protocol::TurnStartParams;
+    use omc_app_server_protocol::TurnStatus;
+    use omc_app_server_protocol::UserInput;
 
     let home = TempDir::new()?;
     let mock =
@@ -192,14 +192,14 @@ async fn state_recovery_restores_saved_threads() -> Result<()> {
     let rollout_path = before.thread.path.as_ref().expect("saved rollout");
     let rollout = std::fs::read(rollout_path)?;
     let request = server
-        .send_thread_delete_request(codex_app_server_protocol::ThreadDeleteParams {
+        .send_thread_delete_request(omc_app_server_protocol::ThreadDeleteParams {
             thread_id: thread_id.clone(),
             saved_side_chat_ids: None,
         })
         .await?;
     let error = timeout(
         read_timeout,
-        server.read_stream_until_error_message(codex_app_server_protocol::RequestId::Integer(
+        server.read_stream_until_error_message(omc_app_server_protocol::RequestId::Integer(
             request,
         )),
     )

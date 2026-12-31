@@ -6,10 +6,10 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::protocol::TurnAbortReason;
-use codex_thread_store::PersistContext;
-use codex_user_input::ResolvedUserInput;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::protocol::TurnAbortReason;
+use omc_thread_store::PersistContext;
+use omc_user_input::ResolvedUserInput;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -32,7 +32,7 @@ async fn disabled_transcriber_preserves_the_complete_raw_tool_result() {
     Arc::make_mut(&mut turn.config)
         .features
         .set_enabled(
-            codex_features::Feature::FileBackedToolAudio,
+            omc_features::Feature::FileBackedToolAudio,
             /*enabled*/ false,
         )
         .unwrap();
@@ -46,7 +46,7 @@ async fn disabled_transcriber_preserves_the_complete_raw_tool_result() {
         .history_truncation_token_limit = Some(1);
     envelope
         .item
-        .set_id(Some(codex_protocol::ResponseItemId::with_suffix(
+        .set_id(Some(omc_protocol::ResponseItemId::with_suffix(
             "item", "test",
         )));
     crate::session::Session::stamp_response_item_for_history(&mut envelope.item, &turn.sub_id);
@@ -285,7 +285,7 @@ async fn interrupt_during_transcription_keeps_the_completed_tool_result(during_s
     Arc::make_mut(&mut turn.config)
         .features
         .set_enabled(
-            codex_features::Feature::FileBackedToolAudio,
+            omc_features::Feature::FileBackedToolAudio,
             /*enabled*/ false,
         )
         .unwrap();
@@ -353,7 +353,7 @@ async fn cancelled_step_still_recovers_preloaded_tool_audio() {
     let (session, mut turn) = make_session_and_context().await;
     Arc::make_mut(&mut turn.config)
         .features
-        .enable(codex_features::Feature::FileBackedToolAudio)
+        .enable(omc_features::Feature::FileBackedToolAudio)
         .unwrap();
     let step = StepContext::for_test(Arc::new(turn));
     session
@@ -392,7 +392,7 @@ async fn cancelled_step_still_recovers_preloaded_tool_audio() {
 
 #[tokio::test]
 async fn a_file_cache_preserves_mixed_user_audio_and_marks_the_evidence_gap() {
-    use codex_guardian_context::AudioTranscript;
+    use omc_guardian_context::AudioTranscript;
 
     let (session, turn) = make_session_and_context().await;
     session
@@ -506,15 +506,15 @@ fn requires_every_non_rejected_user_audio_transcript() {
 #[test_case::test_case(true; "first_upload_falls_back_to_inline")]
 #[tokio::test]
 async fn provider_gets_only_the_valid_admitted_bytes_in_order(fallback: bool) {
-    use codex_attachment_store::AttachmentStore;
-    use codex_attachment_store::AttachmentStoreError;
-    use codex_attachment_store::AttachmentStoreErrorKind;
-    use codex_attachment_store::InlineAttachmentStore;
-    use codex_attachment_store::ResolveFuture;
-    use codex_attachment_store::ResolveRequest;
-    use codex_attachment_store::UploadContent;
-    use codex_attachment_store::UploadFuture;
-    use codex_attachment_store::UploadRequest;
+    use omc_attachment_store::AttachmentStore;
+    use omc_attachment_store::AttachmentStoreError;
+    use omc_attachment_store::AttachmentStoreErrorKind;
+    use omc_attachment_store::InlineAttachmentStore;
+    use omc_attachment_store::ResolveFuture;
+    use omc_attachment_store::ResolveRequest;
+    use omc_attachment_store::UploadContent;
+    use omc_attachment_store::UploadFuture;
+    use omc_attachment_store::UploadRequest;
 
     struct FailingFirstUpload;
 
@@ -548,7 +548,7 @@ async fn provider_gets_only_the_valid_admitted_bytes_in_order(fallback: bool) {
     let second = WAV.replace("AAAAAA==", "AAAAAQ==");
     let second_clip = json!({"type":"input_audio","audio_url":second});
     let clip_tokens =
-        codex_utils_audio::estimate_tool_audio_tokens_without_cache(&AudioReference::Inline {
+        omc_utils_audio::estimate_tool_audio_tokens_without_cache(&AudioReference::Inline {
             audio_url: WAV.into(),
         });
     let mut item = ResponseItemEnvelope::new(

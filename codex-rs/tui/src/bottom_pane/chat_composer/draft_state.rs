@@ -1,7 +1,7 @@
 //! Editable composer draft state and restoration of its bound mentions.
 
 use super::ends_plaintext_at_dollar_mention;
-use codex_protocol::user_input::TextElement;
+use omc_protocol::user_input::TextElement;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -163,7 +163,7 @@ impl DraftState {
                     .map(|element| element.range);
             }
             let hosted_skill = binding.sigil == '$'
-                && codex_core_plugins::remote::is_cloud_skill_uri(&binding.path);
+                && omc_core_plugins::remote::is_cloud_skill_uri(&binding.path);
             if range.is_none() && !task_mention && !hosted_skill {
                 range = find_next_mention_token_range(text.as_str(), token.as_str(), scan_from);
             }

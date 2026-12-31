@@ -1,6 +1,6 @@
 use super::*;
-use codex_protocol::exec_output::ExecToolCallOutput;
-use codex_protocol::exec_output::StreamOutput;
+use omc_protocol::exec_output::ExecToolCallOutput;
+use omc_protocol::exec_output::StreamOutput;
 use pretty_assertions::assert_eq;
 use std::time::Duration;
 

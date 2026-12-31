@@ -3,7 +3,7 @@
 use super::session::Session;
 use super::turn_context::TurnContext;
 use super::turn_coordinator::InterruptOutcome;
-use codex_protocol::error::Result as CodexResult;
+use omc_protocol::error::Result as CodexResult;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
@@ -32,7 +32,7 @@ impl SamplingInterrupt {
     }
 
     pub(crate) fn enabled(turn: &TurnContext) -> bool {
-        turn.multi_agent_version == codex_protocol::protocol::MultiAgentVersion::V3
+        turn.multi_agent_version == omc_protocol::protocol::MultiAgentVersion::V3
             || turn.config.multi_agent_v2.interrupt_at_item_boundary
                 && turn.multi_agent_version.uses_v2_runtime()
                 && turn.parent_thread_id.is_some()
@@ -76,7 +76,7 @@ impl SamplingInterrupt {
             .turn_coordinator
             .request_interrupt(
                 slot_reply,
-                session.enabled(codex_features::Feature::WakeOnAgentMessages),
+                session.enabled(omc_features::Feature::WakeOnAgentMessages),
                 || session.mark_interrupted(),
             )
             .await;

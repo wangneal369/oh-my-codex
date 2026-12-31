@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
-use codex_protocol::ThreadId;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::ThreadId;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::protocol::TurnEnvironmentSelection;
 use serde_json::Value;
 
 use crate::ExtensionData;

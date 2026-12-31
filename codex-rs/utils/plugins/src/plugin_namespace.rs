@@ -1,6 +1,6 @@
 //! Locate local plugin manifests and recognize Agent Plugins schemas.
 
-use codex_exec_server_protocol::DISCOVERABLE_PLUGIN_MANIFEST_PATHS;
+use omc_exec_server_protocol::DISCOVERABLE_PLUGIN_MANIFEST_PATHS;
 use std::path::Path;
 use std::path::PathBuf;
 

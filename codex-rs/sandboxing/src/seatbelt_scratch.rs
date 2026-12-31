@@ -3,8 +3,8 @@
 
 use super::SeatbeltAccessRoot;
 use super::SeatbeltPreparationError;
-use codex_protocol::permissions::ResolvedFileSystemPermissions;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::permissions::ResolvedFileSystemPermissions;
+use omc_utils_absolute_path::AbsolutePathBuf;
 
 pub(super) fn paths() -> Result<Vec<AbsolutePathBuf>, SeatbeltPreparationError> {
     // Use the physical paths: /tmp and /var are trusted system aliases, and

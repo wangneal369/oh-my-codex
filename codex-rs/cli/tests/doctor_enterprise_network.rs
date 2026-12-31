@@ -7,9 +7,9 @@ use anyhow::Context as _;
 use anyhow::Result;
 use app_test_support::ChatGptAuthFixture;
 use app_test_support::write_chatgpt_auth;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_state::SqliteConfig;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_state::SqliteConfig;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use regex_lite::Regex;
 use serde_json::Value;
@@ -44,10 +44,10 @@ async fn local_provider() -> Result<(MockServer, TempDir)> {
 }
 
 fn local_command(home: &TempDir) -> Result<Command> {
-    let mut command = Command::new(codex_utils_cargo_bin::cargo_bin("codex")?);
+    let mut command = Command::new(omc_utils_cargo_bin::cargo_bin("omc")?);
     command
         .current_dir(home.path())
-        .env("CODEX_HOME", home.path())
+        .env("OMC_HOME", home.path())
         .env("NO_PROXY", "127.0.0.1,localhost")
         .env("no_proxy", "127.0.0.1,localhost")
         .stdin(Stdio::null());
@@ -311,9 +311,9 @@ trust_level = "trusted"
             .mount(&server)
             .await;
 
-        let output = Command::new(codex_utils_cargo_bin::cargo_bin("codex")?)
+        let output = Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
             .current_dir(codex_home.path())
-            .env("CODEX_HOME", codex_home.path())
+            .env("OMC_HOME", codex_home.path())
             .env("NO_PROXY", "127.0.0.1,localhost")
             .env("no_proxy", "127.0.0.1,localhost")
             .env_remove("CODEX_ACCESS_TOKEN")
@@ -388,10 +388,10 @@ async fn invalid_custom_ca_falls_back_to_system_roots() -> Result<()> {
         ),
     )?;
     for sandbox in [None, Some("seatbelt")] {
-        let mut command = Command::new(codex_utils_cargo_bin::cargo_bin("codex")?);
+        let mut command = Command::new(omc_utils_cargo_bin::cargo_bin("omc")?);
         command
             .args(["doctor", "--json"])
-            .env("CODEX_HOME", codex_home.path())
+            .env("OMC_HOME", codex_home.path())
             .env("CODEX_CA_CERTIFICATE", &certificate)
             .stdin(Stdio::null());
         if let Some(sandbox) = sandbox {
@@ -452,9 +452,9 @@ fn doctor_reports_macos_system_proxy_configuration_and_policy() -> Result<()> {
 
 #[cfg(target_os = "macos")]
 fn doctor_report(codex_home: &Path) -> Result<Value> {
-    let output = Command::new(codex_utils_cargo_bin::cargo_bin("codex")?)
+    let output = Command::new(omc_utils_cargo_bin::cargo_bin("omc")?)
         .args(["doctor", "--json"])
-        .env("CODEX_HOME", codex_home)
+        .env("OMC_HOME", codex_home)
         .stdin(Stdio::null())
         .output()
         .context("failed to run the doctor")?;

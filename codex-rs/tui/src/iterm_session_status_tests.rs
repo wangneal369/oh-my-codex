@@ -1,9 +1,9 @@
 use std::io;
 
-use codex_terminal_detection::Multiplexer;
-use codex_terminal_detection::TerminalBackend;
-use codex_terminal_detection::TerminalInfo;
-use codex_terminal_detection::TerminalName;
+use omc_terminal_detection::Multiplexer;
+use omc_terminal_detection::TerminalBackend;
+use omc_terminal_detection::TerminalInfo;
+use omc_terminal_detection::TerminalName;
 use crossterm::Command;
 use pretty_assertions::assert_eq;
 

@@ -6,9 +6,9 @@ use crate::legacy_core::config::Config;
 use crate::legacy_core::config::ConfigBuilder;
 use app_test_support::create_fake_paginated_rollout;
 use app_test_support::create_fake_rollout;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_features::Feature;
-use codex_protocol::ThreadId;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_features::Feature;
+use omc_protocol::ThreadId;
 use color_eyre::eyre::Result;
 use futures::FutureExt;
 use pretty_assertions::assert_eq;
@@ -47,12 +47,12 @@ async fn resume_with_saved_server_profile() -> Result<()> {
     )?;
     let config = build_config(&home).await;
     let overrides = crate::legacy_core::config::ConfigOverrides {
-        sandbox_mode: Some(codex_protocol::config_types::SandboxMode::ReadOnly),
-        approval_policy: Some(codex_protocol::protocol::AskForApproval::OnRequest),
+        sandbox_mode: Some(omc_protocol::config_types::SandboxMode::ReadOnly),
+        approval_policy: Some(omc_protocol::protocol::AskForApproval::OnRequest),
         ..Default::default()
     };
     let client_config = ConfigBuilder::default()
-        .loader_overrides(codex_config::LoaderOverrides::without_managed_config_for_tests())
+        .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
         .codex_home(home.path().to_path_buf())
         .cli_overrides(vec![(
             "default_permissions".to_string(),
@@ -91,19 +91,19 @@ async fn resume_with_saved_server_profile() -> Result<()> {
         Some(":workspace".to_string())
     );
     server
-        .thread_settings_update(codex_app_server_protocol::ThreadSettingsUpdateParams {
+        .thread_settings_update(omc_app_server_protocol::ThreadSettingsUpdateParams {
             thread_id: thread_id.to_string(),
             permissions: Some("server-only".into()),
-            approval_policy: Some(codex_app_server_protocol::AskForApproval::Never),
-            approvals_reviewer: Some(codex_app_server_protocol::ApprovalsReviewer::AutoReview),
+            approval_policy: Some(omc_app_server_protocol::AskForApproval::Never),
+            approvals_reviewer: Some(omc_app_server_protocol::ApprovalsReviewer::AutoReview),
             ..Default::default()
         })
         .await?;
     tokio::time::timeout(std::time::Duration::from_secs(5), async {
         loop {
-            if let Some(codex_app_server_client::AppServerEvent::ServerNotification(notification)) =
+            if let Some(omc_app_server_client::AppServerEvent::ServerNotification(notification)) =
                 server.next_event().await.map(|event| event.event)
-                && let codex_app_server_protocol::ServerNotification::ThreadSettingsUpdated(
+                && let omc_app_server_protocol::ServerNotification::ThreadSettingsUpdated(
                     settings,
                 ) = *notification
                 && settings.thread_id == thread_id.to_string()
@@ -172,8 +172,8 @@ async fn resume_with_saved_server_profile() -> Result<()> {
                 ),
                 (
                     Some("server-only".to_string()),
-                    codex_app_server_protocol::AskForApproval::Never,
-                    codex_protocol::config_types::ApprovalsReviewer::AutoReview,
+                    omc_app_server_protocol::AskForApproval::Never,
+                    omc_protocol::config_types::ApprovalsReviewer::AutoReview,
                 ),
             );
         }
@@ -190,11 +190,11 @@ async fn resume_with_saved_server_profile() -> Result<()> {
         .await?;
     assert_eq!(
         explicit_fork.session.approval_policy,
-        codex_app_server_protocol::AskForApproval::OnRequest
+        omc_app_server_protocol::AskForApproval::OnRequest
     );
     assert_eq!(
         explicit_fork.session.permission_profile,
-        codex_protocol::models::PermissionProfile::read_only()
+        omc_protocol::models::PermissionProfile::read_only()
     );
     server.shutdown().await?;
     let extra = tempfile::tempdir()?;
@@ -352,7 +352,7 @@ async fn cached_legacy_resume_revalidates_history_across_migration_settings() ->
         }
         // Keep the real startup worker from migrating the legacy fixture before selection.
         let maintenance_guard =
-            codex_rollout::try_acquire_rollout_maintenance_lock(codex_home.path())?
+            omc_rollout::try_acquire_rollout_maintenance_lock(codex_home.path())?
                 .expect("acquire rollout maintenance lock");
         let mut app_server =
             Box::pin(crate::start_embedded_app_server_for_picker(&startup_config)).await?;
@@ -372,7 +372,7 @@ async fn cached_legacy_resume_revalidates_history_across_migration_settings() ->
             // Resume must acquire its guard before waiting for metadata revalidation.
             assert!(resume.as_mut().now_or_never().is_none());
             assert!(
-                codex_rollout::try_acquire_rollout_maintenance_lock(codex_home.path())?.is_none()
+                omc_rollout::try_acquire_rollout_maintenance_lock(codex_home.path())?.is_none()
             );
             resume.await?
         };
@@ -401,7 +401,7 @@ async fn rollout_maintenance_contention_disables_cached_legacy_resume_shortcut()
     let mut app_server = crate::start_embedded_app_server_for_picker(&config).await?;
     app_server.remember_thread_history_mode(thread_id, ThreadHistoryMode::Legacy);
     let _maintenance_guard =
-        codex_rollout::try_acquire_rollout_maintenance_lock(codex_home.path())?
+        omc_rollout::try_acquire_rollout_maintenance_lock(codex_home.path())?
             .expect("acquire rollout maintenance lock");
     let next_request_id = app_server.next_request_id;
 

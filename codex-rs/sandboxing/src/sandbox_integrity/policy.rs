@@ -1,12 +1,12 @@
 //! Prepare policy grants and glob matching shared by containment integrity checks.
 //! Each checker owns further filesystem resolution of these roots and carveouts.
 
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemPolicyProjection;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::ReadDenyMatcher;
-use codex_protocol::protocol::WritableRoot;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemPolicyProjection;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::ReadDenyMatcher;
+use omc_protocol::protocol::WritableRoot;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use std::io;
 
 pub(super) struct PreparedPolicy {

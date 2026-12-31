@@ -1,24 +1,24 @@
 //! Connector-free installs invalidate a warmed cloud skill catalog before the next inference.
 
 use super::*;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_skills_extension::SkillProvider;
-use codex_skills_extension::SkillProviders;
-use codex_skills_extension::SkillsExtensionConfig;
-use codex_skills_extension::catalog::SkillAuthority;
-use codex_skills_extension::catalog::SkillCatalog;
-use codex_skills_extension::catalog::SkillCatalogEntry;
-use codex_skills_extension::catalog::SkillPackageId;
-use codex_skills_extension::catalog::SkillProviderError;
-use codex_skills_extension::catalog::SkillReadResult;
-use codex_skills_extension::catalog::SkillResourceId;
-use codex_skills_extension::catalog::SkillSearchResult;
-use codex_skills_extension::catalog::SkillSourceKind;
-use codex_skills_extension::install_with_providers;
-use codex_skills_extension::provider::SkillListQuery;
-use codex_skills_extension::provider::SkillProviderFuture;
-use codex_skills_extension::provider::SkillReadRequest;
-use codex_skills_extension::provider::SkillSearchRequest;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_skills_extension::SkillProvider;
+use omc_skills_extension::SkillProviders;
+use omc_skills_extension::SkillsExtensionConfig;
+use omc_skills_extension::catalog::SkillAuthority;
+use omc_skills_extension::catalog::SkillCatalog;
+use omc_skills_extension::catalog::SkillCatalogEntry;
+use omc_skills_extension::catalog::SkillPackageId;
+use omc_skills_extension::catalog::SkillProviderError;
+use omc_skills_extension::catalog::SkillReadResult;
+use omc_skills_extension::catalog::SkillResourceId;
+use omc_skills_extension::catalog::SkillSearchResult;
+use omc_skills_extension::catalog::SkillSourceKind;
+use omc_skills_extension::install_with_providers;
+use omc_skills_extension::provider::SkillListQuery;
+use omc_skills_extension::provider::SkillProviderFuture;
+use omc_skills_extension::provider::SkillReadRequest;
+use omc_skills_extension::provider::SkillSearchRequest;
 use pretty_assertions::assert_eq;
 use std::sync::atomic::AtomicUsize;
 

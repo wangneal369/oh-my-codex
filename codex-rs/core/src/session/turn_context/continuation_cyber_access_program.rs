@@ -3,9 +3,9 @@
 use super::TurnContext;
 use crate::agent::helper_daybreak::turn::SavedProgramResolution;
 use crate::session::session::Session;
-use codex_features::Feature;
-use codex_model_provider::request_auth_owner;
-use codex_protocol::turn_input::CyberAccessProgram;
+use omc_features::Feature;
+use omc_model_provider::request_auth_owner;
+use omc_protocol::turn_input::CyberAccessProgram;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 

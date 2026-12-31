@@ -4,66 +4,66 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 
-use codex_config::ConfigLayerEntry;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLayerStack;
-use codex_config::ConfigRequirementsToml;
-use codex_exec_server::CapabilityRootDiscovery;
-use codex_exec_server::CapabilityTextFile;
-use codex_exec_server::CopyOptions;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_exec_server::DiscoveredSkillFiles;
-use codex_exec_server::EnvironmentManager;
+use omc_config::ConfigLayerEntry;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLayerStack;
+use omc_config::ConfigRequirementsToml;
+use omc_exec_server::CapabilityRootDiscovery;
+use omc_exec_server::CapabilityTextFile;
+use omc_exec_server::CopyOptions;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_exec_server::DiscoveredSkillFiles;
+use omc_exec_server::EnvironmentManager;
 #[cfg(windows)]
-use codex_exec_server::ExecServerRuntimeOptions;
-use codex_exec_server::ExecutorCapabilityDiscoveryCache;
-use codex_exec_server::ExecutorCapabilityDiscoverySnapshot;
-use codex_exec_server::ExecutorFileSystem;
-use codex_exec_server::ExecutorFileSystemFuture;
-use codex_exec_server::FileMetadata;
-use codex_exec_server::FileSystemEnvironmentAccessor;
-use codex_exec_server::FileSystemReadStream;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_exec_server::GetMetadataOptions;
-use codex_exec_server::LOCAL_FS;
+use omc_exec_server::ExecServerRuntimeOptions;
+use omc_exec_server::ExecutorCapabilityDiscoveryCache;
+use omc_exec_server::ExecutorCapabilityDiscoverySnapshot;
+use omc_exec_server::ExecutorFileSystem;
+use omc_exec_server::ExecutorFileSystemFuture;
+use omc_exec_server::FileMetadata;
+use omc_exec_server::FileSystemEnvironmentAccessor;
+use omc_exec_server::FileSystemReadStream;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_exec_server::GetMetadataOptions;
+use omc_exec_server::LOCAL_FS;
 #[cfg(windows)]
-use codex_exec_server::LocalFileSystem;
-use codex_exec_server::ReadDirectoryEntry;
-use codex_exec_server::ReadFileOptions;
-use codex_exec_server::RemoveOptions;
-use codex_exec_server::WalkEntry;
-use codex_exec_server::WalkEntryKind;
-use codex_exec_server::WalkOptions;
-use codex_exec_server::WalkOutcome;
+use omc_exec_server::LocalFileSystem;
+use omc_exec_server::ReadDirectoryEntry;
+use omc_exec_server::ReadFileOptions;
+use omc_exec_server::RemoveOptions;
+use omc_exec_server::WalkEntry;
+use omc_exec_server::WalkEntryKind;
+use omc_exec_server::WalkOptions;
+use omc_exec_server::WalkOutcome;
 #[cfg(windows)]
-use codex_exec_server::WindowsSandboxSelection;
-use codex_exec_server::WriteFileOptions;
-use codex_extension_api::AccessedSelectedCapabilityRoot;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::Product;
-use codex_skills::ImplicitSkillLookup;
-use codex_skills_extension::ExecutorSkillProvider;
-use codex_skills_extension::HostSkillsLoadInput;
-use codex_skills_extension::HostSkillsService;
-use codex_skills_extension::catalog::SkillAuthority;
-use codex_skills_extension::catalog::SkillCatalog;
-use codex_skills_extension::catalog::SkillCatalogEntry;
-use codex_skills_extension::catalog::SkillPackageId;
-use codex_skills_extension::catalog::SkillProviderError;
+use omc_exec_server::WindowsSandboxSelection;
+use omc_exec_server::WriteFileOptions;
+use omc_extension_api::AccessedSelectedCapabilityRoot;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::Product;
+use omc_skills::ImplicitSkillLookup;
+use omc_skills_extension::ExecutorSkillProvider;
+use omc_skills_extension::HostSkillsLoadInput;
+use omc_skills_extension::HostSkillsService;
+use omc_skills_extension::catalog::SkillAuthority;
+use omc_skills_extension::catalog::SkillCatalog;
+use omc_skills_extension::catalog::SkillCatalogEntry;
+use omc_skills_extension::catalog::SkillPackageId;
+use omc_skills_extension::catalog::SkillProviderError;
 #[cfg(windows)]
-use codex_skills_extension::catalog::SkillReadResult;
-use codex_skills_extension::catalog::SkillResourceId;
-use codex_skills_extension::catalog::SkillSourceKind;
-use codex_skills_extension::provider::SkillListQuery;
-use codex_skills_extension::provider::SkillProvider;
-use codex_skills_extension::provider::SkillReadContext;
-use codex_skills_extension::provider::SkillReadRequest;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_skills_extension::catalog::SkillReadResult;
+use omc_skills_extension::catalog::SkillResourceId;
+use omc_skills_extension::catalog::SkillSourceKind;
+use omc_skills_extension::provider::SkillListQuery;
+use omc_skills_extension::provider::SkillProvider;
+use omc_skills_extension::provider::SkillReadContext;
+use omc_skills_extension::provider::SkillReadRequest;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 
 const SKILL_CONTENTS: &str =
@@ -383,7 +383,7 @@ async fn reads_use_callback_access_without_capability_roots() {
         .await;
     assert_eq!(
         result,
-        Ok(codex_skills_extension::catalog::SkillReadResult {
+        Ok(omc_skills_extension::catalog::SkillReadResult {
             resource,
             contents: SKILL_CONTENTS.to_string(),
         })
@@ -772,7 +772,7 @@ async fn executor_discovery_routes_produce_equivalent_catalog_metadata() {
         .expect("list bundled executor skills");
 
     assert_eq!(bundled.warnings, direct.warnings);
-    let comparable_entries = |catalog: &codex_skills_extension::catalog::SkillCatalog| {
+    let comparable_entries = |catalog: &omc_skills_extension::catalog::SkillCatalog| {
         catalog
             .entries
             .iter()
@@ -973,7 +973,7 @@ async fn pre_discovered_executor_catalog_snapshot() {
             .collect::<Vec<_>>(),
     });
     snapshot.sort_all_objects();
-    let snapshot_file = codex_utils_cargo_bin::find_resource!(
+    let snapshot_file = omc_utils_cargo_bin::find_resource!(
         "tests/snapshots/executor_file_system_authority__pre_discovered_executor_catalog.snap"
     )
     .expect("resolve catalog snapshot");

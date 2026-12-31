@@ -4,17 +4,17 @@
 
 use std::io;
 
-use codex_history::GuardianHistoryCheckpoint;
-use codex_history::ImageReplaySource;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ItemStartedEvent;
-use codex_protocol::protocol::UserMessageEvent;
+use omc_history::GuardianHistoryCheckpoint;
+use omc_history::ImageReplaySource;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ItemStartedEvent;
+use omc_protocol::protocol::UserMessageEvent;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 
@@ -178,7 +178,7 @@ async fn replay_originals_round_trip_in_regular_and_compacted_history() -> anyho
         assert_eq!(serde_json::to_value(damaged)?, fallback);
     }
 
-    let sqlite = codex_state::rollout_images::standalone_config(home.path())?;
+    let sqlite = omc_state::rollout_images::standalone_config(home.path())?;
     let db = RolloutImageDb::create(home.path(), &sqlite).await?;
     let mut write = db.start_write(owner).await?;
     write.store(&digest, b"corrupt".to_vec()).await?;

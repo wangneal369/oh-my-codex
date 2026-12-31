@@ -1,16 +1,16 @@
 //! Provider catalog and config writes used by the settings panel and sign-in wizard.
 
-use codex_app_server_client::AppServerRequestHandle;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ConfigWriteResponse;
-use codex_app_server_protocol::ModelProviderConfigWriteParams;
-use codex_app_server_protocol::ModelProviderConfigWriteResponse;
-use codex_app_server_protocol::ModelProviderDefaultSetParams;
-use codex_app_server_protocol::ModelProviderListParams;
-use codex_app_server_protocol::ModelProviderListResponse;
-use codex_app_server_protocol::ModelProviderSummary;
-use codex_app_server_protocol::RequestId;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ConfigWriteResponse;
+use omc_app_server_protocol::ModelProviderConfigWriteParams;
+use omc_app_server_protocol::ModelProviderConfigWriteResponse;
+use omc_app_server_protocol::ModelProviderDefaultSetParams;
+use omc_app_server_protocol::ModelProviderListParams;
+use omc_app_server_protocol::ModelProviderListResponse;
+use omc_app_server_protocol::ModelProviderSummary;
+use omc_app_server_protocol::RequestId;
 use uuid::Uuid;
 
 pub(crate) const UNCONFIRMED_CREATE: &str =

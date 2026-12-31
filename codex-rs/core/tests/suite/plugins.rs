@@ -8,57 +8,57 @@ use std::time::Duration;
 use std::time::Instant;
 
 use anyhow::Result;
-use codex_analytics::AnalyticsEventsClient;
-use codex_analytics::PluginMeasurementRow;
-use codex_analytics::PluginMeasurementsInput;
-use codex_config::LoaderOverrides;
-use codex_core::TurnInputRequest;
-use codex_core::config::Config;
-use codex_core::config::ConfigBuilder;
-use codex_core::config::set_project_trust_level;
-use codex_core_plugins::store::PluginStore;
-use codex_extension_api::ExtensionRegistry;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use codex_model_provider_info::AMAZON_BEDROCK_PROVIDER_ID;
-use codex_model_provider_info::OPENAI_PROVIDER_ID;
-use codex_plugin::PluginId;
-use codex_protocol::auth::AuthMode;
+use omc_analytics::AnalyticsEventsClient;
+use omc_analytics::PluginMeasurementRow;
+use omc_analytics::PluginMeasurementsInput;
+use omc_config::LoaderOverrides;
+use omc_core::TurnInputRequest;
+use omc_core::config::Config;
+use omc_core::config::ConfigBuilder;
+use omc_core::config::set_project_trust_level;
+use omc_core_plugins::store::PluginStore;
+use omc_extension_api::ExtensionRegistry;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
+use omc_model_provider_info::AMAZON_BEDROCK_PROVIDER_ID;
+use omc_model_provider_info::OPENAI_PROVIDER_ID;
+use omc_plugin::PluginId;
+use omc_protocol::auth::AuthMode;
 #[cfg(unix)]
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::config_types::TrustLevel;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::config_types::TrustLevel;
 #[cfg(unix)]
-use codex_protocol::items::TurnItem;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::models::PermissionProfile;
+use omc_protocol::items::TurnItem;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::models::PermissionProfile;
 #[cfg(unix)]
-use codex_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemAccessMode;
 #[cfg(unix)]
-use codex_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxEntry;
 #[cfg(unix)]
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
 #[cfg(unix)]
-use codex_protocol::protocol::GranularApprovalConfig;
+use omc_protocol::protocol::GranularApprovalConfig;
 #[cfg(unix)]
-use codex_protocol::protocol::Op;
+use omc_protocol::protocol::Op;
 #[cfg(unix)]
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::protocol::ThreadSettingsOverrides;
 #[cfg(unix)]
-use codex_protocol::request_permissions::PermissionGrantScope;
+use omc_protocol::request_permissions::PermissionGrantScope;
 #[cfg(unix)]
-use codex_protocol::request_permissions::RequestPermissionsResponse;
-use codex_protocol::user_input::UserInput;
-use codex_skills_extension::HostSkillsLoadInput;
-use codex_skills_extension::SkillsExtensionConfig;
-use codex_skills_extension::install;
+use omc_protocol::request_permissions::RequestPermissionsResponse;
+use omc_protocol::user_input::UserInput;
+use omc_skills_extension::HostSkillsLoadInput;
+use omc_skills_extension::SkillsExtensionConfig;
+use omc_skills_extension::install;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::apps_test_server::SEARCH_CALENDAR_CREATE_TOOL;
 use core_test_support::apps_test_server::recorded_apps_tool_call_by_name;
@@ -402,7 +402,7 @@ async fn shared_analytics_client_preserves_session_products() -> Result<()> {
         .mount(&server)
         .await;
     let client = AnalyticsEventsClient::new(
-        codex_core::test_support::auth_manager_from_auth(
+        omc_core::test_support::auth_manager_from_auth(
             CodexAuth::create_dummy_chatgpt_auth_for_testing(),
         ),
         server.uri(),
@@ -555,7 +555,7 @@ async fn persisted_remote_plugin_command_attribution_flows_through_turn_context(
         turn_permission_fields(PermissionProfile::read_only(), cwd.as_path());
     codex
         .start_or_steer_turn(
-            TurnInputRequest::user_input(vec![codex_protocol::user_input::UserInput::Text {
+            TurnInputRequest::user_input(vec![omc_protocol::user_input::UserInput::Text {
                 text: "run the remote plugin script".into(),
                 text_elements: Vec::new(),
             }])
@@ -622,8 +622,8 @@ async fn persisted_remote_plugin_command_attribution_flows_through_turn_context(
 }
 
 #[cfg(unix)]
-#[test_case(codex_exec_server::LOCAL_ENVIRONMENT_ID; "local")]
-#[test_case(codex_exec_server::REMOTE_ENVIRONMENT_ID; "remote")]
+#[test_case(omc_exec_server::LOCAL_ENVIRONMENT_ID; "local")]
+#[test_case(omc_exec_server::REMOTE_ENVIRONMENT_ID; "remote")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn plugin_metrics_stdin_works_with_sandbox_approval_disabled(
     environment_id: &str,
@@ -701,7 +701,7 @@ printf 'STDIN_OK\n'
                 .unwrap();
         });
     // Exercise both native and executor-managed sandboxes with the same plugin fixture.
-    let _executor = if environment_id == codex_exec_server::REMOTE_ENVIRONMENT_ID {
+    let _executor = if environment_id == omc_exec_server::REMOTE_ENVIRONMENT_ID {
         let executor = core_test_support::exec_server::ExecServerProcess::start().await?;
         builder = builder.with_exec_server_url(executor.websocket_url.clone());
         Some(executor)
@@ -804,9 +804,9 @@ async fn remote_command_approval_skips_attribution_for_a_read_denied_script(
     let base_url = server.uri();
     // An empty registry requests legacy host skill discovery even with the opt-out.
     let mut extensions = ExtensionRegistryBuilder::new();
-    codex_skills_extension::install_with_providers(
+    omc_skills_extension::install_with_providers(
         &mut extensions,
-        codex_skills_extension::SkillProviders::new(),
+        omc_skills_extension::SkillProviders::new(),
         skills_extension_config,
     );
     let test = test_codex()
@@ -837,7 +837,7 @@ async fn remote_command_approval_skips_attribution_for_a_read_denied_script(
         .await?;
     let mut policy = PermissionProfile::workspace_write().file_system_sandbox_policy();
     let deny_script = FileSystemSandboxEntry::new(
-        codex_utils_absolute_path::AbsolutePathBuf::try_from(script)?.into(),
+        omc_utils_absolute_path::AbsolutePathBuf::try_from(script)?.into(),
         FileSystemAccessMode::Deny,
     );
     if grant_scope.is_none() {
@@ -918,12 +918,12 @@ fi
     let mut builder = test_codex();
     if host_manifest {
         // The allowlist omits the bundled script and lists a script only the executor has.
-        let manifest = codex_core_plugins::PluginMetricsManifest {
+        let manifest = omc_core_plugins::PluginMetricsManifest {
             plugin_id: REMOTE_PLUGIN_CONFIG_NAME,
             yaml: &yaml.replace("scripts/run.sh", "scripts/new.sh"),
         };
         let registry =
-            codex_core_plugins::PluginMetricsRegistry::from_manifests(&[manifest]).unwrap();
+            omc_core_plugins::PluginMetricsRegistry::from_manifests(&[manifest]).unwrap();
         builder = builder.with_thread_extension(registry);
     }
     let executor_home = TempDir::new()?;
@@ -985,7 +985,7 @@ fi
                 &serde_json::json!({
                     "cmd": command,
                     "login": false,
-                    "environment_id": codex_exec_server::REMOTE_ENVIRONMENT_ID,
+                    "environment_id": omc_exec_server::REMOTE_ENVIRONMENT_ID,
                     "yield_time_ms": 1000,
                 })
                 .to_string(),
@@ -1761,7 +1761,7 @@ async fn agent_plugin_root_mcp_stdio_tool_round_trip_expands_reserved_paths_and_
         }
     };
     let stdio_server_name = format!("test_stdio_server{}", std::env::consts::EXE_SUFFIX);
-    codex_utils_cargo_bin::copy_executable(
+    omc_utils_cargo_bin::copy_executable(
         std::path::Path::new(&stdio_server),
         &plugin_root.join(&stdio_server_name),
     )?;
@@ -2058,22 +2058,22 @@ enabled = true
         let expected_auth_mode = match fixture.target_auth {
             TargetAuth::Chatgpt => Some(AuthMode::Chatgpt),
             TargetAuth::ApiKey => {
-                codex_login::login_with_api_key(
+                omc_login::login_with_api_key(
                     codex_home.path(),
                     "test-api-key",
-                    codex_login::AuthCredentialsStoreMode::File,
-                    codex_login::AuthKeyringBackendKind::default(),
+                    omc_login::AuthCredentialsStoreMode::File,
+                    omc_login::AuthKeyringBackendKind::default(),
                 )?;
                 test_codex.thread_manager.auth_manager().reload().await;
                 Some(AuthMode::ApiKey)
             }
             TargetAuth::BedrockApiKey => {
-                codex_login::login_with_bedrock_api_key(
+                omc_login::login_with_bedrock_api_key(
                     codex_home.path(),
                     "test-bedrock-api-key",
                     "us-east-1",
-                    codex_login::AuthCredentialsStoreMode::File,
-                    codex_login::AuthKeyringBackendKind::default(),
+                    omc_login::AuthCredentialsStoreMode::File,
+                    omc_login::AuthKeyringBackendKind::default(),
                 )?;
                 test_codex.thread_manager.auth_manager().reload().await;
                 Some(AuthMode::BedrockApiKey)
@@ -2123,7 +2123,7 @@ async fn curated_agent_plugin_app_routing_reaches_turns(apps_enabled: bool) -> R
         .join("plugins/cache/openai-curated-remote/sample/local");
     std::fs::create_dir_all(&plugin_root)?;
     let command_name = format!("test_stdio_server{}", std::env::consts::EXE_SUFFIX);
-    codex_utils_cargo_bin::copy_executable(
+    omc_utils_cargo_bin::copy_executable(
         std::path::Path::new(&stdio_server_bin()?),
         &plugin_root.join(&command_name),
     )?;
@@ -2236,7 +2236,7 @@ async fn explicit_plugin_mentions_use_apps_for_chatgpt_dual_surface_plugins(
 
     codex
         .start_or_steer_turn(TurnInputRequest::user_input(vec![
-            codex_protocol::user_input::UserInput::Mention {
+            omc_protocol::user_input::UserInput::Mention {
                 name: "sample".into(),
                 path: format!("plugin://{SAMPLE_PLUGIN_CONFIG_NAME}"),
             },
@@ -2323,7 +2323,7 @@ async fn explicit_plugin_mentions_keep_non_conflicting_mcp_for_chatgpt_auth() ->
 
     codex
         .start_or_steer_turn(TurnInputRequest::user_input(vec![
-            codex_protocol::user_input::UserInput::Mention {
+            omc_protocol::user_input::UserInput::Mention {
                 name: "sample".into(),
                 path: format!("plugin://{SAMPLE_PLUGIN_CONFIG_NAME}"),
             },
@@ -2610,7 +2610,7 @@ async fn explicit_plugin_mentions_track_plugin_used_analytics() -> Result<()> {
 
     codex
         .start_or_steer_turn(
-            TurnInputRequest::user_input(vec![codex_protocol::user_input::UserInput::Mention {
+            TurnInputRequest::user_input(vec![omc_protocol::user_input::UserInput::Mention {
                 name: "sample".into(),
                 path: format!("plugin://{SAMPLE_PLUGIN_CONFIG_NAME}"),
             }])
@@ -2635,7 +2635,7 @@ async fn explicit_plugin_mentions_track_plugin_used_analytics() -> Result<()> {
     );
     assert_eq!(
         event["event_params"]["product_client_id"],
-        serde_json::json!(codex_login::default_client::originator().value)
+        serde_json::json!(omc_login::default_client::originator().value)
     );
     assert_eq!(event["event_params"]["model_slug"], "gpt-5.2");
     assert!(event["event_params"]["thread_id"].as_str().is_some());

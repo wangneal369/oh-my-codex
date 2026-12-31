@@ -8,9 +8,9 @@ use super::*;
 use crate::chatwidget::tests::helpers::normalize_snapshot_paths;
 use crate::chatwidget::tests::make_chatwidget_manual_with_sender;
 use crate::chatwidget::tests::render_bottom_popup;
-use codex_protocol::ThreadId;
-use codex_thread_store::LocalHistoryAccount;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::ThreadId;
+use omc_thread_store::LocalHistoryAccount;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use crossterm::event::KeyCode;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -153,7 +153,7 @@ async fn counts_local_prompts_but_skips_side_chats_and_other_accounts() -> anyho
             });
             writeln!(data, "{event}")?;
         }
-        let usage = codex_protocol::protocol::TokenUsage {
+        let usage = omc_protocol::protocol::TokenUsage {
             total_tokens: 100,
             ..Default::default()
         };

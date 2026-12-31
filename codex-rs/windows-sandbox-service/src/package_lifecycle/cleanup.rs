@@ -9,9 +9,9 @@ use std::sync::atomic::AtomicBool;
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::ensure;
-use codex_windows_sandbox::PreparedWindowsSandboxCleanup;
-use codex_windows_sandbox::resolve_sid;
-use codex_windows_sandbox::revoke_ace;
+use omc_windows_sandbox::PreparedWindowsSandboxCleanup;
+use omc_windows_sandbox::resolve_sid;
+use omc_windows_sandbox::revoke_ace;
 
 use super::UserInstallation;
 use super::with_owner_impersonation;

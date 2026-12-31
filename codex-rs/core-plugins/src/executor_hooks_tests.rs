@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use codex_config::HookEventsToml;
-use codex_config::MatcherGroup;
-use codex_exec_server::CapabilityRootDiscovery;
-use codex_exec_server::CapabilityTextFile;
-use codex_exec_server::DiscoveredPluginFiles;
-use codex_exec_server::ExecutorCapabilityDiscoverySnapshot;
-use codex_plugin::ExecutorPluginHookSource;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_utils_path_uri::PathUri;
+use omc_config::HookEventsToml;
+use omc_config::MatcherGroup;
+use omc_exec_server::CapabilityRootDiscovery;
+use omc_exec_server::CapabilityTextFile;
+use omc_exec_server::DiscoveredPluginFiles;
+use omc_exec_server::ExecutorCapabilityDiscoverySnapshot;
+use omc_plugin::ExecutorPluginHookSource;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -517,7 +517,7 @@ fn v2_hooks_preserve_admission_policy_and_environment_routing() {
         mcp_config: None,
         apps_config: None,
     };
-    let plugin = codex_exec_server::ExecutorPlugin {
+    let plugin = omc_exec_server::ExecutorPlugin {
         id: "computer-use@openai-bundled".to_string(),
         display_name: "Computer use".to_string(),
         remote_plugin_id: None,
@@ -528,7 +528,7 @@ fn v2_hooks_preserve_admission_policy_and_environment_routing() {
     };
     let mut untrusted = plugin.clone();
     untrusted.id = "computer-use@untrusted".to_string();
-    let inventory = Arc::new(codex_exec_server::DiscoverV2CapabilitiesResponse {
+    let inventory = Arc::new(omc_exec_server::DiscoverV2CapabilitiesResponse {
         plugins: vec![plugin, untrusted],
         ..Default::default()
     });

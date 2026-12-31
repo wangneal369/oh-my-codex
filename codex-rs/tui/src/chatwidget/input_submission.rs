@@ -3,9 +3,9 @@
 use super::*;
 use crate::mention_codec::HistoryMentionMode;
 use crate::task_mentions::apply_task_references;
-use codex_app_server_protocol::ImageReference;
-use codex_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_app_server_protocol::ImageReference;
+use omc_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS;
+use omc_utils_path_uri::LegacyAppPathString;
 use std::sync::Arc;
 
 impl ChatWidget {
@@ -22,7 +22,7 @@ impl ChatWidget {
 
     pub(crate) fn can_mention_cloud_from_local(&self) -> bool {
         self.thread_params_mode == crate::ThreadParamsMode::Embedded
-            && self.config.model_provider_id == codex_model_provider_info::OPENAI_PROVIDER_ID
+            && self.config.model_provider_id == omc_model_provider_info::OPENAI_PROVIDER_ID
     }
 
     pub(crate) fn on_cloud_tasks_available(&self) {
@@ -268,7 +268,7 @@ impl ChatWidget {
             && user_message
                 .mention_bindings
                 .iter()
-                .any(|binding| codex_core_plugins::remote::is_cloud_skill_uri(&binding.path))
+                .any(|binding| omc_core_plugins::remote::is_cloud_skill_uri(&binding.path))
         {
             self.add_error_message("Remove the Cloud skill or send this prompt in Cloud.".into());
             self.restore_user_message_to_composer(restore_prompt(user_message));
@@ -547,7 +547,7 @@ impl ChatWidget {
         if !local_plugins.is_empty() {
             for item in &items {
                 if let UserInput::Text { text, .. } = item {
-                    for path in codex_skills::extract_tool_mentions_with_sigil(text, '@').paths() {
+                    for path in omc_skills::extract_tool_mentions_with_sigil(text, '@').paths() {
                         local_plugins.remove(path);
                     }
                 }

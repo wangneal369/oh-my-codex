@@ -2,9 +2,9 @@
 
 use super::*;
 use crate::legacy_core::config::ConfigBuilder;
-use codex_protocol::config_types::CollaborationModeMask;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_protocol::config_types::CollaborationModeMask;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::openai_models::ReasoningEffort;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -33,13 +33,13 @@ async fn collaboration_catalog_is_optional_and_refetched_on_bootstrap() -> Resul
             .await?;
         config.model = Some("task-model".into());
         let (client, mut commands, _events) =
-            codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+            omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
         let server = tokio::spawn(async move {
             let mut catalog_requests = 0;
             let mut provider = "first";
             while let Some(command) = commands.recv().await {
                 match command {
-                    codex_app_server_client::InProcessCommand::Request {
+                    omc_app_server_client::InProcessCommand::Request {
                         request,
                         response_tx,
                     } => {
@@ -84,7 +84,7 @@ async fn collaboration_catalog_is_optional_and_refetched_on_bootstrap() -> Resul
                         };
                         let _ = response_tx.send(Ok(result));
                     }
-                    codex_app_server_client::InProcessCommand::Shutdown { response_tx } => {
+                    omc_app_server_client::InProcessCommand::Shutdown { response_tx } => {
                         let _ = response_tx.send(Ok(()));
                         break;
                     }

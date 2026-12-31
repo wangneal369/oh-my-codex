@@ -76,8 +76,8 @@ impl ChatWidget {
         id: String,
         turn_id: String,
         started_at_ms: i64,
-        review: codex_app_server_protocol::GuardianApprovalReview,
-        completion: Option<(i64, codex_app_server_protocol::AutoReviewDecisionSource)>,
+        review: omc_app_server_protocol::GuardianApprovalReview,
+        completion: Option<(i64, omc_app_server_protocol::AutoReviewDecisionSource)>,
         action: GuardianApprovalReviewAction,
     ) {
         // TODO(anp): Remove this native-path localization error path once core permission paths
@@ -109,55 +109,55 @@ impl ChatWidget {
             started_at_ms,
             completed_at_ms,
             status: match review.status {
-                codex_app_server_protocol::GuardianApprovalReviewStatus::InProgress => {
+                omc_app_server_protocol::GuardianApprovalReviewStatus::InProgress => {
                     GuardianAssessmentStatus::InProgress
                 }
-                codex_app_server_protocol::GuardianApprovalReviewStatus::Approved => {
+                omc_app_server_protocol::GuardianApprovalReviewStatus::Approved => {
                     GuardianAssessmentStatus::Approved
                 }
-                codex_app_server_protocol::GuardianApprovalReviewStatus::Denied => {
+                omc_app_server_protocol::GuardianApprovalReviewStatus::Denied => {
                     GuardianAssessmentStatus::Denied
                 }
-                codex_app_server_protocol::GuardianApprovalReviewStatus::TimedOut => {
+                omc_app_server_protocol::GuardianApprovalReviewStatus::TimedOut => {
                     GuardianAssessmentStatus::TimedOut
                 }
-                codex_app_server_protocol::GuardianApprovalReviewStatus::Aborted => {
+                omc_app_server_protocol::GuardianApprovalReviewStatus::Aborted => {
                     GuardianAssessmentStatus::Aborted
                 }
             },
             risk_level: review.risk_level.map(|risk_level| match risk_level {
-                codex_app_server_protocol::GuardianRiskLevel::Low => {
-                    codex_protocol::approvals::GuardianRiskLevel::Low
+                omc_app_server_protocol::GuardianRiskLevel::Low => {
+                    omc_protocol::approvals::GuardianRiskLevel::Low
                 }
-                codex_app_server_protocol::GuardianRiskLevel::Medium => {
-                    codex_protocol::approvals::GuardianRiskLevel::Medium
+                omc_app_server_protocol::GuardianRiskLevel::Medium => {
+                    omc_protocol::approvals::GuardianRiskLevel::Medium
                 }
-                codex_app_server_protocol::GuardianRiskLevel::High => {
-                    codex_protocol::approvals::GuardianRiskLevel::High
+                omc_app_server_protocol::GuardianRiskLevel::High => {
+                    omc_protocol::approvals::GuardianRiskLevel::High
                 }
-                codex_app_server_protocol::GuardianRiskLevel::Critical => {
-                    codex_protocol::approvals::GuardianRiskLevel::Critical
+                omc_app_server_protocol::GuardianRiskLevel::Critical => {
+                    omc_protocol::approvals::GuardianRiskLevel::Critical
                 }
             }),
             user_authorization: review.user_authorization.map(|user_authorization| {
                 match user_authorization {
-                    codex_app_server_protocol::GuardianUserAuthorization::Unknown => {
-                        codex_protocol::approvals::GuardianUserAuthorization::Unknown
+                    omc_app_server_protocol::GuardianUserAuthorization::Unknown => {
+                        omc_protocol::approvals::GuardianUserAuthorization::Unknown
                     }
-                    codex_app_server_protocol::GuardianUserAuthorization::Low => {
-                        codex_protocol::approvals::GuardianUserAuthorization::Low
+                    omc_app_server_protocol::GuardianUserAuthorization::Low => {
+                        omc_protocol::approvals::GuardianUserAuthorization::Low
                     }
-                    codex_app_server_protocol::GuardianUserAuthorization::Medium => {
-                        codex_protocol::approvals::GuardianUserAuthorization::Medium
+                    omc_app_server_protocol::GuardianUserAuthorization::Medium => {
+                        omc_protocol::approvals::GuardianUserAuthorization::Medium
                     }
-                    codex_app_server_protocol::GuardianUserAuthorization::High => {
-                        codex_protocol::approvals::GuardianUserAuthorization::High
+                    omc_app_server_protocol::GuardianUserAuthorization::High => {
+                        omc_protocol::approvals::GuardianUserAuthorization::High
                     }
                 }
             }),
             rationale: review.rationale,
             decision_source: decision_source.map(|source| match source {
-                codex_app_server_protocol::AutoReviewDecisionSource::Agent => {
+                omc_app_server_protocol::AutoReviewDecisionSource::Agent => {
                     GuardianAssessmentDecisionSource::Agent
                 }
             }),

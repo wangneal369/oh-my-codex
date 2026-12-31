@@ -42,25 +42,25 @@ use crate::tools::runtimes::apply_patch::ApplyPatchRuntime;
 use crate::tools::sandboxing::ExecApprovalRequirement;
 use crate::tools::sandboxing::ToolCtx;
 use crate::windows_sandbox::windows_sandbox_level_for_legacy_checks;
-use codex_apply_patch::ApplyPatchAction;
-use codex_apply_patch::ApplyPatchArgs;
-use codex_apply_patch::ApplyPatchFileChange;
-use codex_apply_patch::Hunk;
-use codex_apply_patch::StreamingPatchParser;
-use codex_async_utils::OrCancelExt;
-use codex_features::Feature;
-use codex_protocol::models::AdditionalPermissionProfile;
-use codex_protocol::models::FileSystemPermissions;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::FileChange;
-use codex_protocol::protocol::PatchApplyUpdatedEvent;
-use codex_sandboxing::policy_transforms::effective_file_system_sandbox_policy;
-use codex_sandboxing::policy_transforms::normalize_additional_permissions;
-use codex_sandboxing::policy_transforms::normalize_additional_permissions_with_context;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
-use codex_utils_path_uri::PathUri;
-use codex_utils_path_uri::RegisteredPath;
+use omc_apply_patch::ApplyPatchAction;
+use omc_apply_patch::ApplyPatchArgs;
+use omc_apply_patch::ApplyPatchFileChange;
+use omc_apply_patch::Hunk;
+use omc_apply_patch::StreamingPatchParser;
+use omc_async_utils::OrCancelExt;
+use omc_features::Feature;
+use omc_protocol::models::AdditionalPermissionProfile;
+use omc_protocol::models::FileSystemPermissions;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::FileChange;
+use omc_protocol::protocol::PatchApplyUpdatedEvent;
+use omc_sandboxing::policy_transforms::effective_file_system_sandbox_policy;
+use omc_sandboxing::policy_transforms::normalize_additional_permissions;
+use omc_sandboxing::policy_transforms::normalize_additional_permissions_with_context;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
+use omc_utils_path_uri::PathUri;
+use omc_utils_path_uri::RegisteredPath;
 
 const APPLY_PATCH_ARGUMENT_DIFF_BUFFER_INTERVAL: Duration = Duration::from_millis(500);
 
@@ -199,7 +199,7 @@ fn hunk_source_path(hunk: &Hunk) -> &Path {
     }
 }
 
-fn format_update_chunks_for_progress(chunks: &[codex_apply_patch::UpdateFileChunk]) -> String {
+fn format_update_chunks_for_progress(chunks: &[omc_apply_patch::UpdateFileChunk]) -> String {
     let mut unified_diff = String::new();
     for chunk in chunks {
         match &chunk.change_context {
@@ -313,7 +313,7 @@ impl ToolExecutor<ToolInvocation> for ApplyPatchHandler {
         create_apply_patch_freeform_tool(self.multi_environment)
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(self.handle_call(invocation))
     }
 }
@@ -364,7 +364,7 @@ impl CoreToolRuntime for ApplyPatchHandler {
                 "expected apply_patch input".to_string(),
             ));
         };
-        let args = codex_apply_patch::parse_patch(input).map_err(|err| {
+        let args = omc_apply_patch::parse_patch(input).map_err(|err| {
             FunctionCallError::RespondToModel(format!("apply_patch verification failed: {err}"))
         })?;
         let environment = invocation
@@ -400,7 +400,7 @@ impl CoreToolRuntime for ApplyPatchHandler {
         updated_input: serde_json::Value,
     ) -> Result<ToolPayload, FunctionCallError> {
         let patch = updated_hook_command(&updated_input)?;
-        let args = codex_apply_patch::parse_patch(patch).map_err(|err| {
+        let args = omc_apply_patch::parse_patch(patch).map_err(|err| {
             FunctionCallError::RespondToModel(format!("apply_patch verification failed: {err}"))
         })?;
         if !patch_targets_environment(
@@ -527,21 +527,21 @@ pub(crate) async fn prepare_intercepted_patch(
     tool_ctx: &mut ToolCtx,
     context_policy: PreToolUseContextPolicy,
 ) -> Result<Option<PreparedInterceptedPatch>, FunctionCallError> {
-    let (mut args, workdir) = match codex_apply_patch::maybe_parse_apply_patch(command, cwd) {
-        codex_apply_patch::MaybeApplyPatch::Body { args, workdir } => (args, workdir),
-        codex_apply_patch::MaybeApplyPatch::ImplicitInvocation => {
+    let (mut args, workdir) = match omc_apply_patch::maybe_parse_apply_patch(command, cwd) {
+        omc_apply_patch::MaybeApplyPatch::Body { args, workdir } => (args, workdir),
+        omc_apply_patch::MaybeApplyPatch::ImplicitInvocation => {
             return Err(patch_verification_error(
-                codex_apply_patch::ApplyPatchError::ImplicitInvocation,
+                omc_apply_patch::ApplyPatchError::ImplicitInvocation,
             ));
         }
-        codex_apply_patch::MaybeApplyPatch::PatchParseError(error) => {
+        omc_apply_patch::MaybeApplyPatch::PatchParseError(error) => {
             return Err(patch_verification_error(error));
         }
-        codex_apply_patch::MaybeApplyPatch::ShellParseError(error) => {
+        omc_apply_patch::MaybeApplyPatch::ShellParseError(error) => {
             tracing::trace!("Failed to parse apply_patch input, {error:?}");
             return Ok(None);
         }
-        codex_apply_patch::MaybeApplyPatch::NotApplyPatch => return Ok(None),
+        omc_apply_patch::MaybeApplyPatch::NotApplyPatch => return Ok(None),
     };
     let target = turn_environment.selection.environment_id.as_str();
     if !patch_targets_environment(&args, &tool_ctx.step_context, Some(target)) {
@@ -556,7 +556,7 @@ pub(crate) async fn prepare_intercepted_patch(
         .granted_permissions(&turn_environment.selection.environment_id);
     let sandbox = turn_environment.sandbox_context(grants);
     let (patch_cwd, physical_cwd) =
-        codex_apply_patch::checked_patch_cwd(cwd, workdir.as_deref(), fs.as_ref(), Some(&sandbox))
+        omc_apply_patch::checked_patch_cwd(cwd, workdir.as_deref(), fs.as_ref(), Some(&sandbox))
             .await
             .map_err(patch_verification_error)?;
     let hook_use_id = uuid::Uuid::now_v7().to_string();
@@ -591,7 +591,7 @@ pub(crate) async fn prepare_intercepted_patch(
         } => {
             let updated_patch = updated_hook_command(&input)?;
             let updated_args =
-                codex_apply_patch::parse_patch(updated_patch).map_err(patch_verification_error)?;
+                omc_apply_patch::parse_patch(updated_patch).map_err(patch_verification_error)?;
             if !patch_targets_environment(&updated_args, &tool_ctx.step_context, Some(target)) {
                 return Err(FunctionCallError::RespondToModel(
                     "PreToolUse hook cannot change the tool environment".to_string(),
@@ -619,7 +619,7 @@ pub(crate) async fn prepare_patch_request(
     turn_environment: &TurnEnvironment,
     step_context: &StepContext,
 ) -> Result<ApplyPatchRequest, FunctionCallError> {
-    let args = codex_apply_patch::parse_patch(patch_input).map_err(patch_verification_error)?;
+    let args = omc_apply_patch::parse_patch(patch_input).map_err(patch_verification_error)?;
     prepare_parsed_patch(args, turn_environment.cwd(), turn_environment, step_context).await
 }
 
@@ -631,7 +631,7 @@ async fn prepare_parsed_patch(
 ) -> Result<ApplyPatchRequest, FunctionCallError> {
     let fs = turn_environment.environment().get_filesystem();
     let sandbox = turn_environment.sandbox_context(/*additional_permissions*/ None);
-    let action = codex_apply_patch::verify_apply_patch_args(args, cwd, fs.as_ref(), Some(&sandbox))
+    let action = omc_apply_patch::verify_apply_patch_args(args, cwd, fs.as_ref(), Some(&sandbox))
         .await
         .map_err(patch_verification_error)?;
     prepare_verified_patch(action, turn_environment.clone(), step_context)

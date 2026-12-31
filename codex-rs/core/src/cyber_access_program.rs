@@ -1,18 +1,18 @@
 //! Resolve request programs without granting access or persisting per-model defaults.
 
-use codex_api::AccessPrograms;
-use codex_extension_api::SessionIsolation;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_models_manager::manager::SharedModelsManager;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result;
-use codex_protocol::openai_models::DaybreakAvailability;
-use codex_protocol::openai_models::MODEL_SPECIALTY_CYBER;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::turn_input::CyberAccessProgram;
+use omc_api::AccessPrograms;
+use omc_extension_api::SessionIsolation;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_models_manager::manager::SharedModelsManager;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result;
+use omc_protocol::openai_models::DaybreakAvailability;
+use omc_protocol::openai_models::MODEL_SPECIALTY_CYBER;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::turn_input::CyberAccessProgram;
 use std::sync::Arc;
 
 pub(crate) use crate::session::turn_context::record_prediction_source;
@@ -31,7 +31,7 @@ pub(crate) struct RequiredCyberAccessProgramsSnapshot(pub Arc<RequiredCyberAcces
 
 impl RequiredCyberAccessPrograms {
     /// Read Core's startup snapshot, independent of later edits to the public attachment.
-    pub fn for_thread(data: &codex_extension_api::ExtensionData) -> Option<Arc<Self>> {
+    pub fn for_thread(data: &omc_extension_api::ExtensionData) -> Option<Arc<Self>> {
         data.get::<RequiredCyberAccessProgramsSnapshot>()
             .map(|snapshot| Arc::clone(&snapshot.0))
     }
@@ -57,9 +57,9 @@ impl ApiKeyCyberAccessPrograms {
 
     /// Resolves API-key policy for the provider that will receive the request.
     pub fn for_provider(
-        provider: &codex_model_provider_info::ModelProviderInfo,
+        provider: &omc_model_provider_info::ModelProviderInfo,
         provider_id: &str,
-        features: &codex_features::Features,
+        features: &omc_features::Features,
     ) -> Self {
         if !provider.supports_cyber_access_programs(provider_id) {
             Self::UnsupportedProvider
@@ -95,9 +95,9 @@ impl SessionPolicy {
         let api_key = ApiKeyCyberAccessPrograms::from_config(config);
         let use_catalog_default = isolation == SessionIsolation::Inherit
             && !crate::guardian::is_basic_session_source(source)
-            && config.model_provider_id == codex_model_provider_info::OPENAI_PROVIDER_ID
+            && config.model_provider_id == omc_model_provider_info::OPENAI_PROVIDER_ID
             && !matches!(api_key, ApiKeyCyberAccessPrograms::UnsupportedProvider)
-            && codex_model_provider::provider_uses_first_party_auth_path(&config.model_provider)
+            && omc_model_provider::provider_uses_first_party_auth_path(&config.model_provider)
             && (config.features.enabled(Feature::CliDaybreak)
                 || config.features.enabled(Feature::DaybreakProgramPropagation));
         Self {

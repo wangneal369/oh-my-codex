@@ -5,8 +5,8 @@ use super::InProcessStartArgs;
 use super::LocalStateDbStartupError;
 use super::LogDbLayer;
 use super::StateDbHandle;
-use codex_core::config::Config;
-use codex_state::log_db;
+use omc_core::config::Config;
+use omc_state::log_db;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -118,7 +118,7 @@ impl EmbeddedStorage {
         ))
         .await
         .map_err(|err| {
-            let path = codex_state::runtime_db_path_for_corruption_error(&err)
+            let path = omc_state::runtime_db_path_for_corruption_error(&err)
                 .unwrap_or_else(|| sqlite.state_db_path());
             io::Error::other(LocalStateDbStartupError::new(path, err))
         })?;

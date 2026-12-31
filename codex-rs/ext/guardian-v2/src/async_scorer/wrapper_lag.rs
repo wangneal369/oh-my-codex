@@ -5,10 +5,10 @@
 
 use std::collections::VecDeque;
 
-use codex_extension_api::ToolCallSource;
-use codex_extension_api::ToolPayload;
-use codex_extension_api::ToolStartInput;
-use codex_protocol::ResponseItemId;
+use omc_extension_api::ToolCallSource;
+use omc_extension_api::ToolPayload;
+use omc_extension_api::ToolStartInput;
+use omc_protocol::ResponseItemId;
 
 pub(super) struct ToolStart {
     call_id: String,

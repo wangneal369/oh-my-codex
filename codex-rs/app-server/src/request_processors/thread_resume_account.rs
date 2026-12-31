@@ -2,12 +2,12 @@
 //! Creator tags are immutable; untagged threads and other clients retain existing behavior.
 
 use crate::error_code::invalid_request;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_features::Feature;
-use codex_features::Features;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_thread_store::StoredThread;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_features::Feature;
+use omc_features::Features;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_thread_store::StoredThread;
 
 pub(super) fn check(
     features: &Features,

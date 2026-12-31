@@ -1,14 +1,14 @@
-use codex_protocol::ResponseItemId;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadMemoryMode;
-use codex_protocol::realtime::RealtimeItem;
-use codex_protocol::realtime::RealtimeItemContent;
-use codex_rollout::ResponseItemEnvelope;
-use codex_rollout::RolloutImageMode;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutRecorder;
+use omc_protocol::ResponseItemId;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadMemoryMode;
+use omc_protocol::realtime::RealtimeItem;
+use omc_protocol::realtime::RealtimeItemContent;
+use omc_rollout::ResponseItemEnvelope;
+use omc_rollout::RolloutImageMode;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutRecorder;
 use tempfile::TempDir;
 use uuid::Uuid;
 
@@ -25,7 +25,7 @@ use crate::ThreadStore;
 async fn retry_after_uncertain_local_input_seal_does_not_append_again() {
     let home = TempDir::new().unwrap();
     let uuid = Uuid::now_v7();
-    let thread_id = codex_protocol::ThreadId::from_string(&uuid.to_string()).unwrap();
+    let thread_id = omc_protocol::ThreadId::from_string(&uuid.to_string()).unwrap();
     let path = write_session_file_with_history_mode(
         home.path(),
         "2025-01-03T12-00-00",
@@ -105,7 +105,7 @@ async fn retry_after_uncertain_local_input_seal_does_not_append_again() {
 async fn retry_after_uncertain_local_carryover_seal_does_not_append_again() {
     let home = TempDir::new().unwrap();
     let uuid = Uuid::now_v7();
-    let thread_id = codex_protocol::ThreadId::from_string(&uuid.to_string()).unwrap();
+    let thread_id = omc_protocol::ThreadId::from_string(&uuid.to_string()).unwrap();
     let path = write_session_file_with_history_mode(
         home.path(),
         "2025-01-03T12-00-00",
@@ -135,7 +135,7 @@ async fn retry_after_uncertain_local_carryover_seal_does_not_append_again() {
         realtime_session_id: "call-1".into(),
         observed_at_ms: Some(2),
         content: RealtimeItemContent::SessionInputSaved {
-            reason: codex_protocol::realtime::SessionInputReason::SessionEnd,
+            reason: omc_protocol::realtime::SessionInputReason::SessionEnd,
             source_event_ids: Vec::new(),
             input_item_id: "input-tail".into(),
             input: "last words".into(),

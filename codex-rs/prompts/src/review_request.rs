@@ -1,8 +1,8 @@
-use codex_git_utils::merge_base_with_head;
-use codex_protocol::protocol::ReviewRequest;
-use codex_protocol::protocol::ReviewTarget;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_template::Template;
+use omc_git_utils::merge_base_with_head;
+use omc_protocol::protocol::ReviewRequest;
+use omc_protocol::protocol::ReviewTarget;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_template::Template;
 use std::sync::LazyLock;
 
 /// Review thread system prompt.

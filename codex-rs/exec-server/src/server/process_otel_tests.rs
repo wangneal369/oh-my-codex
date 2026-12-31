@@ -7,20 +7,20 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use codex_exec_server_protocol::JSONRPCMessage;
-use codex_exec_server_protocol::JSONRPCRequest;
-use codex_exec_server_protocol::RequestId;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_network_proxy::NetworkProxyConfig;
-use codex_network_proxy::RemoteNetworkProxyConfig;
-use codex_network_proxy::RemoteNetworkProxyLaunchConfig;
-use codex_otel::OtelExporter;
-use codex_otel::OtelHttpProtocol;
-use codex_otel::OtelProvider;
-use codex_otel::OtelSettings;
-use codex_protocol::protocol::W3cTraceContext;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server_protocol::JSONRPCMessage;
+use omc_exec_server_protocol::JSONRPCRequest;
+use omc_exec_server_protocol::RequestId;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_network_proxy::NetworkProxyConfig;
+use omc_network_proxy::RemoteNetworkProxyConfig;
+use omc_network_proxy::RemoteNetworkProxyLaunchConfig;
+use omc_otel::OtelExporter;
+use omc_otel::OtelHttpProtocol;
+use omc_otel::OtelProvider;
+use omc_otel::OtelSettings;
+use omc_protocol::protocol::W3cTraceContext;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use serde_json::json;
@@ -408,7 +408,7 @@ fn exported_sandbox_denial_keeps_launch_identity_and_separate_exit_outcome() {
             std::fs::write(&private_file, PRIVATE_PAYLOAD).expect("write test file");
             let cwd = PathUri::from_host_native_path(directory.path()).expect("cwd URI");
             let sandbox = crate::FileSystemSandboxContext::from_permission_profile(
-                codex_protocol::models::PermissionProfile::read_only(),
+                omc_protocol::models::PermissionProfile::read_only(),
                 cwd.clone(),
             );
             for (index, span) in LAUNCH_SPANS.into_iter().enumerate() {
@@ -626,8 +626,8 @@ fn exported_logs(
     };
     let otel = OtelProvider::try_new(&OtelSettings {
         headers_helper: None,
-        http_client_factory: codex_http_client::HttpClientFactory::new(
-            codex_http_client::OutboundProxyPolicy::ReqwestDefault,
+        http_client_factory: omc_http_client::HttpClientFactory::new(
+            omc_http_client::OutboundProxyPolicy::ReqwestDefault,
         ),
         environment: "test".to_string(),
         service_name: "codex-exec-server".to_string(),

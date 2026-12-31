@@ -1,11 +1,11 @@
 //! Defines resume metadata stored directly on a compaction.
 
 use crate::RolloutItem;
-use codex_protocol::ThreadId;
-use codex_protocol::dynamic_tools::DynamicToolSpec;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::turn_input::CyberAccessProgram;
-use codex_protocol::turn_input::TurnAttribution;
+use omc_protocol::ThreadId;
+use omc_protocol::dynamic_tools::DynamicToolSpec;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::turn_input::CyberAccessProgram;
+use omc_protocol::turn_input::TurnAttribution;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;

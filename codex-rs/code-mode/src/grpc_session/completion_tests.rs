@@ -1,5 +1,5 @@
-use codex_code_mode_protocol::CodeModeToolResult;
-use codex_code_mode_protocol::grpc;
+use omc_code_mode_protocol::CodeModeToolResult;
+use omc_code_mode_protocol::grpc;
 use pretty_assertions::assert_eq;
 use prost::Message;
 

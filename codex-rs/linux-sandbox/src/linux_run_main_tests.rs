@@ -5,15 +5,15 @@ use crate::linux_run_main::install_bwrap_signal_forwarders;
 #[cfg(test)]
 use crate::linux_run_main::wait_for_child;
 #[cfg(test)]
-use codex_network_proxy::ManagedNetworkSandboxContext;
+use omc_network_proxy::ManagedNetworkSandboxContext;
 #[cfg(test)]
-use codex_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfile;
 #[cfg(test)]
-use codex_protocol::protocol::FileSystemSandboxPolicy;
+use omc_protocol::protocol::FileSystemSandboxPolicy;
 #[cfg(test)]
-use codex_protocol::protocol::NetworkSandboxPolicy;
+use omc_protocol::protocol::NetworkSandboxPolicy;
 #[cfg(test)]
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::AbsolutePathBuf;
 #[cfg(test)]
 use pretty_assertions::assert_eq;
 
@@ -265,18 +265,18 @@ fn split_only_filesystem_policy_requires_direct_runtime_enforcement() {
     std::fs::create_dir_all(&docs).expect("create docs");
     let docs = AbsolutePathBuf::from_absolute_path(&docs).expect("absolute docs");
     let policy = FileSystemSandboxPolicy::restricted(vec![
-        codex_protocol::permissions::FileSystemSandboxEntry {
-            path: codex_protocol::permissions::FileSystemPath::Special {
-                value: codex_protocol::permissions::FileSystemSpecialPath::project_roots(
+        omc_protocol::permissions::FileSystemSandboxEntry {
+            path: omc_protocol::permissions::FileSystemPath::Special {
+                value: omc_protocol::permissions::FileSystemSpecialPath::project_roots(
                     /*subpath*/ None,
                 ),
             },
-            access: codex_protocol::permissions::FileSystemAccessMode::Write,
+            access: omc_protocol::permissions::FileSystemAccessMode::Write,
             missing_path_behavior: None,
         },
-        codex_protocol::permissions::FileSystemSandboxEntry {
+        omc_protocol::permissions::FileSystemSandboxEntry {
             path: docs.into(),
-            access: codex_protocol::permissions::FileSystemAccessMode::Read,
+            access: omc_protocol::permissions::FileSystemAccessMode::Read,
             missing_path_behavior: None,
         },
     ]);
@@ -293,16 +293,16 @@ fn root_write_read_only_carveout_requires_direct_runtime_enforcement() {
     std::fs::create_dir_all(&docs).expect("create docs");
     let docs = AbsolutePathBuf::from_absolute_path(&docs).expect("absolute docs");
     let policy = FileSystemSandboxPolicy::restricted(vec![
-        codex_protocol::permissions::FileSystemSandboxEntry {
-            path: codex_protocol::permissions::FileSystemPath::Special {
-                value: codex_protocol::permissions::FileSystemSpecialPath::Root,
+        omc_protocol::permissions::FileSystemSandboxEntry {
+            path: omc_protocol::permissions::FileSystemPath::Special {
+                value: omc_protocol::permissions::FileSystemSpecialPath::Root,
             },
-            access: codex_protocol::permissions::FileSystemAccessMode::Write,
+            access: omc_protocol::permissions::FileSystemAccessMode::Write,
             missing_path_behavior: None,
         },
-        codex_protocol::permissions::FileSystemSandboxEntry {
+        omc_protocol::permissions::FileSystemSandboxEntry {
             path: docs.into(),
-            access: codex_protocol::permissions::FileSystemAccessMode::Read,
+            access: omc_protocol::permissions::FileSystemAccessMode::Read,
             missing_path_behavior: None,
         },
     ]);
@@ -722,16 +722,16 @@ fn resolve_permission_profile_preserves_direct_runtime_profile() {
     std::fs::create_dir_all(&docs).expect("create docs");
     let docs = AbsolutePathBuf::from_absolute_path(&docs).expect("absolute docs");
     let file_system_sandbox_policy = FileSystemSandboxPolicy::restricted(vec![
-        codex_protocol::permissions::FileSystemSandboxEntry {
-            path: codex_protocol::permissions::FileSystemPath::Special {
-                value: codex_protocol::permissions::FileSystemSpecialPath::Root,
+        omc_protocol::permissions::FileSystemSandboxEntry {
+            path: omc_protocol::permissions::FileSystemPath::Special {
+                value: omc_protocol::permissions::FileSystemSpecialPath::Root,
             },
-            access: codex_protocol::permissions::FileSystemAccessMode::Read,
+            access: omc_protocol::permissions::FileSystemAccessMode::Read,
             missing_path_behavior: None,
         },
-        codex_protocol::permissions::FileSystemSandboxEntry {
+        omc_protocol::permissions::FileSystemSandboxEntry {
             path: docs.into(),
-            access: codex_protocol::permissions::FileSystemAccessMode::Write,
+            access: omc_protocol::permissions::FileSystemAccessMode::Write,
             missing_path_behavior: None,
         },
     ]);

@@ -2,8 +2,8 @@
 
 use super::super::code_mode::custom_tool_output_last_non_empty_text;
 use super::*;
-use codex_core::CloudCatalogRefreshPolicy;
-use codex_skills_extension::FrozenCloudSkillProvider;
+use omc_core::CloudCatalogRefreshPolicy;
+use omc_skills_extension::FrozenCloudSkillProvider;
 use core_test_support::responses::ResponsesRequest;
 use core_test_support::responses::namespace_child_tool;
 use pretty_assertions::assert_eq;

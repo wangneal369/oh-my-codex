@@ -1,7 +1,7 @@
 use super::*;
 use crate::thread_manager::default_thread_id_generator;
-use codex_protocol::error::CodexErrorDetails;
-use codex_thread_store::ThreadStoreError;
+use omc_protocol::error::CodexErrorDetails;
+use omc_thread_store::ThreadStoreError;
 use futures::future;
 use pretty_assertions::assert_eq;
 use tokio::sync::Barrier;

@@ -9,33 +9,33 @@ use super::request_has_input_type;
 use super::request_has_model;
 use anyhow::Context;
 use anyhow::Result;
-use codex_features::Feature;
-use codex_history::RolloutItem;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_thread_store::AppendThreadItemsParams;
-use codex_thread_store::ArchiveThreadParams;
-use codex_thread_store::CreateThreadParams;
-use codex_thread_store::DeleteThreadParams;
-use codex_thread_store::ListThreadsParams;
-use codex_thread_store::LoadThreadHistoryParams;
-use codex_thread_store::PersistContext;
-use codex_thread_store::ReadThreadByRolloutPathParams;
-use codex_thread_store::ReadThreadParams;
-use codex_thread_store::ResumeThreadParams;
-use codex_thread_store::StoredModelContext;
-use codex_thread_store::StoredThread;
-use codex_thread_store::StoredThreadHistory;
-use codex_thread_store::ThreadPage;
-use codex_thread_store::ThreadStore;
-use codex_thread_store::ThreadStoreError;
-use codex_thread_store::ThreadStoreFuture;
-use codex_thread_store::ThreadStoreResult;
-use codex_thread_store::UpdateThreadMetadataParams;
+use omc_features::Feature;
+use omc_history::RolloutItem;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_thread_store::AppendThreadItemsParams;
+use omc_thread_store::ArchiveThreadParams;
+use omc_thread_store::CreateThreadParams;
+use omc_thread_store::DeleteThreadParams;
+use omc_thread_store::ListThreadsParams;
+use omc_thread_store::LoadThreadHistoryParams;
+use omc_thread_store::PersistContext;
+use omc_thread_store::ReadThreadByRolloutPathParams;
+use omc_thread_store::ReadThreadParams;
+use omc_thread_store::ResumeThreadParams;
+use omc_thread_store::StoredModelContext;
+use omc_thread_store::StoredThread;
+use omc_thread_store::StoredThreadHistory;
+use omc_thread_store::ThreadPage;
+use omc_thread_store::ThreadStore;
+use omc_thread_store::ThreadStoreError;
+use omc_thread_store::ThreadStoreFuture;
+use omc_thread_store::ThreadStoreResult;
+use omc_thread_store::UpdateThreadMetadataParams;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::mount_sse_once_match;
 use core_test_support::responses::sse;
@@ -73,7 +73,7 @@ macro_rules! delegate_store_methods {
 }
 
 impl ThreadStore for GatedChildMetadataStore {
-    fn model_ids(&self) -> ThreadStoreResult<Arc<dyn codex_state::SessionModelIdStore>> {
+    fn model_ids(&self) -> ThreadStoreResult<Arc<dyn omc_state::SessionModelIdStore>> {
         self.inner.model_ids()
     }
 

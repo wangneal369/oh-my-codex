@@ -13,15 +13,15 @@ use crate::mention_codec::is_mention_name_char;
 use crate::mention_codec::parse_linked_tool_mention;
 use crate::skills_helpers::skill_description;
 use crate::skills_helpers::skill_display_name;
-use codex_app_server_protocol::SkillErrorInfo;
-use codex_app_server_protocol::SkillMetadata;
-use codex_app_server_protocol::SkillsListResponse;
-use codex_app_server_protocol::AppInfo;
-use codex_protocol::parse_command::ParsedCommand;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
-use codex_utils_plugins::mention_syntax::PLUGIN_TEXT_MENTION_SIGIL;
-use codex_utils_plugins::mention_syntax::TOOL_MENTION_SIGIL;
+use omc_app_server_protocol::SkillErrorInfo;
+use omc_app_server_protocol::SkillMetadata;
+use omc_app_server_protocol::SkillsListResponse;
+use omc_app_server_protocol::AppInfo;
+use omc_protocol::parse_command::ParsedCommand;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
+use omc_utils_plugins::mention_syntax::PLUGIN_TEXT_MENTION_SIGIL;
+use omc_utils_plugins::mention_syntax::TOOL_MENTION_SIGIL;
 
 impl ChatWidget {
     pub(crate) fn set_cloud_account_skills(
@@ -227,7 +227,7 @@ pub(crate) fn collect_tool_mentions(
             scan(&reply.answer);
         }
     } else {
-        for section in codex_skills::mention_sections(text) {
+        for section in omc_skills::mention_sections(text) {
             scan(&text[section]);
         }
     }

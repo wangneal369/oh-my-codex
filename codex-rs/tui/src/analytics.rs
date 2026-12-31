@@ -4,8 +4,8 @@ use crate::keymap::ListKeymap;
 use crate::tui;
 use crate::tui::FrameRequester;
 use crate::tui::TuiEvent;
-use codex_app_server_client::AppServerRequestHandle;
-use codex_protocol::openai_models::ModelPreset;
+use omc_app_server_client::AppServerRequestHandle;
+use omc_protocol::openai_models::ModelPreset;
 
 /// Selects the aggregation represented by the token activity chart.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,7 +56,7 @@ impl AnalyticsView {
         _handle: AppServerRequestHandle,
         _frame: FrameRequester,
         _models: Vec<ModelPreset>,
-        _http: codex_http_client::HttpClientFactory,
+        _http: omc_http_client::HttpClientFactory,
     ) {
         self.is_done = true;
     }

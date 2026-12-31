@@ -5,14 +5,14 @@
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
-use codex_extension_api::ContextualUserFragment;
-use codex_extension_api::PreviousWorldStateSection;
-use codex_extension_api::RenderedWorldStateFragment;
-use codex_extension_api::WorldStateSectionContribution;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::input_text;
-use codex_protocol::protocol::SKILLS_INSTRUCTIONS_CLOSE_TAG;
-use codex_protocol::protocol::SKILLS_INSTRUCTIONS_OPEN_TAG;
+use omc_extension_api::ContextualUserFragment;
+use omc_extension_api::PreviousWorldStateSection;
+use omc_extension_api::RenderedWorldStateFragment;
+use omc_extension_api::WorldStateSectionContribution;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::input_text;
+use omc_protocol::protocol::SKILLS_INSTRUCTIONS_CLOSE_TAG;
+use omc_protocol::protocol::SKILLS_INSTRUCTIONS_OPEN_TAG;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_json::json;

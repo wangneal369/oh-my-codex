@@ -2,13 +2,13 @@
 
 use super::TurnProfileState;
 use super::duration_to_u64_ms;
-use codex_analytics::IncompleteReason;
-use codex_analytics::TurnCriticalPath;
-use codex_analytics::TurnCriticalPathDurations;
-use codex_otel::TURN_CRITICAL_PATH_CAPTURE_METRIC;
-use codex_otel::TURN_CRITICAL_PATH_COMPONENT_METRIC;
-use codex_otel::TURN_CRITICAL_PATH_DURATION_METRIC;
-use codex_utils_critical_path::CriticalPath;
+use omc_analytics::IncompleteReason;
+use omc_analytics::TurnCriticalPath;
+use omc_analytics::TurnCriticalPathDurations;
+use omc_otel::TURN_CRITICAL_PATH_CAPTURE_METRIC;
+use omc_otel::TURN_CRITICAL_PATH_COMPONENT_METRIC;
+use omc_otel::TURN_CRITICAL_PATH_DURATION_METRIC;
+use omc_utils_critical_path::CriticalPath;
 use std::time::Instant;
 
 pub(super) fn critical_path(
@@ -52,10 +52,10 @@ pub(super) fn critical_path(
 
 pub(super) fn record_turn_profile_metrics(
     turn: &super::TurnContext,
-    profile: &codex_analytics::TurnProfile,
+    profile: &omc_analytics::TurnProfile,
 ) {
     let telemetry = &turn.session_telemetry;
-    let sku = codex_otel::bounded_product_sku(turn.config.apps_mcp_product_sku.as_deref())
+    let sku = omc_otel::bounded_product_sku(turn.config.apps_mcp_product_sku.as_deref())
         .unwrap_or("unknown");
     let effort = turn.effective_reasoning_effort_for_tracing();
     telemetry.counter(

@@ -7,11 +7,11 @@ use crate::chatwidget::tests::helpers::render_bottom_popup;
 use crate::dot::live::AddedMessage;
 use crate::dot::live::Batch;
 use crate::dot::live::Update;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::AccountUpdateReason;
-use codex_app_server_protocol::AccountUpdatedNotification;
-use codex_app_server_protocol::AuthMode;
-use codex_app_server_protocol::ServerNotification;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::AccountUpdateReason;
+use omc_app_server_protocol::AccountUpdatedNotification;
+use omc_app_server_protocol::AuthMode;
+use omc_app_server_protocol::ServerNotification;
 use pretty_assertions::assert_eq;
 
 /// Prefer the panel row when a message is visible in both the room and Replies.
@@ -1083,19 +1083,19 @@ pub(crate) async fn connect_with_stable_fixture_login(
     token: String,
     mode: crate::app_server_session::ThreadParamsMode,
 ) -> Result<(AppServerSession, AbortOnDropHandle<Result<()>>)> {
-    use codex_app_server_protocol::GetAuthStatusResponse;
+    use omc_app_server_protocol::GetAuthStatusResponse;
 
     let (client, mut commands, _events) =
-        codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+        omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
     // Tests of room interactions need a stable login. Auth transitions are covered separately.
     let rpc = AbortOnDropHandle::new(tokio::spawn(async move {
         while let Some(command) = commands.recv().await {
-            let codex_app_server_client::InProcessCommand::Request {
+            let omc_app_server_client::InProcessCommand::Request {
                 request,
                 response_tx,
             } = command
             else {
-                if let codex_app_server_client::InProcessCommand::Shutdown { response_tx } = command
+                if let omc_app_server_client::InProcessCommand::Shutdown { response_tx } = command
                 {
                     let _ = response_tx.send(Ok(()));
                     break;
@@ -1103,7 +1103,7 @@ pub(crate) async fn connect_with_stable_fixture_login(
                 continue;
             };
             let result = match &*request {
-                codex_app_server_protocol::ClientRequest::GetAuthStatus { .. } => {
+                omc_app_server_protocol::ClientRequest::GetAuthStatus { .. } => {
                     serde_json::to_value(GetAuthStatusResponse {
                         auth_method: Some(AuthMode::Chatgpt),
                         auth_token: Some(token.clone()),
@@ -1120,7 +1120,7 @@ pub(crate) async fn connect_with_stable_fixture_login(
     }));
     let server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::InProcess(client),
+        omc_app_server_client::AppServerClient::InProcess(client),
         mode,
     );
     Ok((server, rpc))
@@ -2724,7 +2724,7 @@ async fn dot_status_stays_by_the_draft_and_background_updates_stay_out_of_histor
     };
     Box::pin(app.handle_dot(&mut tui, &mut server, Event::Live(generation, batch))).await?;
     app.thread_ledger.current_mut().chat_widget.handle_server_notification(
-        ServerNotification::SkillsChanged(codex_app_server_protocol::SkillsChangedNotification {}),
+        ServerNotification::SkillsChanged(omc_app_server_protocol::SkillsChangedNotification {}),
         /*replay_kind*/ None,
     );
     app.thread_ledger.current_mut().chat_widget
@@ -2881,10 +2881,10 @@ async fn dot_reaction_survives_an_older_read_until_a_fresh_read_reconciles_it() 
     let (tx, mut events) = tokio::sync::mpsc::unbounded_channel();
     app.app_event_tx = crate::app_event_sender::AppEventSender::new(tx);
     install_fixture_dot(&mut app, &mut tui, client);
-    let mut config = codex_config::types::TuiKeymap::default();
-    config.list.accept = Some(codex_config::types::KeybindingsSpec::Many(vec![
-        codex_config::types::KeybindingSpec("enter".into()),
-        codex_config::types::KeybindingSpec("ctrl-x y".into()),
+    let mut config = omc_config::types::TuiKeymap::default();
+    config.list.accept = Some(omc_config::types::KeybindingsSpec::Many(vec![
+        omc_config::types::KeybindingSpec("enter".into()),
+        omc_config::types::KeybindingSpec("ctrl-x y".into()),
     ]));
     app.keymap = crate::keymap::RuntimeKeymap::from_config(&config).unwrap();
     app.update_chat_keymap(config);

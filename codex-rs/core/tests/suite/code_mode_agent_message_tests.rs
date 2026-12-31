@@ -1,14 +1,14 @@
 //! Exec-spawned tasks retain their originating turn's attribution and plaintext input.
 
 use anyhow::Result;
-use codex_core::ThreadEvictionOutcome;
-use codex_core::ThreadEvictionPolicy;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_features::Feature;
-use codex_protocol::openai_models::ToolMode;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::turn_input::TurnInputRequest;
-use codex_protocol::user_input::UserInput;
+use omc_core::ThreadEvictionOutcome;
+use omc_core::ThreadEvictionPolicy;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_features::Feature;
+use omc_protocol::openai_models::ToolMode;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::turn_input::TurnInputRequest;
+use omc_protocol::user_input::UserInput;
 use core_test_support::ThreadIdle;
 use core_test_support::responses::canonical_turn_metadata;
 use core_test_support::responses::ev_assistant_message;

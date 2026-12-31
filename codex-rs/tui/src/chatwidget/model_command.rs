@@ -6,9 +6,9 @@ use super::slash_command_args;
 use crate::app_event::AppEvent;
 use crate::history_cell;
 use crate::slash_command::SlashCommand;
-use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
-use codex_protocol::openai_models::ModelPreset;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
+use omc_protocol::openai_models::ModelPreset;
+use omc_protocol::openai_models::ReasoningEffort;
 
 #[derive(Default)]
 struct ModelCommandArgs {
@@ -155,7 +155,7 @@ impl ChatWidget {
             crate::model_catalog::supports_persistent(model)
                 && (self.thread_params_mode != crate::ThreadParamsMode::Cloud
                     || model.model_specialty.as_deref()
-                        != Some(codex_protocol::openai_models::MODEL_SPECIALTY_CYBER))
+                        != Some(omc_protocol::openai_models::MODEL_SPECIALTY_CYBER))
         })
     }
 

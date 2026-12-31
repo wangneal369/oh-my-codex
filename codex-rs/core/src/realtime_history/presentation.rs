@@ -2,13 +2,13 @@
 
 use super::RealtimeHistoryState;
 use super::StreamingAgentMessage;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::items::DynamicToolCallStatus;
-use codex_protocol::items::McpToolCallStatus;
-use codex_protocol::items::TurnItem;
-use codex_protocol::protocol::SubAgentActivityKind;
-use codex_protocol::realtime::BemItemPresentation;
-use codex_protocol::realtime::RealtimeItem;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::items::DynamicToolCallStatus;
+use omc_protocol::items::McpToolCallStatus;
+use omc_protocol::items::TurnItem;
+use omc_protocol::protocol::SubAgentActivityKind;
+use omc_protocol::realtime::BemItemPresentation;
+use omc_protocol::realtime::RealtimeItem;
 
 const INLINE_MARKDOWN_DIRECTIVE: &str = "::codex-realtime-inline{}";
 const INLINE_VISUALIZATION_DIRECTIVE: &str = "::codex-inline-vis{";

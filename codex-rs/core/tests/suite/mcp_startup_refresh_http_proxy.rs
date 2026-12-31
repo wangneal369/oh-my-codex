@@ -1,7 +1,7 @@
-use codex_core::EnvironmentConfig;
-use codex_core::EnvironmentMcpPolicy;
-use codex_core::TurnInputRequest;
-use codex_core::windows_sandbox::WindowsSandboxLevelExt;
+use omc_core::EnvironmentConfig;
+use omc_core::EnvironmentMcpPolicy;
+use omc_core::TurnInputRequest;
+use omc_core::windows_sandbox::WindowsSandboxLevelExt;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -9,28 +9,28 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use anyhow::Result;
-use codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
-use codex_config::McpServerConfig;
-use codex_config::McpServerOAuthConfig;
-use codex_config::McpServerTransportConfig;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_core::ConfigRefreshOutcome;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_features::Feature;
-use codex_mcp::McpServerKey;
-use codex_mcp::McpSnapshotDetail;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::mcp_policy::McpServerIdentity;
-use codex_protocol::mcp_policy::McpServerRequirement;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
-use codex_utils_path_uri::PathUri;
+use omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
+use omc_config::McpServerConfig;
+use omc_config::McpServerOAuthConfig;
+use omc_config::McpServerTransportConfig;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_core::ConfigRefreshOutcome;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_features::Feature;
+use omc_mcp::McpServerKey;
+use omc_mcp::McpSnapshotDetail;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::mcp_policy::McpServerIdentity;
+use omc_protocol::mcp_policy::McpServerRequirement;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
+use omc_utils_path_uri::PathUri;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
@@ -137,15 +137,15 @@ async fn local_mcp_startup_and_refresh_use_configured_http_client() -> Result<()
         let _apps_server = AppsTestServer::mount(&proxy).await?;
         let mut command = Command::new(std::env::current_exe()?);
         command.arg("--exact").arg(TEST_NAME);
-        for &key in codex_network_proxy::PROXY_ENV_KEYS {
+        for &key in omc_network_proxy::PROXY_ENV_KEYS {
             command.env_remove(key);
         }
         command
             .env(PROXY_TEST_SUBPROCESS_ENV_VAR, "1")
             .env("HTTP_PROXY", proxy.uri())
             .env("http_proxy", proxy.uri())
-            .env("NO_PROXY", codex_network_proxy::DEFAULT_NO_PROXY_VALUE)
-            .env("no_proxy", codex_network_proxy::DEFAULT_NO_PROXY_VALUE);
+            .env("NO_PROXY", omc_network_proxy::DEFAULT_NO_PROXY_VALUE)
+            .env("no_proxy", omc_network_proxy::DEFAULT_NO_PROXY_VALUE);
 
         let output = command.output().await?;
         let requests = proxy
@@ -337,7 +337,7 @@ async fn check_skill_dependency_install(
 
         let mut command = Command::new(std::env::current_exe()?);
         command.arg("--exact").arg(test_name);
-        for &key in codex_network_proxy::PROXY_ENV_KEYS {
+        for &key in omc_network_proxy::PROXY_ENV_KEYS {
             command.env_remove(key);
         }
         command
@@ -349,8 +349,8 @@ async fn check_skill_dependency_install(
             )
             .env("HTTP_PROXY", proxy.uri())
             .env("http_proxy", proxy.uri())
-            .env("NO_PROXY", codex_network_proxy::DEFAULT_NO_PROXY_VALUE)
-            .env("no_proxy", codex_network_proxy::DEFAULT_NO_PROXY_VALUE);
+            .env("NO_PROXY", omc_network_proxy::DEFAULT_NO_PROXY_VALUE)
+            .env("no_proxy", omc_network_proxy::DEFAULT_NO_PROXY_VALUE);
 
         let output = command.output().await?;
         let requests = proxy
@@ -523,7 +523,7 @@ async fn check_skill_dependency_install(
     })
     .await;
 
-    let servers = codex_config::load_global_mcp_servers(&fixture.config.codex_home).await?;
+    let servers = omc_config::load_global_mcp_servers(&fixture.config.codex_home).await?;
     assert_eq!(
         servers
             .get(SERVER_NAME)

@@ -1,24 +1,24 @@
 use anyhow::Result;
 use app_test_support::MockResponsesConfig;
 use app_test_support::TestAppServer;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::CodexErrorInfo;
-use codex_app_server_protocol::ErrorNotification;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::ItemStartedNotification;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::ModelRerouteReason;
-use codex_app_server_protocol::ModelReroutedNotification;
-use codex_app_server_protocol::ModelVerification;
-use codex_app_server_protocol::ModelVerificationNotification;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::TurnModerationMetadataNotification;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::UserInput;
-use codex_features::Feature;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::CodexErrorInfo;
+use omc_app_server_protocol::ErrorNotification;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::ItemStartedNotification;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::ModelRerouteReason;
+use omc_app_server_protocol::ModelReroutedNotification;
+use omc_app_server_protocol::ModelVerification;
+use omc_app_server_protocol::ModelVerificationNotification;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::TurnModerationMetadataNotification;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::UserInput;
+use omc_features::Feature;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use pretty_assertions::assert_eq;
@@ -136,7 +136,7 @@ async fn cyber_policy_response_emits_typed_error_notification_v2() -> Result<()>
     assert_eq!(
         error,
         ErrorNotification {
-            error: codex_app_server_protocol::TurnError {
+            error: omc_app_server_protocol::TurnError {
                 misalignment: None,
                 message: CYBER_POLICY_MESSAGE.to_string(),
                 codex_error_info: Some(CodexErrorInfo::CyberPolicy),

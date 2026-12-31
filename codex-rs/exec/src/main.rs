@@ -15,12 +15,12 @@
 //! of the `codex-exec` binary.
 use clap::CommandFactory;
 use clap::Parser;
-use codex_arg0::Arg0DispatchPaths;
-use codex_arg0::arg0_dispatch_or_else;
-use codex_exec::Cli;
-use codex_exec::run_main;
-use codex_utils_cli::CliConfigOverrides;
-use codex_utils_cli::collect_config_overrides;
+use omc_arg0::Arg0DispatchPaths;
+use omc_arg0::arg0_dispatch_or_else;
+use omc_exec::Cli;
+use omc_exec::run_main;
+use omc_utils_cli::CliConfigOverrides;
+use omc_utils_cli::collect_config_overrides;
 use std::ffi::OsString;
 
 #[derive(Parser, Debug)]
@@ -40,7 +40,7 @@ fn parse_cli(args: impl IntoIterator<Item = impl Into<OsString>>) -> anyhow::Res
     }
     let mut inner = top_cli.inner;
     inner.shared.override_usage =
-        codex_utils_cli::OverrideUsage::capture(&top_cli.config_overrides)
+        omc_utils_cli::OverrideUsage::capture(&top_cli.config_overrides)
             .map_err(anyhow::Error::msg)?;
     inner
         .config_overrides

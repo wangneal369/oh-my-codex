@@ -408,7 +408,7 @@ async fn additional_context_logs_catalog_coverage_without_values(
     // A submitted key can have the same name as a protected section.
     let input = TurnInputRequest::user_input(vec![text("Check the submitted permissions.")])
         .with_additional_context(BTreeMap::from([("permissions".into(), entry)]));
-    let codex_core::TurnInputSubmission::Started { turn_id, .. } =
+    let omc_core::TurnInputSubmission::Started { turn_id, .. } =
         test.codex.start_or_steer_turn(input).await?
     else {
         panic!("expected a new turn");
@@ -563,7 +563,7 @@ async fn additional_context_recovers_read_and_unread_values() -> Result<()> {
         pending.function_call_output_text("first").as_deref(),
         Some("value\nalready read")
     );
-    let codex_core::SuspendTurnOutcome::Suspended { turn_id } =
+    let omc_core::SuspendTurnOutcome::Suspended { turn_id } =
         test.codex.suspend_turn_and_shutdown().await?
     else {
         anyhow::bail!("expected a suspended turn");
@@ -582,7 +582,7 @@ async fn additional_context_recovers_read_and_unread_values() -> Result<()> {
         .await?;
     resumed
         .codex
-        .recover_turn_if_idle(codex_core::RecoverTurnRequest {
+        .recover_turn_if_idle(omc_core::RecoverTurnRequest {
             turn_id,
             thread_settings: Default::default(),
             trace: None,

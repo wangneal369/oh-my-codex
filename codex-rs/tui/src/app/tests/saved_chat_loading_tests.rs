@@ -20,21 +20,21 @@ async fn docked_replay_finishes_while_skills_refresh_is_pending() -> Result<()> 
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     let mut session = test_thread_session(parent, app.config.cwd.to_path_buf());
-    session.cwd = codex_utils_path_uri::PathUri::parse("file:///D:/Workspace")?;
+    session.cwd = omc_utils_path_uri::PathUri::parse("file:///D:/Workspace")?;
     app.configure_test_session(session);
-    let cwd = codex_utils_path_uri::PathUri::parse("file:///D:/workspace")?;
+    let cwd = omc_utils_path_uri::PathUri::parse("file:///D:/workspace")?;
 
     let (client, mut commands, _events) =
-        codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+        omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
     let (pending_tx, mut pending_rx) = tokio::sync::mpsc::unbounded_channel();
     let proxy = tokio::spawn(async move {
         while let Some(command) = commands.recv().await {
             match command {
-                codex_app_server_client::InProcessCommand::Request {
+                omc_app_server_client::InProcessCommand::Request {
                     request,
                     response_tx,
                 } => {
-                    let codex_app_server_protocol::ClientRequest::SkillsList { params, .. } =
+                    let omc_app_server_protocol::ClientRequest::SkillsList { params, .. } =
                         *request
                     else {
                         panic!("unexpected request: {request:?}");
@@ -48,7 +48,7 @@ async fn docked_replay_finishes_while_skills_refresh_is_pending() -> Result<()> 
                         let _ = response_tx.send(Ok(Ok(serde_json::json!({"data": []}))));
                     });
                 }
-                codex_app_server_client::InProcessCommand::Shutdown { response_tx } => {
+                omc_app_server_client::InProcessCommand::Shutdown { response_tx } => {
                     let _ = response_tx.send(Ok(()));
                     break;
                 }
@@ -59,7 +59,7 @@ async fn docked_replay_finishes_while_skills_refresh_is_pending() -> Result<()> 
     });
     let mut app_server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::InProcess(client),
+        omc_app_server_client::AppServerClient::InProcess(client),
         crate::app_server_session::ThreadParamsMode::Embedded,
     );
     let deadline = std::time::Duration::from_secs(/*secs*/ 5);
@@ -154,16 +154,16 @@ async fn saved_chat_retry_and_supersession_with_pending_requests() -> Result<()>
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     let (client, mut commands, _events) =
-        codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+        omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
     let (requests, mut held) = tokio::sync::mpsc::unbounded_channel();
     let proxy = tokio::spawn(async move {
         while let Some(command) = commands.recv().await {
             match command {
-                codex_app_server_client::InProcessCommand::Request {
+                omc_app_server_client::InProcessCommand::Request {
                     request,
                     response_tx,
                 } => {
-                    let codex_app_server_protocol::ClientRequest::ThreadRead { params, .. } =
+                    let omc_app_server_protocol::ClientRequest::ThreadRead { params, .. } =
                         *request
                     else {
                         panic!("unexpected request: {request:?}");
@@ -175,7 +175,7 @@ async fn saved_chat_retry_and_supersession_with_pending_requests() -> Result<()>
                     tokio::spawn(async move {
                         wait.await.expect("release the read");
                         let _ = response_tx.send(Ok(Err(
-                            codex_app_server_protocol::JSONRPCErrorError {
+                            omc_app_server_protocol::JSONRPCErrorError {
                                 code: -32000,
                                 message: "thread not loaded: offline".to_string(),
                                 data: None,
@@ -183,7 +183,7 @@ async fn saved_chat_retry_and_supersession_with_pending_requests() -> Result<()>
                         )));
                     });
                 }
-                codex_app_server_client::InProcessCommand::Shutdown { response_tx } => {
+                omc_app_server_client::InProcessCommand::Shutdown { response_tx } => {
                     let _ = response_tx.send(Ok(()));
                     break;
                 }
@@ -194,7 +194,7 @@ async fn saved_chat_retry_and_supersession_with_pending_requests() -> Result<()>
     });
     let mut server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        codex_app_server_client::AppServerClient::InProcess(client),
+        omc_app_server_client::AppServerClient::InProcess(client),
         crate::app_server_session::ThreadParamsMode::Embedded,
     );
     let backend_id = server.backend_id();
@@ -266,9 +266,9 @@ async fn saved_chat_retry_and_supersession_with_pending_requests() -> Result<()>
             // A delete from another client revokes the opener before its response is installed.
             app.handle_app_server_event(
                 &server,
-                codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+                omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
                     ServerNotification::ThreadDeleted(
-                        codex_app_server_protocol::ThreadDeletedNotification {
+                        omc_app_server_protocol::ThreadDeletedNotification {
                             thread_id: expected.to_string(),
                         },
                     ),

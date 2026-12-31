@@ -2,10 +2,10 @@
 
 use crate::ActorReviewer;
 use crate::host::RootWorker;
-use codex_core::ThreadManager;
-use codex_message_board::AgentMessageBoard;
-use codex_message_board::ExportedChannel;
-use codex_protocol::ThreadId;
+use omc_core::ThreadManager;
+use omc_message_board::AgentMessageBoard;
+use omc_message_board::ExportedChannel;
+use omc_protocol::ThreadId;
 use serde::Serialize;
 use serde::Serializer;
 use serde_json::Value;

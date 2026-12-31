@@ -1,10 +1,10 @@
 use anyhow::Result;
-use codex_core::CodexThread;
-use codex_core::TurnInputRequest;
-use codex_core::compact::SUMMARIZATION_PROMPT;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::user_input::UserInput;
+use omc_core::CodexThread;
+use omc_core::TurnInputRequest;
+use omc_core::compact::SUMMARIZATION_PROMPT;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::user_input::UserInput;
 use core_test_support::responses::ResponsesRequest;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;
@@ -67,7 +67,7 @@ async fn window_id_advances_after_compact_persists_on_resume_and_resets_on_fork(
         .thread_manager
         .fork_legacy_thread(
             /*snapshot*/ 0usize,
-            codex_core::StartThreadOptions::new(resumed.config.clone()),
+            omc_core::StartThreadOptions::new(resumed.config.clone()),
             rollout_path,
         )
         .await?;

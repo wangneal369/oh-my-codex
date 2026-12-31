@@ -4,50 +4,50 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use codex_config::config_toml::ResponseProcessMode;
-use codex_core::CodexThread;
-use codex_core::InputWaitOutcome;
-use codex_core::StartIfIdleSubmission;
-use codex_core::StartThreadOptions;
-use codex_core::TurnInput;
-use codex_core::TurnInputRequest;
-use codex_core::TurnInputSubmission;
-use codex_core::TurnStartOptions;
-use codex_core::config::CurrentTimeReminderConfig;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::StepPreparationInput;
-use codex_extension_api::ToolContributor;
-use codex_extension_items::ExtensionItem;
-use codex_extension_items::sleep::SleepItem;
-use codex_features::Feature;
-use codex_history::RolloutItem;
-use codex_login::CodexAuth;
-use codex_protocol::AgentPath;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::dynamic_tools::DynamicToolCallOutputContentItem;
-use codex_protocol::dynamic_tools::DynamicToolFunctionSpec;
-use codex_protocol::dynamic_tools::DynamicToolResponse;
-use codex_protocol::dynamic_tools::DynamicToolSpec;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::AgentMessageInputContent;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookRunStatus;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::turn_input::CyberAccessProgram;
-use codex_protocol::user_input::UserInput;
+use omc_config::config_toml::ResponseProcessMode;
+use omc_core::CodexThread;
+use omc_core::InputWaitOutcome;
+use omc_core::StartIfIdleSubmission;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInput;
+use omc_core::TurnInputRequest;
+use omc_core::TurnInputSubmission;
+use omc_core::TurnStartOptions;
+use omc_core::config::CurrentTimeReminderConfig;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::StepPreparationInput;
+use omc_extension_api::ToolContributor;
+use omc_extension_items::ExtensionItem;
+use omc_extension_items::sleep::SleepItem;
+use omc_features::Feature;
+use omc_history::RolloutItem;
+use omc_login::CodexAuth;
+use omc_protocol::AgentPath;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::dynamic_tools::DynamicToolCallOutputContentItem;
+use omc_protocol::dynamic_tools::DynamicToolFunctionSpec;
+use omc_protocol::dynamic_tools::DynamicToolResponse;
+use omc_protocol::dynamic_tools::DynamicToolSpec;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::AgentMessageInputContent;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookRunStatus;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::turn_input::CyberAccessProgram;
+use omc_protocol::user_input::UserInput;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
 use core_test_support::context_snapshot::SnapshotEntry;
@@ -513,13 +513,13 @@ async fn wait_for_sleep_item_completed(codex: &CodexThread, call_id: &str, durat
 
 struct SleepingRootExtension;
 
-impl codex_extension_api::ThreadLifecycleContributor<codex_core::config::Config>
+impl omc_extension_api::ThreadLifecycleContributor<omc_core::config::Config>
     for SleepingRootExtension
 {
     fn on_thread_start<'a>(
         &'a self,
-        input: codex_extension_api::ThreadStartInput<'a, codex_core::config::Config>,
-    ) -> codex_extension_api::ExtensionFuture<'a, ()> {
+        input: omc_extension_api::ThreadStartInput<'a, omc_core::config::Config>,
+    ) -> omc_extension_api::ExtensionFuture<'a, ()> {
         Box::pin(async move {
             input.thread_store.insert(SleepItem {
                 id: "clock-wait-1".to_string(),
@@ -570,7 +570,7 @@ async fn queue_only_agent_mail_wakes_root_with_previous_turn_context(
     )
     .await;
     let mut extensions =
-        codex_extension_api::ExtensionRegistryBuilder::<codex_core::config::Config>::new();
+        omc_extension_api::ExtensionRegistryBuilder::<omc_core::config::Config>::new();
     let wake_on_mail = matches!(delivery, MailDelivery::HostedIdle);
     if !wake_on_mail {
         extensions.thread_lifecycle_contributor(Arc::new(SleepingRootExtension));
@@ -730,10 +730,10 @@ async fn queue_only_agent_mail_wakes_root_with_previous_turn_context(
             RolloutItem::ResponseItem(envelope)
                 if matches!(
                     &envelope.item,
-                    codex_protocol::models::ResponseItem::AgentMessage { content, .. }
+                    omc_protocol::models::ResponseItem::AgentMessage { content, .. }
                         if content.iter().any(|content| matches!(
                             content,
-                            codex_protocol::models::AgentMessageInputContent::InputText { text }
+                            omc_protocol::models::AgentMessageInputContent::InputText { text }
                                 if text == CHILD_MESSAGE
                         ))
                 )
@@ -1265,7 +1265,7 @@ async fn any_new_input_interrupts_sleep(input: WaitInput) {
         .expect("read rollout");
     let persisted_sleep_items = rollout
         .lines()
-        .filter_map(|line| codex_rollout::parse_rollout_line(line).ok())
+        .filter_map(|line| omc_rollout::parse_rollout_line(line).ok())
         .filter_map(|line| match line.item {
             RolloutItem::EventMsg {
                 event: EventMsg::ItemCompleted(event),
@@ -1596,7 +1596,7 @@ async fn hosted_mail_during_final_answer_wakes_root_on_next_turn() -> anyhow::Re
         response_completed_chunks("wake"),
     ])
     .await;
-    let mut extensions = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut extensions = omc_extension_api::ExtensionRegistryBuilder::new();
     extensions.thread_lifecycle_contributor(Arc::new(super::agent_control::HostRuntime));
     let test = test_codex()
         .with_extensions(Arc::new(extensions.build()))
@@ -1814,7 +1814,7 @@ async fn steer_interrupts_and_drains_websocket(
     ]])
     .await;
     let accounting = Arc::new(super::rollout_budget::HostAccounting::default());
-    let mut extensions = codex_extension_api::ExtensionRegistryBuilder::new();
+    let mut extensions = omc_extension_api::ExtensionRegistryBuilder::new();
     extensions.thread_lifecycle_contributor(accounting.clone());
     let test = test_codex()
         .with_extensions(Arc::new(extensions.build()))
@@ -1830,7 +1830,7 @@ async fn steer_interrupts_and_drains_websocket(
                 .permissions
                 .set_workspace_roots(config.workspace_roots.clone());
             config.permissions.approval_policy =
-                codex_core::config::Constrained::allow_any(AskForApproval::Never);
+                omc_core::config::Constrained::allow_any(AskForApproval::Never);
             config
                 .permissions
                 .set_permission_profile(PermissionProfile::workspace_write())

@@ -2,19 +2,19 @@
 
 use super::*;
 use crate::ReviewMetadata;
-use codex_analytics::AnalyticsEventsClient;
-use codex_analytics::GuardianApprovalRequestSource;
-use codex_analytics::GuardianReviewedAction;
-use codex_extension_api::ExtensionData;
-use codex_otel::SessionTelemetry;
-use codex_protocol::ThreadId;
-use codex_protocol::approvals::GuardianAssessmentAction;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::items::ModelInvocationContext;
-use codex_protocol::openai_models::CatalogModel;
-use codex_protocol::openai_models::GuardianScope;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::SessionSource;
+use omc_analytics::AnalyticsEventsClient;
+use omc_analytics::GuardianApprovalRequestSource;
+use omc_analytics::GuardianReviewedAction;
+use omc_extension_api::ExtensionData;
+use omc_otel::SessionTelemetry;
+use omc_protocol::ThreadId;
+use omc_protocol::approvals::GuardianAssessmentAction;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::items::ModelInvocationContext;
+use omc_protocol::openai_models::CatalogModel;
+use omc_protocol::openai_models::GuardianScope;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::SessionSource;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::sync::atomic::AtomicBool;
@@ -53,7 +53,7 @@ impl ReviewHost for GatedHost {
     type Prepared = ReviewDeadline;
     type Evidence = ();
 
-    fn permissions(&self) -> Option<codex_guardian_context::PermissionContext> {
+    fn permissions(&self) -> Option<omc_guardian_context::PermissionContext> {
         None
     }
     async fn servicing_turn(&self) -> Option<(String, Arc<ModelInfo>)> {
@@ -265,7 +265,7 @@ async fn review_handles_async_approval_and_timeout(state: ApprovalState) {
             .then(|| ReviewDeadline::from_timeout(Some(crate::REVIEW_TIMEOUT))),
         model: Arc::new(CatalogModel {
             model: Arc::new(model),
-            origin: codex_protocol::openai_models::ModelOrigin::ExplicitConfig,
+            origin: omc_protocol::openai_models::ModelOrigin::ExplicitConfig,
         }),
         telemetry: &telemetry,
         log_assessments: false,

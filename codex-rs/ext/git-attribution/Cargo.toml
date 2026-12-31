@@ -1,11 +1,11 @@
 [package]
 edition.workspace = true
 license.workspace = true
-name = "codex-git-attribution"
+name = "omc-git-attribution"
 version.workspace = true
 
 [lib]
-name = "codex_git_attribution"
+name = "omc_git_attribution"
 path = "src/lib.rs"
 doctest = false
 
@@ -13,12 +13,12 @@ doctest = false
 workspace = true
 
 [dependencies]
-codex-extension-api = { workspace = true }
-codex-features = { workspace = true }
-codex-http-client = { workspace = true }
-codex-login = { workspace = true }
-codex-model-provider = { workspace = true }
-codex-runtime-agent-instance = { workspace = true }
+omc-extension-api = { workspace = true }
+omc-features = { workspace = true }
+omc-http-client = { workspace = true }
+omc-login = { workspace = true }
+omc-model-provider = { workspace = true }
+omc-runtime-agent-instance = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["rt", "time"] }
 tokio-util = { workspace = true, features = ["rt"] }

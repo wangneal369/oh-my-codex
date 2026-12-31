@@ -1,6 +1,6 @@
 use super::*;
 use anyhow::Result;
-use codex_protocol::protocol::TurnAbortReason;
+use omc_protocol::protocol::TurnAbortReason;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -117,7 +117,7 @@ fn client_response_jsonrpc_parts_preserve_serialization_errors() {
     let request_id = RequestId::Integer(7);
     let response = v1::GetConversationSummaryResponse {
         summary: v1::ConversationSummary {
-            conversation_id: codex_protocol::ThreadId::from_u128(/*value*/ 7),
+            conversation_id: omc_protocol::ThreadId::from_u128(/*value*/ 7),
             path: PathBuf::from(OsString::from_vec(vec![0xff])),
             preview: String::new(),
             timestamp: None,
@@ -125,7 +125,7 @@ fn client_response_jsonrpc_parts_preserve_serialization_errors() {
             model_provider: String::new(),
             cwd: PathBuf::new(),
             cli_version: String::new(),
-            source: codex_protocol::protocol::SessionSource::Exec,
+            source: omc_protocol::protocol::SessionSource::Exec,
             git_info: None,
         },
     };

@@ -1,10 +1,10 @@
 use super::*;
 use crate::marketplace_upgrade::upgrade_configured_git_marketplaces;
-use codex_config::ConfigLayerEntry;
-use codex_config::ConfigLayerSource;
-use codex_config::RequirementSource;
-use codex_config::RequirementsLayerEntry;
-use codex_config::compose_requirements;
+use omc_config::ConfigLayerEntry;
+use omc_config::ConfigLayerSource;
+use omc_config::RequirementSource;
+use omc_config::RequirementsLayerEntry;
+use omc_config::compose_requirements;
 use pretty_assertions::assert_eq;
 use std::fs;
 #[cfg(target_os = "windows")]
@@ -62,7 +62,7 @@ fn config_layer_stack_with_user_config(
     .expect("requirements should be present");
     let requirements_toml = with_sources.clone().into_toml();
     let requirements =
-        codex_config::ConfigRequirements::try_from(with_sources).expect("normalize requirements");
+        omc_config::ConfigRequirements::try_from(with_sources).expect("normalize requirements");
     let layers = user_config
         .map(|(contents, file)| {
             vec![ConfigLayerEntry::new(

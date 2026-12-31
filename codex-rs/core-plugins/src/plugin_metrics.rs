@@ -1,11 +1,11 @@
 use crate::script_attribution::ResolvedPluginScript;
 use crate::script_attribution::normalized_relative_script_path;
-use codex_exec_server::ExecutorFileSystem;
-use codex_plugin::PluginId;
-use codex_protocol::items::is_safe_plugin_relative_path;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server::ExecutorFileSystem;
+use omc_plugin::PluginId;
+use omc_protocol::items::is_safe_plugin_relative_path;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;

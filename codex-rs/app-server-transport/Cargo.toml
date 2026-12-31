@@ -1,11 +1,11 @@
 [package]
-name = "codex-app-server-transport"
+name = "omc-app-server-transport"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [lib]
-name = "codex_app_server_transport"
+name = "omc_app_server_transport"
 path = "src/lib.rs"
 doctest = false
 
@@ -13,8 +13,8 @@ doctest = false
 workspace = true
 
 [dependencies]
-codex-http-client = { workspace = true }
-codex-websocket-client = { workspace = true }
+omc-http-client = { workspace = true }
+omc-websocket-client = { workspace = true }
 axum = { workspace = true, default-features = false, features = [
     "http1",
     "json",
@@ -22,20 +22,20 @@ axum = { workspace = true, default-features = false, features = [
     "ws",
 ] }
 base64 = { workspace = true }
-codex-api = { workspace = true }
-codex-app-server-protocol = { workspace = true }
-codex-features = { workspace = true }
-codex-login = { workspace = true }
-codex-model-provider = { workspace = true }
-codex-protocol = { workspace = true }
-codex-runtime-agent-instance = { workspace = true }
-codex-state = { workspace = true }
-codex-uds = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-home-dir = { workspace = true }
-codex-utils-path = { workspace = true }
-codex-utils-rustls-provider = { workspace = true }
-codex-websocket-auth = { workspace = true }
+omc-api = { workspace = true }
+omc-app-server-protocol = { workspace = true }
+omc-features = { workspace = true }
+omc-login = { workspace = true }
+omc-model-provider = { workspace = true }
+omc-protocol = { workspace = true }
+omc-runtime-agent-instance = { workspace = true }
+omc-state = { workspace = true }
+omc-uds = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-home-dir = { workspace = true }
+omc-utils-path = { workspace = true }
+omc-utils-rustls-provider = { workspace = true }
+omc-websocket-auth = { workspace = true }
 futures = { workspace = true }
 gethostname = { workspace = true }
 httpdate = { workspace = true }
@@ -75,8 +75,8 @@ anyhow = { workspace = true }
 core_test_support = { workspace = true }
 wiremock = { workspace = true }
 chrono = { workspace = true }
-codex-config = { workspace = true }
-codex-core = { workspace = true }
+omc-config = { workspace = true }
+omc-core = { workspace = true }
 pretty_assertions = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }

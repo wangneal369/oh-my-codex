@@ -61,8 +61,8 @@ pub(crate) use crate::tui::event_stream::TuiEventStream;
 #[cfg(unix)]
 use crate::tui::job_control::SuspendContext;
 use crate::tui::screen_size::ScreenSizePolicy;
-use codex_config::types::NotificationCondition;
-use codex_config::types::NotificationMethod;
+use omc_config::types::NotificationCondition;
+use omc_config::types::NotificationMethod;
 
 mod alternate_screen;
 mod event_stream;
@@ -151,7 +151,7 @@ mod tests {
     use super::should_emit_notification;
     use crate::custom_terminal::Terminal as CustomTerminal;
     use crate::test_backend::VT100Backend;
-    use codex_config::types::NotificationCondition;
+    use omc_config::types::NotificationCondition;
     use ratatui::layout::Position;
     use ratatui::layout::Rect;
     use ratatui::text::Line;

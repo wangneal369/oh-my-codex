@@ -4,12 +4,12 @@ use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use codex_api::AuthError;
-use codex_api::AuthHeadersFuture;
-use codex_api::AuthProvider;
-use codex_api::SharedAuthProvider;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
+use omc_api::AuthError;
+use omc_api::AuthHeadersFuture;
+use omc_api::AuthProvider;
+use omc_api::SharedAuthProvider;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
 use http::HeaderMap;
 use tokio::sync::Semaphore;
 
@@ -28,10 +28,10 @@ pub fn chatgpt_auth_provider(
     let unidentified_headers = if identity_complete {
         None
     } else {
-        Some(codex_model_provider::auth_provider_from_auth(expected_auth).to_auth_headers()?)
+        Some(omc_model_provider::auth_provider_from_auth(expected_auth).to_auth_headers()?)
     };
     Ok(Arc::new(ReloadingChatgptAuthProvider {
-        managed: codex_model_provider::auth_provider_from_auth_manager(
+        managed: omc_model_provider::auth_provider_from_auth_manager(
             Arc::clone(&auth_manager),
             expected_auth,
         ),
@@ -93,7 +93,7 @@ impl ReloadingChatgptAuthProvider {
                     .to_string(),
             ));
         }
-        let headers = codex_model_provider::auth_provider_from_auth(&auth).to_auth_headers()?;
+        let headers = omc_model_provider::auth_provider_from_auth(&auth).to_auth_headers()?;
         if self
             .unidentified_headers
             .as_ref()
@@ -131,7 +131,7 @@ impl AuthProvider for ReloadingChatgptAuthProvider {
     fn refresh_after_unauthorized(
         &self,
         rejected_headers: HeaderMap,
-    ) -> codex_api::AuthRefreshFuture<'_> {
+    ) -> omc_api::AuthRefreshFuture<'_> {
         Box::pin(async move {
             self.resolve(Some(rejected_headers.clone()))
                 .await

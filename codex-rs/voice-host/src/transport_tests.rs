@@ -2,7 +2,7 @@
 mod network;
 
 use super::*;
-use codex_realtime_webrtc::CallBootstrap;
+use omc_realtime_webrtc::CallBootstrap;
 use pretty_assertions::assert_eq;
 use tokio::sync::mpsc;
 use webrtc::data_channel::RTCDataChannelState;

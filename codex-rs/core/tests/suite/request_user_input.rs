@@ -1,22 +1,22 @@
 #![allow(clippy::unwrap_used)]
 
-use codex_core::TurnInputRequest;
+use omc_core::TurnInputRequest;
 use core_test_support::AnswerPrompt;
 use core_test_support::test_codex::local_requests;
 use std::collections::HashMap;
 
-use codex_features::Feature;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Settings;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::request_user_input::RequestUserInputAnswer;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_protocol::user_input::UserInput;
+use omc_features::Feature;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Settings;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::request_user_input::RequestUserInputAnswer;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_protocol::user_input::UserInput;
 use core_test_support::TempDirExt;
 use core_test_support::responses;
 use core_test_support::responses::ResponsesRequest;
@@ -84,7 +84,7 @@ async fn request_user_input_round_trip_for_mode(mode: ModeKind) -> anyhow::Resul
         .with_model_info_override("user-input-model", |model| {
             model.supports_search_tool = true;
             model.use_responses_lite = false;
-            model.tool_mode = Some(codex_protocol::openai_models::ToolMode::Direct);
+            model.tool_mode = Some(omc_protocol::openai_models::ToolMode::Direct);
         });
     let TestCodex {
         codex,
@@ -486,7 +486,7 @@ text(await tools[tool.name]({questions: [{
     let test = test_codex()
         .with_model("user-input-model")
         .with_model_info_override("user-input-model", |model| {
-            model.tool_mode = Some(codex_protocol::openai_models::ToolMode::CodeMode);
+            model.tool_mode = Some(omc_protocol::openai_models::ToolMode::CodeMode);
             model.supports_search_tool = false;
             model.use_responses_lite = false;
         })

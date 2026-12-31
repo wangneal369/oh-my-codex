@@ -19,7 +19,7 @@ enabled = false
     )?;
     let config = ConfigBuilder::default()
         .codex_home(home.path().into())
-        .loader_overrides(codex_config::LoaderOverrides::without_managed_config_for_tests())
+        .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
         .build()
         .await?;
     let mut server = crate::start_embedded_app_server_for_picker(&config).await?;
@@ -62,7 +62,7 @@ proxy_url = "http://127.0.0.1:43128"
     )?;
     let proxied = ConfigBuilder::default()
         .codex_home(home.path().to_path_buf())
-        .loader_overrides(codex_config::LoaderOverrides::without_managed_config_for_tests())
+        .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
         .build()
         .await?;
     assert!(proxied.permissions.network.is_some());
@@ -338,7 +338,7 @@ async fn custom_permission_selection_scenario() -> Result<()> {
         .permission_profile_for_cwd(&settings.thread_settings.cwd.clone().try_into()?)?;
     assert!(matches!(
         settings.thread_settings.sandbox_policy,
-        codex_app_server_protocol::SandboxPolicy::WorkspaceWrite { .. }
+        omc_app_server_protocol::SandboxPolicy::WorkspaceWrite { .. }
     ));
     app.enqueue_thread_notification(
         thread_id,
@@ -374,7 +374,7 @@ async fn custom_permission_selection_scenario() -> Result<()> {
     let settings = next_thread_settings_updated(&mut server, thread_id).await;
     assert!(matches!(
         settings.thread_settings.sandbox_policy,
-        codex_app_server_protocol::SandboxPolicy::ReadOnly { .. }
+        omc_app_server_protocol::SandboxPolicy::ReadOnly { .. }
     ));
     app.enqueue_thread_notification(
         thread_id,
@@ -530,7 +530,7 @@ async fn accepted_permissions_survive_directory_change_before_notification() -> 
         crate::legacy_core::config::set_project_trust_level(
             app.config.codex_home.as_path(),
             &destination,
-            codex_protocol::config_types::TrustLevel::Trusted,
+            omc_protocol::config_types::TrustLevel::Trusted,
         )
         .map_err(|err| color_eyre::eyre::eyre!(err.to_string()))?;
         let mut server = crate::start_embedded_app_server_for_picker(&app.config).await?;

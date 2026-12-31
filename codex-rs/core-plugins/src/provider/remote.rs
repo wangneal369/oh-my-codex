@@ -7,9 +7,9 @@ use crate::PluginsManager;
 use crate::ToolSuggestDiscoverablePlugin;
 use crate::ToolSuggestPluginDiscoveryInput;
 use crate::remote::InstalledPluginDisplayAssets;
-use codex_app_server_protocol::PluginAvailability;
-use codex_app_server_protocol::PluginInstallPolicy;
-use codex_login::CodexAuth;
+use omc_app_server_protocol::PluginAvailability;
+use omc_app_server_protocol::PluginInstallPolicy;
+use omc_login::CodexAuth;
 use futures::future::BoxFuture;
 use std::collections::HashSet;
 

@@ -3,8 +3,8 @@
 use super::*;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use codex_app_server_protocol::FsReadFileResponse;
-use codex_app_server_protocol::RequestId;
+use omc_app_server_protocol::FsReadFileResponse;
+use omc_app_server_protocol::RequestId;
 use pretty_assertions::assert_eq;
 
 #[test]

@@ -1,5 +1,5 @@
 [package]
-name = "codex-agent-message-board-host"
+name = "omc-agent-message-board-host"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,13 +13,13 @@ workspace = true
 
 [dependencies]
 chrono = { workspace = true }
-codex-agent-message-board-client = { workspace = true }
-codex-agent-message-board-extension = { workspace = true }
-codex-core = { workspace = true }
-codex-extension-api = { workspace = true }
-codex-features = { workspace = true }
-codex-message-board = { workspace = true }
-codex-protocol = { workspace = true }
-codex-state = { workspace = true }
-codex-thread-store = { workspace = true }
+omc-agent-message-board-client = { workspace = true }
+omc-agent-message-board-extension = { workspace = true }
+omc-core = { workspace = true }
+omc-extension-api = { workspace = true }
+omc-features = { workspace = true }
+omc-message-board = { workspace = true }
+omc-protocol = { workspace = true }
+omc-state = { workspace = true }
+omc-thread-store = { workspace = true }
 futures = { workspace = true }

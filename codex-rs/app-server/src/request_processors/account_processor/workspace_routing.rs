@@ -1,16 +1,16 @@
 //! Local-only account reading without ChatGPT workspace routing discovery.
 
 use super::*;
-use codex_config::ConfigLoadError;
-use codex_core::config::ProjectLayers::FromSession;
-use codex_core::config::ProjectLayers::Refreshed;
-use codex_http_client::NetworkPolicyDenied;
-use codex_login::WorkspaceRouting;
-use codex_login::WorkspaceRoutingRequest;
-use codex_login::WorkspaceRoutingResolver;
-use codex_model_provider::ProviderAccount;
-use codex_model_provider::ProviderAccountError;
-use codex_model_provider::ProviderAccountState;
+use omc_config::ConfigLoadError;
+use omc_core::config::ProjectLayers::FromSession;
+use omc_core::config::ProjectLayers::Refreshed;
+use omc_http_client::NetworkPolicyDenied;
+use omc_login::WorkspaceRouting;
+use omc_login::WorkspaceRoutingRequest;
+use omc_login::WorkspaceRoutingResolver;
+use omc_model_provider::ProviderAccount;
+use omc_model_provider::ProviderAccountError;
+use omc_model_provider::ProviderAccountState;
 use std::future::Future;
 use std::io;
 use std::pin::Pin;

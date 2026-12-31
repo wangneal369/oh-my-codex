@@ -6,11 +6,11 @@ use anyhow::Context;
 use anyhow::Result;
 use app_test_support::ChatGptAuthFixture;
 use app_test_support::write_chatgpt_auth;
-use codex_config::ConfigLoadOptions;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_core::config::load_config_toml_with_layer_stack;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_cargo_bin::cargo_bin;
+use omc_config::ConfigLoadOptions;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_core::config::load_config_toml_with_layer_stack;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_cargo_bin::cargo_bin;
 use pretty_assertions::assert_eq;
 #[cfg(target_os = "linux")]
 use pretty_assertions::assert_ne;
@@ -103,7 +103,7 @@ credential_masking = true
     }]}});
     let read = r#"printf '%s\n' "$GH_TOKEN"; cat "$1""#;
     let Some((_, output)) = run_cloud_sandbox_command(
-        &cargo_bin("codex")?,
+        &cargo_bin("omc")?,
         &["-P", "managed-cloud", "--include-managed-config"],
         bundle,
         |cmd| {
@@ -173,11 +173,11 @@ files = [{{ path = {file:?}, url_prefixes = ["https://api.example/"] }}]
     // same adjacent bwrap executable it can discover in a local build.
     let codex = if std::env::var_os("CARGO_BIN_EXE_bwrap").is_some() {
         for name in ["codex", "bwrap"] {
-            codex_utils_cargo_bin::copy_executable(&cargo_bin(name)?, &dir.path().join(name))?;
+            omc_utils_cargo_bin::copy_executable(&cargo_bin(name)?, &dir.path().join(name))?;
         }
         dir.path().join("codex")
     } else {
-        cargo_bin("codex")?
+        cargo_bin("omc")?
     };
     let Some((_, output)) = run_cloud_sandbox_command(
         &codex,
@@ -236,9 +236,9 @@ files = [
 "#
         ),
     )?;
-    let mut cli = Command::new(cargo_bin("codex")?);
+    let mut cli = Command::new(cargo_bin("omc")?);
     cli.current_dir(home.path())
-        .env("CODEX_HOME", home.path())
+        .env("OMC_HOME", home.path())
         .args(["sandbox", "-P", "build", "--", "true"]);
     let output = cli.output()?;
     assert!(!output.status.success());
@@ -251,7 +251,7 @@ files = [
 }
 
 async fn run_cloud_sandbox(args: &[&str], bundle: Value) -> Result<Option<TempDir>> {
-    let codex = cargo_bin("codex")?;
+    let codex = cargo_bin("omc")?;
     let Some((home, output)) = run_cloud_sandbox_command(&codex, args, bundle, |cmd| {
         cmd.arg(&codex).arg("--version");
     })
@@ -331,7 +331,7 @@ async fn run_cloud_sandbox_command(
     let chatgpt_base_url_override = format!("chatgpt_base_url=\"{chatgpt_base_url}\"");
     let mut cli = Command::new(codex);
     cli.current_dir(codex_home.path())
-        .env("CODEX_HOME", codex_home.path())
+        .env("OMC_HOME", codex_home.path())
         .env("NO_PROXY", "127.0.0.1,localhost")
         .env("no_proxy", "127.0.0.1,localhost")
         .env_remove("CODEX_ACCESS_TOKEN")

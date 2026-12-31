@@ -334,7 +334,7 @@ fn retained_dot_search_match_keeps_frame_after_resize() {
         .unwrap();
     Arc::make_mut(&mut dot.message).content.attachments.push(
         crate::dot::transport::Attachment::Thread {
-            thread_id: codex_protocol::ThreadId::new().to_string(),
+            thread_id: omc_protocol::ThreadId::new().to_string(),
         },
     );
     let cells = vec![
@@ -1453,7 +1453,7 @@ fn find_expands_only_the_match_and_preserves_manual_disclosures() {
                         /*exit_code*/ 0,
                         String::new(),
                     )),
-                    source: codex_app_server_protocol::CommandExecutionSource::Agent,
+                    source: omc_app_server_protocol::CommandExecutionSource::Agent,
                     start_time: None,
                     duration: None,
                     interaction_input: None,
@@ -1731,7 +1731,7 @@ fn find_reveals_hidden_command_output_and_restores_compact_presentation() {
             output: Some(crate::exec_cell::CommandOutput::new(
                 /*exit_code*/ 0, output,
             )),
-            source: codex_app_server_protocol::CommandExecutionSource::Agent,
+            source: omc_app_server_protocol::CommandExecutionSource::Agent,
             start_time: None,
             duration: None,
             interaction_input: None,

@@ -21,10 +21,10 @@ use std::sync::Weak;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_config::McpServerOAuthConfig;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_keyring_store::DefaultKeyringStore;
-use codex_keyring_store::KeyringStore;
+use omc_config::McpServerOAuthConfig;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_keyring_store::DefaultKeyringStore;
+use omc_keyring_store::KeyringStore;
 use futures::future::BoxFuture;
 use oauth2::TokenResponse;
 use rmcp::transport::auth::AuthError;

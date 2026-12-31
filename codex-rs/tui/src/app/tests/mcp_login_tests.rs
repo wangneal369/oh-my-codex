@@ -1,8 +1,8 @@
 //! Regression coverage for overlapping starts, replacement attempts, and thread-scoped results.
 use super::*;
 use crate::app::event_dispatch::PendingMcpLoginStart;
-use codex_app_server_protocol::McpServerOauthLoginCompletedNotification;
-use codex_app_server_protocol::McpServerOauthLoginResponse;
+use omc_app_server_protocol::McpServerOauthLoginCompletedNotification;
+use omc_app_server_protocol::McpServerOauthLoginResponse;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -94,7 +94,7 @@ async fn mcp_login_retry_suppresses_old_completion_and_late_browser_open() {
     for (login_id, success) in [("old", false), ("new", true), ("early-peer", true)] {
         app.handle_app_server_event(
             &server,
-            codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+            omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
                 ServerNotification::McpServerOauthLoginCompleted(
                     McpServerOauthLoginCompletedNotification {
                         name: "enterprise".into(),
@@ -139,7 +139,7 @@ async fn mcp_login_retry_suppresses_old_completion_and_late_browser_open() {
     // A cancellation delivered after the replacement response is stale as well.
     app.handle_app_server_event(
         &server,
-        codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+        omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
             ServerNotification::McpServerOauthLoginCompleted(
                 McpServerOauthLoginCompletedNotification {
                     name: "enterprise".into(),
@@ -168,7 +168,7 @@ async fn mcp_login_retry_suppresses_old_completion_and_late_browser_open() {
     {
         app.handle_app_server_event(
             &server,
-            codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+            omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
                 ServerNotification::McpServerOauthLoginCompleted(
                     McpServerOauthLoginCompletedNotification {
                         name: name.into(),
@@ -211,7 +211,7 @@ async fn mcp_login_results_survive_thread_switch_and_session_refresh() {
             .insert("login".into(), ("enterprise".into(), None));
         app.handle_app_server_event(
             &server,
-            codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+            omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
                 ServerNotification::McpServerOauthLoginCompleted(
                     McpServerOauthLoginCompletedNotification {
                         name: "enterprise".into(),
@@ -268,7 +268,7 @@ async fn rejected_mcp_login_retry_preserves_previous_result() {
     });
     app.handle_app_server_event(
         &server,
-        codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+        omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
             ServerNotification::McpServerOauthLoginCompleted(
                 McpServerOauthLoginCompletedNotification {
                     name: "enterprise".into(),
@@ -365,14 +365,14 @@ async fn resolved_sign_in_ignores_stale_back_and_late_reply() -> Result<()> {
     assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("Reconnect GitHub."));
 
     let resolved = ServerNotification::ServerRequestResolved(
-        codex_app_server_protocol::ServerRequestResolvedNotification {
+        omc_app_server_protocol::ServerRequestResolvedNotification {
             thread_id: github.to_string(),
             request_id: request_id.clone(),
         },
     );
     app.handle_app_server_event(
         &server,
-        codex_app_server_client::AppServerEvent::ServerNotification(Box::new(resolved)),
+        omc_app_server_client::AppServerEvent::ServerNotification(Box::new(resolved)),
     )
     .await;
     let remaining = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80);
@@ -388,7 +388,7 @@ async fn resolved_sign_in_ignores_stale_back_and_late_reply() -> Result<()> {
     let late_reply = Op::ResolveAppSignIn {
         server_name: "codex_apps".to_string(),
         request_id,
-        decision: codex_app_server_protocol::McpServerElicitationAction::Decline,
+        decision: omc_app_server_protocol::McpServerElicitationAction::Decline,
     };
     assert!(
         app.try_resolve_app_server_request(github, &late_reply)

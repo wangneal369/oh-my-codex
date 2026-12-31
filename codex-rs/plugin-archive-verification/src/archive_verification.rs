@@ -16,7 +16,7 @@ use serde_json::Value;
 use std::fmt;
 use std::time::Instant;
 
-use codex_http_client::RequestBuilder;
+use omc_http_client::RequestBuilder;
 use http::HeaderMap;
 use std::future::Future;
 
@@ -291,7 +291,7 @@ impl RemotePluginArchiveDownload {
         plugin_scope: &'static str,
         failure_reason: &'static str,
     ) {
-        if let Some(metrics) = codex_otel::global() {
+        if let Some(metrics) = omc_otel::global() {
             let tags = [
                 ("plugin_scope", plugin_scope),
                 ("failure_reason", failure_reason),
@@ -372,7 +372,7 @@ impl RemotePluginArchiveDownload {
                 reason
             }
         };
-        if let Some(metrics) = codex_otel::global() {
+        if let Some(metrics) = omc_otel::global() {
             let tags = [
                 ("outcome", outcome),
                 ("archive_kind", archive_kind),

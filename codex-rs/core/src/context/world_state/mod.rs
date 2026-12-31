@@ -28,22 +28,22 @@ use crate::context::ContextualUserFragment;
 use crate::context::TokenBudgetContext;
 use crate::session::SubmittedAdditionalContext;
 use crate::session::turn_context::TurnContext;
-use codex_extension_api::PreviousWorldStateSection;
-use codex_extension_api::RenderedWorldStateFragment;
-use codex_extension_api::WorldStateSectionContribution;
-use codex_features::Feature;
-use codex_otel::AdditionalContextKeyEvent;
-use codex_otel::SessionTelemetry;
-use codex_otel::WorldStateKeyEvent;
-use codex_protocol::ThreadId;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::protocol::AdditionalContextEntry;
-use codex_protocol::protocol::AdditionalContextKind;
-use codex_thread_context_ids::ThreadContextIds;
-use codex_utils_string::serialized_json_bytes;
+use omc_extension_api::PreviousWorldStateSection;
+use omc_extension_api::RenderedWorldStateFragment;
+use omc_extension_api::WorldStateSectionContribution;
+use omc_features::Feature;
+use omc_otel::AdditionalContextKeyEvent;
+use omc_otel::SessionTelemetry;
+use omc_otel::WorldStateKeyEvent;
+use omc_protocol::ThreadId;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::protocol::AdditionalContextEntry;
+use omc_protocol::protocol::AdditionalContextKind;
+use omc_thread_context_ids::ThreadContextIds;
+use omc_utils_string::serialized_json_bytes;
 use indexmap::IndexMap;
 use serde::Deserialize;
 use serde::Serialize;
@@ -405,7 +405,7 @@ struct WorldStateContextFragment {
 }
 
 impl ContextualUserFragment for WorldStateContextFragment {
-    fn content_metadata(&self) -> codex_protocol::models::ContentItemMetadata {
+    fn content_metadata(&self) -> omc_protocol::models::ContentItemMetadata {
         self.fragment.metadata().clone()
     }
 

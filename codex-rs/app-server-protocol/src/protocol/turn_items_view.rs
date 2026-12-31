@@ -2,7 +2,7 @@
 
 use super::v2::ThreadItemPayload;
 use super::v2::TurnItemsView;
-use codex_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::FunctionCallOutputBody;
 use std::borrow::Borrow;
 
 impl TurnItemsView {

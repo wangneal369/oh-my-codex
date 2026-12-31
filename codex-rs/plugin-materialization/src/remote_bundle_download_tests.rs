@@ -2,9 +2,9 @@
 
 use super::*;
 use crate::remote::RemotePluginClientCache;
-use codex_features::RuntimeAuthMode;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
+use omc_features::RuntimeAuthMode;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
 use pretty_assertions::assert_eq;
 use wiremock::Mock;
 use wiremock::MockServer;

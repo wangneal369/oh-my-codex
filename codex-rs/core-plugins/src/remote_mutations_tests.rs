@@ -7,8 +7,8 @@ use crate::test_support::load_plugins_config;
 use crate::test_support::test_auth_manager;
 use crate::test_support::test_plugins_manager_with_auth_manager;
 use crate::test_support::write_file;
-use codex_protocol::auth::AuthMode;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::auth::AuthMode;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::sync::atomic::AtomicBool;
@@ -119,8 +119,8 @@ async fn uninstall_serializes_backend_mutations_and_preserves_cache_on_failure()
 /// Metadata-body cancellation would not exercise the separate request these tests protect.
 #[derive(Clone)]
 struct TransferHttpClients {
-    delegate: codex_http_client::RouteAwareClientPool,
-    controller: codex_http_client::NetworkPolicyController,
+    delegate: omc_http_client::RouteAwareClientPool,
+    controller: omc_http_client::NetworkPolicyController,
     switch_before_storage: Arc<AtomicBool>,
     api_origin: String,
     storage_origin: String,
@@ -141,7 +141,7 @@ impl crate::http_client_selector::HttpClientSelector for TransferHttpClients {
         })
     }
 
-    fn request(&self, method: http::Method, url: &str) -> codex_http_client::RequestBuilder {
+    fn request(&self, method: http::Method, url: &str) -> omc_http_client::RequestBuilder {
         if url.starts_with("https://storage.example/")
             && self.switch_before_storage.swap(false, Ordering::SeqCst)
         {
@@ -149,7 +149,7 @@ impl crate::http_client_selector::HttpClientSelector for TransferHttpClients {
             policy.invalidate();
             assert!(self.controller.publish(
                 policy.revision(),
-                codex_http_client::DestinationPolicy::Unrestricted,
+                omc_http_client::DestinationPolicy::Unrestricted,
             ));
         }
         self.delegate.request(
@@ -163,8 +163,8 @@ impl crate::http_client_selector::HttpClientSelector for TransferHttpClients {
         &self,
         method: http::Method,
         url: &str,
-        binding: &codex_http_client::NetworkPolicy,
-    ) -> Option<codex_http_client::RequestBuilder> {
+        binding: &omc_http_client::NetworkPolicy,
+    ) -> Option<omc_http_client::RequestBuilder> {
         Some(
             self.delegate
                 .with_account_binding(binding)?
@@ -172,7 +172,7 @@ impl crate::http_client_selector::HttpClientSelector for TransferHttpClients {
         )
     }
 
-    fn outbound_proxy_policy(&self) -> codex_http_client::OutboundProxyPolicy {
+    fn outbound_proxy_policy(&self) -> omc_http_client::OutboundProxyPolicy {
         self.delegate.outbound_proxy_policy()
     }
 }
@@ -189,21 +189,21 @@ struct PluginTransferTest {
 impl PluginTransferTest {
     async fn new(
         home: &std::path::Path,
-        mode: codex_features::RuntimeAuthMode,
+        mode: omc_features::RuntimeAuthMode,
         switch: bool,
     ) -> Self {
         use base64::Engine;
-        use codex_http_client::ClientRouteClass;
-        use codex_http_client::DestinationPolicy;
-        use codex_http_client::HttpClientFactory;
-        use codex_http_client::NetworkPolicyController;
-        use codex_http_client::OutboundProxyPolicy;
-        use codex_http_client::RouteAwareClientPool;
-        use codex_runtime_agent_instance::AgentHostAuthorization;
-        use codex_runtime_agent_instance::RuntimeAuthManager;
-        use codex_runtime_agent_instance::RuntimeAuthSlot;
-        use codex_runtime_agent_instance::RuntimeRegistrationMetadata;
-        use codex_runtime_agent_instance::RuntimeRole;
+        use omc_http_client::ClientRouteClass;
+        use omc_http_client::DestinationPolicy;
+        use omc_http_client::HttpClientFactory;
+        use omc_http_client::NetworkPolicyController;
+        use omc_http_client::OutboundProxyPolicy;
+        use omc_http_client::RouteAwareClientPool;
+        use omc_runtime_agent_instance::AgentHostAuthorization;
+        use omc_runtime_agent_instance::RuntimeAuthManager;
+        use omc_runtime_agent_instance::RuntimeAuthSlot;
+        use omc_runtime_agent_instance::RuntimeRegistrationMetadata;
+        use omc_runtime_agent_instance::RuntimeRole;
 
         let api = MockServer::start().await;
         let storage = MockServer::start().await;
@@ -229,7 +229,7 @@ impl PluginTransferTest {
             /*chatgpt_plan_type*/ None,
         )
         .unwrap();
-        let credentials = codex_login::AuthManager::from_auth_for_testing(auth.clone());
+        let credentials = omc_login::AuthManager::from_auth_for_testing(auth.clone());
         let slot = RuntimeAuthSlot::default();
         slot.set(Arc::new(RuntimeAuthManager::new(
             Arc::clone(&credentials),
@@ -296,7 +296,7 @@ impl PluginTransferTest {
         }
     }
 
-    async fn verify(&self, account_changed: bool, mode: codex_features::RuntimeAuthMode) {
+    async fn verify(&self, account_changed: bool, mode: omc_features::RuntimeAuthMode) {
         assert!(!self.switch_before_storage.load(Ordering::SeqCst));
         self.api.verify().await;
         let storage_requests = self.storage.received_requests().await.unwrap();
@@ -316,11 +316,11 @@ impl PluginTransferTest {
             }
             let authorization = request.headers["authorization"].to_str().unwrap();
             match mode {
-                codex_features::RuntimeAuthMode::DualHeader => {
+                omc_features::RuntimeAuthMode::DualHeader => {
                     assert!(authorization.starts_with("Bearer "));
                     assert!(request.headers.contains_key("x-openai-agent-assertion"));
                 }
-                codex_features::RuntimeAuthMode::AssertionOnly => {
+                omc_features::RuntimeAuthMode::AssertionOnly => {
                     assert!(authorization.starts_with("AgentAssertion "));
                     assert!(!request.headers.contains_key("x-openai-agent-assertion"));
                 }
@@ -331,9 +331,9 @@ impl PluginTransferTest {
 
 #[tokio::test]
 async fn plugin_share_keeps_account_binding_through_storage_upload() {
-    use codex_features::RuntimeAuthMode;
-    use codex_http_client::NetworkPolicyDenied;
-    use codex_http_client::RouteAwareRequestError;
+    use omc_features::RuntimeAuthMode;
+    use omc_http_client::NetworkPolicyDenied;
+    use omc_http_client::RouteAwareRequestError;
 
     for mode in [RuntimeAuthMode::DualHeader, RuntimeAuthMode::AssertionOnly] {
         for account_changed in [false, true] {
@@ -398,9 +398,9 @@ async fn plugin_share_keeps_account_binding_through_storage_upload() {
 
 #[tokio::test]
 async fn plugin_install_keeps_account_binding_through_storage_download() {
-    use codex_features::RuntimeAuthMode;
-    use codex_http_client::NetworkPolicyDenied;
-    use codex_http_client::RouteAwareRequestError;
+    use omc_features::RuntimeAuthMode;
+    use omc_http_client::NetworkPolicyDenied;
+    use omc_http_client::RouteAwareRequestError;
 
     for mode in [RuntimeAuthMode::DualHeader, RuntimeAuthMode::AssertionOnly] {
         for account_changed in [false, true] {

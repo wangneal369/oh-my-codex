@@ -3,9 +3,9 @@
 
 use super::AppServerNotifications;
 use anyhow::Context;
-use codex_protocol::AgentPath;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::InterAgentCommunication;
+use omc_protocol::AgentPath;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::InterAgentCommunication;
 use futures::SinkExt;
 use futures::StreamExt;
 use pretty_assertions::assert_eq;

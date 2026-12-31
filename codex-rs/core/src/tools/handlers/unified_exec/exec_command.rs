@@ -29,19 +29,19 @@ use crate::unified_exec::UnifiedExecError;
 use crate::unified_exec::UnifiedExecProcessManager;
 use crate::unified_exec::generate_chunk_id;
 use crate::unified_exec::output::CapturedStream;
-use codex_code_mode::CodeModeToolResult;
-use codex_features::Feature;
-use codex_otel::EXEC_COMMAND_INITIAL_OUTPUT_COLLECTION_COUNT_METRIC;
-use codex_otel::EXEC_COMMAND_INITIAL_OUTPUT_COLLECTION_TOTAL_METRIC;
-use codex_otel::SessionTelemetry;
-use codex_otel::TOOL_CALL_UNIFIED_EXEC_METRIC;
-use codex_protocol::models::ResponseInputItem;
-use codex_tools::JsonSchema;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
-use codex_utils_output_truncation::approx_token_count;
-use codex_utils_path_uri::PathUri;
-use codex_utils_string::truncate_middle_chars;
+use omc_code_mode::CodeModeToolResult;
+use omc_features::Feature;
+use omc_otel::EXEC_COMMAND_INITIAL_OUTPUT_COLLECTION_COUNT_METRIC;
+use omc_otel::EXEC_COMMAND_INITIAL_OUTPUT_COLLECTION_TOTAL_METRIC;
+use omc_otel::SessionTelemetry;
+use omc_otel::TOOL_CALL_UNIFIED_EXEC_METRIC;
+use omc_protocol::models::ResponseInputItem;
+use omc_tools::JsonSchema;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
+use omc_utils_output_truncation::approx_token_count;
+use omc_utils_path_uri::PathUri;
+use omc_utils_string::truncate_middle_chars;
 use serde_json::Value;
 
 use super::super::shell_spec::ShellToolContext;
@@ -173,7 +173,7 @@ impl ToolExecutor<ToolInvocation> for ExecCommandHandler {
         true
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(self.handle_call(invocation))
     }
 }

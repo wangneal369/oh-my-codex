@@ -5,27 +5,27 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
-use codex_core::TurnInputRequest;
-use codex_core::shell::default_user_shell;
-use codex_features::Feature;
-use codex_models_manager::bundled_models_response;
-use codex_models_manager::collaboration_mode_presets::builtin_collaboration_mode_presets;
-use codex_models_manager::manager::StaticModelsManager;
-use codex_prompts::render_model_instructions;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::config_types::Settings;
-use codex_protocol::config_types::WebSearchMode;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::ENVIRONMENT_CONTEXT_OPEN_TAG;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
+use omc_core::TurnInputRequest;
+use omc_core::shell::default_user_shell;
+use omc_features::Feature;
+use omc_models_manager::bundled_models_response;
+use omc_models_manager::collaboration_mode_presets::builtin_collaboration_mode_presets;
+use omc_models_manager::manager::StaticModelsManager;
+use omc_prompts::render_model_instructions;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::config_types::Settings;
+use omc_protocol::config_types::WebSearchMode;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::ENVIRONMENT_CONTEXT_OPEN_TAG;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
 use core_test_support::TempDirExt;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_response_created;
@@ -158,7 +158,7 @@ async fn prompt_tools_are_consistent_across_requests(
         ModelsResponse {
             models: vec![model],
         },
-        codex_models_manager::ModelOrigin::ExplicitConfig,
+        omc_models_manager::ModelOrigin::ExplicitConfig,
     ));
 
     let server = start_mock_server().await;

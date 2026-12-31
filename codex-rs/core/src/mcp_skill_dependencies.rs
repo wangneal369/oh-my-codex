@@ -2,37 +2,37 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use codex_config::McpServerConfig;
-use codex_config::McpServerOAuthConfig;
-use codex_config::McpServerTransportConfig;
-use codex_config::load_global_mcp_servers;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_login::default_client::is_first_party_originator;
-use codex_login::default_client::originator;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::request_user_input::RequestUserInputArgs;
-use codex_protocol::request_user_input::RequestUserInputQuestion;
-use codex_protocol::request_user_input::RequestUserInputQuestionOption;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_rmcp_client::McpOAuthClientRegistration;
-use codex_rmcp_client::OAuthDiscoveryTimeout;
-use codex_rmcp_client::StreamableHttpRedirectMode;
-use codex_rmcp_client::perform_oauth_login;
+use omc_config::McpServerConfig;
+use omc_config::McpServerOAuthConfig;
+use omc_config::McpServerTransportConfig;
+use omc_config::load_global_mcp_servers;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_login::default_client::is_first_party_originator;
+use omc_login::default_client::originator;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::request_user_input::RequestUserInputArgs;
+use omc_protocol::request_user_input::RequestUserInputQuestion;
+use omc_protocol::request_user_input::RequestUserInputQuestionOption;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_rmcp_client::McpOAuthClientRegistration;
+use omc_rmcp_client::OAuthDiscoveryTimeout;
+use omc_rmcp_client::StreamableHttpRedirectMode;
+use omc_rmcp_client::perform_oauth_login;
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
 use crate::config::edit::ConfigEditsBuilder;
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
-use codex_mcp::ElicitationReviewerHandle;
-use codex_mcp::McpOAuthLoginSupport;
-use codex_mcp::McpPermissionPromptAutoApproveContext;
-use codex_mcp::mcp_permission_prompt_is_auto_approved;
-use codex_mcp::oauth_login_support;
-use codex_mcp::resolve_oauth_scopes;
-use codex_mcp::should_retry_without_scopes;
-use codex_skills::SkillMetadata;
-use codex_skills::SkillToolDependency;
+use omc_mcp::ElicitationReviewerHandle;
+use omc_mcp::McpOAuthLoginSupport;
+use omc_mcp::McpPermissionPromptAutoApproveContext;
+use omc_mcp::mcp_permission_prompt_is_auto_approved;
+use omc_mcp::oauth_login_support;
+use omc_mcp::resolve_oauth_scopes;
+use omc_mcp::should_retry_without_scopes;
+use omc_skills::SkillMetadata;
+use omc_skills::SkillToolDependency;
 
 const SKILL_MCP_DEPENDENCY_PROMPT_ID: &str = "skill_mcp_dependency_install";
 const MCP_DEPENDENCY_OPTION_INSTALL: &str = "Install";
@@ -54,7 +54,7 @@ pub(crate) async fn maybe_prompt_and_install_mcp_dependencies(
     let config = turn_context.config.clone();
     if !config
         .features
-        .enabled(codex_features::Feature::SkillMcpDependencyInstall)
+        .enabled(omc_features::Feature::SkillMcpDependencyInstall)
         || mentioned_skills
             .iter()
             .flat_map(mcp_dependencies)
@@ -413,7 +413,7 @@ fn mcp_dependency_to_server_config(
                 http_headers_helper: None,
                 http_headers_helper_env_vars: None,
             },
-            environment_id: codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+            environment_id: omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
             enabled: true,
             required: false,
             startup_readiness: Default::default(),
@@ -455,7 +455,7 @@ fn mcp_dependency_to_server_config(
                 env_vars: Vec::new(),
                 cwd: None,
             },
-            environment_id: codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
+            environment_id: omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID.to_string(),
             enabled: true,
             required: false,
             startup_readiness: Default::default(),

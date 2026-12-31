@@ -5,39 +5,39 @@ use app_test_support::TestAppServer;
 use app_test_support::create_final_assistant_message_sse_response;
 use app_test_support::create_request_permissions_sse_response;
 use app_test_support::write_models_cache_with_models;
-use codex_app_server_protocol::AdditionalPermissionProfile;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::CommandExecutionApprovalDecision;
-use codex_app_server_protocol::CommandExecutionRequestApprovalResponse;
-use codex_app_server_protocol::ErrorNotification;
-use codex_app_server_protocol::FileChangeApprovalDecision;
-use codex_app_server_protocol::FileChangeRequestApprovalResponse;
-use codex_app_server_protocol::JSONRPCMessage;
-use codex_app_server_protocol::PermissionGrantScope;
-use codex_app_server_protocol::PermissionsRequestApprovalResponse;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::ServerRequestResolvedNotification;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::ThreadStatus;
-use codex_app_server_protocol::ThreadUnreadPosition;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::UserInput as V2UserInput;
-use codex_exec_server::ReadFileOptions;
-use codex_features::Feature;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_protocol::models::FileSystemPermissions;
-use codex_protocol::openai_models::ApplyPatchToolType;
-use codex_protocol::request_permissions::PermissionGrantScope as CorePermissionGrantScope;
-use codex_protocol::request_permissions::RequestPermissionProfile;
-use codex_protocol::request_permissions::RequestPermissionsResponse;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_app_server_protocol::AdditionalPermissionProfile;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::CommandExecutionApprovalDecision;
+use omc_app_server_protocol::CommandExecutionRequestApprovalResponse;
+use omc_app_server_protocol::ErrorNotification;
+use omc_app_server_protocol::FileChangeApprovalDecision;
+use omc_app_server_protocol::FileChangeRequestApprovalResponse;
+use omc_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::PermissionGrantScope;
+use omc_app_server_protocol::PermissionsRequestApprovalResponse;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::ServerRequestResolvedNotification;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::ThreadStatus;
+use omc_app_server_protocol::ThreadUnreadPosition;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::UserInput as V2UserInput;
+use omc_exec_server::ReadFileOptions;
+use omc_features::Feature;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_protocol::models::FileSystemPermissions;
+use omc_protocol::openai_models::ApplyPatchToolType;
+use omc_protocol::request_permissions::PermissionGrantScope as CorePermissionGrantScope;
+use omc_protocol::request_permissions::RequestPermissionProfile;
+use omc_protocol::request_permissions::RequestPermissionsResponse;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use core_test_support::responses;
 use core_test_support::skip_if_wine_exec;
 use pretty_assertions::assert_eq;
@@ -959,26 +959,26 @@ async fn request_permissions_round_trip() -> Result<()> {
     assert_eq!(
         requested_file_system.entries,
         Some(vec![
-            codex_app_server_protocol::FileSystemSandboxEntry {
-                path: codex_app_server_protocol::FileSystemPath::Path {
+            omc_app_server_protocol::FileSystemSandboxEntry {
+                path: omc_app_server_protocol::FileSystemPath::Path {
                     path: requested_writes[0].clone(),
                 },
-                access: codex_app_server_protocol::FileSystemAccessMode::Write,
+                access: omc_app_server_protocol::FileSystemAccessMode::Write,
             },
-            codex_app_server_protocol::FileSystemSandboxEntry {
-                path: codex_app_server_protocol::FileSystemPath::Path {
+            omc_app_server_protocol::FileSystemSandboxEntry {
+                path: omc_app_server_protocol::FileSystemPath::Path {
                     path: requested_writes[1].clone(),
                 },
-                access: codex_app_server_protocol::FileSystemAccessMode::Write,
+                access: omc_app_server_protocol::FileSystemAccessMode::Write,
             },
         ])
     );
     mcp.send_response(
         request_id,
         serde_json::to_value(PermissionsRequestApprovalResponse {
-            permissions: codex_app_server_protocol::GrantedPermissionProfile {
+            permissions: omc_app_server_protocol::GrantedPermissionProfile {
                 network: None,
-                file_system: Some(codex_app_server_protocol::AdditionalFileSystemPermissions {
+                file_system: Some(omc_app_server_protocol::AdditionalFileSystemPermissions {
                     read: None,
                     write: Some(vec![requested_writes[0].clone()]),
                     glob_scan_max_depth: None,

@@ -2,9 +2,9 @@
 //! Source distrust is never upgraded; ownership is bound before exposing the new thread.
 //! Failed startup retains the checkout and reports manual recovery until ownership is bound.
 use super::*;
-use codex_config::ConfigLoadOptions;
-use codex_exec_server::LOCAL_FS;
-use codex_git_utils::resolve_root_git_project_for_trust;
+use omc_config::ConfigLoadOptions;
+use omc_exec_server::LOCAL_FS;
+use omc_git_utils::resolve_root_git_project_for_trust;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 
@@ -38,7 +38,7 @@ async fn project_is_untrusted(bootstrap: &ConfigTomlLoadResult, cwd: &AbsolutePa
     bootstrap
         .config_toml
         .get_active_project(
-            &codex_utils_path::normalize_for_native_workdir(cwd),
+            &omc_utils_path::normalize_for_native_workdir(cwd),
             root.as_deref(),
         )
         .is_some_and(|project| project.is_untrusted())
@@ -46,8 +46,8 @@ async fn project_is_untrusted(bootstrap: &ConfigTomlLoadResult, cwd: &AbsolutePa
 
 #[derive(Clone)]
 pub(crate) struct ManagedTuiWorktree {
-    manager: codex_worktree::WorktreeManager,
-    checkout: codex_worktree::ManagedWorktree,
+    manager: omc_worktree::WorktreeManager,
+    checkout: omc_worktree::ManagedWorktree,
     // Git canonicalizes the checkout metadata. Trust also uses the original spelling.
     source_cwd: AbsolutePathBuf,
     recovery: Arc<StartupRecovery>,
@@ -141,11 +141,11 @@ async fn latest_thread_cwd(path: Option<PathBuf>, fallback: PathBuf) -> PathBuf 
     let (stop, keep_running) = tokio::sync::oneshot::channel::<()>();
     let result = tokio::task::spawn_blocking(move || {
         let reader =
-            codex_rollout::open_rollout_seekable_reader(&path, || stop.is_closed()).ok()?;
-        let mut scanner = codex_rollout::ReverseJsonlScanner::new(reader).ok()?;
+            omc_rollout::open_rollout_seekable_reader(&path, || stop.is_closed()).ok()?;
+        let mut scanner = omc_rollout::ReverseJsonlScanner::new(reader).ok()?;
         while let Some(outcome) = scanner.scan_next_rollout_line().ok()? {
-            if let codex_rollout::ScanOutcome::Parsed(codex_rollout::RolloutLine {
-                item: codex_rollout::RolloutItem::TurnContext(item),
+            if let omc_rollout::ScanOutcome::Parsed(omc_rollout::RolloutLine {
+                item: omc_rollout::RolloutItem::TurnContext(item),
                 ..
             }) = outcome
             {
@@ -174,7 +174,7 @@ pub(super) async fn prepare(
     target: &AppServerTarget,
     arg0_paths: &Arg0DispatchPaths,
     mut source_bundle: CloudConfigBundleLoader,
-    embedded_network_policy: &codex_app_server_client::EmbeddedNetworkPolicy,
+    embedded_network_policy: &omc_app_server_client::EmbeddedNetworkPolicy,
 ) -> color_eyre::Result<(Config, CloudConfigBundleLoader, ManagedTuiWorktree)> {
     let mut source_cwd = source.cwd.clone();
     let mut untrusted = source.active_project.is_untrusted();
@@ -213,7 +213,7 @@ pub(super) async fn prepare(
             source_bundle.clone(),
             Arc::new(environment),
             embedded_network_policy.clone(),
-            &mut codex_app_server_client::EmbeddedStorage::default(),
+            &mut omc_app_server_client::EmbeddedStorage::default(),
         ))
         .await?;
         let mut lookup = AppServerSession::new(
@@ -292,15 +292,15 @@ pub(super) async fn prepare(
         CloudConfigBundleLoader::default(),
     )
     .await;
-    let manager = codex_worktree::WorktreeManager::new(
-        codex_worktree::WorktreeSettings::for_cli(
+    let manager = omc_worktree::WorktreeManager::new(
+        omc_worktree::WorktreeSettings::for_cli(
             &source.codex_home,
             host.config_toml.desktop.as_ref(),
         )
         .map_err(std::io::Error::other)?,
     );
     let checkout = manager
-        .create(&codex_worktree::CreateWorktree {
+        .create(&omc_worktree::CreateWorktree {
             source_cwd: source_cwd.to_path_buf(),
             base: None,
         })
@@ -320,7 +320,7 @@ pub(super) async fn prepare(
         &source.codex_home,
         Some(&destination),
         cli_overrides.clone(),
-        codex_config::ConfigLoadOptions {
+        omc_config::ConfigLoadOptions {
             loader_overrides: loader_overrides.clone(),
             strict_config,
             cloud_config_bundle: CloudConfigBundleLoader::default(),

@@ -1315,7 +1315,7 @@ mod tests {
     fn vt100_prompt_keeps_text_element_accent_with_known_or_missing_palette() {
         use crate::history_cell::HistoryCell;
         use crate::history_cell::new_user_prompt;
-        use codex_protocol::user_input::TextElement;
+        use omc_protocol::user_input::TextElement;
 
         for colors in [
             None,

@@ -1,8 +1,8 @@
 //! Thread targeting helpers for app-server requests and notifications.
 
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ServerRequest;
-use codex_protocol::ThreadId;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ServerRequest;
+use omc_protocol::ThreadId;
 
 pub(super) fn server_request_thread_id(request: &ServerRequest) -> Option<ThreadId> {
     match request {
@@ -243,20 +243,20 @@ pub(super) mod tests {
     use super::server_notification_thread_target;
     use crate::test_support::PathBufExt;
     use crate::test_support::test_path_buf;
-    use codex_app_server_protocol::GuardianWarningNotification;
-    use codex_app_server_protocol::McpServerStartupState;
-    use codex_app_server_protocol::McpServerStatusUpdatedNotification;
-    use codex_app_server_protocol::ServerNotification;
-    use codex_app_server_protocol::ThreadAttachmentOperation;
-    use codex_app_server_protocol::ThreadAttachmentUpdatedNotification;
-    use codex_app_server_protocol::ThreadSettings;
-    use codex_app_server_protocol::ThreadSettingsUpdatedNotification;
-    use codex_app_server_protocol::WarningNotification;
-    use codex_protocol::ThreadId;
-    use codex_protocol::config_types::CollaborationMode;
-    use codex_protocol::config_types::ModeKind;
-    use codex_protocol::config_types::Settings;
-    use codex_protocol::openai_models::ReasoningEffort;
+    use omc_app_server_protocol::GuardianWarningNotification;
+    use omc_app_server_protocol::McpServerStartupState;
+    use omc_app_server_protocol::McpServerStatusUpdatedNotification;
+    use omc_app_server_protocol::ServerNotification;
+    use omc_app_server_protocol::ThreadAttachmentOperation;
+    use omc_app_server_protocol::ThreadAttachmentUpdatedNotification;
+    use omc_app_server_protocol::ThreadSettings;
+    use omc_app_server_protocol::ThreadSettingsUpdatedNotification;
+    use omc_app_server_protocol::WarningNotification;
+    use omc_protocol::ThreadId;
+    use omc_protocol::config_types::CollaborationMode;
+    use omc_protocol::config_types::ModeKind;
+    use omc_protocol::config_types::Settings;
+    use omc_protocol::openai_models::ReasoningEffort;
     use pretty_assertions::assert_eq;
 
     pub(in crate::app) fn test_thread_settings() -> ThreadSettings {
@@ -264,9 +264,9 @@ pub(super) mod tests {
             disabled_plugin_ids: Vec::new(),
             environments: None,
             cwd: test_path_buf("/tmp/thread-settings").abs().into(),
-            approval_policy: codex_app_server_protocol::AskForApproval::Never,
-            approvals_reviewer: codex_app_server_protocol::ApprovalsReviewer::User,
-            sandbox_policy: codex_app_server_protocol::SandboxPolicy::ReadOnly {
+            approval_policy: omc_app_server_protocol::AskForApproval::Never,
+            approvals_reviewer: omc_app_server_protocol::ApprovalsReviewer::User,
+            sandbox_policy: omc_app_server_protocol::SandboxPolicy::ReadOnly {
                 network_access: false,
             },
             active_permission_profile: None,

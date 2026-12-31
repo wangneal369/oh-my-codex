@@ -6,14 +6,14 @@ use std::process::Stdio;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_config::McpServerConfig;
-use codex_mcp::MCP_SANDBOX_LAUNCHER_META_KEY;
-use codex_mcp::MCP_SANDBOX_STATE_CAPABILITY;
-use codex_mcp::MCP_SANDBOX_STATE_META_CAPABILITY;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_utils_cargo_bin::cargo_bin;
-use codex_utils_process::background_command;
+use omc_config::McpServerConfig;
+use omc_mcp::MCP_SANDBOX_LAUNCHER_META_KEY;
+use omc_mcp::MCP_SANDBOX_STATE_CAPABILITY;
+use omc_mcp::MCP_SANDBOX_STATE_META_CAPABILITY;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_utils_cargo_bin::cargo_bin;
+use omc_utils_process::background_command;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::skip_if_remote;
@@ -58,7 +58,7 @@ async fn mcp_server_enforces_sandbox_state_with_codex_sandbox() -> Result<()> {
     Mock::given(method("POST"))
         .and(path("/mcp"))
         .respond_with(SandboxMcpServer {
-            codex: cargo_bin("codex")?,
+            codex: cargo_bin("omc")?,
             codex_home: sandbox_home.path().to_path_buf(),
             cwd: server_cwd.path().to_path_buf(),
         })

@@ -1,10 +1,10 @@
 use super::*;
-use codex_protocol::config_types::WebSearchContextSize;
-use codex_protocol::config_types::WebSearchFilters;
-use codex_protocol::config_types::WebSearchUserLocation;
-use codex_protocol::config_types::WebSearchUserLocationType;
-use codex_tools::ResponsesApiWebSearchFilters;
-use codex_tools::ResponsesApiWebSearchUserLocation;
+use omc_protocol::config_types::WebSearchContextSize;
+use omc_protocol::config_types::WebSearchFilters;
+use omc_protocol::config_types::WebSearchUserLocation;
+use omc_protocol::config_types::WebSearchUserLocationType;
+use omc_tools::ResponsesApiWebSearchFilters;
+use omc_tools::ResponsesApiWebSearchUserLocation;
 use pretty_assertions::assert_eq;
 
 #[test]

@@ -8,7 +8,7 @@ use crate::app_server_session::ThreadParamsMode;
 use crate::chatwidget::tests::render_bottom_popup;
 use crate::statusline_provider::test_support::advertised;
 use crate::tui::test_support::make_test_tui;
-use codex_app_server_client::AppServerClient;
+use omc_app_server_client::AppServerClient;
 use crossterm::event::KeyEvent;
 use crossterm::event::KeyEventKind;
 use crossterm::event::KeyModifiers;

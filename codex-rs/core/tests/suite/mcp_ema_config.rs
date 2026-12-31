@@ -3,15 +3,15 @@
 use std::sync::Arc;
 
 use anyhow::Result;
-use codex_config::LoaderOverrides;
-use codex_config::McpServerAuth;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::ConfigRefreshOutcome;
-use codex_core::config::ConfigBuilder;
-use codex_core::config::set_project_trust_level;
-use codex_login::CodexAuth;
-use codex_protocol::config_types::TrustLevel;
-use codex_protocol::protocol::EventMsg;
+use omc_config::LoaderOverrides;
+use omc_config::McpServerAuth;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::ConfigRefreshOutcome;
+use omc_core::config::ConfigBuilder;
+use omc_core::config::set_project_trust_level;
+use omc_login::CodexAuth;
+use omc_protocol::config_types::TrustLevel;
+use omc_protocol::protocol::EventMsg;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::test_codex::test_codex;
@@ -65,8 +65,8 @@ async fn refresh_ema_denial_clears_authority_for_configured_servers() -> Result<
         ConfigRefreshOutcome::Published
     );
     let (after, _) = fixture.codex.current_mcp_config_and_runtime_context().await;
-    let old_servers = codex_mcp::configured_mcp_servers(&before);
-    let new_servers = codex_mcp::configured_mcp_servers(&after);
+    let old_servers = omc_mcp::configured_mcp_servers(&before);
+    let new_servers = omc_mcp::configured_mcp_servers(&after);
     let old = old_servers["enterprise"]
         .ema_registration()
         .expect("original registration");
@@ -126,7 +126,7 @@ async fn enterprise_activation_respects_configuration(scenario: ActivationScenar
         ActivationScenario::OperatorEnabled => Some(true),
     };
     assert_eq!(
-        codex_mcp::configured_mcp_servers(&runtime_config)
+        omc_mcp::configured_mcp_servers(&runtime_config)
             .get("enterprise")
             .map(|server| server.enabled),
         expected_enabled,

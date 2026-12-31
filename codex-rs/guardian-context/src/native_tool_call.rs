@@ -7,8 +7,8 @@ use crate::action::APPROVAL_REQUEST_START;
 use crate::action::NATIVE_AGENT_EVIDENCE;
 use crate::composition::SectionDelivery;
 use crate::composition::SectionOutput;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ResponseItem;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ResponseItem;
 
 impl ComposedContext {
     /// The pending call before it enters reviewer history.

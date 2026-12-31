@@ -7,8 +7,8 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use codex_model_provider_info::GatewayOAuthDelivery;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_model_provider_info::GatewayOAuthDelivery;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -55,7 +55,7 @@ pub struct GatewayAuth {
 #[derive(Clone, Debug)]
 pub struct OtelSettings {
     pub headers_helper: Option<OtelHeadersHelper>,
-    pub http_client_factory: codex_http_client::HttpClientFactory,
+    pub http_client_factory: omc_http_client::HttpClientFactory,
     pub environment: String,
     pub service_name: String,
     pub service_version: String,

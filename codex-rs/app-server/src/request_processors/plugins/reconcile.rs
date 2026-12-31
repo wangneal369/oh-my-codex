@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::request_serialization::RequestSerializationQueues;
-use codex_app_server_protocol::PluginReconcileParams;
-use codex_app_server_protocol::PluginReconcileResponse;
+use omc_app_server_protocol::PluginReconcileParams;
+use omc_app_server_protocol::PluginReconcileResponse;
 
 impl PluginRequestProcessor {
     #[tracing::instrument(level = "debug", skip_all, fields(reason = ?params.reason))]

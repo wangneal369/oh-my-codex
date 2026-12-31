@@ -2,27 +2,27 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::Weak;
 
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::ConfigLayerSource;
-use codex_config::McpServerConfig;
-use codex_config::McpServerDisabledReason;
-use codex_config::RequirementSource;
-use codex_config::RequirementsLayerEntry;
-use codex_config::compose_requirements_for_hostname;
-use codex_config::format_config_layer_source;
-use codex_config::host_name;
-use codex_config::loader::LocalConfigLayers;
-use codex_config::loader::LocalTomlLayer;
-use codex_config::loader::LocalTomlLayerStack;
-use codex_config::loader::load_local_config_layers;
-use codex_exec_server_protocol::EnvironmentConfigLayer;
-use codex_exec_server_protocol::EnvironmentConfigLayerStack;
-use codex_exec_server_protocol::EnvironmentConfigReadParams;
-use codex_exec_server_protocol::EnvironmentConfigReadResponse;
-use codex_file_system::ExecutorFileSystem;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_home_dir::find_codex_home;
-use codex_utils_path_uri::PathUri;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::ConfigLayerSource;
+use omc_config::McpServerConfig;
+use omc_config::McpServerDisabledReason;
+use omc_config::RequirementSource;
+use omc_config::RequirementsLayerEntry;
+use omc_config::compose_requirements_for_hostname;
+use omc_config::format_config_layer_source;
+use omc_config::host_name;
+use omc_config::loader::LocalConfigLayers;
+use omc_config::loader::LocalTomlLayer;
+use omc_config::loader::LocalTomlLayerStack;
+use omc_config::loader::load_local_config_layers;
+use omc_exec_server_protocol::EnvironmentConfigLayer;
+use omc_exec_server_protocol::EnvironmentConfigLayerStack;
+use omc_exec_server_protocol::EnvironmentConfigReadParams;
+use omc_exec_server_protocol::EnvironmentConfigReadResponse;
+use omc_file_system::ExecutorFileSystem;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_home_dir::find_codex_home;
+use omc_utils_path_uri::PathUri;
 use tokio::sync::watch;
 use tokio::time::Instant;
 
@@ -92,7 +92,7 @@ fn include_startup_preference(
             LocalTomlLayer {
                 source: ConfigLayerSource::SessionFlags,
                 base_dir: cwd.clone(),
-                toml: codex_config::build_cli_overrides_layer(&[(
+                toml: omc_config::build_cli_overrides_layer(&[(
                     "features.prefer_mxc".to_string(),
                     toml::Value::Boolean(prefer_mxc),
                 )]),
@@ -262,7 +262,7 @@ impl Environment {
                 ExecServerError::Protocol(format!("invalid executor-local MCP config: {error}"))
             })?;
             config.retain(|key, _| key == "mcp_servers");
-            codex_config::merge_toml_values(&mut merged, &toml::Value::Table(config));
+            omc_config::merge_toml_values(&mut merged, &toml::Value::Table(config));
         }
         let mut servers = merged
             .get("mcp_servers")

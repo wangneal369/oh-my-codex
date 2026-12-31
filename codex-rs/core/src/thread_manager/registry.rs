@@ -5,11 +5,11 @@
 use crate::CodexThread;
 use crate::ConfigRefreshOutcome;
 use crate::config::Config;
-use codex_async_utils::pending_completion;
-use codex_config::CloudConfigBundleBinding;
-use codex_config::CloudConfigBundleBindingStatus;
-use codex_config::GuardianPolicySnapshot;
-use codex_protocol::ThreadId;
+use omc_async_utils::pending_completion;
+use omc_config::CloudConfigBundleBinding;
+use omc_config::CloudConfigBundleBindingStatus;
+use omc_config::GuardianPolicySnapshot;
+use omc_protocol::ThreadId;
 use futures::future::BoxFuture;
 use futures::future::join_all;
 use std::collections::HashMap;

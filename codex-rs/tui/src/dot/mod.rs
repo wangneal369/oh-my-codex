@@ -24,14 +24,14 @@ use uuid::Uuid;
 pub(crate) enum OpenOrigin {
     CommandCenter(Uuid),
     Conversation,
-    SideConversation(codex_protocol::ThreadId),
+    SideConversation(omc_protocol::ThreadId),
 }
 
 /// Bound to the originating widget so leaving or cancelling it aborts the room fetch.
 pub(crate) struct Opening {
     pub generation: Uuid,
     pub target: Option<String>,
-    pub source: Option<codex_protocol::ThreadId>,
+    pub source: Option<omc_protocol::ThreadId>,
     pub displayed: Option<String>,
     pub display_name: Option<String>,
     pub origin: OpenOrigin,
@@ -70,7 +70,7 @@ pub(crate) enum Event {
     Links(Uuid, Uuid, Vec<session::Link>),
     Automations(Uuid, Uuid, transport::automation::Lookup),
     IdentityChanged(Uuid),
-    RestoreCodingView(codex_protocol::ThreadId),
+    RestoreCodingView(omc_protocol::ThreadId),
     Older(Uuid, anyhow::Result<transport::Page>),
     Live(Uuid, live::Batch),
     Retry(Uuid),

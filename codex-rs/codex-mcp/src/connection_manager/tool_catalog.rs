@@ -8,7 +8,7 @@ use std::time::Instant;
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::anyhow;
-use codex_config::McpStartupReadiness;
+use omc_config::McpStartupReadiness;
 use futures::FutureExt;
 use futures::future::join_all;
 use tracing::Instrument;
@@ -94,7 +94,7 @@ impl Drop for StartupWaitOutcome {
 }
 
 fn is_search_tool(tool: &ToolInfo) -> bool {
-    tool.connector_id.as_deref() == Some(codex_api::SEARCH_MCP_CONNECTOR_ID)
+    tool.connector_id.as_deref() == Some(omc_api::SEARCH_MCP_CONNECTOR_ID)
 }
 
 impl McpServerView {
@@ -516,7 +516,7 @@ impl McpConnectionSet {
             target: "codex_otel.trace_safe",
             tracing::Level::INFO
         );
-        let product_sku = codex_otel::bounded_product_sku(Some(
+        let product_sku = omc_otel::bounded_product_sku(Some(
             config
                 .apps_mcp_product_sku
                 .as_deref()

@@ -2,33 +2,33 @@ use super::thread_input::can_accept_direct_input;
 use super::thread_input::ensure_direct_input_allowed;
 use super::*;
 use chrono::Utc;
-use codex_app_server_protocol::FunctionCallOutputKind;
-use codex_app_server_protocol::ImageReference as V2ImageReference;
-use codex_app_server_protocol::ThreadEnvironmentAttachParams;
-use codex_app_server_protocol::ThreadEnvironmentAttachResponse;
-use codex_app_server_protocol::ThreadGuardianAssessment;
-use codex_app_server_protocol::ThreadGuardianReviewParams;
-use codex_app_server_protocol::ThreadGuardianReviewResponse;
-use codex_app_server_protocol::ThreadItem;
-use codex_app_server_protocol::ThreadPrepareApprovedPlanParams;
-use codex_app_server_protocol::ThreadPrepareApprovedPlanResponse;
-use codex_core::guardian_review::RecordedReviewMode;
-use codex_protocol::AgentPath;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::models::AgentMessageInputContent;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ImageReference as CoreImageReference;
-use codex_protocol::protocol::TurnEnvironmentRequests;
-use codex_protocol::protocol::TurnSettingsUpdate;
-use codex_protocol::protocol::TurnSettingsUpdateOutcome;
-use codex_protocol::turn_input::AnnotatedResponseItem;
-use codex_protocol::turn_input::InjectedResponseItem;
-use codex_protocol::turn_input::ItemRetention;
-use codex_protocol::turn_input::ResponseItemAnnotations;
-use codex_utils_path_uri::PathUri;
+use omc_app_server_protocol::FunctionCallOutputKind;
+use omc_app_server_protocol::ImageReference as V2ImageReference;
+use omc_app_server_protocol::ThreadEnvironmentAttachParams;
+use omc_app_server_protocol::ThreadEnvironmentAttachResponse;
+use omc_app_server_protocol::ThreadGuardianAssessment;
+use omc_app_server_protocol::ThreadGuardianReviewParams;
+use omc_app_server_protocol::ThreadGuardianReviewResponse;
+use omc_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadPrepareApprovedPlanParams;
+use omc_app_server_protocol::ThreadPrepareApprovedPlanResponse;
+use omc_core::guardian_review::RecordedReviewMode;
+use omc_protocol::AgentPath;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::models::AgentMessageInputContent;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ImageReference as CoreImageReference;
+use omc_protocol::protocol::TurnEnvironmentRequests;
+use omc_protocol::protocol::TurnSettingsUpdate;
+use omc_protocol::protocol::TurnSettingsUpdateOutcome;
+use omc_protocol::turn_input::AnnotatedResponseItem;
+use omc_protocol::turn_input::InjectedResponseItem;
+use omc_protocol::turn_input::ItemRetention;
+use omc_protocol::turn_input::ResponseItemAnnotations;
+use omc_utils_path_uri::PathUri;
 use tokio::sync::Semaphore;
 
 use crate::image_url::REMOTE_IMAGE_URL_ERROR;
@@ -156,9 +156,9 @@ struct ThreadSettingsBuildParams {
     method: &'static str,
     disabled_plugin_ids: Option<Vec<String>>,
     environment_override: ThreadEnvironmentOverride,
-    approval_policy: Option<codex_app_server_protocol::AskForApproval>,
-    approvals_reviewer: Option<codex_app_server_protocol::ApprovalsReviewer>,
-    sandbox_policy: Option<codex_app_server_protocol::SandboxPolicy>,
+    approval_policy: Option<omc_app_server_protocol::AskForApproval>,
+    approvals_reviewer: Option<omc_app_server_protocol::ApprovalsReviewer>,
+    sandbox_policy: Option<omc_app_server_protocol::SandboxPolicy>,
     permissions: Option<String>,
     model: Option<String>,
     service_tier: Option<Option<String>>,
@@ -251,7 +251,7 @@ impl TurnRequestProcessor {
                     "Guardian V3 recorded review does not support rootEvidence",
                 ));
             }
-            RecordedReviewMode::Attached(Box::pin(codex_guardian_v3::route_pending_history(
+            RecordedReviewMode::Attached(Box::pin(omc_guardian_v3::route_pending_history(
                 Arc::clone(&thread),
             )))
         } else {
@@ -378,7 +378,7 @@ impl TurnRequestProcessor {
                     request_country: None,
                     approvals_reviewer: params
                         .approvals_reviewer
-                        .map(codex_app_server_protocol::ApprovalsReviewer::to_core),
+                        .map(omc_app_server_protocol::ApprovalsReviewer::to_core),
                     environments,
                     model: params.model,
                     // Match thread/settings/update: public null does not clear effort.
@@ -629,7 +629,7 @@ impl TurnRequestProcessor {
                 CoreReviewTarget::Custom { instructions }
             }
         };
-        let hint = codex_core::review_prompts::user_facing_hint(&core_target);
+        let hint = omc_core::review_prompts::user_facing_hint(&core_target);
         let review_request = ReviewRequest {
             target: core_target,
             user_facing_hint: Some(hint.clone()),
@@ -641,7 +641,7 @@ impl TurnRequestProcessor {
     async fn request_trace_context(
         &self,
         request_id: &ConnectionRequestId,
-    ) -> Option<codex_protocol::protocol::W3cTraceContext> {
+    ) -> Option<omc_protocol::protocol::W3cTraceContext> {
         self.outgoing.request_trace_context(request_id).await
     }
 
@@ -902,7 +902,7 @@ impl TurnRequestProcessor {
         if turn_has_input && started {
             let config_snapshot = thread.config_snapshot().await;
             if config_snapshot.are_environments_configured() {
-                codex_memories_write::start_memories_startup_task(
+                omc_memories_write::start_memories_startup_task(
                     Arc::clone(&self.thread_manager),
                     thread_id,
                     Arc::clone(&thread),
@@ -993,9 +993,9 @@ impl TurnRequestProcessor {
     async fn build_thread_settings_overrides(
         &self,
         thread: &CodexThread,
-        requirements: Option<&codex_config::ConfigRequirementsToml>,
+        requirements: Option<&omc_config::ConfigRequirementsToml>,
         params: ThreadSettingsBuildParams,
-    ) -> Result<codex_protocol::protocol::ThreadSettingsOverrides, JSONRPCErrorError> {
+    ) -> Result<omc_protocol::protocol::ThreadSettingsOverrides, JSONRPCErrorError> {
         let ThreadSettingsBuildParams {
             method,
             disabled_plugin_ids,
@@ -1045,9 +1045,9 @@ impl TurnRequestProcessor {
             || personality.is_some();
 
         let approval_policy =
-            approval_policy.map(codex_app_server_protocol::AskForApproval::to_core);
+            approval_policy.map(omc_app_server_protocol::AskForApproval::to_core);
         let approvals_reviewer =
-            approvals_reviewer.map(codex_app_server_protocol::ApprovalsReviewer::to_core);
+            approvals_reviewer.map(omc_app_server_protocol::ApprovalsReviewer::to_core);
         let sandbox_policy = if let Some(mut policy) = sandbox_policy {
             let requirements = match requirements {
                 Some(requirements) => requirements,
@@ -1058,7 +1058,7 @@ impl TurnRequestProcessor {
                     .map_err(|err| config_load_error(&err))?,
             };
             if ConfigManager::legacy_profile_id(requirements, &policy)?.is_some()
-                && let codex_app_server_protocol::SandboxPolicy::WorkspaceWrite {
+                && let omc_app_server_protocol::SandboxPolicy::WorkspaceWrite {
                     writable_roots,
                     ..
                 } = &mut policy
@@ -1154,7 +1154,7 @@ impl TurnRequestProcessor {
             };
         let effort = effort.map(Some);
 
-        let overrides = codex_protocol::protocol::ThreadSettingsOverrides {
+        let overrides = omc_protocol::protocol::ThreadSettingsOverrides {
             request_country: None,
             disabled_plugin_ids,
             environments: environment_requests,
@@ -1227,7 +1227,7 @@ impl TurnRequestProcessor {
             )
             .await?;
 
-        if thread_settings != codex_protocol::protocol::ThreadSettingsOverrides::default() {
+        if thread_settings != omc_protocol::protocol::ThreadSettingsOverrides::default() {
             let (reply, outcome) = oneshot::channel();
             self.submit_core_op(
                 request_id,
@@ -1392,11 +1392,11 @@ impl TurnRequestProcessor {
                     ),
                     NotSubmittedReason::ActiveTurnNotSteerable { turn_kind } => {
                         let (message, turn_steer_error) = match turn_kind {
-                            codex_protocol::protocol::NonSteerableTurnKind::Review => (
+                            omc_protocol::protocol::NonSteerableTurnKind::Review => (
                                 "cannot steer a review turn".to_string(),
                                 TurnSteerRequestError::NonSteerableReview,
                             ),
-                            codex_protocol::protocol::NonSteerableTurnKind::Compact => (
+                            omc_protocol::protocol::NonSteerableTurnKind::Compact => (
                                 "cannot steer a compact turn".to_string(),
                                 TurnSteerRequestError::NonSteerableCompact,
                             ),

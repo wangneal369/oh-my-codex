@@ -1,11 +1,11 @@
 use std::time::Duration;
 
 use anyhow::Result;
-use codex_core::PromptCacheKey;
-use codex_core::StartThreadOptions;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_protocol::protocol::TurnEnvironmentSelection;
+use omc_core::PromptCacheKey;
+use omc_core::StartThreadOptions;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_protocol::protocol::TurnEnvironmentSelection;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_function_call_with_namespace;
@@ -192,7 +192,7 @@ async fn api_key_subagent_inherits_prompt_cache_key_policy(policy: PromptCacheKe
 
 #[tokio::test]
 async fn ephemeral_fork_shares_cache_routing_but_keeps_session_identity() -> Result<()> {
-    use codex_core::ForkSnapshot;
+    use omc_core::ForkSnapshot;
     use core_test_support::responses::mount_sse_sequence;
 
     let server = start_mock_server().await;

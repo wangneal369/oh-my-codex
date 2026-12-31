@@ -5,7 +5,7 @@ use crate::ConfigRequirements;
 use crate::config_toml::ConfigToml;
 use crate::diagnostics::TextPosition;
 use crate::diagnostics::TextRange;
-use codex_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfile;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeMap;
 use std::path::PathBuf;

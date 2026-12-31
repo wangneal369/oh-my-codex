@@ -1,8 +1,8 @@
 //! Exercises client attachment, approval routing, and cleanup across thread creation.
 
-use codex_app_server_protocol::TurnStartResponse;
-use codex_features::Feature;
-use codex_protocol::protocol::AgentStatus;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_features::Feature;
+use omc_protocol::protocol::AgentStatus;
 use core_test_support::responses;
 use core_test_support::streaming_sse::StreamingSseChunk;
 use core_test_support::streaming_sse::start_streaming_sse_server;
@@ -23,17 +23,17 @@ use anyhow::Context;
 use anyhow::Result;
 use app_test_support::MockResponsesConfig;
 use app_test_support::create_mock_responses_server_sequence_unchecked;
-use codex_app_server_protocol::InitializeResponse;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::ThreadClosedNotification;
-use codex_app_server_protocol::ThreadLoadedListResponse;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_core::config::ConfigBuilder;
-use codex_login::AuthManager;
+use omc_app_server_protocol::InitializeResponse;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::ThreadClosedNotification;
+use omc_app_server_protocol::ThreadLoadedListResponse;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_core::config::ConfigBuilder;
+use omc_login::AuthManager;
 use core_test_support::fs_wait::wait_for_path_exists;
 use core_test_support::process::wait_for_pid_file;
 use core_test_support::stdio_server_bin;
@@ -718,7 +718,7 @@ decision = "prompt-user"
             (&params.thread_id, params.kind),
             (
                 &child_id.to_string(),
-                codex_app_server_protocol::CommandExecutionApprovalKind::HumanCommand,
+                omc_app_server_protocol::CommandExecutionApprovalKind::HumanCommand,
             ),
         );
 

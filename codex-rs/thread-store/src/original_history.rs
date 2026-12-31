@@ -1,8 +1,8 @@
 //! Fixed ranges of original records for live, forward-only history consumers.
 //! Positions identify persisted source records; they do not acknowledge downstream writes.
 
-use codex_protocol::protocol::HistoryPosition;
-use codex_rollout::RolloutItem;
+use omc_protocol::protocol::HistoryPosition;
+use omc_rollout::RolloutItem;
 
 /// Capture the current complete tail, optionally reading records after a saved position.
 /// This API deliberately provides no implicit backfill or restart recovery.

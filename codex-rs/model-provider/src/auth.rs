@@ -3,30 +3,30 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 
-use codex_agent_identity::AgentIdentityKey;
-use codex_agent_identity::authorization_header_for_agent_task;
-use codex_api::AgentIdentityTelemetry;
-use codex_api::AuthError;
-use codex_api::AuthHeadersFuture;
-use codex_api::AuthProvider;
-use codex_api::SharedAuthProvider;
-use codex_features::RuntimeAuthMode;
-use codex_http_client::CHATGPT_ACCOUNT_ID_HEADER;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::RouteAwareClientPool;
-use codex_login::AuthHeaders;
-use codex_login::AuthManager;
-use codex_login::AuthOwner;
-use codex_login::CodexAuth;
-use codex_login::auth::AgentIdentityAuth;
-use codex_login::auth::AgentIdentityAuthError;
-use codex_login::auth::AgentIdentityAuthPolicy;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::error::CodexErr;
-use codex_protocol::protocol::SessionSource;
-use codex_runtime_agent_instance::RuntimeAuth;
-use codex_runtime_agent_instance::RuntimeAuthError;
-use codex_runtime_agent_instance::RuntimeAuthManager;
+use omc_agent_identity::AgentIdentityKey;
+use omc_agent_identity::authorization_header_for_agent_task;
+use omc_api::AgentIdentityTelemetry;
+use omc_api::AuthError;
+use omc_api::AuthHeadersFuture;
+use omc_api::AuthProvider;
+use omc_api::SharedAuthProvider;
+use omc_features::RuntimeAuthMode;
+use omc_http_client::CHATGPT_ACCOUNT_ID_HEADER;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::RouteAwareClientPool;
+use omc_login::AuthHeaders;
+use omc_login::AuthManager;
+use omc_login::AuthOwner;
+use omc_login::CodexAuth;
+use omc_login::auth::AgentIdentityAuth;
+use omc_login::auth::AgentIdentityAuthError;
+use omc_login::auth::AgentIdentityAuthPolicy;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::error::CodexErr;
+use omc_protocol::protocol::SessionSource;
+use omc_runtime_agent_instance::RuntimeAuth;
+use omc_runtime_agent_instance::RuntimeAuthError;
+use omc_runtime_agent_instance::RuntimeAuthManager;
 use http::HeaderMap;
 use http::HeaderValue;
 
@@ -84,7 +84,7 @@ pub struct ResolvedProviderAuth {
     pub agent_identity_telemetry: Option<AgentIdentityTelemetry>,
     pub runtime: Option<RuntimeAuth>,
     /// Supplied by the same lookup as the request headers.
-    pub(crate) oauth: Arc<[codex_login::OAuthSessionBinding]>,
+    pub(crate) oauth: Arc<[omc_login::OAuthSessionBinding]>,
 }
 
 impl ResolvedProviderAuth {
@@ -149,7 +149,7 @@ impl ResolvedProviderAuth {
     }
 
     /// Reject account selectors that disagree with the selected runtime.
-    pub fn validate_headers(&self, headers: &HeaderMap) -> codex_protocol::error::Result<()> {
+    pub fn validate_headers(&self, headers: &HeaderMap) -> omc_protocol::error::Result<()> {
         if let Some(runtime) = &self.runtime {
             crate::validate_runtime_selectors(headers, runtime.runtime().actor().info())?;
         }
@@ -278,7 +278,7 @@ impl AuthProvider for AuthManagerAuthProvider {
     fn refresh_after_unauthorized(
         &self,
         rejected_headers: HeaderMap,
-    ) -> codex_api::AuthRefreshFuture<'_> {
+    ) -> omc_api::AuthRefreshFuture<'_> {
         Box::pin(async move {
             let Some(auth) = self.current_auth() else {
                 return false;
@@ -316,7 +316,7 @@ impl AuthProvider for AuthManagerAuthProvider {
             };
             !refreshed_headers.is_empty()
                 && refreshed_headers != headers
-                && !matches!(result, Err(codex_login::RefreshTokenError::Policy(_)))
+                && !matches!(result, Err(omc_login::RefreshTokenError::Policy(_)))
         })
     }
 }
@@ -369,7 +369,7 @@ pub(crate) fn auth_manager_for_provider(
 pub(crate) fn resolve_provider_auth(
     auth: Option<&CodexAuth>,
     provider: &ModelProviderInfo,
-) -> codex_protocol::error::Result<SharedAuthProvider> {
+) -> omc_protocol::error::Result<SharedAuthProvider> {
     if let Some(auth) = bearer_auth_for_provider(provider)? {
         return Ok(Arc::new(auth));
     }
@@ -398,7 +398,7 @@ pub(crate) async fn resolve_provider_auth_for_scope(
     auth: Option<&CodexAuth>,
     provider: &ModelProviderInfo,
     scope: ProviderAuthScope,
-) -> codex_protocol::error::Result<ResolvedProviderAuth> {
+) -> omc_protocol::error::Result<ResolvedProviderAuth> {
     let ProviderAuthScope {
         agent_identity_policy,
         session_source,
@@ -463,7 +463,7 @@ fn should_bootstrap_chatgpt_agent_identity(
 
 pub(crate) fn bearer_auth_for_provider(
     provider: &ModelProviderInfo,
-) -> codex_protocol::error::Result<Option<BearerAuthProvider>> {
+) -> omc_protocol::error::Result<Option<BearerAuthProvider>> {
     if let Some(api_key) = provider.api_key()? {
         return Ok(Some(BearerAuthProvider::new(api_key)));
     }
@@ -480,7 +480,7 @@ pub(crate) fn bearer_auth_for_provider(
 pub(crate) fn uses_fedramp_api_key(
     auth: Option<&CodexAuth>,
     provider: &ModelProviderInfo,
-) -> codex_protocol::error::Result<bool> {
+) -> omc_protocol::error::Result<bool> {
     if !provider.is_openai() || provider.has_command_auth() {
         return Ok(false);
     }
@@ -533,7 +533,7 @@ pub(crate) async fn observe_auth_selection<T, E>(
         Some(RuntimeAuthMode::DualHeader) => "dual_header",
         Some(RuntimeAuthMode::AssertionOnly) => "assertion_only",
     };
-    let _ = codex_otel::record_global_operation(
+    let _ = omc_otel::record_global_operation(
         "codex.auth.selection",
         "codex.auth.selection.duration",
         started.elapsed(),

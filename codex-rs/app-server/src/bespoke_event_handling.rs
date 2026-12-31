@@ -9,116 +9,116 @@ use crate::thread_state::finish_prompt;
 use crate::thread_state::resolve_server_request_on_thread_listener;
 use crate::thread_status::ThreadWatchActiveGuard;
 use crate::thread_status::ThreadWatchManager;
-use codex_app_server_protocol::AccountRateLimitsUpdatedNotification;
-use codex_app_server_protocol::AdditionalPermissionProfile as V2AdditionalPermissionProfile;
-use codex_app_server_protocol::AuthRecoveryNotification;
-use codex_app_server_protocol::CodexErrorInfo as V2CodexErrorInfo;
-use codex_app_server_protocol::CommandAction as V2ParsedCommand;
-use codex_app_server_protocol::CommandExecutionApprovalDecision;
-use codex_app_server_protocol::CommandExecutionRequestApprovalParams;
-use codex_app_server_protocol::CommandExecutionRequestApprovalResponse;
-use codex_app_server_protocol::CommandExecutionSource;
-use codex_app_server_protocol::CommandExecutionStatus;
-use codex_app_server_protocol::DeprecationNoticeNotification;
-use codex_app_server_protocol::DynamicToolCallParams;
-use codex_app_server_protocol::EnvironmentConnectionNotification;
-use codex_app_server_protocol::ErrorNotification;
-use codex_app_server_protocol::ExecPolicyAmendment as V2ExecPolicyAmendment;
-use codex_app_server_protocol::FileChangeApprovalDecision;
-use codex_app_server_protocol::FileChangeRequestApprovalParams;
-use codex_app_server_protocol::FileChangeRequestApprovalResponse;
-use codex_app_server_protocol::GrantedPermissionProfile as V2GrantedPermissionProfile;
-use codex_app_server_protocol::GuardianWarningNotification;
-use codex_app_server_protocol::HookCompletedNotification;
-use codex_app_server_protocol::HookStartedNotification;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::ItemStartedNotification;
-use codex_app_server_protocol::McpServerElicitationAction;
-use codex_app_server_protocol::McpServerElicitationRequestParams;
-use codex_app_server_protocol::McpServerElicitationRequestResponse;
-use codex_app_server_protocol::McpServerStartupState;
-use codex_app_server_protocol::McpServerStatusUpdatedNotification;
-use codex_app_server_protocol::ModelReroutedNotification;
-use codex_app_server_protocol::ModelSafetyBufferingUpdatedNotification;
-use codex_app_server_protocol::ModelVerificationNotification;
-use codex_app_server_protocol::NetworkApprovalContext as V2NetworkApprovalContext;
-use codex_app_server_protocol::NetworkPolicyAmendment as V2NetworkPolicyAmendment;
-use codex_app_server_protocol::PermissionsRequestApprovalParams;
-use codex_app_server_protocol::PermissionsRequestApprovalResponse;
-use codex_app_server_protocol::RawResponseCompletedNotification;
-use codex_app_server_protocol::RawResponseItemCompletedNotification;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ServerRequestPayload;
-use codex_app_server_protocol::StrictReviewRequiredNotification;
-use codex_app_server_protocol::ThreadGoalUpdatedNotification;
-use codex_app_server_protocol::ThreadItem;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadRealtimeClosedNotification;
-use codex_app_server_protocol::ThreadRealtimeErrorNotification;
-use codex_app_server_protocol::ThreadRealtimeItemAddedNotification;
-use codex_app_server_protocol::ThreadRealtimeItemCompletedNotification;
-use codex_app_server_protocol::ThreadRealtimeItemStartedNotification;
-use codex_app_server_protocol::ThreadRealtimeItemTranscriptDeltaNotification;
-use codex_app_server_protocol::ThreadRealtimeOutputAudioDeltaNotification;
-use codex_app_server_protocol::ThreadRealtimeSdpNotification;
-use codex_app_server_protocol::ThreadRealtimeStartedNotification;
-use codex_app_server_protocol::ThreadRealtimeTranscriptDeltaNotification;
-use codex_app_server_protocol::ThreadRealtimeTranscriptDoneNotification;
-use codex_app_server_protocol::ThreadTokenUsage;
-use codex_app_server_protocol::ThreadTokenUsageUpdatedNotification;
-use codex_app_server_protocol::ToolRequestUserInputOption;
-use codex_app_server_protocol::ToolRequestUserInputParams;
-use codex_app_server_protocol::ToolRequestUserInputQuestion;
-use codex_app_server_protocol::ToolRequestUserInputResponse;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnDiffUpdatedNotification;
-use codex_app_server_protocol::TurnError;
-use codex_app_server_protocol::TurnInterruptResponse;
-use codex_app_server_protocol::TurnItemsView;
-use codex_app_server_protocol::TurnModerationMetadataNotification;
-use codex_app_server_protocol::TurnPlanStep;
-use codex_app_server_protocol::TurnPlanUpdatedNotification;
-use codex_app_server_protocol::TurnStartedNotification;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::WarningNotification;
-use codex_app_server_protocol::build_item_from_guardian_event;
-use codex_app_server_protocol::guardian_auto_approval_review_notification;
-use codex_app_server_protocol::item_event_to_server_notification;
-use codex_core::CodexThread;
-use codex_core::ThreadManager;
-use codex_features::Feature;
-use codex_protocol::ThreadId;
-use codex_protocol::items::CollabAgentTool as CoreCollabAgentTool;
-use codex_protocol::items::ModelInvocationContext;
-use codex_protocol::items::TurnItem as CoreTurnItem;
-use codex_protocol::mcp_approval_meta::APPROVAL_KIND_KEY;
-use codex_protocol::mcp_approval_meta::APPROVAL_KIND_MCP_TOOL_CALL;
-use codex_protocol::mcp_approval_meta::CANCELLATION_REASON_KEY;
-use codex_protocol::mcp_approval_meta::McpApprovalCancellationReason;
-use codex_protocol::models::AdditionalPermissionProfile as CoreAdditionalPermissionProfile;
-use codex_protocol::plan_tool::UpdatePlanArgs;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ExecApprovalRequestEvent;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::PrivateSessionEventPayload;
-use codex_protocol::protocol::RealtimeEvent;
-use codex_protocol::protocol::ReviewDecision;
-use codex_protocol::protocol::SubAgentActivityKind;
-use codex_protocol::protocol::TokenCountEvent;
-use codex_protocol::protocol::TurnAbortedEvent;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_protocol::protocol::TurnDiffEvent;
-use codex_protocol::request_permissions::PermissionGrantScope as CorePermissionGrantScope;
-use codex_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
-use codex_protocol::request_permissions::RequestPermissionsResponse as CoreRequestPermissionsResponse;
-use codex_protocol::request_user_input::RequestUserInputAnswer as CoreRequestUserInputAnswer;
-use codex_protocol::request_user_input::RequestUserInputResponse as CoreRequestUserInputResponse;
-use codex_shell_command::parse_command::shlex_join;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_app_server_protocol::AccountRateLimitsUpdatedNotification;
+use omc_app_server_protocol::AdditionalPermissionProfile as V2AdditionalPermissionProfile;
+use omc_app_server_protocol::AuthRecoveryNotification;
+use omc_app_server_protocol::CodexErrorInfo as V2CodexErrorInfo;
+use omc_app_server_protocol::CommandAction as V2ParsedCommand;
+use omc_app_server_protocol::CommandExecutionApprovalDecision;
+use omc_app_server_protocol::CommandExecutionRequestApprovalParams;
+use omc_app_server_protocol::CommandExecutionRequestApprovalResponse;
+use omc_app_server_protocol::CommandExecutionSource;
+use omc_app_server_protocol::CommandExecutionStatus;
+use omc_app_server_protocol::DeprecationNoticeNotification;
+use omc_app_server_protocol::DynamicToolCallParams;
+use omc_app_server_protocol::EnvironmentConnectionNotification;
+use omc_app_server_protocol::ErrorNotification;
+use omc_app_server_protocol::ExecPolicyAmendment as V2ExecPolicyAmendment;
+use omc_app_server_protocol::FileChangeApprovalDecision;
+use omc_app_server_protocol::FileChangeRequestApprovalParams;
+use omc_app_server_protocol::FileChangeRequestApprovalResponse;
+use omc_app_server_protocol::GrantedPermissionProfile as V2GrantedPermissionProfile;
+use omc_app_server_protocol::GuardianWarningNotification;
+use omc_app_server_protocol::HookCompletedNotification;
+use omc_app_server_protocol::HookStartedNotification;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::ItemStartedNotification;
+use omc_app_server_protocol::McpServerElicitationAction;
+use omc_app_server_protocol::McpServerElicitationRequestParams;
+use omc_app_server_protocol::McpServerElicitationRequestResponse;
+use omc_app_server_protocol::McpServerStartupState;
+use omc_app_server_protocol::McpServerStatusUpdatedNotification;
+use omc_app_server_protocol::ModelReroutedNotification;
+use omc_app_server_protocol::ModelSafetyBufferingUpdatedNotification;
+use omc_app_server_protocol::ModelVerificationNotification;
+use omc_app_server_protocol::NetworkApprovalContext as V2NetworkApprovalContext;
+use omc_app_server_protocol::NetworkPolicyAmendment as V2NetworkPolicyAmendment;
+use omc_app_server_protocol::PermissionsRequestApprovalParams;
+use omc_app_server_protocol::PermissionsRequestApprovalResponse;
+use omc_app_server_protocol::RawResponseCompletedNotification;
+use omc_app_server_protocol::RawResponseItemCompletedNotification;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ServerRequestPayload;
+use omc_app_server_protocol::StrictReviewRequiredNotification;
+use omc_app_server_protocol::ThreadGoalUpdatedNotification;
+use omc_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadRealtimeClosedNotification;
+use omc_app_server_protocol::ThreadRealtimeErrorNotification;
+use omc_app_server_protocol::ThreadRealtimeItemAddedNotification;
+use omc_app_server_protocol::ThreadRealtimeItemCompletedNotification;
+use omc_app_server_protocol::ThreadRealtimeItemStartedNotification;
+use omc_app_server_protocol::ThreadRealtimeItemTranscriptDeltaNotification;
+use omc_app_server_protocol::ThreadRealtimeOutputAudioDeltaNotification;
+use omc_app_server_protocol::ThreadRealtimeSdpNotification;
+use omc_app_server_protocol::ThreadRealtimeStartedNotification;
+use omc_app_server_protocol::ThreadRealtimeTranscriptDeltaNotification;
+use omc_app_server_protocol::ThreadRealtimeTranscriptDoneNotification;
+use omc_app_server_protocol::ThreadTokenUsage;
+use omc_app_server_protocol::ThreadTokenUsageUpdatedNotification;
+use omc_app_server_protocol::ToolRequestUserInputOption;
+use omc_app_server_protocol::ToolRequestUserInputParams;
+use omc_app_server_protocol::ToolRequestUserInputQuestion;
+use omc_app_server_protocol::ToolRequestUserInputResponse;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnDiffUpdatedNotification;
+use omc_app_server_protocol::TurnError;
+use omc_app_server_protocol::TurnInterruptResponse;
+use omc_app_server_protocol::TurnItemsView;
+use omc_app_server_protocol::TurnModerationMetadataNotification;
+use omc_app_server_protocol::TurnPlanStep;
+use omc_app_server_protocol::TurnPlanUpdatedNotification;
+use omc_app_server_protocol::TurnStartedNotification;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::WarningNotification;
+use omc_app_server_protocol::build_item_from_guardian_event;
+use omc_app_server_protocol::guardian_auto_approval_review_notification;
+use omc_app_server_protocol::item_event_to_server_notification;
+use omc_core::CodexThread;
+use omc_core::ThreadManager;
+use omc_features::Feature;
+use omc_protocol::ThreadId;
+use omc_protocol::items::CollabAgentTool as CoreCollabAgentTool;
+use omc_protocol::items::ModelInvocationContext;
+use omc_protocol::items::TurnItem as CoreTurnItem;
+use omc_protocol::mcp_approval_meta::APPROVAL_KIND_KEY;
+use omc_protocol::mcp_approval_meta::APPROVAL_KIND_MCP_TOOL_CALL;
+use omc_protocol::mcp_approval_meta::CANCELLATION_REASON_KEY;
+use omc_protocol::mcp_approval_meta::McpApprovalCancellationReason;
+use omc_protocol::models::AdditionalPermissionProfile as CoreAdditionalPermissionProfile;
+use omc_protocol::plan_tool::UpdatePlanArgs;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ExecApprovalRequestEvent;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::PrivateSessionEventPayload;
+use omc_protocol::protocol::RealtimeEvent;
+use omc_protocol::protocol::ReviewDecision;
+use omc_protocol::protocol::SubAgentActivityKind;
+use omc_protocol::protocol::TokenCountEvent;
+use omc_protocol::protocol::TurnAbortedEvent;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_protocol::protocol::TurnDiffEvent;
+use omc_protocol::request_permissions::PermissionGrantScope as CorePermissionGrantScope;
+use omc_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
+use omc_protocol::request_permissions::RequestPermissionsResponse as CoreRequestPermissionsResponse;
+use omc_protocol::request_user_input::RequestUserInputAnswer as CoreRequestUserInputAnswer;
+use omc_protocol::request_user_input::RequestUserInputResponse as CoreRequestUserInputResponse;
+use omc_shell_command::parse_command::shlex_join;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -215,18 +215,18 @@ pub(crate) async fn apply_bespoke_event_handling(
         }
         EventMsg::McpStartupUpdate(update) => {
             let (status, error, failure_reason) = match update.status {
-                codex_protocol::protocol::McpStartupStatus::Starting => {
+                omc_protocol::protocol::McpStartupStatus::Starting => {
                     (McpServerStartupState::Starting, None, None)
                 }
-                codex_protocol::protocol::McpStartupStatus::Ready => {
+                omc_protocol::protocol::McpStartupStatus::Ready => {
                     (McpServerStartupState::Ready, None, None)
                 }
-                codex_protocol::protocol::McpStartupStatus::Failed { error, reason } => (
+                omc_protocol::protocol::McpStartupStatus::Failed { error, reason } => (
                     McpServerStartupState::Failed,
                     Some(error),
                     reason.map(Into::into),
                 ),
-                codex_protocol::protocol::McpStartupStatus::Cancelled => {
+                omc_protocol::protocol::McpStartupStatus::Cancelled => {
                     (McpServerStartupState::Cancelled, None, None)
                 }
             };
@@ -357,15 +357,15 @@ pub(crate) async fn apply_bespoke_event_handling(
                 &assessment,
             );
             outgoing.send_server_notification(notification).await;
-            if assessment.status == codex_protocol::protocol::GuardianAssessmentStatus::InProgress
+            if assessment.status == omc_protocol::protocol::GuardianAssessmentStatus::InProgress
                 && matches!(
                     assessment.review_reason,
                     Some(
-                        codex_protocol::approvals::GuardianReviewReason::ElevatedRisk
-                            | codex_protocol::approvals::GuardianReviewReason::StaleScore
-                            | codex_protocol::approvals::GuardianReviewReason::IncompatibleCompaction
-                            | codex_protocol::approvals::GuardianReviewReason::ScoringFailure
-                            | codex_protocol::approvals::GuardianReviewReason::AuthorizationChanged
+                        omc_protocol::approvals::GuardianReviewReason::ElevatedRisk
+                            | omc_protocol::approvals::GuardianReviewReason::StaleScore
+                            | omc_protocol::approvals::GuardianReviewReason::IncompatibleCompaction
+                            | omc_protocol::approvals::GuardianReviewReason::ScoringFailure
+                            | omc_protocol::approvals::GuardianReviewReason::AuthorizationChanged
                     )
                 )
             {
@@ -380,15 +380,15 @@ pub(crate) async fn apply_bespoke_event_handling(
                     .await;
             }
             let completion_status = match assessment.status {
-                codex_protocol::protocol::GuardianAssessmentStatus::Denied
-                | codex_protocol::protocol::GuardianAssessmentStatus::Aborted => {
+                omc_protocol::protocol::GuardianAssessmentStatus::Denied
+                | omc_protocol::protocol::GuardianAssessmentStatus::Aborted => {
                     Some(CommandExecutionStatus::Declined)
                 }
-                codex_protocol::protocol::GuardianAssessmentStatus::TimedOut => {
+                omc_protocol::protocol::GuardianAssessmentStatus::TimedOut => {
                     Some(CommandExecutionStatus::Failed)
                 }
-                codex_protocol::protocol::GuardianAssessmentStatus::InProgress
-                | codex_protocol::protocol::GuardianAssessmentStatus::Approved => None,
+                omc_protocol::protocol::GuardianAssessmentStatus::InProgress
+                | omc_protocol::protocol::GuardianAssessmentStatus::Approved => None,
             };
             if let Some(completion_status) = completion_status
                 && let Some((target_item_id, completion_item)) = pending_command_execution
@@ -477,8 +477,8 @@ pub(crate) async fn apply_bespoke_event_handling(
             RealtimeEvent::HistoryItemStarted(item) | RealtimeEvent::HistoryItemCompleted(item)
                 if matches!(
                     &item.content,
-                    codex_protocol::realtime::RealtimeItemContent::TurnInputAccepted { .. }
-                        | codex_protocol::realtime::RealtimeItemContent::SessionInputSaved { .. }
+                    omc_protocol::realtime::RealtimeItemContent::TurnInputAccepted { .. }
+                        | omc_protocol::realtime::RealtimeItemContent::SessionInputSaved { .. }
                 ) => {}
             RealtimeEvent::HistoryItemStarted(item) => {
                 outgoing
@@ -873,18 +873,18 @@ pub(crate) async fn apply_bespoke_event_handling(
         EventMsg::ElicitationRequest(request) => {
             let mcp_tool_approval = matches!(
                 &request.request,
-                codex_protocol::approvals::ElicitationRequest::Form { meta: Some(meta), .. }
+                omc_protocol::approvals::ElicitationRequest::Form { meta: Some(meta), .. }
                     if meta.get(APPROVAL_KIND_KEY).and_then(serde_json::Value::as_str) == Some(APPROVAL_KIND_MCP_TOOL_CALL)
             );
             if matches!(
                 &request.request,
-                codex_protocol::approvals::ElicitationRequest::UserVerification { .. }
+                omc_protocol::approvals::ElicitationRequest::UserVerification { .. }
             ) {
                 if let Err(err) = conversation
                     .submit(Op::ResolveElicitation {
                         server_name: request.server_name,
                         request_id: request.id,
-                        decision: codex_protocol::approvals::ElicitationAction::Cancel,
+                        decision: omc_protocol::approvals::ElicitationAction::Cancel,
                         content: None,
                         meta: None,
                     })
@@ -918,7 +918,7 @@ pub(crate) async fn apply_bespoke_event_handling(
                         .submit(Op::ResolveElicitation {
                             server_name: request.server_name,
                             request_id: request.id,
-                            decision: codex_protocol::approvals::ElicitationAction::Cancel,
+                            decision: omc_protocol::approvals::ElicitationAction::Cancel,
                             content: None,
                             meta: None,
                         })
@@ -1120,7 +1120,7 @@ pub(crate) async fn apply_bespoke_event_handling(
             let dynamic_tool_call_params = match &event.item {
                 CoreTurnItem::DynamicToolCall(item) => Some(DynamicToolCallParams {
                     supported_result_format: Some(
-                        codex_app_server_protocol::DynamicToolResultFormat::StructuredContent,
+                        omc_app_server_protocol::DynamicToolResultFormat::StructuredContent,
                     ),
                     thread_id: conversation_id.to_string(),
                     turn_id: event.turn_id.clone(),
@@ -1470,7 +1470,7 @@ async fn apply_canonical_item_completed_side_effects(
     thread_watch_manager: &ThreadWatchManager,
     thread_state: &Arc<Mutex<ThreadState>>,
     event_turn_id: &str,
-    event: &mut codex_protocol::protocol::ItemCompletedEvent,
+    event: &mut omc_protocol::protocol::ItemCompletedEvent,
 ) {
     match &event.item {
         CoreTurnItem::CommandExecution(item) => {
@@ -1755,7 +1755,7 @@ async fn handle_error_notification(
 
 async fn on_request_user_input_response(
     outgoing: ThreadScopedOutgoingMessageSender,
-    reply: codex_core::ReplyTo<CoreRequestUserInputResponse>,
+    reply: omc_core::ReplyTo<CoreRequestUserInputResponse>,
     pending_request_id: RequestId,
     receiver: oneshot::Receiver<ClientRequestResult>,
     thread_state: Arc<Mutex<ThreadState>>,
@@ -1816,7 +1816,7 @@ struct PendingMcpElicitationResponse {
 
 async fn on_mcp_server_elicitation_response(
     server_name: String,
-    request_id: codex_protocol::mcp::RequestId,
+    request_id: omc_protocol::mcp::RequestId,
     pending_request_id: RequestId,
     pending: PendingMcpElicitationResponse,
     conversation: Arc<CodexThread>,
@@ -1944,7 +1944,7 @@ async fn on_request_permissions_response(
 }
 
 struct PendingRequestPermissionsResponse {
-    reply: codex_core::ReplyTo<CoreRequestPermissionsResponse>,
+    reply: omc_core::ReplyTo<CoreRequestPermissionsResponse>,
     pending_request_id: RequestId,
     outgoing: ThreadScopedOutgoingMessageSender,
     receiver: oneshot::Receiver<ClientRequestResult>,
@@ -1980,7 +1980,7 @@ fn request_permissions_response_from_client_result(
             error!("failed to deserialize PermissionsRequestApprovalResponse");
             PermissionsRequestApprovalResponse {
                 permissions: V2GrantedPermissionProfile::default(),
-                scope: codex_app_server_protocol::PermissionGrantScope::Turn,
+                scope: omc_app_server_protocol::PermissionGrantScope::Turn,
                 strict_auto_review: None,
             }
         });
@@ -1988,7 +1988,7 @@ fn request_permissions_response_from_client_result(
     if strict_auto_review
         && matches!(
             response.scope,
-            codex_app_server_protocol::PermissionGrantScope::Session
+            omc_app_server_protocol::PermissionGrantScope::Session
         )
     {
         error!("strict auto review is only supported for turn-scoped permission grants");
@@ -2151,39 +2151,39 @@ mod tests {
     use anyhow::Result;
     use anyhow::anyhow;
     use anyhow::bail;
-    use codex_app_server_protocol::AutoReviewDecisionSource;
-    use codex_app_server_protocol::GuardianApprovalReviewStatus;
-    use codex_app_server_protocol::JSONRPCErrorError;
-    use codex_app_server_protocol::ReasoningSummaryTextDeltaNotification;
-    use codex_app_server_protocol::ServerRequest;
-    use codex_app_server_protocol::ThreadStatus;
-    use codex_app_server_protocol::TurnPlanStepStatus;
-    use codex_login::CodexAuth;
-    use codex_protocol::AgentPath;
-    use codex_protocol::items::AgentMessageContent as CoreAgentMessageContent;
-    use codex_protocol::items::AgentMessageItem as CoreAgentMessageItem;
-    use codex_protocol::items::DynamicToolCallItem;
-    use codex_protocol::items::DynamicToolCallStatus as CoreDynamicToolCallStatus;
-    use codex_protocol::items::SubAgentActivityItem;
-    use codex_protocol::items::TurnItem as CoreTurnItem;
-    use codex_protocol::models::FileSystemPermissions as CoreFileSystemPermissions;
-    use codex_protocol::models::NetworkPermissions as CoreNetworkPermissions;
-    use codex_protocol::plan_tool::PlanItemArg;
-    use codex_protocol::plan_tool::StepStatus;
-    use codex_protocol::protocol::AuthRecoveryEvent;
-    use codex_protocol::protocol::CreditsSnapshot;
-    use codex_protocol::protocol::EventMsg;
-    use codex_protocol::protocol::GuardianAssessmentEvent;
-    use codex_protocol::protocol::GuardianAssessmentStatus;
-    use codex_protocol::protocol::ItemCompletedEvent;
-    use codex_protocol::protocol::ItemStartedEvent;
-    use codex_protocol::protocol::RateLimitSnapshot;
-    use codex_protocol::protocol::RateLimitWindow;
-    use codex_protocol::protocol::TokenUsage;
-    use codex_protocol::protocol::TokenUsageInfo;
-    use codex_utils_absolute_path::AbsolutePathBuf;
-    use codex_utils_absolute_path::test_support::PathBufExt;
-    use codex_utils_absolute_path::test_support::test_path_buf;
+    use omc_app_server_protocol::AutoReviewDecisionSource;
+    use omc_app_server_protocol::GuardianApprovalReviewStatus;
+    use omc_app_server_protocol::JSONRPCErrorError;
+    use omc_app_server_protocol::ReasoningSummaryTextDeltaNotification;
+    use omc_app_server_protocol::ServerRequest;
+    use omc_app_server_protocol::ThreadStatus;
+    use omc_app_server_protocol::TurnPlanStepStatus;
+    use omc_login::CodexAuth;
+    use omc_protocol::AgentPath;
+    use omc_protocol::items::AgentMessageContent as CoreAgentMessageContent;
+    use omc_protocol::items::AgentMessageItem as CoreAgentMessageItem;
+    use omc_protocol::items::DynamicToolCallItem;
+    use omc_protocol::items::DynamicToolCallStatus as CoreDynamicToolCallStatus;
+    use omc_protocol::items::SubAgentActivityItem;
+    use omc_protocol::items::TurnItem as CoreTurnItem;
+    use omc_protocol::models::FileSystemPermissions as CoreFileSystemPermissions;
+    use omc_protocol::models::NetworkPermissions as CoreNetworkPermissions;
+    use omc_protocol::plan_tool::PlanItemArg;
+    use omc_protocol::plan_tool::StepStatus;
+    use omc_protocol::protocol::AuthRecoveryEvent;
+    use omc_protocol::protocol::CreditsSnapshot;
+    use omc_protocol::protocol::EventMsg;
+    use omc_protocol::protocol::GuardianAssessmentEvent;
+    use omc_protocol::protocol::GuardianAssessmentStatus;
+    use omc_protocol::protocol::ItemCompletedEvent;
+    use omc_protocol::protocol::ItemStartedEvent;
+    use omc_protocol::protocol::RateLimitSnapshot;
+    use omc_protocol::protocol::RateLimitWindow;
+    use omc_protocol::protocol::TokenUsage;
+    use omc_protocol::protocol::TokenUsageInfo;
+    use omc_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_absolute_path::test_support::PathBufExt;
+    use omc_utils_absolute_path::test_support::test_path_buf;
     use core_test_support::load_default_config_for_test;
     use pretty_assertions::assert_eq;
     use serde_json::json;
@@ -2297,7 +2297,7 @@ mod tests {
             turn_id: Some(turn_id.to_string()),
             client_turn_id: None,
             started_at: None,
-            reason: codex_protocol::protocol::TurnAbortReason::Interrupted,
+            reason: omc_protocol::protocol::TurnAbortReason::Interrupted,
             error: None,
             completed_at: Some(TEST_TURN_COMPLETED_AT),
             duration_ms: Some(TEST_TURN_DURATION_MS),
@@ -2325,13 +2325,13 @@ mod tests {
         let (risk_level, user_authorization, rationale) = match status {
             GuardianAssessmentStatus::InProgress => (None, None, None),
             GuardianAssessmentStatus::Approved => (
-                Some(codex_protocol::protocol::GuardianRiskLevel::Low),
-                Some(codex_protocol::protocol::GuardianUserAuthorization::High),
+                Some(omc_protocol::protocol::GuardianRiskLevel::Low),
+                Some(omc_protocol::protocol::GuardianUserAuthorization::High),
                 Some("looks safe".to_string()),
             ),
             GuardianAssessmentStatus::Denied => (
-                Some(codex_protocol::protocol::GuardianRiskLevel::High),
-                Some(codex_protocol::protocol::GuardianUserAuthorization::Low),
+                Some(omc_protocol::protocol::GuardianRiskLevel::High),
+                Some(omc_protocol::protocol::GuardianUserAuthorization::Low),
                 Some("too risky".to_string()),
             ),
             GuardianAssessmentStatus::TimedOut => {
@@ -2357,7 +2357,7 @@ mod tests {
             decision_source: if matches!(status, GuardianAssessmentStatus::InProgress) {
                 None
             } else {
-                Some(codex_protocol::protocol::GuardianAssessmentDecisionSource::Agent)
+                Some(omc_protocol::protocol::GuardianAssessmentDecisionSource::Agent)
             },
             action: serde_json::from_value(json!({
                 "type": "command",
@@ -2400,8 +2400,8 @@ mod tests {
     #[test]
     fn guardian_assessment_started_uses_event_turn_id_fallback() {
         let conversation_id = ThreadId::new();
-        let action = codex_protocol::protocol::GuardianAssessmentAction::Command {
-            source: codex_protocol::protocol::GuardianCommandSource::Shell,
+        let action = omc_protocol::protocol::GuardianAssessmentAction::Command {
+            source: omc_protocol::protocol::GuardianCommandSource::Shell,
             command: "rm -rf /tmp/example.sqlite".to_string(),
             cwd: test_path_buf("/tmp").abs().into(),
         };
@@ -2418,7 +2418,7 @@ mod tests {
                 turn_id: String::new(),
                 started_at_ms: 1_000,
                 completed_at_ms: None,
-                status: codex_protocol::protocol::GuardianAssessmentStatus::InProgress,
+                status: omc_protocol::protocol::GuardianAssessmentStatus::InProgress,
                 risk_level: None,
                 user_authorization: None,
                 rationale: None,
@@ -2450,8 +2450,8 @@ mod tests {
     #[test]
     fn guardian_assessment_completed_emits_review_payload() {
         let conversation_id = ThreadId::new();
-        let action = codex_protocol::protocol::GuardianAssessmentAction::Command {
-            source: codex_protocol::protocol::GuardianCommandSource::Shell,
+        let action = omc_protocol::protocol::GuardianAssessmentAction::Command {
+            source: omc_protocol::protocol::GuardianCommandSource::Shell,
             command: "rm -rf /tmp/example.sqlite".to_string(),
             cwd: test_path_buf("/tmp").abs().into(),
         };
@@ -2468,12 +2468,12 @@ mod tests {
                 turn_id: "turn-from-assessment".to_string(),
                 started_at_ms: 1_000,
                 completed_at_ms: Some(1_042),
-                status: codex_protocol::protocol::GuardianAssessmentStatus::Denied,
-                risk_level: Some(codex_protocol::protocol::GuardianRiskLevel::High),
-                user_authorization: Some(codex_protocol::protocol::GuardianUserAuthorization::Low),
+                status: omc_protocol::protocol::GuardianAssessmentStatus::Denied,
+                risk_level: Some(omc_protocol::protocol::GuardianRiskLevel::High),
+                user_authorization: Some(omc_protocol::protocol::GuardianUserAuthorization::Low),
                 rationale: Some("too risky".to_string()),
                 decision_source: Some(
-                    codex_protocol::protocol::GuardianAssessmentDecisionSource::Agent,
+                    omc_protocol::protocol::GuardianAssessmentDecisionSource::Agent,
                 ),
                 action: action.clone(),
             },
@@ -2491,11 +2491,11 @@ mod tests {
                 assert_eq!(payload.review.status, GuardianApprovalReviewStatus::Denied);
                 assert_eq!(
                     payload.review.risk_level,
-                    Some(codex_app_server_protocol::GuardianRiskLevel::High)
+                    Some(omc_app_server_protocol::GuardianRiskLevel::High)
                 );
                 assert_eq!(
                     payload.review.user_authorization,
-                    Some(codex_app_server_protocol::GuardianUserAuthorization::Low)
+                    Some(omc_app_server_protocol::GuardianUserAuthorization::Low)
                 );
                 assert_eq!(payload.review.rationale.as_deref(), Some("too risky"));
                 assert_eq!(payload.action, action.into());
@@ -2507,10 +2507,10 @@ mod tests {
     #[test]
     fn guardian_assessment_aborted_emits_completed_review_payload() {
         let conversation_id = ThreadId::new();
-        let action = codex_protocol::protocol::GuardianAssessmentAction::NetworkAccess {
+        let action = omc_protocol::protocol::GuardianAssessmentAction::NetworkAccess {
             target: "api.openai.com:443".to_string(),
             host: "api.openai.com".to_string(),
-            protocol: codex_protocol::protocol::NetworkApprovalProtocol::Https,
+            protocol: omc_protocol::protocol::NetworkApprovalProtocol::Https,
             port: 443,
         };
         let notification = guardian_auto_approval_review_notification(
@@ -2526,12 +2526,12 @@ mod tests {
                 turn_id: "turn-from-assessment".to_string(),
                 started_at_ms: 1_000,
                 completed_at_ms: Some(1_042),
-                status: codex_protocol::protocol::GuardianAssessmentStatus::Aborted,
+                status: omc_protocol::protocol::GuardianAssessmentStatus::Aborted,
                 risk_level: None,
                 user_authorization: None,
                 rationale: None,
                 decision_source: Some(
-                    codex_protocol::protocol::GuardianAssessmentDecisionSource::Agent,
+                    omc_protocol::protocol::GuardianAssessmentDecisionSource::Agent,
                 ),
                 action: action.clone(),
             },
@@ -2565,7 +2565,7 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(CHANNEL_CAPACITY);
         let outgoing = Arc::new(OutgoingMessageSender::new(
             tx,
-            codex_analytics::AnalyticsEventsClient::disabled(),
+            omc_analytics::AnalyticsEventsClient::disabled(),
         ));
         let outgoing = ThreadScopedOutgoingMessageSender::new(
             outgoing,
@@ -2643,7 +2643,7 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(CHANNEL_CAPACITY);
         let outgoing = Arc::new(OutgoingMessageSender::new(
             tx,
-            codex_analytics::AnalyticsEventsClient::disabled(),
+            omc_analytics::AnalyticsEventsClient::disabled(),
         ));
         let outgoing = ThreadScopedOutgoingMessageSender::new(
             outgoing,
@@ -2720,26 +2720,26 @@ mod tests {
         let codex_home = TempDir::new()?;
         let config = load_default_config_for_test(&codex_home).await;
         let thread_manager = Arc::new(
-            codex_core::test_support::thread_manager_with_models_provider_and_home(
+            omc_core::test_support::thread_manager_with_models_provider_and_home(
                 CodexAuth::create_dummy_chatgpt_auth_for_testing(),
                 config.model_provider.clone(),
                 config.codex_home.to_path_buf(),
-                Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+                Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
             ),
         );
-        let codex_core::NewThread {
+        let omc_core::NewThread {
             thread_id: conversation_id,
             thread: conversation,
             ..
         } = thread_manager
-            .start_thread(codex_core::StartThreadOptions::new(config.clone()))
+            .start_thread(omc_core::StartThreadOptions::new(config.clone()))
             .await?;
         let thread_state = new_thread_state();
         let thread_watch_manager = ThreadWatchManager::new();
         let (tx, mut rx) = mpsc::channel(CHANNEL_CAPACITY);
         let outgoing = Arc::new(OutgoingMessageSender::new(
             tx,
-            codex_analytics::AnalyticsEventsClient::disabled(),
+            omc_analytics::AnalyticsEventsClient::disabled(),
         ));
         let outgoing = ThreadScopedOutgoingMessageSender::new(
             outgoing,
@@ -3197,7 +3197,7 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(CHANNEL_CAPACITY);
         let outgoing = Arc::new(OutgoingMessageSender::new(
             tx,
-            codex_analytics::AnalyticsEventsClient::disabled(),
+            omc_analytics::AnalyticsEventsClient::disabled(),
         ));
         let outgoing = ThreadScopedOutgoingMessageSender::new(
             outgoing,
@@ -3236,22 +3236,22 @@ mod tests {
         let codex_home = TempDir::new()?;
         let config = load_default_config_for_test(&codex_home).await;
         let thread_manager = Arc::new(
-            codex_core::test_support::thread_manager_with_models_provider_and_home(
+            omc_core::test_support::thread_manager_with_models_provider_and_home(
                 CodexAuth::create_dummy_chatgpt_auth_for_testing(),
                 config.model_provider.clone(),
                 config.codex_home.to_path_buf(),
-                Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+                Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
             ),
         );
-        let codex_core::NewThread {
+        let omc_core::NewThread {
             thread_id: conversation_id,
             thread: conversation,
             ..
         } = thread_manager
-            .start_thread(codex_core::StartThreadOptions::new(config.clone()))
+            .start_thread(omc_core::StartThreadOptions::new(config.clone()))
             .await?;
         let thread_state = new_thread_state();
-        let started = EventMsg::TurnStarted(codex_protocol::protocol::TurnStartedEvent {
+        let started = EventMsg::TurnStarted(omc_protocol::protocol::TurnStartedEvent {
             turn_attribution: None,
             turn_id: "turn-1".to_string(),
             client_turn_id: Some(client_turn_id.to_string()),
@@ -3271,7 +3271,7 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(CHANNEL_CAPACITY);
         let outgoing = Arc::new(OutgoingMessageSender::new(
             tx,
-            codex_analytics::AnalyticsEventsClient::disabled(),
+            omc_analytics::AnalyticsEventsClient::disabled(),
         ));
         let outgoing = ThreadScopedOutgoingMessageSender::new(
             outgoing,
@@ -3356,19 +3356,19 @@ mod tests {
         let codex_home = TempDir::new()?;
         let config = load_default_config_for_test(&codex_home).await;
         let thread_manager = Arc::new(
-            codex_core::test_support::thread_manager_with_models_provider_and_home(
+            omc_core::test_support::thread_manager_with_models_provider_and_home(
                 CodexAuth::create_dummy_chatgpt_auth_for_testing(),
                 config.model_provider.clone(),
                 config.codex_home.to_path_buf(),
-                Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+                Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
             ),
         );
-        let codex_core::NewThread {
+        let omc_core::NewThread {
             thread_id: conversation_id,
             thread: conversation,
             ..
         } = thread_manager
-            .start_thread(codex_core::StartThreadOptions::new(config))
+            .start_thread(omc_core::StartThreadOptions::new(config))
             .await?;
         let child_thread_id = ThreadId::new();
         let child_thread_id_string = child_thread_id.to_string();
@@ -3380,7 +3380,7 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(CHANNEL_CAPACITY);
         let outgoing = Arc::new(OutgoingMessageSender::new(
             tx,
-            codex_analytics::AnalyticsEventsClient::disabled(),
+            omc_analytics::AnalyticsEventsClient::disabled(),
         ));
         let outgoing = ThreadScopedOutgoingMessageSender::new(
             outgoing,
@@ -3437,7 +3437,7 @@ mod tests {
                     model: None,
                     reasoning_effort: None,
                     id: "activity-1".to_string(),
-                    kind: codex_app_server_protocol::SubAgentActivityKind::Interrupted,
+                    kind: omc_app_server_protocol::SubAgentActivityKind::Interrupted,
                     agent_thread_id: child_thread_id_string,
                     agent_path: "/root/worker".to_string(),
                 },
@@ -3453,24 +3453,24 @@ mod tests {
         let codex_home = TempDir::new()?;
         let config = load_default_config_for_test(&codex_home).await;
         let thread_manager = Arc::new(
-            codex_core::test_support::thread_manager_with_models_provider_and_home(
+            omc_core::test_support::thread_manager_with_models_provider_and_home(
                 CodexAuth::create_dummy_chatgpt_auth_for_testing(),
                 config.model_provider.clone(),
                 config.codex_home.to_path_buf(),
-                Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+                Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
             ),
         );
-        let codex_core::NewThread {
+        let omc_core::NewThread {
             thread_id: conversation_id,
             thread: conversation,
             ..
         } = thread_manager
-            .start_thread(codex_core::StartThreadOptions::new(config))
+            .start_thread(omc_core::StartThreadOptions::new(config))
             .await?;
         let (tx, mut rx) = mpsc::channel(CHANNEL_CAPACITY);
         let outgoing = Arc::new(OutgoingMessageSender::new(
             tx,
-            codex_analytics::AnalyticsEventsClient::disabled(),
+            omc_analytics::AnalyticsEventsClient::disabled(),
         ));
         let outgoing = ThreadScopedOutgoingMessageSender::new(
             outgoing,
@@ -3522,7 +3522,7 @@ mod tests {
             params,
             DynamicToolCallParams {
                 supported_result_format: Some(
-                    codex_app_server_protocol::DynamicToolResultFormat::StructuredContent
+                    omc_app_server_protocol::DynamicToolResultFormat::StructuredContent
                 ),
                 thread_id: conversation_id.to_string(),
                 turn_id: "turn-1".to_string(),
@@ -3543,7 +3543,7 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(CHANNEL_CAPACITY);
         let outgoing = Arc::new(OutgoingMessageSender::new(
             tx,
-            codex_analytics::AnalyticsEventsClient::disabled(),
+            omc_analytics::AnalyticsEventsClient::disabled(),
         ));
         let outgoing = ThreadScopedOutgoingMessageSender::new(
             outgoing,
@@ -3570,7 +3570,7 @@ mod tests {
             let mut state = thread_state.lock().await;
             state.track_current_turn_event(
                 &event_turn_id,
-                &EventMsg::TurnStarted(codex_protocol::protocol::TurnStartedEvent {
+                &EventMsg::TurnStarted(omc_protocol::protocol::TurnStartedEvent {
                     turn_attribution: None,
                     turn_id: event_turn_id.clone(),
                     client_turn_id: Some(client_turn_id.to_string()),
@@ -3693,7 +3693,7 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(CHANNEL_CAPACITY);
         let outgoing = Arc::new(OutgoingMessageSender::new(
             tx,
-            codex_analytics::AnalyticsEventsClient::disabled(),
+            omc_analytics::AnalyticsEventsClient::disabled(),
         ));
         let outgoing = ThreadScopedOutgoingMessageSender::new(
             outgoing,
@@ -3738,7 +3738,7 @@ mod tests {
         let thread_state = new_thread_state();
         thread_state.lock().await.track_current_turn_event(
             &event_turn_id,
-            &EventMsg::TurnStarted(codex_protocol::protocol::TurnStartedEvent {
+            &EventMsg::TurnStarted(omc_protocol::protocol::TurnStartedEvent {
                 turn_attribution: None,
                 turn_id: event_turn_id.clone(),
                 client_turn_id: None,
@@ -3763,7 +3763,7 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(CHANNEL_CAPACITY);
         let outgoing = Arc::new(OutgoingMessageSender::new(
             tx,
-            codex_analytics::AnalyticsEventsClient::disabled(),
+            omc_analytics::AnalyticsEventsClient::disabled(),
         ));
         let outgoing = ThreadScopedOutgoingMessageSender::new(
             outgoing,
@@ -3808,7 +3808,7 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(CHANNEL_CAPACITY);
         let outgoing = Arc::new(OutgoingMessageSender::new(
             tx,
-            codex_analytics::AnalyticsEventsClient::disabled(),
+            omc_analytics::AnalyticsEventsClient::disabled(),
         ));
         let outgoing = ThreadScopedOutgoingMessageSender::new(
             outgoing,
@@ -3858,7 +3858,7 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(CHANNEL_CAPACITY);
         let outgoing = Arc::new(OutgoingMessageSender::new(
             tx,
-            codex_analytics::AnalyticsEventsClient::disabled(),
+            omc_analytics::AnalyticsEventsClient::disabled(),
         ));
         let outgoing = ThreadScopedOutgoingMessageSender::new(
             outgoing,
@@ -3954,7 +3954,7 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(CHANNEL_CAPACITY);
         let outgoing = Arc::new(OutgoingMessageSender::new(
             tx,
-            codex_analytics::AnalyticsEventsClient::disabled(),
+            omc_analytics::AnalyticsEventsClient::disabled(),
         ));
         let outgoing = ThreadScopedOutgoingMessageSender::new(
             outgoing,
@@ -3988,7 +3988,7 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(CHANNEL_CAPACITY);
         let outgoing = Arc::new(OutgoingMessageSender::new(
             tx,
-            codex_analytics::AnalyticsEventsClient::disabled(),
+            omc_analytics::AnalyticsEventsClient::disabled(),
         ));
         let outgoing = ThreadScopedOutgoingMessageSender::new(
             outgoing,
@@ -4112,7 +4112,7 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(CHANNEL_CAPACITY);
         let outgoing = Arc::new(OutgoingMessageSender::new(
             tx,
-            codex_analytics::AnalyticsEventsClient::disabled(),
+            omc_analytics::AnalyticsEventsClient::disabled(),
         ));
         let outgoing = ThreadScopedOutgoingMessageSender::new(
             outgoing,

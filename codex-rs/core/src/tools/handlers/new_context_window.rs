@@ -6,9 +6,9 @@ use crate::tools::context::boxed_tool_output;
 use crate::tools::handlers::new_context_window_spec::NEW_CONTEXT_WINDOW_TOOL_NAME;
 use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::ToolExecutor;
-use codex_protocol::openai_models::ToolMessage;
-use codex_tools::ToolName;
-use codex_tools::ToolSpec;
+use omc_protocol::openai_models::ToolMessage;
+use omc_tools::ToolName;
+use omc_tools::ToolSpec;
 
 pub(crate) const NEW_CONTEXT_WINDOW_MESSAGE: &str =
     "A new context window will start without summarizing conversation history.";
@@ -34,7 +34,7 @@ impl ToolExecutor<ToolInvocation> for NewContextWindowHandler {
         self.spec.clone()
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(async move {
             if !matches!(invocation.payload, ToolPayload::Function { .. }) {
                 return Err(FunctionCallError::RespondToModel(

@@ -1,10 +1,10 @@
 use std::fs;
 use std::path::Path;
 
-use codex_extension_api::Instructions;
-use codex_extension_api::LoadedUserInstructions;
-use codex_extension_api::UserInstructionsProvider;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_extension_api::Instructions;
+use omc_extension_api::LoadedUserInstructions;
+use omc_extension_api::UserInstructionsProvider;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 

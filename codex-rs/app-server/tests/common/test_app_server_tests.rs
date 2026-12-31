@@ -2,7 +2,7 @@
 //! Regression coverage for cancellation while reading app-server stdout.
 
 use super::TestAppServer;
-use codex_app_server_protocol::ClientNotification;
+use omc_app_server_protocol::ClientNotification;
 use pretty_assertions::assert_eq;
 use std::path::Path;
 use std::time::Duration;

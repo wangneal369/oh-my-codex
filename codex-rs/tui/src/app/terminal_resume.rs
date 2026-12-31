@@ -13,10 +13,10 @@ use crate::session_state::ConfirmedPermissions;
 use crate::session_state::ThreadSessionState;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use codex_protocol::ThreadId;
-use codex_protocol::models::PermissionProfile;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_protocol::ThreadId;
+use omc_protocol::models::PermissionProfile;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use sha2::Digest as _;
 use sha2::Sha256;
 
@@ -62,10 +62,10 @@ impl crate::Cli {
     }
 }
 
-/// A restored shell may lose a command-local CODEX_HOME assignment. The default
+/// A restored shell may lose a command-local OMC_HOME assignment. The default
 /// directory can itself be a symlink, while explicit overrides are canonicalized.
 pub(crate) fn uses_default_home(codex_home: &Path, user_home: &Path) -> bool {
-    let default = user_home.join(".codex");
+    let default = user_home.join(".omc");
     default == codex_home || dunce::canonicalize(default).is_ok_and(|path| path == codex_home)
 }
 
@@ -94,7 +94,7 @@ impl WriteAccess {
     // still verify file identity when it restores the pane after Codex exits.
     fn allows_installation(&self, exe: &Path) -> Option<()> {
         let cwd = std::fs::canonicalize(self.server.cwd.to_abs_path().ok()?).ok()?;
-        let project = codex_git_utils::get_git_repo_root(&cwd);
+        let project = omc_git_utils::get_git_repo_root(&cwd);
         if exe.starts_with(project.as_deref().unwrap_or(&cwd)) {
             return None;
         }

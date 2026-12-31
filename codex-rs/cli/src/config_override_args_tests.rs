@@ -3,9 +3,9 @@
 use super::try_parse_from;
 use crate::Subcommand;
 use crate::mcp_cmd::McpSubcommand;
-use codex_config::LoaderOverrides;
-use codex_core::config::ConfigBuilder;
-use codex_protocol::config_types::ForcedLoginMethod;
+use omc_config::LoaderOverrides;
+use omc_core::config::ConfigBuilder;
+use omc_protocol::config_types::ForcedLoginMethod;
 use pretty_assertions::assert_eq;
 
 #[test]
@@ -90,7 +90,7 @@ fn fork_keeps_explicit_overrides_in_a_single_prefix_for_usage_counting() {
     ])
     .expect("parse");
     cli.interactive.shared.override_usage =
-        codex_utils_cli::OverrideUsage::capture(&cli.config_overrides).expect("capture");
+        omc_utils_cli::OverrideUsage::capture(&cli.config_overrides).expect("capture");
     super::expand_flags(&mut cli).expect("expand");
     let Some(Subcommand::Fork(fork)) = cli.subcommand else {
         panic!("expected fork");

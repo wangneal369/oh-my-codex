@@ -15,37 +15,37 @@ use crate::state::ActiveTurn;
 use crate::test_support::models_manager_with_provider;
 use crate::tools::hook_names::HookToolName;
 use crate::turn_metadata::ExecutionMetadata;
-use codex_app_server_protocol as app_server_protocol;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::config_toml::ConfigToml;
-use codex_config::types::AppConfig;
-use codex_config::types::AppToolConfig;
-use codex_config::types::AppToolsConfig;
-use codex_config::types::ApprovalsReviewer;
-use codex_config::types::AppsConfigToml;
-use codex_config::types::McpServerConfig;
-use codex_config::types::McpServerToolConfig;
-use codex_features::Features;
-use codex_hooks::HooksConfig;
-use codex_mcp::McpServerKey;
-use codex_model_provider::create_model_provider;
-use codex_otel::MetricsClient;
-use codex_otel::MetricsConfig;
-use codex_protocol::ResponseItemId;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EnvironmentConfig;
-use codex_protocol::protocol::EnvironmentConfigState;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::GranularApprovalConfig;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::McpInvocation;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::TurnEnvironmentSelection;
-use codex_protocol::turn_input::ResponsesApiClientMetadataUpdate;
-use codex_utils_path_uri::PathUri;
+use omc_app_server_protocol as app_server_protocol;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::config_toml::ConfigToml;
+use omc_config::types::AppConfig;
+use omc_config::types::AppToolConfig;
+use omc_config::types::AppToolsConfig;
+use omc_config::types::ApprovalsReviewer;
+use omc_config::types::AppsConfigToml;
+use omc_config::types::McpServerConfig;
+use omc_config::types::McpServerToolConfig;
+use omc_features::Features;
+use omc_hooks::HooksConfig;
+use omc_mcp::McpServerKey;
+use omc_model_provider::create_model_provider;
+use omc_otel::MetricsClient;
+use omc_otel::MetricsConfig;
+use omc_protocol::ResponseItemId;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EnvironmentConfig;
+use omc_protocol::protocol::EnvironmentConfigState;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::GranularApprovalConfig;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::McpInvocation;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::TurnEnvironmentSelection;
+use omc_protocol::turn_input::ResponsesApiClientMetadataUpdate;
+use omc_utils_path_uri::PathUri;
 use core_test_support::hooks::trusted_config_layer_stack;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;
@@ -183,7 +183,7 @@ fn approval_metadata(
     }
 }
 
-fn approval_config(turn_context: &TurnContext) -> codex_mcp::McpConfig {
+fn approval_config(turn_context: &TurnContext) -> omc_mcp::McpConfig {
     (*mcp_config_for_test(&turn_context.config)).clone()
 }
 
@@ -382,7 +382,7 @@ fn install_mcp_permission_request_hook(
         .to_string(),
     )
     .expect("write hooks.json");
-    let hook_list = codex_hooks::list_hooks(HooksConfig {
+    let hook_list = omc_hooks::list_hooks(HooksConfig {
         feature_enabled: true,
         config_layer_stack: Some(turn_context.config.config_layer_stack.clone()),
         ..HooksConfig::default()
@@ -1948,11 +1948,11 @@ async fn codex_apps_auth_elicitation_enabled_by_default_requests_elicitation(
     assert_eq!(request.server_name, CODEX_APPS_MCP_SERVER_NAME);
     assert_eq!(
         request.id,
-        codex_protocol::mcp::RequestId::String("codex_apps_auth_call_123".to_string())
+        omc_protocol::mcp::RequestId::String("codex_apps_auth_call_123".to_string())
     );
     assert!(matches!(
         request.request,
-        codex_protocol::approvals::ElicitationRequest::Url { .. }
+        omc_protocol::approvals::ElicitationRequest::Url { .. }
     ));
 
     session
@@ -2453,7 +2453,7 @@ async fn dispatched_mcp_approval_with_closed_response_is_classified_as_approval(
         .await;
 
     let (mut session, turn_context, rx_event) = make_session_and_context_with_rx().await;
-    let client = codex_analytics::AnalyticsEventsClient::disabled();
+    let client = omc_analytics::AnalyticsEventsClient::disabled();
     Arc::get_mut(&mut session)
         .expect("session should be uniquely owned")
         .services
@@ -2470,7 +2470,7 @@ async fn dispatched_mcp_approval_with_closed_response_is_classified_as_approval(
         /*connection_id*/ 1,
         app_server_protocol::InitializeParams::default(),
         "test-client".to_string(),
-        codex_analytics::AppServerRpcTransport::Stdio,
+        omc_analytics::AppServerRpcTransport::Stdio,
     );
     let response = serde_json::from_value(serde_json::json!({
         "thread": {
@@ -2829,7 +2829,7 @@ async fn maybe_persist_mcp_tool_approval_preserves_plugin_default_activation() {
     assert_eq!(parsed.plugins.plugins["sample@test"].enabled, None);
 
     let config = session.get_config().await;
-    let servers = codex_mcp::configured_mcp_servers(
+    let servers = omc_mcp::configured_mcp_servers(
         &config
             .to_mcp_config(session.services.plugins_manager.as_ref())
             .await,
@@ -2853,7 +2853,7 @@ async fn maybe_persist_mcp_tool_approval_preserves_plugin_default_activation() {
     let config = session.get_config().await;
     assert_eq!(config.plugins.plugins, parsed.plugins.plugins);
     assert!(
-        codex_mcp::configured_mcp_servers(
+        omc_mcp::configured_mcp_servers(
             &config
                 .to_mcp_config(session.services.plugins_manager.as_ref())
                 .await,
@@ -2878,7 +2878,7 @@ async fn maybe_persist_mcp_tool_approval_writes_project_config_for_project_serve
     ConfigEditsBuilder::new(&codex_home)
         .set_project_trust_level(
             project_dir.path(),
-            codex_protocol::config_types::TrustLevel::Trusted,
+            omc_protocol::config_types::TrustLevel::Trusted,
         )
         .apply()
         .await
@@ -3421,7 +3421,7 @@ async fn strict_auto_review_forces_guardian_for_mcp_policy_skip(
         .expect("captured MCP policy should allow updating approval policy");
 
     turn_context.record_granted_permissions(
-        codex_exec_server::LOCAL_ENVIRONMENT_ID,
+        omc_exec_server::LOCAL_ENVIRONMENT_ID,
         Default::default(),
         /*strict_auto_review*/ true,
     );
@@ -3759,7 +3759,7 @@ async fn approve_mode_skips_guardian_in_every_permission_mode() {
     ] {
         let (mut session, mut turn_context) = make_session_and_context().await;
         turn_context.auth_manager = Some(crate::test_support::auth_manager_from_auth(
-            codex_login::CodexAuth::create_dummy_chatgpt_auth_for_testing(),
+            omc_login::CodexAuth::create_dummy_chatgpt_auth_for_testing(),
         ));
         Arc::make_mut(&mut turn_context.config)
             .permissions

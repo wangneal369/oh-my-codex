@@ -2,12 +2,12 @@
 
 use crate::RuntimeRegistration;
 use crate::RuntimeRegistrationResponse;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::HttpError;
-use codex_http_client::NetworkPolicyDenied;
-use codex_http_client::RouteAwareClientPool;
-use codex_http_client::RouteAwareRequestError;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::HttpError;
+use omc_http_client::NetworkPolicyDenied;
+use omc_http_client::RouteAwareClientPool;
+use omc_http_client::RouteAwareRequestError;
 use http::StatusCode;
 use serde::Deserialize;
 use std::pin::Pin;

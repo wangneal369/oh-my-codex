@@ -3,15 +3,15 @@
 use super::*;
 use crate::legacy_core::config::ConfigBuilder;
 use crate::legacy_core::config::ConfigOverrides;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::ServerNotification;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::ServerNotification;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
 async fn thread_start_preserves_foreign_workspace_and_writable_roots() -> Result<()> {
-    use codex_protocol::permissions::FileSystemAccessMode;
-    use codex_protocol::permissions::FileSystemSandboxEntry;
+    use omc_protocol::permissions::FileSystemAccessMode;
+    use omc_protocol::permissions::FileSystemSandboxEntry;
     let temp = tempfile::tempdir()?;
     let config = ConfigBuilder::default()
         .codex_home(temp.path().to_path_buf())
@@ -121,9 +121,9 @@ stream_max_retries = 0
                 let requirements = client_home.path().join("requirements.toml");
                 std::fs::write(&requirements, r#"auto_review.ignore_rules = ["gpt-5.2"]"#)?;
                 let client_config = ConfigBuilder::default()
-                    .loader_overrides(codex_config::LoaderOverrides {
+                    .loader_overrides(omc_config::LoaderOverrides {
                         system_requirements_path: Some(requirements),
-                        ..codex_config::LoaderOverrides::without_managed_config_for_tests()
+                        ..omc_config::LoaderOverrides::without_managed_config_for_tests()
                     })
                     .codex_home(client_home.path().to_path_buf())
                     .harness_overrides(ConfigOverrides {
@@ -181,7 +181,7 @@ stream_max_retries = 0
                         {
                             assert_eq!(
                                 completed.turn.status,
-                                codex_app_server_protocol::TurnStatus::Completed
+                                omc_app_server_protocol::TurnStatus::Completed
                             );
                             return;
                         }
@@ -332,9 +332,9 @@ approval_policy = "on-request"
     };
     let config = ConfigBuilder::default()
         .codex_home(home.path().to_path_buf())
-        .loader_overrides(codex_config::LoaderOverrides {
+        .loader_overrides(omc_config::LoaderOverrides {
             system_requirements_path: Some(requirements),
-            ..codex_config::LoaderOverrides::without_managed_config_for_tests()
+            ..omc_config::LoaderOverrides::without_managed_config_for_tests()
         })
         .harness_overrides(overrides.clone())
         .build()

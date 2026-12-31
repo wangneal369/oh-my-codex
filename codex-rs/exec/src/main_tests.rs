@@ -20,7 +20,7 @@ fn top_cli_parses_resume_prompt_after_config_flag() {
         PROMPT,
     ])
     .expect("parse");
-    let Some(codex_exec::Command::Resume(args)) = inner.command.as_ref() else {
+    let Some(omc_exec::Command::Resume(args)) = inner.command.as_ref() else {
         panic!("expected resume command");
     };
     let effective_prompt = args.prompt.clone().or_else(|| {

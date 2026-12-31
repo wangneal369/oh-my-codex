@@ -11,19 +11,19 @@ use crate::session::turn_context::TurnContext;
 use crate::tools::context::ExecCommandToolOutput;
 use crate::unified_exec::WriteStdinRequest;
 use crate::unified_exec::output::CapturedStream;
-use codex_exec_server::ExecProcess;
-use codex_exec_server::ExecProcessEventReceiver;
-use codex_exec_server::ExecProcessFuture;
-use codex_exec_server::ProcessId;
-use codex_exec_server::ProcessSignal;
-use codex_exec_server::ReadResponse;
-use codex_exec_server::StartedExecProcess;
-use codex_exec_server::WriteResponse;
-use codex_exec_server::WriteStatus;
-use codex_sandboxing::SandboxType;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_output_truncation::TruncationPolicy;
-use codex_utils_output_truncation::approx_tokens_from_byte_count;
+use omc_exec_server::ExecProcess;
+use omc_exec_server::ExecProcessEventReceiver;
+use omc_exec_server::ExecProcessFuture;
+use omc_exec_server::ProcessId;
+use omc_exec_server::ProcessSignal;
+use omc_exec_server::ReadResponse;
+use omc_exec_server::StartedExecProcess;
+use omc_exec_server::WriteResponse;
+use omc_exec_server::WriteStatus;
+use omc_sandboxing::SandboxType;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_output_truncation::TruncationPolicy;
+use omc_utils_output_truncation::approx_tokens_from_byte_count;
 use core_test_support::skip_if_no_remote_env;
 use core_test_support::skip_if_sandbox;
 use core_test_support::test_codex::test_env as remote_test_env;
@@ -114,8 +114,8 @@ async fn exec_command_with_tty(
                 process_id,
                 &request,
                 /*tool_ctx*/ None,
-                codex_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
-                codex_exec_server::ExecStartOptions::default(),
+                omc_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
+                omc_exec_server::ExecStartOptions::default(),
                 tty,
                 turn.initial_environments
                     .resolve_env(/*target*/ None)
@@ -145,7 +145,7 @@ async fn exec_command_with_tty(
             initial_exec_command_active: Arc::new(std::sync::atomic::AtomicBool::new(true)),
             hook_command: cmd.to_string(),
             tty,
-            environment_id: codex_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
+            environment_id: omc_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
             permissions: TerminalPermissions::for_launch(
                 turn.initial_environments
                     .resolve_env(/*target*/ None)
@@ -225,7 +225,7 @@ struct BlockingTerminateExecProcess {
 }
 
 impl BlockingTerminateExecProcess {
-    async fn read(&self) -> Result<ReadResponse, codex_exec_server::ExecServerError> {
+    async fn read(&self) -> Result<ReadResponse, omc_exec_server::ExecServerError> {
         Ok(ReadResponse {
             chunks: Vec::new(),
             next_seq: 1,
@@ -237,13 +237,13 @@ impl BlockingTerminateExecProcess {
         })
     }
 
-    async fn write(&self) -> Result<WriteResponse, codex_exec_server::ExecServerError> {
+    async fn write(&self) -> Result<WriteResponse, omc_exec_server::ExecServerError> {
         Ok(WriteResponse {
             status: WriteStatus::Accepted,
         })
     }
 
-    async fn terminate(&self) -> Result<(), codex_exec_server::ExecServerError> {
+    async fn terminate(&self) -> Result<(), omc_exec_server::ExecServerError> {
         let _ = self.terminate_started.send(true);
         self.allow_terminate.notified().await;
         Ok(())
@@ -300,7 +300,7 @@ async fn blocking_terminate_unified_process(
                     allow_terminate,
                     wake_tx,
                 }),
-                sandbox_type: Some(codex_sandboxing::SandboxType::None),
+                sandbox_type: Some(omc_sandboxing::SandboxType::None),
             },
             OutputDrainPolicy::WaitForOutputClosure,
         )
@@ -459,8 +459,8 @@ async fn failed_launch_releases_only_its_own_id(drop_launch: bool) -> anyhow::Re
     use crate::state::ActiveTurn;
     use crate::tools::handlers::unified_exec::preparation::ExecCommandLifetime;
     use crate::tools::handlers::unified_exec::preparation::ParsedExecCommand;
-    use codex_protocol::protocol::EventMsg;
-    use codex_protocol::protocol::ReviewDecision;
+    use omc_protocol::protocol::EventMsg;
+    use omc_protocol::protocol::ReviewDecision;
 
     skip_if_sandbox!(Ok(()));
     let (session, turn, events) = make_session_and_context_with_rx().await;
@@ -703,7 +703,7 @@ async fn terminating_initial_exec_command_rechecks_initial_response_state() -> a
             initial_exec_command_active: Arc::new(std::sync::atomic::AtomicBool::new(true)),
             hook_command: "sleep 60".to_string(),
             tty: true,
-            environment_id: codex_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
+            environment_id: omc_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
             permissions: TerminalPermissions::for_launch(
                 turn.initial_environments
                     .resolve_env(/*target*/ None)
@@ -794,7 +794,7 @@ async fn terminating_during_stdin_poll_returns_exited_response(
             initial_exec_command_active: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             hook_command: "sleep 60".to_string(),
             tty: true,
-            environment_id: codex_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
+            environment_id: omc_exec_server::LOCAL_ENVIRONMENT_ID.to_string(),
             permissions: TerminalPermissions::for_launch(
                 turn.initial_environments
                     .resolve_env(/*target*/ None)
@@ -922,7 +922,7 @@ async fn completed_local_commands_preserve_exit_code(tty: bool) -> anyhow::Resul
                 justification: None,
                 arg0: None,
             },
-            &codex_protocol::models::PermissionProfile::read_only(),
+            &omc_protocol::models::PermissionProfile::read_only(),
             &cwd,
             &[],
             &Some(helper),
@@ -936,14 +936,14 @@ async fn completed_local_commands_preserve_exit_code(tty: bool) -> anyhow::Resul
         request
     };
 
-    let environment = codex_exec_server::Environment::default_for_tests();
+    let environment = omc_exec_server::Environment::default_for_tests();
     let process = UnifiedExecProcessManager::default()
         .open_session_with_prepared_exec_env(
             /*process_id*/ 1234,
             &request,
             /*tool_ctx*/ None,
-            codex_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
-            codex_exec_server::ExecStartOptions::default(),
+            omc_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
+            omc_exec_server::ExecStartOptions::default(),
             tty,
             &environment,
         )
@@ -984,8 +984,8 @@ async fn unified_exec_uses_remote_exec_server_when_configured() -> anyhow::Resul
             /*process_id*/ 1234,
             &request,
             /*tool_ctx*/ None,
-            codex_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
-            codex_exec_server::ExecStartOptions::default(),
+            omc_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
+            omc_exec_server::ExecStartOptions::default(),
             /*tty*/ true,
             remote_test_env.environment(),
         )
@@ -1011,15 +1011,15 @@ async fn stdin_approval_preserves_the_reviewed_terminal() -> anyhow::Result<()> 
     use crate::session::tests::make_session_and_context_with_auth_and_config_and_rx;
     use crate::state::ActiveTurn;
     use crate::tools::sandboxing::ToolError;
-    use codex_features::Feature;
-    use codex_protocol::config_types::ApprovalsReviewer;
-    use codex_protocol::protocol::AskForApproval;
-    use codex_protocol::protocol::EventMsg;
-    use codex_protocol::protocol::ReviewDecision;
+    use omc_features::Feature;
+    use omc_protocol::config_types::ApprovalsReviewer;
+    use omc_protocol::protocol::AskForApproval;
+    use omc_protocol::protocol::EventMsg;
+    use omc_protocol::protocol::ReviewDecision;
 
     skip_if_sandbox!(Ok(()));
     let (session, mut turn, events) = make_session_and_context_with_auth_and_config_and_rx(
-        codex_login::CodexAuth::from_api_key("Test API Key"),
+        omc_login::CodexAuth::from_api_key("Test API Key"),
         Vec::new(),
         |config| {
             config.features.enable(Feature::WriteStdinApproval).unwrap();
@@ -1193,11 +1193,11 @@ async fn stdin_approval_observes_strict_review_enabled_while_queued() -> anyhow:
     use crate::session::step_context::StepContext;
     use crate::session::tests::make_session_and_context_with_auth_and_config_and_rx;
     use crate::tools::sandboxing::ToolError;
-    use codex_features::Feature;
+    use omc_features::Feature;
 
     skip_if_sandbox!(Ok(()));
     let (session, turn, _events) = make_session_and_context_with_auth_and_config_and_rx(
-        codex_login::CodexAuth::from_api_key("Test API Key"),
+        omc_login::CodexAuth::from_api_key("Test API Key"),
         Vec::new(),
         |config| {
             config.features.enable(Feature::WriteStdinApproval).unwrap();
@@ -1233,7 +1233,7 @@ async fn stdin_approval_observes_strict_review_enabled_while_queued() -> anyhow:
     let mut task_context = std::task::Context::from_waker(futures::task::noop_waker_ref());
     assert!(queued.as_mut().poll(&mut task_context).is_pending());
     context.step_context.turn.record_granted_permissions(
-        codex_exec_server::LOCAL_ENVIRONMENT_ID,
+        omc_exec_server::LOCAL_ENVIRONMENT_ID,
         Default::default(),
         /*strict_auto_review*/ true,
     );

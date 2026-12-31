@@ -185,7 +185,7 @@ async fn external_writer_view_opens_agents_with_left_and_vim_h() -> Result<()> {
 
 #[tokio::test]
 async fn external_writer_view_respects_remapped_left() -> Result<()> {
-    let config: codex_config::types::TuiKeymap = toml::from_str(
+    let config: omc_config::types::TuiKeymap = toml::from_str(
         "[global]\nopen_transcript = 'left'\n[editor]\nmove_left = 'ctrl-b'\n[list]\nmove_left = 'ctrl-h'\n[vim_normal]\nmove_left = ['q', 'r', 'f', 'h']\nfind_forward = []\nreplace_char = []\n",
     )?;
     let keymap = RuntimeKeymap::from_config(&config).map_err(|err| color_eyre::eyre::eyre!(err))?;
@@ -505,18 +505,18 @@ async fn exit_interrupts_before_requesting_shutdown() -> Result<()> {
         .thread_goal_set(
             thread_id,
             Some("test goal".to_string()),
-            Some(codex_app_server_protocol::ThreadGoalStatus::Paused),
+            Some(omc_app_server_protocol::ThreadGoalStatus::Paused),
             /*token_budget*/ None,
         )
         .await?
         .goal;
     app.thread_ledger.current_mut().chat_widget.handle_server_notification(
         ServerNotification::ThreadGoalUpdated(
-            codex_app_server_protocol::ThreadGoalUpdatedNotification {
+            omc_app_server_protocol::ThreadGoalUpdatedNotification {
                 thread_id: thread_id.to_string(),
                 turn_id: None,
-                goal: codex_app_server_protocol::ThreadGoal {
-                    status: codex_app_server_protocol::ThreadGoalStatus::Active,
+                goal: omc_app_server_protocol::ThreadGoal {
+                    status: omc_app_server_protocol::ThreadGoalStatus::Active,
                     ..goal
                 },
             },
@@ -547,7 +547,7 @@ async fn exit_interrupts_before_requesting_shutdown() -> Result<()> {
                 .next_event()
                 .await
                 .expect("app-server event stream should remain open");
-            if let codex_app_server_client::AppServerEvent::ServerNotification(notification) =
+            if let omc_app_server_client::AppServerEvent::ServerNotification(notification) =
                 event.event
             {
                 match notification.as_ref() {

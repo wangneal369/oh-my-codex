@@ -18,18 +18,18 @@ use axum::http::HeaderMap;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::get;
-use codex_app_server_protocol::ApprovalsReviewer;
-use codex_app_server_protocol::CyberAccessProgram;
-use codex_app_server_protocol::ItemGuardianApprovalReviewCompletedNotification;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::UserInput;
-use codex_features::Feature;
-use codex_login::AuthCredentialsStoreMode;
+use omc_app_server_protocol::ApprovalsReviewer;
+use omc_app_server_protocol::CyberAccessProgram;
+use omc_app_server_protocol::ItemGuardianApprovalReviewCompletedNotification;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::UserInput;
+use omc_features::Feature;
+use omc_login::AuthCredentialsStoreMode;
 use core_test_support::load_default_config_for_test;
 use core_test_support::skip_if_no_network;
 use pretty_assertions::assert_eq;
@@ -90,9 +90,9 @@ async fn computer_use_scoring_follows_model_review_requirement(
         .enable_feature(Feature::GuardianApproval)
         .write(codex_home.path())?;
     let config = load_default_config_for_test(&codex_home).await;
-    let ordinary_model = codex_core::test_support::construct_model_info_offline(MODEL, &config);
+    let ordinary_model = omc_core::test_support::construct_model_info_offline(MODEL, &config);
     let mut reviewed_model =
-        codex_core::test_support::construct_model_info_offline(REVIEWED_MODEL, &config);
+        omc_core::test_support::construct_model_info_offline(REVIEWED_MODEL, &config);
     reviewed_model.node_repl_auto_review_required = true;
     write_models_cache_with_models(codex_home.path(), vec![ordinary_model, reviewed_model]).await?;
     let mut app_server = TestAppServer::builder()
@@ -247,7 +247,7 @@ computer_use_only = false
     let models = [MODEL, "gpt-5.6-luna", "gpt-6.1-sol"]
         .into_iter()
         .map(|slug| {
-            let mut info = codex_core::test_support::construct_model_info_offline(slug, &config);
+            let mut info = omc_core::test_support::construct_model_info_offline(slug, &config);
             if slug == MODEL {
                 info.auto_review_model_override = Some("gpt-6.1-sol".to_owned());
             }

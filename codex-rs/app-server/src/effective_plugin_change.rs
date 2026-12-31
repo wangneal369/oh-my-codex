@@ -1,18 +1,18 @@
-use codex_core::McpRefreshReason;
+use omc_core::McpRefreshReason;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use codex_app_server_protocol::ConfigBatchWriteParams;
-use codex_app_server_protocol::ConfigEdit;
-use codex_app_server_protocol::MergeStrategy;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::SkillsChangedNotification;
-use codex_core::ThreadManager;
-use codex_core_plugins::EffectivePluginsChange;
-use codex_core_plugins::remote::RemotePluginMaterialization;
-use codex_core_plugins::remote::RemotePluginScope;
-use codex_core_plugins::remote::RemotePluginShareDiscoverability;
-use codex_login::AuthManager;
+use omc_app_server_protocol::ConfigBatchWriteParams;
+use omc_app_server_protocol::ConfigEdit;
+use omc_app_server_protocol::MergeStrategy;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::SkillsChangedNotification;
+use omc_core::ThreadManager;
+use omc_core_plugins::EffectivePluginsChange;
+use omc_core_plugins::remote::RemotePluginMaterialization;
+use omc_core_plugins::remote::RemotePluginScope;
+use omc_core_plugins::remote::RemotePluginShareDiscoverability;
+use omc_login::AuthManager;
 use serde_json::json;
 use tracing::warn;
 
@@ -164,7 +164,7 @@ pub(crate) async fn trust_materialized_plugin_hooks(
         .plugins_manager()
         .plugins_for_config(&config.plugins_config_input())
         .await;
-    let hooks_config = codex_hooks::HooksConfig {
+    let hooks_config = omc_hooks::HooksConfig {
         feature_enabled: true,
         bypass_hook_trust: config.bypass_hook_trust,
         config_layer_stack: Some(config.config_layer_stack),
@@ -172,7 +172,7 @@ pub(crate) async fn trust_materialized_plugin_hooks(
         plugin_hook_load_warnings: plugin_outcome.effective_plugin_hook_warnings(),
         ..Default::default()
     };
-    let hooks = tokio::task::spawn_blocking(move || codex_hooks::list_hooks(hooks_config))
+    let hooks = tokio::task::spawn_blocking(move || omc_hooks::list_hooks(hooks_config))
         .await
         .map_err(|err| format!("hook discovery task failed: {err}"))?;
     if !hooks.warnings.is_empty() {

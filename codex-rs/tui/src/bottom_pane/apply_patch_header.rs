@@ -3,7 +3,7 @@
 use super::approval_overlay::ApplyPatchApprovalRequest;
 use crate::render::renderable::Renderable;
 use crate::terminal_hyperlinks::HyperlinkText;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::LegacyAppPathString;
 use ratatui::style::Stylize;
 use ratatui::text::Line;
 

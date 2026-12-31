@@ -1,9 +1,9 @@
 use serde_json::Value as JsonValue;
 
 use crate::session_runtime::OutputItem;
-use codex_code_mode_protocol::DEFAULT_IMAGE_DETAIL;
-use codex_code_mode_protocol::ImageDetail;
-use codex_protocol::models::McpToolOutput;
+use omc_code_mode_protocol::DEFAULT_IMAGE_DETAIL;
+use omc_code_mode_protocol::ImageDetail;
+use omc_protocol::models::McpToolOutput;
 
 use super::RuntimeState;
 use super::audio::wav_duration_seconds;

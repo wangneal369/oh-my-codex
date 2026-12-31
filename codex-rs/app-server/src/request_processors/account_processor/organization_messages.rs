@@ -1,8 +1,8 @@
 //! Local builds do not call the ChatGPT backend for organization messages.
 use super::*;
-use codex_app_server_protocol::DismissOrganizationMessageParams;
-use codex_app_server_protocol::DismissOrganizationMessageResponse;
-use codex_core::path_utils::write_atomically;
+use omc_app_server_protocol::DismissOrganizationMessageParams;
+use omc_app_server_protocol::DismissOrganizationMessageResponse;
+use omc_core::path_utils::write_atomically;
 use serde::Deserialize;
 use serde::Serialize;
 use std::collections::BTreeMap;

@@ -1,19 +1,19 @@
 //! Verifies that Voice uses the configured system proxy for its realtime sideband.
 
 use anyhow::Result;
-use codex_features::Feature;
-use codex_http_client::cache_system_proxy_route_for_test;
-use codex_login::CodexAuth;
-use codex_models_manager::bundled_models_response;
-use codex_protocol::protocol::CodexResponseHandoffMode;
-use codex_protocol::protocol::ConversationStartParams;
-use codex_protocol::protocol::ConversationStartTransport;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::RealtimeConversationRealtimeEvent;
-use codex_protocol::protocol::RealtimeConversationVersion;
-use codex_protocol::protocol::RealtimeEvent;
-use codex_protocol::protocol::RealtimeOutputModality;
+use omc_features::Feature;
+use omc_http_client::cache_system_proxy_route_for_test;
+use omc_login::CodexAuth;
+use omc_models_manager::bundled_models_response;
+use omc_protocol::protocol::CodexResponseHandoffMode;
+use omc_protocol::protocol::ConversationStartParams;
+use omc_protocol::protocol::ConversationStartTransport;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::RealtimeConversationRealtimeEvent;
+use omc_protocol::protocol::RealtimeConversationVersion;
+use omc_protocol::protocol::RealtimeEvent;
+use omc_protocol::protocol::RealtimeOutputModality;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
 use core_test_support::test_codex::test_codex;
@@ -48,7 +48,7 @@ async fn webrtc_sideband_honors_configured_system_proxy() -> Result<()> {
     if std::env::var_os(SUBPROCESS_ENV_VAR).is_none() {
         let mut command = Command::new(std::env::current_exe()?);
         command.arg("--exact").arg(TEST_NAME);
-        for &key in codex_network_proxy::PROXY_ENV_KEYS {
+        for &key in omc_network_proxy::PROXY_ENV_KEYS {
             command.env_remove(key);
         }
         let output = command.env(SUBPROCESS_ENV_VAR, "1").output().await?;

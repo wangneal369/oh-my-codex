@@ -22,16 +22,16 @@ use crate::bottom_pane::SelectionViewParams;
 use crate::render::renderable::Renderable;
 use crate::tui;
 use crate::wrapping::word_wrap_lines;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SessionSource;
-use codex_app_server_protocol::ThreadLoadedListParams;
-use codex_app_server_protocol::ThreadSectionMoveParams;
-use codex_app_server_protocol::ThreadSectionMoveResponse;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::SubAgentSource;
-use codex_state::PINNED_THREAD_SECTION_ID;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SessionSource;
+use omc_app_server_protocol::ThreadLoadedListParams;
+use omc_app_server_protocol::ThreadSectionMoveParams;
+use omc_app_server_protocol::ThreadSectionMoveResponse;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::SubAgentSource;
+use omc_state::PINNED_THREAD_SECTION_ID;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Stylize;
@@ -588,7 +588,7 @@ impl App {
                         return "Close this task or its agents in the other session.".into();
                     }
                     let reason = err.root_cause().to_string();
-                    codex_utils_cli::sanitize_terminal_text(reason.into()).into()
+                    omc_utils_cli::sanitize_terminal_text(reason.into()).into()
                 });
                 (result, Some(removal))
             })

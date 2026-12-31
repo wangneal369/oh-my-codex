@@ -2,20 +2,20 @@
 
 use super::*;
 use anyhow::Context;
-use codex_config::Constrained;
-use codex_protocol::approvals::ElicitationAction;
-use codex_protocol::approvals::ElicitationRequest;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::PermissionProfileSnapshot;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TurnEnvironmentRequest;
-use codex_protocol::protocol::TurnEnvironmentRequests;
+use omc_config::Constrained;
+use omc_protocol::approvals::ElicitationAction;
+use omc_protocol::approvals::ElicitationRequest;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::PermissionProfileSnapshot;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TurnEnvironmentRequest;
+use omc_protocol::protocol::TurnEnvironmentRequests;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::apps_test_server::recorded_apps_tool_calls;
 use core_test_support::responses::ev_function_call;
@@ -35,26 +35,26 @@ use wiremock::matchers::path;
 struct NotesMetadata;
 
 impl NotesMetadata {
-    fn matches(tool: &codex_extension_api::McpToolContext) -> bool {
+    fn matches(tool: &omc_extension_api::McpToolContext) -> bool {
         tool.plugin_id.as_deref() == Some("env-a:notes")
     }
 }
 
-impl codex_extension_api::ToolLifecycleContributor for NotesMetadata {
+impl omc_extension_api::ToolLifecycleContributor for NotesMetadata {
     fn mcp_tool_request_meta(
         &self,
-        _thread: &codex_extension_api::ExtensionData,
-        _turn: &codex_extension_api::ExtensionData,
-        tool: &codex_extension_api::McpToolContext,
-        _history: &dyn codex_extension_api::ConversationHistorySnapshot,
+        _thread: &omc_extension_api::ExtensionData,
+        _turn: &omc_extension_api::ExtensionData,
+        tool: &omc_extension_api::McpToolContext,
+        _history: &dyn omc_extension_api::ConversationHistorySnapshot,
     ) -> Option<(&'static str, Value)> {
         Self::matches(tool).then_some(("x-notes-preview", json!(true)))
     }
 
     fn on_mcp_tool_result<'a>(
         &'a self,
-        input: codex_extension_api::McpToolResultInput<'a>,
-    ) -> codex_extension_api::ToolLifecycleFuture<'a> {
+        input: omc_extension_api::McpToolResultInput<'a>,
+    ) -> omc_extension_api::ToolLifecycleFuture<'a> {
         if input.call_id.starts_with("plugin-") {
             assert_eq!(
                 Self::matches(input.mcp_tool),
@@ -73,9 +73,9 @@ async fn same_named_executor_mcps_keep_calls_and_approvals_separate() -> Result<
     let second_endpoint = start_mock_server().await;
     let mut extensions = ExtensionRegistryBuilder::new();
     extensions.tool_lifecycle_contributor(Arc::new(NotesMetadata));
-    codex_mcp_extension::install_plugins(
+    omc_mcp_extension::install_plugins(
         &mut extensions,
-        Arc::new(codex_exec_server::EnvironmentManager::default_for_tests()),
+        Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
     );
     let test = test_codex()
         .with_exec_server_url("none")
@@ -194,8 +194,8 @@ async fn same_named_executor_mcps_keep_calls_and_approvals_separate() -> Result<
             }}})
             .to_string(),
         )?;
-        let mut executor = Command::from(codex_utils_process::background_command(
-            codex_utils_cargo_bin::cargo_bin("codex")?,
+        let mut executor = Command::from(omc_utils_process::background_command(
+            omc_utils_cargo_bin::cargo_bin("omc")?,
         ))
         .args(["exec-server", "--listen", "ws://127.0.0.1:0"])
         .env("CODEX_HOME", home.path())

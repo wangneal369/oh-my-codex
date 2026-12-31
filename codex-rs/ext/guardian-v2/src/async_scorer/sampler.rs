@@ -10,29 +10,29 @@ pub(super) use telemetry::SampledScore;
 
 use super::request::PreparedRequest;
 use super::score::PendingScore;
-use codex_login::AuthOwner;
+use omc_login::AuthOwner;
 use connection_pool::ConnectionPool;
 use std::sync::Arc;
 
-use codex_api::ApiError;
-use codex_api::Reasoning;
-use codex_api::ReasoningContext;
-use codex_api::ResponsesApiRequest;
-use codex_context_fragments::RenderedFragment;
-use codex_core::SharedModelsManager;
-use codex_core::cyber_access_program::ApiKeyCyberAccessPrograms;
-use codex_extension_api::ExtensionMetrics;
-use codex_history::CompactionCheckpoint;
-use codex_history::ResponseItemEnvelope;
-use codex_http_client::HttpClientFactory;
-use codex_login::AgentIdentityAuthPolicy;
-use codex_model_provider::SharedModelProvider;
-use codex_model_provider::WorkspaceRoutingContext;
-use codex_protocol::error::CodexErr;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::turn_input::CyberAccessProgram;
+use omc_api::ApiError;
+use omc_api::Reasoning;
+use omc_api::ReasoningContext;
+use omc_api::ResponsesApiRequest;
+use omc_context_fragments::RenderedFragment;
+use omc_core::SharedModelsManager;
+use omc_core::cyber_access_program::ApiKeyCyberAccessPrograms;
+use omc_extension_api::ExtensionMetrics;
+use omc_history::CompactionCheckpoint;
+use omc_history::ResponseItemEnvelope;
+use omc_http_client::HttpClientFactory;
+use omc_login::AgentIdentityAuthPolicy;
+use omc_model_provider::SharedModelProvider;
+use omc_model_provider::WorkspaceRoutingContext;
+use omc_protocol::error::CodexErr;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::turn_input::CyberAccessProgram;
 use thiserror::Error;
 use tokio::sync::Mutex;
 use tokio::sync::oneshot;
@@ -83,7 +83,7 @@ pub struct LunaSamplerConfig {
 
 /// Shutdown must wait for a cancelled stream and any detached usage write.
 pub(super) struct ClassifierUsage {
-    pub(super) thread: Arc<codex_core::CodexThread>,
+    pub(super) thread: Arc<omc_core::CodexThread>,
     pub(super) parent_turn_id: String,
     pub(super) _active: tokio::sync::watch::Receiver<bool>,
 }
@@ -91,7 +91,7 @@ pub(super) struct ClassifierUsage {
 /// One tool-less Luna classification request.
 pub struct LunaSamplingRequest {
     /// Generator selected by the owning session for response items.
-    pub context_ids: codex_thread_context_ids::ThreadContextIds,
+    pub context_ids: omc_thread_context_ids::ThreadContextIds,
     /// Cyber selection captured from the owning turn; Daybreak reviews use Blue.
     pub cyber_access_program: Option<CyberAccessProgram>,
     /// ID of the response handling the classified tool.
@@ -219,7 +219,7 @@ impl LunaSampler {
     fn auth_owner(&self) -> Option<AuthOwner> {
         let provider = &self.config.provider;
         if provider.info().auth.is_none() {
-            codex_model_provider::request_auth_owner(provider.as_ref())
+            omc_model_provider::request_auth_owner(provider.as_ref())
         } else {
             None
         }
@@ -255,7 +255,7 @@ impl LunaSampler {
         Self::assign_item_ids(request, &mut input);
         let tokens = input
             .iter()
-            .map(|item| codex_guardian_context::estimate_input_tokens(&item.item))
+            .map(|item| omc_guardian_context::estimate_input_tokens(&item.item))
             .fold(0usize, usize::saturating_add);
         (input, tokens)
     }
@@ -302,7 +302,7 @@ impl LunaSampler {
         };
         execution::SamplingExecution {
             auth_owner,
-            cyber_access_program: codex_guardian_reviewer::guardian_cyber_access_program(
+            cyber_access_program: omc_guardian_reviewer::guardian_cyber_access_program(
                 request
                     .cyber_access_program
                     .filter(|_| self.config.inherit_parent_cyber_access_program),
@@ -350,7 +350,7 @@ impl LunaSampler {
         let mut native_replies = Vec::new();
         if self.config.quote_guardian_replies {
             for (index, item) in execution.request.input.iter_mut().enumerate() {
-                if let Some(output) = codex_guardian_context::subagent_reply_output(item) {
+                if let Some(output) = omc_guardian_context::subagent_reply_output(item) {
                     native_replies.push((index, std::mem::replace(item, output)));
                 }
             }

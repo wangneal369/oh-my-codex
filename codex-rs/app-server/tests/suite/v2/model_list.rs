@@ -9,34 +9,34 @@ use app_test_support::TestAppServerBuilder;
 use app_test_support::create_final_assistant_message_sse_response;
 use app_test_support::write_chatgpt_auth;
 use app_test_support::write_models_cache;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ExperimentalFeatureEnablementSetParams;
-use codex_app_server_protocol::ExperimentalFeatureEnablementSetResponse;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::Model;
-use codex_app_server_protocol::ModelListChangedNotification;
-use codex_app_server_protocol::ModelListParams;
-use codex_app_server_protocol::ModelListResponse;
-use codex_app_server_protocol::ModelServiceTier;
-use codex_app_server_protocol::ModelUpgradeInfo;
-use codex_app_server_protocol::ReasoningEffortOption;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::UserInput;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::login_with_api_key;
-use codex_models_manager::cache::ModelsCacheEntry;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_protocol::openai_models::MODEL_SPECIALTY_CYBER;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelPreset;
-use codex_protocol::openai_models::ModelVisibility;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::openai_models::ReasoningEffortPreset;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ExperimentalFeatureEnablementSetParams;
+use omc_app_server_protocol::ExperimentalFeatureEnablementSetResponse;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::Model;
+use omc_app_server_protocol::ModelListChangedNotification;
+use omc_app_server_protocol::ModelListParams;
+use omc_app_server_protocol::ModelListResponse;
+use omc_app_server_protocol::ModelServiceTier;
+use omc_app_server_protocol::ModelUpgradeInfo;
+use omc_app_server_protocol::ReasoningEffortOption;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::UserInput;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::login_with_api_key;
+use omc_models_manager::cache::ModelsCacheEntry;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_protocol::openai_models::MODEL_SPECIALTY_CYBER;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelPreset;
+use omc_protocol::openai_models::ModelVisibility;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::ReasoningEffortPreset;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -68,11 +68,11 @@ async fn api_key_model_discovery_startup_enablement_respects_user_config(
     catalog_opt_in: bool,
 ) -> Result<()> {
     let server = MockServer::start().await;
-    let mut remote_model = codex_models_manager::bundled_models_response()?
+    let mut remote_model = omc_models_manager::bundled_models_response()?
         .models
         .remove(0);
     remote_model.slug = "rollout-model".into();
-    remote_model.visibility = codex_protocol::openai_models::ModelVisibility::List;
+    remote_model.visibility = omc_protocol::openai_models::ModelVisibility::List;
     remote_model.supported_in_api = true;
     Mock::given(method("GET"))
         .and(path("/v1/models"))
@@ -136,7 +136,7 @@ requires_openai_auth = true
         .replace("name = \"OpenAI\"", "name = \"After login\"");
     std::fs::write(config_path, config)?;
     let login = mcp.send_login_account_api_key_request("test-key").await?;
-    let _: codex_app_server_protocol::LoginAccountResponse = mcp.read_response(login).await?;
+    let _: omc_app_server_protocol::LoginAccountResponse = mcp.read_response(login).await?;
     let list = |request_id| ClientRequest::ModelList {
         request_id,
         params: ModelListParams {
@@ -146,7 +146,7 @@ requires_openai_auth = true
         },
     };
     let before: ModelListResponse = mcp.request(list).await?;
-    let mut bundled = codex_models_manager::bundled_models_response()?.models;
+    let mut bundled = omc_models_manager::bundled_models_response()?.models;
     bundled.sort_by_key(|model| model.priority);
     let mut bundled = ModelPreset::filter_by_auth(
         bundled.into_iter().map(Into::into).collect(),
@@ -256,7 +256,7 @@ fn model_from_preset(preset: &ModelPreset) -> Model {
 fn expected_visible_models() -> Vec<Model> {
     // Filter by supported_in_api to support testing with both ChatGPT and non-ChatGPT auth modes.
     let mut presets = ModelPreset::filter_by_auth(
-        codex_core::test_support::all_model_presets().clone(),
+        omc_core::test_support::all_model_presets().clone(),
         /*chatgpt_mode*/ false,
     );
 
@@ -294,8 +294,8 @@ async fn model_list_discovers_https_gateway_preserves_picker_without_catalog() -
 #[tokio::test]
 async fn model_list_discovers_https_gateway_uses_codex_catalog() -> Result<()> {
     let model = ModelInfo {
-        visibility: codex_protocol::openai_models::ModelVisibility::List,
-        ..codex_models_manager::model_info::model_info_from_slug("gateway-coder")
+        visibility: omc_protocol::openai_models::ModelVisibility::List,
+        ..omc_models_manager::model_info::model_info_from_slug("gateway-coder")
     };
     let picker =
         https_gateway_picker_ids(ResponseTemplate::new(200).set_body_json(ModelsResponse {
@@ -317,7 +317,7 @@ fn gateway_models(response: ResponseTemplate) -> Mock {
         .and(path("/v1/models"))
         .and(query_param(
             "client_version",
-            codex_models_manager::client_version_to_whole(),
+            omc_models_manager::client_version_to_whole(),
         ))
         .and(header("authorization", "Bearer gateway-test-key"))
         .respond_with(response)
@@ -391,7 +391,7 @@ fn gateway_model() -> ModelInfo {
             effort,
         })
         .collect(),
-        service_tiers: vec![codex_protocol::openai_models::ModelServiceTier {
+        service_tiers: vec![omc_protocol::openai_models::ModelServiceTier {
             id: "priority".into(),
             name: "Fast".into(),
             description: "Fast".into(),

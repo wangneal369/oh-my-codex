@@ -5,7 +5,7 @@ use super::AccountSkillCatalog;
 use super::fetch_cloud_account_skills;
 use super::fetch_cloud_builtin_skill_files;
 use crate::test_support::recording_remote_plugin_service_config;
-use codex_login::CodexAuth;
+use omc_login::CodexAuth;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use wiremock::Mock;

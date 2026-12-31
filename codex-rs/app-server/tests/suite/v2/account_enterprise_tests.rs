@@ -11,27 +11,27 @@ use anyhow::Context;
 use app_test_support::MockResponsesConfig;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use codex_app_server::in_process;
-use codex_app_server::in_process::InProcessClientHandle;
-use codex_app_server::in_process::InProcessServerEvent;
-use codex_app_server::in_process::InProcessStartArgs;
-use codex_app_server_protocol::InitializeParams;
-use codex_app_server_protocol::McpServerStartupState;
-use codex_arg0::Arg0DispatchPaths;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::LoaderOverrides;
-use codex_config::McpEmaAuthScope;
-use codex_config::McpServerIdpOAuthConfig;
-use codex_config::NoopThreadConfigLoader;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_core::config::ConfigBuilder;
-use codex_exec_server::EnvironmentManager;
-use codex_features::Feature;
+use omc_app_server::in_process;
+use omc_app_server::in_process::InProcessClientHandle;
+use omc_app_server::in_process::InProcessServerEvent;
+use omc_app_server::in_process::InProcessStartArgs;
+use omc_app_server_protocol::InitializeParams;
+use omc_app_server_protocol::McpServerStartupState;
+use omc_arg0::Arg0DispatchPaths;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::LoaderOverrides;
+use omc_config::McpEmaAuthScope;
+use omc_config::McpServerIdpOAuthConfig;
+use omc_config::NoopThreadConfigLoader;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_core::config::ConfigBuilder;
+use omc_exec_server::EnvironmentManager;
+use omc_features::Feature;
 use codex_feedback::CodexFeedback;
-use codex_login::CODEX_ACCESS_TOKEN_ENV_VAR;
-use codex_protocol::protocol::SessionSource;
-use codex_rmcp_client::stored_oauth_credentials;
+use omc_login::CODEX_ACCESS_TOKEN_ENV_VAR;
+use omc_protocol::protocol::SessionSource;
+use omc_rmcp_client::stored_oauth_credentials;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use keyring::credential::Credential;
@@ -475,7 +475,7 @@ oauth = {{ client_id = "mcp-client", client_secret = "resource-secret", token_en
         .await?;
     // Development builds otherwise force file storage, bypassing the mock keyring.
     config.cli_auth_credentials_store_mode = AuthCredentialsStoreMode::Auto;
-    let state_db = codex_rollout::state_db::try_init(&config).await?;
+    let state_db = omc_rollout::state_db::try_init(&config).await?;
     let config = Arc::new(config);
     let mut client = in_process::start(InProcessStartArgs {
         arg0_paths: Arg0DispatchPaths::default(),
@@ -710,7 +710,7 @@ oauth = {{ client_id = "mcp-client", client_secret = "resource-secret", token_en
             {
                 assert_eq!(
                     completed.turn.status,
-                    codex_app_server_protocol::TurnStatus::Completed
+                    omc_app_server_protocol::TurnStatus::Completed
                 );
                 return anyhow::Ok(());
             }
@@ -835,7 +835,7 @@ oauth = {{ client_id = "mcp-client", client_secret = "resource-secret", token_en
     );
     assert_eq!(
         metadata["io.modelcontextprotocol/clientCapabilities"]["extensions"]
-            [codex_protocol::mcp::ENTERPRISE_MANAGED_AUTHORIZATION_EXTENSION_ID],
+            [omc_protocol::mcp::ENTERPRISE_MANAGED_AUTHORIZATION_EXTENSION_ID],
         json!({})
     );
     let ordinary_initialize = handshakes
@@ -853,7 +853,7 @@ oauth = {{ client_id = "mcp-client", client_secret = "resource-secret", token_en
     );
     assert!(
         ordinary_initialize["params"]["capabilities"]["extensions"]
-            .get(codex_protocol::mcp::ENTERPRISE_MANAGED_AUTHORIZATION_EXTENSION_ID)
+            .get(omc_protocol::mcp::ENTERPRISE_MANAGED_AUTHORIZATION_EXTENSION_ID)
             .is_none()
     );
     let authorization = server
@@ -989,7 +989,7 @@ oauth = {{ client_id = "mcp-client", client_secret = "resource-secret", token_en
 
     // Rejected and missing grants need sign-in; administrator configuration errors do not.
     let reauthentication =
-        Some(codex_app_server_protocol::McpServerStartupFailureReason::ReauthenticationRequired);
+        Some(omc_app_server_protocol::McpServerStartupFailureReason::ReauthenticationRequired);
     for (error, reason) in [
         (Some("invalid_client"), None),
         (Some("invalid_scope"), None),
@@ -1020,7 +1020,7 @@ oauth = {{ client_id = "mcp-client", client_secret = "resource-secret", token_en
                     && notification.thread_id.as_deref() == Some(rejected_id)
                     && notification.name == "enterprise"
                     && notification.status
-                        == codex_app_server_protocol::McpServerStartupState::Failed
+                        == omc_app_server_protocol::McpServerStartupState::Failed
                 {
                     return anyhow::Ok(notification);
                 }
@@ -1555,7 +1555,7 @@ async fn assert_enterprise_storage_refresh(
     let backend = AuthKeyringBackendKind::Direct;
     let grant = stored_oauth_credentials(credential_name, issuer, mode, backend)?
         .context("preserved grant")?;
-    codex_rmcp_client::save_oauth_tokens(credential_name, &grant, mode, backend).await?;
+    omc_rmcp_client::save_oauth_tokens(credential_name, &grant, mode, backend).await?;
     let exchanges_before = resource_exchanges.load(Ordering::SeqCst);
     reload("auto").await?;
     assert!(call().await.is_err());

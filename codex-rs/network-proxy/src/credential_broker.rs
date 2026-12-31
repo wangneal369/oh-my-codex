@@ -28,8 +28,8 @@ use std::sync::Arc;
 use std::sync::RwLock;
 use url::Url;
 
-pub use codex_network_policy_types::CredentialAuthMethod;
-pub use codex_network_policy_types::CredentialProviderConfig;
+pub use omc_network_policy_types::CredentialAuthMethod;
+pub use omc_network_policy_types::CredentialProviderConfig;
 pub use context_text::process_output::ProcessOutputChunk;
 pub use context_text::process_output::UnmatchedCredential;
 pub use environment::CredentialBrokerContext;

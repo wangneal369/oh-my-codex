@@ -1,9 +1,9 @@
 //! Executor capability inventory; callers apply identity and enablement.
 
-use codex_file_system::FileSystemSandboxContext;
-use codex_skills::SkillDependencies;
-use codex_skills::SkillPolicy;
-use codex_utils_path_uri::PathUri;
+use omc_file_system::FileSystemSandboxContext;
+use omc_skills::SkillDependencies;
+use omc_skills::SkillPolicy;
+use omc_utils_path_uri::PathUri;
 use serde::Deserialize;
 use serde::Serialize;
 use std::fmt;

@@ -9,7 +9,7 @@ fn fd_launch_dispatches_to_linux_sandbox() -> anyhow::Result<()> {
             r#"exec 7<"$1"; exec /proc/self/fd/7 --apply-seccomp-then-exec --inner-exe-fd=7 --help"#,
             "sh",
         ])
-        .arg(codex_utils_cargo_bin::cargo_bin("codex")?)
+        .arg(omc_utils_cargo_bin::cargo_bin("omc")?)
         .assert()
         .success()
         .stdout(predicates::str::contains("--sandbox-policy-cwd"));

@@ -16,7 +16,7 @@ use crate::local_settings::LocalSettings;
 use crate::render::renderable::Renderable;
 use crate::tui::Tui;
 use crate::tui::TuiEvent;
-use codex_protocol::ThreadId;
+use omc_protocol::ThreadId;
 use color_eyre::eyre::Result;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEventKind;

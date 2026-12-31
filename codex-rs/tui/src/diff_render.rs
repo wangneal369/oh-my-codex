@@ -100,9 +100,9 @@ use crate::terminal_palette::default_bg;
 use crate::terminal_palette::indexed_color;
 use crate::terminal_palette::rgb_color;
 use crate::width::display_width;
-use codex_app_server_protocol::FileUpdateChange;
-use codex_app_server_protocol::PatchChangeKind;
-use codex_git_utils::get_git_repo_root;
+use omc_app_server_protocol::FileUpdateChange;
+use omc_app_server_protocol::PatchChangeKind;
+use omc_git_utils::get_git_repo_root;
 
 /// Classifies a diff line for gutter sign rendering and style selection.
 ///
@@ -1260,8 +1260,8 @@ fn style_gutter_dim() -> Style {
 mod tests {
     use super::*;
     use crate::render::highlight::highlight_code_to_styled_spans;
-    use codex_app_server_protocol::convert_patch_changes;
-    use codex_protocol::protocol::FileChange;
+    use omc_app_server_protocol::convert_patch_changes;
+    use omc_protocol::protocol::FileChange;
     use insta::assert_debug_snapshot;
     use insta::assert_snapshot;
     use pretty_assertions::assert_eq;

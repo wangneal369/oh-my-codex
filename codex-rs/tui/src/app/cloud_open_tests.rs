@@ -4,8 +4,8 @@ use super::*;
 use crate::app::owned_transcript::tests::buffer_text;
 use crate::app::tests::make_test_app_with_channels;
 use crate::backend_id::BackendId;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_protocol::ThreadId;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_protocol::ThreadId;
 use pretty_assertions::assert_eq;
 
 fn target() -> SessionTarget {

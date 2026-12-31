@@ -802,7 +802,7 @@ mod tests {
         fs::write(root.join("MEMORY.md"), "baseline").expect("write memory");
         reset_git_repository(&root).await.expect("reset repo");
         fs::create_dir_all(&hooks_dir).expect("create hook dir");
-        codex_utils_cargo_bin::write_executable(
+        omc_utils_cargo_bin::write_executable(
             &hook_path,
             &format!(
                 "#!/bin/sh\nprintf ran > \"{}\"\n",

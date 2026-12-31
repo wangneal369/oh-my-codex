@@ -1,17 +1,17 @@
 //! An unloaded worker retains its own permissions when a sibling wakes it.
 
 use super::*;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_core::ThreadEvictionOutcome;
-use codex_core::TurnInputRequest;
-use codex_core::config::Config;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::protocol::SandboxPolicy;
-use codex_protocol::user_input::UserInput;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_core::ThreadEvictionOutcome;
+use omc_core::TurnInputRequest;
+use omc_core::config::Config;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::protocol::SandboxPolicy;
+use omc_protocol::user_input::UserInput;
 use core_test_support::ThreadIdle;
 use core_test_support::responses::sse_response;
 use core_test_support::test_codex::configure_scenario_catalog;

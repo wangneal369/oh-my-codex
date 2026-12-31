@@ -13,10 +13,10 @@ use crate::updates_cache::read_version_info;
 use crate::updates_cache::version_filepath;
 use chrono::Duration;
 use chrono::Utc;
-use codex_http_client::ClientRouteClass;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::RouteAwareClientPool;
-use codex_login::default_client::default_headers;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::RouteAwareClientPool;
+use omc_login::default_client::default_headers;
 use serde::Deserialize;
 use std::path::Path;
 
@@ -26,7 +26,7 @@ pub(crate) use crate::updates_cache::dismiss_version;
 
 pub fn get_upgrade_version(
     config: &LocalSettings,
-    policy: &codex_http_client::NetworkPolicy,
+    policy: &omc_http_client::NetworkPolicy,
 ) -> Option<String> {
     if !config.check_for_update_on_startup || is_source_build_version(CODEX_CLI_VERSION) {
         return None;
@@ -154,7 +154,7 @@ async fn fetch_latest_github_release_version(
 /// This respects the user's dismissal choice for the current latest version.
 pub fn get_upgrade_version_for_popup(
     config: &LocalSettings,
-    policy: &codex_http_client::NetworkPolicy,
+    policy: &omc_http_client::NetworkPolicy,
 ) -> Option<String> {
     let latest = get_upgrade_version(config, policy)?;
     let version_file = version_filepath(&config.codex_home);

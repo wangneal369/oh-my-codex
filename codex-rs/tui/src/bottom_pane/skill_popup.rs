@@ -1,6 +1,6 @@
-use codex_core_plugins::remote::AccountSkill;
-use codex_core_plugins::store::PLUGINS_CACHE_DIR;
-use codex_utils_path_uri::PathUri;
+use omc_core_plugins::remote::AccountSkill;
+use omc_core_plugins::store::PLUGINS_CACHE_DIR;
+use omc_utils_path_uri::PathUri;
 use crossterm::event::KeyCode;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Constraint;
@@ -23,8 +23,8 @@ use super::scroll_state::ScrollState;
 use super::selection_popup_common::GenericDisplayRow;
 use crate::key_hint;
 use crate::text_formatting::truncate_text;
-use codex_utils_fuzzy_match::fold_for_match;
-use codex_utils_fuzzy_match::fuzzy_match;
+use omc_utils_fuzzy_match::fold_for_match;
+use omc_utils_fuzzy_match::fuzzy_match;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct MentionItem {
@@ -83,8 +83,8 @@ fn prepare_cloud_skills(skills: &mut Vec<AccountSkill>) {
     }
 }
 
-impl From<&codex_core_plugins::remote::AccountSkill> for MentionItem {
-    fn from(skill: &codex_core_plugins::remote::AccountSkill) -> Self {
+impl From<&omc_core_plugins::remote::AccountSkill> for MentionItem {
+    fn from(skill: &omc_core_plugins::remote::AccountSkill) -> Self {
         let name = &skill.name;
         let alias = crate::mention_codec::cloud_skill_mention_name(name);
         let (search_terms, category_tag) = match &skill.plugin_name {

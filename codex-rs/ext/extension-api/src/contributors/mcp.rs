@@ -1,11 +1,11 @@
-use codex_config::McpServerConfig;
-use codex_core_plugin_common::PluginIdentity;
-use codex_exec_server_protocol::ExecutorCapabilityDiscoverySnapshot;
-use codex_exec_server_protocol::ExecutorCapabilityDiscoveryV2Snapshot;
-use codex_file_system::SelectedRootFileSystemLookup;
-use codex_protocol::capabilities::SelectedCapabilityRoot;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::TurnEnvironmentSelection;
+use omc_config::McpServerConfig;
+use omc_core_plugin_common::PluginIdentity;
+use omc_exec_server_protocol::ExecutorCapabilityDiscoverySnapshot;
+use omc_exec_server_protocol::ExecutorCapabilityDiscoveryV2Snapshot;
+use omc_file_system::SelectedRootFileSystemLookup;
+use omc_protocol::capabilities::SelectedCapabilityRoot;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::TurnEnvironmentSelection;
 use std::collections::HashMap;
 
 use crate::ExtensionData;

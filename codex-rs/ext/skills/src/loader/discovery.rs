@@ -2,15 +2,15 @@ use std::collections::HashSet;
 use std::io;
 use std::time::Duration;
 
-use codex_exec_server::EnvironmentAccess;
-use codex_exec_server::EnvironmentAccessExt;
-use codex_exec_server::FileMetadata;
-use codex_exec_server::GetMetadataOptions;
-use codex_exec_server::ReadFileOptions;
-use codex_exec_server::WalkEntryKind;
-use codex_exec_server::WalkOptions;
-use codex_utils_path_uri::PathUri;
-use codex_utils_plugins::DISCOVERABLE_PLUGIN_MANIFEST_PATHS;
+use omc_exec_server::EnvironmentAccess;
+use omc_exec_server::EnvironmentAccessExt;
+use omc_exec_server::FileMetadata;
+use omc_exec_server::GetMetadataOptions;
+use omc_exec_server::ReadFileOptions;
+use omc_exec_server::WalkEntryKind;
+use omc_exec_server::WalkOptions;
+use omc_utils_path_uri::PathUri;
+use omc_utils_plugins::DISCOVERABLE_PLUGIN_MANIFEST_PATHS;
 
 use super::MAX_SCAN_DEPTH;
 use super::MAX_SKILLS_DIRS_PER_ROOT;

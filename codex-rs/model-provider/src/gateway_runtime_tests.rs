@@ -3,25 +3,25 @@
 
 use super::*;
 use base64::Engine;
-use codex_api::ApiError;
-use codex_api::Compression;
-use codex_api::ResponsesClient;
-use codex_api::TransportError;
-use codex_http_client::DestinationPolicy;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::NetworkPolicyController;
-use codex_http_client::OutboundProxyPolicy;
-use codex_login::CodexAuth;
-use codex_model_provider_info::GatewayOAuthConfig;
-use codex_model_provider_info::GatewayOAuthDelivery;
-use codex_model_provider_info::GatewayOAuthSettings;
-use codex_model_provider_info::OAuthCredentialsStore;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_runtime_agent_instance::AgentHostAuthorization;
-use codex_runtime_agent_instance::RuntimeRegistrationMetadata;
-use codex_runtime_agent_instance::RuntimeRole;
+use omc_api::ApiError;
+use omc_api::Compression;
+use omc_api::ResponsesClient;
+use omc_api::TransportError;
+use omc_http_client::DestinationPolicy;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::NetworkPolicyController;
+use omc_http_client::OutboundProxyPolicy;
+use omc_login::CodexAuth;
+use omc_model_provider_info::GatewayOAuthConfig;
+use omc_model_provider_info::GatewayOAuthDelivery;
+use omc_model_provider_info::GatewayOAuthSettings;
+use omc_model_provider_info::OAuthCredentialsStore;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_runtime_agent_instance::AgentHostAuthorization;
+use omc_runtime_agent_instance::RuntimeRegistrationMetadata;
+use omc_runtime_agent_instance::RuntimeRole;
 use http::HeaderMap;
 use http::StatusCode;
 use pretty_assertions::assert_eq;
@@ -99,9 +99,9 @@ async fn usage_rejects_a_login_revoked_during_gateway_refresh() {
         .with_network_policy(policy.clone());
     let owner = AuthManager::from_api_key(
         "primary-key",
-        codex_login::AuthRuntimeConfig {
+        omc_login::AuthRuntimeConfig {
             codex_home: home.path().to_path_buf(),
-            auth_route_config: codex_login::AuthRouteConfig::from_http_client_factory(
+            auth_route_config: omc_login::AuthRouteConfig::from_http_client_factory(
                 factory.clone(),
             ),
         },
@@ -111,7 +111,7 @@ async fn usage_rejects_a_login_revoked_during_gateway_refresh() {
         &owner,
         json!({"access_token": "expired", "refresh_token": "refresh", "expires_at": 0}),
     );
-    let mut events = codex_login::subscribe_gateway_auth_status(&owner.runtime_config());
+    let mut events = omc_login::subscribe_gateway_auth_status(&owner.runtime_config());
     let usage = crate::read_provider_usage(&info, owner, factory);
     tokio::pin!(usage);
     // The refresh task publishes success before returning the token to the usage read.
@@ -120,7 +120,7 @@ async fn usage_rejects_a_login_revoked_during_gateway_refresh() {
         event = events.recv() => event.unwrap(),
         _ = &mut usage => panic!("usage finished before gateway refresh"),
     };
-    assert_eq!(event.status, codex_login::GatewayAuthStatus::Succeeded);
+    assert_eq!(event.status, omc_login::GatewayAuthStatus::Succeeded);
 
     // Simulate an account switch where the new account also permits this destination.
     policy.invalidate();
@@ -206,7 +206,7 @@ async fn logout_blocks_http_retry_and_handshake_headers() {
     ));
     assert!(matches!(
         handshake().await,
-        Err(codex_api::AuthError::Build(_))
+        Err(omc_api::AuthError::Build(_))
     ));
     assert_eq!(server.received_requests().await.unwrap().len(), 1);
 }

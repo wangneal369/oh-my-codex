@@ -1,7 +1,7 @@
-use codex_protocol::AgentPath;
-use codex_protocol::protocol::AgentStatus;
-use codex_utils_output_truncation::TruncationPolicy;
-use codex_utils_output_truncation::truncate_text;
+use omc_protocol::AgentPath;
+use omc_protocol::protocol::AgentStatus;
+use omc_utils_output_truncation::TruncationPolicy;
+use omc_utils_output_truncation::truncate_text;
 
 use crate::context::ContextualUserFragment;
 use crate::context::InterAgentCompletionMessage;

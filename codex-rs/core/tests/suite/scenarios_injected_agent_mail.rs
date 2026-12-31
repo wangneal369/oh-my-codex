@@ -1,11 +1,11 @@
 //! Injected agent messages share native delivery boundaries while retaining their wire payloads.
 
-use codex_core::InputWaitOutcome;
-use codex_core::TurnInputRequest;
-use codex_core::TurnInputSubmission;
-use codex_features::Feature;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::EventMsg;
+use omc_core::InputWaitOutcome;
+use omc_core::TurnInputRequest;
+use omc_core::TurnInputSubmission;
+use omc_features::Feature;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::EventMsg;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
 use core_test_support::context_snapshot::SnapshotEntry;

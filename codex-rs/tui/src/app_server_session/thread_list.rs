@@ -1,7 +1,7 @@
 //! Session listing and the TUI's hosted discovery scope.
 
 use super::*;
-use codex_app_server_protocol::ThreadListCwdFilter;
+use omc_app_server_protocol::ThreadListCwdFilter;
 
 // Match desktop's hosted app-server discovery allowlist.
 pub(crate) const CLOUD_ORIGINATORS: [&str; 2] = ["codex_cloud", "codex_work_cca"];

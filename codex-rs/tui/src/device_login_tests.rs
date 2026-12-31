@@ -6,7 +6,7 @@ use crate::app_server_session::ThreadParamsMode;
 use crate::backend_id::BackendId;
 use crate::resume_picker::SessionSelection;
 use crate::resume_picker::SessionTarget;
-use codex_protocol::ThreadId;
+use omc_protocol::ThreadId;
 use core_test_support::load_default_config_for_test;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
@@ -16,7 +16,7 @@ use std::sync::Mutex;
 
 #[test]
 fn device_prompt_shows_where_to_enter_the_code_and_how_to_cancel() {
-    let prompt = codex_app_server_protocol::GatewayOAuthPrompt {
+    let prompt = omc_app_server_protocol::GatewayOAuthPrompt {
         login_id: "attempt".into(),
         verification_url: "https://login.example.com/device".into(),
         user_code: "ABCD-EFGH".into(),
@@ -170,7 +170,7 @@ async fn resuming_a_running_thread_signs_in_to_its_saved_gateway() -> color_eyre
 
 async fn start_at_startup(
     session: &mut AppServerSession,
-) -> color_eyre::Result<Option<codex_app_server_protocol::GatewayOAuthPrompt>> {
+) -> color_eyre::Result<Option<omc_app_server_protocol::GatewayOAuthPrompt>> {
     let home = tempfile::tempdir()?;
     let config = load_default_config_for_test(&home).await;
     Ok(super::start_if_needed(
@@ -199,11 +199,11 @@ async fn gateway_session(
     let messages = Arc::new(Mutex::new(Vec::new()));
     let recorded = Arc::clone(&messages);
     let (client, mut commands, events_tx) =
-        codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+        omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
     tokio::spawn(async move {
         while let Some(command) = commands.recv().await {
             match command {
-                codex_app_server_client::InProcessCommand::Request {
+                omc_app_server_client::InProcessCommand::Request {
                     request,
                     response_tx,
                 } => {
@@ -213,22 +213,22 @@ async fn gateway_session(
                         for item in batch {
                             if item.get("method").is_some() && item.get("id").is_some() {
                                 if let Ok(server_req) = serde_json::from_value::<
-                                    codex_app_server_protocol::ServerRequest,
+                                    omc_app_server_protocol::ServerRequest,
                                 >(item)
                                 {
                                     let _ = events_tx.send(
-                                        codex_app_server_client::InProcessServerEvent::ServerRequest(
+                                        omc_app_server_client::InProcessServerEvent::ServerRequest(
                                             Box::new(server_req),
                                         ),
                                     );
                                 }
                             } else if item.get("method").is_some() {
                                 if let Ok(notif) = serde_json::from_value::<
-                                    codex_app_server_protocol::ServerNotification,
+                                    omc_app_server_protocol::ServerNotification,
                                 >(item)
                                 {
                                     let _ = events_tx.send(
-                                        codex_app_server_client::InProcessServerEvent::ServerNotification(
+                                        omc_app_server_client::InProcessServerEvent::ServerNotification(
                                             Box::new(notif),
                                         ),
                                     );
@@ -245,7 +245,7 @@ async fn gateway_session(
                         }
                     }
                 }
-                codex_app_server_client::InProcessCommand::RejectServerRequest {
+                omc_app_server_client::InProcessCommand::RejectServerRequest {
                     request_id,
                     error,
                     response_tx,
@@ -256,7 +256,7 @@ async fn gateway_session(
                         .push(json!({"id": request_id, "error": error}));
                     let _ = response_tx.send(Ok(()));
                 }
-                codex_app_server_client::InProcessCommand::ResolveServerRequest {
+                omc_app_server_client::InProcessCommand::ResolveServerRequest {
                     request_id,
                     result,
                     response_tx,
@@ -267,7 +267,7 @@ async fn gateway_session(
                         .push(json!({"id": request_id, "result": result}));
                     let _ = response_tx.send(Ok(()));
                 }
-                codex_app_server_client::InProcessCommand::Shutdown { response_tx } => {
+                omc_app_server_client::InProcessCommand::Shutdown { response_tx } => {
                     let _ = response_tx.send(Ok(()));
                     break;
                 }
@@ -278,7 +278,7 @@ async fn gateway_session(
     Ok((
         AppServerSession::new(
             BackendId::new(),
-            codex_app_server_client::AppServerClient::InProcess(client),
+            omc_app_server_client::AppServerClient::InProcess(client),
             ThreadParamsMode::Embedded,
         ),
         ScriptedGateway { messages },

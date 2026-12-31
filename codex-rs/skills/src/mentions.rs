@@ -1,4 +1,4 @@
-use codex_protocol::user_input::QUESTION_QUOTE_PREFIX;
+use omc_protocol::user_input::QUESTION_QUOTE_PREFIX;
 use std::collections::HashSet;
 use std::ops::Range;
 

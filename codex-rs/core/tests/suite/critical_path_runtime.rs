@@ -5,30 +5,30 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
 
-use codex_core::StartThreadOptions;
-use codex_core::TurnInputRequest;
-use codex_extension_api::ExtensionData;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::IsolatedSessionExtensions;
-use codex_extension_api::SessionIsolation;
-use codex_extension_api::ToolContributor;
-use codex_features::Feature;
-use codex_protocol::AgentPath;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::user_input::UserInput;
-use codex_tools::JsonToolOutput;
-use codex_tools::ToolCall;
-use codex_tools::ToolExecutor;
-use codex_tools::ToolExecutorFuture;
-use codex_tools::ToolName;
-use codex_tools::ToolOutput;
-use codex_tools::ToolSpec;
+use omc_core::StartThreadOptions;
+use omc_core::TurnInputRequest;
+use omc_extension_api::ExtensionData;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::IsolatedSessionExtensions;
+use omc_extension_api::SessionIsolation;
+use omc_extension_api::ToolContributor;
+use omc_features::Feature;
+use omc_protocol::AgentPath;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::user_input::UserInput;
+use omc_tools::JsonToolOutput;
+use omc_tools::ToolCall;
+use omc_tools::ToolExecutor;
+use omc_tools::ToolExecutorFuture;
+use omc_tools::ToolName;
+use omc_tools::ToolOutput;
+use omc_tools::ToolSpec;
 use core_test_support::ThreadIdle;
 use core_test_support::responses;
 use core_test_support::test_codex::test_codex;
@@ -79,11 +79,11 @@ impl ToolExecutor for GatedTool {
     }
 
     fn spec(&self) -> ToolSpec {
-        ToolSpec::Function(codex_tools::ResponsesApiTool {
+        ToolSpec::Function(omc_tools::ResponsesApiTool {
             name: self.tool_name().name,
             description: "Wait for the host.".to_string(),
             strict: false,
-            parameters: codex_tools::JsonSchema::default(),
+            parameters: omc_tools::JsonSchema::default(),
             output_schema: None,
             defer_loading: None,
         })
@@ -177,7 +177,7 @@ async fn critical_path_follows_runtime_admission(
         options
             .thread_extension_init
             .insert(IsolatedSessionExtensions(extensions));
-        let mut policy = codex_guardian_reviewer::reviewer_tool_policy();
+        let mut policy = omc_guardian_reviewer::reviewer_tool_policy();
         policy
             .allowed_tools
             .as_mut()
@@ -208,7 +208,7 @@ async fn critical_path_follows_runtime_admission(
             .await
             .expect("first tool should enter its handler")
             .expect("first admitted tool");
-    let observe = codex_core::test_support::observe_turn_timing(&thread)
+    let observe = omc_core::test_support::observe_turn_timing(&thread)
         .await
         .expect("active turn");
     let reply = responses::mount_sse_once(
@@ -331,7 +331,7 @@ async fn standalone_user_shell_omits_uncaptured_path() -> anyhow::Result<()> {
         matches!(event, EventMsg::ExecCommandBegin(_))
     })
     .await;
-    let observe = codex_core::test_support::observe_turn_timing(&test.codex)
+    let observe = omc_core::test_support::observe_turn_timing(&test.codex)
         .await
         .expect("active turn");
     test.codex.submit(Op::Interrupt).await?;
@@ -545,7 +545,7 @@ async fn spawned_child_has_independent_timing_and_parent_wait_is_tools(
         .await?
         .expect("child tool should enter");
     assert_eq!(call_id, "child-gate");
-    let observe = codex_core::test_support::observe_turn_timing(&child)
+    let observe = omc_core::test_support::observe_turn_timing(&child)
         .await
         .expect("active child turn");
     assert_eq!(
@@ -582,9 +582,9 @@ async fn spawned_child_has_independent_timing_and_parent_wait_is_tools(
         .await;
     }
     wait_for_event(&test.codex, |event| matches!(event,
-        EventMsg::ItemStarted(event) if matches!(&event.item, codex_protocol::items::TurnItem::CollabAgentToolCall(item) if item.id == "wait-worker")
+        EventMsg::ItemStarted(event) if matches!(&event.item, omc_protocol::items::TurnItem::CollabAgentToolCall(item) if item.id == "wait-worker")
     )).await;
-    let observe_parent = codex_core::test_support::observe_turn_timing(&test.codex)
+    let observe_parent = omc_core::test_support::observe_turn_timing(&test.codex)
         .await
         .expect("waiting parent");
     gate.release.add_permits(/* n */ 1);

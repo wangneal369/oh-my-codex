@@ -7,12 +7,12 @@
 use super::resume_preparation::RuntimeOverrides;
 use super::*;
 #[cfg(test)]
-use codex_config::ConfigLayerSource;
+use omc_config::ConfigLayerSource;
 use futures::TryFutureExt;
 
 async fn build_config_on_runtime_worker(
     builder: ConfigBuilder,
-    application_network_policy: codex_http_client::NetworkPolicy,
+    application_network_policy: omc_http_client::NetworkPolicy,
     error_context: String,
 ) -> Result<Config> {
     // Tokio stores the task output inline even when it boxes the future. Keep the large
@@ -1390,7 +1390,7 @@ impl App {
     pub(super) async fn verify_windows_sandbox_mode_after_setup(
         &mut self,
         app_server: &mut AppServerSession,
-        requested_mode: codex_app_server_protocol::WindowsSandboxSetupMode,
+        requested_mode: omc_app_server_protocol::WindowsSandboxSetupMode,
     ) -> bool {
         if !self.refresh_windows_sandbox_config(app_server).await {
             return false;
@@ -1437,7 +1437,7 @@ fn approvals_reviewer_from_effective_config(
     effective_config
         .config
         .approvals_reviewer
-        .map(codex_app_server_protocol::ApprovalsReviewer::to_core)
+        .map(omc_app_server_protocol::ApprovalsReviewer::to_core)
 }
 
 fn approval_policy_from_effective_config(
@@ -1473,10 +1473,10 @@ mod tests {
     use crate::app::test_support::make_test_app;
     use crate::legacy_core::config::edit::ConfigEdit;
     use crate::test_support::PathBufExt;
-    use codex_config::ConfigLayerEntry;
-    use codex_config::ConfigLayerStack;
-    use codex_protocol::models::PermissionProfile;
-    use codex_protocol::openai_models::ReasoningEffortPreset;
+    use omc_config::ConfigLayerEntry;
+    use omc_config::ConfigLayerStack;
+    use omc_protocol::models::PermissionProfile;
+    use omc_protocol::openai_models::ReasoningEffortPreset;
     use crossterm::event::KeyCode;
     use crossterm::event::KeyEvent;
     use pretty_assertions::assert_eq;
@@ -1684,7 +1684,7 @@ mod tests {
         );
         let profile_path = test_path_buf("/tmp/work.config.toml").abs();
         let profile = "work"
-            .parse::<codex_config::ProfileV2Name>()
+            .parse::<omc_config::ProfileV2Name>()
             .expect("valid profile name");
         for (key, expected) in [
             (
@@ -1753,7 +1753,7 @@ mod tests {
             vec![
                 ConfigLayerEntry::new(
                     ConfigLayerSource::SessionFlags,
-                    codex_config::build_cli_overrides_layer(&cli),
+                    omc_config::build_cli_overrides_layer(&cli),
                 ),
                 ConfigLayerEntry::new(
                     ConfigLayerSource::LegacyManagedConfigTomlFromMdm,
@@ -1841,9 +1841,9 @@ mod tests {
     -> Result<()> {
         let mut app = make_test_app().await;
         let codex_home = tempdir()?;
-        let required_policy = codex_protocol::protocol::AskForApproval::Never;
+        let required_policy = omc_protocol::protocol::AskForApproval::Never;
         let cloud_config_bundle =
-            codex_config::test_support::CloudConfigBundleFixture::loader_with_enterprise_requirement(
+            omc_config::test_support::CloudConfigBundleFixture::loader_with_enterprise_requirement(
                 r#"allowed_approval_policies = ["never"]"#,
             );
 
@@ -1897,11 +1897,11 @@ enabled = false
     #[tokio::test]
     async fn new_session_and_config_rebuilds_keep_the_live_application_network_policy() -> Result<()>
     {
-        use codex_http_client::ClientRouteClass;
-        use codex_http_client::DestinationPolicy;
-        use codex_http_client::HttpError;
-        use codex_http_client::NetworkPolicyController;
-        use codex_http_client::NetworkPolicyDenied;
+        use omc_http_client::ClientRouteClass;
+        use omc_http_client::DestinationPolicy;
+        use omc_http_client::HttpError;
+        use omc_http_client::NetworkPolicyController;
+        use omc_http_client::NetworkPolicyDenied;
         use wiremock::Mock;
         use wiremock::MockServer;
         use wiremock::ResponseTemplate;
@@ -2024,7 +2024,7 @@ enabled = false
         crate::legacy_core::config::set_project_trust_level(
             &app.config.codex_home,
             &next_cwd,
-            codex_protocol::config_types::TrustLevel::Trusted,
+            omc_protocol::config_types::TrustLevel::Trusted,
         )
         .map_err(std::io::Error::other)?;
         let mut server = crate::start_embedded_app_server_for_picker(&app.config).await?;
@@ -2061,11 +2061,11 @@ enabled = false
         let mut expected_widget_settings = app.thread_ledger.current_mut().chat_widget.local_settings.clone();
         expected_widget_settings.tui.terminal_resize_reflow_max_rows = Some(9000);
         expected_widget_settings.tui.session_picker_view =
-            Some(codex_config::types::SessionPickerViewMode::Comfortable);
-        expected_widget_settings.tui.resume_cwd = Some(codex_config::types::ResumeCwdMode::Current);
+            Some(omc_config::types::SessionPickerViewMode::Comfortable);
+        expected_widget_settings.tui.resume_cwd = Some(omc_config::types::ResumeCwdMode::Current);
         expected_widget_settings.tui.status_line_provider =
-            Some(Box::new(codex_config::types::StatusLineSelection::Builtin(
-                codex_config::types::BuiltinStatusLine::Default,
+            Some(Box::new(omc_config::types::StatusLineSelection::Builtin(
+                omc_config::types::BuiltinStatusLine::Default,
             )));
         let codex_home = tempdir()?;
         app.config.codex_home = codex_home.path().to_path_buf().abs();
@@ -2089,7 +2089,7 @@ theme = "dracula"
         );
         assert_eq!(
             app.local_settings.tui.session_picker_view,
-            Some(codex_config::types::SessionPickerViewMode::Comfortable)
+            Some(omc_config::types::SessionPickerViewMode::Comfortable)
         );
         assert_eq!(app.local_settings.tui.theme.as_deref(), Some("dracula"));
         assert_eq!(app.thread_ledger.current_mut().chat_widget.local_settings, expected_widget_settings);
@@ -2103,7 +2103,7 @@ theme = "dracula"
         let effective_config: ConfigReadResponse = serde_json::from_value(serde_json::json!({
             "config": {
                 "approval_policy": AskForApproval::OnRequest,
-                "approvals_reviewer": codex_app_server_protocol::ApprovalsReviewer::AutoReview,
+                "approvals_reviewer": omc_app_server_protocol::ApprovalsReviewer::AutoReview,
                 "sandbox_mode": AppServerSandboxMode::WorkspaceWrite,
                 "features": {
                     "guardian_approval": false,

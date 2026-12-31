@@ -7,98 +7,98 @@ use app_test_support::create_mock_responses_server_repeating_assistant;
 use app_test_support::rollout_path;
 use app_test_support::test_absolute_path;
 use app_test_support::to_response;
-use codex_app_server::in_process;
-use codex_app_server::in_process::InProcessStartArgs;
-use codex_app_server_protocol::AccountRateLimitsUpdatedNotification;
-use codex_app_server_protocol::ClientInfo;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::CodexErrorInfo;
-use codex_app_server_protocol::DeprecationNoticeNotification;
-use codex_app_server_protocol::ErrorNotification;
-use codex_app_server_protocol::ImageReference;
-use codex_app_server_protocol::InitializeCapabilities;
-use codex_app_server_protocol::InitializeParams;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SessionSource;
-use codex_app_server_protocol::SortDirection;
-use codex_app_server_protocol::ThreadForkParams;
-use codex_app_server_protocol::ThreadForkResponse;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadItem;
-use codex_app_server_protocol::ThreadItemEntry;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadItemsListAnchor;
-use codex_app_server_protocol::ThreadItemsListCursor;
-use codex_app_server_protocol::ThreadItemsListParams;
-use codex_app_server_protocol::ThreadItemsListResponse;
-use codex_app_server_protocol::ThreadItemsReadParams;
-use codex_app_server_protocol::ThreadItemsReadResponse;
-use codex_app_server_protocol::ThreadListParams;
-use codex_app_server_protocol::ThreadListResponse;
-use codex_app_server_protocol::ThreadNameUpdatedNotification;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadResumeInitialTurnsPageParams;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadSearchOccurrencesParams;
-use codex_app_server_protocol::ThreadSearchOccurrencesResponse;
-use codex_app_server_protocol::ThreadSetNameParams;
-use codex_app_server_protocol::ThreadSetNameResponse;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::ThreadStatus;
-use codex_app_server_protocol::ThreadTurnsListParams;
-use codex_app_server_protocol::ThreadTurnsListResponse;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnItemsView;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnStatus;
-use codex_app_server_protocol::TurnsPage;
-use codex_app_server_protocol::UserInput;
-use codex_arg0::Arg0DispatchPaths;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::LoaderOverrides;
-use codex_core::ARCHIVED_SESSIONS_SUBDIR;
-use codex_core::config::ConfigBuilder;
-use codex_exec_server::EnvironmentManager;
+use omc_app_server::in_process;
+use omc_app_server::in_process::InProcessStartArgs;
+use omc_app_server_protocol::AccountRateLimitsUpdatedNotification;
+use omc_app_server_protocol::ClientInfo;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::CodexErrorInfo;
+use omc_app_server_protocol::DeprecationNoticeNotification;
+use omc_app_server_protocol::ErrorNotification;
+use omc_app_server_protocol::ImageReference;
+use omc_app_server_protocol::InitializeCapabilities;
+use omc_app_server_protocol::InitializeParams;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SessionSource;
+use omc_app_server_protocol::SortDirection;
+use omc_app_server_protocol::ThreadForkParams;
+use omc_app_server_protocol::ThreadForkResponse;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItemEntry;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadItemsListAnchor;
+use omc_app_server_protocol::ThreadItemsListCursor;
+use omc_app_server_protocol::ThreadItemsListParams;
+use omc_app_server_protocol::ThreadItemsListResponse;
+use omc_app_server_protocol::ThreadItemsReadParams;
+use omc_app_server_protocol::ThreadItemsReadResponse;
+use omc_app_server_protocol::ThreadListParams;
+use omc_app_server_protocol::ThreadListResponse;
+use omc_app_server_protocol::ThreadNameUpdatedNotification;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadResumeInitialTurnsPageParams;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadSearchOccurrencesParams;
+use omc_app_server_protocol::ThreadSearchOccurrencesResponse;
+use omc_app_server_protocol::ThreadSetNameParams;
+use omc_app_server_protocol::ThreadSetNameResponse;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::ThreadStatus;
+use omc_app_server_protocol::ThreadTurnsListParams;
+use omc_app_server_protocol::ThreadTurnsListResponse;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnItemsView;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnStatus;
+use omc_app_server_protocol::TurnsPage;
+use omc_app_server_protocol::UserInput;
+use omc_arg0::Arg0DispatchPaths;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::LoaderOverrides;
+use omc_core::ARCHIVED_SESSIONS_SUBDIR;
+use omc_core::config::ConfigBuilder;
+use omc_exec_server::EnvironmentManager;
 use codex_feedback::CodexFeedback;
-use codex_protocol::ContextWindowId;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::items::AgentMessageItem;
-use codex_protocol::items::CommandExecutionItem;
-use codex_protocol::items::TurnItem as CoreTurnItem;
-use codex_protocol::items::UserMessageItem;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::protocol::AgentMessageEvent;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ExecCommandSource;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::SessionSource as ProtocolSessionSource;
-use codex_protocol::protocol::ThreadMemoryMode;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_protocol::protocol::TurnStartedEvent;
-use codex_protocol::protocol::UserMessageEvent;
-use codex_protocol::user_input::ByteRange;
-use codex_protocol::user_input::TextElement;
-use codex_rollout::RolloutImageMode;
-use codex_rollout::RolloutItem;
-use codex_thread_store::AppendThreadItemsParams;
-use codex_thread_store::CreateThreadParams;
-use codex_thread_store::InMemoryThreadStore;
-use codex_thread_store::LocalThreadStore;
-use codex_thread_store::LocalThreadStoreConfig;
-use codex_thread_store::PersistContext;
-use codex_thread_store::ThreadMetadataPatch;
-use codex_thread_store::ThreadPersistenceMetadata;
-use codex_thread_store::ThreadStore;
-use codex_thread_store::UpdateThreadMetadataParams;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_protocol::ContextWindowId;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::items::AgentMessageItem;
+use omc_protocol::items::CommandExecutionItem;
+use omc_protocol::items::TurnItem as CoreTurnItem;
+use omc_protocol::items::UserMessageItem;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::protocol::AgentMessageEvent;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ExecCommandSource;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::SessionSource as ProtocolSessionSource;
+use omc_protocol::protocol::ThreadMemoryMode;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_protocol::protocol::TurnStartedEvent;
+use omc_protocol::protocol::UserMessageEvent;
+use omc_protocol::user_input::ByteRange;
+use omc_protocol::user_input::TextElement;
+use omc_rollout::RolloutImageMode;
+use omc_rollout::RolloutItem;
+use omc_thread_store::AppendThreadItemsParams;
+use omc_thread_store::CreateThreadParams;
+use omc_thread_store::InMemoryThreadStore;
+use omc_thread_store::LocalThreadStore;
+use omc_thread_store::LocalThreadStoreConfig;
+use omc_thread_store::PersistContext;
+use omc_thread_store::ThreadMetadataPatch;
+use omc_thread_store::ThreadPersistenceMetadata;
+use omc_thread_store::ThreadStore;
+use omc_thread_store::UpdateThreadMetadataParams;
+use omc_utils_absolute_path::test_support::PathExt;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
@@ -637,10 +637,10 @@ async fn thread_search_occurrences_reads_paginated_projection() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
     let codex_home = TempDir::new()?;
     MockResponsesConfig::new(&server.uri()).write(codex_home.path())?;
-    let thread_id = codex_protocol::ThreadId::default();
-    let sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.path().abs());
+    let thread_id = omc_protocol::ThreadId::default();
+    let sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.path().abs());
     let state_db =
-        codex_state::StateRuntime::init(sqlite.clone(), "mock_provider".to_string()).await?;
+        omc_state::StateRuntime::init(sqlite.clone(), "mock_provider".to_string()).await?;
     let store = LocalThreadStore::new(
         LocalThreadStoreConfig {
             codex_home: codex_home.path().to_path_buf(),
@@ -667,7 +667,7 @@ async fn thread_search_occurrences_reads_paginated_projection() -> Result<()> {
             selected_capability_roots: Vec::new(),
             multi_agent_version: None,
             short_environment_ids: false,
-            history_mode: codex_protocol::protocol::ThreadHistoryMode::Paginated,
+            history_mode: omc_protocol::protocol::ThreadHistoryMode::Paginated,
             history_base: None,
             last_inherited_turn_id: None,
             inherited_history_visibility: Default::default(),
@@ -697,11 +697,11 @@ async fn thread_search_occurrences_reads_paginated_projection() -> Result<()> {
                         id: "user-1".to_string(),
                         client_id: None,
                         content: vec![
-                            codex_protocol::user_input::UserInput::Text {
+                            omc_protocol::user_input::UserInput::Text {
                                 text: "Nee".to_string(),
                                 text_elements: Vec::new(),
                             },
-                            codex_protocol::user_input::UserInput::Text {
+                            omc_protocol::user_input::UserInput::Text {
                                 text: "dle needle needle [needle](https://example.com/needle)  end\n\n```\na  b\n```"
                                     .to_string(),
                                 text_elements: Vec::new(),
@@ -715,7 +715,7 @@ async fn thread_search_occurrences_reads_paginated_projection() -> Result<()> {
                     CoreTurnItem::UserMessage(UserMessageItem {
                         id: "steer-1".to_string(),
                         client_id: None,
-                        content: vec![codex_protocol::user_input::UserInput::Text {
+                        content: vec![omc_protocol::user_input::UserInput::Text {
                             text: "steer [label](https://example.com/needle)".to_string(),
                             text_elements: vec![TextElement::new(ByteRange { start: 0, end: 5 }, /*placeholder*/ None)],
                         }],
@@ -981,7 +981,7 @@ async fn thread_search_occurrences_reads_paginated_projection() -> Result<()> {
 #[tokio::test]
 async fn thread_turns_list_reads_store_history_without_rollout_path() -> Result<()> {
     let codex_home = TempDir::new()?;
-    let thread_id = codex_protocol::ThreadId::from_string("00000000-0000-4000-8000-000000000123")?;
+    let thread_id = omc_protocol::ThreadId::from_string("00000000-0000-4000-8000-000000000123")?;
     let store_id = Uuid::new_v4().to_string();
     MockResponsesConfig::new("http://127.0.0.1:1")
         .with_root_config(&format!(
@@ -1007,7 +1007,7 @@ async fn thread_turns_list_reads_store_history_without_rollout_path() -> Result<
         strict_config: false,
         cloud_config_bundle: CloudConfigBundleLoader::default(),
         embedded_network_policy: Default::default(),
-        thread_config_loader: Arc::new(codex_config::NoopThreadConfigLoader),
+        thread_config_loader: Arc::new(omc_config::NoopThreadConfigLoader),
         feedback: CodexFeedback::new(),
         log_db: None,
         state_db: None,
@@ -1080,7 +1080,7 @@ async fn thread_read_loaded_reads_stored_title_and_requested_history_without_rol
         strict_config: false,
         cloud_config_bundle: CloudConfigBundleLoader::default(),
         embedded_network_policy: Default::default(),
-        thread_config_loader: Arc::new(codex_config::NoopThreadConfigLoader),
+        thread_config_loader: Arc::new(omc_config::NoopThreadConfigLoader),
         feedback: CodexFeedback::new(),
         log_db: None,
         state_db: None,
@@ -1116,7 +1116,7 @@ async fn thread_read_loaded_reads_stored_title_and_requested_history_without_rol
     let ThreadStartResponse { thread, .. } = serde_json::from_value(result)?;
     assert_eq!(thread.path, None);
 
-    let thread_id = codex_protocol::ThreadId::from_string(&thread.id)?;
+    let thread_id = omc_protocol::ThreadId::from_string(&thread.id)?;
     store
         .append_items(AppendThreadItemsParams {
             thread_id,
@@ -1166,7 +1166,7 @@ async fn thread_read_loaded_reads_stored_title_and_requested_history_without_rol
     assert_eq!(thread.status, ThreadStatus::Idle);
     assert_eq!(turn_user_texts(&thread.turns), vec!["history from store"]);
     let [
-        codex_app_server_protocol::ThreadItem {
+        omc_app_server_protocol::ThreadItem {
             payload: ThreadItemPayload::UserMessage { content, .. },
             ..
         },
@@ -1182,7 +1182,7 @@ async fn thread_read_loaded_reads_stored_title_and_requested_history_without_rol
                 text_elements: Vec::new(),
             },
             UserInput::Audio {
-                audio: codex_app_server_protocol::AudioReference::Inline {
+                audio: omc_app_server_protocol::AudioReference::Inline {
                     url: "https://example.com/recording.mp3".to_string()
                 }
             },
@@ -1199,7 +1199,7 @@ async fn thread_read_loaded_reads_stored_title_and_requested_history_without_rol
 #[tokio::test]
 async fn thread_list_includes_store_thread_without_rollout_path() -> Result<()> {
     let codex_home = TempDir::new()?;
-    let thread_id = codex_protocol::ThreadId::from_string("00000000-0000-4000-8000-000000000124")?;
+    let thread_id = omc_protocol::ThreadId::from_string("00000000-0000-4000-8000-000000000124")?;
     let store_id = Uuid::new_v4().to_string();
     MockResponsesConfig::new("http://127.0.0.1:1")
         .with_root_config(&format!(
@@ -1225,7 +1225,7 @@ async fn thread_list_includes_store_thread_without_rollout_path() -> Result<()> 
         strict_config: false,
         cloud_config_bundle: CloudConfigBundleLoader::default(),
         embedded_network_policy: Default::default(),
-        thread_config_loader: Arc::new(codex_config::NoopThreadConfigLoader),
+        thread_config_loader: Arc::new(omc_config::NoopThreadConfigLoader),
         feedback: CodexFeedback::new(),
         log_db: None,
         state_db: None,
@@ -1354,7 +1354,7 @@ async fn cold_resume_pages_inherited_history_when_active_ancestor_is_short() -> 
     for item in [
         paginated_turn_started("turn-1"),
         paginated_completed_item(
-            codex_protocol::ThreadId::from_string(&parent_id)?,
+            omc_protocol::ThreadId::from_string(&parent_id)?,
             "turn-1",
             CoreTurnItem::UserMessage(UserMessageItem {
                 id: "user-1".to_string(),
@@ -1364,7 +1364,7 @@ async fn cold_resume_pages_inherited_history_when_active_ancestor_is_short() -> 
         ),
         paginated_turn_completed("turn-1"),
     ] {
-        codex_rollout::append_rollout_item_to_path(&active, &item).await?;
+        omc_rollout::append_rollout_item_to_path(&active, &item).await?;
     }
 
     let mut app = TestAppServer::builder()
@@ -1397,7 +1397,7 @@ async fn cold_resume_pages_inherited_history_when_active_ancestor_is_short() -> 
         .without_auto_env()
         .build_initialized()
         .await?;
-    let child_id = codex_protocol::ThreadId::from_string(&fork.thread.id)?;
+    let child_id = omc_protocol::ThreadId::from_string(&fork.thread.id)?;
     let resumed: ThreadResumeResponse = app
         .request(|request_id| ClientRequest::ThreadResume {
             request_id,
@@ -1932,11 +1932,11 @@ async fn thread_turns_list_rejects_unmaterialized_loaded_thread() -> Result<()> 
 
 #[tokio::test]
 async fn paginated_history_defers_and_reads_blob_backed_user_images() -> Result<()> {
-    use codex_protocol::models::ImageReference as CoreImageReference;
-    use codex_protocol::user_input::UserInput as CoreUserInput;
+    use omc_protocol::models::ImageReference as CoreImageReference;
+    use omc_protocol::user_input::UserInput as CoreUserInput;
 
     let home = TempDir::new()?;
-    let thread_id = codex_protocol::ThreadId::new();
+    let thread_id = omc_protocol::ThreadId::new();
     let store = create_paginated_thread_with_images(
         home.path(),
         thread_id,
@@ -1978,8 +1978,8 @@ async fn paginated_history_defers_and_reads_blob_backed_user_images() -> Result<
         .await?;
     store.shutdown_thread(thread_id).await?;
 
-    let db_path = codex_rollout::image_db_path(home.path());
-    let pool = codex_state::SqliteConfig::new_for_testing(home.path().abs())
+    let db_path = omc_rollout::image_db_path(home.path());
+    let pool = omc_state::SqliteConfig::new_for_testing(home.path().abs())
         .open_read_write_pool(&db_path)
         .await?;
     let removed = sqlx::query(
@@ -1999,7 +1999,7 @@ async fn paginated_history_defers_and_reads_blob_backed_user_images() -> Result<
     // SQLite is still closing the writer. Restore it only for the targeted read.
     #[cfg(unix)]
     let (image_db, offline) = {
-        let image_db = codex_rollout::image_db_path(home.path());
+        let image_db = omc_rollout::image_db_path(home.path());
         let offline = home.path().join("offline.sqlite");
         std::fs::rename(&image_db, &offline)?;
         (image_db, offline)
@@ -2046,10 +2046,10 @@ async fn paginated_history_defers_and_reads_blob_backed_user_images() -> Result<
 
 #[tokio::test]
 async fn thread_items_list_and_read_defer_requested_outputs_and_images() -> Result<()> {
-    use codex_protocol::items::CommandExecutionStatus::Completed;
-    use codex_protocol::items::CommandExecutionStatus::Declined;
-    use codex_protocol::items::CommandExecutionStatus::Failed;
-    use codex_protocol::items::CommandExecutionStatus::InProgress;
+    use omc_protocol::items::CommandExecutionStatus::Completed;
+    use omc_protocol::items::CommandExecutionStatus::Declined;
+    use omc_protocol::items::CommandExecutionStatus::Failed;
+    use omc_protocol::items::CommandExecutionStatus::InProgress;
 
     async fn list(server: &mut TestAppServer, mut params: Value) -> Result<Value> {
         // Compare all fixture items on one page.
@@ -2072,7 +2072,7 @@ async fn thread_items_list_and_read_defer_requested_outputs_and_images() -> Resu
     let server = create_mock_responses_server_repeating_assistant("Done").await;
     let codex_home = TempDir::new()?;
     MockResponsesConfig::new(&server.uri()).write(codex_home.path())?;
-    let thread_id = codex_protocol::ThreadId::default();
+    let thread_id = omc_protocol::ThreadId::default();
     let store = create_paginated_thread(codex_home.path(), thread_id).await?;
     let large = "é".repeat(2048);
     let small = "x".to_owned();
@@ -2123,8 +2123,8 @@ async fn thread_items_list_and_read_defer_requested_outputs_and_images() -> Resu
         CoreTurnItem::UserMessage(UserMessageItem {
             id: "photo".to_string(),
             client_id: Some("message".to_string()),
-            content: vec![codex_protocol::user_input::UserInput::Image {
-                image: codex_protocol::models::ImageReference::Inline {
+            content: vec![omc_protocol::user_input::UserInput::Image {
+                image: omc_protocol::models::ImageReference::Inline {
                     image_url: url.into(),
                 },
                 detail: None,
@@ -2324,7 +2324,7 @@ async fn thread_items_list_and_read_defer_requested_outputs_and_images() -> Resu
     Ok(())
 }
 
-fn mcp_output_deferral_items(thread_id: codex_protocol::ThreadId) -> Result<Vec<RolloutItem>> {
+fn mcp_output_deferral_items(thread_id: omc_protocol::ThreadId) -> Result<Vec<RolloutItem>> {
     let text = |text: &str| json!({"type": "text", "text": text});
     let content = |blocks: Vec<Value>| json!({"result": {"content": blocks}});
     let oversized = "é".repeat(40 * 1024);
@@ -2425,7 +2425,7 @@ async fn paginated_history_lists_and_legacy_reads_use_projected_turns_and_items(
     let server = create_mock_responses_server_repeating_assistant("Done").await;
     let codex_home = TempDir::new()?;
     MockResponsesConfig::new(&server.uri()).write(codex_home.path())?;
-    let thread_id = codex_protocol::ThreadId::default();
+    let thread_id = omc_protocol::ThreadId::default();
     let store = create_paginated_thread(codex_home.path(), thread_id).await?;
     let client_turn_id = "caller:history-turn/01";
     store
@@ -2547,7 +2547,7 @@ async fn paginated_history_lists_and_legacy_reads_use_projected_turns_and_items(
             },
         ]
         .into_iter()
-        .map(|payload| codex_app_server_protocol::ThreadItem {
+        .map(|payload| omc_app_server_protocol::ThreadItem {
             payload,
             started_at_ms: Some(0),
             completed_at_ms: Some(1),
@@ -2570,7 +2570,7 @@ async fn paginated_history_lists_and_legacy_reads_use_projected_turns_and_items(
             content: Vec::new(),
         }]
         .into_iter()
-        .map(|payload| codex_app_server_protocol::ThreadItem {
+        .map(|payload| omc_app_server_protocol::ThreadItem {
             payload,
             started_at_ms: Some(0),
             completed_at_ms: Some(1),
@@ -2781,7 +2781,7 @@ async fn paginated_history_lists_and_legacy_reads_use_projected_turns_and_items(
                 },
             ]
             .into_iter()
-            .map(|payload| codex_app_server_protocol::ThreadItem {
+            .map(|payload| omc_app_server_protocol::ThreadItem {
                 payload,
                 started_at_ms: Some(0),
                 completed_at_ms: Some(1)
@@ -2864,7 +2864,7 @@ async fn paginated_history_lists_and_legacy_reads_use_projected_turns_and_items(
         vec![ThreadItemEntry {
             turn_id: "turn-1".to_string(),
             output_deferred: false,
-            item: codex_app_server_protocol::ThreadItem {
+            item: omc_app_server_protocol::ThreadItem {
                 payload: ThreadItemPayload::UserMessage {
                     id: "user-1".to_string(),
                     client_id: None,
@@ -3005,7 +3005,7 @@ async fn paginated_history_lists_and_legacy_reads_use_projected_turns_and_items(
             ThreadItemEntry {
                 turn_id: "turn-1".to_string(),
                 output_deferred: false,
-                item: codex_app_server_protocol::ThreadItem {
+                item: omc_app_server_protocol::ThreadItem {
                     payload: ThreadItemPayload::UserMessage {
                         id: "steer-1".to_string(),
                         client_id: Some("updated-steer".to_string()),
@@ -3020,7 +3020,7 @@ async fn paginated_history_lists_and_legacy_reads_use_projected_turns_and_items(
             ThreadItemEntry {
                 turn_id: "turn-1".to_string(),
                 output_deferred: false,
-                item: codex_app_server_protocol::ThreadItem {
+                item: omc_app_server_protocol::ThreadItem {
                     payload: ThreadItemPayload::AgentMessage {
                         file_environment: None,
                         moderation: None,
@@ -3334,7 +3334,7 @@ async fn read_single_turn_items_view(
     mcp: &mut TestAppServer,
     thread_id: &str,
     items_view: Option<TurnItemsView>,
-) -> anyhow::Result<codex_app_server_protocol::Turn> {
+) -> anyhow::Result<omc_app_server_protocol::Turn> {
     let read_id = mcp
         .send_thread_turns_list_request(ThreadTurnsListParams {
             thread_id: thread_id.to_string(),
@@ -3357,7 +3357,7 @@ async fn read_single_turn_items_view(
 
 async fn read_turns_page(
     mcp: &mut TestAppServer,
-    thread_id: codex_protocol::ThreadId,
+    thread_id: omc_protocol::ThreadId,
     cursor: Option<String>,
     limit: Option<u32>,
     sort_direction: SortDirection,
@@ -3383,7 +3383,7 @@ async fn read_turns_page(
 
 async fn read_items_page(
     mcp: &mut TestAppServer,
-    thread_id: codex_protocol::ThreadId,
+    thread_id: omc_protocol::ThreadId,
     turn_id: Option<&str>,
     cursor: Option<String>,
     limit: Option<u32>,
@@ -3410,19 +3410,19 @@ async fn read_items_page(
 
 async fn create_paginated_thread(
     codex_home: &Path,
-    thread_id: codex_protocol::ThreadId,
+    thread_id: omc_protocol::ThreadId,
 ) -> Result<LocalThreadStore> {
     create_paginated_thread_with_images(codex_home, thread_id, RolloutImageMode::Inline).await
 }
 
 async fn create_paginated_thread_with_images(
     codex_home: &Path,
-    thread_id: codex_protocol::ThreadId,
+    thread_id: omc_protocol::ThreadId,
     rollout_image_mode: RolloutImageMode,
 ) -> Result<LocalThreadStore> {
-    let sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.abs());
+    let sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.abs());
     let state_db =
-        codex_state::StateRuntime::init(sqlite.clone(), "mock_provider".to_string()).await?;
+        omc_state::StateRuntime::init(sqlite.clone(), "mock_provider".to_string()).await?;
     let store = LocalThreadStore::new(
         LocalThreadStoreConfig {
             codex_home: codex_home.to_path_buf(),
@@ -3449,7 +3449,7 @@ async fn create_paginated_thread_with_images(
             selected_capability_roots: Vec::new(),
             multi_agent_version: None,
             short_environment_ids: false,
-            history_mode: codex_protocol::protocol::ThreadHistoryMode::Paginated,
+            history_mode: omc_protocol::protocol::ThreadHistoryMode::Paginated,
             history_base: None,
             last_inherited_turn_id: None,
             inherited_history_visibility: Default::default(),
@@ -3498,7 +3498,7 @@ fn paginated_turn_completed(turn_id: &str) -> RolloutItem {
 }
 
 fn paginated_completed_item(
-    thread_id: codex_protocol::ThreadId,
+    thread_id: omc_protocol::ThreadId,
     turn_id: &str,
     item: CoreTurnItem,
 ) -> RolloutItem {
@@ -3512,7 +3512,7 @@ fn paginated_completed_item(
     }))
 }
 
-fn turn_user_texts(turns: &[codex_app_server_protocol::Turn]) -> Vec<&str> {
+fn turn_user_texts(turns: &[omc_app_server_protocol::Turn]) -> Vec<&str> {
     turns
         .iter()
         .filter_map(|turn| match &turn.items.first()?.payload {
@@ -3530,7 +3530,7 @@ fn turn_user_texts(turns: &[codex_app_server_protocol::Turn]) -> Vec<&str> {
         .collect()
 }
 
-fn turn_agent_texts(turns: &[codex_app_server_protocol::Turn]) -> Vec<&str> {
+fn turn_agent_texts(turns: &[omc_app_server_protocol::Turn]) -> Vec<&str> {
     turns
         .iter()
         .flat_map(Turn::item_payloads)
@@ -3553,7 +3553,7 @@ impl Drop for InMemoryThreadStoreId {
 
 async fn seed_pathless_store_thread(
     store: &InMemoryThreadStore,
-    thread_id: codex_protocol::ThreadId,
+    thread_id: omc_protocol::ThreadId,
 ) -> Result<()> {
     store
         .create_thread(CreateThreadParams {

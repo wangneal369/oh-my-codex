@@ -8,9 +8,9 @@ use std::time::Instant;
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_keyring_store::KeyringStore;
-use codex_keyring_store::tests::MockKeyringStore;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_keyring_store::KeyringStore;
+use omc_keyring_store::tests::MockKeyringStore;
 use oauth2::AccessToken;
 use oauth2::RefreshToken;
 use oauth2::Scope;
@@ -51,10 +51,10 @@ use crate::oauth::stored_oauth_credential_snapshot;
 use crate::oauth::test_support::GatedKeyringStore;
 use crate::oauth::test_support::ReadOutcome;
 use crate::oauth::test_support::TempCodexHome;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_otel::auth_storage::AuthStorageOriginator;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_otel::auth_storage::AuthStorageOriginator;
 
-const STORE_LOCK_CONTENTION_EVENT_TARGET: &str = "codex_rmcp_client::oauth::store_lock::contention";
+const STORE_LOCK_CONTENTION_EVENT_TARGET: &str = "omc_rmcp_client::oauth::store_lock::contention";
 // Contention is proven by the tracing event emitted after a real WouldBlock. Keep the timeout
 // generous because it only bounds a failed test; it must not turn worker scheduling latency into
 // a false failure on loaded CI hosts.
@@ -123,7 +123,7 @@ fn sample_tokens() -> StoredOAuthTokens {
 #[test]
 fn file_credentials_keep_repeated_local_prefixes_isolated() -> Result<()> {
     let _env = TempCodexHome::new();
-    let config: codex_config::McpServerConfig = serde_json::from_value(serde_json::json!({
+    let config: omc_config::McpServerConfig = serde_json::from_value(serde_json::json!({
         "url": "https://example.test",
     }))?;
     let mut first = sample_tokens();
@@ -491,8 +491,8 @@ fn aggregate_store_readers_share_access_while_writers_remain_exclusive() -> Resu
         return Ok(());
     }
     let env = TempCodexHome::new();
-    let metrics = codex_otel::install_global_metrics(codex_otel::MetricsClient::new(
-        codex_otel::MetricsConfig::in_memory("test", "test", "1", Default::default())
+    let metrics = omc_otel::install_global_metrics(omc_otel::MetricsClient::new(
+        omc_otel::MetricsConfig::in_memory("test", "test", "1", Default::default())
             .with_runtime_reader(),
     )?);
 

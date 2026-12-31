@@ -1,11 +1,11 @@
 [package]
-name = "codex-sandboxing"
+name = "omc-sandboxing"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [lib]
-name = "codex_sandboxing"
+name = "omc_sandboxing"
 path = "src/lib.rs"
 doctest = false
 
@@ -14,14 +14,14 @@ workspace = true
 
 [dependencies]
 anyhow = { workspace = true }
-codex-mxc-sandbox = { workspace = true }
-codex-network-proxy = { workspace = true }
-codex-protocol = { workspace = true }
-codex-uds = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-path-uri = { workspace = true }
-codex-utils-pty = { workspace = true }
-codex-windows-sandbox = { workspace = true }
+omc-mxc-sandbox = { workspace = true }
+omc-network-proxy = { workspace = true }
+omc-protocol = { workspace = true }
+omc-uds = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-path-uri = { workspace = true }
+omc-utils-pty = { workspace = true }
+omc-windows-sandbox = { workspace = true }
 dunce = { workspace = true }
 libc = { workspace = true }
 lru = { workspace = true }
@@ -37,18 +37,18 @@ rustix = { workspace = true, features = ["fs"] }
 tokio = { workspace = true, features = ["fs", "io-std", "io-util", "macros", "net", "process"] }
 
 [target.'cfg(unix)'.dependencies]
-codex-shell-command = { workspace = true }
+omc-shell-command = { workspace = true }
 
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
-codex-otel = { workspace = true }
+omc-otel = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
-codex-install-context = { workspace = true }
-codex-utils-home-dir = { workspace = true }
+omc-install-context = { workspace = true }
+omc-utils-home-dir = { workspace = true }
 
 [dev-dependencies]
 anyhow = { workspace = true }
-codex-utils-cargo-bin = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
 pretty_assertions = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt", "time"] }

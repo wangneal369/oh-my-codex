@@ -1,15 +1,15 @@
 //! Shared Windows sandbox behavior over the real exec-server RPC connection.
 
 use super::*;
-use codex_exec_server::ExecEnvPolicy;
-use codex_protocol::config_types::ShellEnvironmentPolicyInherit;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
+use omc_exec_server::ExecEnvPolicy;
+use omc_protocol::config_types::ShellEnvironmentPolicyInherit;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
 use pretty_assertions::assert_eq;
 
 #[cfg(windows)]
@@ -18,9 +18,9 @@ use pretty_assertions::assert_eq;
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[serial_test::serial(remote_exec_server)]
 async fn native_windows_skips_owned_proxy_before_brokering(proxy_enabled: bool) -> Result<()> {
-    use codex_network_proxy::NetworkProxyConfig;
-    use codex_network_proxy::RemoteNetworkProxyConfig;
-    use codex_network_proxy::RemoteNetworkProxyLaunchConfig;
+    use omc_network_proxy::NetworkProxyConfig;
+    use omc_network_proxy::RemoteNetworkProxyConfig;
+    use omc_network_proxy::RemoteNetworkProxyLaunchConfig;
 
     const API_KEY: &str = "sk-proj-executor-only-0000000000000000000000000000000000";
     let context = create_process_context(/*use_remote*/ true).await?;
@@ -98,7 +98,7 @@ async fn powershell_alias_falls_back_without_primary_runtime_over_rpc(
         PermissionProfile::read_only(),
         cwd.clone(),
     );
-    sandbox.windows_sandbox_selection = codex_exec_server::WindowsSandboxSelection::Mxc;
+    sandbox.windows_sandbox_selection = omc_exec_server::WindowsSandboxSelection::Mxc;
     let started = environment
         .get_exec_backend()
         .start(ExecParams {
@@ -129,7 +129,7 @@ async fn powershell_alias_falls_back_without_primary_runtime_over_rpc(
         .await?;
     assert_eq!(
         started.sandbox_type,
-        Some(codex_sandboxing::SandboxType::WindowsMxc)
+        Some(omc_sandboxing::SandboxType::WindowsMxc)
     );
     let (stdout, stderr, exit_code, exited) = collect_process_output_from_events_with_timeout(
         started.process,
@@ -143,14 +143,14 @@ async fn powershell_alias_falls_back_without_primary_runtime_over_rpc(
     Ok(())
 }
 
-#[test_case::test_case(WindowsSandboxSelection::Mxc, codex_sandboxing::SandboxType::WindowsMxc, NetworkSandboxPolicy::Restricted; "mxc")]
-#[test_case::test_case(WindowsSandboxSelection::Elevated, codex_sandboxing::SandboxType::WindowsRestrictedToken, NetworkSandboxPolicy::Restricted; "elevated")]
-#[test_case::test_case(WindowsSandboxSelection::Elevated, codex_sandboxing::SandboxType::WindowsRestrictedToken, NetworkSandboxPolicy::Enabled; "elevated_with_managed_proxy")]
+#[test_case::test_case(WindowsSandboxSelection::Mxc, omc_sandboxing::SandboxType::WindowsMxc, NetworkSandboxPolicy::Restricted; "mxc")]
+#[test_case::test_case(WindowsSandboxSelection::Elevated, omc_sandboxing::SandboxType::WindowsRestrictedToken, NetworkSandboxPolicy::Restricted; "elevated")]
+#[test_case::test_case(WindowsSandboxSelection::Elevated, omc_sandboxing::SandboxType::WindowsRestrictedToken, NetworkSandboxPolicy::Enabled; "elevated_with_managed_proxy")]
 #[cfg_attr(not(windows), ignore = "requires a native Windows sandbox")]
 #[serial_test::serial(remote_exec_server)]
 fn tmpdir_uses_command_environment_over_rpc(
     selection: WindowsSandboxSelection,
-    expected_type: codex_sandboxing::SandboxType,
+    expected_type: omc_sandboxing::SandboxType,
     network_policy: NetworkSandboxPolicy,
 ) -> Result<()> {
     if selection == WindowsSandboxSelection::Mxc {
@@ -158,11 +158,11 @@ fn tmpdir_uses_command_environment_over_rpc(
     }
     #[cfg(windows)]
     let _account_guard = if selection == WindowsSandboxSelection::Elevated {
-        let guard = codex_windows_sandbox_test_support::WindowsSandboxAccountTestGuard::acquire()?;
+        let guard = omc_windows_sandbox_test_support::WindowsSandboxAccountTestGuard::acquire()?;
         guard.stage_helpers(
             &std::env::current_exe()?.with_file_name("codex-resources"),
-            &codex_utils_cargo_bin::cargo_bin("codex-windows-sandbox-setup")?,
-            &codex_utils_cargo_bin::cargo_bin("codex-command-runner")?,
+            &omc_utils_cargo_bin::cargo_bin("codex-windows-sandbox-setup")?,
+            &omc_utils_cargo_bin::cargo_bin("codex-command-runner")?,
         )?;
         Some(guard)
     } else {
@@ -177,7 +177,7 @@ fn tmpdir_uses_command_environment_over_rpc(
 
 async fn check_tmpdir(
     selection: WindowsSandboxSelection,
-    expected_type: codex_sandboxing::SandboxType,
+    expected_type: omc_sandboxing::SandboxType,
     network_policy: NetworkSandboxPolicy,
 ) -> Result<()> {
     let root = TempDir::new()?;
@@ -213,9 +213,9 @@ async fn check_tmpdir(
     ]);
     // With network access enabled, only proxy enforcement selects the offline account.
     let (network_proxy, proxy_probe) = if network_policy.is_enabled() {
-        use codex_network_proxy::NetworkProxyConfig;
-        use codex_network_proxy::RemoteNetworkProxyConfig;
-        use codex_network_proxy::RemoteNetworkProxyLaunchConfig;
+        use omc_network_proxy::NetworkProxyConfig;
+        use omc_network_proxy::RemoteNetworkProxyConfig;
+        use omc_network_proxy::RemoteNetworkProxyLaunchConfig;
 
         let mut config = NetworkProxyConfig {
             enabled: true,

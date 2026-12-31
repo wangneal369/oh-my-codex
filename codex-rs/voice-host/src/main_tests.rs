@@ -16,7 +16,7 @@ const CHILD_ENV: &str = "CODEX_VOICE_WATCHDOG_TEST_CHILD";
 fn queued_privacy_controls_and_close_precede_capture_service() {
     for message in [
         Message::SetAudioControls {
-            controls: codex_realtime_webrtc::AudioControls {
+            controls: omc_realtime_webrtc::AudioControls {
                 microphone_muted: true,
                 speaker_suppressed: true,
             },
@@ -140,7 +140,7 @@ async fn parent_pipe_loss_terminates_helper_with_blocked_transport_startup() {
             .unwrap();
         assert_eq!(marker, STARTUP_BLOCKED);
         assert!(child.try_wait().unwrap().is_none());
-        let contender = codex_realtime_webrtc::open_voice_lock(&lock_path).unwrap();
+        let contender = omc_realtime_webrtc::open_voice_lock(&lock_path).unwrap();
         assert!(matches!(
             contender.try_lock(),
             Err(std::fs::TryLockError::WouldBlock)

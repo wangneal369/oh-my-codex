@@ -3,27 +3,27 @@ use super::parse_turn_item;
 use crate::context::ContextualUserFragment;
 use crate::context::InternalContextSource;
 use crate::context::InternalModelContextFragment;
-use codex_protocol::ResponseItemId;
-use codex_protocol::items::AgentMessageContent;
-use codex_protocol::items::HookPromptFragment;
-use codex_protocol::items::TurnItem;
-use codex_protocol::items::WebSearchItem;
-use codex_protocol::items::build_hook_prompt_message;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::DEFAULT_IMAGE_DETAIL;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ReasoningItemContent;
-use codex_protocol::models::ReasoningItemReasoningSummary;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::WebSearchAction;
-use codex_protocol::protocol::CONTEXT_WINDOW_CLOSE_TAG;
-use codex_protocol::protocol::CONTEXT_WINDOW_GUIDANCE_CLOSE_TAG;
-use codex_protocol::protocol::CONTEXT_WINDOW_GUIDANCE_OPEN_TAG;
-use codex_protocol::protocol::CONTEXT_WINDOW_OPEN_TAG;
-use codex_protocol::protocol::SKILLS_INSTRUCTIONS_OPEN_TAG;
-use codex_protocol::user_input::UserInput;
-use codex_protocol_test_support::ContentItemTestExt;
+use omc_protocol::ResponseItemId;
+use omc_protocol::items::AgentMessageContent;
+use omc_protocol::items::HookPromptFragment;
+use omc_protocol::items::TurnItem;
+use omc_protocol::items::WebSearchItem;
+use omc_protocol::items::build_hook_prompt_message;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::DEFAULT_IMAGE_DETAIL;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ReasoningItemContent;
+use omc_protocol::models::ReasoningItemReasoningSummary;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::WebSearchAction;
+use omc_protocol::protocol::CONTEXT_WINDOW_CLOSE_TAG;
+use omc_protocol::protocol::CONTEXT_WINDOW_GUIDANCE_CLOSE_TAG;
+use omc_protocol::protocol::CONTEXT_WINDOW_GUIDANCE_OPEN_TAG;
+use omc_protocol::protocol::CONTEXT_WINDOW_OPEN_TAG;
+use omc_protocol::protocol::SKILLS_INSTRUCTIONS_OPEN_TAG;
+use omc_protocol::user_input::UserInput;
+use omc_protocol_test_support::ContentItemTestExt;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 
@@ -328,7 +328,7 @@ fn parses_assistant_message_input_text_for_backward_compatibility() {
 #[test]
 fn skips_unnamed_image_label_text() {
     let image_url: Arc<str> = Arc::from("data:image/png;base64,abc");
-    let label = codex_protocol::models::image_open_tag_text();
+    let label = omc_protocol::models::image_open_tag_text();
     let user_text = "Please review this image.".to_string();
 
     let item = ResponseItem::Message {
@@ -345,7 +345,7 @@ fn skips_unnamed_image_label_text() {
                 detail: Some(DEFAULT_IMAGE_DETAIL),
             },
             ContentItem::InputText {
-                text: codex_protocol::models::image_close_tag_text(),
+                text: omc_protocol::models::image_close_tag_text(),
             },
             ContentItem::InputText {
                 text: user_text.clone(),

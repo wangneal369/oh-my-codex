@@ -1,8 +1,8 @@
 //! Connects host-owned turn capacity to Core task lifetimes.
 
 use crate::agent::types::AgentExecutionGuard;
-use codex_protocol::ThreadId;
-use codex_protocol::error::Result;
+use omc_protocol::ThreadId;
+use omc_protocol::error::Result;
 use futures::future::BoxFuture;
 use std::num::NonZeroUsize;
 

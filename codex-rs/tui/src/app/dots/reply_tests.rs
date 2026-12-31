@@ -539,7 +539,7 @@ async fn replies_composer_copies_a_dragged_selection_on_explicit_request() -> Re
     let draft = "hello world";
     for right_click in [false, true] {
         let (mut app, mut server, mut tui) = fixture(/*owned*/ true).await?;
-        app.local_settings.tui.copy_on_select = codex_config::types::CopyOnSelect::Never;
+        app.local_settings.tui.copy_on_select = omc_config::types::CopyOnSelect::Never;
         app.dot_message_action(&mut tui, crate::dot::MessageAction::Exchange("1".into()));
         for event in [
             TuiEvent::Key(KeyCode::Tab.into()),

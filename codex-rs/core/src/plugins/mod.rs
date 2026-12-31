@@ -10,16 +10,16 @@ mod skill_snapshot_tests;
 pub(crate) mod test_support;
 
 use crate::config::Config;
-use codex_core_plugins::CompositePluginProvider;
-use codex_core_plugins::PluginsManager;
-use codex_login::AuthManager;
-use codex_runtime_agent_instance::RuntimeAuthManager;
-use codex_runtime_agent_instance::RuntimeRole;
-use codex_skills_extension::HostSkillsService;
+use omc_core_plugins::CompositePluginProvider;
+use omc_core_plugins::PluginsManager;
+use omc_login::AuthManager;
+use omc_runtime_agent_instance::RuntimeAuthManager;
+use omc_runtime_agent_instance::RuntimeRole;
+use omc_skills_extension::HostSkillsService;
 use std::sync::Arc;
 use std::sync::OnceLock;
 
-pub(crate) use codex_plugin::PluginCapabilitySummary;
+pub(crate) use omc_plugin::PluginCapabilitySummary;
 
 pub(crate) use discoverable::list_tool_suggest_discoverable_plugins;
 pub(crate) use injection::build_plugin_injections;
@@ -67,12 +67,12 @@ pub async fn plugins_manager_for_config_with_runtime_role(
 ) -> anyhow::Result<PluginsManager> {
     if !config
         .features
-        .enabled(codex_features::Feature::RuntimeAgentInstances)
+        .enabled(omc_features::Feature::RuntimeAgentInstances)
     {
         return Ok(plugins_manager_for_config(config, auth_manager));
     }
-    codex_model_provider::validate_runtime_destination(Some(&config.chatgpt_base_url))?;
-    if !codex_runtime_agent_instance::is_openai_api_url(&config.chatgpt_base_url) {
+    omc_model_provider::validate_runtime_destination(Some(&config.chatgpt_base_url))?;
+    if !omc_runtime_agent_instance::is_openai_api_url(&config.chatgpt_base_url) {
         return Ok(plugins_manager_for_config(config, auth_manager));
     }
     let installation_id = crate::resolve_installation_id(&config.codex_home).await?;
@@ -85,7 +85,7 @@ pub async fn plugins_manager_for_config_with_runtime_role(
     let slot = Arc::new(OnceLock::from(Arc::new(runtime)));
     Ok(PluginsManager::new_with_options(
         config.codex_home.to_path_buf(),
-        Some(codex_protocol::protocol::Product::Codex),
+        Some(omc_protocol::protocol::Product::Codex),
         auth_manager,
         slot,
         Arc::new(HostSkillsService::new(

@@ -1,8 +1,8 @@
 //! Verify unsent text and pending startup hints survive until their separate handoffs.
 
 use super::*;
-use codex_protocol::user_input::ByteRange;
-use codex_protocol::user_input::TextElement;
+use omc_protocol::user_input::ByteRange;
+use omc_protocol::user_input::TextElement;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
 use pretty_assertions::assert_eq;

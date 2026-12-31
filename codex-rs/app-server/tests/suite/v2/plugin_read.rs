@@ -18,36 +18,36 @@ use axum::http::HeaderMap;
 use axum::http::StatusCode;
 use axum::http::header::AUTHORIZATION;
 use axum::routing::post;
-use codex_app_server_protocol::AppInfo;
-use codex_app_server_protocol::AppMetadata;
-use codex_app_server_protocol::AppTemplateSummary;
-use codex_app_server_protocol::AppTemplateUnavailableReason;
-use codex_app_server_protocol::AppsReadParams;
-use codex_app_server_protocol::AppsReadResponse;
-use codex_app_server_protocol::HookEventName;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::JSONRPCResponse;
-use codex_app_server_protocol::PluginAuthPolicy;
-use codex_app_server_protocol::PluginAvailability;
-use codex_app_server_protocol::PluginInstallPolicy;
-use codex_app_server_protocol::PluginInstallPolicySource;
-use codex_app_server_protocol::PluginReadParams;
-use codex_app_server_protocol::PluginReadResponse;
-use codex_app_server_protocol::PluginShareContext;
-use codex_app_server_protocol::PluginShareDiscoverability;
-use codex_app_server_protocol::PluginSharePrincipal;
-use codex_app_server_protocol::PluginSharePrincipalRole;
-use codex_app_server_protocol::PluginSharePrincipalType;
-use codex_app_server_protocol::PluginSkillReadParams;
-use codex_app_server_protocol::PluginSkillReadResponse;
-use codex_app_server_protocol::PluginSource;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ScheduledTaskSchedule;
-use codex_app_server_protocol::ScheduledTaskSummary;
-use codex_app_server_protocol::ScheduledTaskWeekday;
-use codex_app_server_protocol::SkillInterface;
-use codex_app_server_protocol::SkillSummary;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::AppInfo;
+use omc_app_server_protocol::AppMetadata;
+use omc_app_server_protocol::AppTemplateSummary;
+use omc_app_server_protocol::AppTemplateUnavailableReason;
+use omc_app_server_protocol::AppsReadParams;
+use omc_app_server_protocol::AppsReadResponse;
+use omc_app_server_protocol::HookEventName;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::JSONRPCResponse;
+use omc_app_server_protocol::PluginAuthPolicy;
+use omc_app_server_protocol::PluginAvailability;
+use omc_app_server_protocol::PluginInstallPolicy;
+use omc_app_server_protocol::PluginInstallPolicySource;
+use omc_app_server_protocol::PluginReadParams;
+use omc_app_server_protocol::PluginReadResponse;
+use omc_app_server_protocol::PluginShareContext;
+use omc_app_server_protocol::PluginShareDiscoverability;
+use omc_app_server_protocol::PluginSharePrincipal;
+use omc_app_server_protocol::PluginSharePrincipalRole;
+use omc_app_server_protocol::PluginSharePrincipalType;
+use omc_app_server_protocol::PluginSkillReadParams;
+use omc_app_server_protocol::PluginSkillReadResponse;
+use omc_app_server_protocol::PluginSource;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ScheduledTaskSchedule;
+use omc_app_server_protocol::ScheduledTaskSummary;
+use omc_app_server_protocol::ScheduledTaskWeekday;
+use omc_app_server_protocol::SkillInterface;
+use omc_app_server_protocol::SkillSummary;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use tempfile::TempDir;
@@ -577,8 +577,8 @@ async fn plugin_read_returns_share_context_for_shared_remote_plugin(
         let mut plugin: serde_json::Value = serde_json::from_str(detail_body)?;
         plugin["enabled"] = json!(true);
         installed.push(plugin);
-        let store = codex_core_plugins::store::PluginStore::new(codex_home.path().to_path_buf());
-        let id = codex_plugin::PluginId::parse("shared-linear@workspace-shared-with-me")?;
+        let store = omc_core_plugins::store::PluginStore::new(codex_home.path().to_path_buf());
+        let id = omc_plugin::PluginId::parse("shared-linear@workspace-shared-with-me")?;
         let root = store.plugin_root(&id, "2.3.4");
         std::fs::create_dir_all(&root)?;
         std::fs::write(
@@ -642,7 +642,7 @@ async fn plugin_read_returns_share_context_for_shared_remote_plugin(
 
         assert_eq!(response.plugin.marketplace_name, "workspace-shared-with-me");
         let expected_hooks = if expect_hook {
-            vec![codex_app_server_protocol::PluginHookSummary {
+            vec![omc_app_server_protocol::PluginHookSummary {
                 key: "shared-linear@workspace-shared-with-me:check.json:pre_tool_use:0:0"
                     .to_string(),
                 event_name: HookEventName::PreToolUse,
@@ -1468,7 +1468,7 @@ async fn plugin_read_agent_plugin_excludes_nested_skills() -> Result<()> {
 
     assert_eq!(
         response.plugin.skills,
-        vec![codex_app_server_protocol::SkillSummary {
+        vec![omc_app_server_protocol::SkillSummary {
             name: "demo-plugin:direct".to_string(),
             description: "Direct skill".to_string(),
             short_description: None,
@@ -1744,15 +1744,15 @@ enabled = false
     assert_eq!(
         response.plugin.hooks,
         vec![
-            codex_app_server_protocol::PluginHookSummary {
+            omc_app_server_protocol::PluginHookSummary {
                 key: "demo-plugin@codex-curated:hooks/hooks.json:pre_tool_use:0:0".to_string(),
                 event_name: HookEventName::PreToolUse,
             },
-            codex_app_server_protocol::PluginHookSummary {
+            omc_app_server_protocol::PluginHookSummary {
                 key: "demo-plugin@codex-curated:hooks/hooks.json:pre_tool_use:0:1".to_string(),
                 event_name: HookEventName::PreToolUse,
             },
-            codex_app_server_protocol::PluginHookSummary {
+            omc_app_server_protocol::PluginHookSummary {
                 key: "demo-plugin@codex-curated:hooks/hooks.json:session_start:0:0".to_string(),
                 event_name: HookEventName::SessionStart,
             },

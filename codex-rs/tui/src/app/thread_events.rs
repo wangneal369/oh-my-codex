@@ -7,10 +7,10 @@
 
 use super::*;
 use crate::backend_id::BackendId;
-use codex_app_server_protocol::McpToolCallProgressNotification;
-use codex_app_server_protocol::McpToolCallStatus;
-use codex_app_server_protocol::ThreadSettings;
-use codex_utils_path_uri::PathUri;
+use omc_app_server_protocol::McpToolCallProgressNotification;
+use omc_app_server_protocol::McpToolCallStatus;
+use omc_app_server_protocol::ThreadSettings;
+use omc_utils_path_uri::PathUri;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
@@ -21,7 +21,7 @@ pub(super) struct ThreadEventSnapshot {
     pub(super) delegated_turns: Vec<String>,
     pub(super) turns: Vec<Turn>,
     pub(super) events: Vec<ThreadBufferedEvent>,
-    pub(super) active_reasoning_item: Option<codex_app_server_protocol::ItemStartedNotification>,
+    pub(super) active_reasoning_item: Option<omc_app_server_protocol::ItemStartedNotification>,
     pub(super) input_state: Option<ThreadInputState>,
 }
 
@@ -53,7 +53,7 @@ impl ThreadBufferedEvent {
 pub(crate) struct ThreadInterruptFailure {
     pub(super) key: crate::backend_id::ThreadKey,
     pub(super) store_id: StoreId,
-    pub(super) warning: codex_app_server_protocol::WarningNotification,
+    pub(super) warning: omc_app_server_protocol::WarningNotification,
     pub(super) displayed: AtomicBool,
 }
 
@@ -104,7 +104,7 @@ fn is_voice_handoff_item(item: &ThreadItemPayload) -> bool {
 }
 
 fn hide_private_items_after_voice_handoff(
-    items: &mut Vec<codex_app_server_protocol::ThreadItem>,
+    items: &mut Vec<omc_app_server_protocol::ThreadItem>,
     delegated: bool,
 ) {
     let has_marker = items
@@ -208,7 +208,7 @@ pub(super) struct ThreadEventStore {
     pub(super) preloaded: bool,
     pub(super) buffer_truncated: bool,
     // Retain the active item even if its start falls out of the bounded replay buffer.
-    pub(super) active_reasoning_item: Option<codex_app_server_protocol::ItemStartedNotification>,
+    pub(super) active_reasoning_item: Option<omc_app_server_protocol::ItemStartedNotification>,
     // Lifecycle identity must survive bounded replay-buffer eviction.
     pub(super) latest_turn_id: Option<String>,
     feedback_turn_stale: bool,
@@ -409,7 +409,7 @@ impl ThreadEventStore {
             for item in turn.item_payloads() {
                 if let ThreadItemPayload::McpToolCall {
                     id,
-                    status: codex_app_server_protocol::McpToolCallStatus::InProgress,
+                    status: omc_app_server_protocol::McpToolCallStatus::InProgress,
                     ..
                 } = item
                 {
@@ -632,9 +632,9 @@ impl ThreadEventStore {
                 self.pending_interrupt_turn_id = None;
             }
             ServerNotification::ItemStarted(
-                started @ codex_app_server_protocol::ItemStartedNotification {
+                started @ omc_app_server_protocol::ItemStartedNotification {
                     item:
-                        codex_app_server_protocol::ThreadItem {
+                        omc_app_server_protocol::ThreadItem {
                             payload: ThreadItemPayload::Reasoning { .. },
                             ..
                         },
@@ -744,7 +744,7 @@ impl ThreadEventStore {
         &self,
         turn_id: &str,
         item_id: &str,
-    ) -> Option<Vec<codex_app_server_protocol::FileUpdateChange>> {
+    ) -> Option<Vec<omc_app_server_protocol::FileUpdateChange>> {
         file_change_changes(self.buffer.iter(), &self.turns, turn_id, item_id)
     }
 
@@ -833,7 +833,7 @@ impl ThreadEventStore {
             // Keep the failure in the store for the page that owns its notice.
             if self.preloaded
                 && turn.status == TurnStatus::Failed
-                && turn.items_view == codex_app_server_protocol::TurnItemsView::NotLoaded
+                && turn.items_view == omc_app_server_protocol::TurnItemsView::NotLoaded
                 && turn.items.is_empty()
             {
                 turn.error = None;
@@ -993,7 +993,7 @@ pub(super) fn file_change_changes<'a>(
     turns: &'a [Turn],
     turn_id: &str,
     item_id: &str,
-) -> Option<Vec<codex_app_server_protocol::FileUpdateChange>> {
+) -> Option<Vec<omc_app_server_protocol::FileUpdateChange>> {
     let event_items = events.rev().filter_map(|event| {
         let ThreadBufferedEvent::Notification(notification) = event else {
             return None;
@@ -1023,7 +1023,7 @@ pub(super) fn file_change_changes<'a>(
 fn file_change_item_changes(
     item: &ThreadItemPayload,
     item_id: &str,
-) -> Option<Vec<codex_app_server_protocol::FileUpdateChange>> {
+) -> Option<Vec<omc_app_server_protocol::FileUpdateChange>> {
     match item {
         ThreadItemPayload::FileChange { id, changes, .. } if id == item_id => Some(changes.clone()),
         _ => None,
@@ -1127,33 +1127,33 @@ mod tests {
     use super::*;
     use crate::test_support::PathBufExt;
     use crate::test_support::test_path_buf;
-    use codex_app_server_protocol::AskForApproval;
-    use codex_app_server_protocol::CommandExecutionRequestApprovalParams;
-    use codex_app_server_protocol::HookCompletedNotification;
-    use codex_app_server_protocol::HookEventName as AppServerHookEventName;
-    use codex_app_server_protocol::HookExecutionMode as AppServerHookExecutionMode;
-    use codex_app_server_protocol::HookHandlerType as AppServerHookHandlerType;
-    use codex_app_server_protocol::HookOutputEntry as AppServerHookOutputEntry;
-    use codex_app_server_protocol::HookOutputEntryKind as AppServerHookOutputEntryKind;
-    use codex_app_server_protocol::HookRunStatus as AppServerHookRunStatus;
-    use codex_app_server_protocol::HookRunSummary as AppServerHookRunSummary;
-    use codex_app_server_protocol::HookScope as AppServerHookScope;
-    use codex_app_server_protocol::HookStartedNotification;
-    use codex_app_server_protocol::ItemCompletedNotification;
-    use codex_app_server_protocol::ItemStartedNotification;
-    use codex_app_server_protocol::ReasoningSummaryTextDeltaNotification;
-    use codex_app_server_protocol::RequestId as AppServerRequestId;
-    use codex_app_server_protocol::ThreadAttachmentOperation;
-    use codex_app_server_protocol::ThreadAttachmentUpdatedNotification;
-    use codex_app_server_protocol::ThreadItem;
-    use codex_app_server_protocol::ThreadRealtimeAudioChunk;
-    use codex_app_server_protocol::ThreadRealtimeOutputAudioDeltaNotification;
-    use codex_app_server_protocol::TurnCompletedNotification;
-    use codex_app_server_protocol::TurnDiffUpdatedNotification;
-    use codex_app_server_protocol::TurnStartedNotification;
-    use codex_app_server_protocol::UserInput;
-    use codex_config::types::ApprovalsReviewer;
-    use codex_protocol::models::PermissionProfile;
+    use omc_app_server_protocol::AskForApproval;
+    use omc_app_server_protocol::CommandExecutionRequestApprovalParams;
+    use omc_app_server_protocol::HookCompletedNotification;
+    use omc_app_server_protocol::HookEventName as AppServerHookEventName;
+    use omc_app_server_protocol::HookExecutionMode as AppServerHookExecutionMode;
+    use omc_app_server_protocol::HookHandlerType as AppServerHookHandlerType;
+    use omc_app_server_protocol::HookOutputEntry as AppServerHookOutputEntry;
+    use omc_app_server_protocol::HookOutputEntryKind as AppServerHookOutputEntryKind;
+    use omc_app_server_protocol::HookRunStatus as AppServerHookRunStatus;
+    use omc_app_server_protocol::HookRunSummary as AppServerHookRunSummary;
+    use omc_app_server_protocol::HookScope as AppServerHookScope;
+    use omc_app_server_protocol::HookStartedNotification;
+    use omc_app_server_protocol::ItemCompletedNotification;
+    use omc_app_server_protocol::ItemStartedNotification;
+    use omc_app_server_protocol::ReasoningSummaryTextDeltaNotification;
+    use omc_app_server_protocol::RequestId as AppServerRequestId;
+    use omc_app_server_protocol::ThreadAttachmentOperation;
+    use omc_app_server_protocol::ThreadAttachmentUpdatedNotification;
+    use omc_app_server_protocol::ThreadItem;
+    use omc_app_server_protocol::ThreadRealtimeAudioChunk;
+    use omc_app_server_protocol::ThreadRealtimeOutputAudioDeltaNotification;
+    use omc_app_server_protocol::TurnCompletedNotification;
+    use omc_app_server_protocol::TurnDiffUpdatedNotification;
+    use omc_app_server_protocol::TurnStartedNotification;
+    use omc_app_server_protocol::UserInput;
+    use omc_config::types::ApprovalsReviewer;
+    use omc_protocol::models::PermissionProfile;
     use pretty_assertions::assert_eq;
     use std::path::PathBuf;
 
@@ -1192,7 +1192,7 @@ mod tests {
             id: turn_id.to_string(),
             client_turn_id: None,
             root_turn_id: None,
-            items_view: codex_app_server_protocol::TurnItemsView::Full,
+            items_view: omc_app_server_protocol::TurnItemsView::Full,
             items: items.into_iter().map(ThreadItem::untimed).collect(),
             status,
             error: None,
@@ -1238,7 +1238,7 @@ mod tests {
                 execution_mode: AppServerHookExecutionMode::Sync,
                 scope: AppServerHookScope::Turn,
                 source_path: test_path_buf("/tmp/hooks.json").abs().into(),
-                source: codex_app_server_protocol::HookSource::User,
+                source: omc_app_server_protocol::HookSource::User,
                 display_order: 0,
                 status: AppServerHookRunStatus::Running,
                 status_message: Some("checking go-workflow input policy".to_string()),
@@ -1261,7 +1261,7 @@ mod tests {
                 execution_mode: AppServerHookExecutionMode::Sync,
                 scope: AppServerHookScope::Turn,
                 source_path: test_path_buf("/tmp/hooks.json").abs().into(),
-                source: codex_app_server_protocol::HookSource::User,
+                source: omc_app_server_protocol::HookSource::User,
                 display_order: 0,
                 status: AppServerHookRunStatus::Stopped,
                 status_message: Some("checking go-workflow input policy".to_string()),
@@ -1373,7 +1373,7 @@ mod tests {
         let mut store = ThreadEventStore::new(/*capacity*/ 8);
         store.set_turns(vec![test_turn("b", TurnStatus::Completed, vec![])]);
         let revert = ServerNotification::ThreadReverted(
-            codex_app_server_protocol::ThreadRevertedNotification {
+            omc_app_server_protocol::ThreadRevertedNotification {
                 thread_id: thread_id.to_string(),
             },
         );
@@ -1409,18 +1409,18 @@ mod tests {
 
         let status = |status| {
             ServerNotification::ThreadStatusChanged(
-                codex_app_server_protocol::ThreadStatusChangedNotification {
+                omc_app_server_protocol::ThreadStatusChangedNotification {
                     thread_id: thread_id.to_string(),
                     status,
                 },
             )
         };
-        let idle = status(codex_app_server_protocol::ThreadStatus::Idle);
+        let idle = status(omc_app_server_protocol::ThreadStatus::Idle);
         // Before subscription we can see both broadcasts but miss turn-2's start.
         refreshed_store.attachment_prefix = Some(0);
         refreshed_store.push_notification(idle.clone());
         refreshed_store.push_notification(status(
-            codex_app_server_protocol::ThreadStatus::Active {
+            omc_app_server_protocol::ThreadStatus::Active {
                 active_flags: Vec::new(),
             },
         ));
@@ -1608,7 +1608,7 @@ mod tests {
             /*approval_id*/ None,
         ));
         store.push_notification(ServerNotification::ServerRequestResolved(
-            codex_app_server_protocol::ServerRequestResolvedNotification {
+            omc_app_server_protocol::ServerRequestResolvedNotification {
                 request_id: AppServerRequestId::Integer(1),
                 thread_id: thread_id.to_string(),
             },
@@ -1623,7 +1623,7 @@ mod tests {
 
     #[test]
     fn preloaded_failure_waits_for_its_history_page() {
-        use codex_app_server_protocol::TurnItemsView;
+        use omc_app_server_protocol::TurnItemsView;
 
         let mut store = ThreadEventStore::new(/*capacity*/ 8);
         let mut failure = test_turn("failed", TurnStatus::Failed, vec![]);
@@ -1712,11 +1712,11 @@ mod tests {
     fn thread_event_store_rebase_preserves_mcp_startup_notifications() {
         let thread_id = ThreadId::new();
         let notification = ServerNotification::McpServerStatusUpdated(
-            codex_app_server_protocol::McpServerStatusUpdatedNotification {
+            omc_app_server_protocol::McpServerStatusUpdatedNotification {
                 environment_id: None,
                 thread_id: Some(thread_id.to_string()),
                 name: "sentry".to_string(),
-                status: codex_app_server_protocol::McpServerStartupState::Failed,
+                status: omc_app_server_protocol::McpServerStartupState::Failed,
                 duration_ms: None,
                 error: Some("sentry is not logged in".to_string()),
                 failure_reason: None,

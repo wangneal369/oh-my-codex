@@ -1,8 +1,8 @@
 //! Measures published skill catalogs, excluding cached reads.
 
 use crate::catalog::SkillCatalog;
-use codex_extension_api::ExtensionMetrics;
-use codex_extension_api::record_catalog_entries;
+use omc_extension_api::ExtensionMetrics;
+use omc_extension_api::record_catalog_entries;
 
 pub(crate) enum CatalogSource {
     Cloud,

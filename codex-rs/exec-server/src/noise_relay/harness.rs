@@ -408,16 +408,16 @@ where
                         break TransportExitReason::OutgoingClosed;
                     };
                     messages_dequeued += 1;
-                    if let codex_exec_server_protocol::JSONRPCMessage::Request(request) = &message {
+                    if let omc_exec_server_protocol::JSONRPCMessage::Request(request) = &message {
                         // Link transport progress to the existing RPC trace without copying
                         // its method, ID, payload or unvalidated trace carrier into fields.
                         let span = tracing::info_span!("codex.exec_server.noise_request_write", stream_id);
                         if let Some(trace) = &request.trace {
-                            codex_otel::set_parent_from_w3c_trace_context(&span, trace);
+                            omc_otel::set_parent_from_w3c_trace_context(&span, trace);
                         }
                         // Live JSON correlation reads OtelData before this span closes.
                         // Setting a remote parent alone leaves its trace ID lazy.
-                        let _ = codex_otel::span_w3c_trace_context(&span);
+                        let _ = omc_otel::span_w3c_trace_context(&span);
                         tracing::event!(
                             name: "codex.exec_server.request_dequeued",
                             target: "codex_otel.trace_safe",
@@ -438,10 +438,10 @@ where
                         }
                     };
                     let request_trace = match message {
-                        codex_exec_server_protocol::JSONRPCMessage::Request(request) => request.trace,
-                        codex_exec_server_protocol::JSONRPCMessage::Notification(_)
-                        | codex_exec_server_protocol::JSONRPCMessage::Response(_)
-                        | codex_exec_server_protocol::JSONRPCMessage::Error(_) => None,
+                        omc_exec_server_protocol::JSONRPCMessage::Request(request) => request.trace,
+                        omc_exec_server_protocol::JSONRPCMessage::Notification(_)
+                        | omc_exec_server_protocol::JSONRPCMessage::Response(_)
+                        | omc_exec_server_protocol::JSONRPCMessage::Error(_) => None,
                     };
                     pending_outbound = Some((framed, 0, request_trace));
                 }

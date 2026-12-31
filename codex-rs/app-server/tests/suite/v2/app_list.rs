@@ -19,26 +19,26 @@ use axum::http::StatusCode;
 use axum::http::Uri;
 use axum::http::header::AUTHORIZATION;
 use axum::routing::get;
-use codex_app_server_protocol::AppBranding;
-use codex_app_server_protocol::AppInfo;
-use codex_app_server_protocol::AppListUpdatedNotification;
-use codex_app_server_protocol::AppMetadata;
-use codex_app_server_protocol::AppReview;
-use codex_app_server_protocol::AppScreenshot;
-use codex_app_server_protocol::AppsListParams;
-use codex_app_server_protocol::AppsListResponse;
-use codex_app_server_protocol::GetAccountParams;
-use codex_app_server_protocol::GetAccountResponse;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::LoginAccountResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_login::AuthDotJson;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::save_auth;
-use codex_protocol::auth::AuthMode;
+use omc_app_server_protocol::AppBranding;
+use omc_app_server_protocol::AppInfo;
+use omc_app_server_protocol::AppListUpdatedNotification;
+use omc_app_server_protocol::AppMetadata;
+use omc_app_server_protocol::AppReview;
+use omc_app_server_protocol::AppScreenshot;
+use omc_app_server_protocol::AppsListParams;
+use omc_app_server_protocol::AppsListResponse;
+use omc_app_server_protocol::GetAccountParams;
+use omc_app_server_protocol::GetAccountResponse;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::LoginAccountResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_login::AuthDotJson;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::save_auth;
+use omc_protocol::auth::AuthMode;
 use pretty_assertions::assert_eq;
 use rmcp::handler::server::ServerHandler;
 use rmcp::model::JsonObject;
@@ -1726,7 +1726,7 @@ fn write_bundled_catalog(codex_home: &Path) -> std::io::Result<String> {
     let catalog_path = codex_home.join("models.json");
     std::fs::write(
         &catalog_path,
-        serde_json::to_vec(&codex_models_manager::bundled_models_response()?)?,
+        serde_json::to_vec(&omc_models_manager::bundled_models_response()?)?,
     )?;
     Ok(serde_json::to_string(&catalog_path)?)
 }

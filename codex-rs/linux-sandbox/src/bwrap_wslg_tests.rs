@@ -2,7 +2,7 @@
 
 use super::tests::create_bwrap_command_args;
 use super::*;
-use codex_protocol::protocol::FileSystemSandboxEntry;
+use omc_protocol::protocol::FileSystemSandboxEntry;
 use pretty_assertions::assert_eq;
 
 #[test_case::test_case(FileSystemAccessMode::Read; "read_root")]

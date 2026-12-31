@@ -354,7 +354,7 @@ use crate::key_hint;
 use crate::key_hint::KeyBinding;
 use crate::key_hint::ShortcutHint;
 use crate::key_hint::has_ctrl_or_alt;
-use codex_message_history::HistoryBatchCursor;
+use omc_message_history::HistoryBatchCursor;
 use crossterm::cursor::SetCursorStyle;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
@@ -377,7 +377,7 @@ use ratatui::widgets::StatefulWidgetRef;
 use ratatui::widgets::Widget;
 use ratatui::widgets::WidgetRef;
 
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::ReasoningEffort;
 
 use super::chat_composer_history::ChatComposerHistory;
 use super::chat_composer_history::HistoryEntry;
@@ -438,10 +438,10 @@ use crate::render::RectExt;
 use crate::render::renderable::Renderable;
 use crate::slash_command::SlashCommand;
 use crate::style::draft_prompt_style;
-use codex_protocol::ThreadId;
-use codex_protocol::user_input::ByteRange;
-use codex_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS;
-use codex_protocol::user_input::TextElement;
+use omc_protocol::ThreadId;
+use omc_protocol::user_input::ByteRange;
+use omc_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS;
+use omc_protocol::user_input::TextElement;
 
 mod agents_navigation;
 mod attachment_state;
@@ -500,13 +500,13 @@ use crate::skills_helpers::skill_display_name;
 use crate::tui::FrameRequester;
 use crate::ui_consts::LIVE_PREFIX_COLS;
 #[cfg(test)]
-use codex_app_server_protocol::SkillInterface;
-use codex_app_server_protocol::SkillMetadata;
-use codex_app_server_protocol::AppInfo;
-use codex_file_search::FileMatch;
+use omc_app_server_protocol::SkillInterface;
+use omc_app_server_protocol::SkillMetadata;
+use omc_app_server_protocol::AppInfo;
+use omc_file_search::FileMatch;
 #[cfg(test)]
-use codex_plugin::AppConnectorId;
-use codex_plugin::PluginCapabilitySummary;
+use omc_plugin::AppConnectorId;
+use omc_plugin::PluginCapabilitySummary;
 use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -3060,7 +3060,7 @@ impl ChatComposer {
 
         let inserted_space = self.advance_past_completion_separator();
         let is_skill = path.is_some_and(|path| {
-            codex_core_plugins::remote::is_cloud_skill_uri(path)
+            omc_core_plugins::remote::is_cloud_skill_uri(path)
                 || self
                     .skills
                     .as_deref()
@@ -5196,7 +5196,7 @@ mod tests {
     use crate::bottom_pane::InputResult;
     use crate::bottom_pane::chat_composer::LARGE_PASTE_CHAR_THRESHOLD;
     use crate::bottom_pane::textarea::TextArea;
-    use codex_protocol::models::local_image_label_text;
+    use omc_protocol::models::local_image_label_text;
     use tokio::sync::mpsc::unbounded_channel;
 
     #[test]
@@ -7246,7 +7246,7 @@ mod tests {
         let home = tempfile::tempdir().expect("temporary home");
         let cache = home
             .path()
-            .join(codex_core_plugins::store::PLUGINS_CACHE_DIR);
+            .join(omc_core_plugins::store::PLUGINS_CACHE_DIR);
         #[cfg(unix)]
         {
             let target = home.path().join("plugin-cache");
@@ -7266,7 +7266,7 @@ mod tests {
             .unwrap()
             .join("example/tools/2.0.0/skills/status/SKILL.md");
         let status = SkillMetadata {
-            path: codex_utils_path_uri::PathUri::from_host_native_path(current_path)
+            path: omc_utils_path_uri::PathUri::from_host_native_path(current_path)
                 .unwrap()
                 .into(),
             ..test_skill_metadata("status")
@@ -7277,7 +7277,7 @@ mod tests {
             |composer| {
                 composer.picker_usage = PickerUsage::load(
                     home.path(),
-                    codex_config::types::HistoryPersistence::SaveAll,
+                    omc_config::types::HistoryPersistence::SaveAll,
                 );
                 composer.set_skill_mentions(Some(vec![
                     test_skill_metadata("statsig"),
@@ -10428,7 +10428,7 @@ mod tests {
             vec![FileMatch {
                 score: 1,
                 path: PathBuf::from("src/main.rs"),
-                match_type: codex_file_search::MatchType::File,
+                match_type: omc_file_search::MatchType::File,
                 root: PathBuf::from("/tmp"),
                 indices: None,
             }],
@@ -10481,7 +10481,7 @@ mod tests {
                     .strip_prefix(&root)
                     .unwrap_or(&selected_path)
                     .to_path_buf(),
-                match_type: codex_file_search::MatchType::File,
+                match_type: omc_file_search::MatchType::File,
                 root,
                 indices: None,
             }],

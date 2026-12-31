@@ -1,5 +1,5 @@
 [package]
-name = "codex-state"
+name = "omc-state"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,11 +8,11 @@ license.workspace = true
 anyhow = { workspace = true }
 blake3 = { workspace = true }
 chrono = { workspace = true }
-codex-file-system = { workspace = true }
-codex-history = { workspace = true }
-codex-protocol = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-model-facing-id = { workspace = true }
+omc-file-system = { workspace = true }
+omc-history = { workspace = true }
+omc-protocol = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-model-facing-id = { workspace = true }
 file-id = { workspace = true }
 libsqlite3-sys = { workspace = true }
 log = { workspace = true }
@@ -30,10 +30,10 @@ tracing-subscriber = { workspace = true }
 uuid = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
-codex-utils-path = { workspace = true }
+omc-utils-path = { workspace = true }
 
 [dev-dependencies]
-codex-git-utils = { workspace = true }
+omc-git-utils = { workspace = true }
 pretty_assertions = { workspace = true }
 scopeguard = { workspace = true }
 

@@ -5,8 +5,8 @@ use super::*;
 use crate::session::tests::make_session_and_context_with_rx;
 use crate::session::tests::make_thread_for_session;
 use crate::state::TurnKind;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::SessionSource;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::SessionSource;
 use pretty_assertions::assert_eq;
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -55,10 +55,10 @@ async fn interrupt_if_no_pending_input_handles_cancelled_submission() {
 #[tokio::test]
 async fn interrupting_a_render_preserves_the_completed_source() {
     use crate::session::step_context::StepContext;
-    use codex_extension_api::AgentMessageRenderer;
-    use codex_protocol::items::AgentMessageFormat;
-    use codex_protocol::items::AgentMessageItem;
-    use codex_protocol::items::TurnItem;
+    use omc_extension_api::AgentMessageRenderer;
+    use omc_protocol::items::AgentMessageFormat;
+    use omc_protocol::items::AgentMessageItem;
+    use omc_protocol::items::TurnItem;
 
     let (session, turn, rx) = make_session_and_context_with_rx().await;
     let mut step = StepContext::for_test(turn);

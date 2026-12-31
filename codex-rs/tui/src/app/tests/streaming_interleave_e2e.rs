@@ -3,9 +3,9 @@
 use super::*;
 use crate::chatwidget::tests::helpers::normalize_completion_timestamps;
 use app_test_support::MockResponsesConfig;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::CommandExecutionStatus;
-use codex_model_provider_info::ModelProviderInfo;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::CommandExecutionStatus;
+use omc_model_provider_info::ModelProviderInfo;
 use core_test_support::responses;
 use core_test_support::streaming_sse::StreamingSseChunk;
 use core_test_support::streaming_sse::start_streaming_sse_server;
@@ -67,14 +67,14 @@ async fn command_start_before_message_completion_does_not_duplicate_preamble() -
         .write(codex_home.path())?;
     app.config.codex_home = codex_home.path().to_path_buf().abs();
     app.config.cwd = codex_home.path().abs();
-    app.config.sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.path().abs());
+    app.config.sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.path().abs());
     app.config
         .permissions
         .approval_policy
-        .set(codex_protocol::protocol::AskForApproval::Never)?;
+        .set(omc_protocol::protocol::AskForApproval::Never)?;
     app.config
         .permissions
-        .set_permission_profile(codex_protocol::models::PermissionProfile::Disabled)?;
+        .set_permission_profile(omc_protocol::models::PermissionProfile::Disabled)?;
     app.config.model = Some("mock-model".to_string());
     app.config.model_provider_id = "mock_provider".to_string();
     app.config.model_provider = ModelProviderInfo {

@@ -4,12 +4,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use assert_matches::assert_matches;
-use codex_exec_server::Environment;
-use codex_exec_server::EnvironmentConnectionState;
-use codex_protocol::protocol::EnvironmentConnectionEvent;
-use codex_protocol::protocol::Event;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol_test_support::ContentItemTestExt;
+use omc_exec_server::Environment;
+use omc_exec_server::EnvironmentConnectionState;
+use omc_protocol::protocol::EnvironmentConnectionEvent;
+use omc_protocol::protocol::Event;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol_test_support::ContentItemTestExt;
 use futures::SinkExt;
 use futures::StreamExt;
 use pretty_assertions::assert_eq;

@@ -1,7 +1,7 @@
 //! Notification previews bypass focus filtering without reviving a failed backend.
 
 use super::Tui;
-use codex_config::types::NotificationCondition;
+use omc_config::types::NotificationCondition;
 
 impl Tui {
     pub(crate) fn notify_test(&mut self, message: &str) -> bool {

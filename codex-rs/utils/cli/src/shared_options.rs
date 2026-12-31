@@ -3,7 +3,7 @@
 use crate::CliConfigOverrides;
 use crate::SandboxModeCliArg;
 use clap::Args;
-use codex_protocol::config_types::ProfileV2Name;
+use omc_protocol::config_types::ProfileV2Name;
 use std::path::PathBuf;
 
 #[derive(Args, Clone, Debug, Default)]

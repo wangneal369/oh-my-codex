@@ -8,23 +8,23 @@ use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
 
 use anyhow::Context;
-use codex_analytics::GuardianReviewSessionKind;
-use codex_core::CodexThread;
-use codex_core::ThreadManager;
-use codex_core::guardian_review::AttachedReviewer;
-use codex_core::guardian_review::GuardianReviewSession;
-use codex_core::guardian_review::OptionalReviewInputs;
-use codex_core::guardian_review::PreparedAssessment;
-use codex_core::guardian_review::PreparedGuardianContext;
-use codex_core::guardian_review::ReviewPreparationError;
-use codex_core::guardian_review::ReviewRetrieval;
-use codex_core::guardian_review::prepare_review_prewarm;
-use codex_guardian_reviewer::GuardianReviewForkSnapshot;
-use codex_guardian_reviewer::ReviewerTasks;
-use codex_guardian_reviewer::SessionDisposition;
-use codex_message_board::AgentMessageBoard;
-use codex_protocol::AgentPath;
-use codex_protocol::ThreadId;
+use omc_analytics::GuardianReviewSessionKind;
+use omc_core::CodexThread;
+use omc_core::ThreadManager;
+use omc_core::guardian_review::AttachedReviewer;
+use omc_core::guardian_review::GuardianReviewSession;
+use omc_core::guardian_review::OptionalReviewInputs;
+use omc_core::guardian_review::PreparedAssessment;
+use omc_core::guardian_review::PreparedGuardianContext;
+use omc_core::guardian_review::ReviewPreparationError;
+use omc_core::guardian_review::ReviewRetrieval;
+use omc_core::guardian_review::prepare_review_prewarm;
+use omc_guardian_reviewer::GuardianReviewForkSnapshot;
+use omc_guardian_reviewer::ReviewerTasks;
+use omc_guardian_reviewer::SessionDisposition;
+use omc_message_board::AgentMessageBoard;
+use omc_protocol::AgentPath;
+use omc_protocol::ThreadId;
 use tokio::sync::Mutex;
 use tokio::sync::OwnedMutexGuard;
 use tokio_util::sync::CancellationToken;
@@ -419,7 +419,7 @@ impl AttachedReviewer for ActorReviewer {
         self.retrieval.clone()
     }
 
-    fn root_thread(&self) -> codex_extension_api::ExtensionFuture<'_, Option<Arc<CodexThread>>> {
+    fn root_thread(&self) -> omc_extension_api::ExtensionFuture<'_, Option<Arc<CodexThread>>> {
         Box::pin(async move {
             if self.actor == self.root {
                 return None;
@@ -432,7 +432,7 @@ impl AttachedReviewer for ActorReviewer {
         &'a self,
         setup: &'a PreparedGuardianContext,
         cancel: &'a CancellationToken,
-    ) -> codex_extension_api::ExtensionFuture<
+    ) -> omc_extension_api::ExtensionFuture<
         'a,
         Result<Box<dyn PreparedAssessment>, ReviewPreparationError>,
     > {
@@ -449,7 +449,7 @@ impl AttachedReviewer for ActorReviewer {
 }
 
 impl PreparedAssessment for PreparedReviewer {
-    fn runtime(&self) -> &codex_core::guardian_review::GuardianReviewSession {
+    fn runtime(&self) -> &omc_core::guardian_review::GuardianReviewSession {
         &self.conversation.runtime
     }
     fn session_kind(&self) -> GuardianReviewSessionKind {

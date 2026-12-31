@@ -1,16 +1,16 @@
 //! Captures synchronous evidence once for the common preparation pass.
 //! Reviewer-history token measurement is needed only for captured images.
 
-use codex_guardian_context::ElasticBudgetConfig;
-use codex_guardian_reviewer::GuardianPromptItems;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::openai_models::CatalogModel;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelOrigin;
-use codex_tools::normalize_output_image_detail;
+use omc_guardian_context::ElasticBudgetConfig;
+use omc_guardian_reviewer::GuardianPromptItems;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::openai_models::CatalogModel;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelOrigin;
+use omc_tools::normalize_output_image_detail;
 use std::borrow::Cow;
 use std::sync::Arc;
 use tracing::warn;
@@ -140,14 +140,14 @@ pub(in crate::guardian) async fn compose_prompt(
             &prompt.session_id,
         ),
     };
-    codex_guardian_reviewer::compose_guardian_prompt_with_preparation(
+    omc_guardian_reviewer::compose_guardian_prompt_with_preparation(
         sections,
         profile,
         mode,
         history_version,
         session_id,
         sequence,
-        codex_guardian_context::SyncPreparation {
+        omc_guardian_context::SyncPreparation {
             elastic: config.guardian_sync_elastic_budget.as_ref(),
             reviewer_history: reviewer_history.annotated_items(),
             context_window,
@@ -165,7 +165,7 @@ struct ReviewImagePreparer<'a> {
     mode: ImagePreparationMode,
 }
 
-impl codex_guardian_context::SyncImagePreparer for ReviewImagePreparer<'_> {
+impl omc_guardian_context::SyncImagePreparer for ReviewImagePreparer<'_> {
     fn prepare<'image>(
         &self,
         image: &'image ImageReference,

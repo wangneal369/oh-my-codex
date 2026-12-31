@@ -13,17 +13,17 @@ use crate::session_start::complete_session_start;
 use crate::transcript_mode::TranscriptMode;
 use app_test_support::create_fake_paginated_rollout;
 use app_test_support::rollout_path;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ThreadItemsListResponse;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_protocol::items::TurnItem;
-use codex_protocol::items::UserMessageItem;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::TurnCompleteEvent;
-use codex_protocol::user_input::UserInput as CoreUserInput;
-use codex_state::SqliteConfig;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ThreadItemsListResponse;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_protocol::items::TurnItem;
+use omc_protocol::items::UserMessageItem;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::TurnCompleteEvent;
+use omc_protocol::user_input::UserInput as CoreUserInput;
+use omc_state::SqliteConfig;
 use pretty_assertions::assert_eq;
 use pretty_assertions::assert_ne;
 
@@ -115,7 +115,7 @@ async fn history_fixture(
         path: Some(path),
         thread_id,
         cwd: None,
-        history_mode: Some(codex_app_server_protocol::ThreadHistoryMode::Paginated),
+        history_mode: Some(omc_app_server_protocol::ThreadHistoryMode::Paginated),
     };
     Ok((app, codex_home, target, events))
 }
@@ -164,7 +164,7 @@ async fn history_hydration_metadata_tracks_missing_turns_and_stale_completions_k
             .turns
             .iter()
             .flat_map(|turn| &turn.items)
-            .map(codex_app_server_protocol::ThreadItem::id)
+            .map(omc_app_server_protocol::ThreadItem::id)
             .collect::<Vec<_>>(),
         vec!["item-12-0"]
     );
@@ -191,7 +191,7 @@ async fn history_hydration_metadata_tracks_missing_turns_and_stale_completions_k
             .turns
             .iter()
             .flat_map(|turn| &turn.items)
-            .map(codex_app_server_protocol::ThreadItem::id)
+            .map(omc_app_server_protocol::ThreadItem::id)
             .collect::<Vec<_>>(),
         vec!["item-3-0", "item-5-0", "item-12-0"]
     );
@@ -278,7 +278,7 @@ async fn history_hydration_archived_retry_uses_first_attempt_runtime_settings() 
         for mode in [TranscriptMode::Terminal, TranscriptMode::Owned] {
             let (mut app, codex_home, mut target, _events) = history_fixture(&[500]).await?;
             app.config.tui_fullscreen_transcript = !mode.is_owned();
-            app.config.tui_alternate_screen = codex_config::types::AltScreenMode::Always;
+            app.config.tui_alternate_screen = omc_config::types::AltScreenMode::Always;
             app.config.terminal_resize_reflow.max_rows = TerminalResizeReflowMaxRows::Limit(1);
             app.local_settings.tui.terminal_resize_reflow_max_rows = Some(1);
             app.local_settings.transcript_mode = mode;

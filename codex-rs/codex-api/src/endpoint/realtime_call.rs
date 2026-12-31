@@ -6,11 +6,11 @@ use crate::endpoint::session::EndpointSession;
 use crate::error::ApiError;
 use crate::provider::Provider;
 use bytes::Bytes;
-use codex_client::EncodedJsonBody;
-use codex_client::HttpTransport;
-use codex_client::Request;
-use codex_client::RequestBody;
-use codex_client::RequestTelemetry;
+use omc_client::EncodedJsonBody;
+use omc_client::HttpTransport;
+use omc_client::Request;
+use omc_client::RequestBody;
+use omc_client::RequestTelemetry;
 use http::HeaderMap;
 use http::HeaderValue;
 use http::Method;
@@ -164,7 +164,7 @@ impl<T: HttpTransport> RealtimeCallClient<T> {
             )
             .await
             .map_err(|err| match err {
-                ApiError::Transport(codex_client::TransportError::Timeout) => {
+                ApiError::Transport(omc_client::TransportError::Timeout) => {
                     ApiError::Stream("Voice call activation timed out".into())
                 }
                 _ => ApiError::Stream("Voice call activation failed".into()),
@@ -370,12 +370,12 @@ mod tests {
     use crate::endpoint::realtime_websocket::RealtimeOutputModality;
     use crate::endpoint::realtime_websocket::RealtimeSessionMode;
     use crate::provider::RetryConfig;
-    use codex_client::Request;
-    use codex_client::Response;
-    use codex_client::StreamResponse;
-    use codex_client::TransportError;
-    use codex_protocol::protocol::ConversationTextParams;
-    use codex_protocol::protocol::ConversationTextRole;
+    use omc_client::Request;
+    use omc_client::Response;
+    use omc_client::StreamResponse;
+    use omc_client::TransportError;
+    use omc_protocol::protocol::ConversationTextParams;
+    use omc_protocol::protocol::ConversationTextRole;
     use http::StatusCode;
     use pretty_assertions::assert_eq;
     use std::sync::Mutex;
@@ -411,10 +411,10 @@ mod tests {
 
     #[tokio::test]
     async fn local_voice_times_out_after_one_post_when_the_answer_stalls() {
-        use codex_http_client::ClientRouteClass;
-        use codex_http_client::HttpClientFactory;
-        use codex_http_client::OutboundProxyPolicy;
-        use codex_http_client::ReqwestTransport;
+        use omc_http_client::ClientRouteClass;
+        use omc_http_client::HttpClientFactory;
+        use omc_http_client::OutboundProxyPolicy;
+        use omc_http_client::ReqwestTransport;
         use tokio::io::AsyncBufReadExt;
         use tokio::io::AsyncWriteExt;
         use tokio::io::BufReader;
@@ -580,11 +580,11 @@ mod tests {
 
     #[tokio::test(flavor = "current_thread")]
     async fn call_creation_keeps_offer_and_location_out_of_http_logs() {
-        use codex_http_client::ClientRouteClass;
-        use codex_http_client::HttpClientFactory;
-        use codex_http_client::OutboundProxyPolicy;
-        use codex_http_client::ReqwestTransport;
-        use codex_http_client::RouteAwareClientPool;
+        use omc_http_client::ClientRouteClass;
+        use omc_http_client::HttpClientFactory;
+        use omc_http_client::OutboundProxyPolicy;
+        use omc_http_client::ReqwestTransport;
+        use omc_http_client::RouteAwareClientPool;
         use tracing_subscriber::util::SubscriberInitExt;
 
         let server = wiremock::MockServer::start().await;

@@ -3,14 +3,14 @@
 
 use std::sync::Arc;
 
-use codex_history::CodexHarnessMetadata;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::error::AudioInputErrorKind;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ResponseItem;
+use omc_history::CodexHarnessMetadata;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::error::AudioInputErrorKind;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ResponseItem;
 use tokio_util::sync::CancellationToken;
 
 use super::AudioTrim;
@@ -132,8 +132,8 @@ impl Submitted {
                 .find(|(index, _)| *index == part)?;
             (only
                 || self.history.file_audio_durations.responses_samples(audio)
-                    > codex_utils_audio::MAX_AUDIO_SECONDS
-                        * codex_utils_audio::RESPONSES_SAMPLE_RATE)
+                    > omc_utils_audio::MAX_AUDIO_SECONDS
+                        * omc_utils_audio::RESPONSES_SAMPLE_RATE)
                 .then_some((clip.source, audio))
         });
         let ((item, part), AudioReference::Inline { .. }) = candidates.next()? else {

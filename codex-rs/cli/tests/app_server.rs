@@ -3,17 +3,17 @@ use std::path::Path;
 use anyhow::Result;
 use app_test_support::TestAppServer;
 use app_test_support::app_server_json_shutdown_event;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ConfigReadParams;
-use codex_app_server_protocol::ConfigReadResponse;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ConfigReadParams;
+use omc_app_server_protocol::ConfigReadResponse;
 use predicates::str::contains;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use tempfile::TempDir;
 
 fn codex_command(codex_home: &Path) -> Result<assert_cmd::Command> {
-    let mut cmd = assert_cmd::Command::new(codex_utils_cargo_bin::cargo_bin("codex")?);
-    cmd.env("CODEX_HOME", codex_home)
+    let mut cmd = assert_cmd::Command::new(omc_utils_cargo_bin::cargo_bin("omc")?);
+    cmd.env("OMC_HOME", codex_home)
         .env_remove("CODEX_ACCESS_TOKEN")
         .env_remove("CODEX_API_KEY")
         .env_remove("OPENAI_API_KEY")
@@ -259,7 +259,7 @@ base_url = "https://example.invalid/v1"
 
 #[tokio::test]
 async fn app_server_uses_the_selected_credential_store_in_startup_config() -> Result<()> {
-    let codex = codex_utils_cargo_bin::cargo_bin("codex")?;
+    let codex = omc_utils_cargo_bin::cargo_bin("omc")?;
     let mut server = TestAppServer::builder()
         .with_program(&codex)
         .with_plugin_startup_tasks()
@@ -295,7 +295,7 @@ fn app_server_log_dir_is_relative_to_the_launch_directory() -> Result<()> {
     let home = TempDir::new()?;
     let launch_dir = TempDir::new()?;
     codex_command(home.path())?
-        .env_remove("CODEX_SQLITE_HOME")
+        .env_remove("OMC_SQLITE_HOME")
         .env_remove("RUST_LOG")
         .env("LOG_FORMAT", "json")
         .current_dir(launch_dir.path())
@@ -327,7 +327,7 @@ fn app_server_warns_when_explicit_log_dir_is_a_file() -> Result<()> {
     let file = home.path().join("blocked");
     std::fs::write(&file, "not a directory")?;
     codex_command(home.path())?
-        .env_remove("CODEX_SQLITE_HOME")
+        .env_remove("OMC_SQLITE_HOME")
         .env_remove("RUST_LOG")
         .env("LOG_FORMAT", "json")
         .args(["app-server", "--log-dir"])
@@ -383,7 +383,7 @@ fn tui_groups_model_and_file_guidance_into_one_warning() -> Result<()> {
     let home = TempDir::new()?;
     std::fs::write(
         home.path().join("models.json"),
-        serde_json::to_vec(&codex_models_manager::bundled_models_response()?)?,
+        serde_json::to_vec(&omc_models_manager::bundled_models_response()?)?,
     )?;
     let output = codex_command(home.path())?
         .env("TERM", "xterm-256color")
@@ -429,7 +429,7 @@ fn app_server_keeps_sqlite_logs_in_overridden_sqlite_home() -> Result<()> {
     )?;
 
     codex_command(home.path())?
-        .env("CODEX_SQLITE_HOME", sqlite_home.path())
+        .env("OMC_SQLITE_HOME", sqlite_home.path())
         .env(
             "CODEX_APP_SERVER_MANAGED_CONFIG_PATH",
             home.path().join("managed_config.toml"),
@@ -460,7 +460,7 @@ fn app_server_preserves_the_existing_sqlite_logs_symlink() -> Result<()> {
     )?;
 
     codex_command(home.path())?
-        .env_remove("CODEX_SQLITE_HOME")
+        .env_remove("OMC_SQLITE_HOME")
         .env(
             "CODEX_APP_SERVER_MANAGED_CONFIG_PATH",
             home.path().join("managed_config.toml"),
@@ -482,7 +482,7 @@ fn print_startup_config_preserves_project_login_restrictions() -> Result<()> {
     let home = TempDir::new()?;
     let project = TempDir::new()?;
     let project_key =
-        serde_json::to_string(&codex_config::loader::project_trust_key(project.path()))?;
+        serde_json::to_string(&omc_config::loader::project_trust_key(project.path()))?;
     std::fs::write(
         home.path().join("config.toml"),
         format!("[projects.{project_key}]\ntrust_level = \"trusted\"\n"),
@@ -580,11 +580,11 @@ async fn print_startup_config_is_independent_of_a_locked_history_database() -> R
 
     let home = TempDir::new()?;
     let sqlite = TempDir::new()?;
-    let binary = codex_utils_cargo_bin::cargo_bin("codex")?;
+    let binary = omc_utils_cargo_bin::cargo_bin("omc")?;
     let mut command = Command::new(&binary);
     command
-        .env("CODEX_HOME", home.path())
-        .env("CODEX_SQLITE_HOME", sqlite.path())
+        .env("OMC_HOME", home.path())
+        .env("OMC_SQLITE_HOME", sqlite.path())
         .env_remove("CODEX_ACCESS_TOKEN")
         .env_remove("CODEX_API_KEY")
         .env_remove("OPENAI_API_KEY")
@@ -596,8 +596,8 @@ async fn print_startup_config_is_independent_of_a_locked_history_database() -> R
     let baseline = timeout(Duration::from_secs(10), command.output()).await??;
     assert!(baseline.status.success());
     let path = sqlite.path().join("state_5.sqlite");
-    let sqlite_config = codex_state::SqliteConfig::new_for_testing(
-        codex_utils_absolute_path::AbsolutePathBuf::from_absolute_path(sqlite.path())?,
+    let sqlite_config = omc_state::SqliteConfig::new_for_testing(
+        omc_utils_absolute_path::AbsolutePathBuf::from_absolute_path(sqlite.path())?,
     );
     let pool = sqlite_config.open_read_write_pool(&path).await?;
     let mut database = pool.acquire().await?;

@@ -1,11 +1,11 @@
 //! Document resolution for local app-server file previews.
 
 use super::AppServerFileSystem;
-use codex_app_server_client::AppServerPath;
-use codex_protocol::ThreadId;
-use codex_protocol::items::MessageFileEnvironment;
-use codex_utils_path_uri::PathUri;
-use codex_utils_path_uri::RegisteredPath;
+use omc_app_server_client::AppServerPath;
+use omc_protocol::ThreadId;
+use omc_protocol::items::MessageFileEnvironment;
+use omc_utils_path_uri::PathUri;
+use omc_utils_path_uri::RegisteredPath;
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
 

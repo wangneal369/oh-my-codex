@@ -7,19 +7,19 @@ use std::collections::BTreeMap;
 use std::io;
 
 use crate::LocalFileSystem;
-use codex_file_system::ExecutorFileSystem;
-use codex_file_system::WalkEntryKind;
-use codex_file_system::WalkOptions;
-use codex_file_watcher::WatchPath;
-use codex_utils_path_uri::PathUri;
+use omc_file_system::ExecutorFileSystem;
+use omc_file_system::WalkEntryKind;
+use omc_file_system::WalkOptions;
+use omc_file_watcher::WatchPath;
+use omc_utils_path_uri::PathUri;
 use serde::Deserialize;
 use serde::Serialize;
 
-use codex_core_plugin_common::installed::PLUGINS_CACHE_DIR;
-use codex_core_plugin_common::installed::REMOTE_PLUGIN_INSTALL_METADATA_FILE;
-use codex_core_plugin_common::installed::active_plugin_version;
-use codex_core_plugin_common::installed::read_remote_plugin_id;
-use codex_core_plugin_common::plugin_id::PluginId;
+use omc_core_plugin_common::installed::PLUGINS_CACHE_DIR;
+use omc_core_plugin_common::installed::REMOTE_PLUGIN_INSTALL_METADATA_FILE;
+use omc_core_plugin_common::installed::active_plugin_version;
+use omc_core_plugin_common::installed::read_remote_plugin_id;
+use omc_core_plugin_common::plugin_id::PluginId;
 
 /// Fixed paths are supplied by the executor, not read from the sandbox helper's sanitized env.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -187,7 +187,7 @@ async fn discover_cached_plugins(
                 Ok(remote_plugin_id) => remote_plugin_id,
                 Err(error) => {
                     if crate::regular_file::is_file_lock_error(&error)
-                        && let Some(metrics) = codex_otel::global()
+                        && let Some(metrics) = omc_otel::global()
                     {
                         let _ = metrics.counter_with_description(
                             "exec_server_discovery_plugin_receipt_locked_total",

@@ -1,20 +1,20 @@
 use super::*;
-use codex_config::permissions_toml::FilesystemPermissionToml;
-use codex_config::permissions_toml::FilesystemPermissionsToml;
-use codex_config::permissions_toml::NetworkDomainPermissionToml;
-use codex_config::permissions_toml::NetworkDomainPermissionsToml;
-use codex_config::permissions_toml::NetworkToml;
-use codex_config::permissions_toml::NetworkUnixSocketPermissionToml;
-use codex_config::permissions_toml::NetworkUnixSocketPermissionsToml;
-use codex_config::permissions_toml::PermissionProfileToml;
-use codex_config::permissions_toml::PermissionsToml;
-use codex_config::permissions_toml::WorkspaceRootsToml;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_utils_path_uri::PathConvention;
+use omc_config::permissions_toml::FilesystemPermissionToml;
+use omc_config::permissions_toml::FilesystemPermissionsToml;
+use omc_config::permissions_toml::NetworkDomainPermissionToml;
+use omc_config::permissions_toml::NetworkDomainPermissionsToml;
+use omc_config::permissions_toml::NetworkToml;
+use omc_config::permissions_toml::NetworkUnixSocketPermissionToml;
+use omc_config::permissions_toml::NetworkUnixSocketPermissionsToml;
+use omc_config::permissions_toml::PermissionProfileToml;
+use omc_config::permissions_toml::PermissionsToml;
+use omc_config::permissions_toml::WorkspaceRootsToml;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_utils_path_uri::PathConvention;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeMap;
 use tempfile::TempDir;
@@ -173,7 +173,7 @@ fn network_toml_overlays_unix_socket_permissions_by_path() {
 
     assert_eq!(
         config.unix_sockets,
-        Some(codex_network_proxy::NetworkUnixSocketPermissions {
+        Some(omc_network_proxy::NetworkUnixSocketPermissions {
             entries: BTreeMap::from([
                 (
                     "/tmp/base.sock".to_string(),
@@ -374,10 +374,10 @@ fn profile_network_proxy_config_keeps_proxy_disabled_for_proxy_policy() {
     assert!(!config.enable_socks5);
     assert_eq!(
         config.domains,
-        Some(codex_network_proxy::NetworkDomainPermissions {
-            entries: vec![codex_network_proxy::NetworkDomainPermissionEntry {
+        Some(omc_network_proxy::NetworkDomainPermissions {
+            entries: vec![omc_network_proxy::NetworkDomainPermissionEntry {
                 pattern: "openai.com".to_string(),
-                permission: codex_network_proxy::NetworkDomainPermission::Allow,
+                permission: omc_network_proxy::NetworkDomainPermission::Allow,
             }],
         })
     );

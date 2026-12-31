@@ -4,9 +4,9 @@ use super::*;
 use crate::mention_codec::LinkedMention;
 use crate::mention_codec::decode_history_mentions_with_at_mentions;
 use crate::mention_codec::encode_history_mentions_at_elements;
-use codex_app_server_client::AppServerClient;
-use codex_app_server_protocol::ByteRange;
-use codex_protocol::user_input::TextElement;
+use omc_app_server_client::AppServerClient;
+use omc_app_server_protocol::ByteRange;
+use omc_protocol::user_input::TextElement;
 use pretty_assertions::assert_eq;
 
 
@@ -102,7 +102,7 @@ fn task_reference_context_deduplicates_and_merges_with_ide_context() {
         text_elements: [plugin_start, selected_start]
             .into_iter()
             .map(|start| {
-                codex_app_server_protocol::TextElement::new(
+                omc_app_server_protocol::TextElement::new(
                     ByteRange {
                         start,
                         end: start + title.len() + 1,
@@ -175,7 +175,7 @@ fn task_reference_before_a_pasted_heading_keeps_its_cloud_selection() {
     for ide in [None, Some("IDE includes ## My request for Codex:\nλ")] {
         let mut items = vec![UserInput::Text {
             text: format!("@Plan\n{REQUEST_HEADING}\nSummarize"),
-            text_elements: vec![codex_app_server_protocol::TextElement::new(
+            text_elements: vec![omc_app_server_protocol::TextElement::new(
                 ByteRange { start: 0, end: 5 },
                 Some("@Plan".into()),
             )],
@@ -206,7 +206,7 @@ fn task_reference_heading_inside_selected_title_is_not_a_context_boundary() {
     let title = format!("Review {REQUEST_HEADING} carefully");
     let mut items = vec![UserInput::Text {
         text: format!("@{title}"),
-        text_elements: vec![codex_app_server_protocol::TextElement::new(
+        text_elements: vec![omc_app_server_protocol::TextElement::new(
             ByteRange {
                 start: 0,
                 end: title.len() + 1,

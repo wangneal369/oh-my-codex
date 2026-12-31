@@ -16,12 +16,12 @@ use crate::remote::RemotePluginScope;
 use crate::remote_bundle;
 use crate::remote_bundle::PluginArchiveVerification;
 use crate::remote_bundle::RemotePluginBundleInstallError;
-use codex_app_server_protocol::PluginAuthPolicy;
-use codex_app_server_protocol::PluginAvailability;
-use codex_app_server_protocol::PluginInstallPolicy;
-use codex_login::CodexAuth;
-use codex_plugin::PluginId;
-use codex_plugin::PluginTelemetryMetadata;
+use omc_app_server_protocol::PluginAuthPolicy;
+use omc_app_server_protocol::PluginAvailability;
+use omc_app_server_protocol::PluginInstallPolicy;
+use omc_login::CodexAuth;
+use omc_plugin::PluginId;
+use omc_plugin::PluginTelemetryMetadata;
 use std::sync::Arc;
 
 #[cfg(test)]

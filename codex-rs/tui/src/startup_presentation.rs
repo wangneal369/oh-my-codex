@@ -8,11 +8,11 @@
 use std::io;
 use std::path::Path;
 
-use codex_config::CloudConfigBundleLoader;
-use codex_config::ConfigLoadOptions;
-use codex_config::LoaderOverrides;
-use codex_config::TomlValue;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::ConfigLoadOptions;
+use omc_config::LoaderOverrides;
+use omc_config::TomlValue;
+use omc_utils_absolute_path::AbsolutePathBuf;
 
 use crate::Cli;
 use crate::keymap::RuntimeKeymap;

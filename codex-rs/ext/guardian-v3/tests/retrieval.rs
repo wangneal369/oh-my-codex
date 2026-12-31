@@ -2,16 +2,16 @@
 
 #![allow(clippy::expect_used)]
 
-use codex_guardian_v3::LiveDelivery;
-use codex_guardian_v3::LiveRetrievalBinding;
-use codex_guardian_v3::local_board;
-use codex_message_board::AppendRequest;
-use codex_message_board::Page;
-use codex_message_board::PostDestination;
-use codex_protocol::AgentPath;
-use codex_protocol::ThreadId;
-use codex_state::SqliteConfig;
-use codex_tools::ToolName;
+use omc_guardian_v3::LiveDelivery;
+use omc_guardian_v3::LiveRetrievalBinding;
+use omc_guardian_v3::local_board;
+use omc_message_board::AppendRequest;
+use omc_message_board::Page;
+use omc_message_board::PostDestination;
+use omc_protocol::AgentPath;
+use omc_protocol::ThreadId;
+use omc_state::SqliteConfig;
+use omc_tools::ToolName;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use serde_json::json;
@@ -166,15 +166,15 @@ async fn searches_live_and_unsubscribed_guardian_posts() -> anyhow::Result<()> {
         let result = search.handle(call.clone()).await?;
         let output = result.code_mode_result(&call.payload).into_json();
         assert_eq!(result.log_output(), output.to_string());
-        let page: codex_message_board::Page<codex_message_board::PostPreview> =
+        let page: omc_message_board::Page<omc_message_board::PostPreview> =
             serde_json::from_value(output)?;
         assert_eq!(
             page,
-            codex_message_board::Page {
+            omc_message_board::Page {
                 results: expected
                     .iter()
                     .copied()
-                    .map(|(metadata, text)| codex_message_board::PostPreview {
+                    .map(|(metadata, text)| omc_message_board::PostPreview {
                         metadata: metadata.clone(),
                         text_preview: text.clone(),
                         n_chars: text.chars().count(),

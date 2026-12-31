@@ -1,43 +1,43 @@
 use anyhow::Result;
-use codex_config::types::Personality;
-use codex_core::CodexThread;
-use codex_core::ForkSnapshot;
-use codex_core::TurnInputRequest;
-use codex_core::config::Constrained;
-use codex_features::Feature;
-use codex_history::RolloutItem;
-use codex_login::CodexAuth;
-use codex_models_manager::bundled_models_response;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_prompts::render_model_instructions;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::CollaborationMode;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::config_types::Settings;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::BaseInstructionsProvenance;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ConfigShellToolType;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelServiceTier;
-use codex_protocol::openai_models::ModelVisibility;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::openai_models::ReasoningEffortPreset;
-use codex_protocol::openai_models::TruncationPolicyConfig;
-use codex_protocol::openai_models::default_input_modalities;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::request_user_input::RequestUserInputAnswer;
-use codex_protocol::request_user_input::RequestUserInputResponse;
-use codex_protocol::user_input::UserInput;
+use omc_config::types::Personality;
+use omc_core::CodexThread;
+use omc_core::ForkSnapshot;
+use omc_core::TurnInputRequest;
+use omc_core::config::Constrained;
+use omc_features::Feature;
+use omc_history::RolloutItem;
+use omc_login::CodexAuth;
+use omc_models_manager::bundled_models_response;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_prompts::render_model_instructions;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::CollaborationMode;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::config_types::Settings;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::BaseInstructionsProvenance;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ConfigShellToolType;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelServiceTier;
+use omc_protocol::openai_models::ModelVisibility;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::ReasoningEffortPreset;
+use omc_protocol::openai_models::TruncationPolicyConfig;
+use omc_protocol::openai_models::default_input_modalities;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::request_user_input::RequestUserInputAnswer;
+use omc_protocol::request_user_input::RequestUserInputResponse;
+use omc_protocol::user_input::UserInput;
 use core_test_support::AnswerPrompt;
 use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;
@@ -258,7 +258,7 @@ async fn first_turn_after_empty_prefix_fork_preserves_inherited_base_instruction
     test.codex.flush_rollout().await?;
     let source_rollout_path = test.codex.rollout_path().expect("rollout path");
     let source_history =
-        codex_rollout::RolloutRecorder::get_rollout_history(&source_rollout_path).await?;
+        omc_rollout::RolloutRecorder::get_rollout_history(&source_rollout_path).await?;
     let expected_provenance = match custom_base_instructions {
         Some(_) => BaseInstructionsProvenance::Custom,
         None => BaseInstructionsProvenance::Model {
@@ -279,7 +279,7 @@ async fn first_turn_after_empty_prefix_fork_preserves_inherited_base_instruction
         .thread_manager
         .fork_legacy_thread(
             ForkSnapshot::TruncateBeforeNthUserMessage(0),
-            codex_core::StartThreadOptions::new(fork_config),
+            omc_core::StartThreadOptions::new(fork_config),
             source_rollout_path,
         )
         .await?;
@@ -373,7 +373,7 @@ async fn model_change_appends_model_instructions_developer_message() -> Result<(
     let rollout_path = test.codex.rollout_path().expect("rollout path");
     let model_states = std::fs::read_to_string(rollout_path)?
         .lines()
-        .map(codex_rollout::parse_rollout_line)
+        .map(omc_rollout::parse_rollout_line)
         .collect::<serde_json::Result<Vec<_>>>()?
         .into_iter()
         .filter_map(|line| match line.item {
@@ -901,13 +901,13 @@ async fn model_change_projects_media_without_changing_live_or_replayed_history(
     let _ = models_manager
         .list_models(
             RefreshStrategy::OnlineIfUncached,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
     let mut png = std::io::Cursor::new(Vec::new());
     image::DynamicImage::new_rgba8(/*w*/ 2048, /*h*/ 2048)
         .write_to(&mut png, image::ImageFormat::Png)?;
-    let image_url = codex_utils_image::data_url_from_bytes("image/png", &png.into_inner());
+    let image_url = omc_utils_image::data_url_from_bytes("image/png", &png.into_inner());
 
     test.codex
         .start_or_steer_turn(read_only_user_turn(
@@ -1031,7 +1031,7 @@ async fn model_change_projects_media_without_changing_live_or_replayed_history(
             test.thread_manager
                 .fork_legacy_thread(
                     ForkSnapshot::Interrupted,
-                    codex_core::StartThreadOptions::new(test.config.clone()),
+                    omc_core::StartThreadOptions::new(test.config.clone()),
                     rollout_path,
                 )
                 .await?
@@ -1099,7 +1099,7 @@ async fn generated_image_is_replayed_for_image_capable_models() -> Result<()> {
     let _ = models_manager
         .list_models(
             RefreshStrategy::OnlineIfUncached,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
 
@@ -1196,7 +1196,7 @@ async fn model_change_from_generated_image_to_text_preserves_prior_generated_ima
     let _ = models_manager
         .list_models(
             RefreshStrategy::OnlineIfUncached,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
 
@@ -1369,7 +1369,7 @@ async fn model_switch_to_smaller_model_updates_token_context_window() -> Result<
     let available_models = models_manager
         .list_models(
             RefreshStrategy::Online,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
     assert!(

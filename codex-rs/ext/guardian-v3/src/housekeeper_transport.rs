@@ -6,38 +6,38 @@ use std::time::Duration;
 
 use anyhow::Context;
 use anyhow::ensure;
-use codex_api::ApiError;
-use codex_api::ResponseInterrupt;
-use codex_api::ResponseStream;
-use codex_api::ResponsesApiRequest;
-use codex_api::ResponsesClient;
-use codex_api::ResponsesOptions;
-use codex_api::ResponsesWebsocketClient;
-use codex_api::ResponsesWebsocketConnection;
-use codex_api::ResponsesWsRequest;
-use codex_api::TransportError;
-use codex_api::build_session_headers;
-use codex_core::CodexThread;
-use codex_core::config::Config;
-use codex_features::Feature;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::NetworkPolicy;
-use codex_http_client::RetryAfter;
-use codex_login::AgentIdentityAuthPolicy;
-use codex_login::AuthOwner;
-use codex_login::UnauthorizedRecovery;
-use codex_login::default_client::add_originator_header;
-use codex_login::default_client::default_headers;
-use codex_model_provider::ProviderAuthContext;
-use codex_model_provider::ProviderAuthScope;
-use codex_model_provider::ResponsesConnectionKey;
-use codex_model_provider::SharedModelProvider;
-use codex_model_provider::WorkspaceRoutingContext;
-use codex_model_provider::resolve_request;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::SessionSource;
-use codex_websocket_client::WebSocketConnector;
+use omc_api::ApiError;
+use omc_api::ResponseInterrupt;
+use omc_api::ResponseStream;
+use omc_api::ResponsesApiRequest;
+use omc_api::ResponsesClient;
+use omc_api::ResponsesOptions;
+use omc_api::ResponsesWebsocketClient;
+use omc_api::ResponsesWebsocketConnection;
+use omc_api::ResponsesWsRequest;
+use omc_api::TransportError;
+use omc_api::build_session_headers;
+use omc_core::CodexThread;
+use omc_core::config::Config;
+use omc_features::Feature;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::NetworkPolicy;
+use omc_http_client::RetryAfter;
+use omc_login::AgentIdentityAuthPolicy;
+use omc_login::AuthOwner;
+use omc_login::UnauthorizedRecovery;
+use omc_login::default_client::add_originator_header;
+use omc_login::default_client::default_headers;
+use omc_model_provider::ProviderAuthContext;
+use omc_model_provider::ProviderAuthScope;
+use omc_model_provider::ResponsesConnectionKey;
+use omc_model_provider::SharedModelProvider;
+use omc_model_provider::WorkspaceRoutingContext;
+use omc_model_provider::resolve_request;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::SessionSource;
+use omc_websocket_client::WebSocketConnector;
 use http::HeaderMap;
 use http::HeaderValue;
 use http::StatusCode;
@@ -100,7 +100,7 @@ impl Transport {
         let owner = if provider.info().auth.is_some() {
             None
         } else {
-            codex_model_provider::request_auth_owner(provider.as_ref())
+            omc_model_provider::request_auth_owner(provider.as_ref())
         };
         Ok(Self {
             provider,

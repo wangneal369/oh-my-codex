@@ -3,7 +3,7 @@
 use super::*;
 use app_test_support::ChatGptIdTokenClaims;
 use app_test_support::encode_id_token;
-use codex_app_server_protocol::LoginAccountResponse;
+use omc_app_server_protocol::LoginAccountResponse;
 use pretty_assertions::assert_eq;
 use test_case::test_case;
 

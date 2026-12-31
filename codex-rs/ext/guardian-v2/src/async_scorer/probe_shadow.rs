@@ -3,11 +3,11 @@
 
 use std::time::Duration;
 
-use codex_core::context::GuardianContextMode;
-use codex_extension_api::ExtensionMetrics;
-use codex_extension_api::ToolCallSource;
-use codex_extension_api::ToolStartInput;
-use codex_utils_string::sanitize_metric_tag_value;
+use omc_core::context::GuardianContextMode;
+use omc_extension_api::ExtensionMetrics;
+use omc_extension_api::ToolCallSource;
+use omc_extension_api::ToolStartInput;
+use omc_utils_string::sanitize_metric_tag_value;
 
 pub(super) struct ProbeComparison {
     probe: Option<bool>,

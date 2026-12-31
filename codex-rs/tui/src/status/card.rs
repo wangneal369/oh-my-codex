@@ -7,20 +7,20 @@ use crate::token_usage::TokenUsageInfo;
 use crate::version::CODEX_CLI_VERSION;
 use chrono::DateTime;
 use chrono::Local;
-use codex_app_server_protocol::AskForApproval;
-use codex_model_provider::provider_uses_first_party_auth_path;
-use codex_model_provider_info::OPENAI_PROVIDER_ID;
-use codex_model_provider_info::WireApi;
-use codex_protocol::ThreadId;
-use codex_protocol::account::PlanType;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_utils_path_uri::PathUri;
-use codex_utils_sandbox_summary::summarize_permission_profile;
+use omc_app_server_protocol::AskForApproval;
+use omc_model_provider::provider_uses_first_party_auth_path;
+use omc_model_provider_info::OPENAI_PROVIDER_ID;
+use omc_model_provider_info::WireApi;
+use omc_protocol::ThreadId;
+use omc_protocol::account::PlanType;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_utils_path_uri::PathUri;
+use omc_utils_sandbox_summary::summarize_permission_profile;
 use ratatui::prelude::*;
 use ratatui::style::Stylize;
 use std::collections::BTreeSet;
@@ -132,7 +132,7 @@ impl StatusReport {
 
     pub(crate) fn set_thread_usage(
         &self,
-        estimate: Option<codex_app_server_protocol::ThreadUsage>,
+        estimate: Option<omc_app_server_protocol::ThreadUsage>,
         plan: Option<PlanType>,
     ) {
         self.thread_usage.set_estimate(estimate, plan);

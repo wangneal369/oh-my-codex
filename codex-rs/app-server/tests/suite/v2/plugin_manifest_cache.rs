@@ -2,10 +2,10 @@
 
 use anyhow::Result;
 use app_test_support::TestAppServer;
-use codex_app_server_protocol::PluginListMarketplaceKind;
-use codex_app_server_protocol::PluginListParams;
-use codex_app_server_protocol::PluginListResponse;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_app_server_protocol::PluginListMarketplaceKind;
+use omc_app_server_protocol::PluginListParams;
+use omc_app_server_protocol::PluginListResponse;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::time::Duration;

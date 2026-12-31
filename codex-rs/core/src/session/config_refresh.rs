@@ -9,9 +9,9 @@ use crate::config::Config;
 use crate::config::Constrained;
 use crate::config::RuntimeConfigRefresh;
 use crate::session::Session;
-use codex_config::CloudConfigBundleBindingStatus;
-use codex_config::McpServerAuth;
-use codex_features::Feature;
+use omc_config::CloudConfigBundleBindingStatus;
+use omc_config::McpServerAuth;
+use omc_features::Feature;
 use tracing::warn;
 
 enum McpPrewarmTiming {
@@ -42,7 +42,7 @@ impl Session {
     /// User and session fallbacks remain pinned until their own reload.
     pub(crate) async fn refresh_guardian_policy(
         &self,
-        snapshot: &codex_config::GuardianPolicySnapshot,
+        snapshot: &omc_config::GuardianPolicySnapshot,
     ) -> ConfigRefreshOutcome {
         let mut state = self.state.lock().await;
         let current = &state.session_configuration.original_config_do_not_use;
@@ -52,7 +52,7 @@ impl Session {
         let binding = snapshot
             .binding
             .as_ref()
-            .map(codex_config::CloudConfigBundleBinding::read);
+            .map(omc_config::CloudConfigBundleBinding::read);
         if binding
             .as_ref()
             .is_some_and(|guard| guard.status != CloudConfigBundleBindingStatus::Current)
@@ -277,7 +277,7 @@ impl Session {
             let policy_guard = matches!(scope, RuntimeConfigRefresh::Mcp)
                 .then(|| next_config.config_layer_stack.cloud_config_binding())
                 .flatten()
-                .map(codex_config::CloudConfigBundleBinding::read);
+                .map(omc_config::CloudConfigBundleBinding::read);
             let policy_status = policy_guard
                 .as_ref()
                 .map(|guard| guard.status)

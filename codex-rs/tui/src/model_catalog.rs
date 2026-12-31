@@ -3,10 +3,10 @@
 use crate::backend_id::BackendId;
 use crate::legacy_core::config::Config;
 use crate::session_state::ThreadSessionState;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_model_provider_info::uses_builtin_auth;
-use codex_protocol::config_types::CollaborationModeMask;
-use codex_protocol::openai_models::ModelPreset;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_model_provider_info::uses_builtin_auth;
+use omc_protocol::config_types::CollaborationModeMask;
+use omc_protocol::openai_models::ModelPreset;
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::sync::Arc;
@@ -112,7 +112,7 @@ pub(crate) fn supports_persistent(model: &ModelPreset) -> bool {
     model.show_in_picker
         && model.model != LUNA_RESERVE_MODEL
         && model.supported_reasoning_efforts.iter().any(|option| {
-            option.effort == codex_protocol::openai_models::ReasoningEffort::Persistent
+            option.effort == omc_protocol::openai_models::ReasoningEffort::Persistent
         })
 }
 

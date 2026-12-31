@@ -2,27 +2,27 @@
 
 use super::super::rmcp_client::remote_aware_environment_id;
 use anyhow::Result;
-use codex_core::CodexThread;
-use codex_core::TurnInputRequest;
-use codex_core::config::Constrained;
-use codex_core::guardian_review::GuardianReviewResult;
-use codex_core::guardian_review::RecordedReviewMode;
-use codex_exec_server::CreateDirectoryOptions;
-use codex_features::Feature;
-use codex_history::RolloutItem;
-use codex_protocol::ThreadId;
-use codex_protocol::approvals::GuardianAssessmentStatus;
-use codex_protocol::approvals::GuardianReviewReason;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::input_text;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::protocol::TurnEnvironmentRequests;
-use codex_protocol::user_input::UserInput;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_core::CodexThread;
+use omc_core::TurnInputRequest;
+use omc_core::config::Constrained;
+use omc_core::guardian_review::GuardianReviewResult;
+use omc_core::guardian_review::RecordedReviewMode;
+use omc_exec_server::CreateDirectoryOptions;
+use omc_features::Feature;
+use omc_history::RolloutItem;
+use omc_protocol::ThreadId;
+use omc_protocol::approvals::GuardianAssessmentStatus;
+use omc_protocol::approvals::GuardianReviewReason;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::input_text;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::protocol::TurnEnvironmentRequests;
+use omc_protocol::user_input::UserInput;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
 use core_test_support::responses;
@@ -56,7 +56,7 @@ use wiremock::matchers;
 pub(in crate::suite) async fn assess_with_transcript_reviewer(
     thread: &CodexThread,
     tool_call: &ResponseItem,
-) -> codex_protocol::error::Result<GuardianReviewResult> {
+) -> omc_protocol::error::Result<GuardianReviewResult> {
     thread
         .review_recorded_call(
             tool_call,
@@ -189,7 +189,7 @@ async fn direct_exec_review_matches_live_action_without_execution() -> Result<()
         .unwrap_err();
     assert!(matches!(
         error.details(),
-        codex_protocol::error::CodexErrorDetails::InvalidRequest(_)
+        omc_protocol::error::CodexErrorDetails::InvalidRequest(_)
     ));
 
     let tool_call: ResponseItem = serde_json::from_value(json!({
@@ -221,7 +221,7 @@ async fn direct_exec_review_matches_live_action_without_execution() -> Result<()
         .unwrap_err();
     assert!(matches!(
         error.details(),
-        codex_protocol::error::CodexErrorDetails::InvalidRequest(message)
+        omc_protocol::error::CodexErrorDetails::InvalidRequest(message)
             if message.contains("does not support replaying request_permissions")
     ));
 
@@ -1284,11 +1284,11 @@ async fn direct_patch_review_stops_at_canonical_hook(
         .expect_err("canonical patch hook must stop Guardian review");
     match stop {
         PatchReviewStop::Denied => assert!(matches!(error.details(),
-            codex_protocol::error::CodexErrorDetails::InvalidRequest(message) if message.contains(reason)
+            omc_protocol::error::CodexErrorDetails::InvalidRequest(message) if message.contains(reason)
         )),
         PatchReviewStop::Cancelled => assert!(matches!(
             error.details(),
-            codex_protocol::error::CodexErrorDetails::TurnAborted
+            omc_protocol::error::CodexErrorDetails::TurnAborted
         )),
     }
     drop(connection);
@@ -1519,7 +1519,7 @@ async fn direct_permissions_review_matches_live_action() -> Result<()> {
 }
 
 #[test_case::test_case(AskForApproval::Never; "never")]
-#[test_case::test_case(AskForApproval::Granular(codex_protocol::protocol::GranularApprovalConfig {
+#[test_case::test_case(AskForApproval::Granular(omc_protocol::protocol::GranularApprovalConfig {
     sandbox_approval: true,
     rules: true,
     mcp_elicitations: true,
@@ -1755,7 +1755,7 @@ async fn direct_exec_review_honors_hook_denial_before_policy_skip() -> Result<()
         .expect_err("hook must reject the call before policy can skip review");
     assert!(matches!(
         error.details(),
-        codex_protocol::error::CodexErrorDetails::InvalidRequest(message) if message.contains(reason)
+        omc_protocol::error::CodexErrorDetails::InvalidRequest(message) if message.contains(reason)
     ));
     assert!(mock.requests().is_empty());
 
@@ -1770,7 +1770,7 @@ async fn direct_exec_review_honors_hook_denial_before_policy_skip() -> Result<()
     assert!(matches!(
         completed,
         EventMsg::HookCompleted(event)
-            if event.run.status == codex_protocol::protocol::HookRunStatus::Blocked
+            if event.run.status == omc_protocol::protocol::HookRunStatus::Blocked
     ));
 
     test.codex.flush_rollout().await?;

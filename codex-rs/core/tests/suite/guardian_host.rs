@@ -1,17 +1,17 @@
 //! Shared hosted worker and root evidence provider for Guardian integration tests.
-use codex_core::AgentExecutionGuard;
-use codex_core::AgentGuardianContext;
-use codex_core::AgentRuntimeOwnership;
-use codex_core::AgentTurnAdmission;
-use codex_core::AgentTurnAdmissionRequest;
-use codex_core::GuardianRootEvidence;
-use codex_core::GuardianRootSnapshot;
-use codex_core::InheritedSessionId;
-use codex_core::StartThreadOptions;
-use codex_protocol::AgentPath;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
-use codex_protocol::protocol::SessionSource;
+use omc_core::AgentExecutionGuard;
+use omc_core::AgentGuardianContext;
+use omc_core::AgentRuntimeOwnership;
+use omc_core::AgentTurnAdmission;
+use omc_core::AgentTurnAdmissionRequest;
+use omc_core::GuardianRootEvidence;
+use omc_core::GuardianRootSnapshot;
+use omc_core::InheritedSessionId;
+use omc_core::StartThreadOptions;
+use omc_protocol::AgentPath;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
+use omc_protocol::protocol::SessionSource;
 use futures::future::BoxFuture;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -56,7 +56,7 @@ impl AgentGuardianContext for HostGuardianContext {
                 #[cfg(not(target_os = "windows"))]
                 HostRead::Stalled => {
                     // A concurrent startup prewarm must not release the review gate.
-                    if codex_guardian_reviewer::root_evidence_limits().is_some() {
+                    if omc_guardian_reviewer::root_evidence_limits().is_some() {
                         self.stalled.notify_one();
                         std::future::pending::<()>().await;
                     }

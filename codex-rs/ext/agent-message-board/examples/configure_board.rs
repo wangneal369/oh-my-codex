@@ -1,10 +1,10 @@
 //! Operator-only setup for local experiments; no administrative agent tools.
 
-use codex_agent_message_board_extension::local_board_options;
-use codex_message_board::LocalBoardSetup;
-use codex_message_board::configure_local_board;
-use codex_protocol::SessionId;
-use codex_state::SqliteConfig;
+use omc_agent_message_board_extension::local_board_options;
+use omc_message_board::LocalBoardSetup;
+use omc_message_board::configure_local_board;
+use omc_protocol::SessionId;
+use omc_state::SqliteConfig;
 use std::path::PathBuf;
 
 #[tokio::main]

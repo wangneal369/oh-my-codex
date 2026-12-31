@@ -1,16 +1,16 @@
 use anyhow::Result;
-use codex_analytics::AnalyticsEventsClient;
-use codex_core::TurnInputRequest;
-use codex_core::config::AgentRoleConfig;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
-use codex_thread_store::ReadThreadParams;
+use omc_analytics::AnalyticsEventsClient;
+use omc_core::TurnInputRequest;
+use omc_core::config::AgentRoleConfig;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
+use omc_thread_store::ReadThreadParams;
 use core_test_support::responses::assert_parent_turn;
 use core_test_support::responses::assert_root_turn;
 use core_test_support::responses::ev_assistant_message;
@@ -142,7 +142,7 @@ async fn mount_root_collaboration_call(
 }
 
 fn configure_multi_agent_v2_with_role(
-    config: &mut codex_core::config::Config,
+    config: &mut omc_core::config::Config,
     model_provider_base_url: &str,
 ) {
     config
@@ -304,7 +304,7 @@ async fn cold_root_resume_restores_agent_identity_and_role_on_followup() -> Resu
     .await?;
     let metadata = &initial_child.body_json()["client_metadata"];
     assert_eq!(metadata["x-codex-parent-thread-id"], json!(root_thread_id));
-    let worker_thread_id = codex_protocol::ThreadId::from_string(
+    let worker_thread_id = omc_protocol::ThreadId::from_string(
         metadata["thread_id"].as_str().expect("worker thread ID"),
     )?;
     let worker_thread = initial.thread_manager.get_thread(worker_thread_id).await?;
@@ -454,7 +454,7 @@ async fn cold_root_resume_restores_agent_identity_and_role_on_followup() -> Resu
         .mount(&server)
         .await;
     let analytics_client = AnalyticsEventsClient::new(
-        codex_core::test_support::auth_manager_from_auth(
+        omc_core::test_support::auth_manager_from_auth(
             CodexAuth::create_dummy_chatgpt_auth_for_testing(),
         ),
         server.uri(),
@@ -635,7 +635,7 @@ openai_base_url = "{redirected_base_url}"
             && request.body_contains_text(QUEUED_MESSAGE)
             && !request.body_contains_text(FOLLOWUP_TASK)
     }));
-    let body_for = |text: &str, thread: codex_protocol::ThreadId| {
+    let body_for = |text: &str, thread: omc_protocol::ThreadId| {
         requests
             .iter()
             .find_map(|request| {
@@ -797,7 +797,7 @@ openai_base_url = "{redirected_base_url}"
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cold_followups_inherit_environments_from_the_parent() -> Result<()> {
     let server = start_mock_server().await;
-    let configure = |config: &mut codex_core::config::Config| {
+    let configure = |config: &mut omc_core::config::Config| {
         config.model = Some(ROLE_MODEL.to_owned());
         for feature in [Feature::Collab, Feature::MultiAgentV2, Feature::Sqlite] {
             config

@@ -1,5 +1,5 @@
-use codex_api::AuthError;
-use codex_api::SharedAuthProvider;
+use omc_api::AuthError;
+use omc_api::SharedAuthProvider;
 use futures::future::BoxFuture;
 use http::HeaderMap;
 

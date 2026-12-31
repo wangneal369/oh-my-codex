@@ -11,7 +11,7 @@
 //! input before closing both directions, including a frame awaiting parser capacity.
 
 use super::*;
-use codex_protocol::protocol::RealtimeSidebandTransport;
+use omc_protocol::protocol::RealtimeSidebandTransport;
 
 const MAX_MESSAGE_BYTES: usize = 1024 * 1024;
 

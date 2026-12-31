@@ -10,15 +10,15 @@ use crate::test_support::TEST_CURATED_PLUGIN_SHA;
 use crate::test_support::write_curated_plugin_sha_with;
 use crate::test_support::write_openai_api_curated_marketplace;
 use crate::test_support::write_openai_curated_marketplace;
-use codex_exec_server::ExecServerError;
-use codex_exec_server::LOCAL_FS;
-use codex_exec_server::NoiseChannelPublicKey;
-use codex_exec_server::NoiseRendezvousConnectBundle;
-use codex_exec_server::NoiseRendezvousConnectProvider;
-use codex_exec_server_test_support::environment_manager_without_environments;
-use codex_plugin::PluginLoadOutcome;
-use codex_utils_path_uri::PathUri;
-use codex_utils_plugins::SkillDiscoveryMode;
+use omc_exec_server::ExecServerError;
+use omc_exec_server::LOCAL_FS;
+use omc_exec_server::NoiseChannelPublicKey;
+use omc_exec_server::NoiseRendezvousConnectBundle;
+use omc_exec_server::NoiseRendezvousConnectProvider;
+use omc_exec_server_test_support::environment_manager_without_environments;
+use omc_plugin::PluginLoadOutcome;
+use omc_utils_path_uri::PathUri;
+use omc_utils_plugins::SkillDiscoveryMode;
 use futures::FutureExt;
 use futures::future::BoxFuture;
 use pretty_assertions::assert_eq;
@@ -1141,7 +1141,7 @@ async fn measurement_target_rejects_inline_commands_and_local_versions() -> anyh
     let cwd = PathUri::from_host_native_path(root.as_path())?;
     for args in [&["node", "-e", "42"][..], &["sh", REFERENCE_HELPER][..]] {
         let command = command(args);
-        let fs = codex_exec_server::LOCAL_FS.as_ref();
+        let fs = omc_exec_server::LOCAL_FS.as_ref();
         assert_eq!(
             PluginMeasurementTarget::from_command(&command, &cwd, fs).await,
             None

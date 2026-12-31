@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
-use codex_analytics::AnalyticsEventsClient;
-use codex_core::config::Config;
-use codex_login::AuthManager;
-use codex_runtime_agent_instance::RuntimeAuthSlot;
+use omc_analytics::AnalyticsEventsClient;
+use omc_core::config::Config;
+use omc_login::AuthManager;
+use omc_runtime_agent_instance::RuntimeAuthSlot;
 
 pub(crate) fn analytics_events_client_from_config(
     _auth_manager: Arc<AuthManager>,

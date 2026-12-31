@@ -2,7 +2,7 @@ use super::*;
 use crate::app::session_lifecycle::ThreadAttachPresentation;
 use crate::app::startup::statusline_enabled;
 use crate::app::tests::make_test_app_with_channels;
-use codex_app_server_client::AppServerClient;
+use omc_app_server_client::AppServerClient;
 use pretty_assertions::assert_eq;
 
 async fn start_feature_server(
@@ -32,7 +32,7 @@ async fn start_feature_server(
         Default::default(),
         Arc::new(EnvironmentManager::default_for_tests()),
         Default::default(),
-        &mut codex_app_server_client::EmbeddedStorage::default(),
+        &mut omc_app_server_client::EmbeddedStorage::default(),
     ))
     .await?;
     let mut server = AppServerSession::new(

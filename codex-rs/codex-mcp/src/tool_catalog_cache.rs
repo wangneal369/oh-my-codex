@@ -12,12 +12,12 @@ use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use codex_config::McpServerAuth;
-use codex_config::McpServerConfig;
-use codex_config::McpServerTransportConfig;
-use codex_exec_server::Environment;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_rmcp_client::ToolListRevision;
+use omc_config::McpServerAuth;
+use omc_config::McpServerConfig;
+use omc_config::McpServerTransportConfig;
+use omc_exec_server::Environment;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_rmcp_client::ToolListRevision;
 use lru::LruCache;
 use rmcp::model::ElicitationCapability;
 use sha1::Digest;
@@ -454,7 +454,7 @@ impl ToolCatalogTransportIdentity {
         }
         if env_vars
             .iter()
-            .any(codex_config::McpServerEnvVar::is_remote_source)
+            .any(omc_config::McpServerEnvVar::is_remote_source)
         {
             return None;
         }

@@ -1,18 +1,18 @@
 use anyhow::Result;
-use codex_core::TurnInputRequest;
-use codex_core::config::Constrained;
-use codex_login::CodexAuth;
-use codex_models_manager::manager::RefreshStrategy;
-use codex_models_manager::model_info::model_info_from_slug;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ApprovalMessages;
-use codex_protocol::openai_models::ModelMessages;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::PermissionMessages;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_protocol::user_input::UserInput;
+use omc_core::TurnInputRequest;
+use omc_core::config::Constrained;
+use omc_login::CodexAuth;
+use omc_models_manager::manager::RefreshStrategy;
+use omc_models_manager::model_info::model_info_from_slug;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ApprovalMessages;
+use omc_protocol::openai_models::ModelMessages;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::PermissionMessages;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_protocol::user_input::UserInput;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_response_created;
 use core_test_support::responses::mount_models_once;
@@ -105,7 +105,7 @@ async fn catalog_permission_message_loaded_from_remote_models_is_sent(
         .get_models_manager()
         .list_models(
             RefreshStrategy::OnlineIfUncached,
-            codex_core::test_support::default_http_client_factory(),
+            omc_core::test_support::default_http_client_factory(),
         )
         .await;
 

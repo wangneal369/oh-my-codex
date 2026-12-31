@@ -1,7 +1,7 @@
 //! Dynamic tool calls remain independent while waiting for client responses.
 
 use super::*;
-use codex_protocol::dynamic_tools::DynamicToolCallResult;
+use omc_protocol::dynamic_tools::DynamicToolCallResult;
 use pretty_assertions::assert_eq;
 
 #[test_case::test_case(ToolMode::CodeMode; "exec")]
@@ -115,7 +115,7 @@ text(JSON.stringify(results));
         tokio::time::timeout(Duration::from_secs(10), observer.wait_started.notified()).await?;
     }
     let held_start = Instant::now();
-    let observe = codex_core::test_support::observe_turn_timing(&test.codex)
+    let observe = omc_core::test_support::observe_turn_timing(&test.codex)
         .await
         .expect("active turn");
     // Sampling can outlast dispatch. Hold the replies until the turn is blocked on tools.

@@ -1,8 +1,8 @@
 //! Carries the ordinary child environment across the trusted loader and sandbox setup.
 //! Only the sandboxed child applies these values, after the managed proxy endpoints are rewritten.
 
-use codex_network_proxy::PROXY_ATTRIBUTION_TOKEN_ENV_KEY;
-use codex_network_proxy::PROXY_ENV_KEYS;
+use omc_network_proxy::PROXY_ATTRIBUTION_TOKEN_ENV_KEY;
+use omc_network_proxy::PROXY_ENV_KEYS;
 use rustix::fs::SealFlags;
 use std::collections::HashMap;
 use std::fs::File;

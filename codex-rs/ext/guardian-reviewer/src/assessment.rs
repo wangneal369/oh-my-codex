@@ -2,9 +2,9 @@
 //! A configured threshold selects a percentage score instead of a sampled verdict.
 
 use anyhow::Context;
-use codex_protocol::protocol::GuardianAssessmentOutcome;
-use codex_protocol::protocol::GuardianRiskLevel;
-use codex_protocol::protocol::GuardianUserAuthorization;
+use omc_protocol::protocol::GuardianAssessmentOutcome;
+use omc_protocol::protocol::GuardianRiskLevel;
+use omc_protocol::protocol::GuardianUserAuthorization;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_json::Value;
@@ -12,8 +12,8 @@ use serde_json::Value;
 /// The decision used by Guardian after applying any configured denial threshold.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct GuardianAssessment {
-    pub risk_level: codex_protocol::protocol::GuardianRiskLevel,
-    pub user_authorization: codex_protocol::protocol::GuardianUserAuthorization,
+    pub risk_level: omc_protocol::protocol::GuardianRiskLevel,
+    pub user_authorization: omc_protocol::protocol::GuardianUserAuthorization,
     pub outcome: GuardianAssessmentOutcome,
     pub rationale: String,
 }

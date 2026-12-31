@@ -132,7 +132,7 @@ async fn saved_chat_switch_handoff_and_clear() -> std::io::Result<()> {
 #[tokio::test]
 async fn background_side_grants_withdraw_and_recheck_the_parent_record() -> color_eyre::Result<()> {
     use crate::app::side::SideThreadState;
-    use codex_protocol::permissions::NetworkSandboxPolicy;
+    use omc_protocol::permissions::NetworkSandboxPolicy;
 
     let project = tempfile::tempdir()?;
     let bin = tempfile::tempdir()?;

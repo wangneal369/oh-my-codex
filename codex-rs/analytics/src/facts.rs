@@ -1,26 +1,26 @@
-use codex_plugin::PluginTelemetryMetadata;
-use codex_plugin_archive_verification::PluginInstallTelemetry;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::config_types::Personality;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::error::CodexErr;
-pub use codex_protocol::error::CodexErrKind;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookExecutionMode;
-use codex_protocol::protocol::HookHandlerType;
-use codex_protocol::protocol::HookRunStatus;
-use codex_protocol::protocol::HookSource;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::SkillScope;
-use codex_protocol::protocol::SubAgentSource;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::protocol::TokenUsage;
-use codex_utils_path_uri::PathUri;
+use omc_plugin::PluginTelemetryMetadata;
+use omc_plugin_archive_verification::PluginInstallTelemetry;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::config_types::Personality;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::error::CodexErr;
+pub use omc_protocol::error::CodexErrKind;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookExecutionMode;
+use omc_protocol::protocol::HookHandlerType;
+use omc_protocol::protocol::HookRunStatus;
+use omc_protocol::protocol::HookSource;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::SkillScope;
+use omc_protocol::protocol::SubAgentSource;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::protocol::TokenUsage;
+use omc_utils_path_uri::PathUri;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -195,7 +195,7 @@ pub struct TurnResolvedConfigFact {
     pub approval_policy: AskForApproval,
     pub approvals_reviewer: ApprovalsReviewer,
     pub guardian_v2_enabled: bool,
-    pub multi_agent_version: codex_protocol::protocol::MultiAgentVersion,
+    pub multi_agent_version: omc_protocol::protocol::MultiAgentVersion,
     pub sandbox_network_access: bool,
     pub windows_mxc_opt_out: bool,
     pub collaboration_mode: ModeKind,
@@ -496,7 +496,7 @@ pub struct CodexGoalEvent {
     pub turn_id: Option<String>,
     pub goal_id: String,
     pub event_kind: GoalEventKind,
-    pub goal_status: codex_state::ThreadGoalStatus,
+    pub goal_status: omc_state::ThreadGoalStatus,
     pub has_token_budget: bool,
     pub cumulative_tokens_accounted: Option<i64>,
     pub cumulative_time_accounted_seconds: Option<i64>,

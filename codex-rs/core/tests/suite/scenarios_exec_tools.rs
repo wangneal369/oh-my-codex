@@ -1,11 +1,11 @@
 //! Request-history coverage for incremental exec updates and full catalog refreshes.
 
 use anyhow::Result;
-use codex_features::Feature;
-use codex_protocol::openai_models::IncrementalToolMessages;
-use codex_protocol::openai_models::ToolMode;
-use codex_protocol::protocol::Op;
-use codex_protocol::protocol::ThreadSettingsOverrides;
+use omc_features::Feature;
+use omc_protocol::openai_models::IncrementalToolMessages;
+use omc_protocol::openai_models::ToolMode;
+use omc_protocol::protocol::Op;
+use omc_protocol::protocol::ThreadSettingsOverrides;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
 use core_test_support::responses;

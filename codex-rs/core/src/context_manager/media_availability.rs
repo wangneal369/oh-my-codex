@@ -2,14 +2,14 @@
 
 use std::collections::HashSet;
 
-use codex_attachment_store::AttachmentStore;
-use codex_context_fragments::UNAVAILABLE_IMAGE_TEXT;
-use codex_context_fragments::replace_unavailable_message_images;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::ResponseItem;
+use omc_attachment_store::AttachmentStore;
+use omc_context_fragments::UNAVAILABLE_IMAGE_TEXT;
+use omc_context_fragments::replace_unavailable_message_images;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::ResponseItem;
 use futures::StreamExt;
 use futures::stream;
 

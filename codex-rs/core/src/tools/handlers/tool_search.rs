@@ -19,18 +19,18 @@ use bm25::Embedder;
 use bm25::EmbedderBuilder;
 use bm25::Language;
 use bm25::Scorer;
-use codex_prompts::ResolvedModelMessages;
-use codex_tools::CodeModeSchemaOptions;
-use codex_tools::IndirectNamespacePrefixes;
-use codex_tools::JsonToolOutput;
-use codex_tools::LoadableToolSpec;
-use codex_tools::TOOL_SEARCH_DEFAULT_LIMIT;
-use codex_tools::TOOL_SEARCH_TOOL_NAME;
-use codex_tools::ToolName;
-use codex_tools::ToolSearchEntry;
-use codex_tools::ToolSearchInfo;
-use codex_tools::ToolSpec;
-use codex_tools::coalesce_loadable_tool_specs;
+use omc_prompts::ResolvedModelMessages;
+use omc_tools::CodeModeSchemaOptions;
+use omc_tools::IndirectNamespacePrefixes;
+use omc_tools::JsonToolOutput;
+use omc_tools::LoadableToolSpec;
+use omc_tools::TOOL_SEARCH_DEFAULT_LIMIT;
+use omc_tools::TOOL_SEARCH_TOOL_NAME;
+use omc_tools::ToolName;
+use omc_tools::ToolSearchEntry;
+use omc_tools::ToolSearchInfo;
+use omc_tools::ToolSpec;
+use omc_tools::coalesce_loadable_tool_specs;
 use serde::Serialize;
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -217,7 +217,7 @@ impl ToolExecutor<ToolInvocation> for ToolSearchHandler {
         true
     }
 
-    fn handle(&self, invocation: ToolInvocation) -> codex_tools::ToolExecutorFuture<'_> {
+    fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(self.handle_call(invocation))
     }
 }
@@ -324,8 +324,8 @@ impl ToolSearchHandler {
         for entry in self.search_entries(query).await? {
             for candidate_name in entry.tool_names() {
                 let candidate_name = candidate_name.with_default_namespace();
-                let name = codex_code_mode::normalize_code_mode_identifier(
-                    &codex_tools::code_mode_name_for_tool_name(&candidate_name),
+                let name = omc_code_mode::normalize_code_mode_identifier(
+                    &omc_tools::code_mode_name_for_tool_name(&candidate_name),
                 );
                 let Some(tool_name) =
                     router
@@ -345,7 +345,7 @@ impl ToolSearchHandler {
                     tool.cached_runtime().map(Arc::as_ref),
                     || Cow::Borrowed(spec.as_ref()),
                     schema_options,
-                    codex_code_mode::ToolCatalogFormat::Legacy,
+                    omc_code_mode::ToolCatalogFormat::Legacy,
                 );
                 let Some(definition) = definitions.iter().find(|definition| {
                     definition.tool_name.clone().with_default_namespace() == candidate_name
@@ -356,7 +356,7 @@ impl ToolSearchHandler {
                 let mut description = if let ToolSpec::Namespace(namespace) = spec.as_ref()
                     && !namespace.description.trim().is_empty()
                 {
-                    codex_code_mode::description_with_instructions(
+                    omc_code_mode::description_with_instructions(
                         &definition.description,
                         definition.signature.as_deref(),
                         namespace.description.trim(),
@@ -438,12 +438,12 @@ mod tests {
     use super::*;
     use crate::tools::handlers::DynamicToolHandler;
     use crate::tools::handlers::McpHandler;
-    use codex_mcp::ToolInfo;
-    use codex_protocol::dynamic_tools::DynamicToolFunctionSpec;
-    use codex_protocol::dynamic_tools::DynamicToolNamespaceSpec;
-    use codex_tools::ResponsesApiNamespace;
-    use codex_tools::ResponsesApiNamespaceTool;
-    use codex_tools::ResponsesApiTool;
+    use omc_mcp::ToolInfo;
+    use omc_protocol::dynamic_tools::DynamicToolFunctionSpec;
+    use omc_protocol::dynamic_tools::DynamicToolNamespaceSpec;
+    use omc_tools::ResponsesApiNamespace;
+    use omc_tools::ResponsesApiNamespaceTool;
+    use omc_tools::ResponsesApiTool;
     use pretty_assertions::assert_eq;
     use rmcp::model::Tool;
     use std::sync::Arc;
@@ -540,13 +540,13 @@ mod tests {
         let router = ToolRouter::from_parts(
             registry,
             Vec::new(),
-            codex_protocol::openai_models::ToolMode::Direct,
+            omc_protocol::openai_models::ToolMode::Direct,
             Default::default(),
             /*exec_definitions*/ None,
             /*tool_namespaces_info*/ None,
             &[],
         );
-        let config = codex_protocol::openai_models::IndirectDescriptionPrefixes {
+        let config = omc_protocol::openai_models::IndirectDescriptionPrefixes {
             namespaces: Some([("mcp__primary".into(), "x".repeat(64_000).into())].into()),
             ..Default::default()
         };
@@ -681,7 +681,7 @@ mod tests {
                             description: "Create events desktop tool".to_string(),
                             strict: false,
                             defer_loading: Some(true),
-                            parameters: codex_tools::JsonSchema::object(
+                            parameters: omc_tools::JsonSchema::object(
                                 Default::default(),
                                 /*required*/ None,
                                 Some(false.into()),
@@ -693,7 +693,7 @@ mod tests {
                             description: "List events desktop tool".to_string(),
                             strict: false,
                             defer_loading: Some(true),
-                            parameters: codex_tools::JsonSchema::object(
+                            parameters: omc_tools::JsonSchema::object(
                                 Default::default(),
                                 /*required*/ None,
                                 Some(false.into()),
@@ -711,10 +711,10 @@ mod tests {
                             .to_string(),
                         strict: false,
                         defer_loading: Some(true),
-                        parameters: codex_tools::JsonSchema::object(
+                        parameters: omc_tools::JsonSchema::object(
                             std::collections::BTreeMap::from([(
                                 "mode".to_string(),
-                                codex_tools::JsonSchema::string(/*description*/ None),
+                                omc_tools::JsonSchema::string(/*description*/ None),
                             )]),
                             Some(vec!["mode".to_string()]),
                             Some(false.into()),
@@ -732,7 +732,7 @@ mod tests {
         description_prefix: &str,
     ) -> ToolInfo {
         ToolInfo {
-            server_key: codex_mcp::McpServerKey::unscoped(server_name),
+            server_key: omc_mcp::McpServerKey::unscoped(server_name),
             supports_parallel_tool_calls: false,
             server_origin: None,
             callable_name: tool_name.to_string(),

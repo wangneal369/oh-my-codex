@@ -5,32 +5,32 @@ use super::super::agents_md::RecordingThreadInstructionsProvider;
 use super::super::rollout_budget::HostAccounting;
 use super::*;
 use anyhow::Context;
-use codex_core::AgentControl;
-use codex_core::CodexThread;
-use codex_core::HostThreadSpawnReservation;
-use codex_core::HostToolInvocationLookup;
-use codex_core::SpawnAgentForkMode;
-use codex_core::StartIfIdleSubmission;
-use codex_core::ThreadCreateRequest;
-use codex_core::ThreadSpawnError;
-use codex_core::TurnStartOptions;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::Instructions;
-use codex_extension_api::ThreadInstructionsProvider;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ThreadReadyInput;
-use codex_http_client::DestinationPolicy;
-use codex_http_client::NetworkPolicy;
-use codex_http_client::NetworkPolicyController;
-use codex_protocol::ThreadId;
-use codex_protocol::dynamic_tools::DynamicToolCallRequest;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::models::BaseInstructionsProvenance;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSettingsOverrides;
-use codex_thread_store::AddThreadAttachmentParams;
-use codex_thread_store::ListThreadAttachmentsParams;
+use omc_core::AgentControl;
+use omc_core::CodexThread;
+use omc_core::HostThreadSpawnReservation;
+use omc_core::HostToolInvocationLookup;
+use omc_core::SpawnAgentForkMode;
+use omc_core::StartIfIdleSubmission;
+use omc_core::ThreadCreateRequest;
+use omc_core::ThreadSpawnError;
+use omc_core::TurnStartOptions;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::Instructions;
+use omc_extension_api::ThreadInstructionsProvider;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ThreadReadyInput;
+use omc_http_client::DestinationPolicy;
+use omc_http_client::NetworkPolicy;
+use omc_http_client::NetworkPolicyController;
+use omc_protocol::ThreadId;
+use omc_protocol::dynamic_tools::DynamicToolCallRequest;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::models::BaseInstructionsProvenance;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSettingsOverrides;
+use omc_thread_store::AddThreadAttachmentParams;
+use omc_thread_store::ListThreadAttachmentsParams;
 use core_test_support::responses;
 use core_test_support::submit_thread_settings;
 use core_test_support::test_codex::TestCodexBuilder;
@@ -275,7 +275,7 @@ async fn prepared_child_instructions_preserve_native_inheritance(
         BaseInstructions {
             text: custom_base
                 .map(str::to_owned)
-                .unwrap_or_else(|| codex_prompts::render_model_instructions(parent_model)),
+                .unwrap_or_else(|| omc_prompts::render_model_instructions(parent_model)),
             provenance: Some(match custom_base {
                 Some(_) => BaseInstructionsProvenance::Custom,
                 None => BaseInstructionsProvenance::Model {
@@ -312,7 +312,7 @@ async fn prepared_child_instructions_preserve_native_inheritance(
         .context("child model")?;
     let expected_base = custom_base
         .map(str::to_owned)
-        .unwrap_or_else(|| codex_prompts::render_model_instructions(child_model));
+        .unwrap_or_else(|| omc_prompts::render_model_instructions(child_model));
     assert!(request.body_contains_text(&expected_base));
     assert!(request.body_contains_text(subagent_developer.unwrap_or(PARENT_DEVELOPER)));
     assert_eq!(
@@ -362,7 +362,7 @@ async fn same_manager_creation_preserves_live_bindings_and_attachments(
         &server,
         test_codex()
             .with_extensions({
-                let mut extensions = codex_extension_api::ExtensionRegistryBuilder::new();
+                let mut extensions = omc_extension_api::ExtensionRegistryBuilder::new();
                 extensions
                     .thread_lifecycle_contributor(Arc::new(super::config_tools::HostedLimit(16)));
                 Arc::new(extensions.build())

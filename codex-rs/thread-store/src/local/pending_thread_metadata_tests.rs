@@ -1,20 +1,20 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use codex_protocol::ThreadId;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::models::ResponseInputItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::input_text;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::HistoryPosition;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadMemoryMode;
-use codex_protocol::protocol::UserMessageEvent;
-use codex_rollout::RolloutImageMode;
-use codex_rollout::RolloutItem;
-use codex_rollout::RolloutRecorder;
+use omc_protocol::ThreadId;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::models::ResponseInputItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::input_text;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::HistoryPosition;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadMemoryMode;
+use omc_protocol::protocol::UserMessageEvent;
+use omc_rollout::RolloutImageMode;
+use omc_rollout::RolloutItem;
+use omc_rollout::RolloutRecorder;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 
@@ -652,11 +652,11 @@ async fn pending_thread_metadata_rejects_rollout_path() {
 async fn store_with_runtime() -> (
     TempDir,
     Arc<LocalThreadStore>,
-    Arc<codex_state::StateRuntime>,
+    Arc<omc_state::StateRuntime>,
 ) {
     let home = TempDir::new().expect("temp dir");
     let config = test_config(home.path());
-    let runtime = codex_state::StateRuntime::init(
+    let runtime = omc_state::StateRuntime::init(
         config.sqlite.clone(),
         config.default_model_provider_id.clone(),
     )
@@ -707,7 +707,7 @@ fn create_thread_params(thread_id: ThreadId) -> CreateThreadParams {
         last_inherited_turn_id: None,
         inherited_history_visibility: Default::default(),
         subagent_history_start_ordinal: None,
-        initial_window_id: codex_protocol::ContextWindowId::new_uuid_v7(),
+        initial_window_id: omc_protocol::ContextWindowId::new_uuid_v7(),
         runtime_workspace_roots: None,
         metadata: ThreadPersistenceMetadata {
             rollout_image_mode: RolloutImageMode::Inline,

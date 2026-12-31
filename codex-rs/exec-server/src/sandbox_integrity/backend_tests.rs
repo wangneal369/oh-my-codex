@@ -3,22 +3,22 @@
 use super::backend;
 #[cfg(target_os = "linux")]
 use super::dependencies::IntegrityCommand;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
 #[cfg(target_os = "linux")]
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::sandbox::SandboxOverride;
-use codex_sandboxing::FileContentsChecker;
-use codex_sandboxing::SandboxExecRequest;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::sandbox::SandboxOverride;
+use omc_sandboxing::FileContentsChecker;
+use omc_sandboxing::SandboxExecRequest;
 #[cfg(target_os = "linux")]
-use codex_sandboxing::SandboxIntegrityRequest;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_sandboxing::SandboxIntegrityRequest;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use std::fs;
 use std::io;

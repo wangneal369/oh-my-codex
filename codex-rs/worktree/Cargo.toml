@@ -1,5 +1,5 @@
 [package]
-name = "codex-worktree"
+name = "omc-worktree"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,9 +12,9 @@ doctest = false
 
 [dependencies]
 anyhow = { workspace = true }
-codex-git-utils = { workspace = true }
-codex-protocol = { workspace = true }
-codex-utils-process = { workspace = true }
+omc-git-utils = { workspace = true }
+omc-protocol = { workspace = true }
+omc-utils-process = { workspace = true }
 dunce = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
@@ -22,5 +22,5 @@ tempfile = { workspace = true }
 uuid = { workspace = true, features = ["v4"] }
 
 [dev-dependencies]
-codex-utils-cargo-bin = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
 pretty_assertions = { workspace = true }

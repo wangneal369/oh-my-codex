@@ -1,18 +1,18 @@
-use codex_api::AuthProvider;
-use codex_api::ModelsClient;
-use codex_api::Provider;
-use codex_api::RetryConfig;
-use codex_client::ReqwestTransport;
-use codex_http_client::HttpClientBuilder;
-use codex_protocol::config_types::ReasoningSummary;
-use codex_protocol::openai_models::ConfigShellToolType;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelVisibility;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::openai_models::ReasoningEffortPreset;
-use codex_protocol::openai_models::TruncationPolicyConfig;
-use codex_protocol::openai_models::default_input_modalities;
+use omc_api::AuthProvider;
+use omc_api::ModelsClient;
+use omc_api::Provider;
+use omc_api::RetryConfig;
+use omc_client::ReqwestTransport;
+use omc_http_client::HttpClientBuilder;
+use omc_protocol::config_types::ReasoningSummary;
+use omc_protocol::openai_models::ConfigShellToolType;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelVisibility;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::ReasoningEffortPreset;
+use omc_protocol::openai_models::TruncationPolicyConfig;
+use omc_protocol::openai_models::default_input_modalities;
 use http::HeaderMap;
 use http::Method;
 use pretty_assertions::assert_eq;
@@ -30,7 +30,7 @@ use wiremock::matchers::path;
 struct DummyAuth;
 
 impl AuthProvider for DummyAuth {
-    fn add_auth_headers(&self, _headers: &mut HeaderMap) -> Result<(), codex_api::AuthError> {
+    fn add_auth_headers(&self, _headers: &mut HeaderMap) -> Result<(), omc_api::AuthError> {
         Ok(())
     }
 }
@@ -234,7 +234,7 @@ async fn models_client_hits_models_endpoint() {
 #[derive(Default)]
 struct Dispatches(AtomicUsize);
 
-impl codex_api::RequestTelemetry for Dispatches {
+impl omc_api::RequestTelemetry for Dispatches {
     fn on_dispatch(&self) {
         self.0.fetch_add(/*val*/ 1, Ordering::Relaxed);
     }
@@ -243,7 +243,7 @@ impl codex_api::RequestTelemetry for Dispatches {
         &self,
         _attempt: u64,
         _status: Option<http::StatusCode>,
-        _error: Option<&codex_api::TransportError>,
+        _error: Option<&omc_api::TransportError>,
         _duration: std::time::Duration,
     ) {
     }
@@ -281,8 +281,8 @@ async fn dispatch_telemetry_counts_retried_models_requests() {
 async fn auth_failure_before_transport_does_not_count_as_a_models_get_attempt() {
     struct FailingAuth;
     impl AuthProvider for FailingAuth {
-        fn add_auth_headers(&self, _headers: &mut HeaderMap) -> Result<(), codex_api::AuthError> {
-            Err(codex_api::AuthError::Build(
+        fn add_auth_headers(&self, _headers: &mut HeaderMap) -> Result<(), omc_api::AuthError> {
+            Err(omc_api::AuthError::Build(
                 "cannot authenticate".to_owned(),
             ))
         }
@@ -307,7 +307,7 @@ async fn auth_failure_before_transport_does_not_count_as_a_models_get_attempt() 
 
     assert!(matches!(
         error,
-        codex_api::ApiError::Transport(codex_api::TransportError::Build(_))
+        omc_api::ApiError::Transport(omc_api::TransportError::Build(_))
     ));
     assert_eq!(dispatches.0.load(Ordering::Relaxed), 0);
     assert!(server.received_requests().await.unwrap().is_empty());

@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::legacy_core::config::Config;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::*;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::*;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
 use core_test_support::responses;
@@ -109,17 +109,17 @@ pub(super) async fn exercise(
     existing_thread: &str,
 ) -> color_eyre::Result<()> {
     let mut config = config.clone();
-    config.cwd = codex_utils_absolute_path::AbsolutePathBuf::from_absolute_path(
+    config.cwd = omc_utils_absolute_path::AbsolutePathBuf::from_absolute_path(
         dunce::canonicalize(repository)?,
     )?;
     config
         .features
-        .enable(codex_features::Feature::ToolCallMcpElicitation)?;
-    config.approvals_reviewer = codex_protocol::config_types::ApprovalsReviewer::User;
+        .enable(omc_features::Feature::ToolCallMcpElicitation)?;
+    config.approvals_reviewer = omc_protocol::config_types::ApprovalsReviewer::User;
     config
         .permissions
         .approval_policy
-        .set(codex_protocol::protocol::AskForApproval::OnRequest)?;
+        .set(omc_protocol::protocol::AskForApproval::OnRequest)?;
     let started = server.start_thread(&config).await?;
     let thread = started.session.thread_id.to_string();
     let other = server
@@ -148,7 +148,7 @@ pub(super) async fn exercise(
         .configure_mcp(&mut overrides, Some(started.session.thread_id));
     let overrides = overrides.unwrap();
     let mcp = &overrides["mcp_servers.codex_tui"];
-    let client = codex_http_client::HttpClientBuilder::new().build_direct()?;
+    let client = omc_http_client::HttpClientBuilder::new().build_direct()?;
     tokio::time::timeout(Duration::from_secs(/*secs*/ 20), async {
         loop {
             let response = client.post(mcp["url"].as_str().unwrap())

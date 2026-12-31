@@ -1,7 +1,7 @@
 use crate::JsonSchema;
 use crate::TS;
-use codex_experimental_api_macros::ExperimentalApi;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_experimental_api_macros::ExperimentalApi;
+use omc_utils_path_uri::LegacyAppPathString;
 use serde::Deserialize;
 use serde::Serialize;
 use std::collections::BTreeMap;

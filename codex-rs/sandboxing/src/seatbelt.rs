@@ -2,10 +2,10 @@ use crate::SandboxExecRequest;
 use crate::SandboxTransformError;
 use crate::manager::SandboxBackend;
 use crate::manager::launch::SandboxOperation;
-use codex_network_proxy::ManagedNetworkSandboxContext;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_network_proxy::ManagedNetworkSandboxContext;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::VecDeque;
@@ -956,7 +956,7 @@ pub(crate) fn create_seatbelt_command_args_with_profile(
     // Network grants and Unix-socket allowlists must never reopen the
     // privileged app-server RPC transport to filesystem-restricted commands.
     if !resolved_filesystem_permissions.has_full_disk_write_access {
-        let directory = codex_uds::shared_daemon_socket_directory()
+        let directory = omc_uds::shared_daemon_socket_directory()
             .map_err(|error| SeatbeltPreparationError::FileSystem(error.to_string()))?;
         policy_sections.push(daemon::protection_policy(&directory)?);
     }

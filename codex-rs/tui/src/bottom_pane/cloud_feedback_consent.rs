@@ -15,7 +15,7 @@ use crate::key_hint;
 use crate::keymap::KeymapContextSet;
 use crate::keymap::ListKeymap;
 use crate::render::renderable::Renderable;
-use codex_protocol::ThreadId;
+use omc_protocol::ThreadId;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
 use ratatui::buffer::Buffer;

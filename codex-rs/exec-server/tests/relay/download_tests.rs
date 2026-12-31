@@ -3,20 +3,20 @@
 
 use anyhow::Context;
 use anyhow::Result;
-use codex_exec_server::CheckedFileRead;
-use codex_exec_server::EnvironmentConfigReadParams;
-use codex_exec_server::ExecServerError;
-use codex_exec_server::ExecServerRuntimeOptions;
-use codex_exec_server::FileSystemReadStream;
-use codex_exec_server::FileSystemSandboxContext;
-use codex_exec_server::RequestDispatchMode;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server::CheckedFileRead;
+use omc_exec_server::EnvironmentConfigReadParams;
+use omc_exec_server::ExecServerError;
+use omc_exec_server::ExecServerRuntimeOptions;
+use omc_exec_server::FileSystemReadStream;
+use omc_exec_server::FileSystemSandboxContext;
+use omc_exec_server::RequestDispatchMode;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use futures::StreamExt;
 use futures::TryStreamExt;
 use pretty_assertions::assert_eq;
@@ -57,7 +57,7 @@ async fn sandboxed_download(change: Change) -> Result<()> {
         runtime.prefer_mxc = Some(false);
     }
     let server = AbortOnDropHandle::new(tokio::spawn(
-        codex_exec_server::run_remote_environment_until_shutdown(config, runtime, async move {
+        omc_exec_server::run_remote_environment_until_shutdown(config, runtime, async move {
             let _ = stopped.await;
         }),
     ));

@@ -7,12 +7,12 @@ use super::sidebar_subagents::PendingLink;
 use super::*;
 use crate::app_event::AgentPickerThreadRefresh;
 use crate::multi_agents::CollabHistoryCell;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SortDirection;
-use codex_app_server_protocol::ThreadListParams;
-use codex_app_server_protocol::ThreadListResponse;
-use codex_app_server_protocol::ThreadSourceKind;
-use codex_app_server_protocol::ThreadStatus;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SortDirection;
+use omc_app_server_protocol::ThreadListParams;
+use omc_app_server_protocol::ThreadListResponse;
+use omc_app_server_protocol::ThreadSourceKind;
+use omc_app_server_protocol::ThreadStatus;
 use std::collections::HashSet;
 
 pub(super) const AGENT_PICKER_VIEW_ID: &str = "agent-picker";

@@ -1,9 +1,9 @@
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::UserInput;
-use codex_protocol::ThreadId;
-use codex_protocol::items::FunctionCallOutputItem;
-use codex_protocol::items::UserMessageItem;
-use codex_protocol::protocol::user_message_preview;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::UserInput;
+use omc_protocol::ThreadId;
+use omc_protocol::items::FunctionCallOutputItem;
+use omc_protocol::items::UserMessageItem;
+use omc_protocol::protocol::user_message_preview;
 use futures::TryStreamExt;
 use sqlx::Row;
 
@@ -83,7 +83,7 @@ pub(in crate::local) async fn first_message_preview(
                     kind,
                     is_steer,
                     output,
-                } => codex_state::delivered_prompt_preview(&FunctionCallOutputItem {
+                } => omc_state::delivered_prompt_preview(&FunctionCallOutputItem {
                     id,
                     name,
                     namespace,

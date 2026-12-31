@@ -3,11 +3,11 @@
 
 use super::*;
 use crate::context_manager::ContextManager;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseInputItem;
-use codex_thread_context_ids_test_support::thread_context_ids;
-use codex_utils_output_truncation::TruncationPolicy;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseInputItem;
+use omc_thread_context_ids_test_support::thread_context_ids;
+use omc_utils_output_truncation::TruncationPolicy;
 use pretty_assertions::assert_eq;
 
 #[test]
@@ -108,8 +108,8 @@ fn decoded_audio_budget_combines_messages_and_custom_tool_parts() {
 
 #[test]
 fn transient_upload_failure_retains_inline_audio_but_invalid_attachments_are_omitted() {
-    use codex_attachment_store::AttachmentStoreError;
-    use codex_attachment_store::AttachmentStoreErrorKind;
+    use omc_attachment_store::AttachmentStoreError;
+    use omc_attachment_store::AttachmentStoreErrorKind;
     use serde_json::json;
     for (kind, expected) in [
         (
@@ -134,7 +134,7 @@ fn transient_upload_failure_retains_inline_audio_but_invalid_attachments_are_omi
 
 async fn prepared_tool_output(
     parts: serde_json::Value,
-    metadata: codex_history::CodexHarnessMetadata,
+    metadata: omc_history::CodexHarnessMetadata,
     limit: usize,
 ) -> serde_json::Value {
     let mut item = ResponseItemEnvelope {
@@ -146,7 +146,7 @@ async fn prepared_tool_output(
     };
     prepare_new_item(
         &mut item,
-        Some(&codex_attachment_store::InlineAttachmentStore),
+        Some(&omc_attachment_store::InlineAttachmentStore),
         "thread",
         /*ephemeral*/ false,
         limit,
@@ -164,12 +164,12 @@ async fn prepared_tool_output(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn producer_bounded_audio_keeps_the_same_parts_as_inline_history() {
-    use codex_history::CodexHarnessMetadata;
+    use omc_history::CodexHarnessMetadata;
     use serde_json::json;
     let clip = json!({"type":"input_audio","audio_url":"data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA=="});
     let caption = json!({"type":"input_text","text":"caption ".repeat(100)});
     let policy = TruncationPolicy::Tokens(20);
-    let limit = codex_utils_output_truncation::with_serialization_allowance(policy).token_budget();
+    let limit = omc_utils_output_truncation::with_serialization_allowance(policy).token_budget();
     let malformed = json!({"type":"input_audio","audio_url":format!("data:audio/wav;base64,{}", "!".repeat(8192))});
     for (parts, keep_clip) in [
         (json!([malformed, clip]), true),
@@ -181,7 +181,7 @@ async fn producer_bounded_audio_keeps_the_same_parts_as_inline_history() {
             json!({"type":"function_call_output","call_id":"clip","output":parts}),
         )
         .unwrap();
-        codex_utils_audio::prepare_response_items(std::slice::from_mut(&mut inline));
+        omc_utils_audio::prepare_response_items(std::slice::from_mut(&mut inline));
         let mut history = ContextManager::new(thread_context_ids(), /*retention*/ None);
         history.record_items([&inline], policy);
         let expected =
@@ -199,7 +199,7 @@ async fn producer_bounded_audio_keeps_the_same_parts_as_inline_history() {
 /// sibling is missing its transcript and the Code Mode result is already bounded.
 #[tokio::test]
 async fn producer_bounded_audio_keeps_siblings_after_a_transcript_miss() {
-    use codex_history::CodexHarnessMetadata;
+    use omc_history::CodexHarnessMetadata;
     use serde_json::json;
 
     use crate::context::AudioTranscriptProvider;
@@ -226,7 +226,7 @@ async fn producer_bounded_audio_keeps_siblings_after_a_transcript_miss() {
 
     prepare_new_item(
         &mut envelope,
-        Some(&codex_attachment_store::InlineAttachmentStore),
+        Some(&omc_attachment_store::InlineAttachmentStore),
         "thread",
         /*ephemeral*/ false,
         /*default_token_limit*/ 24_000,
@@ -256,7 +256,7 @@ async fn producer_bounded_audio_keeps_siblings_after_a_transcript_miss() {
 async fn unreadable_tool_audio_over_budget_is_omitted_even_when_context_cost_is_capped() {
     use serde_json::json;
 
-    let url = codex_utils_audio::audio_data_url("audio/wav", &[0; 48_000]);
+    let url = omc_utils_audio::audio_data_url("audio/wav", &[0; 48_000]);
     let caption = json!({"type":"input_text","text":"caption"});
     let parts = json!([caption, {"type":"input_audio","audio_url":url}]);
     assert_eq!(
@@ -267,7 +267,7 @@ async fn unreadable_tool_audio_over_budget_is_omitted_even_when_context_cost_is_
 
 #[tokio::test]
 async fn zero_cost_invalid_audio_cannot_expand_into_unbounded_error_text() {
-    use codex_history::CodexHarnessMetadata;
+    use omc_history::CodexHarnessMetadata;
     use serde_json::json;
     for producer_budgeted in [false, true] {
         let mut parts = vec![json!({"type":"input_text","text":"keep"})];
@@ -288,12 +288,12 @@ async fn known_producer_limit_keeps_the_replacement_and_following_caption() {
     use serde_json::json;
     let caption = json!({"type":"input_text","text":"caption"});
     let parts = json!([{"type":"input_audio","audio_url":""}, caption]);
-    let metadata = codex_history::CodexHarnessMetadata {
+    let metadata = omc_history::CodexHarnessMetadata {
         producer_bounded_tool_audio: true,
         history_truncation_token_limit: Some(100),
         ..Default::default()
     };
-    let error = codex_utils_audio::decode_audio("").unwrap_err();
+    let error = omc_utils_audio::decode_audio("").unwrap_err();
     assert_eq!(
         prepared_tool_output(parts, metadata, /*limit*/ 1).await,
         json!([{"type":"input_text","text":error.placeholder()},caption])

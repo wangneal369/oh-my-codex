@@ -11,8 +11,8 @@ use crate::startup_draft::StartupDraftSessionAction;
 /// Dropping a cancelled worker or undelivered event removes only a clean checkout.
 #[derive(Debug)]
 pub(crate) struct PendingWorktree {
-    pub(in crate::app) manager: codex_worktree::WorktreeManager,
-    pub(in crate::app) checkout: Option<codex_worktree::ManagedWorktree>,
+    pub(in crate::app) manager: omc_worktree::WorktreeManager,
+    pub(in crate::app) checkout: Option<omc_worktree::ManagedWorktree>,
 }
 
 impl Drop for PendingWorktree {
@@ -31,7 +31,7 @@ impl Drop for PendingWorktree {
 impl App {
     fn agents_overview_retained_worktree_error(
         &mut self,
-        checkout: &codex_worktree::ManagedWorktree,
+        checkout: &omc_worktree::ManagedWorktree,
         title: Option<&'static str>,
         reason: impl std::fmt::Display,
     ) {
@@ -101,8 +101,8 @@ impl App {
         app_server: &mut AppServerSession,
         cwd: Option<PathBuf>,
         managed_worktree: Option<(
-            codex_worktree::WorktreeManager,
-            codex_worktree::ManagedWorktree,
+            omc_worktree::WorktreeManager,
+            omc_worktree::ManagedWorktree,
         )>,
         mut startup_draft: Option<&mut StartupDraftPump>,
     ) -> Result<AppRunControl> {
@@ -335,14 +335,14 @@ impl App {
                 &self.config.codex_home,
                 /*cwd*/ None,
                 Vec::new(),
-                codex_config::ConfigLoadOptions::default(),
+                omc_config::ConfigLoadOptions::default(),
             )
             .await?;
-            let settings = codex_worktree::WorktreeSettings::for_cli(
+            let settings = omc_worktree::WorktreeSettings::for_cli(
                 &self.config.codex_home,
                 host.config_toml.desktop.as_ref(),
             )?;
-            anyhow::Ok(codex_worktree::WorktreeManager::new(settings))
+            anyhow::Ok(omc_worktree::WorktreeManager::new(settings))
         }
         .await;
         let manager = match setup {
@@ -358,9 +358,9 @@ impl App {
         let sender = self.app_event_tx.clone();
         tokio::spawn(async move {
             let result = tokio::task::spawn_blocking(move || {
-                codex_worktree::default_worktree_base(config.cwd.as_path())
+                omc_worktree::default_worktree_base(config.cwd.as_path())
                     .and_then(|base| {
-                        manager.create(&codex_worktree::CreateWorktree {
+                        manager.create(&omc_worktree::CreateWorktree {
                             source_cwd: config.cwd.to_path_buf(),
                             base: Some(base),
                         })
@@ -368,7 +368,7 @@ impl App {
                     .map(|checkout| PendingWorktree {
                         manager,
                         // Recheck the same trust key as before Git canonicalized the source.
-                        checkout: Some(codex_worktree::ManagedWorktree {
+                        checkout: Some(omc_worktree::ManagedWorktree {
                             source_cwd: config.cwd.into_path_buf(),
                             ..checkout
                         }),

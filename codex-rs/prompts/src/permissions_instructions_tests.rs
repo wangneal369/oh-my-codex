@@ -2,20 +2,20 @@
 
 use super::*;
 use crate::ResolvedModelMessages;
-use codex_context_fragments::AnnotatedContent;
-use codex_context_fragments::RenderedFragment;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::openai_models::ApprovalMessages;
-use codex_protocol::openai_models::PermissionMessages;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol_test_support::ContentItemTestExt;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_absolute_path::test_support::test_path_buf;
+use omc_context_fragments::AnnotatedContent;
+use omc_context_fragments::RenderedFragment;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::openai_models::ApprovalMessages;
+use omc_protocol::openai_models::PermissionMessages;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol_test_support::ContentItemTestExt;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::test_support::test_path_buf;
 use pretty_assertions::assert_eq;
 
 const WORKSPACE_CONTEXT: PermissionsRenderContext<'static> = PermissionsRenderContext {

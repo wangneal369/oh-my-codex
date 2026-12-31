@@ -4,10 +4,10 @@ use crate::security_setup::Identity;
 use crate::status::StatusAccountDisplay;
 use app_test_support::ChatGptAuthFixture;
 use app_test_support::write_chatgpt_auth;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::AccountUpdatedNotification;
-use codex_app_server_protocol::AuthMode;
-use codex_login::AuthCredentialsStoreMode;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::AccountUpdatedNotification;
+use omc_app_server_protocol::AuthMode;
+use omc_login::AuthCredentialsStoreMode;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -41,7 +41,7 @@ async fn security_setup_fetch_with_default_features_uses_authenticated_codex_end
         .and(wiremock::matchers::header("ChatGPT-Account-ID", "account"))
         .and(wiremock::matchers::header(
             "User-Agent",
-            codex_login::default_client::get_codex_user_agent(),
+            omc_login::default_client::get_codex_user_agent(),
         ))
         .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(json!({
             "notice": {
@@ -172,7 +172,7 @@ async fn security_setup_fetch_with_default_features_uses_authenticated_codex_end
                 request_id: uuid::Uuid::new_v4(),
                 email: Some("stale@example.com".into()),
                 workspace: Some("stale-account".into()),
-                plan_type: codex_protocol::account::PlanType::Plus,
+                plan_type: omc_protocol::account::PlanType::Plus,
             },
         )
         .await?;

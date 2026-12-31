@@ -1,10 +1,10 @@
-use codex_extension_api::ContextualUserFragment;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::input_text;
-use codex_protocol::protocol::SKILLS_INSTRUCTIONS_CLOSE_TAG;
-use codex_protocol::protocol::SKILLS_INSTRUCTIONS_OPEN_TAG;
+use omc_extension_api::ContextualUserFragment;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::input_text;
+use omc_protocol::protocol::SKILLS_INSTRUCTIONS_CLOSE_TAG;
+use omc_protocol::protocol::SKILLS_INSTRUCTIONS_OPEN_TAG;
 
 use crate::catalog_prompt::SkillPrompt;
 use crate::catalog_prompt::render_available_skills_body;

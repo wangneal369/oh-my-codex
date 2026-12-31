@@ -7,17 +7,17 @@ use std::io::ErrorKind;
 use std::time::Duration;
 use std::time::Instant;
 
-use codex_exec_server::HttpHeader;
-use codex_exec_server::HttpRedirectPolicy;
-use codex_exec_server::HttpRequestBodyDeltaNotification;
-use codex_exec_server::HttpRequestParams;
-use codex_exec_server::HttpRequestResponse;
-use codex_exec_server::InitializeParams;
-use codex_exec_server_protocol::JSONRPCError;
-use codex_exec_server_protocol::JSONRPCMessage;
-use codex_exec_server_protocol::JSONRPCNotification;
-use codex_exec_server_protocol::JSONRPCResponse;
-use codex_exec_server_protocol::RequestId;
+use omc_exec_server::HttpHeader;
+use omc_exec_server::HttpRedirectPolicy;
+use omc_exec_server::HttpRequestBodyDeltaNotification;
+use omc_exec_server::HttpRequestParams;
+use omc_exec_server::HttpRequestResponse;
+use omc_exec_server::InitializeParams;
+use omc_exec_server_protocol::JSONRPCError;
+use omc_exec_server_protocol::JSONRPCMessage;
+use omc_exec_server_protocol::JSONRPCNotification;
+use omc_exec_server_protocol::JSONRPCResponse;
+use omc_exec_server_protocol::RequestId;
 use common::SYSTEM_PROXY_REQUEST_URL_ENV;
 use common::SYSTEM_PROXY_URL_ENV;
 use common::exec_server::ExecServerHarness;
@@ -671,7 +671,7 @@ async fn exec_server_http_request_honors_optional_timeout() -> anyhow::Result<()
     let helper_paths = common::exec_server::test_codex_helper_paths()?;
     let mut command = tokio::process::Command::new(helper_paths.codex_exe);
     command.args(["exec-server", "--listen", "ws://127.0.0.1:0"]);
-    command.env("RUST_LOG", "codex_exec_server::client::http_client=warn");
+    command.env("RUST_LOG", "omc_exec_server::client::http_client=warn");
     let mut server =
         ExecServerHarness::start_with_stderr(command, executor_log.reopen()?.into()).await?;
     initialize_exec_server(&mut server).await?;
@@ -813,7 +813,7 @@ where
 async fn wait_for_error_response(
     server: &mut ExecServerHarness,
     request_id: RequestId,
-) -> anyhow::Result<codex_exec_server_protocol::JSONRPCErrorError> {
+) -> anyhow::Result<omc_exec_server_protocol::JSONRPCErrorError> {
     let response = server
         .wait_for_event(|event| {
             matches!(

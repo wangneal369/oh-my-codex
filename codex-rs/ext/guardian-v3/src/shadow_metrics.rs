@@ -7,11 +7,11 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use crate::housekeeper::BatchInterruption;
-use codex_api::ApiError;
-use codex_api::TransportError;
-use codex_extension_api::ExtensionMetrics;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::CodexErrKind;
+use omc_api::ApiError;
+use omc_api::TransportError;
+use omc_extension_api::ExtensionMetrics;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::CodexErrKind;
 
 const DEFAULT_BOARD_LIMIT_MIB: u32 = 32;
 

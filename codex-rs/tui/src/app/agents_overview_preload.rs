@@ -7,7 +7,7 @@ use crate::reactive::Resource;
 use crate::reactive::Resources;
 use crate::resume_picker::SessionTarget;
 use crate::tui::FrameRequester;
-use codex_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItem;
 
 #[derive(Eq, PartialEq)]
 pub(super) struct PreviewKey {
@@ -34,7 +34,7 @@ impl App {
 
     pub(super) fn bind_cloud_preview(
         &mut self,
-        _thread_id: codex_protocol::ThreadId,
+        _thread_id: omc_protocol::ThreadId,
         _frames: FrameRequester,
     ) {
     }

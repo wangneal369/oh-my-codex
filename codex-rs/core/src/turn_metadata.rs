@@ -28,23 +28,23 @@ use crate::responses_metadata::subagent_metadata_kind;
 use crate::sandbox_tags::SandboxTags;
 use crate::sandbox_tags::record_policy_metadata;
 use crate::session::step_settings::ResolvedStepSettings;
-use codex_file_system::WindowsSandboxSelection;
-use codex_git_utils::GitHeadState;
-use codex_git_utils::GitWorktreeStatus;
-use codex_git_utils::SanitizedGitUrl;
-use codex_git_utils::get_head_state;
-use codex_git_utils::get_worktree_status_in_repo;
-use codex_git_utils::observe_git_remote_urls;
-use codex_protocol::AgentPath;
-use codex_protocol::ThreadId;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::ThreadSource;
-use codex_protocol::turn_input::ResponsesApiClientMetadataUpdate;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_git_discovery::GitRootDiscovery;
+use omc_file_system::WindowsSandboxSelection;
+use omc_git_utils::GitHeadState;
+use omc_git_utils::GitWorktreeStatus;
+use omc_git_utils::SanitizedGitUrl;
+use omc_git_utils::get_head_state;
+use omc_git_utils::get_worktree_status_in_repo;
+use omc_git_utils::observe_git_remote_urls;
+use omc_protocol::AgentPath;
+use omc_protocol::ThreadId;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::ThreadSource;
+use omc_protocol::turn_input::ResponsesApiClientMetadataUpdate;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_git_discovery::GitRootDiscovery;
 use futures::FutureExt;
 use futures::future::FusedFuture;
 
@@ -208,7 +208,7 @@ pub(crate) struct TurnMetadataState {
     user_input_requested_during_turn: AtomicBool,
 }
 
-impl codex_analytics::TurnAnalyticsMetadata for TurnMetadataState {
+impl omc_analytics::TurnAnalyticsMetadata for TurnMetadataState {
     fn root_turn_id(&self) -> Option<String> {
         TurnMetadataState::root_turn_id(self)
     }

@@ -4,7 +4,7 @@
 
 use std::borrow::Cow;
 
-use codex_protocol::models::ResponseItem;
+use omc_protocol::models::ResponseItem;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;

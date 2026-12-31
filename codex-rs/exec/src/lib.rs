@@ -20,117 +20,117 @@ mod worktree;
 pub use cli::Cli;
 pub use cli::Command;
 pub use cli::ReviewArgs;
-use codex_app_server_client::AppServerClient;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_client::DEFAULT_IN_PROCESS_CHANNEL_CAPACITY;
-use codex_app_server_client::EnvironmentManager;
-use codex_app_server_client::ExecServerRuntimeOptions;
-use codex_app_server_client::InProcessAppServerClient;
-use codex_app_server_client::InProcessClientStartArgs;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ConfigWarningNotification;
-use codex_app_server_protocol::GetAuthStatusParams;
-use codex_app_server_protocol::GetAuthStatusResponse;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::McpServerElicitationAction;
-use codex_app_server_protocol::McpServerElicitationRequest;
-use codex_app_server_protocol::McpServerElicitationRequestResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::ReviewStartParams;
-use codex_app_server_protocol::ReviewStartResponse;
-use codex_app_server_protocol::ReviewTarget as ApiReviewTarget;
-use codex_app_server_protocol::ServerNotification;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::Thread as AppServerThread;
-use codex_app_server_protocol::ThreadForkParams;
-use codex_app_server_protocol::ThreadForkResponse;
-use codex_app_server_protocol::ThreadGoalStatus;
-use codex_app_server_protocol::ThreadHistoryMode;
-use codex_app_server_protocol::ThreadItem;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadItemsListCursor;
-use codex_app_server_protocol::ThreadItemsListParams;
-use codex_app_server_protocol::ThreadItemsListResponse;
-use codex_app_server_protocol::ThreadListParams;
-use codex_app_server_protocol::ThreadListResponse;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadSortKey;
-use codex_app_server_protocol::ThreadSource;
-use codex_app_server_protocol::ThreadSourceKind;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::ThreadUnsubscribeParams;
-use codex_app_server_protocol::ThreadUnsubscribeResponse;
-use codex_app_server_protocol::Turn;
-use codex_app_server_protocol::TurnCompletedNotification;
-use codex_app_server_protocol::TurnInterruptParams;
-use codex_app_server_protocol::TurnInterruptResponse;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::TurnStartedNotification;
-use codex_arg0::Arg0DispatchPaths;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLoadError;
-use codex_config::ConfigLoadOptions;
-use codex_config::LoaderOverrides;
-use codex_config::format_config_error_with_source;
-use codex_core::StateDbHandle;
-use codex_core::check_execpolicy_for_warnings;
-use codex_core::config::Config;
-use codex_core::config::ConfigBuilder;
-use codex_core::config::ConfigOverrides;
-use codex_core::config::ConfigTomlLoadResult;
-use codex_core::config::edit::ConfigEditsBuilder;
-use codex_core::config::find_codex_home;
-use codex_core::config::load_config_toml_with_layer_stack;
-use codex_core::config::resolve_oss_provider;
-use codex_core::config::resolve_profile_v2_config_path;
-use codex_core::find_thread_meta_by_name_str;
-use codex_core::format_exec_policy_error_with_source;
-use codex_core::path_utils;
-use codex_core::read_session_meta_line;
-use codex_features::Feature;
-use codex_git_utils::get_git_repo_root;
-use codex_history::RolloutItem;
-use codex_history::RolloutLine;
-use codex_login::default_client::set_default_client_residency_requirement;
-use codex_login::default_client::set_default_originator;
-use codex_login::enforce_login_restrictions;
-use codex_model_provider_info::LMSTUDIO_OSS_PROVIDER_ID;
-use codex_model_provider_info::OLLAMA_OSS_PROVIDER_ID;
-use codex_model_provider_info::OPENAI_PROVIDER_ID;
-use codex_otel::set_parent_from_context;
-use codex_otel::traceparent_context_from_env;
-use codex_protocol::SessionId;
-use codex_protocol::ThreadId;
-use codex_protocol::config_types::SandboxMode;
-use codex_protocol::config_types::TrustLevel;
-use codex_protocol::mcp_approval_meta::APPROVAL_KIND_KEY;
-use codex_protocol::mcp_approval_meta::APPROVAL_KIND_MCP_TOOL_CALL;
-use codex_protocol::mcp_approval_meta::CANCELLATION_REASON_KEY;
-use codex_protocol::mcp_approval_meta::McpApprovalCancellationReason;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::ReviewRequest;
-use codex_protocol::protocol::ReviewTarget;
-use codex_protocol::protocol::SessionConfiguredEvent;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::user_input::UserInput;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_absolute_path::canonicalize_existing_preserving_symlinks;
-use codex_utils_cli::SharedCliOptions;
-use codex_utils_oss::ensure_oss_provider_ready;
-use codex_utils_oss::get_default_model_for_oss_provider;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_worktree::CreateWorktree;
-use codex_worktree::WorktreeManager;
-use codex_worktree::WorktreeSettings;
+use omc_app_server_client::AppServerClient;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_client::DEFAULT_IN_PROCESS_CHANNEL_CAPACITY;
+use omc_app_server_client::EnvironmentManager;
+use omc_app_server_client::ExecServerRuntimeOptions;
+use omc_app_server_client::InProcessAppServerClient;
+use omc_app_server_client::InProcessClientStartArgs;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ConfigWarningNotification;
+use omc_app_server_protocol::GetAuthStatusParams;
+use omc_app_server_protocol::GetAuthStatusResponse;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::McpServerElicitationAction;
+use omc_app_server_protocol::McpServerElicitationRequest;
+use omc_app_server_protocol::McpServerElicitationRequestResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::ReviewStartParams;
+use omc_app_server_protocol::ReviewStartResponse;
+use omc_app_server_protocol::ReviewTarget as ApiReviewTarget;
+use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::Thread as AppServerThread;
+use omc_app_server_protocol::ThreadForkParams;
+use omc_app_server_protocol::ThreadForkResponse;
+use omc_app_server_protocol::ThreadGoalStatus;
+use omc_app_server_protocol::ThreadHistoryMode;
+use omc_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadItemsListCursor;
+use omc_app_server_protocol::ThreadItemsListParams;
+use omc_app_server_protocol::ThreadItemsListResponse;
+use omc_app_server_protocol::ThreadListParams;
+use omc_app_server_protocol::ThreadListResponse;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadSortKey;
+use omc_app_server_protocol::ThreadSource;
+use omc_app_server_protocol::ThreadSourceKind;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::ThreadUnsubscribeParams;
+use omc_app_server_protocol::ThreadUnsubscribeResponse;
+use omc_app_server_protocol::Turn;
+use omc_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::TurnInterruptParams;
+use omc_app_server_protocol::TurnInterruptResponse;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::TurnStartedNotification;
+use omc_arg0::Arg0DispatchPaths;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLoadError;
+use omc_config::ConfigLoadOptions;
+use omc_config::LoaderOverrides;
+use omc_config::format_config_error_with_source;
+use omc_core::StateDbHandle;
+use omc_core::check_execpolicy_for_warnings;
+use omc_core::config::Config;
+use omc_core::config::ConfigBuilder;
+use omc_core::config::ConfigOverrides;
+use omc_core::config::ConfigTomlLoadResult;
+use omc_core::config::edit::ConfigEditsBuilder;
+use omc_core::config::find_codex_home;
+use omc_core::config::load_config_toml_with_layer_stack;
+use omc_core::config::resolve_oss_provider;
+use omc_core::config::resolve_profile_v2_config_path;
+use omc_core::find_thread_meta_by_name_str;
+use omc_core::format_exec_policy_error_with_source;
+use omc_core::path_utils;
+use omc_core::read_session_meta_line;
+use omc_features::Feature;
+use omc_git_utils::get_git_repo_root;
+use omc_history::RolloutItem;
+use omc_history::RolloutLine;
+use omc_login::default_client::set_default_client_residency_requirement;
+use omc_login::default_client::set_default_originator;
+use omc_login::enforce_login_restrictions;
+use omc_model_provider_info::LMSTUDIO_OSS_PROVIDER_ID;
+use omc_model_provider_info::OLLAMA_OSS_PROVIDER_ID;
+use omc_model_provider_info::OPENAI_PROVIDER_ID;
+use omc_otel::set_parent_from_context;
+use omc_otel::traceparent_context_from_env;
+use omc_protocol::SessionId;
+use omc_protocol::ThreadId;
+use omc_protocol::config_types::SandboxMode;
+use omc_protocol::config_types::TrustLevel;
+use omc_protocol::mcp_approval_meta::APPROVAL_KIND_KEY;
+use omc_protocol::mcp_approval_meta::APPROVAL_KIND_MCP_TOOL_CALL;
+use omc_protocol::mcp_approval_meta::CANCELLATION_REASON_KEY;
+use omc_protocol::mcp_approval_meta::McpApprovalCancellationReason;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::ReviewRequest;
+use omc_protocol::protocol::ReviewTarget;
+use omc_protocol::protocol::SessionConfiguredEvent;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::user_input::UserInput;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_absolute_path::canonicalize_existing_preserving_symlinks;
+use omc_utils_cli::SharedCliOptions;
+use omc_utils_oss::ensure_oss_provider_ready;
+use omc_utils_oss::get_default_model_for_oss_provider;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_worktree::CreateWorktree;
+use omc_worktree::WorktreeManager;
+use omc_worktree::WorktreeSettings;
 pub use conversation_options::ConversationOptions;
 use event_processor_with_human_output::EventProcessorWithHumanOutput;
 pub use event_processor_with_jsonl_output::CodexStatus;
@@ -259,7 +259,7 @@ struct ExecRunArgs {
     skip_git_repo_check: bool,
     stderr_with_ansi: bool,
     thread_source: ThreadSource,
-    cyber_access_program: Option<codex_app_server_protocol::CyberAccessProgram>,
+    cyber_access_program: Option<omc_app_server_protocol::CyberAccessProgram>,
 }
 
 struct ManagedExecWorktree {
@@ -460,7 +460,7 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
 
     let managed_worktree = if worktree {
         let embedded_network_policy =
-            codex_app_server_client::EmbeddedNetworkPolicy::load(&loader_overrides).await;
+            omc_app_server_client::EmbeddedNetworkPolicy::load(&loader_overrides).await;
         let _gate_bootstrap = load_bootstrap_config_or_exit(
             &codex_home,
             /*cwd*/ None,
@@ -549,7 +549,7 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
         None
     };
     let embedded_network_policy =
-        codex_app_server_client::EmbeddedNetworkPolicy::load(&loader_overrides).await;
+        omc_app_server_client::EmbeddedNetworkPolicy::load(&loader_overrides).await;
     let bootstrap_config = load_bootstrap_config_or_exit(
         &codex_home,
         Some(&config_cwd),
@@ -703,7 +703,7 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
         .config_layer_stack
         .all_layers_low_to_high()
         .any(|layer| {
-            matches!(layer.name, codex_config::ConfigLayerSource::Project { .. })
+            matches!(layer.name, omc_config::ConfigLayerSource::Project { .. })
                 && layer.disabled_reason.is_some()
         })
     {
@@ -740,7 +740,7 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
     }
 
     let otel = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        codex_core::otel_init::build_provider(
+        omc_core::otel_init::build_provider(
             &config,
             env!("CARGO_PKG_VERSION"),
             /*service_name_override*/ None,
@@ -757,7 +757,7 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
             None
         }
     };
-    if let Some(metrics) = otel.as_ref().and_then(codex_otel::OtelProvider::metrics) {
+    if let Some(metrics) = otel.as_ref().and_then(omc_otel::OtelProvider::metrics) {
         let command_name = match &command {
             None => "exec",
             Some(ExecCommand::Resume(_)) => "exec_resume",
@@ -773,8 +773,8 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
             },
         );
     }
-    codex_core::otel_init::record_process_start(otel.as_ref(), "codex_exec");
-    codex_core::otel_init::install_sqlite_telemetry(otel.as_ref(), "codex_exec");
+    omc_core::otel_init::record_process_start(otel.as_ref(), "codex_exec");
+    omc_core::otel_init::install_sqlite_telemetry(otel.as_ref(), "codex_exec");
 
     let otel_logger_layer = otel.as_ref().and_then(|o| o.logger_layer());
 
@@ -806,9 +806,9 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
     )?;
     #[cfg(target_os = "macos")]
     let local_runtime_paths = local_runtime_paths.with_allowed_symlinked_codex_home(
-        codex_config::allowed_symlinked_codex_home(&config.config_layer_stack, &config.codex_home),
+        omc_config::allowed_symlinked_codex_home(&config.config_layer_stack, &config.codex_home),
     );
-    let state_db = codex_core::init_state_db(&config).await;
+    let state_db = omc_core::init_state_db(&config).await;
     let environment_manager = if loader_overrides.ignore_user_config {
         EnvironmentManager::from_env(
             Some(local_runtime_paths),
@@ -886,7 +886,7 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
 async fn load_bootstrap_config_or_exit(
     codex_home: &Path,
     cwd: Option<&AbsolutePathBuf>,
-    cli_kv_overrides: Vec<(String, codex_config::TomlValue)>,
+    cli_kv_overrides: Vec<(String, omc_config::TomlValue)>,
     loader_overrides: LoaderOverrides,
     strict_config: bool,
     cloud_config_bundle: CloudConfigBundleLoader,
@@ -1006,7 +1006,7 @@ async fn run_exec_session(args: ExecRunArgs) -> anyhow::Result<()> {
     let (initial_operation, prompt_summary) = match (command.as_ref(), prompt, images) {
         (Some(ExecCommand::Review(review_cli)), _, _) => {
             let review_request = build_review_request(review_cli)?;
-            let summary = codex_core::review_prompts::user_facing_hint(&review_request.target);
+            let summary = omc_core::review_prompts::user_facing_hint(&review_request.target);
             (InitialOperation::Review { review_request }, summary)
         }
         (Some(ExecCommand::Resume(args)), root_prompt, imgs) => {
@@ -1108,7 +1108,7 @@ async fn run_exec_session(args: ExecRunArgs) -> anyhow::Result<()> {
     let bound_output = last_message_file
         .as_deref()
         .map(|path| {
-            codex_exec_server::BoundOutput::open(path).map_err(|error| {
+            omc_exec_server::BoundOutput::open(path).map_err(|error| {
                 anyhow::anyhow!("Failed to open last message file {path:?}: {error}")
             })
         })
@@ -1202,7 +1202,7 @@ async fn run_exec_session(args: ExecRunArgs) -> anyhow::Result<()> {
             // Plan mode rejects automatic turns even when the saved goal is active.
             resumed_in_plan_mode = response
                 .collaboration_mode
-                .is_some_and(|mode| mode.mode == codex_protocol::config_types::ModeKind::Plan);
+                .is_some_and(|mode| mode.mode == omc_protocol::config_types::ModeKind::Plan);
             // Resume already chose the cwd and environments, including any explicit -C.
             first_turn_cwd = None;
             if !overrides.additional_writable_roots.is_empty() {
@@ -1363,7 +1363,7 @@ async fn run_exec_session(args: ExecRunArgs) -> anyhow::Result<()> {
         );
     }
     if !json_mode
-        && let Some(message) = codex_core::config::system_bwrap_warning(
+        && let Some(message) = omc_core::config::system_bwrap_warning(
             &session_configured.permission_profile,
             &session_configured.cwd,
         )
@@ -1573,7 +1573,7 @@ async fn finish_turn(
     mut request_ids: RequestIdSequencer,
     turn: ExecTurn,
     mut event_processor: Box<dyn EventProcessor>,
-    bound_output: Option<codex_exec_server::BoundOutput>,
+    bound_output: Option<omc_exec_server::BoundOutput>,
     mut interrupt_rx: mpsc::UnboundedReceiver<()>,
 ) -> anyhow::Result<()> {
     let ExecTurn {
@@ -1691,8 +1691,8 @@ async fn finish_turn(
                     && payload.turn.id == task_id
                     && matches!(
                         payload.turn.status,
-                        codex_app_server_protocol::TurnStatus::Failed
-                            | codex_app_server_protocol::TurnStatus::Interrupted
+                        omc_app_server_protocol::TurnStatus::Failed
+                            | omc_app_server_protocol::TurnStatus::Interrupted
                     )
                 {
                     error_seen = true;
@@ -1730,7 +1730,7 @@ async fn finish_turn(
                         && let Some(mut turn) = pending_review.take()
                     {
                         let _ = event_processor.process_server_notification(notification);
-                        turn.status = codex_app_server_protocol::TurnStatus::Failed;
+                        turn.status = omc_app_server_protocol::TurnStatus::Failed;
                         notification =
                             ServerNotification::TurnCompleted(TurnCompletedNotification {
                                 thread_id: primary_thread_id_for_requests.clone(),
@@ -1848,7 +1848,7 @@ fn is_launch_source(source: &ConfigLayerSource) -> bool {
     )
 }
 
-fn launch_value<'a>(config: &'a Config, key: &str) -> Option<&'a codex_config::TomlValue> {
+fn launch_value<'a>(config: &'a Config, key: &str) -> Option<&'a omc_config::TomlValue> {
     let layer = config
         .config_layer_stack
         .layers_high_to_low()
@@ -1857,9 +1857,9 @@ fn launch_value<'a>(config: &'a Config, key: &str) -> Option<&'a codex_config::T
 }
 
 struct InheritedThreadPermissions {
-    approval_policy: Option<codex_app_server_protocol::AskForApproval>,
-    approvals_reviewer: Option<codex_app_server_protocol::ApprovalsReviewer>,
-    sandbox: Option<codex_app_server_protocol::SandboxMode>,
+    approval_policy: Option<omc_app_server_protocol::AskForApproval>,
+    approvals_reviewer: Option<omc_app_server_protocol::ApprovalsReviewer>,
+    sandbox: Option<omc_app_server_protocol::SandboxMode>,
     permissions: Option<String>,
     explicit_permissions: bool,
     runtime_workspace_roots: Option<Vec<LegacyAppPathString>>,
@@ -1895,7 +1895,7 @@ fn inherited_thread_permissions(
         let legacy_workspace = layer
             .config
             .get("sandbox_workspace_write")
-            .filter(|_| sandbox == Some(codex_app_server_protocol::SandboxMode::WorkspaceWrite));
+            .filter(|_| sandbox == Some(omc_app_server_protocol::SandboxMode::WorkspaceWrite));
         explicit_permissions |= layer.config.get("sandbox_mode").is_some()
             || layer.config.get("default_permissions").is_some()
             || legacy_workspace.is_some();
@@ -1910,17 +1910,17 @@ fn inherited_thread_permissions(
     // If requirements downgraded an explicit sandbox to read-only, the server
     // must validate the original selector with the saved approval policy. Sending
     // the fallback would hide a disallowed full-access request paired with Never.
-    if explicit_permissions && sandbox == Some(codex_app_server_protocol::SandboxMode::ReadOnly) {
+    if explicit_permissions && sandbox == Some(omc_app_server_protocol::SandboxMode::ReadOnly) {
         let layers = &config.config_layer_stack;
-        let toml = codex_core::config::deserialize_config_toml_with_base(
+        let toml = omc_core::config::deserialize_config_toml_with_base(
             layers.effective_config(),
             config.codex_home.as_path(),
         )?;
-        match codex_config::resolve_permission_config(layers, &toml, overrides.sandbox_mode) {
-            Some(codex_config::PermissionConfig::Legacy { mode, .. }) => {
+        match omc_config::resolve_permission_config(layers, &toml, overrides.sandbox_mode) {
+            Some(omc_config::PermissionConfig::Legacy { mode, .. }) => {
                 sandbox = Some(mode.into())
             }
-            Some(codex_config::PermissionConfig::Named { id }) => {
+            Some(omc_config::PermissionConfig::Named { id }) => {
                 permissions = Some(id.to_owned());
                 sandbox = None;
             }
@@ -1998,10 +1998,10 @@ fn permission_profile_id_from_active_profile(active: ActivePermissionProfile) ->
 fn sandbox_mode_from_permission_profile(
     permission_profile: &PermissionProfile,
     cwd: &Path,
-) -> Option<codex_app_server_protocol::SandboxMode> {
+) -> Option<omc_app_server_protocol::SandboxMode> {
     match permission_profile {
         PermissionProfile::Disabled => {
-            Some(codex_app_server_protocol::SandboxMode::DangerFullAccess)
+            Some(omc_app_server_protocol::SandboxMode::DangerFullAccess)
         }
         PermissionProfile::External { .. } => None,
         PermissionProfile::Managed { .. } => {
@@ -2010,11 +2010,11 @@ fn sandbox_mode_from_permission_profile(
                 permission_profile
                     .network_sandbox_policy()
                     .is_enabled()
-                    .then_some(codex_app_server_protocol::SandboxMode::DangerFullAccess)
+                    .then_some(omc_app_server_protocol::SandboxMode::DangerFullAccess)
             } else if file_system_policy.can_write_local_path_with_cwd(cwd, cwd) {
-                Some(codex_app_server_protocol::SandboxMode::WorkspaceWrite)
+                Some(omc_app_server_protocol::SandboxMode::WorkspaceWrite)
             } else {
-                Some(codex_app_server_protocol::SandboxMode::ReadOnly)
+                Some(omc_app_server_protocol::SandboxMode::ReadOnly)
             }
         }
     }
@@ -2103,18 +2103,18 @@ fn session_configured_from_thread_response(
     thread_id: &str,
     forked_from_id: Option<&str>,
     parent_thread_id: Option<&str>,
-    thread_source: Option<codex_protocol::protocol::ThreadSource>,
+    thread_source: Option<omc_protocol::protocol::ThreadSource>,
     thread_name: Option<String>,
     rollout_path: Option<PathBuf>,
     model: String,
     model_provider_id: String,
     service_tier: Option<String>,
     approval_policy: AskForApproval,
-    approvals_reviewer: codex_protocol::config_types::ApprovalsReviewer,
+    approvals_reviewer: omc_protocol::config_types::ApprovalsReviewer,
     permission_profile: PermissionProfile,
-    active_permission_profile: Option<codex_protocol::models::ActivePermissionProfile>,
+    active_permission_profile: Option<omc_protocol::models::ActivePermissionProfile>,
     cwd: LegacyAppPathString,
-    reasoning_effort: Option<codex_protocol::openai_models::ReasoningEffort>,
+    reasoning_effort: Option<omc_protocol::openai_models::ReasoningEffort>,
 ) -> Result<SessionConfiguredEvent, String> {
     let session_id = SessionId::from_string(session_id)
         .map_err(|err| format!("session id `{session_id}` is invalid: {err}"))?;
@@ -2339,13 +2339,13 @@ fn should_backfill_turn_completed_items(
         return false;
     };
 
-    !thread_ephemeral && payload.turn.items_view != codex_app_server_protocol::TurnItemsView::Full
+    !thread_ephemeral && payload.turn.items_view != omc_app_server_protocol::TurnItemsView::Full
 }
 
 fn turn_items_for_thread(
     thread: &AppServerThread,
     turn_id: &str,
-) -> Option<Vec<codex_app_server_protocol::ThreadItem>> {
+) -> Option<Vec<omc_app_server_protocol::ThreadItem>> {
     thread
         .turns
         .iter()
@@ -2382,10 +2382,10 @@ async fn parse_latest_turn_context_cwd(path: &Path) -> Option<PathBuf> {
     let (stop, keep_running) = tokio::sync::oneshot::channel::<()>();
     let result = tokio::task::spawn_blocking(move || {
         let reader =
-            codex_rollout::open_rollout_seekable_reader(&path, || stop.is_closed()).ok()?;
-        let mut scanner = codex_rollout::ReverseJsonlScanner::new(reader).ok()?;
+            omc_rollout::open_rollout_seekable_reader(&path, || stop.is_closed()).ok()?;
+        let mut scanner = omc_rollout::ReverseJsonlScanner::new(reader).ok()?;
         while let Some(outcome) = scanner.scan_next_rollout_line().ok()? {
-            if let codex_rollout::ScanOutcome::Parsed(RolloutLine {
+            if let omc_rollout::ScanOutcome::Parsed(RolloutLine {
                 item: RolloutItem::TurnContext(item),
                 ..
             }) = outcome

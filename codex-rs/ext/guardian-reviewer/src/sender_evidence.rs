@@ -1,10 +1,10 @@
 //! Projects recent sender exchanges from host-authenticated retained context.
 //! Only local user messages and preceding assistant context are selected.
 
-use codex_guardian_context::GuardianRootMessage;
-use codex_history::RetainedContext;
-use codex_history::RetainedContextEntry;
-use codex_history::RetainedContextOrder;
+use omc_guardian_context::GuardianRootMessage;
+use omc_history::RetainedContext;
+use omc_history::RetainedContextEntry;
+use omc_history::RetainedContextOrder;
 
 /// Recorded adjacency provides context, not a verified question/answer association.
 pub struct GuardianSenderExchange {

@@ -1,5 +1,5 @@
 [package]
-name = "codex-exec-server"
+name = "omc-exec-server"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -19,39 +19,39 @@ ignored-paths = [
 workspace = true
 
 [dependencies]
-codex-utils-process = { workspace = true }
+omc-utils-process = { workspace = true }
 arc-swap = { workspace = true }
 axum = { workspace = true, features = ["http1", "tokio", "ws"] }
 base64 = { workspace = true }
 bytes = { workspace = true }
 clatter = { workspace = true }
-codex-api = { workspace = true }
-codex-async-utils = { workspace = true }
-codex-build-info = { workspace = true }
-codex-config = { workspace = true }
-codex-core-plugin-common = { workspace = true }
-codex-login = { workspace = true }
-codex-model-provider = { workspace = true }
-codex-http-client = { workspace = true }
-codex-exec-server-protocol = { workspace = true }
-codex-file-system = { workspace = true }
-codex-file-watcher = { workspace = true }
-codex-network-proxy = { workspace = true }
-codex-otel = { workspace = true }
-codex-plugin-materialization = { workspace = true }
-codex-protocol = { workspace = true }
-codex-sandboxing = { workspace = true }
-codex-shell-command = { workspace = true }
-codex-skills = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-home-dir = { workspace = true }
-codex-utils-path = { workspace = true }
-codex-utils-path-uri = { workspace = true }
-codex-utils-pty = { workspace = true }
-codex-utils-redacted-string = { workspace = true }
-codex-utils-rustls-provider = { workspace = true }
-codex-websocket-auth = { workspace = true }
-codex-websocket-client = { workspace = true }
+omc-api = { workspace = true }
+omc-async-utils = { workspace = true }
+omc-build-info = { workspace = true }
+omc-config = { workspace = true }
+omc-core-plugin-common = { workspace = true }
+omc-login = { workspace = true }
+omc-model-provider = { workspace = true }
+omc-http-client = { workspace = true }
+omc-exec-server-protocol = { workspace = true }
+omc-file-system = { workspace = true }
+omc-file-watcher = { workspace = true }
+omc-network-proxy = { workspace = true }
+omc-otel = { workspace = true }
+omc-plugin-materialization = { workspace = true }
+omc-protocol = { workspace = true }
+omc-sandboxing = { workspace = true }
+omc-shell-command = { workspace = true }
+omc-skills = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-home-dir = { workspace = true }
+omc-utils-path = { workspace = true }
+omc-utils-path-uri = { workspace = true }
+omc-utils-pty = { workspace = true }
+omc-utils-redacted-string = { workspace = true }
+omc-utils-rustls-provider = { workspace = true }
+omc-websocket-auth = { workspace = true }
+omc-websocket-client = { workspace = true }
 dirs = { workspace = true }
 futures = { workspace = true }
 http = { workspace = true }
@@ -82,16 +82,16 @@ url = { workspace = true }
 uuid = { workspace = true, features = ["v4"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-codex-linux-sandbox = { workspace = true }
+omc-linux-sandbox = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
-codex-uds = { workspace = true }
+omc-uds = { workspace = true }
 libc = { workspace = true }
 rustix = { workspace = true, features = ["fs", "process"] }
 tempfile = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
-codex-mxc-sandbox = { workspace = true }
+omc-mxc-sandbox = { workspace = true }
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Security",
@@ -104,10 +104,10 @@ windows-sys = { workspace = true, features = [
 [dev-dependencies]
 h2 = "0.4.19"
 anyhow = { workspace = true }
-codex-exec-server-test-support = { workspace = true }
-codex-test-binary-support = { workspace = true }
-codex-utils-cargo-bin = { workspace = true }
-codex-windows-sandbox-test-support = { workspace = true }
+omc-exec-server-test-support = { workspace = true }
+omc-test-binary-support = { workspace = true }
+omc-utils-cargo-bin = { workspace = true }
+omc-windows-sandbox-test-support = { workspace = true }
 ctor = { workspace = true }
 http = { workspace = true }
 pretty_assertions = { workspace = true }

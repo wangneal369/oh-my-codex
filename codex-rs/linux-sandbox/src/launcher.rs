@@ -12,9 +12,9 @@ use crate::bundled_bwrap;
 use crate::bundled_bwrap::BundledBwrapLauncher;
 use crate::exec_util::argv_to_cstrings;
 use crate::exec_util::make_files_inheritable;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_sandboxing::ExecutableCandidate;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_sandboxing::ExecutableCandidate;
+use omc_utils_absolute_path::AbsolutePathBuf;
 
 #[derive(Debug)]
 enum BubblewrapLauncher {

@@ -4,7 +4,7 @@
 
 //! Shared in-process app-server client facade for CLI surfaces.
 //!
-//! This crate wraps [`codex_app_server::in_process`] behind a single async API
+//! This crate wraps [`omc_app_server::in_process`] behind a single async API
 //! used by surfaces like TUI and exec. It centralizes:
 //!
 //! - Runtime startup and initialize-capabilities handshake.
@@ -15,7 +15,7 @@
 //! - Bounded graceful shutdown with abort fallback.
 //!
 //! The facade interposes a worker task between the caller and the underlying
-//! [`InProcessClientHandle`](codex_app_server::in_process::InProcessClientHandle),
+//! [`InProcessClientHandle`](omc_app_server::in_process::InProcessClientHandle),
 //! bridging async `mpsc` channels on both sides. Commands and the underlying
 //! runtime remain bounded; the local consumer event queue is unbounded so
 //! unread notifications cannot prevent request responses from being delivered.
@@ -37,42 +37,42 @@ use std::io::Result as IoResult;
 use std::sync::Arc;
 use std::time::Duration;
 
-pub use codex_app_server::app_server_control_socket_path;
-pub use codex_app_server::cli_voice_gateway;
-pub use codex_app_server::in_process::DEFAULT_IN_PROCESS_CHANNEL_CAPACITY;
-pub use codex_app_server::in_process::EmbeddedNetworkPolicy;
-pub use codex_app_server::in_process::EmbeddedStorage;
-pub use codex_app_server::in_process::InProcessServerEvent;
-use codex_app_server::in_process::InProcessStartArgs;
-pub use codex_app_server::in_process::LocalStateDbStartupError;
-use codex_app_server::in_process::LogDbLayer;
-pub use codex_app_server::in_process::StateDbHandle;
-pub use codex_app_server::in_process::ThreadPermissions;
-use codex_app_server::in_process::ThreadPermissionsReader;
-pub use codex_app_server::verified_local_daemon_socket;
-use codex_app_server_protocol::ClientInfo;
-use codex_app_server_protocol::ClientNotification;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ConfigWarningNotification;
-use codex_app_server_protocol::InitializeCapabilities;
-use codex_app_server_protocol::InitializeParams;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::Result as JsonRpcResult;
-use codex_app_server_protocol::ServerRequest;
-use codex_app_server_protocol::ThreadSource;
-use codex_arg0::Arg0DispatchPaths;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::LoaderOverrides;
-use codex_config::NoopThreadConfigLoader;
-use codex_core::config::Config;
-pub use codex_core::otel_init::build_provider as build_otel_provider;
-pub use codex_exec_server::EnvironmentManager;
-pub use codex_exec_server::ExecServerRuntimeOptions;
-use codex_features::Feature;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::SessionSource;
-use codex_utils_absolute_path::AbsolutePathBuf;
+pub use omc_app_server::app_server_control_socket_path;
+pub use omc_app_server::cli_voice_gateway;
+pub use omc_app_server::in_process::DEFAULT_IN_PROCESS_CHANNEL_CAPACITY;
+pub use omc_app_server::in_process::EmbeddedNetworkPolicy;
+pub use omc_app_server::in_process::EmbeddedStorage;
+pub use omc_app_server::in_process::InProcessServerEvent;
+use omc_app_server::in_process::InProcessStartArgs;
+pub use omc_app_server::in_process::LocalStateDbStartupError;
+use omc_app_server::in_process::LogDbLayer;
+pub use omc_app_server::in_process::StateDbHandle;
+pub use omc_app_server::in_process::ThreadPermissions;
+use omc_app_server::in_process::ThreadPermissionsReader;
+pub use omc_app_server::verified_local_daemon_socket;
+use omc_app_server_protocol::ClientInfo;
+use omc_app_server_protocol::ClientNotification;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ConfigWarningNotification;
+use omc_app_server_protocol::InitializeCapabilities;
+use omc_app_server_protocol::InitializeParams;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::Result as JsonRpcResult;
+use omc_app_server_protocol::ServerRequest;
+use omc_app_server_protocol::ThreadSource;
+use omc_arg0::Arg0DispatchPaths;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::LoaderOverrides;
+use omc_config::NoopThreadConfigLoader;
+use omc_core::config::Config;
+pub use omc_core::otel_init::build_provider as build_otel_provider;
+pub use omc_exec_server::EnvironmentManager;
+pub use omc_exec_server::ExecServerRuntimeOptions;
+use omc_features::Feature;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::SessionSource;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use serde::de::DeserializeOwned;
 use tokio::sync::mpsc;
 use tokio::sync::oneshot;
@@ -89,10 +89,10 @@ pub use crate::path::AppServerPath;
 /// while legacy startup/config paths are migrated to RPCs.
 pub mod legacy_core {
     pub mod config {
-        pub use codex_core::config::*;
+        pub use omc_core::config::*;
 
         pub mod edit {
-            pub use codex_core::config::edit::*;
+            pub use omc_core::config::edit::*;
         }
     }
 }
@@ -251,7 +251,7 @@ pub enum InProcessCommand {
 ///
 /// This type owns a worker task that bridges between:
 /// - caller-facing async `mpsc` channels used by TUI/exec
-/// - [`codex_app_server::in_process::InProcessClientHandle`], which speaks to
+/// - [`omc_app_server::in_process::InProcessClientHandle`], which speaks to
 ///   the embedded `MessageProcessor`
 ///
 /// The facade intentionally preserves the server's request/notification/event
@@ -319,7 +319,7 @@ impl InProcessAppServerClient {
         let args = args.into_runtime_start_args();
         let mut handle = match storage {
             Some(storage) => Box::pin(storage.start(args)).await?,
-            None => codex_app_server::in_process::start(args).await?,
+            None => omc_app_server::in_process::start(args).await?,
         };
         let request_sender = handle.sender();
         let thread_permissions_reader = handle.thread_permissions_reader();
@@ -902,25 +902,25 @@ mod tests {
     mod cli_search_tests;
     mod progress_tests;
     use super::*;
-    use codex_app_server_protocol::AccountUpdatedNotification;
-    use codex_app_server_protocol::ConfigRequirementsReadResponse;
-    use codex_app_server_protocol::GetAccountResponse;
-    use codex_app_server_protocol::JSONRPCMessage;
-    use codex_app_server_protocol::JSONRPCRequest;
-    use codex_app_server_protocol::JSONRPCResponse;
-    use codex_app_server_protocol::ServerNotification;
-    use codex_app_server_protocol::SessionSource as ApiSessionSource;
-    use codex_app_server_protocol::ThreadSettingsUpdateParams;
-    use codex_app_server_protocol::ThreadSettingsUpdateResponse;
-    use codex_app_server_protocol::ThreadStartParams;
-    use codex_app_server_protocol::ThreadStartResponse;
-    use codex_app_server_protocol::ToolRequestUserInputParams;
-    use codex_app_server_protocol::ToolRequestUserInputQuestion;
-    use codex_core::config::ConfigBuilder;
-    use codex_core::init_state_db;
-    use codex_protocol::config_types::Personality;
-    use codex_uds::UnixListener;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_app_server_protocol::AccountUpdatedNotification;
+    use omc_app_server_protocol::ConfigRequirementsReadResponse;
+    use omc_app_server_protocol::GetAccountResponse;
+    use omc_app_server_protocol::JSONRPCMessage;
+    use omc_app_server_protocol::JSONRPCRequest;
+    use omc_app_server_protocol::JSONRPCResponse;
+    use omc_app_server_protocol::ServerNotification;
+    use omc_app_server_protocol::SessionSource as ApiSessionSource;
+    use omc_app_server_protocol::ThreadSettingsUpdateParams;
+    use omc_app_server_protocol::ThreadSettingsUpdateResponse;
+    use omc_app_server_protocol::ThreadStartParams;
+    use omc_app_server_protocol::ThreadStartResponse;
+    use omc_app_server_protocol::ToolRequestUserInputParams;
+    use omc_app_server_protocol::ToolRequestUserInputQuestion;
+    use omc_core::config::ConfigBuilder;
+    use omc_core::init_state_db;
+    use omc_protocol::config_types::Personality;
+    use omc_uds::UnixListener;
+    use omc_utils_absolute_path::AbsolutePathBuf;
     use futures::SinkExt;
     use futures::StreamExt;
     use futures::poll;
@@ -1034,7 +1034,7 @@ mod tests {
 
     fn command_execution_output_delta_notification(delta: &str) -> ServerNotification {
         ServerNotification::CommandExecutionOutputDelta(
-            codex_app_server_protocol::CommandExecutionOutputDeltaNotification {
+            omc_app_server_protocol::CommandExecutionOutputDeltaNotification {
                 thread_id: "thread".to_string(),
                 turn_id: "turn".to_string(),
                 item_id: "item".to_string(),
@@ -1045,7 +1045,7 @@ mod tests {
 
     fn agent_message_delta_notification(delta: &str) -> ServerNotification {
         ServerNotification::AgentMessageDelta(
-            codex_app_server_protocol::AgentMessageDeltaNotification {
+            omc_app_server_protocol::AgentMessageDeltaNotification {
                 thread_id: "thread".to_string(),
                 turn_id: "turn".to_string(),
                 item_id: "item".to_string(),
@@ -1057,10 +1057,10 @@ mod tests {
 
     fn item_completed_notification(text: &str) -> ServerNotification {
         ServerNotification::ItemCompleted(
-            codex_app_server_protocol::ItemCompletedNotification::new(
+            omc_app_server_protocol::ItemCompletedNotification::new(
                 "thread".to_string(),
                 "turn".to_string(),
-                codex_app_server_protocol::ThreadItemPayload::AgentMessage {
+                omc_app_server_protocol::ThreadItemPayload::AgentMessage {
                     file_environment: None,
                     moderation: None,
                     id: "item".to_string(),
@@ -1078,15 +1078,15 @@ mod tests {
     }
 
     fn turn_completed_notification() -> ServerNotification {
-        ServerNotification::TurnCompleted(codex_app_server_protocol::TurnCompletedNotification {
+        ServerNotification::TurnCompleted(omc_app_server_protocol::TurnCompletedNotification {
             thread_id: "thread".to_string(),
-            turn: codex_app_server_protocol::Turn {
+            turn: omc_app_server_protocol::Turn {
                 id: "turn".to_string(),
                 client_turn_id: None,
                 root_turn_id: None,
-                items_view: codex_app_server_protocol::TurnItemsView::Full,
+                items_view: omc_app_server_protocol::TurnItemsView::Full,
                 items: Vec::new(),
-                status: codex_app_server_protocol::TurnStatus::Completed,
+                status: omc_app_server_protocol::TurnStatus::Completed,
                 error: None,
                 started_at: None,
                 completed_at: Some(0),
@@ -1158,7 +1158,7 @@ mod tests {
         let err = client
             .request_typed::<ConfigRequirementsReadResponse>(ClientRequest::ThreadRead {
                 request_id: RequestId::Integer(99),
-                params: codex_app_server_protocol::ThreadReadParams {
+                params: omc_app_server_protocol::ThreadReadParams {
                     thread_id: "missing-thread".to_string(),
                     include_turns: false,
                 },
@@ -1209,10 +1209,10 @@ mod tests {
             .await
             .expect("thread/start should succeed");
         let read = client
-            .request_typed::<codex_app_server_protocol::ThreadReadResponse>(
+            .request_typed::<omc_app_server_protocol::ThreadReadResponse>(
                 ClientRequest::ThreadRead {
                     request_id: RequestId::Integer(4),
-                    params: codex_app_server_protocol::ThreadReadParams {
+                    params: omc_app_server_protocol::ThreadReadParams {
                         thread_id: response.thread.id.clone(),
                         include_turns: false,
                     },

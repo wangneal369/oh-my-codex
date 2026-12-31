@@ -6,9 +6,9 @@
 
 use super::*;
 use crate::backend_id::BackendId;
-use codex_app_server_client::TypedRequestError;
-use codex_app_server_protocol::ThreadItem;
-use codex_config::config_toml::is_reserved_model_provider_id;
+use omc_app_server_client::TypedRequestError;
+use omc_app_server_protocol::ThreadItem;
+use omc_config::config_toml::is_reserved_model_provider_id;
 use std::io;
 use tokio_util::task::AbortOnDropHandle;
 
@@ -571,13 +571,13 @@ impl App {
         tui: &mut tui::Tui,
         app_server: &mut AppServerSession,
         thread_id: ThreadId,
-        thread: &codex_app_server_protocol::Thread,
+        thread: &omc_app_server_protocol::Thread,
     ) -> Option<AppServerStartedThread> {
         // Admission can precede the first turn notification and history page.
         // A parked turn or an in-flight unsubscribe needs a live resume. A queued
         // release still has its subscription and may have no rollout to resume.
         let key = app_server.backend_id().thread(thread_id);
-        if !matches!(thread.status, codex_app_server_protocol::ThreadStatus::Idle)
+        if !matches!(thread.status, omc_app_server_protocol::ThreadStatus::Idle)
             || matches!(
                 self.threads.overview.pending_blank_releases.get(&key),
                 Some(agents_overview::BlankRelease::Unsubscribing(_))
@@ -600,7 +600,7 @@ impl App {
         // A turn can start while this backend is parked, without the TUI seeing it.
         let paginated = matches!(
             thread.history_mode,
-            codex_app_server_protocol::ThreadHistoryMode::Paginated
+            omc_app_server_protocol::ThreadHistoryMode::Paginated
         ) && app_server.supports_paginated_history();
         let untouched = if paginated {
             let page =
@@ -629,7 +629,7 @@ impl App {
             {
                 Ok(thread) => {
                     thread.turns.is_empty()
-                        && matches!(thread.status, codex_app_server_protocol::ThreadStatus::Idle)
+                        && matches!(thread.status, omc_app_server_protocol::ThreadStatus::Idle)
                 }
                 Err(error) => Self::can_fallback_from_include_turns_error(&error),
             },

@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used)]
 use anyhow::Context;
-use codex_core::config::ConfigBuilder;
-use codex_core::init_state_db;
-use codex_protocol::ThreadId;
+use omc_core::config::ConfigBuilder;
+use omc_core::init_state_db;
+use omc_protocol::ThreadId;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::test_codex_exec::test_codex_exec;
@@ -201,7 +201,7 @@ async fn exec_resume_last_appends_to_existing_file() -> anyhow::Result<()> {
 
     let output = test
         .cmd_with_server(&server)
-        .env("RUST_LOG", "codex_app_server::outgoing_message=trace")
+        .env("RUST_LOG", "omc_app_server::outgoing_message=trace")
         .arg("--skip-git-repo-check")
         .args(["-c", "model_reasoning_effort='high'"])
         .arg(&prompt2)
@@ -958,7 +958,7 @@ async fn exec_resume_adds_only_requested_roots_to_saved_workspace() -> anyhow::R
     let server = responses::start_sse_server().await;
     let _mock = mount_exec_responses(&server, /*count*/ 3).await;
     let cwd =
-        codex_utils_absolute_path::canonicalize_existing_preserving_symlinks(test.cwd_path())?;
+        omc_utils_absolute_path::canonicalize_existing_preserving_symlinks(test.cwd_path())?;
     let scratch = cwd.join("scratch");
     let extra = cwd.join("extra");
     std::fs::create_dir(&scratch)?;
@@ -1074,8 +1074,8 @@ async fn exec_resume_restores_unnamed_read_only_from_legacy_history() -> anyhow:
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn exec_resume_preserves_explicit_legacy_workspace_settings() -> anyhow::Result<()> {
-    use codex_protocol::permissions::FileSystemPath;
-    use codex_protocol::permissions::FileSystemSpecialPath;
+    use omc_protocol::permissions::FileSystemPath;
+    use omc_protocol::permissions::FileSystemSpecialPath;
 
     skip_if_no_network!(Ok(()));
 
@@ -1144,11 +1144,11 @@ scratch = "write"
 
     let turns = std::fs::read_to_string(path)?
         .lines()
-        .map(serde_json::from_str::<codex_rollout::RolloutItem>)
+        .map(serde_json::from_str::<omc_rollout::RolloutItem>)
         .collect::<Result<Vec<_>, _>>()?
         .into_iter()
         .filter_map(|item| match item {
-            codex_rollout::RolloutItem::TurnContext(turn) => Some(turn),
+            omc_rollout::RolloutItem::TurnContext(turn) => Some(turn),
             _ => None,
         })
         .collect::<Vec<_>>();

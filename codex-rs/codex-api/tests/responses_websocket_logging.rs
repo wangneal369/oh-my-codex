@@ -10,18 +10,18 @@ use std::thread::ThreadId;
 use std::time::Duration;
 
 use anyhow::Result;
-use codex_api::AuthProvider;
-use codex_api::Provider;
-use codex_api::ResponseCreateWsRequest;
-use codex_api::ResponseEvent;
-use codex_api::ResponsesWebsocketClient;
-use codex_api::ResponsesWsRequest;
-use codex_api::RetryConfig;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_protocol::models::ExecutedToolCall;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::models::ToolResultBody;
+use omc_api::AuthProvider;
+use omc_api::Provider;
+use omc_api::ResponseCreateWsRequest;
+use omc_api::ResponseEvent;
+use omc_api::ResponsesWebsocketClient;
+use omc_api::ResponsesWsRequest;
+use omc_api::RetryConfig;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_protocol::models::ExecutedToolCall;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::models::ToolResultBody;
 use futures::StreamExt;
 use http::HeaderMap;
 use pretty_assertions::assert_eq;
@@ -31,7 +31,7 @@ use serde_json::json;
 struct NoAuth;
 
 impl AuthProvider for NoAuth {
-    fn add_auth_headers(&self, _headers: &mut HeaderMap) -> Result<(), codex_api::AuthError> {
+    fn add_auth_headers(&self, _headers: &mut HeaderMap) -> Result<(), omc_api::AuthError> {
         Ok(())
     }
 }
@@ -176,7 +176,7 @@ async fn connector_results_reach_websocket_without_payload_logs() -> Result<()> 
         while let Some(event) = events.next().await {
             completed |= matches!(event?, ResponseEvent::Completed { .. });
         }
-        Ok::<_, codex_api::ApiError>(completed)
+        Ok::<_, omc_api::ApiError>(completed)
     })
     .await??;
     assert!(completed, "native client must receive completion");

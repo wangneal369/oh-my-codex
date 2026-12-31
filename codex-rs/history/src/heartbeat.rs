@@ -1,8 +1,8 @@
 //! Identifies host-marked heartbeat inputs and their exact saved instruction bodies.
 //! Unknown origins, extra content, oversized inputs and unfamiliar wrappers stay unchanged.
 
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;

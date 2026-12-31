@@ -2,7 +2,7 @@
 
 use super::claim;
 use super::read;
-use codex_network_proxy::PROXY_ATTRIBUTION_TOKEN_ENV_KEY;
+use omc_network_proxy::PROXY_ATTRIBUTION_TOKEN_ENV_KEY;
 use pretty_assertions::assert_eq;
 use rustix::fs::MemfdFlags;
 use rustix::fs::SealFlags;

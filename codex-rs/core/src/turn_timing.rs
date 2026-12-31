@@ -6,23 +6,23 @@ use std::time::Instant;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
-use codex_analytics::IncompleteReason;
-use codex_analytics::TurnProfile;
-use codex_otel::SessionTelemetry;
-use codex_otel::TURN_PRE_SAMPLING_DURATION_METRIC;
-use codex_otel::TURN_TTFM_DURATION_METRIC;
-use codex_protocol::ThreadId;
-use codex_protocol::items::TurnItem;
-use codex_protocol::models::ResponseItem;
+use omc_analytics::IncompleteReason;
+use omc_analytics::TurnProfile;
+use omc_otel::SessionTelemetry;
+use omc_otel::TURN_PRE_SAMPLING_DURATION_METRIC;
+use omc_otel::TURN_TTFM_DURATION_METRIC;
+use omc_protocol::ThreadId;
+use omc_protocol::items::TurnItem;
+use omc_protocol::models::ResponseItem;
 use tokio::sync::Mutex;
 
 use crate::ResponseEvent;
 use crate::session::turn_context::TurnContext;
 use crate::stream_events_utils::raw_assistant_output_text_from_item;
-use codex_utils_critical_path::CriticalPath;
-use codex_utils_critical_path::EngineTiming;
-use codex_utils_critical_path::SamplingExecution;
-use codex_utils_critical_path::WorkKind;
+use omc_utils_critical_path::CriticalPath;
+use omc_utils_critical_path::EngineTiming;
+use omc_utils_critical_path::SamplingExecution;
+use omc_utils_critical_path::WorkKind;
 
 // Reuse the finalized analytics counters instead of counting sampled child spans.
 // Recovery can complete the same turn ID again, so consumers must retain the
@@ -34,7 +34,7 @@ pub(crate) fn record_terminal_turn_profile(
 ) {
     if !matches!(
         profile.critical_path,
-        codex_analytics::TurnCriticalPath::Disabled
+        omc_analytics::TurnCriticalPath::Disabled
     ) {
         turn.turn_timing_state
             .critical_path_metrics
@@ -336,7 +336,7 @@ impl TurnProfileTimingGuard {
         self.resampled = true;
     }
 
-    pub(crate) fn set_engine_timing(&mut self, timing: Option<codex_api::ResponseEngineDurations>) {
+    pub(crate) fn set_engine_timing(&mut self, timing: Option<omc_api::ResponseEngineDurations>) {
         self.engine_timing = timing.map(|timing| EngineTiming {
             ttft: timing.ttft,
             generation: timing.generation,
@@ -607,13 +607,13 @@ pub(crate) fn response_item_records_turn_ttft(item: &ResponseItem) -> bool {
             summary, content, ..
         } => {
             summary.iter().any(|entry| match entry {
-                codex_protocol::models::ReasoningItemReasoningSummary::SummaryText { text } => {
+                omc_protocol::models::ReasoningItemReasoningSummary::SummaryText { text } => {
                     !text.is_empty()
                 }
             }) || content.as_ref().is_some_and(|entries| {
                 entries.iter().any(|entry| match entry {
-                    codex_protocol::models::ReasoningItemContent::ReasoningText { text }
-                    | codex_protocol::models::ReasoningItemContent::Text { text } => {
+                    omc_protocol::models::ReasoningItemContent::ReasoningText { text }
+                    | omc_protocol::models::ReasoningItemContent::Text { text } => {
                         !text.is_empty()
                     }
                 })

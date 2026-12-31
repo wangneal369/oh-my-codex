@@ -1,10 +1,10 @@
 use super::agent;
 use crate::memory_root;
-use codex_model_provider::create_model_provider;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::permissions::PROTECTED_METADATA_PATH_NAMES;
+use omc_model_provider::create_model_provider;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::permissions::PROTECTED_METADATA_PATH_NAMES;
 use core_test_support::responses::start_mock_server;
 use core_test_support::test_codex::test_codex;
 use pretty_assertions::assert_eq;
@@ -21,7 +21,7 @@ async fn consolidation_rebinds_workspace_roots_to_memory_root() -> anyhow::Resul
         .with_home(home)
         .with_config(move |config| {
             config.workspace_roots.push(
-                codex_utils_absolute_path::AbsolutePathBuf::from_absolute_path(parent_extra_root)
+                omc_utils_absolute_path::AbsolutePathBuf::from_absolute_path(parent_extra_root)
                     .expect("temporary directory is absolute"),
             );
             config.workspace_roots_explicit = false;

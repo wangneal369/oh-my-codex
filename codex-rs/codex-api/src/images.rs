@@ -1,4 +1,4 @@
-use codex_protocol::models::ImageReference;
+use omc_protocol::models::ImageReference;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;

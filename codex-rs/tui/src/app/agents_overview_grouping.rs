@@ -14,7 +14,7 @@ use crate::app_event_sender::AppEventSender;
 use crate::legacy_core::config::edit::ConfigEdit;
 use crate::legacy_core::config::edit::ConfigEditsBuilder;
 use crate::thread_label::ThreadLabelStyle;
-use codex_app_server_protocol::Thread;
+use omc_app_server_protocol::Thread;
 use std::collections::HashMap;
 use std::collections::VecDeque;
 use std::path::Path;
@@ -115,23 +115,23 @@ pub(in crate::app) enum AgentsOverviewGrouping {
     Model,
 }
 
-impl From<codex_config::types::AgentsOverviewGrouping> for AgentsOverviewGrouping {
-    fn from(grouping: codex_config::types::AgentsOverviewGrouping) -> Self {
+impl From<omc_config::types::AgentsOverviewGrouping> for AgentsOverviewGrouping {
+    fn from(grouping: omc_config::types::AgentsOverviewGrouping) -> Self {
         match grouping {
-            codex_config::types::AgentsOverviewGrouping::Project => Self::Project,
-            codex_config::types::AgentsOverviewGrouping::Status => Self::Status,
-            codex_config::types::AgentsOverviewGrouping::Model => Self::Model,
+            omc_config::types::AgentsOverviewGrouping::Project => Self::Project,
+            omc_config::types::AgentsOverviewGrouping::Status => Self::Status,
+            omc_config::types::AgentsOverviewGrouping::Model => Self::Model,
         }
     }
 }
 
 impl AgentsOverviewGrouping {
-    pub(super) fn persisted(self) -> Option<codex_config::types::AgentsOverviewGrouping> {
+    pub(super) fn persisted(self) -> Option<omc_config::types::AgentsOverviewGrouping> {
         match self {
-            Self::Project => Some(codex_config::types::AgentsOverviewGrouping::Project),
+            Self::Project => Some(omc_config::types::AgentsOverviewGrouping::Project),
             Self::Directory => None,
-            Self::Status => Some(codex_config::types::AgentsOverviewGrouping::Status),
-            Self::Model => Some(codex_config::types::AgentsOverviewGrouping::Model),
+            Self::Status => Some(omc_config::types::AgentsOverviewGrouping::Status),
+            Self::Model => Some(omc_config::types::AgentsOverviewGrouping::Model),
         }
     }
 }
@@ -245,7 +245,7 @@ impl AgentsOverviewState {
             .retain(|_, group| group.is_none());
     }
 
-    pub(in super::super) fn new(grouping: codex_config::types::AgentsOverviewGrouping) -> Self {
+    pub(in super::super) fn new(grouping: omc_config::types::AgentsOverviewGrouping) -> Self {
         let state = Self::default();
         state
             .view_state
@@ -259,7 +259,7 @@ impl AgentsOverviewState {
 impl App {
     pub(in super::super) async fn persist_agents_overview_grouping(
         &mut self,
-        grouping: codex_config::types::AgentsOverviewGrouping,
+        grouping: omc_config::types::AgentsOverviewGrouping,
     ) {
         self.local_settings.tui.agents_overview_grouping = grouping;
         let edit = ConfigEdit::SetPath {

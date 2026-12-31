@@ -1,11 +1,11 @@
 use super::*;
 use crate::status::StatusAccountDisplay;
 use assert_matches::assert_matches;
-use codex_config::types::ModelAvailabilityNuxConfig;
-use codex_model_provider::create_model_provider;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::openai_models::ModelAvailabilityNux;
+use omc_config::types::ModelAvailabilityNuxConfig;
+use omc_model_provider::create_model_provider;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::openai_models::ModelAvailabilityNux;
 use pretty_assertions::assert_eq;
 use tokio::sync::mpsc::unbounded_channel;
 
@@ -138,10 +138,10 @@ async fn model_picker_refresh_updates_app_catalog_from_app_server() -> Result<()
             .is_default
             .then(|| ServiceTier::Fast.request_value().to_string());
         model.available_access_programs =
-            Some(codex_protocol::openai_models::ModelAccessPrograms {
+            Some(omc_protocol::openai_models::ModelAccessPrograms {
                 daybreak_availability: Default::default(),
                 has_unknown_cyber_programs: false,
-                cyber: vec![codex_protocol::turn_input::CyberAccessProgram::Standard],
+                cyber: vec![omc_protocol::turn_input::CyberAccessProgram::Standard],
             });
     }
     let expected = models.clone();
@@ -212,7 +212,7 @@ async fn model_picker_refresh_updates_app_catalog_from_app_server() -> Result<()
     alternate.default_service_tier = None;
     alternate.show_in_picker = true;
     alternate.supported_reasoning_efforts.push(
-        codex_protocol::openai_models::ReasoningEffortPreset {
+        omc_protocol::openai_models::ReasoningEffortPreset {
             effort: ReasoningEffortConfig::Persistent,
             description: "Continue working".into(),
         },
@@ -823,8 +823,8 @@ async fn model_migration_prompt_shows_for_hidden_model() {
 }
 
 fn set_cached_chatgpt_model(app: &mut App) {
-    use codex_app_server_protocol::AuthMode;
-    use codex_protocol::account::PlanType;
+    use omc_app_server_protocol::AuthMode;
+    use omc_protocol::account::PlanType;
 
     app.thread_ledger.current_mut().chat_widget.update_account_state(
         crate::app_server_session::status_account_display_from_auth_mode(
@@ -845,12 +845,12 @@ fn set_cached_chatgpt_model(app: &mut App) {
 
 #[tokio::test]
 async fn routing_ready_catalog_enables_reasoning_before_first_prompt() -> Result<()> {
-    use codex_app_server_client::AppServerEvent;
-    use codex_app_server_protocol::AccountUpdateReason;
-    use codex_app_server_protocol::AccountUpdatedNotification;
-    use codex_app_server_protocol::AuthMode;
-    use codex_protocol::account::PlanType;
-    use codex_protocol::openai_models::ReasoningEffort;
+    use omc_app_server_client::AppServerEvent;
+    use omc_app_server_protocol::AccountUpdateReason;
+    use omc_app_server_protocol::AccountUpdatedNotification;
+    use omc_app_server_protocol::AuthMode;
+    use omc_protocol::account::PlanType;
+    use omc_protocol::openai_models::ReasoningEffort;
     use crossterm::event::KeyCode;
     use crossterm::event::KeyEvent;
     use crossterm::event::KeyModifiers;
@@ -965,11 +965,11 @@ async fn routing_ready_catalog_enables_reasoning_before_first_prompt() -> Result
 
 #[tokio::test]
 async fn startup_catalog_reply_expires_on_account_or_provider_change() -> Result<()> {
-    use codex_app_server_client::AppServerEvent;
-    use codex_app_server_protocol::AccountUpdateReason;
-    use codex_app_server_protocol::AccountUpdatedNotification;
-    use codex_app_server_protocol::AuthMode;
-    use codex_protocol::account::PlanType;
+    use omc_app_server_client::AppServerEvent;
+    use omc_app_server_protocol::AccountUpdateReason;
+    use omc_app_server_protocol::AccountUpdatedNotification;
+    use omc_app_server_protocol::AuthMode;
+    use omc_protocol::account::PlanType;
 
     for switch_provider in [false, true] {
         let (mut app, mut events, _ops) = make_test_app_with_channels().await;

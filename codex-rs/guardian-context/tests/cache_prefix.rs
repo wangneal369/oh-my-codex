@@ -1,48 +1,48 @@
 //! Exercises cache-prefix and evidence integrity through public collection and composition.
 
-use codex_context_fragments::ContextualUserFragment;
-use codex_guardian_context::ActionPresentation;
-use codex_guardian_context::AudioTranscript;
-use codex_guardian_context::ContextBudgeting;
-use codex_guardian_context::ContextPresentation;
-use codex_guardian_context::ContextProfile;
-use codex_guardian_context::ContextTarget;
-use codex_guardian_context::DEFAULT_MAX_INPUT_TOKENS;
-use codex_guardian_context::ElasticBudgetConfig;
-use codex_guardian_context::ElasticSection;
-use codex_guardian_context::ElasticSectionLimits;
-use codex_guardian_context::GuardianRootMessage;
-use codex_guardian_context::PlannedAction;
-use codex_guardian_context::PlannedActionKind;
-use codex_guardian_context::PreviousReviews;
-use codex_guardian_context::RequestBudget;
-use codex_guardian_context::SectionHistory;
-use codex_guardian_context::SectionInput;
-use codex_guardian_context::TranscriptFormat;
-use codex_guardian_context::TranscriptMode;
-use codex_guardian_context::TranscriptSelection;
-use codex_guardian_context::TrustedSkills;
-use codex_guardian_context::TrustedTool;
-use codex_guardian_context::TrustedToolSource;
-use codex_guardian_context::collect_verified_answer_candidates;
-use codex_guardian_context::default_registry;
-use codex_guardian_context::prepare_async_context;
-use codex_guardian_context::prepare_context;
-use codex_guardian_context::render_original_verified_answer;
-use codex_history::RetainedContext;
-use codex_history::RetainedContextEvent;
-use codex_history::RetainedInputSource;
-use codex_history::RetainedUserMessage;
-use codex_history::VerifiedAnswer;
-use codex_history::VerifiedQuestionAnswer;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::user_input::UserInput;
+use omc_context_fragments::ContextualUserFragment;
+use omc_guardian_context::ActionPresentation;
+use omc_guardian_context::AudioTranscript;
+use omc_guardian_context::ContextBudgeting;
+use omc_guardian_context::ContextPresentation;
+use omc_guardian_context::ContextProfile;
+use omc_guardian_context::ContextTarget;
+use omc_guardian_context::DEFAULT_MAX_INPUT_TOKENS;
+use omc_guardian_context::ElasticBudgetConfig;
+use omc_guardian_context::ElasticSection;
+use omc_guardian_context::ElasticSectionLimits;
+use omc_guardian_context::GuardianRootMessage;
+use omc_guardian_context::PlannedAction;
+use omc_guardian_context::PlannedActionKind;
+use omc_guardian_context::PreviousReviews;
+use omc_guardian_context::RequestBudget;
+use omc_guardian_context::SectionHistory;
+use omc_guardian_context::SectionInput;
+use omc_guardian_context::TranscriptFormat;
+use omc_guardian_context::TranscriptMode;
+use omc_guardian_context::TranscriptSelection;
+use omc_guardian_context::TrustedSkills;
+use omc_guardian_context::TrustedTool;
+use omc_guardian_context::TrustedToolSource;
+use omc_guardian_context::collect_verified_answer_candidates;
+use omc_guardian_context::default_registry;
+use omc_guardian_context::prepare_async_context;
+use omc_guardian_context::prepare_context;
+use omc_guardian_context::render_original_verified_answer;
+use omc_history::RetainedContext;
+use omc_history::RetainedContextEvent;
+use omc_history::RetainedInputSource;
+use omc_history::RetainedUserMessage;
+use omc_history::VerifiedAnswer;
+use omc_history::VerifiedQuestionAnswer;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::user_input::UserInput;
 
-use codex_thread_context_ids_test_support::thread_context_ids;
+use omc_thread_context_ids_test_support::thread_context_ids;
 use pretty_assertions::assert_eq;
 
 struct History<'a> {
@@ -59,7 +59,7 @@ impl SectionHistory for History<'_> {
     fn audio_transcripts_for<'a>(
         &'a self,
         item: &'a ResponseItem,
-        _metadata: Option<&'a codex_history::CodexHarnessMetadata>,
+        _metadata: Option<&'a omc_history::CodexHarnessMetadata>,
     ) -> Box<dyn Iterator<Item = AudioTranscript<'a>> + Send + 'a> {
         Box::new(self.audio.iter().filter_map(move |(source, transcript)| {
             std::ptr::eq(*source, item).then_some(*transcript)
@@ -93,7 +93,7 @@ fn changing_retained_context_and_attestations_preserves_history_before_the_curre
     retained.record_user_message(
         RetainedUserMessage {
             phase: None,
-            origin: codex_history::UserInputOrigin::User,
+            origin: omc_history::UserInputOrigin::User,
             turn_id: "turn-1".to_owned(),
             message_id: None,
             text: instruction.to_owned(),
@@ -127,7 +127,7 @@ fn changing_retained_context_and_attestations_preserves_history_before_the_curre
                 retained.record_assistant_message(
                     RetainedUserMessage {
                         phase: None,
-                        origin: codex_history::UserInputOrigin::User,
+                        origin: omc_history::UserInputOrigin::User,
                         turn_id: "turn-1".to_owned(),
                         message_id: Some(format!("assistant-{generation}")),
                         text: assistant_text.clone(),
@@ -138,7 +138,7 @@ fn changing_retained_context_and_attestations_preserves_history_before_the_curre
                 );
             }
             let reviews =
-                PreviousReviews::try_from_fragments(vec![codex_guardian_context::PreviousReview {
+                PreviousReviews::try_from_fragments(vec![omc_guardian_context::PreviousReview {
                     id: thread_context_ids().next_item("review"),
                     fragment: format!("Host-attested decision {generation}: denied."),
                 }])
@@ -182,7 +182,7 @@ fn changing_retained_context_and_attestations_preserves_history_before_the_curre
                 &profile,
                 /*entry_number_offset*/ 0,
                 ContextPresentation::Async,
-                codex_guardian_context::ContextBudgeting::Fixed,
+                omc_guardian_context::ContextBudgeting::Fixed,
                 &[],
             )
             .unwrap();
@@ -582,6 +582,6 @@ fn completed_audio_uses_its_own_budget_and_preserves_the_delta_cursor() {
     };
     assert_eq!(
         entry.content,
-        codex_guardian_context::TranscriptContent::Text("Describe the sources.".to_owned())
+        omc_guardian_context::TranscriptContent::Text("Describe the sources.".to_owned())
     );
 }

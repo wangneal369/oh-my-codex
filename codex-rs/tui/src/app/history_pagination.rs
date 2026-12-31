@@ -13,8 +13,8 @@ use crate::pager_overlay::TranscriptHistoryState;
 use crate::thread_transcript::RawReasoningVisibility;
 use crate::thread_transcript::TranscriptCells;
 use crate::thread_transcript::thread_items_to_transcript_cells;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::ThreadItemsListResponse;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::ThreadItemsListResponse;
 
 #[path = "history_completion.rs"]
 mod completion;
@@ -89,7 +89,7 @@ impl App {
             if check.is_some() {
                 params.cursor = None;
                 params.limit = Some(1);
-                params.sort_direction = Some(codex_app_server_protocol::SortDirection::Asc);
+                params.sort_direction = Some(omc_app_server_protocol::SortDirection::Asc);
             }
             let read = request_handle.request_typed::<ThreadItemsListResponse>(
                 ClientRequest::ThreadItemsList { request_id, params },
@@ -190,7 +190,7 @@ impl App {
                 store.turns.clone(),
             )
         };
-        use codex_app_server_protocol::TurnItemsView;
+        use omc_app_server_protocol::TurnItemsView;
         let rendered = turns
             .iter()
             .filter(|turn| turn.items.is_empty() && turn.items_view != TurnItemsView::NotLoaded)
@@ -389,7 +389,7 @@ impl App {
             }
             if turn.status == TurnStatus::Interrupted
                 && (!preloaded
-                    || turn.items_view != codex_app_server_protocol::TurnItemsView::NotLoaded)
+                    || turn.items_view != omc_app_server_protocol::TurnItemsView::NotLoaded)
                 && !self.thread_ledger.side_threads.contains_key(&thread_id)
             {
                 cells.push(Arc::new(history_cell::InterruptionNotice(Some(
@@ -688,7 +688,7 @@ pub(super) fn merge_older_turns(current_turns: &mut Vec<Turn>, mut older_turns: 
             .into_iter()
             .filter(|item| !current.items.iter().any(|known| known.id() == item.id()))
             .collect::<Vec<_>>();
-        if current.items_view == codex_app_server_protocol::TurnItemsView::NotLoaded {
+        if current.items_view == omc_app_server_protocol::TurnItemsView::NotLoaded {
             current.items_view = turn.items_view;
         }
         current.items.splice(0..0, items);

@@ -9,12 +9,12 @@ pub use crate::guardian::prepare_review_prewarm;
 pub use crate::mcp_tool_call::conversation_history::conversation_history_tools;
 
 use crate::session::session::Session;
-use codex_history::RolloutItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::GuardianResponseAttribution;
-use codex_protocol::protocol::RawResponseCompletedEvent;
-use codex_protocol::protocol::TokenUsage;
+use omc_history::RolloutItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::GuardianResponseAttribution;
+use omc_protocol::protocol::RawResponseCompletedEvent;
+use omc_protocol::protocol::TokenUsage;
 use std::sync::Arc;
 use std::sync::Weak;
 
@@ -70,14 +70,14 @@ pub enum ReviewRetrieval {
 /// How the host requests review of a single recorded tool call.
 pub enum RecordedReviewMode {
     Transcript {
-        root_evidence: Option<codex_app_server_protocol::GuardianRootEvidence>,
+        root_evidence: Option<omc_app_server_protocol::GuardianRootEvidence>,
     },
     /// Route pending history under the recorded review deadline.
-    Attached(codex_extension_api::ExtensionFuture<'static, Result<(), ReviewPreparationError>>),
+    Attached(omc_extension_api::ExtensionFuture<'static, Result<(), ReviewPreparationError>>),
 }
 
 impl RecordedReviewMode {
-    pub(crate) fn root_evidence(&self) -> Option<&codex_app_server_protocol::GuardianRootEvidence> {
+    pub(crate) fn root_evidence(&self) -> Option<&omc_app_server_protocol::GuardianRootEvidence> {
         match self {
             Self::Transcript { root_evidence } => root_evidence.as_ref(),
             Self::Attached(_) => None,
@@ -89,12 +89,12 @@ impl RecordedReviewMode {
 #[derive(Debug, PartialEq, Eq)]
 pub struct GuardianReviewResult {
     pub call_id: String,
-    pub assessment: codex_guardian_reviewer::GuardianAssessment,
+    pub assessment: omc_guardian_reviewer::GuardianAssessment,
 }
 
 /// Scope backend reviewer attribution to the provider-selected Guardian model.
 pub fn reviewer_headers(config: &crate::config::Config) -> crate::CodexResponsesHeaders {
-    let provider = codex_model_provider::create_model_provider(
+    let provider = omc_model_provider::create_model_provider(
         config.model_provider.clone(),
         /*auth_manager*/ None,
     );
@@ -162,13 +162,13 @@ pub trait AttachedReviewer: Send + Sync {
     /// Resolve the worker's currently loaded root. The root actor uses its own reset signal.
     fn root_thread(
         &self,
-    ) -> codex_extension_api::ExtensionFuture<'_, Option<std::sync::Arc<crate::CodexThread>>>;
+    ) -> omc_extension_api::ExtensionFuture<'_, Option<std::sync::Arc<crate::CodexThread>>>;
 
     fn prepare<'a>(
         &'a self,
         setup: &'a PreparedGuardianContext,
         cancel: &'a tokio_util::sync::CancellationToken,
-    ) -> codex_extension_api::ExtensionFuture<
+    ) -> omc_extension_api::ExtensionFuture<
         'a,
         Result<Box<dyn PreparedAssessment>, ReviewPreparationError>,
     >;
@@ -196,14 +196,14 @@ pub trait PreparedAssessment: Send + Sync {
     }
     fn runtime(&self) -> &GuardianReviewSession;
     /// How the reviewer was acquired for this request.
-    fn session_kind(&self) -> codex_analytics::GuardianReviewSessionKind;
+    fn session_kind(&self) -> omc_analytics::GuardianReviewSessionKind;
     /// A fork can start either cold or with a prior completed review.
     fn has_prior_review_context(&self) -> bool;
     fn take_optional_inputs(&mut self) -> OptionalReviewInputs;
     /// The count excludes the required action and any omission notice.
     fn finish(
         self: Box<Self>,
-        disposition: codex_guardian_reviewer::SessionDisposition,
+        disposition: omc_guardian_reviewer::SessionDisposition,
         included: usize,
     );
 }
@@ -213,13 +213,13 @@ pub trait ShadowMail: Send + Sync {
     fn review<'a>(
         &'a self,
         review_id: &'a str,
-        start: codex_protocol::turn_input::TurnStartOptions,
+        start: omc_protocol::turn_input::TurnStartOptions,
         deny_threshold_basis_points: Option<u16>,
-        action: Vec<codex_protocol::models::ResponseItem>,
+        action: Vec<omc_protocol::models::ResponseItem>,
         transcript: Option<Arc<ShadowTranscript>>,
-    ) -> codex_extension_api::ExtensionFuture<
+    ) -> omc_extension_api::ExtensionFuture<
         'a,
-        codex_guardian_reviewer::GuardianReviewSessionOutcome,
+        omc_guardian_reviewer::GuardianReviewSessionOutcome,
     >;
 }
 
@@ -228,7 +228,7 @@ pub trait ShadowEvidenceSource: Send + Sync {
     /// Select the acting agent's capture for the admitted requests, in mailbox order.
     fn transcript(
         &self,
-        mail: &[&codex_protocol::protocol::InterAgentCommunication],
+        mail: &[&omc_protocol::protocol::InterAgentCommunication],
     ) -> Option<Arc<ShadowTranscript>>;
 
     /// Check for pending posts without reading their text or budgeting a request.
@@ -240,7 +240,7 @@ pub trait ShadowEvidenceSource: Send + Sync {
         &self,
         recorded: usize,
         available: usize,
-    ) -> codex_extension_api::ExtensionFuture<'_, anyhow::Result<OptionalReviewInputs>>;
+    ) -> omc_extension_api::ExtensionFuture<'_, anyhow::Result<OptionalReviewInputs>>;
 }
 
 // Leave space for the envelope when Core retains unsampled mail during compaction.

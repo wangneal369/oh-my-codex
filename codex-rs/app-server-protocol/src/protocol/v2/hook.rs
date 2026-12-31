@@ -1,17 +1,17 @@
 use super::shared::v2_enum_from_core;
 use crate::JsonSchema;
 use crate::TS;
-use codex_protocol::protocol::HookEventName as CoreHookEventName;
-use codex_protocol::protocol::HookExecutionMode as CoreHookExecutionMode;
-use codex_protocol::protocol::HookHandlerType as CoreHookHandlerType;
-use codex_protocol::protocol::HookOutputEntry as CoreHookOutputEntry;
-use codex_protocol::protocol::HookOutputEntryKind as CoreHookOutputEntryKind;
-use codex_protocol::protocol::HookRunStatus as CoreHookRunStatus;
-use codex_protocol::protocol::HookRunSummary as CoreHookRunSummary;
-use codex_protocol::protocol::HookScope as CoreHookScope;
-use codex_protocol::protocol::HookSource as CoreHookSource;
-use codex_protocol::protocol::HookTrustStatus as CoreHookTrustStatus;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_protocol::protocol::HookEventName as CoreHookEventName;
+use omc_protocol::protocol::HookExecutionMode as CoreHookExecutionMode;
+use omc_protocol::protocol::HookHandlerType as CoreHookHandlerType;
+use omc_protocol::protocol::HookOutputEntry as CoreHookOutputEntry;
+use omc_protocol::protocol::HookOutputEntryKind as CoreHookOutputEntryKind;
+use omc_protocol::protocol::HookRunStatus as CoreHookRunStatus;
+use omc_protocol::protocol::HookRunSummary as CoreHookRunSummary;
+use omc_protocol::protocol::HookScope as CoreHookScope;
+use omc_protocol::protocol::HookSource as CoreHookSource;
+use omc_protocol::protocol::HookTrustStatus as CoreHookTrustStatus;
+use omc_utils_path_uri::LegacyAppPathString;
 use serde::Deserialize;
 use serde::Serialize;
 

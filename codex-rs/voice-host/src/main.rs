@@ -34,10 +34,10 @@ use std::path::Path;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use codex_realtime_webrtc::HelperExitStage;
-use codex_realtime_webrtc::Message;
-use codex_realtime_webrtc::encode_frame;
-use codex_realtime_webrtc::read_message;
+use omc_realtime_webrtc::HelperExitStage;
+use omc_realtime_webrtc::Message;
+use omc_realtime_webrtc::encode_frame;
+use omc_realtime_webrtc::read_message;
 use service_failure::ServiceFailure;
 
 const DEVICE_SERVICE_INTERVAL: Duration = Duration::from_millis(/*millis*/ 5);
@@ -48,7 +48,7 @@ const BUILD_COMMIT: &str = match option_env!("STABLE_GIT_COMMIT") {
 };
 
 fn main() {
-    codex_process_hardening::pre_main_hardening();
+    omc_process_hardening::pre_main_hardening();
     let mut args = std::env::args_os().skip(/*n*/ 1);
     match (args.next(), args.next()) {
         (Some(arg), None) if arg == "--build-commit" => println!("{BUILD_COMMIT}"),
@@ -204,7 +204,7 @@ fn run(
             }
             Ok(Message::ClaimVoice { lock_path }) if voice_lock.is_none() => {
                 phase.set(HelperExitStage::Transport);
-                let file = codex_realtime_webrtc::open_voice_lock(Path::new(&lock_path))?;
+                let file = omc_realtime_webrtc::open_voice_lock(Path::new(&lock_path))?;
                 file.lock()?;
                 voice_lock = Some(file);
                 Message::VoiceClaimed {}

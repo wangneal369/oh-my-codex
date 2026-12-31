@@ -8,39 +8,39 @@ use std::path::PathBuf;
 use std::process::Stdio;
 
 use anyhow::Context as _;
-use codex_config::CloudConfigBundleLoader;
-use codex_config::LoaderOverrides;
-use codex_core::config::Config;
-use codex_core::config::ConfigBuilder;
-use codex_core::config::ConfigOverrides;
-use codex_core::config::NetworkProxyAuditMetadata;
-use codex_core::config::find_codex_home;
-use codex_core::exec_env::create_env;
+use omc_config::CloudConfigBundleLoader;
+use omc_config::LoaderOverrides;
+use omc_core::config::Config;
+use omc_core::config::ConfigBuilder;
+use omc_core::config::ConfigOverrides;
+use omc_core::config::NetworkProxyAuditMetadata;
+use omc_core::config::find_codex_home;
+use omc_core::exec_env::create_env;
 #[cfg(target_os = "macos")]
-use codex_core::spawn::CODEX_SANDBOX_ENV_VAR;
-use codex_core::spawn::CODEX_SANDBOX_NETWORK_DISABLED_ENV_VAR;
-use codex_core::windows_sandbox::local_binding_policy_for_sandbox;
+use omc_core::spawn::CODEX_SANDBOX_ENV_VAR;
+use omc_core::spawn::CODEX_SANDBOX_NETWORK_DISABLED_ENV_VAR;
+use omc_core::windows_sandbox::local_binding_policy_for_sandbox;
 #[cfg(target_os = "linux")]
-use codex_network_proxy::CredentialFileExtraction;
-use codex_protocol::config_types::SandboxMode;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::models::SandboxEnforcement;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_sandboxing::SandboxCommand;
-use codex_sandboxing::SandboxExecutables;
-use codex_sandboxing::SandboxManager;
-use codex_sandboxing::SandboxNetwork;
-use codex_sandboxing::SandboxSelection;
-use codex_sandboxing::SandboxTransformRequest;
-use codex_sandboxing::SandboxType as SandboxBackend;
-use codex_sandboxing::SandboxType::WindowsMxc;
+use omc_network_proxy::CredentialFileExtraction;
+use omc_protocol::config_types::SandboxMode;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::models::SandboxEnforcement;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_sandboxing::SandboxCommand;
+use omc_sandboxing::SandboxExecutables;
+use omc_sandboxing::SandboxManager;
+use omc_sandboxing::SandboxNetwork;
+use omc_sandboxing::SandboxSelection;
+use omc_sandboxing::SandboxTransformRequest;
+use omc_sandboxing::SandboxType as SandboxBackend;
+use omc_sandboxing::SandboxType::WindowsMxc;
 #[cfg(target_os = "linux")]
-use codex_sandboxing::linux::credential_files;
-use codex_sandboxing::managed_proxy_routing_for_windows_sandbox;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_cli::CliConfigOverrides;
-use codex_utils_path_uri::PathUri;
+use omc_sandboxing::linux::credential_files;
+use omc_sandboxing::managed_proxy_routing_for_windows_sandbox;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_cli::CliConfigOverrides;
+use omc_utils_path_uri::PathUri;
 use tokio::process::Child;
 use tokio::process::Command as TokioCommand;
 use toml::Value as TomlValue;
@@ -276,7 +276,7 @@ pub struct StartedSandboxChild {
     child: Child,
     #[cfg(target_os = "linux")]
     credential_launch: Option<credential_files::Launch>,
-    _network_proxy: Option<codex_core::config::StartedNetworkProxy>,
+    _network_proxy: Option<omc_core::config::StartedNetworkProxy>,
     #[cfg(target_os = "macos")]
     denial_logger: Option<DenialLogger>,
 }
@@ -335,7 +335,7 @@ async fn start_command_under_sandbox(
         .sandbox_state
         .sandbox_state_json
         .as_deref()
-        .map(serde_json::from_str::<codex_mcp::SandboxState>)
+        .map(serde_json::from_str::<omc_mcp::SandboxState>)
         .transpose()
         .map_err(|err| anyhow::anyhow!("invalid --sandbox-state-json value: {err}"))?;
     let sandbox_state_readable_root = config_options
@@ -454,7 +454,7 @@ async fn start_command_under_sandbox(
                     .permissions
                     .network
                     .as_ref()
-                    .is_some_and(codex_core::config::NetworkProxySpec::transparent_tcp)
+                    .is_some_and(omc_core::config::NetworkProxySpec::transparent_tcp)
         }
         #[cfg(target_os = "macos")]
         SandboxType::Seatbelt => false,
@@ -513,7 +513,7 @@ async fn start_command_under_sandbox(
     {
         Some(
             spec.start_proxy(
-                codex_core::NetworkProxyHosting::Local,
+                omc_core::NetworkProxyHosting::Local,
                 &permission_profile,
                 managed_proxy_routing_for_windows_sandbox(windows_sandbox_type),
                 local_binding_policy_for_sandbox(windows_sandbox_type, Some(std::env::consts::OS)),
@@ -530,7 +530,7 @@ async fn start_command_under_sandbox(
     };
     let network = network_proxy
         .as_ref()
-        .map(codex_core::config::StartedNetworkProxy::proxy);
+        .map(omc_core::config::StartedNetworkProxy::proxy);
     #[cfg(target_os = "linux")]
     let credential_proxy = if rules.is_empty() {
         None
@@ -550,7 +550,7 @@ async fn start_command_under_sandbox(
             .as_ref()
             .context("credential files require a managed network proxy")?;
         Some(proxy.for_execution(
-            codex_exec_server::LOCAL_ENVIRONMENT_ID,
+            omc_exec_server::LOCAL_ENVIRONMENT_ID,
             "sandbox",
             uuid::Uuid::new_v4().to_string(),
             /*environment_policy*/ None,
@@ -662,12 +662,12 @@ async fn run_command_under_windows_session(
     workspace_roots: Vec<AbsolutePathBuf>,
     env: std::collections::HashMap<String, String>,
 ) -> i32 {
-    use codex_core::windows_sandbox::WindowsSandboxLevelExt;
-    use codex_protocol::config_types::WindowsSandboxLevel;
-    use codex_windows_sandbox::WindowsSandboxProxySettingsMode;
-    use codex_windows_sandbox::WindowsSandboxSessionRequest;
-    use codex_windows_sandbox::resolve_windows_deny_read_paths;
-    use codex_windows_sandbox::spawn_windows_sandbox_session_for_level;
+    use omc_core::windows_sandbox::WindowsSandboxLevelExt;
+    use omc_protocol::config_types::WindowsSandboxLevel;
+    use omc_windows_sandbox::WindowsSandboxProxySettingsMode;
+    use omc_windows_sandbox::WindowsSandboxSessionRequest;
+    use omc_windows_sandbox::resolve_windows_deny_read_paths;
+    use omc_windows_sandbox::spawn_windows_sandbox_session_for_level;
 
     // Setup reconciles persistent deny ACLs against this list. An empty list
     // would discard the profile's denies, including on subsequent launches.
@@ -713,7 +713,7 @@ async fn run_command_under_windows_session(
         }
     };
 
-    codex_windows_sandbox::forward_sandbox_session_stdio(spawned).await
+    omc_windows_sandbox::forward_sandbox_session_stdio(spawned).await
 }
 
 async fn spawn_debug_sandbox_child(
@@ -868,8 +868,8 @@ fn cli_overrides_use_legacy_sandbox_mode(cli_overrides: &[(String, TomlValue)]) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use codex_config::ConfigRequirementsToml;
-    use codex_config::test_support::CloudConfigBundleFixture;
+    use omc_config::ConfigRequirementsToml;
+    use omc_config::test_support::CloudConfigBundleFixture;
     use pretty_assertions::assert_eq;
     use tempfile::TempDir;
 
@@ -1211,7 +1211,7 @@ enabled = true
             .permissions
             .permission_profile()
             .file_system_sandbox_policy();
-        let expected = codex_protocol::models::PermissionProfile::workspace_write()
+        let expected = omc_protocol::models::PermissionProfile::workspace_write()
             .file_system_sandbox_policy();
         assert!(
             expected

@@ -1,10 +1,10 @@
 //! Observe real dispatch, completion, cancellation, and nested code-mode execution.
 use super::*;
-use codex_extension_api::ToolDispatchInput;
-use codex_extension_api::ToolFinishInput;
-use codex_extension_api::ToolTimingBoundary;
-use codex_extension_api::ToolTimingInput;
-use codex_protocol::protocol::Op;
+use omc_extension_api::ToolDispatchInput;
+use omc_extension_api::ToolFinishInput;
+use omc_extension_api::ToolTimingBoundary;
+use omc_extension_api::ToolTimingInput;
+use omc_protocol::protocol::Op;
 use pretty_assertions::assert_eq;
 use test_case::test_case;
 

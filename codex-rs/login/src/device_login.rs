@@ -1,7 +1,7 @@
 //! Chooses whether to prefer device authorization in the current process.
 
 pub async fn prefer_device_login() -> bool {
-    if codex_terminal_detection::is_ssh_session()
+    if omc_terminal_detection::is_ssh_session()
         || cfg!(target_os = "linux")
             && !["DISPLAY", "WAYLAND_DISPLAY"]
                 .iter()

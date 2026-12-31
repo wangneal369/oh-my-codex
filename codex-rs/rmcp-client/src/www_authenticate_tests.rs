@@ -1,4 +1,4 @@
-use codex_exec_server::HttpHeader;
+use omc_exec_server::HttpHeader;
 use pretty_assertions::assert_eq;
 use rmcp::transport::auth::WWWAuthenticateParams;
 use tracing_test::traced_test;

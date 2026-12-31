@@ -3,9 +3,9 @@
 //! Checks clock rollback and restoration from durable history checkpoints.
 
 use super::ObservationClock;
-use codex_history::RolloutItem;
-use codex_protocol::realtime::RealtimeItem;
-use codex_protocol::realtime::RealtimeItemContent;
+use omc_history::RolloutItem;
+use omc_protocol::realtime::RealtimeItem;
+use omc_protocol::realtime::RealtimeItemContent;
 use pretty_assertions::assert_eq;
 
 #[test]

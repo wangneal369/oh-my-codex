@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::tui::MouseCapture;
-use codex_protocol::items::AsyncUserInputQuestion;
+use omc_protocol::items::AsyncUserInputQuestion;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum RecoveredAnswers {

@@ -9,35 +9,35 @@ use crate::config::config_fixture::load_base_config_in_cwd;
 use crate::config::resolve_bootstrap_auth_route_config;
 use crate::config::resolve_bootstrap_http_client_factory;
 use crate::config::resolve_bootstrap_respect_system_proxy;
-use codex_config::CONFIG_TOML_FILE;
-use codex_config::FeatureRequirementsToml;
-use codex_config::LoaderOverrides;
-use codex_config::RequirementSource;
-use codex_config::Sourced;
-use codex_config::config_toml::ConfigToml;
-use codex_config::loader::project_trust_key;
-use codex_config::permissions_toml::NetworkDomainPermissionToml;
-use codex_config::permissions_toml::NetworkDomainPermissionsToml;
-use codex_config::permissions_toml::NetworkMitmActionToml;
-use codex_config::permissions_toml::NetworkMitmHookToml;
-use codex_config::permissions_toml::NetworkMitmToml;
-use codex_config::permissions_toml::NetworkToml;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_config::types::SandboxWorkspaceWrite;
-use codex_config::types::WindowsSandboxModeToml;
-use codex_config::types::WindowsToml;
-use codex_features::Feature;
-use codex_network_proxy::ConfigState;
-use codex_network_proxy::NetworkMode;
-use codex_network_proxy::NetworkProxyConstraints;
-use codex_network_proxy::environment_policy_from_config;
-use codex_protocol::config_types::SandboxMode;
-use codex_protocol::models::ActivePermissionProfile;
-use codex_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
-use codex_protocol::models::ManagedFileSystemPermissions;
-use codex_protocol::models::PermissionProfile;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_utils_path_uri::Platform;
+use omc_config::CONFIG_TOML_FILE;
+use omc_config::FeatureRequirementsToml;
+use omc_config::LoaderOverrides;
+use omc_config::RequirementSource;
+use omc_config::Sourced;
+use omc_config::config_toml::ConfigToml;
+use omc_config::loader::project_trust_key;
+use omc_config::permissions_toml::NetworkDomainPermissionToml;
+use omc_config::permissions_toml::NetworkDomainPermissionsToml;
+use omc_config::permissions_toml::NetworkMitmActionToml;
+use omc_config::permissions_toml::NetworkMitmHookToml;
+use omc_config::permissions_toml::NetworkMitmToml;
+use omc_config::permissions_toml::NetworkToml;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_config::types::SandboxWorkspaceWrite;
+use omc_config::types::WindowsSandboxModeToml;
+use omc_config::types::WindowsToml;
+use omc_features::Feature;
+use omc_network_proxy::ConfigState;
+use omc_network_proxy::NetworkMode;
+use omc_network_proxy::NetworkProxyConstraints;
+use omc_network_proxy::environment_policy_from_config;
+use omc_protocol::config_types::SandboxMode;
+use omc_protocol::models::ActivePermissionProfile;
+use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
+use omc_protocol::models::ManagedFileSystemPermissions;
+use omc_protocol::models::PermissionProfile;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_utils_path_uri::Platform;
 use core_test_support::TempDirExt;
 use indexmap::IndexMap;
 use pretty_assertions::assert_eq;
@@ -560,23 +560,23 @@ respect_system_proxy = true
     assert!(config.respect_system_proxy);
     assert_eq!(
         config.http_client_factory().outbound_proxy_policy(),
-        codex_http_client::OutboundProxyPolicy::RespectSystemProxy
+        omc_http_client::OutboundProxyPolicy::RespectSystemProxy
     );
     assert_eq!(
         config
             .auth_route_config()
             .http_client_factory()
             .outbound_proxy_policy(),
-        codex_http_client::OutboundProxyPolicy::RespectSystemProxy
+        omc_http_client::OutboundProxyPolicy::RespectSystemProxy
     );
     assert_eq!(
         config
             .plugins_config_input()
             .remote_plugin_service_config(/*runtime_auth*/ None),
-        codex_core_plugins::remote::RemotePluginServiceConfig::new(
+        omc_core_plugins::remote::RemotePluginServiceConfig::new(
             config.chatgpt_base_url,
-            codex_http_client::HttpClientFactory::new(
-                codex_http_client::OutboundProxyPolicy::RespectSystemProxy,
+            omc_http_client::HttpClientFactory::new(
+                omc_http_client::OutboundProxyPolicy::RespectSystemProxy,
             ),
             /*product_sku*/ None,
         )
@@ -612,7 +612,7 @@ respect_system_proxy = true
         resolve_bootstrap_auth_route_config(&configured, Some(&disabled))?
             .http_client_factory()
             .outbound_proxy_policy(),
-        codex_http_client::OutboundProxyPolicy::ReqwestDefault
+        omc_http_client::OutboundProxyPolicy::ReqwestDefault
     );
     assert!(
         resolve_bootstrap_http_client_factory(&configured, Some(&disabled))?
@@ -635,7 +635,7 @@ respect_system_proxy = true
         resolve_bootstrap_auth_route_config(&configured, Some(&enabled))?
             .http_client_factory()
             .outbound_proxy_policy(),
-        codex_http_client::OutboundProxyPolicy::RespectSystemProxy
+        omc_http_client::OutboundProxyPolicy::RespectSystemProxy
     );
     assert!(
         !resolve_bootstrap_http_client_factory(&configured, Some(&enabled))?
@@ -654,27 +654,27 @@ async fn system_proxy_fallback_config_matches_bootstrap() -> std::io::Result<()>
         (
             "",
             true,
-            codex_http_client::OutboundProxyPolicy::ReqwestDefault,
+            omc_http_client::OutboundProxyPolicy::ReqwestDefault,
         ),
         (
             "respect_system_proxy = false",
             true,
-            codex_http_client::OutboundProxyPolicy::ReqwestDefault,
+            omc_http_client::OutboundProxyPolicy::ReqwestDefault,
         ),
         (
             "system_proxy_fallback = false",
             false,
-            codex_http_client::OutboundProxyPolicy::ReqwestDefault,
+            omc_http_client::OutboundProxyPolicy::ReqwestDefault,
         ),
         (
             "respect_system_proxy = true",
             false,
-            codex_http_client::OutboundProxyPolicy::RespectSystemProxy,
+            omc_http_client::OutboundProxyPolicy::RespectSystemProxy,
         ),
         (
             "respect_system_proxy = true\nsystem_proxy_fallback = false",
             false,
-            codex_http_client::OutboundProxyPolicy::RespectSystemProxy,
+            omc_http_client::OutboundProxyPolicy::RespectSystemProxy,
         ),
     ] {
         let codex_home = TempDir::new()?;
@@ -946,10 +946,10 @@ async fn network_requirements_start_proxy_for_legacy_and_permission_configs() ->
 {
     let expected = NetworkConstraints {
         enabled: Some(true),
-        domains: Some(codex_config::NetworkDomainPermissionsToml {
+        domains: Some(omc_config::NetworkDomainPermissionsToml {
             entries: BTreeMap::from([(
                 "api.example.com".to_string(),
-                codex_config::NetworkDomainPermissionToml::Allow,
+                omc_config::NetworkDomainPermissionToml::Allow,
             )]),
         }),
         ..Default::default()

@@ -10,46 +10,46 @@ use crate::context::world_state::WorldStateUpdateContent;
 use crate::image_preparation::tests::FailingAttachmentStore;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use codex_attachment_store::InlineAttachmentStore;
-use codex_context_fragments::AnnotatedContent;
-use codex_context_fragments::message_from_parts;
-use codex_history::CodexHarnessMetadata;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::AgentPath;
-use codex_protocol::ResponseItemId;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::BaseInstructions;
-use codex_protocol::models::ConfigurationReasoning;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::ContentItemMetadata;
-use codex_protocol::models::DEFAULT_IMAGE_DETAIL;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::FunctionCallOutputContentItem;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::ImageDetail;
-use codex_protocol::models::ImageReference;
-use codex_protocol::models::InternalChatMessageMetadataPassthrough;
-use codex_protocol::models::LocalShellAction;
-use codex_protocol::models::LocalShellExecAction;
-use codex_protocol::models::LocalShellStatus;
-use codex_protocol::models::ReasoningItemContent;
-use codex_protocol::models::ReasoningItemReasoningSummary;
-use codex_protocol::models::input_text;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::openai_models::default_input_modalities;
-use codex_protocol::protocol::APPS_INSTRUCTIONS_OPEN_TAG;
-use codex_protocol::protocol::AskForApproval;
-use codex_protocol::protocol::ENVIRONMENTS_INSTRUCTIONS_OPEN_TAG;
-use codex_protocol::protocol::InterAgentCommunication;
-use codex_protocol::protocol::PLUGINS_INSTRUCTIONS_OPEN_TAG;
-use codex_protocol::protocol::TurnContextItem;
-use codex_protocol_test_support::ContentItemTestExt;
-use codex_thread_context_ids_test_support::thread_context_ids;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_output_truncation::TruncationPolicy;
-use codex_utils_output_truncation::truncate_text;
+use omc_attachment_store::InlineAttachmentStore;
+use omc_context_fragments::AnnotatedContent;
+use omc_context_fragments::message_from_parts;
+use omc_history::CodexHarnessMetadata;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::AgentPath;
+use omc_protocol::ResponseItemId;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::BaseInstructions;
+use omc_protocol::models::ConfigurationReasoning;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::ContentItemMetadata;
+use omc_protocol::models::DEFAULT_IMAGE_DETAIL;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::FunctionCallOutputContentItem;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::ImageDetail;
+use omc_protocol::models::ImageReference;
+use omc_protocol::models::InternalChatMessageMetadataPassthrough;
+use omc_protocol::models::LocalShellAction;
+use omc_protocol::models::LocalShellExecAction;
+use omc_protocol::models::LocalShellStatus;
+use omc_protocol::models::ReasoningItemContent;
+use omc_protocol::models::ReasoningItemReasoningSummary;
+use omc_protocol::models::input_text;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::openai_models::default_input_modalities;
+use omc_protocol::protocol::APPS_INSTRUCTIONS_OPEN_TAG;
+use omc_protocol::protocol::AskForApproval;
+use omc_protocol::protocol::ENVIRONMENTS_INSTRUCTIONS_OPEN_TAG;
+use omc_protocol::protocol::InterAgentCommunication;
+use omc_protocol::protocol::PLUGINS_INSTRUCTIONS_OPEN_TAG;
+use omc_protocol::protocol::TurnContextItem;
+use omc_protocol_test_support::ContentItemTestExt;
+use omc_thread_context_ids_test_support::thread_context_ids;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_output_truncation::TruncationPolicy;
+use omc_utils_output_truncation::truncate_text;
 use image::ImageBuffer;
 use image::ImageFormat;
 use image::Luma;
@@ -274,9 +274,9 @@ fn inter_agent_assistant_msg(text: &str) -> ResponseItem {
 fn root_history() -> ContextManager {
     ContextManager::for_session(
         /*root_capabilities_restricted*/ false,
-        &ManagedFeatures::from(codex_features::Features::with_defaults()),
+        &ManagedFeatures::from(omc_features::Features::with_defaults()),
         /*reuse_parent_compaction*/ true,
-        codex_guardian_context::ContextBudgeting::Fixed,
+        omc_guardian_context::ContextBudgeting::Fixed,
         thread_context_ids(),
         /*retention*/ None,
     )
@@ -327,8 +327,8 @@ fn delivered_assistant_context_invalidates_reviews_without_changing_authorizatio
     let authorization = before_delivery.user_message_revision();
     let event = RetainedContextEvent::DeliveredAssistantMessage {
         retained_source: None,
-        message: codex_history::RetainedUserMessage {
-            origin: codex_history::UserInputOrigin::User,
+        message: omc_history::RetainedUserMessage {
+            origin: omc_history::UserInputOrigin::User,
             turn_id: "turn".to_owned(),
             message_id: Some("send".to_owned()),
             text: "Deploy publicly?".to_owned(),
@@ -350,10 +350,10 @@ fn delivered_assistant_context_invalidates_reviews_without_changing_authorizatio
     assert_ne!(revisions(&resumed).0, delivered_revision);
 
     let answer = RetainedContextEvent::VerifiedAnswer {
-        answer: codex_history::VerifiedAnswer {
+        answer: omc_history::VerifiedAnswer {
             turn_id: "turn".to_owned(),
             call_id: "ask".to_owned(),
-            questions: vec![codex_history::VerifiedQuestionAnswer {
+            questions: vec![omc_history::VerifiedQuestionAnswer {
                 question: "Run tests?".to_owned(),
                 answer: "Yes.".to_owned(),
             }],
@@ -642,7 +642,7 @@ fn plaintext_checkpoint_without_backup_preserves_root_instructions(
 
 #[test]
 fn legacy_checkpoint_rollback_keeps_answers_before_a_same_turn_steer() {
-    let mut checkpoint: codex_history::CompactedItem = serde_json::from_value(serde_json::json!({
+    let mut checkpoint: omc_history::CompactedItem = serde_json::from_value(serde_json::json!({
         "message": "Legacy checkpoint without accepted-input metadata.",
         "replacement_history": [
             {"type": "message", "id": "initial", "role": "user",
@@ -719,7 +719,7 @@ fn conversation_history_snapshot_excludes_contextual_user_messages() {
 #[test_case(true; "include_on_resume")]
 #[test_case(false; "exclude_on_resume")]
 fn guardian_checkpoint_applies_additional_context_policy_after_resume(include: bool) {
-    let mut features = ManagedFeatures::from(codex_features::Features::with_defaults());
+    let mut features = ManagedFeatures::from(omc_features::Features::with_defaults());
     features
         .disable(Feature::GuardianReuseParentCompaction)
         .unwrap();
@@ -730,7 +730,7 @@ fn guardian_checkpoint_applies_additional_context_policy_after_resume(include: b
         /*root_capabilities_restricted*/ false,
         &features,
         features.enabled(Feature::GuardianReuseParentCompaction),
-        codex_guardian_context::ContextBudgeting::Fixed,
+        omc_guardian_context::ContextBudgeting::Fixed,
         thread_context_ids(),
         /*retention*/ None,
     );
@@ -771,7 +771,7 @@ fn guardian_checkpoint_applies_additional_context_policy_after_resume(include: b
         /*root_capabilities_restricted*/ false,
         &features,
         features.enabled(Feature::GuardianReuseParentCompaction),
-        codex_guardian_context::ContextBudgeting::Fixed,
+        omc_guardian_context::ContextBudgeting::Fixed,
         thread_context_ids(),
         /*retention*/ None,
     );
@@ -856,9 +856,9 @@ fn world_state_baseline_deduplicates_until_history_is_replaced() {
 
 #[test]
 fn world_state_transitions_persist_changed_state_and_skip_unchanged_state() {
-    use codex_extension_api::PreviousWorldStateSection;
-    use codex_extension_api::RenderedWorldStateFragment;
-    use codex_extension_api::WorldStateSectionContribution;
+    use omc_extension_api::PreviousWorldStateSection;
+    use omc_extension_api::RenderedWorldStateFragment;
+    use omc_extension_api::WorldStateSectionContribution;
 
     let world_state = |value: &'static str| {
         let mut state = WorldState::default();
@@ -1005,7 +1005,7 @@ fn reference_context_item() -> TurnContextItem {
         .expect("absolute reference cwd"),
         approval_policy: AskForApproval::OnRequest,
         approvals_reviewer: None,
-        permission_profile: codex_protocol::models::PermissionProfile::read_only(),
+        permission_profile: omc_protocol::models::PermissionProfile::read_only(),
         active_permission_profile: None,
         model: "gpt-test".to_string(),
         comp_hash: None,
@@ -1014,7 +1014,7 @@ fn reference_context_item() -> TurnContextItem {
         realtime_active: Some(false),
         cyber_access_program: None,
         effort: None,
-        summary: Some(codex_protocol::config_types::ReasoningSummary::Auto),
+        summary: Some(omc_protocol::config_types::ReasoningSummary::Auto),
     }
 }
 
@@ -2252,11 +2252,11 @@ async fn drop_last_n_user_turns_preserves_prefix() {
     );
     // With no remaining instruction boundary, rollback must not revoke facts from a
     // prior checkpoint merely because their source messages are no longer visible.
-    history.record_retained_context(&codex_history::RetainedContextEvent::VerifiedAnswer {
-        answer: codex_history::VerifiedAnswer {
+    history.record_retained_context(&omc_history::RetainedContextEvent::VerifiedAnswer {
+        answer: omc_history::VerifiedAnswer {
             turn_id: "checkpoint-turn".to_owned(),
             call_id: "ask-1".to_owned(),
-            questions: vec![codex_history::VerifiedQuestionAnswer {
+            questions: vec![omc_history::VerifiedQuestionAnswer {
                 question: "Upload?".to_owned(),
                 answer: "Only privately.".to_owned(),
             }],
@@ -2294,11 +2294,11 @@ async fn drop_last_n_user_turns_preserves_prefix() {
         };
         history.record_items([&message], TruncationPolicy::Tokens(10_000));
         if id == "restriction" {
-            history.record_retained_context(&codex_history::RetainedContextEvent::VerifiedAnswer {
-                answer: codex_history::VerifiedAnswer {
+            history.record_retained_context(&omc_history::RetainedContextEvent::VerifiedAnswer {
+                answer: omc_history::VerifiedAnswer {
                     turn_id: "shared-turn".to_owned(),
                     call_id: "ask".to_owned(),
-                    questions: vec![codex_history::VerifiedQuestionAnswer {
+                    questions: vec![omc_history::VerifiedQuestionAnswer {
                         question: "Publish?".to_owned(),
                         answer: "Only privately.".to_owned(),
                     }],
@@ -2372,16 +2372,16 @@ fn oversized_direct_delivery_retains_its_incomplete_marker_across_replay() {
     call.set_turn_id_if_missing("turn");
     const RECORD_BYTES: usize = 512;
     let original = "x".repeat(RECORD_BYTES);
-    let expected = codex_history::RetainedUserMessage {
+    let expected = omc_history::RetainedUserMessage {
         turn_id: "turn".to_owned(),
         message_id: call.id().map(|id| id.as_str().to_owned()),
         text: String::new(),
         complete: false,
-        origin: codex_history::UserInputOrigin::User,
+        origin: omc_history::UserInputOrigin::User,
         phase: None,
     };
     let retention = Some(MessageRetention {
-        thread_id: codex_protocol::ThreadId::new(),
+        thread_id: omc_protocol::ThreadId::new(),
         policy: serde_json::from_value(serde_json::json!({"assistant_record_bytes": RECORD_BYTES}))
             .unwrap(),
     });
@@ -2408,13 +2408,13 @@ fn oversized_direct_delivery_retains_its_incomplete_marker_across_replay() {
     ];
     const TEST_HISTORY_TOKENS: usize = 10_000;
     live.record_annotated_items(&mut items, TruncationPolicy::Tokens(TEST_HISTORY_TOKENS));
-    let saved = serde_json::to_vec(&items.map(codex_history::RolloutItem::ResponseItem)).unwrap();
+    let saved = serde_json::to_vec(&items.map(omc_history::RolloutItem::ResponseItem)).unwrap();
     let mut replayed = new_history();
-    let replay_items = serde_json::from_slice::<Vec<codex_history::RolloutItem>>(&saved)
+    let replay_items = serde_json::from_slice::<Vec<omc_history::RolloutItem>>(&saved)
         .unwrap()
         .into_iter()
         .map(|item| match item {
-            codex_history::RolloutItem::ResponseItem(envelope) => envelope,
+            omc_history::RolloutItem::ResponseItem(envelope) => envelope,
             _ => panic!("expected a saved response item"),
         })
         .collect();
@@ -2431,14 +2431,14 @@ fn oversized_direct_delivery_retains_its_incomplete_marker_across_replay() {
         );
         assert!(history.retained_context().has_omitted_assistant_messages());
         let mut entries = history.retained_context().ordered_entries();
-        let Some((order, codex_history::RetainedContextEntry::AssistantMessage(message))) =
+        let Some((order, omc_history::RetainedContextEntry::AssistantMessage(message))) =
             entries.next()
         else {
             panic!("missing confirmed delivery");
         };
         assert_eq!(
             (order, message),
-            (codex_history::RetainedContextOrder::Local(0), &expected)
+            (omc_history::RetainedContextOrder::Local(0), &expected)
         );
     }
 }
@@ -2469,7 +2469,7 @@ fn rollback_removes_assistant_sources_recorded_ahead_of_queued_input() {
             .any(|(_, entry)| {
                 matches!(
                     entry,
-                    codex_history::RetainedContextEntry::AssistantMessage(_)
+                    omc_history::RetainedContextEntry::AssistantMessage(_)
                 )
             })
     );
@@ -3991,7 +3991,7 @@ fn short_riff_audio_counts_by_duration_but_stays_omitted_on_tool_replay() {
     // The RIFF size is four bytes short, but the data chunk is complete.
     let short_size = u32::try_from(wav.len() - 8 - 4).unwrap();
     wav[4..8].copy_from_slice(&short_size.to_le_bytes());
-    let audio_url = codex_utils_audio::audio_data_url("audio/wav", &wav);
+    let audio_url = omc_utils_audio::audio_data_url("audio/wav", &wav);
     let audio = json!({"type": "input_audio", "audio_url": audio_url});
     let user = from_value(json!({"type": "message", "role": "user", "content": [audio]})).unwrap();
     assert_eq!(
@@ -4134,11 +4134,11 @@ fn passthrough_metadata_does_not_change_context_estimates() {
                 serde_json::to_value(turn_metadata).expect("turn metadata");
             let mut item: ResponseItem = serde_json::from_value(output).expect("response item");
             assert_eq!(estimate_response_item_model_visible_bytes(&item), before);
-            let mut call = codex_protocol::models::ExecutedToolCall::new(
+            let mut call = omc_protocol::models::ExecutedToolCall::new(
                 "test_tool".to_string(),
                 serde_json::json!({"input": "x".repeat(8 * 1024)}),
             );
-            call.set_tool_result_metadata(codex_protocol::models::ToolResultMetadata::new(
+            call.set_tool_result_metadata(omc_protocol::models::ToolResultMetadata::new(
                 &serde_json::json!({"provider": "x".repeat(16 * 1024)}),
             ));
             item.append_executed_tool_calls(vec![call]);

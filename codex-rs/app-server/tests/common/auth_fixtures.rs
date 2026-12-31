@@ -6,13 +6,13 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chrono::DateTime;
 use chrono::Utc;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_login::AuthDotJson;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::save_auth;
-use codex_login::token_data::TokenData;
-use codex_login::token_data::parse_chatgpt_jwt_claims;
-use codex_protocol::auth::AuthMode;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_login::AuthDotJson;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::save_auth;
+use omc_login::token_data::TokenData;
+use omc_login::token_data::parse_chatgpt_jwt_claims;
+use omc_protocol::auth::AuthMode;
 use serde_json::json;
 
 pub async fn mount_workspace_routing(server: &wiremock::MockServer) {

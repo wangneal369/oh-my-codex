@@ -7,27 +7,27 @@ use crate::session::session::Session;
 use crate::session::tests::make_session_and_context_with_rx;
 use crate::session::turn_context::TurnContext;
 use crate::state::TurnKind;
-use codex_otel::MetricsClient;
-use codex_otel::MetricsConfig;
-use codex_otel::SessionTelemetry;
-use codex_otel::TURN_CRITICAL_PATH_CAPTURE_METRIC;
-use codex_otel::TURN_CRITICAL_PATH_COMPONENT_METRIC;
-use codex_otel::TURN_CRITICAL_PATH_DURATION_METRIC;
-use codex_otel::TURN_MEMORY_METRIC;
-use codex_otel::TURN_NETWORK_PROXY_METRIC;
-use codex_otel::TURN_TOKEN_USAGE_METRIC;
-use codex_otel::TURN_TOOL_CALL_METRIC;
-use codex_otel::TURN_UNIFIED_EXEC_RUNNING_PROCESSES_METRIC;
-use codex_protocol::ThreadId;
-use codex_protocol::error::CodexErr;
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ResponseItem;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::TokenUsage;
-use codex_protocol::user_input::UserInput;
+use omc_otel::MetricsClient;
+use omc_otel::MetricsConfig;
+use omc_otel::SessionTelemetry;
+use omc_otel::TURN_CRITICAL_PATH_CAPTURE_METRIC;
+use omc_otel::TURN_CRITICAL_PATH_COMPONENT_METRIC;
+use omc_otel::TURN_CRITICAL_PATH_DURATION_METRIC;
+use omc_otel::TURN_MEMORY_METRIC;
+use omc_otel::TURN_NETWORK_PROXY_METRIC;
+use omc_otel::TURN_TOKEN_USAGE_METRIC;
+use omc_otel::TURN_TOOL_CALL_METRIC;
+use omc_otel::TURN_UNIFIED_EXEC_RUNNING_PROCESSES_METRIC;
+use omc_protocol::ThreadId;
+use omc_protocol::error::CodexErr;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ResponseItem;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::TokenUsage;
+use omc_protocol::user_input::UserInput;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -148,7 +148,7 @@ async fn turn_completion_rejects_uploaded_audio_without_losing_other_pending_inp
                 },
             ]
             .into_iter()
-            .map(codex_user_input::ResolvedUserInput::from_client)
+            .map(omc_user_input::ResolvedUserInput::from_client)
             .collect(),
             client_id: None,
             metadata: Default::default(),

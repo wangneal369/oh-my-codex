@@ -12,44 +12,44 @@ use app_test_support::rollout_path;
 use app_test_support::test_absolute_path;
 use chrono::DateTime;
 use chrono::Utc;
-use codex_app_server_protocol::ClientRequest;
-use codex_app_server_protocol::GitInfo as ApiGitInfo;
-use codex_app_server_protocol::JSONRPCError;
-use codex_app_server_protocol::ProjectImportResponse;
-use codex_app_server_protocol::RequestId;
-use codex_app_server_protocol::SessionSource;
-use codex_app_server_protocol::SortDirection;
-use codex_app_server_protocol::ThreadListCwdFilter;
-use codex_app_server_protocol::ThreadListResponse;
-use codex_app_server_protocol::ThreadReadParams;
-use codex_app_server_protocol::ThreadReadResponse;
-use codex_app_server_protocol::ThreadResumeParams;
-use codex_app_server_protocol::ThreadResumeResponse;
-use codex_app_server_protocol::ThreadSearchResponse;
-use codex_app_server_protocol::ThreadSectionMoveParams;
-use codex_app_server_protocol::ThreadSectionMoveResponse;
-use codex_app_server_protocol::ThreadSortKey;
-use codex_app_server_protocol::ThreadSourceKind;
-use codex_app_server_protocol::ThreadStartParams;
-use codex_app_server_protocol::ThreadStartResponse;
-use codex_app_server_protocol::ThreadStatus;
-use codex_app_server_protocol::TurnStartParams;
-use codex_app_server_protocol::TurnStartResponse;
-use codex_app_server_protocol::UserInput;
-use codex_core::ARCHIVED_SESSIONS_SUBDIR;
-use codex_features::Feature;
-use codex_git_utils::GitSha;
-use codex_protocol::SanitizedGitUrl;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::GitInfo as CoreGitInfo;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::SessionSource as CoreSessionSource;
-use codex_protocol::protocol::SubAgentSource;
-use codex_rollout::RolloutItem;
-use codex_rollout::append_rollout_item_to_path;
-use codex_rollout::read_session_meta_line;
-use codex_state::DirectionalThreadSpawnEdgeStatus;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_app_server_protocol::ClientRequest;
+use omc_app_server_protocol::GitInfo as ApiGitInfo;
+use omc_app_server_protocol::JSONRPCError;
+use omc_app_server_protocol::ProjectImportResponse;
+use omc_app_server_protocol::RequestId;
+use omc_app_server_protocol::SessionSource;
+use omc_app_server_protocol::SortDirection;
+use omc_app_server_protocol::ThreadListCwdFilter;
+use omc_app_server_protocol::ThreadListResponse;
+use omc_app_server_protocol::ThreadReadParams;
+use omc_app_server_protocol::ThreadReadResponse;
+use omc_app_server_protocol::ThreadResumeParams;
+use omc_app_server_protocol::ThreadResumeResponse;
+use omc_app_server_protocol::ThreadSearchResponse;
+use omc_app_server_protocol::ThreadSectionMoveParams;
+use omc_app_server_protocol::ThreadSectionMoveResponse;
+use omc_app_server_protocol::ThreadSortKey;
+use omc_app_server_protocol::ThreadSourceKind;
+use omc_app_server_protocol::ThreadStartParams;
+use omc_app_server_protocol::ThreadStartResponse;
+use omc_app_server_protocol::ThreadStatus;
+use omc_app_server_protocol::TurnStartParams;
+use omc_app_server_protocol::TurnStartResponse;
+use omc_app_server_protocol::UserInput;
+use omc_core::ARCHIVED_SESSIONS_SUBDIR;
+use omc_features::Feature;
+use omc_git_utils::GitSha;
+use omc_protocol::SanitizedGitUrl;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::GitInfo as CoreGitInfo;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::SessionSource as CoreSessionSource;
+use omc_protocol::protocol::SubAgentSource;
+use omc_rollout::RolloutItem;
+use omc_rollout::append_rollout_item_to_path;
+use omc_rollout::read_session_meta_line;
+use omc_state::DirectionalThreadSpawnEdgeStatus;
+use omc_utils_absolute_path::test_support::PathExt;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
@@ -115,7 +115,7 @@ async fn list_threads_with_sort(
 ) -> Result<ThreadListResponse> {
     mcp.request(|request_id| ClientRequest::ThreadList {
         request_id,
-        params: codex_app_server_protocol::ThreadListParams {
+        params: omc_app_server_protocol::ThreadListParams {
             include_attached_threads: false,
             current_account_only: false,
             included_thread_ids: None,
@@ -160,7 +160,7 @@ async fn list_threads_for_relation(
     };
     mcp.request(|request_id| ClientRequest::ThreadList {
         request_id,
-        params: codex_app_server_protocol::ThreadListParams {
+        params: omc_app_server_protocol::ThreadListParams {
             include_attached_threads: false,
             current_account_only: false,
             included_thread_ids: None,
@@ -243,7 +243,7 @@ fn set_rollout_cwd(path: &Path, cwd: &Path) -> Result<()> {
     let first_line = lines
         .first_mut()
         .ok_or_else(|| anyhow::anyhow!("rollout at {} is empty", path.display()))?;
-    let mut rollout_line = codex_rollout::parse_rollout_line(first_line)?;
+    let mut rollout_line = omc_rollout::parse_rollout_line(first_line)?;
     let RolloutItem::SessionMeta(mut session_meta_line) = rollout_line.item else {
         return Err(anyhow::anyhow!(
             "rollout at {} does not start with session metadata",
@@ -327,7 +327,7 @@ async fn thread_list_inclusions_reconcile_old_moved_and_archived_ids() -> Result
     let request = server
         .send_raw_request("thread/archive", Some(json!({"threadId": archived})))
         .await?;
-    let _: codex_app_server_protocol::ThreadArchiveResponse = server.read_response(request).await?;
+    let _: omc_app_server_protocol::ThreadArchiveResponse = server.read_response(request).await?;
 
     let candidates = json!([old, moved, archived, old, Uuid::new_v4()]);
     for (mut query, expected, has_next) in [
@@ -406,7 +406,7 @@ async fn thread_list_exclusions_refill_across_storage_paths_and_scopes() -> Resu
                 request_id,
                 params: ThreadSectionMoveParams {
                     thread_id: id.clone(),
-                    section_id: Some(codex_state::PINNED_THREAD_SECTION_ID.to_string()),
+                    section_id: Some(omc_state::PINNED_THREAD_SECTION_ID.to_string()),
                     before_thread_id: None,
                 },
             })
@@ -415,10 +415,10 @@ async fn thread_list_exclusions_refill_across_storage_paths_and_scopes() -> Resu
     for archived in [false, true] {
         if archived {
             for id in &ids {
-                let _: codex_app_server_protocol::ThreadArchiveResponse = server
+                let _: omc_app_server_protocol::ThreadArchiveResponse = server
                     .request(|request_id| ClientRequest::ThreadArchive {
                         request_id,
-                        params: codex_app_server_protocol::ThreadArchiveParams {
+                        params: omc_app_server_protocol::ThreadArchiveParams {
                             thread_id: id.clone(),
                         },
                     })
@@ -531,7 +531,7 @@ async fn thread_list_validates_id_filter_bounds_and_preserves_section_order() ->
                 request_id,
                 params: ThreadSectionMoveParams {
                     thread_id: id.clone(),
-                    section_id: Some(codex_state::PINNED_THREAD_SECTION_ID.to_string()),
+                    section_id: Some(omc_state::PINNED_THREAD_SECTION_ID.to_string()),
                     before_thread_id: None,
                 },
             })
@@ -541,7 +541,7 @@ async fn thread_list_validates_id_filter_bounds_and_preserves_section_order() ->
     let mut excluded: Vec<String> = (0..99).map(|_| Uuid::new_v4().to_string()).collect();
     excluded.push(ids[0].clone());
     let mut query = json!({
-        "sectionId": codex_state::PINNED_THREAD_SECTION_ID,
+        "sectionId": omc_state::PINNED_THREAD_SECTION_ID,
         "sortKey": "section_position", "limit": 2, "excludedThreadIds": excluded,
         "modelProviders": [],
     });
@@ -899,7 +899,7 @@ async fn thread_list_respects_cwd_filters() -> Result<()> {
 
     let mut mcp = init_mcp(codex_home.path()).await?;
     let request_id = mcp
-        .send_thread_list_request(codex_app_server_protocol::ThreadListParams {
+        .send_thread_list_request(omc_app_server_protocol::ThreadListParams {
             include_attached_threads: false,
             current_account_only: false,
             included_thread_ids: None,
@@ -996,28 +996,28 @@ async fn thread_list_respects_search_term_filter() -> Result<()> {
     // `thread/list` applies `search_term` on the sqlite fast path. This test creates
     // rollouts manually, so mark the DB backfill complete and then run an unsearched
     // list large enough to repair every rollout the searched list should find.
-    let state_db = codex_state::StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+    let state_db = omc_state::StateRuntime::init(
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "mock_provider".into(),
     )
     .await?;
     state_db
         .mark_backfill_complete(/*last_watermark*/ None)
         .await?;
-    let rollout_config = codex_rollout::RolloutConfig {
+    let rollout_config = omc_rollout::RolloutConfig {
         codex_home: codex_home.path().to_path_buf(),
-        sqlite: codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        sqlite: omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         cwd: codex_home.path().to_path_buf(),
         model_provider_id: "mock_provider".to_string(),
         generate_memories: false,
     };
-    let repaired_page = codex_core::RolloutRecorder::list_threads(
+    let repaired_page = omc_core::RolloutRecorder::list_threads(
         Some(state_db.clone()),
         &rollout_config,
         /*page_size*/ 10,
         /*cursor*/ None,
-        codex_core::ThreadSortKey::CreatedAt,
-        codex_core::SortDirection::Desc,
+        omc_core::ThreadSortKey::CreatedAt,
+        omc_core::SortDirection::Desc,
         &[],
         /*model_providers*/ None,
         /*cwd_filters*/ None,
@@ -1104,7 +1104,7 @@ async fn thread_search_returns_content_matches() -> Result<()> {
         .build_initialized()
         .await?;
     let request_id = mcp
-        .send_thread_search_request(codex_app_server_protocol::ThreadSearchParams {
+        .send_thread_search_request(omc_app_server_protocol::ThreadSearchParams {
             include_attached_threads: false,
             current_account_only: false,
             cursor: None,
@@ -1140,7 +1140,7 @@ async fn thread_search_returns_content_matches() -> Result<()> {
         let request_id = mcp
             .send_thread_section_move_request(ThreadSectionMoveParams {
                 thread_id: thread_id.clone(),
-                section_id: Some(codex_state::PINNED_THREAD_SECTION_ID.to_string()),
+                section_id: Some(omc_state::PINNED_THREAD_SECTION_ID.to_string()),
                 before_thread_id: None,
             })
             .await?;
@@ -1161,7 +1161,7 @@ async fn thread_search_returns_content_matches() -> Result<()> {
     };
 
     let request_id = mcp
-        .send_thread_search_request(codex_app_server_protocol::ThreadSearchParams {
+        .send_thread_search_request(omc_app_server_protocol::ThreadSearchParams {
             include_attached_threads: false,
             current_account_only: false,
             cursor: None,
@@ -1225,7 +1225,7 @@ async fn thread_search_matches_json_escaped_content() -> Result<()> {
 
     let mut mcp = init_mcp(codex_home.path()).await?;
     let request_id = mcp
-        .send_thread_search_request(codex_app_server_protocol::ThreadSearchParams {
+        .send_thread_search_request(omc_app_server_protocol::ThreadSearchParams {
             include_attached_threads: false,
             current_account_only: false,
             cursor: None,
@@ -1272,7 +1272,7 @@ async fn thread_search_filters_by_source_kind() -> Result<()> {
 
     let mut mcp = init_mcp(codex_home.path()).await?;
     let request_id = mcp
-        .send_thread_search_request(codex_app_server_protocol::ThreadSearchParams {
+        .send_thread_search_request(omc_app_server_protocol::ThreadSearchParams {
             include_attached_threads: false,
             current_account_only: false,
             cursor: None,
@@ -1316,16 +1316,16 @@ async fn thread_search_preserves_large_query_compatibility_on_empty_history() ->
 #[tokio::test]
 async fn thread_list_db_only_errors_distinguish_unavailable_database_from_empty_history()
 -> Result<()> {
-    use codex_app_server::in_process;
-    use codex_app_server::in_process::InProcessStartArgs;
-    use codex_app_server_protocol::ClientInfo;
-    use codex_app_server_protocol::InitializeParams;
-    use codex_arg0::Arg0DispatchPaths;
-    use codex_config::CloudConfigBundleLoader;
-    use codex_config::LoaderOverrides;
-    use codex_config::NoopThreadConfigLoader;
-    use codex_core::config::ConfigBuilder;
-    use codex_exec_server::EnvironmentManager;
+    use omc_app_server::in_process;
+    use omc_app_server::in_process::InProcessStartArgs;
+    use omc_app_server_protocol::ClientInfo;
+    use omc_app_server_protocol::InitializeParams;
+    use omc_arg0::Arg0DispatchPaths;
+    use omc_config::CloudConfigBundleLoader;
+    use omc_config::LoaderOverrides;
+    use omc_config::NoopThreadConfigLoader;
+    use omc_core::config::ConfigBuilder;
+    use omc_exec_server::EnvironmentManager;
     use codex_feedback::CodexFeedback;
     use std::sync::Arc;
 
@@ -1344,13 +1344,13 @@ async fn thread_list_db_only_errors_distinguish_unavailable_database_from_empty_
     std::fs::write(&logs_home, "not a directory")?;
     config.sqlite = config.sqlite.clone().with_local_logs_home(logs_home);
     let config = Arc::new(config);
-    let right_db = codex_state::StateRuntime::init(
+    let right_db = omc_state::StateRuntime::init(
         config.sqlite_config().clone(),
         config.model_provider_id.clone(),
     )
     .await?;
-    let wrong_db = codex_state::StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(other_home.path().abs()),
+    let wrong_db = omc_state::StateRuntime::init(
+        omc_state::SqliteConfig::new_for_testing(other_home.path().abs()),
         config.model_provider_id.clone(),
     )
     .await?;
@@ -1456,8 +1456,8 @@ sqlite = true
         Some("mock_provider"),
         /*git_info*/ None,
     )?;
-    let state_db = codex_state::StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+    let state_db = omc_state::StateRuntime::init(
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "mock_provider".into(),
     )
     .await?;
@@ -1467,7 +1467,7 @@ sqlite = true
     let mut mcp = init_mcp(codex_home.path()).await?;
 
     let request_id = mcp
-        .send_thread_list_request(codex_app_server_protocol::ThreadListParams {
+        .send_thread_list_request(omc_app_server_protocol::ThreadListParams {
             include_attached_threads: false,
             current_account_only: false,
             included_thread_ids: None,
@@ -1509,7 +1509,7 @@ sqlite = true
     state_db.upsert_thread(&metadata).await?;
 
     let request_id = mcp
-        .send_thread_list_request(codex_app_server_protocol::ThreadListParams {
+        .send_thread_list_request(omc_app_server_protocol::ThreadListParams {
             include_attached_threads: false,
             current_account_only: false,
             included_thread_ids: None,
@@ -1551,7 +1551,7 @@ sqlite = true
     assert_eq!(included, (vec![thread_id.clone()], None));
 
     let request_id = mcp
-        .send_thread_list_request(codex_app_server_protocol::ThreadListParams {
+        .send_thread_list_request(omc_app_server_protocol::ThreadListParams {
             include_attached_threads: false,
             current_account_only: false,
             included_thread_ids: None,
@@ -1593,8 +1593,8 @@ async fn thread_list_relation_filters_read_spawn_graph_from_state_db() -> Result
     let older_child_id = ThreadId::new();
     let newer_child_id = ThreadId::new();
     let grandchild_id = ThreadId::new();
-    let state_db = codex_state::StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+    let state_db = omc_state::StateRuntime::init(
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "mock_provider".to_string(),
     )
     .await?;
@@ -1625,7 +1625,7 @@ async fn thread_list_relation_filters_read_spawn_graph_from_state_db() -> Result
         ),
     ] {
         let created_at = DateTime::parse_from_rfc3339(created_at)?.with_timezone(&Utc);
-        let builder = codex_state::ThreadMetadataBuilder::new(
+        let builder = omc_state::ThreadMetadataBuilder::new(
             thread_id,
             codex_home.path().join(format!("{thread_id}.jsonl")),
             created_at,
@@ -1761,7 +1761,7 @@ async fn thread_list_relation_filters_reject_invalid_requests() -> Result<()> {
     create_minimal_config(codex_home.path())?;
     let mut mcp = init_mcp(codex_home.path()).await?;
     let request_id = mcp
-        .send_thread_list_request(codex_app_server_protocol::ThreadListParams {
+        .send_thread_list_request(omc_app_server_protocol::ThreadListParams {
             include_attached_threads: false,
             current_account_only: false,
             included_thread_ids: None,
@@ -1793,7 +1793,7 @@ async fn thread_list_relation_filters_reject_invalid_requests() -> Result<()> {
 
     let thread_id = ThreadId::new().to_string();
     let request_id = mcp
-        .send_thread_list_request(codex_app_server_protocol::ThreadListParams {
+        .send_thread_list_request(omc_app_server_protocol::ThreadListParams {
             include_attached_threads: false,
             current_account_only: false,
             included_thread_ids: None,
@@ -2045,7 +2045,7 @@ async fn thread_list_reports_loaded_subagent_direct_input_capability() -> Result
     assert_eq!(response.next_cursor, None);
 
     let request_id = mcp
-        .send_thread_search_request(codex_app_server_protocol::ThreadSearchParams {
+        .send_thread_search_request(omc_app_server_protocol::ThreadSearchParams {
             include_attached_threads: false,
             current_account_only: false,
             cursor: None,
@@ -2079,8 +2079,8 @@ async fn thread_list_reports_loaded_subagent_direct_input_capability() -> Result
         expected_subagents
     );
 
-    let state_db = codex_state::StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+    let state_db = omc_state::StateRuntime::init(
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "mock_provider".to_string(),
     )
     .await?;
@@ -2100,7 +2100,7 @@ async fn thread_list_reports_loaded_subagent_direct_input_capability() -> Result
     let response: ThreadListResponse = mcp
         .request(|request_id| ClientRequest::ThreadList {
             request_id,
-            params: codex_app_server_protocol::ThreadListParams {
+            params: omc_app_server_protocol::ThreadListParams {
                 include_attached_threads: false,
                 current_account_only: false,
                 included_thread_ids: None,
@@ -2745,29 +2745,29 @@ async fn thread_list_sort_recency_at_uses_state_db_order_with_provider_filter() 
         "2025-01-03T00:00:00Z",
     )?;
 
-    let state_db = codex_state::StateRuntime::init(
-        codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+    let state_db = omc_state::StateRuntime::init(
+        omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         "mock_provider".into(),
     )
     .await?;
     state_db
         .mark_backfill_complete(/*last_watermark*/ None)
         .await?;
-    let rollout_config = codex_rollout::RolloutConfig {
+    let rollout_config = omc_rollout::RolloutConfig {
         codex_home: codex_home.path().to_path_buf(),
-        sqlite: codex_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
+        sqlite: omc_state::SqliteConfig::new_for_testing(codex_home.path().abs()),
         cwd: codex_home.path().to_path_buf(),
         model_provider_id: "mock_provider".to_string(),
         generate_memories: false,
     };
-    codex_core::RolloutRecorder::list_threads(
+    omc_core::RolloutRecorder::list_threads(
         Some(state_db.clone()),
         &rollout_config,
         /*page_size*/ 10,
         /*cursor*/ None,
-        codex_core::ThreadSortKey::CreatedAt,
-        codex_core::SortDirection::Desc,
-        codex_core::INTERACTIVE_SESSION_SOURCES.as_slice(),
+        omc_core::ThreadSortKey::CreatedAt,
+        omc_core::SortDirection::Desc,
+        omc_core::INTERACTIVE_SESSION_SOURCES.as_slice(),
         /*model_providers*/ None,
         /*cwd_filters*/ None,
         "mock_provider",
@@ -2833,7 +2833,7 @@ async fn thread_list_cold_ascending_recency_returns_next_cursor() -> Result<()> 
         "Cold thread",
     )?;
 
-    let mut params: codex_app_server_protocol::ThreadListParams = serde_json::from_value(json!({
+    let mut params: omc_app_server_protocol::ThreadListParams = serde_json::from_value(json!({
         "limit": 1, "sortKey": "recency_at", "sortDirection": "asc", "modelProviders": ["mock_provider"]
     }))?;
     for (index, id) in ids.into_iter().enumerate() {
@@ -2974,7 +2974,7 @@ async fn thread_list_backwards_cursor_can_seed_forward_delta_sync() -> Result<()
         ..
     } = {
         let request_id = mcp
-            .send_thread_list_request(codex_app_server_protocol::ThreadListParams {
+            .send_thread_list_request(omc_app_server_protocol::ThreadListParams {
                 include_attached_threads: false,
                 current_account_only: false,
                 included_thread_ids: None,
@@ -3021,7 +3021,7 @@ async fn thread_list_backwards_cursor_can_seed_forward_delta_sync() -> Result<()
         data: delta_page, ..
     } = {
         let request_id = mcp
-            .send_thread_list_request(codex_app_server_protocol::ThreadListParams {
+            .send_thread_list_request(omc_app_server_protocol::ThreadListParams {
                 include_attached_threads: false,
                 current_account_only: false,
                 included_thread_ids: None,
@@ -3287,10 +3287,10 @@ async fn thread_list_keeps_archived_threads_without_previews() -> Result<()> {
     }
     let mut mcp = init_mcp(codex_home.path()).await?;
     for thread_id in &archived_ids {
-        let _: codex_app_server_protocol::ThreadArchiveResponse = mcp
+        let _: omc_app_server_protocol::ThreadArchiveResponse = mcp
             .request(|request_id| ClientRequest::ThreadArchive {
                 request_id,
-                params: codex_app_server_protocol::ThreadArchiveParams {
+                params: omc_app_server_protocol::ThreadArchiveParams {
                     thread_id: thread_id.clone(),
                 },
             })
@@ -3381,7 +3381,7 @@ async fn thread_originator_is_preserved_in_list_read_and_resume(originator: &str
         })
         .await?;
     assert_eq!(thread.originator.as_deref(), Some(originator));
-    let started: codex_app_server_protocol::ThreadStartedNotification = timeout(
+    let started: omc_app_server_protocol::ThreadStartedNotification = timeout(
         DEFAULT_READ_TIMEOUT,
         mcp.read_notification("thread/started"),
     )
@@ -3403,14 +3403,14 @@ async fn thread_originator_is_preserved_in_list_read_and_resume(originator: &str
             },
         })
         .await?;
-    let completed: codex_app_server_protocol::TurnCompletedNotification = timeout(
+    let completed: omc_app_server_protocol::TurnCompletedNotification = timeout(
         DEFAULT_READ_TIMEOUT,
         mcp.read_notification("turn/completed"),
     )
     .await??;
     assert_eq!(
         completed.turn.status,
-        codex_app_server_protocol::TurnStatus::Completed
+        omc_app_server_protocol::TurnStatus::Completed
     );
 
     for restart in [false, true] {
@@ -3469,7 +3469,7 @@ async fn thread_list_invalid_cursor_returns_error() -> Result<()> {
     let mut mcp = init_mcp(codex_home.path()).await?;
 
     let request_id = mcp
-        .send_thread_list_request(codex_app_server_protocol::ThreadListParams {
+        .send_thread_list_request(omc_app_server_protocol::ThreadListParams {
             include_attached_threads: false,
             current_account_only: false,
             included_thread_ids: None,
@@ -3513,7 +3513,7 @@ async fn current_account_history_refills_list_and_search() -> Result<()> {
             .chatgpt_user_id("me")
             .chatgpt_account_id("team")
             .account_id("team"),
-        codex_config::types::AuthCredentialsStoreMode::File,
+        omc_config::types::AuthCredentialsStoreMode::File,
     )?;
     let (stamp, timestamp) = timestamp_at(
         /*year*/ 2025, /*month*/ 1, /*day*/ 5, /*hour*/ 12, /*minute*/ 0,
@@ -3617,7 +3617,7 @@ async fn current_account_history_refills_list_and_search() -> Result<()> {
     let request = server
         .send_login_account_api_key_request("sk-test-key")
         .await?;
-    let _: codex_app_server_protocol::LoginAccountResponse = server.read_response(request).await?;
+    let _: omc_app_server_protocol::LoginAccountResponse = server.read_response(request).await?;
     let request = server
         .send_raw_request("thread/list", Some(json!({"currentAccountOnly": true})))
         .await?;

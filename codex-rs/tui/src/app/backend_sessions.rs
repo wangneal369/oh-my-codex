@@ -9,9 +9,9 @@ use crate::app_server_session::AppServerSessionEvent;
 use crate::backend_id::BackendId;
 use crate::legacy_core::config::Config;
 use crate::reactive::Task;
-use codex_app_server_client::AppServerClient;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::ServerNotification;
+use omc_app_server_client::AppServerClient;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::ServerNotification;
 use color_eyre::Result;
 use std::collections::HashMap;
 use std::collections::VecDeque;
@@ -312,7 +312,7 @@ impl BackendSessions {
                 let event = match event {
                     Some(event)
                         if owner != request_owner
-                            && matches!(&event.event, AppServerEvent::ServerRequest(request) if !matches!(request.as_ref(), codex_app_server_protocol::ServerRequest::DynamicToolCall { .. })) =>
+                            && matches!(&event.event, AppServerEvent::ServerRequest(request) if !matches!(request.as_ref(), omc_app_server_protocol::ServerRequest::DynamicToolCall { .. })) =>
                     {
                         entry.pending_events.push_back(event);
                         cx.waker().wake_by_ref();

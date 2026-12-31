@@ -1,5 +1,5 @@
-use codex_protocol::config_types::Personality;
-use codex_protocol::openai_models::ModelsResponse;
+use omc_protocol::config_types::Personality;
+use omc_protocol::openai_models::ModelsResponse;
 
 #[derive(Debug, Clone, Default)]
 pub struct ModelsManagerConfig {

@@ -4,8 +4,8 @@
 //! all candidates before sorting; creation-time listings retain directory-level early stopping.
 //! Scans check cancellation between directory entries and candidate metadata lookups.
 
-use codex_protocol::RolloutId;
-use codex_protocol::ThreadId;
+use omc_protocol::RolloutId;
+use omc_protocol::ThreadId;
 use std::cmp::Reverse;
 use std::collections::HashSet;
 use std::io;

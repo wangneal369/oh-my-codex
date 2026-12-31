@@ -4,8 +4,8 @@
 use std::io;
 use std::sync::Arc;
 
-use codex_exec_server_protocol::JSONRPCErrorError;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server_protocol::JSONRPCErrorError;
+use omc_utils_path_uri::PathUri;
 use tokio::io::AsyncReadExt;
 use tokio::sync::Semaphore;
 

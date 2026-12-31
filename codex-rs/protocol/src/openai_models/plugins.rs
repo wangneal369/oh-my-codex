@@ -1,6 +1,6 @@
 //! Sparse model-catalog wording for generic, selected, and recommended plugins.
 
-use codex_utils_cached_str::CodexCachedStr;
+use omc_utils_cached_str::CodexCachedStr;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;

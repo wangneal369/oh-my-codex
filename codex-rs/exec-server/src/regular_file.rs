@@ -1,5 +1,5 @@
-use codex_utils_path::RegularFileMode;
-use codex_utils_path::open_regular_file;
+use omc_utils_path::RegularFileMode;
+use omc_utils_path::open_regular_file;
 use std::io;
 use std::path::Path;
 use tokio::io::AsyncReadExt;

@@ -110,7 +110,7 @@ async fn background_voice_closes_with_its_owner_not_the_visible_thread() -> Resu
                 &source,
                 crate::app_server_session::AppServerSessionEvent {
                     backend_id: source.backend_id(),
-                    event: codex_app_server_client::AppServerEvent::ServerNotification(Box::new(
+                    event: omc_app_server_client::AppServerEvent::ServerNotification(Box::new(
                         notification,
                     )),
                 },
@@ -133,8 +133,8 @@ async fn background_voice_closes_with_its_owner_not_the_visible_thread() -> Resu
 
 #[tokio::test]
 async fn stopped_cloud_voice_replays_a_caption_queued_before_unsubscribe() -> Result<()> {
-    use codex_app_server_protocol::ThreadRealtimeClosedNotification;
-    use codex_app_server_protocol::ThreadRealtimeTranscriptDoneNotification;
+    use omc_app_server_protocol::ThreadRealtimeClosedNotification;
+    use omc_app_server_protocol::ThreadRealtimeTranscriptDoneNotification;
 
     let (mut app, _events, _ops) = make_test_app_with_channels().await;
     let (mut source, requests, proxy) = start_recording_remote_app_server(&app.config).await?;
@@ -181,7 +181,7 @@ async fn stopped_cloud_voice_replays_a_caption_queued_before_unsubscribe() -> Re
         &source,
         crate::app_server_session::AppServerSessionEvent {
             backend_id: source.backend_id(),
-            event: codex_app_server_client::AppServerEvent::ServerNotification(queued),
+            event: omc_app_server_client::AppServerEvent::ServerNotification(queued),
         },
     )
     .await;
@@ -272,8 +272,8 @@ async fn lifecycle_actions_stop_parked_voice_before_removing_owner() -> Result<(
                     "Voice child",
                     Some(&app.config.model_provider_id),
                     /*git_info*/ None,
-                    codex_protocol::protocol::SessionSource::SubAgent(
-                        codex_protocol::protocol::SubAgentSource::ThreadSpawn {
+                    omc_protocol::protocol::SessionSource::SubAgent(
+                        omc_protocol::protocol::SubAgentSource::ThreadSpawn {
                             parent_thread_id: root,
                             depth: 1,
                             agent_path: None,
@@ -281,7 +281,7 @@ async fn lifecycle_actions_stop_parked_voice_before_removing_owner() -> Result<(
                             agent_role: None,
                         },
                     ),
-                    codex_protocol::SessionId::from(root),
+                    omc_protocol::SessionId::from(root),
                     root,
                 )
                 .expect("materialize child session"),

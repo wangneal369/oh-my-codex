@@ -35,16 +35,16 @@ pub(crate) mod test_support;
 use anyhow::Context;
 use anyhow::Error;
 use anyhow::Result;
-use codex_config::types::AuthKeyringBackendKind;
-use codex_config::types::OAuthCredentialsStoreMode;
-use codex_otel::auth_storage::Operation;
-use codex_otel::auth_storage::Store;
-use codex_secrets::LocalSecretsBackend;
-use codex_secrets::LocalSecretsNamespace;
-use codex_secrets::SecretName;
-use codex_secrets::SecretScope;
-use codex_secrets::SecretsBackendKind;
-use codex_secrets::SecretsManager;
+use omc_config::types::AuthKeyringBackendKind;
+use omc_config::types::OAuthCredentialsStoreMode;
+use omc_otel::auth_storage::Operation;
+use omc_otel::auth_storage::Store;
+use omc_secrets::LocalSecretsBackend;
+use omc_secrets::LocalSecretsNamespace;
+use omc_secrets::SecretName;
+use omc_secrets::SecretScope;
+use omc_secrets::SecretsBackendKind;
+use omc_secrets::SecretsManager;
 use oauth2::AccessToken;
 use oauth2::RefreshToken;
 use oauth2::Scope;
@@ -74,14 +74,14 @@ use self::store_lock::OAuthStoreLock;
 use self::store_lock::OAuthStoreLockFailure;
 use self::store_lock::OAuthStoreWriteOperation;
 
-use codex_config::McpServerOAuthConfig;
-use codex_keyring_store::DefaultKeyringStore;
-use codex_keyring_store::KeyringStore;
+use omc_config::McpServerOAuthConfig;
+use omc_keyring_store::DefaultKeyringStore;
+use omc_keyring_store::KeyringStore;
 use rmcp::transport::auth::AuthError;
 use rmcp::transport::auth::AuthorizationManager;
 use tokio::sync::Mutex;
 
-use codex_utils_home_dir::find_codex_home;
+use omc_utils_home_dir::find_codex_home;
 
 pub(crate) use self::credential_store::OAuthCredentialStore;
 pub use self::ema_identity::EmaCredentialLease;
@@ -102,7 +102,7 @@ use self::resolved_store::try_resolve_oauth_tokens_from_store_policy;
 pub(crate) use self::runtime::OAuthRuntime;
 pub(crate) use self::transport::OAuthStreamableHttpClient;
 
-const KEYRING_SERVICE: &str = "Codex MCP Credentials";
+const KEYRING_SERVICE: &str = "OMC MCP Credentials";
 const MCP_OAUTH_SECRET_PREFIX: &str = "MCP_OAUTH";
 const REFRESH_SKEW_MILLIS: u64 = 30_000;
 
@@ -1403,8 +1403,8 @@ fn sha_256_prefix(value: &Value) -> Result<String> {
 mod tests {
     use super::*;
     use anyhow::Result;
-    use codex_keyring_store::tests::MockKeyringStore;
-    use codex_secrets::compute_keyring_account;
+    use omc_keyring_store::tests::MockKeyringStore;
+    use omc_secrets::compute_keyring_account;
     use keyring::Error as KeyringError;
     use pretty_assertions::assert_eq;
     use std::sync::Arc;

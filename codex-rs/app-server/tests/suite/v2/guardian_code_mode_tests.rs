@@ -1,8 +1,8 @@
 //! Verifies transparent model-policy wrappers and unchanged legacy Code Mode behavior.
 
 use super::*;
-use codex_protocol::openai_models::GuardianModelPolicy;
-use codex_protocol::openai_models::GuardianReviewMode;
+use omc_protocol::openai_models::GuardianModelPolicy;
+use omc_protocol::openai_models::GuardianReviewMode;
 use pretty_assertions::assert_eq;
 use test_case::test_case;
 
@@ -158,7 +158,7 @@ async fn model_guardian_policy_scores_code_mode_cells(
         .enable_feature(Feature::CodeModeOnly)
         .write(codex_home.path())?;
     let config = load_default_config_for_test(&codex_home).await;
-    let mut model = codex_core::test_support::construct_model_info_offline(MODEL, &config);
+    let mut model = omc_core::test_support::construct_model_info_offline(MODEL, &config);
     model.guardian = match policy_config {
         PolicyConfig::Legacy | PolicyConfig::RequiredLegacy | PolicyConfig::LegacyDisabled => {
             model.node_repl_auto_review_required = computer_use == GuardianReviewMode::Adaptive;

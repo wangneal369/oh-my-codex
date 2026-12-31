@@ -1,11 +1,11 @@
 use anyhow::Result;
 use chrono::DateTime;
 use chrono::Utc;
-use codex_protocol::SanitizedGitUrl;
-use codex_protocol::ThreadId;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_protocol::protocol::ThreadSource;
+use omc_protocol::SanitizedGitUrl;
+use omc_protocol::ThreadId;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_protocol::protocol::ThreadSource;
 use serde::Deserialize;
 use serde::Serialize;
 use sqlx::Row;
@@ -605,10 +605,10 @@ mod tests {
     use super::ThreadRow;
     use chrono::DateTime;
     use chrono::Utc;
-    use codex_protocol::SanitizedGitUrl;
-    use codex_protocol::ThreadId;
-    use codex_protocol::openai_models::ReasoningEffort;
-    use codex_protocol::protocol::ThreadHistoryMode;
+    use omc_protocol::SanitizedGitUrl;
+    use omc_protocol::ThreadId;
+    use omc_protocol::openai_models::ReasoningEffort;
+    use omc_protocol::protocol::ThreadHistoryMode;
     use pretty_assertions::assert_eq;
     use std::path::PathBuf;
 

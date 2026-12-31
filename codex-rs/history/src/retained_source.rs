@@ -33,7 +33,7 @@ pub enum RetainedSourceRole {
 pub struct RetainedSource {
     pub id: RetainedSourceId,
     /// Mutable messages get a fresh version. Immutable sender snapshots use the delivery ID.
-    pub revision: codex_protocol::ResponseItemId,
+    pub revision: omc_protocol::ResponseItemId,
     pub complete: bool,
 }
 

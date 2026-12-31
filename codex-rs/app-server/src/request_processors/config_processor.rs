@@ -1,4 +1,4 @@
-use codex_app_server_protocol::ApplicationStorageRequirements;
+use omc_app_server_protocol::ApplicationStorageRequirements;
 use std::sync::Arc;
 
 use crate::config_manager::ConfigManager;
@@ -7,60 +7,60 @@ use crate::error_code::internal_error;
 use crate::error_code::invalid_request;
 use crate::model_catalog::ModelCatalog;
 use crate::otel_config::map_otel_requirements_to_api;
-use codex_analytics::AnalyticsEventsClient;
-use codex_app_server_protocol::AllowDenyRequirement;
-use codex_app_server_protocol::AutoReviewRequirements;
-use codex_app_server_protocol::BrowserUseAccessApprovalLifetime;
-use codex_app_server_protocol::BrowserUseOriginPolicy;
-use codex_app_server_protocol::BrowserUseRequirements;
-use codex_app_server_protocol::CliAuthCredentialsStoreMode;
-use codex_app_server_protocol::ClientResponsePayload;
-use codex_app_server_protocol::ComputerUseMacosRequirements;
-use codex_app_server_protocol::ComputerUseRequirements;
-use codex_app_server_protocol::ComputerUseWindowsExeRequirement;
-use codex_app_server_protocol::ComputerUseWindowsRequirements;
-use codex_app_server_protocol::ConfigBatchWriteParams;
-use codex_app_server_protocol::ConfigReadParams;
-use codex_app_server_protocol::ConfigReadResponse;
-use codex_app_server_protocol::ConfigRequirements;
-use codex_app_server_protocol::ConfigRequirementsReadResponse;
-use codex_app_server_protocol::ConfigValueWriteParams;
-use codex_app_server_protocol::ConfigWriteErrorCode;
-use codex_app_server_protocol::ConfigWriteResponse;
-use codex_app_server_protocol::ConfiguredHookFailurePolicy;
-use codex_app_server_protocol::ConfiguredHookHandler;
-use codex_app_server_protocol::ConfiguredHookMatcherGroup;
-use codex_app_server_protocol::ExperimentalFeatureEnablementSetParams;
-use codex_app_server_protocol::ExperimentalFeatureEnablementSetResponse;
-use codex_app_server_protocol::FeedbackRequirements;
-use codex_app_server_protocol::InAppBrowserRequirements;
-use codex_app_server_protocol::JSONRPCErrorError;
-use codex_app_server_protocol::ManagedHooksRequirements;
-use codex_app_server_protocol::ModelProviderCapabilitiesReadResponse;
-use codex_app_server_protocol::ModelsRequirements;
-use codex_app_server_protocol::NetworkDomainPermission;
-use codex_app_server_protocol::NetworkRequirements;
-use codex_app_server_protocol::NetworkUnixSocketPermission;
-use codex_app_server_protocol::NewThreadModelDefaults;
-use codex_app_server_protocol::SandboxMode;
-use codex_app_server_protocol::WindowsSandboxImplementation;
-use codex_app_server_protocol::WorkspaceAnnouncement;
-use codex_config::ConfigRequirementsToml;
-use codex_config::HookEventsToml;
-use codex_config::HookHandlerConfig as CoreHookHandlerConfig;
-use codex_config::ManagedHooksRequirementsToml;
-use codex_config::MatcherGroup as CoreMatcherGroup;
-use codex_config::ResidencyRequirement as CoreResidencyRequirement;
-use codex_config::SandboxModeRequirement as CoreSandboxModeRequirement;
-use codex_core::ThreadManager;
-use codex_core::ThreadRegistration;
-use codex_features::Feature;
-use codex_features::canonical_feature_for_key;
-use codex_features::feature_for_key;
-use codex_model_provider::create_model_provider;
-use codex_plugin::PluginId;
-use codex_protocol::config_types::ForcedLoginMethod;
-use codex_protocol::config_types::WebSearchMode;
+use omc_analytics::AnalyticsEventsClient;
+use omc_app_server_protocol::AllowDenyRequirement;
+use omc_app_server_protocol::AutoReviewRequirements;
+use omc_app_server_protocol::BrowserUseAccessApprovalLifetime;
+use omc_app_server_protocol::BrowserUseOriginPolicy;
+use omc_app_server_protocol::BrowserUseRequirements;
+use omc_app_server_protocol::CliAuthCredentialsStoreMode;
+use omc_app_server_protocol::ClientResponsePayload;
+use omc_app_server_protocol::ComputerUseMacosRequirements;
+use omc_app_server_protocol::ComputerUseRequirements;
+use omc_app_server_protocol::ComputerUseWindowsExeRequirement;
+use omc_app_server_protocol::ComputerUseWindowsRequirements;
+use omc_app_server_protocol::ConfigBatchWriteParams;
+use omc_app_server_protocol::ConfigReadParams;
+use omc_app_server_protocol::ConfigReadResponse;
+use omc_app_server_protocol::ConfigRequirements;
+use omc_app_server_protocol::ConfigRequirementsReadResponse;
+use omc_app_server_protocol::ConfigValueWriteParams;
+use omc_app_server_protocol::ConfigWriteErrorCode;
+use omc_app_server_protocol::ConfigWriteResponse;
+use omc_app_server_protocol::ConfiguredHookFailurePolicy;
+use omc_app_server_protocol::ConfiguredHookHandler;
+use omc_app_server_protocol::ConfiguredHookMatcherGroup;
+use omc_app_server_protocol::ExperimentalFeatureEnablementSetParams;
+use omc_app_server_protocol::ExperimentalFeatureEnablementSetResponse;
+use omc_app_server_protocol::FeedbackRequirements;
+use omc_app_server_protocol::InAppBrowserRequirements;
+use omc_app_server_protocol::JSONRPCErrorError;
+use omc_app_server_protocol::ManagedHooksRequirements;
+use omc_app_server_protocol::ModelProviderCapabilitiesReadResponse;
+use omc_app_server_protocol::ModelsRequirements;
+use omc_app_server_protocol::NetworkDomainPermission;
+use omc_app_server_protocol::NetworkRequirements;
+use omc_app_server_protocol::NetworkUnixSocketPermission;
+use omc_app_server_protocol::NewThreadModelDefaults;
+use omc_app_server_protocol::SandboxMode;
+use omc_app_server_protocol::WindowsSandboxImplementation;
+use omc_app_server_protocol::WorkspaceAnnouncement;
+use omc_config::ConfigRequirementsToml;
+use omc_config::HookEventsToml;
+use omc_config::HookHandlerConfig as CoreHookHandlerConfig;
+use omc_config::ManagedHooksRequirementsToml;
+use omc_config::MatcherGroup as CoreMatcherGroup;
+use omc_config::ResidencyRequirement as CoreResidencyRequirement;
+use omc_config::SandboxModeRequirement as CoreSandboxModeRequirement;
+use omc_core::ThreadManager;
+use omc_core::ThreadRegistration;
+use omc_features::Feature;
+use omc_features::canonical_feature_for_key;
+use omc_features::feature_for_key;
+use omc_model_provider::create_model_provider;
+use omc_plugin::PluginId;
+use omc_protocol::config_types::ForcedLoginMethod;
+use omc_protocol::config_types::WebSearchMode;
 use serde_json::json;
 use std::path::PathBuf;
 
@@ -205,8 +205,8 @@ impl ConfigRequestProcessor {
 
     pub(crate) async fn model_provider_list(
         &self,
-        params: codex_app_server_protocol::ModelProviderListParams,
-    ) -> Result<codex_app_server_protocol::ModelProviderListResponse, JSONRPCErrorError> {
+        params: omc_app_server_protocol::ModelProviderListParams,
+    ) -> Result<omc_app_server_protocol::ModelProviderListResponse, JSONRPCErrorError> {
         self.config_manager
             .model_provider_list(params)
             .await
@@ -215,8 +215,8 @@ impl ConfigRequestProcessor {
 
     pub(crate) async fn model_provider_config_write(
         &self,
-        params: codex_app_server_protocol::ModelProviderConfigWriteParams,
-    ) -> Result<codex_app_server_protocol::ModelProviderConfigWriteResponse, JSONRPCErrorError>
+        params: omc_app_server_protocol::ModelProviderConfigWriteParams,
+    ) -> Result<omc_app_server_protocol::ModelProviderConfigWriteResponse, JSONRPCErrorError>
     {
         let result = self
             .config_manager
@@ -232,7 +232,7 @@ impl ConfigRequestProcessor {
 
     pub(crate) fn model_provider_default_set(
         &self,
-        params: codex_app_server_protocol::ModelProviderDefaultSetParams,
+        params: omc_app_server_protocol::ModelProviderDefaultSetParams,
     ) -> futures::future::BoxFuture<'_, Result<ClientResponsePayload, JSONRPCErrorError>> {
         // Keep provider config resolution off the shared request dispatcher stack.
         Box::pin(async move {
@@ -242,7 +242,7 @@ impl ConfigRequestProcessor {
                 .await
                 .map_err(map_error);
             let response = self.handle_config_mutation_result(result).await?;
-            if response.status == codex_app_server_protocol::WriteStatus::Ok {
+            if response.status == omc_app_server_protocol::WriteStatus::Ok {
                 self.model_catalog.invalidate().await;
             }
             Ok(ClientResponsePayload::ModelProviderDefaultSet(response))
@@ -278,7 +278,7 @@ impl ConfigRequestProcessor {
     async fn load_latest_config(
         &self,
         fallback_cwd: Option<PathBuf>,
-    ) -> Result<codex_core::config::Config, JSONRPCErrorError> {
+    ) -> Result<omc_core::config::Config, JSONRPCErrorError> {
         self.config_manager
             .load_latest_config(fallback_cwd)
             .await
@@ -293,7 +293,7 @@ impl ConfigRequestProcessor {
         &self,
         params: ConfigValueWriteParams,
     ) -> Result<ConfigWriteResponse, JSONRPCErrorError> {
-        let pending_changes = codex_core_plugins::toggles::collect_plugin_enabled_candidates(
+        let pending_changes = omc_core_plugins::toggles::collect_plugin_enabled_candidates(
             [(&params.key_path, &params.value)].into_iter(),
         );
         let response = self
@@ -309,7 +309,7 @@ impl ConfigRequestProcessor {
         &self,
         params: ConfigBatchWriteParams,
     ) -> Result<ConfigWriteResponse, JSONRPCErrorError> {
-        let pending_changes = codex_core_plugins::toggles::collect_plugin_enabled_candidates(
+        let pending_changes = omc_core_plugins::toggles::collect_plugin_enabled_candidates(
             params
                 .edits
                 .iter()
@@ -571,13 +571,13 @@ async fn reload_thread_configs(
                 Box::pin(thread.refresh_runtime_config(current_config, next_config)).await
             };
             match outcome {
-                codex_core::ConfigRefreshOutcome::Published => {
+                omc_core::ConfigRefreshOutcome::Published => {
                     if !promote_mcp {
                         continue 'threads;
                     }
                 }
-                codex_core::ConfigRefreshOutcome::Stale => {}
-                codex_core::ConfigRefreshOutcome::Rejected => {
+                omc_core::ConfigRefreshOutcome::Stale => {}
+                omc_core::ConfigRefreshOutcome::Rejected => {
                     tracing::warn!(%thread_id, "stopped user configuration reload after rejected refresh");
                     break;
                 }
@@ -622,7 +622,7 @@ pub(crate) fn map_requirements_to_api(
         }),
         allowed_login_methods: Some(allowed_login_methods),
         application: requirements.application.map(|application| {
-            codex_app_server_protocol::ApplicationRequirements {
+            omc_app_server_protocol::ApplicationRequirements {
                 storage: application
                     .storage
                     .map(|storage| ApplicationStorageRequirements {
@@ -632,7 +632,7 @@ pub(crate) fn map_requirements_to_api(
                             .map(Into::into),
                     }),
                 network: application.network.map(|network| {
-                    codex_app_server_protocol::ApplicationNetworkRequirements {
+                    omc_app_server_protocol::ApplicationNetworkRequirements {
                         enabled: network.enabled,
                         domains: network
                             .domains
@@ -647,16 +647,16 @@ pub(crate) fn map_requirements_to_api(
         }),
         cli_auth_credentials_store: requirements.cli_auth_credentials_store.map(
             |mode| match mode {
-                codex_config::types::AuthCredentialsStoreMode::File => {
+                omc_config::types::AuthCredentialsStoreMode::File => {
                     CliAuthCredentialsStoreMode::File
                 }
-                codex_config::types::AuthCredentialsStoreMode::Keyring => {
+                omc_config::types::AuthCredentialsStoreMode::Keyring => {
                     CliAuthCredentialsStoreMode::Keyring
                 }
-                codex_config::types::AuthCredentialsStoreMode::Auto => {
+                omc_config::types::AuthCredentialsStoreMode::Auto => {
                     CliAuthCredentialsStoreMode::Auto
                 }
-                codex_config::types::AuthCredentialsStoreMode::Ephemeral => {
+                omc_config::types::AuthCredentialsStoreMode::Ephemeral => {
                     CliAuthCredentialsStoreMode::Ephemeral
                 }
             },
@@ -677,13 +677,13 @@ pub(crate) fn map_requirements_to_api(
         allowed_approval_policies: requirements.allowed_approval_policies.map(|policies| {
             policies
                 .into_iter()
-                .map(codex_app_server_protocol::AskForApproval::from)
+                .map(omc_app_server_protocol::AskForApproval::from)
                 .collect()
         }),
         allowed_approvals_reviewers: requirements.allowed_approvals_reviewers.map(|reviewers| {
             reviewers
                 .into_iter()
-                .map(codex_app_server_protocol::ApprovalsReviewer::from)
+                .map(omc_app_server_protocol::ApprovalsReviewer::from)
                 .collect()
         }),
         allowed_sandbox_modes: requirements.allowed_sandbox_modes.map(|modes| {
@@ -699,10 +699,10 @@ pub(crate) fn map_requirements_to_api(
                     implementations
                         .into_iter()
                         .map(|implementation| match implementation {
-                            codex_config::WindowsSandboxImplementationToml::Elevated => {
+                            omc_config::WindowsSandboxImplementationToml::Elevated => {
                                 WindowsSandboxImplementation::Elevated
                             }
-                            codex_config::WindowsSandboxImplementationToml::Unelevated => {
+                            omc_config::WindowsSandboxImplementationToml::Unelevated => {
                                 WindowsSandboxImplementation::Unelevated
                             }
                         })
@@ -776,7 +776,7 @@ pub(crate) fn map_requirements_to_api(
 }
 
 fn map_computer_use_requirements_to_api(
-    computer_use: codex_config::ComputerUseRequirementsToml,
+    computer_use: omc_config::ComputerUseRequirementsToml,
 ) -> ComputerUseRequirements {
     ComputerUseRequirements {
         allow_locked_computer_use: computer_use.allow_locked_computer_use,
@@ -822,15 +822,15 @@ fn map_computer_use_requirements_to_api(
 }
 
 fn map_browser_use_requirements_to_api(
-    browser_use: codex_config::BrowserUseRequirementsToml,
+    browser_use: omc_config::BrowserUseRequirementsToml,
 ) -> BrowserUseRequirements {
     BrowserUseRequirements {
         extension: browser_use.extension.map(|extension| {
-            codex_app_server_protocol::BrowserUseExtensionRequirements {
+            omc_app_server_protocol::BrowserUseExtensionRequirements {
                 request_headers: extension.request_headers.map(|headers| {
                     headers
                         .into_iter()
-                        .map(|header| codex_app_server_protocol::RequestHeader {
+                        .map(|header| omc_app_server_protocol::RequestHeader {
                             name: header.name,
                             value: header.value,
                         })
@@ -856,7 +856,7 @@ fn map_browser_use_requirements_to_api(
 }
 
 fn map_browser_use_origin_policy_to_api(
-    policy: codex_config::BrowserUseOriginPolicyToml,
+    policy: omc_config::BrowserUseOriginPolicyToml,
 ) -> BrowserUseOriginPolicy {
     BrowserUseOriginPolicy {
         access: policy.access.map(map_allow_deny_requirement_to_api),
@@ -874,22 +874,22 @@ fn map_browser_use_origin_policy_to_api(
 }
 
 fn map_allow_deny_requirement_to_api(
-    requirement: codex_config::AllowDenyRequirementToml,
+    requirement: omc_config::AllowDenyRequirementToml,
 ) -> AllowDenyRequirement {
     match requirement {
-        codex_config::AllowDenyRequirementToml::Allow => AllowDenyRequirement::Allow,
-        codex_config::AllowDenyRequirementToml::Deny => AllowDenyRequirement::Deny,
+        omc_config::AllowDenyRequirementToml::Allow => AllowDenyRequirement::Allow,
+        omc_config::AllowDenyRequirementToml::Deny => AllowDenyRequirement::Deny,
     }
 }
 
 fn map_browser_use_access_approval_lifetime_to_api(
-    lifetime: codex_config::BrowserUseAccessApprovalLifetimeToml,
+    lifetime: omc_config::BrowserUseAccessApprovalLifetimeToml,
 ) -> BrowserUseAccessApprovalLifetime {
     match lifetime {
-        codex_config::BrowserUseAccessApprovalLifetimeToml::Turn => {
+        omc_config::BrowserUseAccessApprovalLifetimeToml::Turn => {
             BrowserUseAccessApprovalLifetime::Turn
         }
-        codex_config::BrowserUseAccessApprovalLifetimeToml::Thread => {
+        omc_config::BrowserUseAccessApprovalLifetimeToml::Thread => {
             BrowserUseAccessApprovalLifetime::Thread
         }
     }
@@ -1004,11 +1004,11 @@ fn map_hook_handler_to_api(handler: CoreHookHandlerConfig) -> ConfiguredHookHand
 }
 
 fn map_hook_failure_policy_to_api(
-    policy: codex_config::HookFailurePolicy,
+    policy: omc_config::HookFailurePolicy,
 ) -> ConfiguredHookFailurePolicy {
     match policy {
-        codex_config::HookFailurePolicy::Continue => ConfiguredHookFailurePolicy::Continue,
-        codex_config::HookFailurePolicy::Block => ConfiguredHookFailurePolicy::Block,
+        omc_config::HookFailurePolicy::Continue => ConfiguredHookFailurePolicy::Continue,
+        omc_config::HookFailurePolicy::Block => ConfiguredHookFailurePolicy::Block,
     }
 }
 
@@ -1023,27 +1023,27 @@ fn map_sandbox_mode_requirement_to_api(mode: CoreSandboxModeRequirement) -> Opti
 
 fn map_residency_requirement_to_api(
     residency: CoreResidencyRequirement,
-) -> codex_app_server_protocol::ResidencyRequirement {
+) -> omc_app_server_protocol::ResidencyRequirement {
     match residency {
-        CoreResidencyRequirement::Us => codex_app_server_protocol::ResidencyRequirement::Us,
+        CoreResidencyRequirement::Us => omc_app_server_protocol::ResidencyRequirement::Us,
     }
 }
 
 fn map_network_requirements_to_api(
-    network: codex_config::NetworkRequirementsToml,
+    network: omc_config::NetworkRequirementsToml,
 ) -> NetworkRequirements {
     let allowed_domains = network
         .domains
         .as_ref()
-        .and_then(codex_config::NetworkDomainPermissionsToml::allowed_domains);
+        .and_then(omc_config::NetworkDomainPermissionsToml::allowed_domains);
     let denied_domains = network
         .domains
         .as_ref()
-        .and_then(codex_config::NetworkDomainPermissionsToml::denied_domains);
+        .and_then(omc_config::NetworkDomainPermissionsToml::denied_domains);
     let allow_unix_sockets = network
         .unix_sockets
         .as_ref()
-        .map(codex_config::NetworkUnixSocketPermissionsToml::allow_unix_sockets)
+        .map(omc_config::NetworkUnixSocketPermissionsToml::allow_unix_sockets)
         .filter(|entries| !entries.is_empty());
 
     NetworkRequirements {
@@ -1081,20 +1081,20 @@ fn map_network_requirements_to_api(
 }
 
 fn map_network_domain_permission_to_api(
-    permission: codex_config::NetworkDomainPermissionToml,
+    permission: omc_config::NetworkDomainPermissionToml,
 ) -> NetworkDomainPermission {
     match permission {
-        codex_config::NetworkDomainPermissionToml::Allow => NetworkDomainPermission::Allow,
-        codex_config::NetworkDomainPermissionToml::Deny => NetworkDomainPermission::Deny,
+        omc_config::NetworkDomainPermissionToml::Allow => NetworkDomainPermission::Allow,
+        omc_config::NetworkDomainPermissionToml::Deny => NetworkDomainPermission::Deny,
     }
 }
 
 fn map_network_unix_socket_permission_to_api(
-    permission: codex_config::NetworkUnixSocketPermissionToml,
+    permission: omc_config::NetworkUnixSocketPermissionToml,
 ) -> NetworkUnixSocketPermission {
     match permission {
-        codex_config::NetworkUnixSocketPermissionToml::Allow => NetworkUnixSocketPermission::Allow,
-        codex_config::NetworkUnixSocketPermissionToml::Deny => NetworkUnixSocketPermission::Deny,
+        omc_config::NetworkUnixSocketPermissionToml::Allow => NetworkUnixSocketPermission::Allow,
+        omc_config::NetworkUnixSocketPermissionToml::Deny => NetworkUnixSocketPermission::Deny,
     }
 }
 
@@ -1122,40 +1122,40 @@ mod tests {
     use super::reload_config;
     use super::reload_user_config;
     use crate::config_manager::ConfigManager;
-    use codex_app_server_protocol::AllowDenyRequirement;
-    use codex_app_server_protocol::AutoReviewRequirements;
-    use codex_app_server_protocol::BrowserUseAccessApprovalLifetime;
-    use codex_app_server_protocol::BrowserUseOriginPolicy;
-    use codex_app_server_protocol::BrowserUseRequirements;
-    use codex_app_server_protocol::ComputerUseMacosRequirements;
-    use codex_app_server_protocol::ComputerUseRequirements;
-    use codex_app_server_protocol::ComputerUseWindowsExeRequirement;
-    use codex_app_server_protocol::ComputerUseWindowsRequirements;
-    use codex_app_server_protocol::FeedbackRequirements;
-    use codex_app_server_protocol::WindowsSandboxImplementation;
-    use codex_config::AllowDenyRequirementToml;
-    use codex_config::AutoReviewRequirementsToml;
-    use codex_config::BrowserUseAccessApprovalLifetimeToml;
-    use codex_config::BrowserUseOriginPolicyToml;
-    use codex_config::BrowserUseRequirementsToml;
-    use codex_config::CloudConfigBundleLoader;
-    use codex_config::ComputerUseMacosRequirementsToml;
-    use codex_config::ComputerUseRequirementsToml;
-    use codex_config::ComputerUseWindowsExeRequirementToml;
-    use codex_config::ComputerUseWindowsRequirementsToml;
-    use codex_config::ConfigRequirementsToml;
-    use codex_config::LoaderOverrides;
-    use codex_config::ModelsRequirementsToml;
-    use codex_config::NewThreadModelDefaultsToml;
-    use codex_config::WindowsRequirementsToml;
-    use codex_config::types::FeedbackConfigToml;
-    use codex_config::types::ToolSuggestDisabledTool;
-    use codex_exec_server::EnvironmentManager;
-    use codex_login::CodexAuth;
-    use codex_protocol::config_types::ForcedLoginMethod;
-    use codex_protocol::openai_models::ReasoningEffort;
-    use codex_utils_absolute_path::AbsolutePathBuf;
-    use codex_utils_path_uri::PathUri;
+    use omc_app_server_protocol::AllowDenyRequirement;
+    use omc_app_server_protocol::AutoReviewRequirements;
+    use omc_app_server_protocol::BrowserUseAccessApprovalLifetime;
+    use omc_app_server_protocol::BrowserUseOriginPolicy;
+    use omc_app_server_protocol::BrowserUseRequirements;
+    use omc_app_server_protocol::ComputerUseMacosRequirements;
+    use omc_app_server_protocol::ComputerUseRequirements;
+    use omc_app_server_protocol::ComputerUseWindowsExeRequirement;
+    use omc_app_server_protocol::ComputerUseWindowsRequirements;
+    use omc_app_server_protocol::FeedbackRequirements;
+    use omc_app_server_protocol::WindowsSandboxImplementation;
+    use omc_config::AllowDenyRequirementToml;
+    use omc_config::AutoReviewRequirementsToml;
+    use omc_config::BrowserUseAccessApprovalLifetimeToml;
+    use omc_config::BrowserUseOriginPolicyToml;
+    use omc_config::BrowserUseRequirementsToml;
+    use omc_config::CloudConfigBundleLoader;
+    use omc_config::ComputerUseMacosRequirementsToml;
+    use omc_config::ComputerUseRequirementsToml;
+    use omc_config::ComputerUseWindowsExeRequirementToml;
+    use omc_config::ComputerUseWindowsRequirementsToml;
+    use omc_config::ConfigRequirementsToml;
+    use omc_config::LoaderOverrides;
+    use omc_config::ModelsRequirementsToml;
+    use omc_config::NewThreadModelDefaultsToml;
+    use omc_config::WindowsRequirementsToml;
+    use omc_config::types::FeedbackConfigToml;
+    use omc_config::types::ToolSuggestDisabledTool;
+    use omc_exec_server::EnvironmentManager;
+    use omc_login::CodexAuth;
+    use omc_protocol::config_types::ForcedLoginMethod;
+    use omc_protocol::openai_models::ReasoningEffort;
+    use omc_utils_absolute_path::AbsolutePathBuf;
+    use omc_utils_path_uri::PathUri;
     use pretty_assertions::assert_eq;
     use std::collections::BTreeMap;
     use std::sync::Arc;
@@ -1166,13 +1166,13 @@ mod tests {
         let manager = ConfigManager::without_managed_config_for_tests(home.path().to_path_buf());
         let initial = manager.load_non_project_config().await?;
         let threads = Arc::new(
-            codex_core::test_support::thread_manager_with_models_provider(
+            omc_core::test_support::thread_manager_with_models_provider(
                 CodexAuth::from_api_key("dummy"),
                 initial.model_provider.clone(),
             )
             .with_guardian_policy_loader(Arc::new(manager.clone())),
         );
-        let feature = codex_features::Feature::Mcp20260728;
+        let feature = omc_features::Feature::Mcp20260728;
         let enabled = !initial.features.enabled(feature);
         manager
             .extend_runtime_feature_enablement([(feature.key().to_string(), enabled)])
@@ -1185,7 +1185,7 @@ mod tests {
 
         // The late start missed the user reload, but MCP picks up the new defaults.
         let thread = threads
-            .start_thread(codex_core::StartThreadOptions::new(initial))
+            .start_thread(omc_core::StartThreadOptions::new(initial))
             .await?
             .thread;
         crate::mcp_refresh::reload_mcp_config(&threads, &manager).await?;
@@ -1228,14 +1228,14 @@ mod tests {
             ),
             CloudConfigBundleLoader::default(),
         );
-        let threads = codex_core::test_support::thread_manager_with_models_provider(
+        let threads = omc_core::test_support::thread_manager_with_models_provider(
             CodexAuth::from_api_key("dummy"),
             initial.model_provider.clone(),
         )
         .with_guardian_policy_loader(Arc::new(loader));
 
         // Startup read the opt-out before the sync but picks up defaults afterwards.
-        let feature = codex_features::Feature::Mcp20260728;
+        let feature = omc_features::Feature::Mcp20260728;
         std::fs::write(&user_config, "")?;
         manager
             .extend_runtime_feature_enablement([(feature.key().to_string(), true)])
@@ -1247,7 +1247,7 @@ mod tests {
             BTreeMap::from([(feature, true)])
         );
         let thread = threads
-            .start_thread(codex_core::StartThreadOptions::new(initial))
+            .start_thread(omc_core::StartThreadOptions::new(initial))
             .await?
             .thread;
         let retry = || reload_config(&manager, &threads, ReloadScope::Unapplied);
@@ -1329,21 +1329,21 @@ client_id = "mcp-client"
         let initial = config_manager
             .load_latest_config(Some(home.path().to_path_buf()))
             .await?;
-        let thread_manager = codex_core::test_support::thread_manager_with_models_provider_and_home(
+        let thread_manager = omc_core::test_support::thread_manager_with_models_provider_and_home(
             CodexAuth::from_api_key("dummy"),
             initial.model_provider.clone(),
             initial.codex_home.to_path_buf(),
             Arc::new(EnvironmentManager::default_for_tests()),
         );
         let thread = thread_manager
-            .start_thread(codex_core::StartThreadOptions::new(initial))
+            .start_thread(omc_core::StartThreadOptions::new(initial))
             .await?
             .thread;
         assert!(thread.config().await.mcp_servers.get()["enterprise"].enabled);
 
         std::fs::write(&requirements_path, "[mcp_servers]\n")?;
         std::fs::write(
-            home.path().join(codex_config::CONFIG_TOML_FILE),
+            home.path().join(omc_config::CONFIG_TOML_FILE),
             "[tool_suggest]\ndisabled_tools = [{ type = 'connector', id = 'calendar' }]\n",
         )?;
         reload_user_config(&config_manager, &thread_manager).await;
@@ -1368,7 +1368,7 @@ client_id = "mcp-client"
 
     fn map_test_requirements(
         requirements: ConfigRequirementsToml,
-    ) -> codex_app_server_protocol::ConfigRequirements {
+    ) -> omc_app_server_protocol::ConfigRequirements {
         map_requirements_to_api(
             Some(requirements),
             vec![ForcedLoginMethod::Api, ForcedLoginMethod::Chatgpt],
@@ -1471,8 +1471,8 @@ client_id = "mcp-client"
         let mapped = map_test_requirements(ConfigRequirementsToml {
             allow_browser_and_computer_use: Some(false),
             browser_use: Some(BrowserUseRequirementsToml {
-                extension: Some(codex_config::BrowserUseExtensionRequirementsToml {
-                    request_headers: Some(vec![codex_config::RequestHeaderToml {
+                extension: Some(omc_config::BrowserUseExtensionRequirementsToml {
+                    request_headers: Some(vec![omc_config::RequestHeaderToml {
                         name: "x-browser-agent".into(),
                         value: "ChatGPT/{{session_id}}".into(),
                     }]),
@@ -1536,8 +1536,8 @@ client_id = "mcp-client"
         assert_eq!(
             mapped.browser_use,
             Some(BrowserUseRequirements {
-                extension: Some(codex_app_server_protocol::BrowserUseExtensionRequirements {
-                    request_headers: Some(vec![codex_app_server_protocol::RequestHeader {
+                extension: Some(omc_app_server_protocol::BrowserUseExtensionRequirements {
+                    request_headers: Some(vec![omc_app_server_protocol::RequestHeader {
                         name: "x-browser-agent".into(),
                         value: "ChatGPT/{{session_id}}".into()
                     }]),
@@ -1603,8 +1603,8 @@ client_id = "mcp-client"
         let mapped = map_test_requirements(ConfigRequirementsToml {
             windows: Some(WindowsRequirementsToml {
                 allowed_sandbox_implementations: Some(vec![
-                    codex_config::WindowsSandboxImplementationToml::Elevated,
-                    codex_config::WindowsSandboxImplementationToml::Unelevated,
+                    omc_config::WindowsSandboxImplementationToml::Elevated,
+                    omc_config::WindowsSandboxImplementationToml::Unelevated,
                 ]),
                 allow_mxc: None,
                 require_mxc: None,

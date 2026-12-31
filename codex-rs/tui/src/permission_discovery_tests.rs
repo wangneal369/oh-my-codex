@@ -77,17 +77,17 @@ async fn discovery_preserves_config_scope_and_bounds_server_requests() {
             replies = vec![Value::Null; 4];
         }
         let (client, mut commands, _events) =
-            codex_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+            omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
         let server = tokio::spawn(async move {
             let mut replies = replies.into_iter();
             let mut requests = Vec::new();
             while let Some(command) = commands.recv().await {
-                let codex_app_server_client::InProcessCommand::Request {
+                let omc_app_server_client::InProcessCommand::Request {
                     request,
                     response_tx,
                 } = command
                 else {
-                    if let codex_app_server_client::InProcessCommand::Shutdown { response_tx } =
+                    if let omc_app_server_client::InProcessCommand::Shutdown { response_tx } =
                         command
                     {
                         let _ = response_tx.send(Ok(()));
@@ -113,7 +113,7 @@ async fn discovery_preserves_config_scope_and_bounds_server_requests() {
         });
         let session = AppServerSession::new(
             crate::backend_id::BackendId::new(),
-            codex_app_server_client::AppServerClient::InProcess(client),
+            omc_app_server_client::AppServerClient::InProcess(client),
             mode,
         )
         .with_remote_cwd_override(remote_cwd.map(std::path::PathBuf::from));

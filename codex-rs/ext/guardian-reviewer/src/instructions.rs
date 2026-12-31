@@ -1,9 +1,9 @@
 //! Assembles reviewer policy instructions from captured configuration and model messages.
 //! The host supplies guidance for the retrieval tools it installs.
 
-use codex_context_fragments::ContextualUserFragment;
-use codex_prompts::GuardianPolicyInstructions;
-use codex_protocol::TranscriptFormat;
+use omc_context_fragments::ContextualUserFragment;
+use omc_prompts::GuardianPolicyInstructions;
+use omc_protocol::TranscriptFormat;
 
 /// Default instructions used by the host's typed conversation-history fragment.
 pub const GUARDIAN_CONVERSATION_HISTORY_PROMPT: &str = r#"## Conversation history retrieval

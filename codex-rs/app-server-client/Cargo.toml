@@ -1,11 +1,11 @@
 [package]
-name = "codex-app-server-client"
+name = "omc-app-server-client"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [lib]
-name = "codex_app_server_client"
+name = "omc_app_server_client"
 path = "src/lib.rs"
 doctest = false
 
@@ -17,22 +17,22 @@ test-support = []
 workspace = true
 
 [dependencies]
-codex-api = { workspace = true }
-codex-app-server = { workspace = true }
-codex-app-server-protocol = { workspace = true }
-codex-arg0 = { workspace = true }
-codex-config = { workspace = true }
-codex-login = { workspace = true }
-codex-core = { workspace = true }
-codex-core-plugins = { workspace = true }
-codex-exec-server = { workspace = true }
-codex-features = { workspace = true }
-codex-git-utils = { workspace = true }
-codex-http-client = { workspace = true }
-codex-model-provider = { workspace = true }
-codex-protocol = { workspace = true }
-codex-utils-absolute-path = { workspace = true }
-codex-utils-path-uri = { workspace = true }
+omc-api = { workspace = true }
+omc-app-server = { workspace = true }
+omc-app-server-protocol = { workspace = true }
+omc-arg0 = { workspace = true }
+omc-config = { workspace = true }
+omc-login = { workspace = true }
+omc-core = { workspace = true }
+omc-core-plugins = { workspace = true }
+omc-exec-server = { workspace = true }
+omc-features = { workspace = true }
+omc-git-utils = { workspace = true }
+omc-http-client = { workspace = true }
+omc-model-provider = { workspace = true }
+omc-protocol = { workspace = true }
+omc-utils-absolute-path = { workspace = true }
+omc-utils-path-uri = { workspace = true }
 color-eyre = { workspace = true }
 futures = { workspace = true }
 serde = { workspace = true }
@@ -46,7 +46,7 @@ url = { workspace = true }
 [dev-dependencies]
 h2 = "0.4.19"
 http = { workspace = true }
-codex-uds = { workspace = true }
+omc-uds = { workspace = true }
 tokio-tungstenite = { workspace = true }
 pretty_assertions = { workspace = true }
 serde_json = { workspace = true }

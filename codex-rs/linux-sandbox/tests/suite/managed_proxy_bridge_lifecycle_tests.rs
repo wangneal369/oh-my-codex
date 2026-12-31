@@ -151,7 +151,7 @@ fn host_bridge_tasks(launcher: i32) -> io::Result<Vec<i32>> {
 async fn inner_stage_checks_supervisors_and_stops_with_bubblewrap() -> io::Result<()> {
     let profile = PermissionProfile::read_only();
     let policy = profile.file_system_sandbox_policy();
-    let system = codex_sandboxing::find_system_bwrap_in_path(&policy, &std::env::current_dir()?);
+    let system = omc_sandboxing::find_system_bwrap_in_path(&policy, &std::env::current_dir()?);
     let supported = system.filter(|path| {
         let Ok(help) = std::process::Command::new(path).arg("--help").output() else {
             return false;

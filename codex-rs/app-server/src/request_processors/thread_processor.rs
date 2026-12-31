@@ -29,52 +29,52 @@ use crate::thread_sample::SampleTask;
 use crate::thread_sample::SampleThread;
 use crate::thread_sample::generate_sample;
 use crate::turn_metadata::TurnCache;
-use codex_app_server_protocol::SelectedCapabilityRoot;
-use codex_app_server_protocol::ThreadHistoryMode as ApiThreadHistoryMode;
-use codex_app_server_protocol::ThreadImageReadParams;
-use codex_app_server_protocol::ThreadItem;
-use codex_app_server_protocol::ThreadItemOutputDeferral;
-use codex_app_server_protocol::ThreadItemPayload;
-use codex_app_server_protocol::ThreadItemRows;
-use codex_app_server_protocol::ThreadItemsListAnchor;
-use codex_app_server_protocol::ThreadItemsListCursor;
-use codex_app_server_protocol::ThreadItemsListPage;
-use codex_app_server_protocol::ThreadListRows;
-use codex_app_server_protocol::ThreadMetadataListParams;
-use codex_app_server_protocol::ThreadRevertParams;
-use codex_app_server_protocol::ThreadRevertResponse;
-use codex_app_server_protocol::ThreadRevertedNotification;
-use codex_app_server_protocol::ThreadSampleParams;
-use codex_app_server_protocol::ThreadSampleResponse;
-use codex_app_server_protocol::ThreadSearchPartialNotification;
-use codex_app_server_protocol::ThreadSection;
-use codex_app_server_protocol::ThreadSectionAppearance;
-use codex_app_server_protocol::ThreadSectionChangedNotification;
-use codex_app_server_protocol::ThreadSectionMoveParams;
-use codex_app_server_protocol::ThreadSectionMoveResponse;
-use codex_app_server_protocol::ThreadTurnsListTurn;
-use codex_config::types::WindowsSandboxModeToml;
-use codex_core::ExplicitSessionInstructions;
-use codex_extension_api::SessionIsolation;
-use codex_extension_api::ThreadIdleCause;
-use codex_extension_api::ToolPolicy;
-use codex_protocol::SanitizedGitUrl;
-use codex_protocol::config_types::MultiAgentMode;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::items::TurnItem;
-use codex_protocol::mcp::ClientMcpExtensions;
-use codex_protocol::mcp::plain_output_text;
-use codex_protocol::protocol::ItemCompletedEvent;
-use codex_protocol::protocol::ThreadHistoryMode;
-use codex_thread_store::ImageHydration;
-use codex_thread_store::LocalHistoryAccount;
-use codex_thread_store::PendingDaybreakPreference;
-use codex_thread_store::PersistContext;
-use codex_thread_store::StoredThreadSearchResult;
-use codex_thread_store::ThreadHistoryHead;
-use codex_thread_store::ThreadSearchObserver;
-use codex_thread_store::ThreadSearchSourceKind;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_app_server_protocol::SelectedCapabilityRoot;
+use omc_app_server_protocol::ThreadHistoryMode as ApiThreadHistoryMode;
+use omc_app_server_protocol::ThreadImageReadParams;
+use omc_app_server_protocol::ThreadItem;
+use omc_app_server_protocol::ThreadItemOutputDeferral;
+use omc_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::ThreadItemRows;
+use omc_app_server_protocol::ThreadItemsListAnchor;
+use omc_app_server_protocol::ThreadItemsListCursor;
+use omc_app_server_protocol::ThreadItemsListPage;
+use omc_app_server_protocol::ThreadListRows;
+use omc_app_server_protocol::ThreadMetadataListParams;
+use omc_app_server_protocol::ThreadRevertParams;
+use omc_app_server_protocol::ThreadRevertResponse;
+use omc_app_server_protocol::ThreadRevertedNotification;
+use omc_app_server_protocol::ThreadSampleParams;
+use omc_app_server_protocol::ThreadSampleResponse;
+use omc_app_server_protocol::ThreadSearchPartialNotification;
+use omc_app_server_protocol::ThreadSection;
+use omc_app_server_protocol::ThreadSectionAppearance;
+use omc_app_server_protocol::ThreadSectionChangedNotification;
+use omc_app_server_protocol::ThreadSectionMoveParams;
+use omc_app_server_protocol::ThreadSectionMoveResponse;
+use omc_app_server_protocol::ThreadTurnsListTurn;
+use omc_config::types::WindowsSandboxModeToml;
+use omc_core::ExplicitSessionInstructions;
+use omc_extension_api::SessionIsolation;
+use omc_extension_api::ThreadIdleCause;
+use omc_extension_api::ToolPolicy;
+use omc_protocol::SanitizedGitUrl;
+use omc_protocol::config_types::MultiAgentMode;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::items::TurnItem;
+use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::mcp::plain_output_text;
+use omc_protocol::protocol::ItemCompletedEvent;
+use omc_protocol::protocol::ThreadHistoryMode;
+use omc_thread_store::ImageHydration;
+use omc_thread_store::LocalHistoryAccount;
+use omc_thread_store::PendingDaybreakPreference;
+use omc_thread_store::PersistContext;
+use omc_thread_store::StoredThreadSearchResult;
+use omc_thread_store::ThreadHistoryHead;
+use omc_thread_store::ThreadSearchObserver;
+use omc_thread_store::ThreadSearchSourceKind;
+use omc_utils_path_uri::LegacyAppPathString;
 use std::ops::ControlFlow;
 use tokio::sync::mpsc;
 
@@ -257,7 +257,7 @@ fn collect_resume_override_mismatches(
         }
     }
     if let Some(requested_review_policy) = request.approvals_reviewer.as_ref() {
-        let active_review_policy: codex_app_server_protocol::ApprovalsReviewer =
+        let active_review_policy: omc_app_server_protocol::ApprovalsReviewer =
             config_snapshot.approvals_reviewer.into();
         if requested_review_policy != &active_review_policy {
             mismatch_details.push(format!(
@@ -501,7 +501,7 @@ fn validate_dynamic_tools(tools: &[DynamicToolSpec]) -> Result<(), String> {
             ));
         }
 
-        if let Err(err) = codex_tools::parse_tool_input_schema(&tool.input_schema) {
+        if let Err(err) = omc_tools::parse_tool_input_schema(&tool.input_schema) {
             return Err(format!(
                 "dynamic tool input schema is not supported for {name}: {err}"
             ));
@@ -593,7 +593,7 @@ pub(crate) struct ThreadRequestProcessor {
 /// Whether resume attaches a client or restores a cold runtime during daemon startup.
 pub(crate) enum ThreadResumeTarget {
     Client(ConnectionRequestId),
-    DaemonRecovery(Option<codex_app_server_transport::daemon_recovery::InterruptedTurn>),
+    DaemonRecovery(Option<omc_app_server_transport::daemon_recovery::InterruptedTurn>),
 }
 
 /// Outcome of trying to satisfy a resume request from an already loaded thread.
@@ -1467,7 +1467,7 @@ impl ThreadRequestProcessor {
         };
         if matches!(
             history_mode,
-            Some(codex_app_server_protocol::ThreadHistoryMode::Paginated)
+            Some(omc_app_server_protocol::ThreadHistoryMode::Paginated)
         ) && !self.thread_store.supports_paginated_history_lists()
         {
             return Err(invalid_request(
@@ -1611,7 +1611,7 @@ impl ThreadRequestProcessor {
     async fn request_trace_context(
         &self,
         request_id: &ConnectionRequestId,
-    ) -> Option<codex_protocol::protocol::W3cTraceContext> {
+    ) -> Option<omc_protocol::protocol::W3cTraceContext> {
         self.outgoing.request_trace_context(request_id).await
     }
 
@@ -1642,8 +1642,8 @@ impl ThreadRequestProcessor {
         explicit_instructions: Option<ExplicitSessionInstructions>,
         selected_capability_roots: Vec<SelectedCapabilityRoot>,
         history_mode: Option<ThreadHistoryMode>,
-        session_start_source: Option<codex_app_server_protocol::ThreadStartSource>,
-        thread_source: Option<codex_protocol::protocol::ThreadSource>,
+        session_start_source: Option<omc_app_server_protocol::ThreadStartSource>,
+        thread_source: Option<omc_protocol::protocol::ThreadSource>,
         project_id: Option<String>,
         daybreak_enabled: Option<bool>,
         environment_requests: Option<Vec<TurnEnvironmentRequest>>,
@@ -1668,9 +1668,9 @@ impl ThreadRequestProcessor {
         // permissions after managed constraints can imply project trust.
         let effective_permission_profile = config.permissions.effective_permission_profile();
         let effective_permissions_trust_project = match &effective_permission_profile {
-            codex_protocol::models::PermissionProfile::Disabled
-            | codex_protocol::models::PermissionProfile::External { .. } => true,
-            codex_protocol::models::PermissionProfile::Managed { .. } => {
+            omc_protocol::models::PermissionProfile::Disabled
+            | omc_protocol::models::PermissionProfile::External { .. } => true,
+            omc_protocol::models::PermissionProfile::Managed { .. } => {
                 effective_permission_profile
                     .file_system_sandbox_policy()
                     .can_write_local_path_with_cwd(config.cwd.as_path(), config.cwd.as_path())
@@ -1694,7 +1694,7 @@ impl ThreadRequestProcessor {
             let current_cli_overrides = config_manager.current_cli_overrides();
             let cli_overrides_with_trust;
             let cli_overrides_for_reload = if let Err(err) =
-                codex_core::config::set_project_trust_level(
+                omc_core::config::set_project_trust_level(
                     &listener_task_context.codex_home,
                     trust_target.as_path(),
                     TrustLevel::Trusted,
@@ -1749,7 +1749,7 @@ impl ThreadRequestProcessor {
             })
             .collect::<Vec<_>>();
         if let Ok(Some(err)) =
-            codex_core::check_execpolicy_for_warnings(&config.config_layer_stack).await
+            omc_core::check_execpolicy_for_warnings(&config.config_layer_stack).await
         {
             config_warnings.push(crate::exec_policy_config_warning(&err));
         }
@@ -1799,7 +1799,7 @@ impl ThreadRequestProcessor {
         if experimental_raw_events {
             start_options
                 .thread_extension_init
-                .insert(codex_core::UsageAttributionPolicy::Retain);
+                .insert(omc_core::UsageAttributionPolicy::Retain);
         }
         if !selected_capability_roots.is_empty() {
             start_options
@@ -1836,10 +1836,10 @@ impl ThreadRequestProcessor {
             .start_thread(StartThreadOptions {
                 allow_provider_model_fallback,
                 initial_history: match session_start_source
-                    .unwrap_or(codex_app_server_protocol::ThreadStartSource::Startup)
+                    .unwrap_or(omc_app_server_protocol::ThreadStartSource::Startup)
                 {
-                    codex_app_server_protocol::ThreadStartSource::Startup => InitialHistory::New,
-                    codex_app_server_protocol::ThreadStartSource::Clear => InitialHistory::Cleared,
+                    omc_app_server_protocol::ThreadStartSource::Startup => InitialHistory::New,
+                    omc_app_server_protocol::ThreadStartSource::Clear => InitialHistory::Cleared,
                 },
                 history_mode,
                 thread_source,
@@ -2003,8 +2003,8 @@ impl ThreadRequestProcessor {
         service_tier: Option<Option<String>>,
         cwd: Option<String>,
         runtime_workspace_roots: Option<Vec<AbsolutePathBuf>>,
-        approval_policy: Option<codex_app_server_protocol::AskForApproval>,
-        approvals_reviewer: Option<codex_app_server_protocol::ApprovalsReviewer>,
+        approval_policy: Option<omc_app_server_protocol::AskForApproval>,
+        approvals_reviewer: Option<omc_app_server_protocol::ApprovalsReviewer>,
         sandbox: Option<SandboxMode>,
         permissions: Option<String>,
         base_instructions: Option<String>,
@@ -2019,9 +2019,9 @@ impl ThreadRequestProcessor {
             workspace_roots: runtime_workspace_roots,
             default_permissions: permissions,
             approval_policy: approval_policy
-                .map(codex_app_server_protocol::AskForApproval::to_core),
+                .map(omc_app_server_protocol::AskForApproval::to_core),
             approvals_reviewer: approvals_reviewer
-                .map(codex_app_server_protocol::ApprovalsReviewer::to_core),
+                .map(omc_app_server_protocol::ApprovalsReviewer::to_core),
             sandbox_mode: sandbox.map(SandboxMode::to_core),
             codex_linux_sandbox_exe: self.arg0_paths.codex_linux_sandbox_exe.clone(),
             base_instructions,
@@ -2178,7 +2178,7 @@ impl ThreadRequestProcessor {
         let ThreadSetNameParams { thread_id, name } = params;
         let thread_id = ThreadId::from_string(&thread_id)
             .map_err(|err| invalid_request(format!("invalid thread id: {err}")))?;
-        let Some(name) = codex_core::util::normalize_thread_name(&name) else {
+        let Some(name) = omc_core::util::normalize_thread_name(&name) else {
             return Err(invalid_request("thread name must not be empty"));
         };
 
@@ -2579,13 +2579,13 @@ impl ThreadRequestProcessor {
             loop {
                 let page = self
                     .thread_store
-                    .list_turns(codex_thread_store::ListTurnsParams {
+                    .list_turns(omc_thread_store::ListTurnsParams {
                         thread_id,
                         include_archived: false,
                         cursor: cursor.clone(),
                         page_size: THREAD_TURNS_MAX_LIMIT,
-                        sort_direction: codex_thread_store::SortDirection::Desc,
-                        items_view: codex_thread_store::StoredTurnItemsView::NotLoaded,
+                        sort_direction: omc_thread_store::SortDirection::Desc,
+                        items_view: omc_thread_store::StoredTurnItemsView::NotLoaded,
                     })
                     .await?;
                 for turn in page.turns {
@@ -2624,7 +2624,7 @@ impl ThreadRequestProcessor {
 
         let revert_result = self
             .thread_store
-            .revert_thread(codex_thread_store::RevertThreadParams {
+            .revert_thread(omc_thread_store::RevertThreadParams {
                 thread_id,
                 before_turn_id,
                 multi_agent_version: thread.multi_agent_version(),
@@ -2641,10 +2641,10 @@ impl ThreadRequestProcessor {
                     .update_thread_read_state(
                         thread_id,
                         &revision,
-                        codex_state::ReadStateOperation::Read,
+                        omc_state::ReadStateOperation::Read,
                     )
                     .await
-                    .map(|update| matches!(update, codex_state::ReadStateUpdate::Applied(_))),
+                    .map(|update| matches!(update, omc_state::ReadStateUpdate::Applied(_))),
                 Ok(None) => Ok(false),
                 Err(err) => Err(err),
             };
@@ -3961,7 +3961,7 @@ impl ThreadRequestProcessor {
         &self,
         thread_id: ThreadId,
         params: &ThreadResumeInitialTurnsPageParams,
-    ) -> Result<codex_app_server_protocol::TurnsPage, JSONRPCErrorError> {
+    ) -> Result<omc_app_server_protocol::TurnsPage, JSONRPCErrorError> {
         self.paginated_thread_turns_page(
             thread_id,
             /*cursor*/ None,
@@ -3978,7 +3978,7 @@ impl ThreadRequestProcessor {
         &self,
         thread_id: ThreadId,
         params: &ThreadResumeInitialTurnsPageParams,
-    ) -> Result<codex_app_server_protocol::TurnsPage, JSONRPCErrorError> {
+    ) -> Result<omc_app_server_protocol::TurnsPage, JSONRPCErrorError> {
         // A running resume overlays the newest live turn on this durable page.
         // Reserve one row so the overlay keeps the requested limit and the
         // durable next cursor still starts after the last returned stored turn.
@@ -4093,7 +4093,7 @@ impl ThreadRequestProcessor {
         turn_id: String,
         item_ids: Vec<String>,
         images: ImageHydration,
-    ) -> Result<Vec<codex_thread_store::StoredThreadItem>, JSONRPCErrorError> {
+    ) -> Result<Vec<omc_thread_store::StoredThreadItem>, JSONRPCErrorError> {
         if !(1..=THREAD_ITEMS_MAX_LIMIT).contains(&item_ids.len()) {
             return Err(invalid_request("itemIds must contain 1 to 100 IDs"));
         }
@@ -4119,7 +4119,7 @@ impl ThreadRequestProcessor {
         store: &dyn ThreadStore,
         params: StoreListItemsParams,
         images: ImageHydration,
-    ) -> Result<codex_thread_store::ItemPage, JSONRPCErrorError> {
+    ) -> Result<omc_thread_store::ItemPage, JSONRPCErrorError> {
         let operation = if params.item_ids.is_some() {
             "read"
         } else {
@@ -5450,8 +5450,8 @@ impl ThreadRequestProcessor {
                 .map_err(thread_store_resume_read_error)?;
             if let Some(current_path) = current_thread.rollout_path.as_ref()
                 && !path_utils::paths_match_after_normalization(
-                    codex_rollout::plain_rollout_path(requested_path).as_path(),
-                    codex_rollout::plain_rollout_path(current_path).as_path(),
+                    omc_rollout::plain_rollout_path(requested_path).as_path(),
+                    omc_rollout::plain_rollout_path(current_path).as_path(),
                 )
             {
                 return Err(invalid_request(format!(
@@ -5774,7 +5774,7 @@ impl ThreadRequestProcessor {
             }
             options
                 .thread_extension_init
-                .insert(codex_core::compact::AutoCompactionDisabled);
+                .insert(omc_core::compact::AutoCompactionDisabled);
             if experimental_disable_prediction_mcp
                 && let Some(parent) = loaded_parent.as_ref()
                 && parent
@@ -5790,7 +5790,7 @@ impl ThreadRequestProcessor {
             {
                 options
                     .thread_extension_init
-                    .insert(codex_core::McpServersDisabled);
+                    .insert(omc_core::McpServersDisabled);
             }
             options
                 .config
@@ -5833,21 +5833,21 @@ impl ThreadRequestProcessor {
         let source_thread_name = source_thread
             .name
             .as_deref()
-            .and_then(codex_core::util::normalize_thread_name);
+            .and_then(omc_core::util::normalize_thread_name);
         let mut prepared_fork = if paginated_source {
             let boundary = match (last_turn_id.as_deref(), before_turn_id.as_deref()) {
                 (Some(turn_id), None) => {
-                    codex_thread_store::ForkBoundary::ThroughTurn(turn_id.to_string())
+                    omc_thread_store::ForkBoundary::ThroughTurn(turn_id.to_string())
                 }
                 (None, Some(turn_id)) => {
-                    codex_thread_store::ForkBoundary::BeforeTurn(turn_id.to_string())
+                    omc_thread_store::ForkBoundary::BeforeTurn(turn_id.to_string())
                 }
-                (None, None) => codex_thread_store::ForkBoundary::Latest,
+                (None, None) => omc_thread_store::ForkBoundary::Latest,
                 (Some(_), Some(_)) => unreachable!("fork boundaries are mutually exclusive"),
             };
             Some(
                 self.thread_store
-                    .prepare_fork(codex_thread_store::PrepareForkParams {
+                    .prepare_fork(omc_thread_store::PrepareForkParams {
                         thread_id: source_thread_id,
                         boundary,
                     })
@@ -6109,7 +6109,7 @@ impl ThreadRequestProcessor {
                 .fork_prepared_thread(
                     fork_options,
                     prepared_fork,
-                    codex_thread_store::InheritedHistoryVisibility::Full,
+                    omc_thread_store::InheritedHistoryVisibility::Full,
                 )
                 .await
         } else {
@@ -6510,7 +6510,7 @@ impl ThreadRequestProcessor {
                         .as_ref()
                         .is_none_or(|filter| source_kind_matches(&source, filter))
                     && cwd_filters.as_ref().is_none_or(|expected_cwds| {
-                        codex_rollout::matches_cwd_filters(&it.cwd, expected_cwds)
+                        omc_rollout::matches_cwd_filters(&it.cwd, expected_cwds)
                     })
                 {
                     filtered.push(it);
@@ -6740,7 +6740,7 @@ pub(super) fn build_thread_resume_initial_turns_page(
     has_live_running_thread: bool,
     active_turn: Option<Turn>,
     params: &ThreadResumeInitialTurnsPageParams,
-) -> Result<codex_app_server_protocol::TurnsPage, JSONRPCErrorError> {
+) -> Result<omc_app_server_protocol::TurnsPage, JSONRPCErrorError> {
     build_thread_turns_page_response(
         items,
         loaded_status,
@@ -6830,14 +6830,14 @@ fn paginated_history_list_error(err: ThreadStoreError) -> JSONRPCErrorError {
     }
 }
 
-fn stored_thread_item_to_api_item(stored: codex_thread_store::StoredThreadItem) -> ThreadItem {
+fn stored_thread_item_to_api_item(stored: omc_thread_store::StoredThreadItem) -> ThreadItem {
     ThreadItem::new(stored.payload, stored.started_at_ms, stored.completed_at_ms)
 }
 
 fn defer_item_output(item: &mut ThreadItemPayload, options: &ThreadItemOutputDeferral) -> bool {
     match item {
         ThreadItemPayload::CommandExecution {
-            status: codex_app_server_protocol::CommandExecutionStatus::Completed,
+            status: omc_app_server_protocol::CommandExecutionStatus::Completed,
             exit_code: Some(0),
             aggregated_output,
             ..
@@ -6850,7 +6850,7 @@ fn defer_item_output(item: &mut ThreadItemPayload, options: &ThreadItemOutputDef
         }
         ThreadItemPayload::McpToolCall {
             server,
-            status: codex_app_server_protocol::McpToolCallStatus::Completed,
+            status: omc_app_server_protocol::McpToolCallStatus::Completed,
             result: Some(result),
             error: None,
             app_context,
@@ -6871,7 +6871,7 @@ fn defer_item_output(item: &mut ThreadItemPayload, options: &ThreadItemOutputDef
     true
 }
 
-fn is_deferrable_mcp_result(result: &codex_app_server_protocol::McpToolCallResult) -> bool {
+fn is_deferrable_mcp_result(result: &omc_app_server_protocol::McpToolCallResult) -> bool {
     if result.structured_content.is_some() || result.meta.is_some() {
         return false;
     }
@@ -6886,7 +6886,7 @@ fn is_deferrable_mcp_result(result: &codex_app_server_protocol::McpToolCallResul
 }
 
 fn stored_thread_items_to_entries(
-    items: Vec<codex_thread_store::StoredThreadItem>,
+    items: Vec<omc_thread_store::StoredThreadItem>,
     defer_output: Option<&ThreadItemOutputDeferral>,
 ) -> Vec<ThreadItemEntry> {
     let mut entries = Vec::with_capacity(items.len());
@@ -7104,7 +7104,7 @@ fn thread_from_stored_thread(
     thread: StoredThread,
     fallback_provider: &str,
     fallback_cwd: &AbsolutePathBuf,
-) -> Result<(Thread, Option<codex_thread_store::StoredThreadHistory>), JSONRPCErrorError> {
+) -> Result<(Thread, Option<omc_thread_store::StoredThreadHistory>), JSONRPCErrorError> {
     let path = thread.rollout_path;
     let git_info = thread.git_info.map(|info| ApiGitInfo {
         sha: info.commit_hash.map(|sha| sha.0),
@@ -7226,9 +7226,9 @@ fn preview_from_rollout_items(items: &[RolloutItem]) -> String {
     items
         .iter()
         .find_map(|item| match item {
-            RolloutItem::ResponseItem(item) => match codex_core::parse_turn_item(&item.item) {
+            RolloutItem::ResponseItem(item) => match omc_core::parse_turn_item(&item.item) {
                 Some(TurnItem::UserMessage(user)) => {
-                    codex_protocol::protocol::user_message_preview(
+                    omc_protocol::protocol::user_message_preview(
                         &user.as_legacy_user_message_event(),
                     )
                 }
@@ -7241,7 +7241,7 @@ fn preview_from_rollout_items(items: &[RolloutItem]) -> String {
                         ..
                     }),
                 ..
-            } => codex_state::delivered_prompt_preview(output),
+            } => omc_state::delivered_prompt_preview(output),
             _ => None,
         })
         .unwrap_or_default()

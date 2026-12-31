@@ -4,21 +4,21 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use codex_code_mode::CodeModeNestedToolCall;
-use codex_code_mode::CodeModeSessionDelegate;
-use codex_code_mode::CodeModeSessionProvider;
-use codex_code_mode::CodeModeToolKind;
-use codex_code_mode::CodeModeToolResult;
-use codex_code_mode::ExecuteRequest;
-use codex_code_mode::NotificationFuture;
-use codex_code_mode::RuntimeResponse;
-use codex_code_mode::ToolDefinition;
-use codex_code_mode::ToolInvocationFuture;
-use codex_code_mode::WaitOutcome;
-use codex_code_mode::WaitRequest;
-use codex_core::ProcessOwnedGrpcCodeModeSessionProvider;
-use codex_protocol::ToolName;
-use codex_protocol::protocol::W3cTraceContext;
+use omc_code_mode::CodeModeNestedToolCall;
+use omc_code_mode::CodeModeSessionDelegate;
+use omc_code_mode::CodeModeSessionProvider;
+use omc_code_mode::CodeModeToolKind;
+use omc_code_mode::CodeModeToolResult;
+use omc_code_mode::ExecuteRequest;
+use omc_code_mode::NotificationFuture;
+use omc_code_mode::RuntimeResponse;
+use omc_code_mode::ToolDefinition;
+use omc_code_mode::ToolInvocationFuture;
+use omc_code_mode::WaitOutcome;
+use omc_code_mode::WaitRequest;
+use omc_core::ProcessOwnedGrpcCodeModeSessionProvider;
+use omc_protocol::ToolName;
+use omc_protocol::protocol::W3cTraceContext;
 use opentelemetry::trace::TraceContextExt;
 use opentelemetry::trace::TracerProvider;
 use opentelemetry_sdk::trace::InMemorySpanExporter;
@@ -47,12 +47,12 @@ impl CodeModeSessionDelegate for RecordingDelegate {
     ) -> ToolInvocationFuture<'a> {
         // Read on entry as well as after an await, like real delegate implementations.
         self.contexts
-            .send(codex_otel::current_span_w3c_trace_context().expect("callback context"))
+            .send(omc_otel::current_span_w3c_trace_context().expect("callback context"))
             .expect("context receiver remains open");
         Box::pin(async move {
             self.release.notified().await;
             self.contexts
-                .send(codex_otel::current_span_w3c_trace_context().expect("context after await"))
+                .send(omc_otel::current_span_w3c_trace_context().expect("context after await"))
                 .expect("context receiver remains open");
             Ok(CodeModeToolResult::from(serde_json::json!("ready")))
         })
@@ -61,17 +61,17 @@ impl CodeModeSessionDelegate for RecordingDelegate {
     fn notify<'a>(
         &'a self,
         _call_id: String,
-        _cell_id: codex_code_mode::CellId,
+        _cell_id: omc_code_mode::CellId,
         _text: String,
         _cancellation: CancellationToken,
     ) -> NotificationFuture<'a> {
         self.contexts
-            .send(codex_otel::current_span_w3c_trace_context().expect("notification context"))
+            .send(omc_otel::current_span_w3c_trace_context().expect("notification context"))
             .expect("context receiver remains open");
         Box::pin(async { Ok(()) })
     }
 
-    fn cell_closed(&self, _cell_id: &codex_code_mode::CellId) {
+    fn cell_closed(&self, _cell_id: &omc_code_mode::CellId) {
         self.closed.notify_one();
     }
 }
@@ -87,7 +87,7 @@ async fn stdio_callbacks_preserve_context_across_overlapping_yielded_cells() {
         .with(tracing_opentelemetry::layer().with_tracer(telemetry.tracer("code-mode-test")));
     let _subscriber = tracing::subscriber::set_default(subscriber);
     let provider = ProcessOwnedGrpcCodeModeSessionProvider::with_host_program(
-        codex_utils_cargo_bin::cargo_bin("codex-code-mode-host").unwrap(),
+        omc_utils_cargo_bin::cargo_bin("codex-code-mode-host").unwrap(),
     );
     let session = provider.create_session().await.unwrap();
     let mut pending = Vec::new();
@@ -103,7 +103,7 @@ async fn stdio_callbacks_preserve_context_across_overlapping_yielded_cells() {
     {
         let parent = if let Some(traceparent) = remote {
             let parent = tracing::info_span!(parent: None, "exec", sequence);
-            assert!(codex_otel::set_parent_from_w3c_trace_context(
+            assert!(omc_otel::set_parent_from_w3c_trace_context(
                 &parent,
                 &W3cTraceContext {
                     traceparent: Some(traceparent.to_string()),
@@ -196,7 +196,7 @@ async fn stdio_callbacks_preserve_context_across_overlapping_yielded_cells() {
         let notification = observed.recv().await.unwrap();
         assert_eq!(first, after_await);
         for context in [first, notification] {
-            let actual = codex_otel::context_from_w3c_trace_context(&context).unwrap();
+            let actual = omc_otel::context_from_w3c_trace_context(&context).unwrap();
             let span = actual.span();
             let actual = span.span_context();
             if expected.is_valid() {

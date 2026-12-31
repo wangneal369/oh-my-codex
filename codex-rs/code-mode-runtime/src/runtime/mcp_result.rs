@@ -1,7 +1,7 @@
 //! MCP call results receive a private marker on the returned V8 object.
 //! Only `text()` consults it. Copies and JSON round trips produce ordinary unmarked objects.
 
-use codex_utils_json_equality::equivalent;
+use omc_utils_json_equality::equivalent;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_json::value::RawValue;

@@ -6,22 +6,22 @@ use crate::cache::ModelsCacheEntry;
 use crate::cache::ModelsCacheError;
 use crate::cache::ModelsCacheFuture;
 use chrono::Utc;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::OutboundProxyPolicy;
-use codex_login::AuthCredentialsStoreMode;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::AuthManager;
-use codex_login::CodexAuth;
-use codex_login::ExternalAuth;
-use codex_login::ExternalAuthRefreshContext;
-use codex_login::TokenData;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::error::CodexErr;
-use codex_protocol::openai_models::DaybreakAvailability;
-use codex_protocol::openai_models::ModelAccessPrograms;
-use codex_protocol::openai_models::ModelOrigin;
-use codex_protocol::openai_models::ModelsResponse;
-use codex_protocol::turn_input::CyberAccessProgram;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::OutboundProxyPolicy;
+use omc_login::AuthCredentialsStoreMode;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::AuthManager;
+use omc_login::CodexAuth;
+use omc_login::ExternalAuth;
+use omc_login::ExternalAuthRefreshContext;
+use omc_login::TokenData;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::error::CodexErr;
+use omc_protocol::openai_models::DaybreakAvailability;
+use omc_protocol::openai_models::ModelAccessPrograms;
+use omc_protocol::openai_models::ModelOrigin;
+use omc_protocol::openai_models::ModelsResponse;
+use omc_protocol::turn_input::CyberAccessProgram;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::collections::VecDeque;
@@ -255,14 +255,14 @@ impl TestModelsEndpoint {
 struct TestExternalApiKeyAuth;
 
 impl ExternalAuth for TestExternalApiKeyAuth {
-    fn resolve(&self) -> codex_login::ExternalAuthFuture<'_, CodexAuth> {
+    fn resolve(&self) -> omc_login::ExternalAuthFuture<'_, CodexAuth> {
         Box::pin(async { Ok(CodexAuth::from_api_key("test-external-api-key")) })
     }
 
     fn refresh(
         &self,
         _context: ExternalAuthRefreshContext,
-    ) -> codex_login::ExternalAuthFuture<'_, CodexAuth> {
+    ) -> omc_login::ExternalAuthFuture<'_, CodexAuth> {
         Box::pin(async { Ok(CodexAuth::from_api_key("test-external-api-key")) })
     }
 }
@@ -271,14 +271,14 @@ impl ExternalAuth for TestExternalApiKeyAuth {
 struct TestUnresolvedExternalApiKeyAuth;
 
 impl ExternalAuth for TestUnresolvedExternalApiKeyAuth {
-    fn resolve(&self) -> codex_login::ExternalAuthFuture<'_, CodexAuth> {
+    fn resolve(&self) -> omc_login::ExternalAuthFuture<'_, CodexAuth> {
         Box::pin(async { Err(std::io::Error::other("unresolved test auth")) })
     }
 
     fn refresh(
         &self,
         _context: ExternalAuthRefreshContext,
-    ) -> codex_login::ExternalAuthFuture<'_, CodexAuth> {
+    ) -> omc_login::ExternalAuthFuture<'_, CodexAuth> {
         Box::pin(async { Err(std::io::Error::other("unresolved test auth")) })
     }
 }
@@ -641,8 +641,8 @@ async fn etag_hint_counts_one_outcome_per_comparison() -> Result<(), Box<dyn std
         );
         return Ok(());
     }
-    let metrics = codex_otel::install_global_metrics(codex_otel::MetricsClient::new(
-        codex_otel::MetricsConfig::in_memory("test", "test", "1", Default::default())
+    let metrics = omc_otel::install_global_metrics(omc_otel::MetricsClient::new(
+        omc_otel::MetricsConfig::in_memory("test", "test", "1", Default::default())
             .with_runtime_reader(),
     )?);
     let endpoint = Arc::new(TestModelsEndpoint {
@@ -811,11 +811,11 @@ async fn injected_cache_ttl_refresh_preserves_cached_payload() {
 }
 
 async fn chatgpt_auth_tokens_for_tests(codex_home: &Path) -> CodexAuth {
-    let auth_dot_json = codex_login::AuthDotJson {
+    let auth_dot_json = omc_login::AuthDotJson {
         auth_mode: Some(AuthMode::ChatgptAuthTokens),
         openai_api_key: None,
         tokens: Some(TokenData {
-            id_token: codex_login::token_data::parse_chatgpt_jwt_claims(
+            id_token: omc_login::token_data::parse_chatgpt_jwt_claims(
                 "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.\
 eyJlbWFpbCI6InVzZXJAZXhhbXBsZS5jb20iLCJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9wbGFuX3R5cGUiOiJwcm8iLCJjaGF0Z3B0X3VzZXJfaWQiOiJ1c2VyLWlkIiwiY2hhdGdwdF9hY2NvdW50X2lkIjoiYWNjb3VudC1pZCJ9fQ.\
 c2ln",
@@ -845,7 +845,7 @@ c2ln",
         AuthCredentialsStoreMode::File,
         /*chatgpt_base_url*/ None,
         AuthKeyringBackendKind::default(),
-        &codex_login::test_support::transport_default_auth_route_config(),
+        &omc_login::test_support::transport_default_auth_route_config(),
     )
     .await
     .expect("auth should load")
@@ -1389,12 +1389,12 @@ async fn authoritative_catalog_access_rejection_invalidates_cache_until_refresh_
     for error in [
         catalog_http_error(/*status*/ 401),
         catalog_http_error(/*status*/ 403),
-        CodexErr::RefreshTokenFailed(codex_protocol::error::RefreshTokenFailedError::new(
-            codex_protocol::error::RefreshTokenFailedReason::Revoked,
+        CodexErr::RefreshTokenFailed(omc_protocol::error::RefreshTokenFailedError::new(
+            omc_protocol::error::RefreshTokenFailedReason::Revoked,
             "credentials revoked",
         )),
         CodexErrorDetails::GatewayLoginRequired(
-            codex_login::GatewayAuthError::LoginRequired.to_string(),
+            omc_login::GatewayAuthError::LoginRequired.to_string(),
         )
         .into(),
     ] {
@@ -1455,7 +1455,7 @@ async fn authoritative_catalog_access_rejection_invalidates_cache_until_refresh_
 }
 
 fn catalog_http_error(status: u16) -> CodexErr {
-    CodexErr::UnexpectedStatus(codex_protocol::error::UnexpectedResponseError {
+    CodexErr::UnexpectedStatus(omc_protocol::error::UnexpectedResponseError {
         status: status.try_into().expect("valid status"),
         body: String::new(),
         user_message: None,
@@ -1476,7 +1476,7 @@ async fn authoritative_catalog_refresh_failure_preserves_snapshot_and_freshness(
         catalog_http_error(/*status*/ 503),
         catalog_http_error(/*status*/ 404),
         CodexErr::InvalidRequest("malformed catalog".to_string()),
-        CodexErr::InvalidRequest(codex_login::GatewayAuthError::LoginInProgress.to_string()),
+        CodexErr::InvalidRequest(omc_login::GatewayAuthError::LoginInProgress.to_string()),
     ] {
         let cache = Arc::new(TestModelsCache::default());
         let mut model = remote_model("provider-model", "Provider Model", /*priority*/ 0);

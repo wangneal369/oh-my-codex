@@ -31,13 +31,13 @@ use crate::session::RequestEffortUsage;
 use crate::session::session::Session;
 use crate::session::turn::build_prompt;
 use crate::state::SessionState;
-use codex_features::Feature;
-use codex_otel::STARTUP_PREWARM_AGE_AT_FIRST_TURN_METRIC;
-use codex_otel::STARTUP_PREWARM_DURATION_METRIC;
-use codex_otel::SessionTelemetry;
-use codex_otel::SpanLink;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result as CodexResult;
+use omc_features::Feature;
+use omc_otel::STARTUP_PREWARM_AGE_AT_FIRST_TURN_METRIC;
+use omc_otel::STARTUP_PREWARM_DURATION_METRIC;
+use omc_otel::SessionTelemetry;
+use omc_otel::SpanLink;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result as CodexResult;
 use futures::FutureExt;
 
 #[derive(Debug)]

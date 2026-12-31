@@ -7,12 +7,12 @@ use std::io;
 use std::pin::Pin;
 use std::time::Duration;
 
-use codex_http_client::ClientRouteClass;
-use codex_http_client::HttpClientFactory;
-use codex_http_client::NetworkPolicyDenied;
-use codex_http_client::RouteAwareClientPool;
-use codex_http_client::bounded_response_bytes;
-use codex_http_client::validate_endpoint_url;
+use omc_http_client::ClientRouteClass;
+use omc_http_client::HttpClientFactory;
+use omc_http_client::NetworkPolicyDenied;
+use omc_http_client::RouteAwareClientPool;
+use omc_http_client::bounded_response_bytes;
+use omc_http_client::validate_endpoint_url;
 use oauth2::AsyncHttpClient;
 use oauth2::ClientId;
 use oauth2::DeviceAuthorizationUrl;

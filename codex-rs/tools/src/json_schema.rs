@@ -131,7 +131,7 @@ fn validate_tool_input_schema(
             ));
         }
         if let Some(max_bytes) = max_bytes
-            && codex_utils_string::serialized_json_bytes(&schema)? > max_bytes
+            && omc_utils_string::serialized_json_bytes(&schema)? > max_bytes
         {
             return Err(serde::de::Error::custom(format!(
                 "encrypted tool parameters exceed the {max_bytes}-byte schema budget"

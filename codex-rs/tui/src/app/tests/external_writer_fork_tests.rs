@@ -120,7 +120,7 @@ async fn external_writer_fork_opens_editable_thread_without_taking_source_lease(
     let (mut app, mut events, _operations) = make_test_app_with_channels().await;
     let codex_home = tempdir()?;
     app.config.codex_home = codex_home.path().to_path_buf().abs();
-    app.config.sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.path().abs());
+    app.config.sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.path().abs());
     let thread_id = ThreadId::from_string(
         &create_fake_rollout(
             codex_home.path(),
@@ -155,7 +155,7 @@ async fn external_writer_fork_opens_editable_thread_without_taking_source_lease(
         .await?;
     app.ensure_thread_channel(thread_id).mark_external_writer();
     // Navigation back to this read-only root must acknowledge its fresh snapshot.
-    let db = codex_rollout::state_db::try_init(&app.config)
+    let db = omc_rollout::state_db::try_init(&app.config)
         .await
         .map_err(|err| color_eyre::eyre::eyre!("{err:#}"))?;
     assert!(

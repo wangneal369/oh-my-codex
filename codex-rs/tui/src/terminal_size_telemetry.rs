@@ -44,7 +44,7 @@ pub(crate) fn read_size() -> Size {
 
 pub(crate) fn record(context: &LaunchTags, reason: &'static str, size: Size) {
     if !context.labels.is_empty()
-        && let Some(metrics) = codex_otel::global()
+        && let Some(metrics) = omc_otel::global()
     {
         let mut labels = context.labels.clone();
         labels.extend(tags(size));

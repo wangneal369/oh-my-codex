@@ -1,9 +1,9 @@
 use super::ContextualUserFragment;
 use crate::guardian::AUTO_REVIEW_DENIED_ACTION_APPROVAL_DEVELOPER_PREFIX;
-use codex_guardian_context::MANUAL_APPROVAL_CONTENT_KIND;
-use codex_protocol::models::ContentItem;
-use codex_protocol::models::ContentItemKind;
-use codex_protocol::models::input_text;
+use omc_guardian_context::MANUAL_APPROVAL_CONTENT_KIND;
+use omc_protocol::models::ContentItem;
+use omc_protocol::models::ContentItemKind;
+use omc_protocol::models::input_text;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct GuardianApprovedAction {

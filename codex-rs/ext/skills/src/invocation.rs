@@ -1,13 +1,13 @@
-use codex_analytics::InvocationType;
-use codex_analytics::SkillInvocation;
-use codex_analytics::SkillInvocationLocation;
-use codex_exec_server::LOCAL_ENVIRONMENT_ID;
-use codex_extension_api::ExtensionData;
-use codex_skills::ImplicitSkillAccess;
-use codex_skills::detect_implicit_skill_invocation_for_command;
-use codex_skills::implicit_skill_accesses_for_command;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_analytics::InvocationType;
+use omc_analytics::SkillInvocation;
+use omc_analytics::SkillInvocationLocation;
+use omc_exec_server::LOCAL_ENVIRONMENT_ID;
+use omc_extension_api::ExtensionData;
+use omc_skills::ImplicitSkillAccess;
+use omc_skills::detect_implicit_skill_invocation_for_command;
+use omc_skills::implicit_skill_accesses_for_command;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 
 use crate::HostSkillsSnapshot;
 use crate::catalog::SkillAuthority;

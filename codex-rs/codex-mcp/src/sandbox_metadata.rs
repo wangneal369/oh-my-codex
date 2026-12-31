@@ -2,9 +2,9 @@
 //! Both state names carry identical values during migration; neither contains
 //! executable discovery data or deprecation messages.
 
-use codex_protocol::models::PermissionProfile;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path_uri::PathUri;
+use omc_protocol::models::PermissionProfile;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path_uri::PathUri;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_json::Map;
@@ -60,11 +60,11 @@ pub(crate) async fn sandbox_codex_executable(
     environment_id: &str,
 ) -> Option<AbsolutePathBuf> {
     let server = config.mcp_server_catalog.server(server_key)?.config();
-    if environment_id != codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID
+    if environment_id != omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID
         || !server.is_local_environment()
         || !matches!(
             server.transport,
-            codex_config::McpServerTransportConfig::Stdio { .. }
+            omc_config::McpServerTransportConfig::Stdio { .. }
         )
     {
         return None;

@@ -6,7 +6,7 @@ use crate::ThreadTurnMetadataAttachment;
 use crate::ThreadTurnMetadataRecord;
 use crate::ThreadTurnMetadataSteer;
 use crate::UserInput;
-use codex_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::LegacyAppPathString;
 
 pub(super) fn collect(
     content: Vec<UserInput>,
@@ -27,7 +27,7 @@ pub(super) fn collect(
             UserInput::Image {
                 image: ImageReference::Inline { url },
                 detail,
-            } if codex_rollout::is_rollout_image_reference(url.as_bytes())
+            } if omc_rollout::is_rollout_image_reference(url.as_bytes())
                 || url
                     .get(.."data:".len())
                     .is_some_and(|prefix| prefix.eq_ignore_ascii_case("data:")) =>

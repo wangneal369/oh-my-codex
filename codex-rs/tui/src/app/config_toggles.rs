@@ -6,8 +6,8 @@ use crate::backend_id::BackendId;
 use crate::backend_id::ThreadViewId;
 use crate::chatwidget::PluginChoice;
 use crate::config_update::write_config_batch;
-use codex_app_server_protocol::ConfigEdit;
-use codex_app_server_protocol::MergeStrategy;
+use omc_app_server_protocol::ConfigEdit;
+use omc_app_server_protocol::MergeStrategy;
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(super) enum Setting {

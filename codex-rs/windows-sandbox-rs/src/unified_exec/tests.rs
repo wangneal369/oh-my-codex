@@ -11,12 +11,12 @@ use crate::ipc_framed::read_frame;
 use crate::run_windows_sandbox_capture;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::models::PermissionProfile;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_pty::ProcessDriver;
-use codex_utils_pty::ProcessSignal;
-use codex_windows_sandbox_test_support::WindowsSandboxAccountTestGuard;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::models::PermissionProfile;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_pty::ProcessDriver;
+use omc_utils_pty::ProcessSignal;
+use omc_windows_sandbox_test_support::WindowsSandboxAccountTestGuard;
 use pretty_assertions::assert_eq;
 use std::collections::HashMap;
 use std::fs;
@@ -90,7 +90,7 @@ fn sandbox_cwd() -> PathBuf {
         return PathBuf::from(workspace_root);
     }
 
-    codex_utils_cargo_bin::repo_root()
+    omc_utils_cargo_bin::repo_root()
         .expect("resolve repository root")
         .join("codex-rs")
 }
@@ -217,11 +217,11 @@ fn wait_for_frame_count(frames_path: &Path, expected_frames: usize) -> Vec<Messa
 }
 
 async fn collect_stdout_and_exit(
-    spawned: codex_utils_pty::SpawnedProcess,
+    spawned: omc_utils_pty::SpawnedProcess,
     codex_home: &Path,
     timeout_duration: Duration,
 ) -> (Vec<u8>, i32) {
-    let codex_utils_pty::SpawnedProcess {
+    let omc_utils_pty::SpawnedProcess {
         session: _session,
         mut stdout_rx,
         stderr_rx: _stderr_rx,
@@ -501,7 +501,7 @@ fn legacy_non_tty_powershell_interrupt_terminates_process() {
         .await
         .expect("spawn legacy non-tty powershell session");
         println!("pwsh spawn returned");
-        let codex_utils_pty::SpawnedProcess {
+        let omc_utils_pty::SpawnedProcess {
             session,
             mut stdout_rx,
             stderr_rx: _stderr_rx,
@@ -669,7 +669,7 @@ fn runner_resizer_sends_resize_frame() {
         let outbound_tx = super::start_runner_pipe_writer(file);
         let mut resizer = super::make_runner_resizer(outbound_tx);
 
-        resizer(codex_utils_pty::TerminalSize {
+        resizer(omc_utils_pty::TerminalSize {
             rows: 45,
             cols: 132,
         })
@@ -717,7 +717,7 @@ fn run_legacy_process_fixture(role: &str) {
             );
         }
     }
-    let child = codex_utils_process::background_command(
+    let child = omc_utils_process::background_command(
         std::env::current_exe().expect("fixture executable"),
     )
     .args(["--exact", LEGACY_FIXTURE_TEST, "--nocapture"])

@@ -64,7 +64,7 @@ mod websocket_pong_watchdog;
 // Shared limits for inbound executor messages across all transports.
 mod client_inbound_request_limit;
 
-use codex_exec_server_protocol as protocol;
+use omc_exec_server_protocol as protocol;
 
 /// Process-local opt-in for tying a remote executor to its parent's stdin pipe.
 pub const CODEX_EXEC_SERVER_EXIT_ON_STDIN_CLOSE_ENV_VAR: &str =
@@ -93,36 +93,36 @@ pub use client_api::NoiseRendezvousConnectArgs;
 pub use client_api::NoiseRendezvousConnectBundle;
 pub use client_api::NoiseRendezvousConnectProvider;
 pub use client_api::RemoteExecServerConnectArgs;
-pub use codex_exec_server_protocol::ExecutorCapabilityDiscoverySnapshot;
-pub use codex_exec_server_protocol::ProcessId;
-pub use codex_file_system::CopyOptions;
-pub use codex_file_system::CreateDirectoryOptions;
-pub use codex_file_system::EnvironmentAccess;
-pub use codex_file_system::EnvironmentAccessExt;
-pub use codex_file_system::EnvironmentAccessKey;
-pub use codex_file_system::ExecutorFileSystem;
-pub use codex_file_system::ExecutorFileSystemFuture;
-pub use codex_file_system::FILE_READ_CHUNK_SIZE;
-pub use codex_file_system::FILE_WRITE_CHUNK_SIZE;
-pub use codex_file_system::FileMetadata;
-pub use codex_file_system::FileSystemEnvironmentAccessor;
-pub use codex_file_system::FileSystemReadStream;
-pub use codex_file_system::FileSystemResult;
-pub use codex_file_system::FileSystemSandboxContext;
-pub use codex_file_system::GetMetadataOptions;
-pub use codex_file_system::ReadDirectoryEntry;
-pub use codex_file_system::ReadFileOptions;
-pub use codex_file_system::RemoveOptions;
-pub use codex_file_system::SelectedRootFileSystemLookup;
-pub use codex_file_system::WalkEntry;
-pub use codex_file_system::WalkEntryKind;
-pub use codex_file_system::WalkError;
-pub use codex_file_system::WalkOptions;
-pub use codex_file_system::WalkOutcome;
-pub use codex_file_system::WindowsSandboxSelection;
-pub use codex_file_system::WriteFileOptions;
-pub use codex_network_proxy::TcpUpstreamProxy;
-pub use codex_protocol::shell_environment::CODEX_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR;
+pub use omc_exec_server_protocol::ExecutorCapabilityDiscoverySnapshot;
+pub use omc_exec_server_protocol::ProcessId;
+pub use omc_file_system::CopyOptions;
+pub use omc_file_system::CreateDirectoryOptions;
+pub use omc_file_system::EnvironmentAccess;
+pub use omc_file_system::EnvironmentAccessExt;
+pub use omc_file_system::EnvironmentAccessKey;
+pub use omc_file_system::ExecutorFileSystem;
+pub use omc_file_system::ExecutorFileSystemFuture;
+pub use omc_file_system::FILE_READ_CHUNK_SIZE;
+pub use omc_file_system::FILE_WRITE_CHUNK_SIZE;
+pub use omc_file_system::FileMetadata;
+pub use omc_file_system::FileSystemEnvironmentAccessor;
+pub use omc_file_system::FileSystemReadStream;
+pub use omc_file_system::FileSystemResult;
+pub use omc_file_system::FileSystemSandboxContext;
+pub use omc_file_system::GetMetadataOptions;
+pub use omc_file_system::ReadDirectoryEntry;
+pub use omc_file_system::ReadFileOptions;
+pub use omc_file_system::RemoveOptions;
+pub use omc_file_system::SelectedRootFileSystemLookup;
+pub use omc_file_system::WalkEntry;
+pub use omc_file_system::WalkEntryKind;
+pub use omc_file_system::WalkError;
+pub use omc_file_system::WalkOptions;
+pub use omc_file_system::WalkOutcome;
+pub use omc_file_system::WindowsSandboxSelection;
+pub use omc_file_system::WriteFileOptions;
+pub use omc_network_proxy::TcpUpstreamProxy;
+pub use omc_protocol::shell_environment::CODEX_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR;
 pub use environment::CODEX_EXEC_SERVER_NOISE_CHATGPT_ACCOUNT_ID_ENV_VAR;
 pub use environment::CODEX_EXEC_SERVER_NOISE_ENVIRONMENT_ID_ENV_VAR;
 pub use environment::CODEX_EXEC_SERVER_NOISE_REGISTRY_URL_ENV_VAR;
@@ -279,4 +279,4 @@ pub use telemetry::ExecServerTelemetry;
 pub use sandbox_integrity::run_integrity_checks;
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
-pub async fn run_integrity_checks(_request: codex_sandboxing::SandboxIntegrityRequest<'_>) {}
+pub async fn run_integrity_checks(_request: omc_sandboxing::SandboxIntegrityRequest<'_>) {}

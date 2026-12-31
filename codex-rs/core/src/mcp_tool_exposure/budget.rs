@@ -2,10 +2,10 @@
 
 use std::collections::HashSet;
 
-use codex_tools::IndirectNamespacePrefixes;
-use codex_tools::LoadableToolSpec;
-use codex_tools::ToolSearchEntry;
-use codex_utils_string::serialized_json_bytes;
+use omc_tools::IndirectNamespacePrefixes;
+use omc_tools::LoadableToolSpec;
+use omc_tools::ToolSearchEntry;
+use omc_utils_string::serialized_json_bytes;
 
 use super::MAX_AGENT_PLUGIN_MCP_TOTAL_BYTES;
 use crate::tools::router::ToolRouter;

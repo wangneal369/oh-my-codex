@@ -3,16 +3,16 @@ use crate::auth::storage::AuthStorageBackend;
 use crate::auth::storage::FileAuthStorage;
 use crate::auth::storage::get_auth_file;
 use crate::token_data::IdTokenInfo;
-use codex_protocol::account::PlanType as AccountPlanType;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::auth::KnownPlan as InternalKnownPlan;
-use codex_protocol::auth::PlanType as InternalPlanType;
-use codex_protocol::protocol::SessionSource;
+use omc_protocol::account::PlanType as AccountPlanType;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::auth::KnownPlan as InternalKnownPlan;
+use omc_protocol::auth::PlanType as InternalPlanType;
+use omc_protocol::protocol::SessionSource;
 
 use anyhow::Context;
 use base64::Engine;
-use codex_protocol::config_types::ForcedLoginMethod;
-use codex_protocol::config_types::ModelProviderAuthInfo;
+use omc_protocol::config_types::ForcedLoginMethod;
+use omc_protocol::config_types::ModelProviderAuthInfo;
 use pretty_assertions::assert_eq;
 use serde::Serialize;
 use serde_json::json;
@@ -1464,7 +1464,7 @@ async fn refresh_failure_is_scoped_to_the_matching_auth_snapshot() {
 #[tokio::test]
 async fn provider_credentials_follow_the_primary_network_policy() {
     let script = ProviderAuthScript::new(&["provider-key", "rotated-provider-key"]).unwrap();
-    let controller = codex_http_client::NetworkPolicyController::default();
+    let controller = omc_http_client::NetworkPolicyController::default();
     let policy = controller.policy();
     let factory = HttpClientFactory::new(OutboundProxyPolicy::ReqwestDefault)
         .with_network_policy(policy.clone());
@@ -1473,7 +1473,7 @@ async fn provider_credentials_follow_the_primary_network_policy() {
         AuthRouteConfig::from_http_client_factory(factory);
     assert!(controller.publish(
         policy.revision(),
-        codex_http_client::DestinationPolicy::Restricted {
+        omc_http_client::DestinationPolicy::Restricted {
             allowed_hosts: ["allowed.example".to_string()].into_iter().collect(),
         },
     ));
@@ -2060,7 +2060,7 @@ impl ProviderAuthScript {
         #[cfg(unix)]
         let (command, args) = {
             let script_path = tempdir.path().join("print-token.sh");
-            codex_utils_cargo_bin::write_executable(
+            omc_utils_cargo_bin::write_executable(
                 &script_path,
                 r#"#!/bin/sh
 if [ -f fail-once ]; then
@@ -2121,7 +2121,7 @@ move /y tokens.next tokens.txt >nul
         #[cfg(unix)]
         let (command, args) = {
             let script_path = tempdir.path().join("fail.sh");
-            codex_utils_cargo_bin::write_executable(
+            omc_utils_cargo_bin::write_executable(
                 &script_path,
                 r#"#!/bin/sh
 echo secret-from-stderr >&2
@@ -3125,7 +3125,7 @@ fn assert_single_login_only(manager: &AuthManager) {
 
 fn agent_identity_record(account_id: &str) -> AgentIdentityAuthRecord {
     let key_material =
-        codex_agent_identity::generate_agent_key_material().expect("generate agent key material");
+        omc_agent_identity::generate_agent_key_material().expect("generate agent key material");
     AgentIdentityAuthRecord {
         agent_runtime_id: "agent-runtime-id".to_string(),
         agent_private_key: key_material.private_key_pkcs8_base64,

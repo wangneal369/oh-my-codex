@@ -4,9 +4,9 @@ use super::*;
 pub(super) const WORKSPACE_NUDGE_VIEW_ID: &str = "workspace-usage-nudge";
 use crate::bottom_pane::ActionableBanner;
 use crate::model_catalog::LUNA_RESERVE_MODEL;
-use codex_app_server_protocol::CodexErrorInfo as AppServerCodexErrorInfo;
-use codex_config::config_toml::is_reserved_model_provider_id;
-use codex_model_provider_info::OPENAI_PROVIDER_ID;
+use omc_app_server_protocol::CodexErrorInfo as AppServerCodexErrorInfo;
+use omc_config::config_toml::is_reserved_model_provider_id;
+use omc_model_provider_info::OPENAI_PROVIDER_ID;
 use uuid::Uuid;
 
 pub(super) struct PendingCreditsNudge {
@@ -226,7 +226,7 @@ impl ChatWidget {
         }
         let provider_id = self.quota_provider_id();
         let provider = self.config.model_providers.get(provider_id);
-        if provider.is_some_and(codex_model_provider::provider_uses_first_party_auth_path) {
+        if provider.is_some_and(omc_model_provider::provider_uses_first_party_auth_path) {
             return Some(RateLimitSource::Account);
         }
         // A remote thread can supply a custom provider or just its usage_url in thread/start.

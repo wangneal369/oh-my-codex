@@ -5,9 +5,9 @@ use std::sync::Arc;
 use crate::McpServerSource;
 use crate::PreparedMcpCall;
 use anyhow::Context;
-use codex_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
-use codex_config::McpServerTransportConfig;
-use codex_protocol::ThreadId;
+use omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
+use omc_config::McpServerTransportConfig;
+use omc_protocol::ThreadId;
 use futures::future::BoxFuture;
 use serde_json::Value;
 

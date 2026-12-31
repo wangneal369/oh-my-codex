@@ -1,5 +1,5 @@
-use codex_config::CloudConfigBundleLoader;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_config::CloudConfigBundleLoader;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use toml::Value as TomlValue;
 
 use super::DebugSandboxConfigOptions;

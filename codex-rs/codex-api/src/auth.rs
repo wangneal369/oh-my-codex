@@ -1,6 +1,6 @@
-use codex_client::Request;
-use codex_client::TransportError;
-use codex_http_client::NetworkPolicyDenied;
+use omc_client::Request;
+use omc_client::TransportError;
+use omc_http_client::NetworkPolicyDenied;
 use http::HeaderMap;
 use std::future::Future;
 use std::pin::Pin;

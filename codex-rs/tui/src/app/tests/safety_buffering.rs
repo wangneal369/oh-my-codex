@@ -3,21 +3,21 @@ use crate::app::safety_buffering::SafetyBufferedRetry;
 use crate::app::session_lifecycle::ThreadAttachPresentation;
 use crate::chatwidget::UserMessage;
 use crate::chatwidget::tests::helpers::normalize_completion_timestamps;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::ModelSafetyBufferingUpdatedNotification;
-use codex_app_server_protocol::ThreadSettingsUpdateParams;
-use codex_model_provider_info::ModelProviderInfo;
-use codex_protocol::models::ManagedFileSystemPermissions;
-use codex_protocol::openai_models::ModelAccessPrograms;
-use codex_protocol::openai_models::ToolMode;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemPath;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSpecialPath;
-use codex_protocol::permissions::NetworkSandboxPolicy;
-use codex_protocol::turn_input::CyberAccessProgram;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::ModelSafetyBufferingUpdatedNotification;
+use omc_app_server_protocol::ThreadSettingsUpdateParams;
+use omc_model_provider_info::ModelProviderInfo;
+use omc_protocol::models::ManagedFileSystemPermissions;
+use omc_protocol::openai_models::ModelAccessPrograms;
+use omc_protocol::openai_models::ToolMode;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemPath;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSpecialPath;
+use omc_protocol::permissions::NetworkSandboxPolicy;
+use omc_protocol::turn_input::CyberAccessProgram;
+use omc_utils_absolute_path::test_support::PathExt;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
 use core_test_support::responses;
@@ -193,7 +193,7 @@ async fn configure_local_task(
     cwd: &std::path::Path,
 ) -> Result<()> {
     app_test_support::MockResponsesConfig::new(model.uri())
-        .enable_feature(codex_features::Feature::TuiWorkspace)
+        .enable_feature(omc_features::Feature::TuiWorkspace)
         .with_approval_policy("on-request")
         .with_extra_config(&format!(
             "[projects.{}]\ntrust_level = 'trusted'",
@@ -456,7 +456,7 @@ stream_max_retries = 0
         ),
     )?;
     app.config.codex_home = codex_home.path().to_path_buf().abs();
-    app.config.sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.path().abs());
+    app.config.sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.path().abs());
     app.config.model = Some(CURRENT_MODEL.to_string());
     app.config.model_provider_id = MODEL_PROVIDER_ID.to_string();
     app.config.model_provider = ModelProviderInfo {
@@ -536,7 +536,7 @@ stream_max_retries = 0
         crate::legacy_core::config::set_project_trust_level(
             app.config.codex_home.as_path(),
             &cwd,
-            codex_protocol::config_types::TrustLevel::Trusted,
+            omc_protocol::config_types::TrustLevel::Trusted,
         )
         .map_err(std::io::Error::other)?;
     }
@@ -786,7 +786,7 @@ async fn run_safety_retry(
     let (mut app, mut app_event_rx, _op_rx) = make_test_app_with_channels().await;
     let codex_home = tempdir()?;
     // Keep text-only retry fixtures independent of the optional Code Mode host.
-    let mut model_catalog = codex_models_manager::bundled_models_response()?;
+    let mut model_catalog = omc_models_manager::bundled_models_response()?;
     for model in model_catalog
         .models
         .iter_mut()
@@ -833,7 +833,7 @@ goals = true
         ),
     )?;
     app.config.codex_home = codex_home.path().to_path_buf().abs();
-    app.config.sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.path().abs());
+    app.config.sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.path().abs());
     app.config.model = Some(CURRENT_MODEL.to_string());
     if scenario == SafetyRetryScenario::UnsupportedPermissions {
         app.model_catalog = Arc::new(ModelCatalog::new(
@@ -912,7 +912,7 @@ goals = true
         }
     }
 
-    let state_db = codex_state::StateRuntime::init(
+    let state_db = omc_state::StateRuntime::init(
         app.config.sqlite.clone(),
         app.config.model_provider_id.clone(),
     )
@@ -923,7 +923,7 @@ goals = true
         .replace_thread_goal(
             source_thread_id,
             RETRY_GOAL,
-            codex_state::ThreadGoalStatus::Active,
+            omc_state::ThreadGoalStatus::Active,
             /*token_budget*/ Some(1_000),
         )
         .await
@@ -941,7 +941,7 @@ goals = true
             source_thread_id,
             /*time_delta_seconds*/ 12,
             /*token_delta*/ 50,
-            codex_state::GoalAccountingMode::ActiveOrStopped,
+            omc_state::GoalAccountingMode::ActiveOrStopped,
             Some(source_goal_id.as_str()),
         )
         .await

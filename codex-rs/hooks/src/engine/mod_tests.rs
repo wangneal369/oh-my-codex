@@ -5,35 +5,35 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use codex_config::AbsolutePathBuf;
-use codex_config::ConfigLayerEntry;
-use codex_config::ConfigLayerSource;
-use codex_config::ConfigLayerStack;
-use codex_config::ConfigRequirements;
-use codex_config::ConfigRequirementsToml;
-use codex_config::Constrained;
-use codex_config::ConstrainedWithSource;
-use codex_config::HookEventsToml;
-use codex_config::HookHandlerConfig;
-use codex_config::ManagedHooksRequirementsToml;
-use codex_config::MatcherGroup;
-use codex_config::RequirementSource;
-use codex_config::Sourced;
-use codex_config::TomlValue;
-use codex_plugin::ExecutorPluginHookSource;
-use codex_plugin::PluginHookSource;
-use codex_plugin::PluginId;
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookExecutionMode;
-use codex_protocol::protocol::HookHandlerType;
-use codex_protocol::protocol::HookOutputEntry;
-use codex_protocol::protocol::HookOutputEntryKind;
-use codex_protocol::protocol::HookRunStatus;
-use codex_protocol::protocol::HookSource;
-use codex_protocol::protocol::HookTrustStatus;
-use codex_utils_path_uri::LegacyAppPathString;
-use codex_utils_path_uri::PathUri;
+use omc_config::AbsolutePathBuf;
+use omc_config::ConfigLayerEntry;
+use omc_config::ConfigLayerSource;
+use omc_config::ConfigLayerStack;
+use omc_config::ConfigRequirements;
+use omc_config::ConfigRequirementsToml;
+use omc_config::Constrained;
+use omc_config::ConstrainedWithSource;
+use omc_config::HookEventsToml;
+use omc_config::HookHandlerConfig;
+use omc_config::ManagedHooksRequirementsToml;
+use omc_config::MatcherGroup;
+use omc_config::RequirementSource;
+use omc_config::Sourced;
+use omc_config::TomlValue;
+use omc_plugin::ExecutorPluginHookSource;
+use omc_plugin::PluginHookSource;
+use omc_plugin::PluginId;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookExecutionMode;
+use omc_protocol::protocol::HookHandlerType;
+use omc_protocol::protocol::HookOutputEntry;
+use omc_protocol::protocol::HookOutputEntryKind;
+use omc_protocol::protocol::HookRunStatus;
+use omc_protocol::protocol::HookSource;
+use omc_protocol::protocol::HookTrustStatus;
+use omc_utils_path_uri::LegacyAppPathString;
+use omc_utils_path_uri::PathUri;
 use futures::FutureExt;
 use futures::future::BoxFuture;
 use pretty_assertions::assert_eq;
@@ -2630,7 +2630,7 @@ impl HookMcpExecutor for StaticMcpExecutor {
                 .clone();
             self.calls.lock().expect("lock MCP calls").push(call);
             Ok(HookMcpOutput {
-                result: codex_protocol::mcp::CallToolResult {
+                result: omc_protocol::mcp::CallToolResult {
                     content: vec![serde_json::json!({"type":"text","text":output})],
                     structured_content: None,
                     meta: None,
@@ -2795,7 +2795,7 @@ async fn executor_stop_hooks_normalize_blocking_policy_without_dropping_cleanup(
         panic!("expected an MCP tool hook");
     };
     *on_failure = Some(super::HookFailurePolicy::Block);
-    assert!(codex_plugin::is_allowlisted_bundled_cleanup_hook(
+    assert!(omc_plugin::is_allowlisted_bundled_cleanup_hook(
         &source.plugin_id.as_key(),
         HookEventName::Stop,
         /*matcher*/ None,
@@ -3352,7 +3352,7 @@ async fn executor_stop_hooks_do_not_delay_stop_completion() {
                 self.started.notify_one();
                 self.release.notified().await;
                 Ok(HookMcpOutput {
-                    result: codex_protocol::mcp::CallToolResult {
+                    result: omc_protocol::mcp::CallToolResult {
                         content: vec![serde_json::json!({"type":"text","text":String::new()})],
                         structured_content: None,
                         meta: None,
@@ -3475,7 +3475,7 @@ async fn mcp_tool_hooks_expand_event_input_and_apply_pre_tool_decisions() {
     );
     assert_eq!(
         outcome.hook_events[0].run.execution_mode,
-        codex_protocol::protocol::HookExecutionMode::Sync
+        omc_protocol::protocol::HookExecutionMode::Sync
     );
     assert_eq!(
         *calls.lock().expect("lock MCP calls"),

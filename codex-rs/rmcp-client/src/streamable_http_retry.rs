@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use anyhow::Result;
 use anyhow::anyhow;
-use codex_exec_server::ExecServerError;
+use omc_exec_server::ExecServerError;
 use futures::future::BoxFuture;
 use rmcp::service::ClientInitializeError;
 use rmcp::service::ServiceError;
@@ -199,7 +199,7 @@ impl RmcpClient {
     ) -> bool {
         match error {
             StreamableHttpError::Client(StreamableHttpClientAdapterError::Auth(
-                codex_api::AuthError::Transient(_),
+                omc_api::AuthError::Transient(_),
             )) => true,
             StreamableHttpError::Client(
                 StreamableHttpClientAdapterError::HttpRequest(error)
@@ -226,7 +226,7 @@ impl RmcpClient {
             | StreamableHttpError::ServerDoesNotSupportSse
             | StreamableHttpError::Deserialize(_)
             | StreamableHttpError::Client(StreamableHttpClientAdapterError::Auth(
-                codex_api::AuthError::Build(_),
+                omc_api::AuthError::Build(_),
             ))
             | StreamableHttpError::Client(StreamableHttpClientAdapterError::SessionExpired404)
             | StreamableHttpError::Client(StreamableHttpClientAdapterError::Header(_)) => false,

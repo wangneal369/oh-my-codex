@@ -1,20 +1,20 @@
 //! Guardian circuit breakers notify the parent without changing the child's interrupted state.
 
 use super::*;
-use codex_config::config_toml::CircuitBreakAction;
-use codex_core::AgentTurnOutcome;
-use codex_core::AgentTurnOutcomeReporter;
-use codex_core::TurnInputSubmission;
-use codex_core::config::Constrained;
-use codex_extension_api::ExtensionFuture;
-use codex_extension_api::ExtensionRegistryBuilder;
-use codex_extension_api::ThreadLifecycleContributor;
-use codex_extension_api::ThreadStartInput;
-use codex_protocol::config_types::ApprovalsReviewer;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::ErrorEvent;
-use codex_protocol::protocol::MultiAgentVersion;
-use codex_protocol::protocol::TurnAbortReason;
+use omc_config::config_toml::CircuitBreakAction;
+use omc_core::AgentTurnOutcome;
+use omc_core::AgentTurnOutcomeReporter;
+use omc_core::TurnInputSubmission;
+use omc_core::config::Constrained;
+use omc_extension_api::ExtensionFuture;
+use omc_extension_api::ExtensionRegistryBuilder;
+use omc_extension_api::ThreadLifecycleContributor;
+use omc_extension_api::ThreadStartInput;
+use omc_protocol::config_types::ApprovalsReviewer;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::ErrorEvent;
+use omc_protocol::protocol::MultiAgentVersion;
+use omc_protocol::protocol::TurnAbortReason;
 use core_test_support::ThreadIdle;
 use core_test_support::responses::received_responses_requests;
 use core_test_support::streaming_sse::StreamingSseChunk;

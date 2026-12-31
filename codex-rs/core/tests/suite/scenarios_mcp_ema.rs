@@ -1,11 +1,11 @@
 //! Enterprise authentication and revocation preserve ordinary tools and accumulated history.
 
 use anyhow::Result;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_login::CodexAuth;
-use codex_protocol::openai_models::ToolMode;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::McpStartupStatus;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_login::CodexAuth;
+use omc_protocol::openai_models::ToolMode;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::McpStartupStatus;
 use core_test_support::apps_test_server::AppsTestServer;
 use core_test_support::context_snapshot;
 use core_test_support::context_snapshot::ContextSnapshotOptions;
@@ -154,12 +154,12 @@ async fn enterprise_lifecycle_preserves_history_and_ordinary_tools(
 ) -> Result<()> {
     use base64::Engine;
     use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-    use codex_http_client::HttpClientFactory;
-    use codex_http_client::OutboundProxyPolicy;
-    use codex_login::AuthCredentialsStoreMode;
-    use codex_login::AuthKeyringBackendKind;
-    use codex_login::AuthManager;
-    use codex_login::AuthRouteConfig;
+    use omc_http_client::HttpClientFactory;
+    use omc_http_client::OutboundProxyPolicy;
+    use omc_login::AuthCredentialsStoreMode;
+    use omc_login::AuthKeyringBackendKind;
+    use omc_login::AuthManager;
+    use omc_login::AuthRouteConfig;
     use serde_json::json;
     use std::sync::Arc;
     use wiremock::Mock;
@@ -299,8 +299,8 @@ url = "{resource}"
 http_headers = {{ Authorization = "Bearer ordinary-access" }}
 "#
     );
-    let delivered_policy = codex_config::CloudConfigBundlePolicy::default();
-    let mut snapshot = codex_config::CloudConfigBundleSnapshot {
+    let delivered_policy = omc_config::CloudConfigBundlePolicy::default();
+    let mut snapshot = omc_config::CloudConfigBundleSnapshot {
         bundle: Ok(Some(
             CloudConfigBundleFixture::enterprise_config(policy).into_bundle(),
         )),
@@ -311,37 +311,37 @@ http_headers = {{ Authorization = "Bearer ordinary-access" }}
     let test = test_codex()
         .with_home(home)
         .with_auth_manager(auth)
-        .with_cloud_config_bundle(codex_config::CloudConfigBundleLoader::from_snapshot(
+        .with_cloud_config_bundle(omc_config::CloudConfigBundleLoader::from_snapshot(
             snapshot,
         ))
         .with_config(move |config| {
             super::configure_scenario_catalog(config);
             if matches!(scenario, EnterpriseLifecycle::Removal) {
                 config.mcp_oauth_credentials_store_mode =
-                    codex_config::types::OAuthCredentialsStoreMode::Disabled;
+                    omc_config::types::OAuthCredentialsStoreMode::Disabled;
             }
             config.model_provider.requires_openai_auth = true;
             config.model_provider.include_internal_metadata = true;
             config
                 .features
-                .enable(codex_features::Feature::ConnectorToolResultPassthrough)
+                .enable(omc_features::Feature::ConnectorToolResultPassthrough)
                 .expect("enable connector result capture");
             config
                 .features
-                .enable(codex_features::Feature::ExecutedToolCallMetadata)
+                .enable(omc_features::Feature::ExecutedToolCallMetadata)
                 .expect("enable tool-call metadata");
             if matches!(scenario, EnterpriseLifecycle::RefreshPermissions) {
-                config.permissions.approval_policy = codex_config::Constrained::allow_any(
-                    codex_protocol::protocol::AskForApproval::Never,
+                config.permissions.approval_policy = omc_config::Constrained::allow_any(
+                    omc_protocol::protocol::AskForApproval::Never,
                 );
                 config
                     .permissions
-                    .set_permission_profile(codex_protocol::models::PermissionProfile::Disabled)
+                    .set_permission_profile(omc_protocol::models::PermissionProfile::Disabled)
                     .expect("full access");
-                config.approvals_reviewer = codex_protocol::config_types::ApprovalsReviewer::User;
+                config.approvals_reviewer = omc_protocol::config_types::ApprovalsReviewer::User;
                 config
                     .features
-                    .enable(codex_features::Feature::ToolCallMcpElicitation)
+                    .enable(omc_features::Feature::ToolCallMcpElicitation)
                     .expect("MCP approval prompts");
             }
         })
@@ -359,10 +359,10 @@ http_headers = {{ Authorization = "Bearer ordinary-access" }}
     .await;
     assert!(startup.failed.is_empty(), "{startup:?}");
     if matches!(scenario, EnterpriseLifecycle::RefreshPermissions) {
-        use codex_protocol::protocol::AskForApproval;
-        use codex_protocol::protocol::ElicitationAction;
-        use codex_protocol::protocol::Op;
-        use codex_protocol::protocol::ThreadSettingsOverrides;
+        use omc_protocol::protocol::AskForApproval;
+        use omc_protocol::protocol::ElicitationAction;
+        use omc_protocol::protocol::Op;
+        use omc_protocol::protocol::ThreadSettingsOverrides;
         use core_test_support::wait_for_event;
 
         // Force a new manager while still in full access. A queued settings update
@@ -376,7 +376,7 @@ http_headers = {{ Authorization = "Bearer ordinary-access" }}
             .mcp_server_status_snapshot(
                 "ordinary",
                 /*environment_id*/ None,
-                codex_mcp::McpSnapshotDetail::ToolsAndAuthOnly,
+                omc_mcp::McpSnapshotDetail::ToolsAndAuthOnly,
                 /*expected_registration*/ None,
             )
             .await?;
@@ -477,21 +477,21 @@ http_headers = {{ Authorization = "Bearer ordinary-access" }}
         let current = test.codex.config().await;
         let mut next = current.as_ref().clone();
         next.mcp_oauth_credentials_store_mode =
-            codex_config::types::OAuthCredentialsStoreMode::Disabled;
+            omc_config::types::OAuthCredentialsStoreMode::Disabled;
         let mut servers = next.mcp_servers.get().clone();
         let enterprise = servers.get_mut("enterprise").expect("enterprise server");
         enterprise.disabled_tools = Some(vec!["calendar_create_event".into()]);
         enterprise.tools.insert(
             "calendar_list_events".into(),
-            codex_config::McpServerToolConfig {
-                approval_mode: Some(codex_config::AppToolApproval::Prompt),
+            omc_config::McpServerToolConfig {
+                approval_mode: Some(omc_config::AppToolApproval::Prompt),
                 ..Default::default()
             },
         );
         next.mcp_servers.set(servers)?;
         assert_eq!(
             test.codex.refresh_mcp_config(current, next).await,
-            codex_core::ConfigRefreshOutcome::Published
+            omc_core::ConfigRefreshOutcome::Published
         );
         let error = test
             .codex
@@ -531,8 +531,8 @@ http_headers = {{ Authorization = "Bearer ordinary-access" }}
         )
         .await;
         test.codex
-            .start_or_steer_turn(codex_core::TurnInputRequest::user_input(vec![
-                codex_protocol::user_input::UserInput::Text {
+            .start_or_steer_turn(omc_core::TurnInputRequest::user_input(vec![
+                omc_protocol::user_input::UserInput::Text {
                     text: "List my work events.".into(),
                     text_elements: Vec::new(),
                 },
@@ -667,7 +667,7 @@ http_headers = {{ Authorization = "Bearer ordinary-access" }}
                 CloudConfigBundleFixture::enterprise_requirement("[features]\nuse_xaa = false\n")
                     .into_bundle();
             delivered_policy.observe_remote_bundle(&denied);
-            let mut snapshot = codex_config::CloudConfigBundleSnapshot {
+            let mut snapshot = omc_config::CloudConfigBundleSnapshot {
                 bundle: Ok(Some(denied)),
                 binding: None,
                 config_server: None,

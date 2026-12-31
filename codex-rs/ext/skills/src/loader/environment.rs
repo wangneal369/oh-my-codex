@@ -1,15 +1,15 @@
 use std::collections::HashMap;
 
-use codex_exec_server::CapabilityRootDiscovery;
-use codex_exec_server::EnvironmentAccess;
-use codex_protocol::protocol::Product;
-use codex_skills::EnvironmentSkillMetadata;
-use codex_skills::ParsedSkillFrontmatter;
-use codex_skills::SkillDependencies;
-use codex_skills::SkillPolicy;
-use codex_skills::parse_skill_frontmatter_metadata;
-use codex_skills::parse_skill_metadata;
-use codex_utils_path_uri::PathUri;
+use omc_exec_server::CapabilityRootDiscovery;
+use omc_exec_server::EnvironmentAccess;
+use omc_protocol::protocol::Product;
+use omc_skills::EnvironmentSkillMetadata;
+use omc_skills::ParsedSkillFrontmatter;
+use omc_skills::SkillDependencies;
+use omc_skills::SkillPolicy;
+use omc_skills::parse_skill_frontmatter_metadata;
+use omc_skills::parse_skill_metadata;
+use omc_utils_path_uri::PathUri;
 use futures::StreamExt;
 
 use super::MAX_QUALIFIED_NAME_LEN;

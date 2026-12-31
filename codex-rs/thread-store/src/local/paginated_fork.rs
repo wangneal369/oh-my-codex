@@ -1,6 +1,6 @@
-use codex_protocol::ThreadId;
-use codex_protocol::protocol::HistoryPosition;
-use codex_rollout::RolloutItem;
+use omc_protocol::ThreadId;
+use omc_protocol::protocol::HistoryPosition;
+use omc_rollout::RolloutItem;
 use std::sync::Arc;
 
 use super::LocalThreadStore;

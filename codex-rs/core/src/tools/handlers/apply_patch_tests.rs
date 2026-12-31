@@ -1,13 +1,13 @@
 use super::*;
-use codex_apply_patch::MaybeApplyPatchVerified;
-use codex_exec_server::LOCAL_FS;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_protocol::permissions::FileSystemAccessMode;
-use codex_protocol::permissions::FileSystemSandboxEntry;
-use codex_protocol::permissions::FileSystemSandboxPolicy;
-use codex_protocol::permissions::FileSystemSandboxPolicyContext;
-use codex_protocol::protocol::FileChange;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_apply_patch::MaybeApplyPatchVerified;
+use omc_exec_server::LOCAL_FS;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_protocol::permissions::FileSystemAccessMode;
+use omc_protocol::permissions::FileSystemSandboxEntry;
+use omc_protocol::permissions::FileSystemSandboxPolicy;
+use omc_protocol::permissions::FileSystemSandboxPolicyContext;
+use omc_protocol::protocol::FileChange;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use core_test_support::PathBufExt;
 use core_test_support::PathExt;
 use pretty_assertions::assert_eq;
@@ -50,7 +50,7 @@ async fn invocation_for_payload(payload: ToolPayload) -> ToolInvocation {
         cancellation_token: tokio_util::sync::CancellationToken::new(),
         tracker: Arc::new(Mutex::new(TurnDiffTracker::new())),
         call_id: "call-apply-patch".into(),
-        tool_name: codex_tools::ToolName::plain("apply_patch"),
+        tool_name: omc_tools::ToolName::plain("apply_patch"),
         source: crate::tools::context::ToolCallSource::Direct,
         payload,
         native_call: None,
@@ -75,7 +75,7 @@ async fn patch_and_hook_use_the_issuing_steps_environment_name() -> anyhow::Resu
     other.selection.environment_id.clone_from(&name);
     step.environments.push_ready(other);
     let pairs = step.environments.environment_ids(mapping).await?;
-    step.environment_names = codex_environment_id::EnvironmentNames::Assigned(pairs.into());
+    step.environment_names = omc_environment_id::EnvironmentNames::Assigned(pairs.into());
     let other_name = step.environment_names.display(&name).unwrap();
     assert!(matches!(
         step.resolve_env(Some(&registered)),
@@ -316,7 +316,7 @@ async fn approval_keys_include_move_destination() {
     let argv = vec!["apply_patch".to_string(), patch.to_string()];
     // TODO(anp): Keep apply_patch handler test cwd values as PathUri.
     let cwd = PathUri::from_abs_path(&cwd);
-    let action = match codex_apply_patch::maybe_parse_apply_patch_verified(
+    let action = match omc_apply_patch::maybe_parse_apply_patch_verified(
         &argv,
         &cwd,
         LOCAL_FS.as_ref(),

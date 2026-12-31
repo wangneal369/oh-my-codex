@@ -9,9 +9,9 @@ use crate::approval_events::ApplyPatchApprovalRequestEvent;
 use crate::approval_events::ExecApprovalRequestEvent;
 use crate::bottom_pane::PermissionsApprovalRequest;
 use crate::bottom_pane::UserInputRequest;
-use codex_app_server_protocol::McpServerElicitationRequestParams;
-use codex_app_server_protocol::RequestId as AppServerRequestId;
-use codex_app_server_protocol::ThreadItemPayload;
+use omc_app_server_protocol::McpServerElicitationRequestParams;
+use omc_app_server_protocol::RequestId as AppServerRequestId;
+use omc_app_server_protocol::ThreadItemPayload;
 
 use super::ChatWidget;
 
@@ -178,10 +178,10 @@ impl QueuedInterrupt {
 #[cfg(test)]
 mod tests {
     use crate::approval_events::ExecApprovalRequestEvent;
-    use codex_app_server_protocol::CommandExecutionSource;
-    use codex_app_server_protocol::CommandExecutionStatus;
-    use codex_app_server_protocol::ThreadItemPayload;
-    use codex_utils_absolute_path::AbsolutePathBuf;
+    use omc_app_server_protocol::CommandExecutionSource;
+    use omc_app_server_protocol::CommandExecutionStatus;
+    use omc_app_server_protocol::ThreadItemPayload;
+    use omc_utils_absolute_path::AbsolutePathBuf;
     use pretty_assertions::assert_eq;
 
     use super::*;
@@ -189,7 +189,7 @@ mod tests {
     fn user_input(request_id: &str) -> UserInputRequest {
         UserInputRequest {
             request_id: AppServerRequestId::String(request_id.to_string()),
-            thread_id: codex_protocol::ThreadId::new(),
+            thread_id: omc_protocol::ThreadId::new(),
             questions: Vec::new(),
             is_blocking: true,
         }

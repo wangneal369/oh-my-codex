@@ -1,10 +1,10 @@
 #![cfg(test)]
 
 use super::*;
-use codex_app_server_protocol::ItemCompletedNotification;
-use codex_app_server_protocol::ThreadClosedNotification;
-use codex_app_server_protocol::ThreadStatusChangedNotification;
-use codex_app_server_protocol::TurnCompletedNotification;
+use omc_app_server_protocol::ItemCompletedNotification;
+use omc_app_server_protocol::ThreadClosedNotification;
+use omc_app_server_protocol::ThreadStatusChangedNotification;
+use omc_app_server_protocol::TurnCompletedNotification;
 use crossterm::event::MouseEventKind;
 use pretty_assertions::assert_eq;
 use std::collections::HashMap;
@@ -58,7 +58,7 @@ fn idle_preserves_explicit_outcome_until_new_work() {
         completed_item(ThreadItemPayload::CollabAgentToolCall {
             id: "spawn".into(),
             tool: CollabAgentTool::SpawnAgent,
-            status: codex_app_server_protocol::CollabAgentToolCallStatus::Completed,
+            status: omc_app_server_protocol::CollabAgentToolCallStatus::Completed,
             sender_thread_id: ThreadId::new().to_string(),
             receiver_thread_ids: vec![id.to_string()],
             prompt: None,
@@ -66,7 +66,7 @@ fn idle_preserves_explicit_outcome_until_new_work() {
             reasoning_effort: None,
             agents_states: HashMap::from([(
                 id.to_string(),
-                codex_app_server_protocol::CollabAgentState {
+                omc_app_server_protocol::CollabAgentState {
                     status,
                     message: None,
                 },
@@ -440,8 +440,8 @@ async fn opens_agent_transcript_beside_parent_and_returns_to_chooser() -> color_
     use crate::sidebar_tab_strip::SidebarTab;
     use crate::sidebar_tab_strip::TabTarget;
     use crate::tui::TuiEvent;
-    use codex_protocol::protocol::SessionSource;
-    use codex_protocol::protocol::SubAgentSource;
+    use omc_protocol::protocol::SessionSource;
+    use omc_protocol::protocol::SubAgentSource;
     use crossterm::event::KeyCode;
     use crossterm::event::KeyModifiers;
     use crossterm::event::MouseButton;
@@ -490,7 +490,7 @@ async fn opens_agent_transcript_beside_parent_and_returns_to_chooser() -> color_
             let (metadata, messages) = rollout.split_once('\n').expect("seeded child history");
             let mut metadata: serde_json::Value = serde_json::from_str(metadata)?;
             metadata["payload"]["multi_agent_version"] =
-                serde_json::to_value(codex_protocol::protocol::MultiAgentVersion::V2)?;
+                serde_json::to_value(omc_protocol::protocol::MultiAgentVersion::V2)?;
             std::fs::write(rollout_path, format!("{metadata}\n{messages}"))?;
             Ok(ThreadId::from_string(&id)?)
         };

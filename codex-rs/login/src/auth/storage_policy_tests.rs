@@ -1,7 +1,7 @@
 //! Exercises configured storage policy and its emitted metadata.
 
 use super::*;
-use codex_keyring_store::CredentialStoreError;
+use omc_keyring_store::CredentialStoreError;
 use opentelemetry_sdk::metrics::data::AggregatedMetrics;
 use opentelemetry_sdk::metrics::data::MetricData;
 use pretty_assertions::assert_eq;
@@ -50,8 +50,8 @@ fn storage_metrics_distinguish_explicit_file_from_secure_failure_fallback() -> a
         return Ok(());
     }
     use std::collections::BTreeMap;
-    let metrics = codex_otel::install_global_metrics(codex_otel::MetricsClient::new(
-        codex_otel::MetricsConfig::in_memory("test", "test", "1", Default::default())
+    let metrics = omc_otel::install_global_metrics(omc_otel::MetricsClient::new(
+        omc_otel::MetricsConfig::in_memory("test", "test", "1", Default::default())
             .with_runtime_reader(),
     )?);
     let login = |user: &str| {

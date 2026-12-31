@@ -8,12 +8,12 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use codex_exec_server::Environment;
-use codex_exec_server::ExecServerError;
-use codex_exec_server::HttpClient;
-use codex_exec_server::HttpRequestParams;
-use codex_exec_server::HttpRequestResponse;
-use codex_exec_server::HttpResponseBodyStream;
+use omc_exec_server::Environment;
+use omc_exec_server::ExecServerError;
+use omc_exec_server::HttpClient;
+use omc_exec_server::HttpRequestParams;
+use omc_exec_server::HttpRequestResponse;
+use omc_exec_server::HttpResponseBodyStream;
 use futures::FutureExt as _;
 use futures::future::BoxFuture;
 use pretty_assertions::assert_eq;
@@ -224,7 +224,7 @@ async fn failed_tools_list_preserves_http_status_for_startup() -> anyhow::Result
         )
         .await
         .expect_err("listing tools should fail");
-    assert_eq!(codex_rmcp_client::startup_http_status(&error), Some(403));
+    assert_eq!(omc_rmcp_client::startup_http_status(&error), Some(403));
     Ok(())
 }
 

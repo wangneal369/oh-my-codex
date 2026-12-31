@@ -2,10 +2,10 @@
 
 use super::fallback_host_skill_sandbox;
 use crate::session::tests::make_session_and_context;
-use codex_file_system::WindowsSandboxSelection;
-use codex_protocol::config_types::WindowsSandboxLevel;
-use codex_sandboxing::SandboxType;
-use codex_utils_path_uri::PathUri;
+use omc_file_system::WindowsSandboxSelection;
+use omc_protocol::config_types::WindowsSandboxLevel;
+use omc_sandboxing::SandboxType;
+use omc_utils_path_uri::PathUri;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
 

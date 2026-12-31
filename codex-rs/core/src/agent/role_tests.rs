@@ -2,17 +2,17 @@ use super::*;
 use crate::config::ConfigBuilder;
 use crate::plugins::plugins_manager_for_config;
 use crate::skills_load_input_from_config;
-use codex_config::CloudConfigBundleBindingStatus;
-use codex_config::CloudConfigBundlePolicy;
-use codex_config::CloudConfigBundleSnapshot;
-use codex_config::ConfigLayerSource;
-use codex_config::test_support::CloudConfigBundleFixture;
-use codex_login::test_support::auth_manager_from_optional_auth;
-use codex_protocol::config_types::ServiceTier;
-use codex_protocol::models::BaseInstructionsProvenance;
-use codex_protocol::openai_models::ReasoningEffort;
-use codex_skills_extension::HostSkillsService;
-use codex_utils_absolute_path::test_support::PathExt;
+use omc_config::CloudConfigBundleBindingStatus;
+use omc_config::CloudConfigBundlePolicy;
+use omc_config::CloudConfigBundleSnapshot;
+use omc_config::ConfigLayerSource;
+use omc_config::test_support::CloudConfigBundleFixture;
+use omc_login::test_support::auth_manager_from_optional_auth;
+use omc_protocol::config_types::ServiceTier;
+use omc_protocol::models::BaseInstructionsProvenance;
+use omc_protocol::openai_models::ReasoningEffort;
+use omc_skills_extension::HostSkillsService;
+use omc_utils_absolute_path::test_support::PathExt;
 use pretty_assertions::assert_eq;
 use std::fs;
 use std::path::PathBuf;
@@ -438,13 +438,13 @@ async fn apply_role_cannot_expand_parent_authority() {
         binding: None,
     };
     policy.publish_snapshot(&mut snapshot);
-    let config_server = codex_config::ConfigServer {
+    let config_server = omc_config::ConfigServer {
         base_url: "https://policy.example/settings".into(),
         oauth: None,
     };
     let mut requirements = config.config_layer_stack.requirements_toml().clone();
     requirements.config_server = Some(config_server.clone());
-    config.config_layer_stack = codex_config::ConfigLayerStack::new(
+    config.config_layer_stack = omc_config::ConfigLayerStack::new(
         config
             .config_layer_stack
             .all_layers_low_to_high()
@@ -686,8 +686,8 @@ enabled = false
         .snapshot_for_config(
             &skills_input,
             Some(
-                &codex_exec_server::FileSystemEnvironmentAccessor::unrestricted(
-                    &codex_exec_server::LOCAL_FS,
+                &omc_exec_server::FileSystemEnvironmentAccessor::unrestricted(
+                    &omc_exec_server::LOCAL_FS,
                 ),
             ),
         )

@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 use std::collections::HashSet;
 
-use codex_exec_server::EnvironmentAccess;
+use omc_exec_server::EnvironmentAccess;
 mod discovery_v2;
 
-use codex_extension_api::SelectedPluginSnapshot;
-use codex_protocol::capabilities::CapabilityRootLocation;
-use codex_protocol::protocol::Product;
-use codex_protocol::protocol::SkillScope;
-use codex_skills::EnvironmentSkillMetadata;
-use codex_utils_path_uri::PathConvention;
-use codex_utils_path_uri::PathUri;
+use omc_extension_api::SelectedPluginSnapshot;
+use omc_protocol::capabilities::CapabilityRootLocation;
+use omc_protocol::protocol::Product;
+use omc_protocol::protocol::SkillScope;
+use omc_skills::EnvironmentSkillMetadata;
+use omc_utils_path_uri::PathConvention;
+use omc_utils_path_uri::PathUri;
 use futures::StreamExt;
 
 use crate::catalog::SkillAuthority;
@@ -175,7 +175,7 @@ impl SkillProvider for ExecutorSkillProvider {
 impl ExecutorSkillProvider {
     fn list_from_discovery(
         &self,
-        snapshot: &codex_exec_server::ExecutorCapabilityDiscoverySnapshot,
+        snapshot: &omc_exec_server::ExecutorCapabilityDiscoverySnapshot,
         include_plugin_descriptions: bool,
     ) -> SkillCatalog {
         let mut catalog = SkillCatalog::default();

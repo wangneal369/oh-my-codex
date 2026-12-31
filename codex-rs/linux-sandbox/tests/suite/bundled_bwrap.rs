@@ -1,8 +1,8 @@
 #![cfg(target_os = "linux")]
 
-use codex_linux_sandbox::BUNDLED_BWRAP_DIGEST_VERIFICATION_FAILURE_EXIT_CODE;
-use codex_protocol::models::PermissionProfile;
-use codex_utils_cargo_bin::copy_executable;
+use omc_linux_sandbox::BUNDLED_BWRAP_DIGEST_VERIFICATION_FAILURE_EXIT_CODE;
+use omc_protocol::models::PermissionProfile;
+use omc_utils_cargo_bin::copy_executable;
 use pretty_assertions::assert_eq;
 use std::os::fd::AsRawFd;
 use std::path::Path;
@@ -16,7 +16,7 @@ fn packaged_bwrap_rejects_tampering() {
     {
         return;
     }
-    let bwrap_binary = codex_utils_cargo_bin::cargo_bin("bwrap").expect("built bwrap");
+    let bwrap_binary = omc_utils_cargo_bin::cargo_bin("bwrap").expect("built bwrap");
 
     let original_bwrap_bytes =
         std::fs::read(&bwrap_binary).expect("built bwrap should be readable");
@@ -35,7 +35,7 @@ fn packaged_bwrap_rejects_tampering() {
     let bundled_bwrap = resources.join("bwrap");
     copy_executable(&bwrap_binary, &bundled_bwrap)
         .expect("built bwrap should be copied into the package");
-    let mut seal_original = codex_linux_sandbox::prepare_bundled_bwrap(&sandbox_binary);
+    let mut seal_original = omc_linux_sandbox::prepare_bundled_bwrap(&sandbox_binary);
 
     let permission_profile = serde_json::to_string(&PermissionProfile::read_only())
         .expect("read-only permission profile should serialize");
@@ -91,7 +91,7 @@ fn packaged_bwrap_rejects_tampering() {
             original_bwrap_bytes
         );
         assert!(std::fs::write(snapshot, b"tamper").is_err());
-        let mut seal_replacement = codex_linux_sandbox::prepare_bundled_bwrap(&sandbox_binary);
+        let mut seal_replacement = omc_linux_sandbox::prepare_bundled_bwrap(&sandbox_binary);
         let err = seal_replacement().expect_err("sealing must reject the replacement");
         assert!(
             err.to_string()

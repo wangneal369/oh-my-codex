@@ -1,8 +1,8 @@
 //! Persist the account-bound return model for a task before automatically entering Reserve.
 //! Task IDs scope the cache across reconnects/resumes without changing global model defaults.
 
-use codex_protocol::ThreadId;
-use codex_protocol::openai_models::ReasoningEffort;
+use omc_protocol::ThreadId;
+use omc_protocol::openai_models::ReasoningEffort;
 use serde::Deserialize;
 use serde::Serialize;
 use std::io;

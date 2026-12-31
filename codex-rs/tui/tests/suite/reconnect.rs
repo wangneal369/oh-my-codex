@@ -4,7 +4,7 @@ use super::focus_palette::PtyCodex;
 use super::focus_palette::write_test_config;
 use anyhow::Result;
 use anyhow::ensure;
-use codex_app_server_protocol::JSONRPCMessage;
+use omc_app_server_protocol::JSONRPCMessage;
 use futures::SinkExt;
 use futures::StreamExt;
 use pretty_assertions::assert_eq;
@@ -22,7 +22,7 @@ async fn automatic_reconnect_restores_draft_and_routes_new_notifications() -> Re
     let workspace_path = workspace.path().canonicalize()?;
     // macOS's default temporary directory leaves too little room for the control socket path.
     let codex_home = tempfile::tempdir_in("/tmp")?;
-    let sqlite = codex_state::SqliteConfig::new_for_testing(codex_home.path().try_into()?);
+    let sqlite = omc_state::SqliteConfig::new_for_testing(codex_home.path().try_into()?);
     let state = sqlite.state_db_path();
     sqlite.open_read_write_pool(&state).await?.close().await;
     let original = std::fs::read(&state)?;
@@ -36,7 +36,7 @@ async fn automatic_reconnect_restores_draft_and_routes_new_notifications() -> Re
         config_path,
         format!("{config}\n[tui]\nstatus_line = [\"thread-id\"]\n"),
     )?;
-    let socket = codex_app_server_client::app_server_control_socket_path(codex_home.path())?;
+    let socket = omc_app_server_client::app_server_control_socket_path(codex_home.path())?;
     std::fs::create_dir_all(socket.parent().unwrap())?;
     let listener = UnixListener::bind(socket.as_path())?;
     let (disconnect_tx, mut disconnect_rx) = tokio::sync::oneshot::channel();

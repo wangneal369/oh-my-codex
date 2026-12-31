@@ -1,14 +1,14 @@
 //! Sampling hooks observe attempts. Successful synchronous MCP post-hooks can
 //! add a price to a completed response or to provider-reported incomplete usage.
-use codex_protocol::BudgetUnitsSum;
-use codex_protocol::protocol::HookCompletedEvent;
-use codex_protocol::protocol::HookEventName;
-use codex_protocol::protocol::HookOutputEntry;
-use codex_protocol::protocol::HookOutputEntryKind;
-use codex_protocol::protocol::HookRunStatus;
-use codex_protocol::protocol::HookRunSummary;
-use codex_protocol::protocol::TokenUsage;
-use codex_utils_absolute_path::AbsolutePathBuf;
+use omc_protocol::BudgetUnitsSum;
+use omc_protocol::protocol::HookCompletedEvent;
+use omc_protocol::protocol::HookEventName;
+use omc_protocol::protocol::HookOutputEntry;
+use omc_protocol::protocol::HookOutputEntryKind;
+use omc_protocol::protocol::HookRunStatus;
+use omc_protocol::protocol::HookRunSummary;
+use omc_protocol::protocol::TokenUsage;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;
@@ -70,8 +70,8 @@ impl ModelRequestHookEvent {
         }
     }
 
-    pub fn failed(error: &codex_protocol::error::CodexErr) -> Self {
-        use codex_protocol::error::CodexErrorDetails;
+    pub fn failed(error: &omc_protocol::error::CodexErr) -> Self {
+        use omc_protocol::error::CodexErrorDetails;
         let (response_id, token_usage) = match error.details() {
             CodexErrorDetails::TurnAborted | CodexErrorDetails::Interrupted => {
                 return Self::cancelled();

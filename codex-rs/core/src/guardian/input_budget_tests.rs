@@ -4,28 +4,28 @@ use super::*;
 use crate::guardian::GuardianInput;
 use crate::guardian::ShadowTranscript;
 use crate::guardian::prompt::CollectedGuardianPrompt;
-use codex_analytics::GuardianReviewSessionKind;
-use codex_features::Feature;
-use codex_guardian_context::ContextBudgeting;
-use codex_guardian_context::ContextPresentation;
-use codex_guardian_context::ContextProfile;
-use codex_guardian_context::GuardianToolDescriptions;
-use codex_guardian_context::PlannedAction;
-use codex_guardian_context::PlannedActionKind;
-use codex_guardian_context::SectionHistory;
-use codex_guardian_context::TruncationObservation;
-use codex_guardian_reviewer::GuardianReviewState;
-use codex_guardian_reviewer::ReviewerSelection;
-use codex_login::CodexAuth;
-use codex_otel::MetricsClient;
-use codex_otel::MetricsConfig;
-use codex_protocol::error::CodexErrorDetails;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::protocol::CodexErrorInfo;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::protocol::InternalSessionSource;
-use codex_protocol::protocol::SessionSource;
-use codex_protocol::protocol::TurnAbortReason;
+use omc_analytics::GuardianReviewSessionKind;
+use omc_features::Feature;
+use omc_guardian_context::ContextBudgeting;
+use omc_guardian_context::ContextPresentation;
+use omc_guardian_context::ContextProfile;
+use omc_guardian_context::GuardianToolDescriptions;
+use omc_guardian_context::PlannedAction;
+use omc_guardian_context::PlannedActionKind;
+use omc_guardian_context::SectionHistory;
+use omc_guardian_context::TruncationObservation;
+use omc_guardian_reviewer::GuardianReviewState;
+use omc_guardian_reviewer::ReviewerSelection;
+use omc_login::CodexAuth;
+use omc_otel::MetricsClient;
+use omc_otel::MetricsConfig;
+use omc_protocol::error::CodexErrorDetails;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::protocol::CodexErrorInfo;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::protocol::InternalSessionSource;
+use omc_protocol::protocol::SessionSource;
+use omc_protocol::protocol::TurnAbortReason;
 use core_test_support::responses;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
@@ -37,7 +37,7 @@ fn capture_review(
 ) -> CollectedGuardianPrompt {
     let profile = ContextProfile::synchronous();
     let sections =
-        super::super::prompt::collect_guardian_context(codex_guardian_context::SectionInput {
+        super::super::prompt::collect_guardian_context(omc_guardian_context::SectionInput {
             target: profile.target,
             history,
             transcript: &profile.transcript,
@@ -72,14 +72,14 @@ fn required_context(text: String) -> ComposedContext {
         reason: None,
     };
     let capture = capture_review(&[], Some(&action));
-    codex_guardian_context::prepare_context(
+    omc_guardian_context::prepare_context(
         std::borrow::Cow::Owned(capture.sections),
         &capture.profile,
         /*entry_number_offset*/ 0,
         ContextPresentation::SyncFull {
             session_id: &capture.session_id,
         },
-        codex_guardian_context::ContextBudgeting::Fixed,
+        omc_guardian_context::ContextBudgeting::Fixed,
         &[],
     )
     .expect("prepare required context")
@@ -153,7 +153,7 @@ async fn feasibility_rejects_required_evidence_inside_the_reserved_margin() {
     let (session, mut turn) = crate::session::tests::make_session_and_context().await;
     let context = required_context("required action".to_owned());
     let base = session.get_prompt_base_instructions().await;
-    let prefix = codex_protocol::protocol::TruncationPolicy::Bytes(base.text.len()).token_budget();
+    let prefix = omc_protocol::protocol::TruncationPolicy::Bytes(base.text.len()).token_budget();
     let model = Arc::make_mut(&mut Arc::make_mut(&mut turn.initial_settings).model_info);
     model.effective_context_window_percent = 100;
     Arc::make_mut(&mut turn.config).model_context_window =
@@ -244,13 +244,13 @@ async fn one_mail_batch_keeps_confirmed_assistant_delivery_even_if_older_mail_ar
             &session,
             crate::guardian::prompt::GuardianTranscriptHistory::Actor(
                 history.as_ref(),
-                codex_guardian_context::HistoryScope::ShadowMail,
+                omc_guardian_context::HistoryScope::ShadowMail,
             ),
             Some(&context),
             Default::default(),
             crate::guardian::GuardianApprovalRequest::RequestPermissions {
                 id: id.to_owned(),
-                environment_id: codex_exec_server::LOCAL_ENVIRONMENT_ID.to_owned(),
+                environment_id: omc_exec_server::LOCAL_ENVIRONMENT_ID.to_owned(),
                 turn_id: turn_id.clone(),
                 reason: None,
                 permissions: Default::default(),
@@ -264,9 +264,9 @@ async fn one_mail_batch_keeps_confirmed_assistant_delivery_even_if_older_mail_ar
             capture,
             state: Arc::clone(&state),
         });
-        let mut mail = codex_protocol::protocol::InterAgentCommunication::new(
-            codex_protocol::AgentPath::try_from("/root/review").unwrap(),
-            codex_protocol::AgentPath::root(),
+        let mut mail = omc_protocol::protocol::InterAgentCommunication::new(
+            omc_protocol::AgentPath::try_from("/root/review").unwrap(),
+            omc_protocol::AgentPath::root(),
             Vec::new(),
             "Review this action.".to_owned(),
             /*trigger_turn*/ true,
@@ -276,8 +276,8 @@ async fn one_mail_batch_keeps_confirmed_assistant_delivery_even_if_older_mail_ar
     };
     let (first, older) = review("first").await;
     let (recording, _) =
-        session.record_delivered_assistant_message(codex_history::RetainedUserMessage {
-            origin: codex_history::UserInputOrigin::User,
+        session.record_delivered_assistant_message(omc_history::RetainedUserMessage {
+            origin: omc_history::UserInputOrigin::User,
             turn_id: turn_id.clone(),
             message_id: Some("send".to_owned()),
             text: "May I publish?".to_owned(),
@@ -632,7 +632,7 @@ async fn compacted_review_restores_originals_once_and_persists_the_request_prefi
                 acceptance_order: Some(0),
                 ..Default::default()
             },
-            codex_thread_store::PersistContext::Standard,
+            omc_thread_store::PersistContext::Standard,
         )
         .await
         .expect("record review input");
@@ -649,8 +649,8 @@ async fn compacted_review_restores_originals_once_and_persists_the_request_prefi
     history.replay_annotated_item(
         &ResponseItemEnvelope {
             item: optional_evidence("Inspect.".to_owned()),
-            metadata: Some(codex_history::CodexHarnessMetadata {
-                sender_user_messages: Some(Box::new(codex_history::SenderUserMessages {
+            metadata: Some(omc_history::CodexHarnessMetadata {
+                sender_user_messages: Some(Box::new(omc_history::SenderUserMessages {
                     receiver_turn_id: step.turn.sub_id.clone(),
                     receiver_message_id: "delivery".to_owned(),
                     text: sender.clone(),
@@ -682,7 +682,7 @@ async fn compacted_review_restores_originals_once_and_persists_the_request_prefi
     )
     .await
     .unwrap();
-    let context = codex_guardian_context::prepare_context(
+    let context = omc_guardian_context::prepare_context(
         std::borrow::Cow::Owned(collected.sections),
         &collected.profile,
         /*entry_number_offset*/ 0,

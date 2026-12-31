@@ -2,11 +2,11 @@
 
 use super::*;
 use crate::legacy_core::config::edit::ConfigEdit;
-use codex_app_server_protocol::AccountVoiceOption;
-use codex_app_server_protocol::AccountVoiceSettingsWriteParams;
-use codex_app_server_protocol::AccountVoiceSettingsWriteResponse;
-use codex_config::config_toml::MicrophoneChannels;
-use codex_realtime_webrtc::AudioDeviceKind;
+use omc_app_server_protocol::AccountVoiceOption;
+use omc_app_server_protocol::AccountVoiceSettingsWriteParams;
+use omc_app_server_protocol::AccountVoiceSettingsWriteResponse;
+use omc_config::config_toml::MicrophoneChannels;
+use omc_realtime_webrtc::AudioDeviceKind;
 
 const VOICE_SETTINGS_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 
@@ -129,13 +129,13 @@ impl App {
         let origin = self.active_thread_id();
         tokio::spawn(async move {
             let result = async {
-                let package = codex_install_context::InstallContext::current()
+                let package = omc_install_context::InstallContext::current()
                     .package_layout
                     .as_ref()
                     .ok_or_else(|| anyhow::anyhow!("voice package unavailable"))?;
-                let mut host = codex_realtime_webrtc::VoiceHost::connect(
+                let mut host = omc_realtime_webrtc::VoiceHost::connect(
                     package,
-                    codex_build_info::BuildInfo::get().build_commit(),
+                    omc_build_info::BuildInfo::get().build_commit(),
                 )
                 .await?;
                 let result = host.list_devices(kind).await;

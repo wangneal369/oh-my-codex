@@ -24,11 +24,11 @@ fn start() -> Result<PtyCodex> {
 }
 
 fn start_in(term_program: &str) -> Result<PtyCodex> {
-    let repo = codex_utils_cargo_bin::repo_root()?;
+    let repo = omc_utils_cargo_bin::repo_root()?;
     let home = tempfile::tempdir()?;
     write_test_config_with_bundled_models(home.path(), &repo)?;
     let editor = home.path().join("editor");
-    codex_utils_cargo_bin::write_executable(
+    omc_utils_cargo_bin::write_executable(
         &editor,
         r#"#!/bin/sh
 cp "$1" "$0.seed"
@@ -38,8 +38,8 @@ printf '%s' "$line" > "$0.input"
 printf 'λ edited' > "$1"
 "#,
     )?;
-    let codex = codex_utils_cargo_bin::cargo_bin("codex-tui")
-        .or_else(|_| codex_utils_cargo_bin::cargo_bin("codex"))?;
+    let codex = omc_utils_cargo_bin::cargo_bin("codex-tui")
+        .or_else(|_| omc_utils_cargo_bin::cargo_bin("omc"))?;
     let mut command = Command::new(codex);
     command.env("TERM_PROGRAM", term_program);
     let mut terminal = PtyCodex::start_command(

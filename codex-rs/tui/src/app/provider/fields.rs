@@ -1,8 +1,8 @@
 //! Fields reported by the server for each provider, including values it manages externally.
 
-use codex_app_server_protocol::GatewayAuth;
-use codex_app_server_protocol::ModelProviderSummary;
-use codex_app_server_protocol::ProviderSettings;
+use omc_app_server_protocol::GatewayAuth;
+use omc_app_server_protocol::ModelProviderSummary;
+use omc_app_server_protocol::ProviderSettings;
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(super) enum Field {

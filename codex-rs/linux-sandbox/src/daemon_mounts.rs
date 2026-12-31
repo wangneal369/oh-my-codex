@@ -48,7 +48,7 @@ impl DaemonMasks {
         masked_root: Option<&Path>,
         previous: Option<&Arc<Self>>,
     ) -> io::Result<Arc<Self>> {
-        let directory = codex_uds::prepare_shared_daemon_socket_directory()?;
+        let directory = omc_uds::prepare_shared_daemon_socket_directory()?;
         let directory_file = fs::File::open(&directory)?;
         let inputs = MountInputs::read(&directory_file, directory, masked_root)?;
         if let Some(previous) = previous

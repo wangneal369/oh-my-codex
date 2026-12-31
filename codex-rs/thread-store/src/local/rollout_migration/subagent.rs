@@ -11,11 +11,11 @@
 use std::fs::File;
 use std::path::PathBuf;
 
-use codex_rollout::ModelContextScan;
-use codex_rollout::ModelContextScanProgress;
-use codex_rollout::ReverseJsonlScanner;
-use codex_rollout::RolloutItem;
-use codex_rollout::ScanOutcome;
+use omc_rollout::ModelContextScan;
+use omc_rollout::ModelContextScanProgress;
+use omc_rollout::ReverseJsonlScanner;
+use omc_rollout::RolloutItem;
+use omc_rollout::ScanOutcome;
 use serde_json::Value;
 
 use super::line_parser;

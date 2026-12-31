@@ -1,10 +1,10 @@
 #![cfg(test)]
 
 use super::*;
-use codex_app_server_client::AppServerEvent;
-use codex_app_server_protocol::AccountUpdatedNotification;
-use codex_app_server_protocol::ServerNotification;
-use codex_http_client::NetworkPolicyDenied;
+use omc_app_server_client::AppServerEvent;
+use omc_app_server_protocol::AccountUpdatedNotification;
+use omc_app_server_protocol::ServerNotification;
+use omc_http_client::NetworkPolicyDenied;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 

@@ -1,19 +1,19 @@
 use anyhow::Context;
 use anyhow::Result;
 use base64::Engine;
-use codex_config::types::AuthCredentialsStoreMode;
-use codex_login::AuthDotJson;
-use codex_login::AuthKeyringBackendKind;
-use codex_login::AuthManager;
-use codex_login::CLIENT_ID;
-use codex_login::CLIENT_ID_OVERRIDE_ENV_VAR;
-use codex_login::CODEX_ACCESS_TOKEN_ENV_VAR;
-use codex_login::REVOKE_TOKEN_URL_OVERRIDE_ENV_VAR;
-use codex_login::logout_with_revoke;
-use codex_login::save_auth;
-use codex_login::token_data::IdTokenInfo;
-use codex_login::token_data::TokenData;
-use codex_protocol::auth::AuthMode;
+use omc_config::types::AuthCredentialsStoreMode;
+use omc_login::AuthDotJson;
+use omc_login::AuthKeyringBackendKind;
+use omc_login::AuthManager;
+use omc_login::CLIENT_ID;
+use omc_login::CLIENT_ID_OVERRIDE_ENV_VAR;
+use omc_login::CODEX_ACCESS_TOKEN_ENV_VAR;
+use omc_login::REVOKE_TOKEN_URL_OVERRIDE_ENV_VAR;
+use omc_login::logout_with_revoke;
+use omc_login::save_auth;
+use omc_login::token_data::IdTokenInfo;
+use omc_login::token_data::TokenData;
+use omc_protocol::auth::AuthMode;
 use core_test_support::skip_if_no_network;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
@@ -62,7 +62,7 @@ async fn logout_with_revoke_revokes_refresh_token_then_removes_auth() -> Result<
         codex_home.path(),
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
-        &codex_login::test_support::transport_default_auth_route_config(),
+        &omc_login::test_support::transport_default_auth_route_config(),
     )
     .await?;
 
@@ -121,7 +121,7 @@ async fn logout_with_revoke_uses_stored_auth_when_access_token_env_is_set() -> R
         codex_home.path(),
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
-        &codex_login::test_support::transport_default_auth_route_config(),
+        &omc_login::test_support::transport_default_auth_route_config(),
     )
     .await?;
 
@@ -164,7 +164,7 @@ async fn logout_with_revoke_removes_auth_when_revoke_fails() -> Result<()> {
         codex_home.path(),
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
-        &codex_login::test_support::transport_default_auth_route_config(),
+        &omc_login::test_support::transport_default_auth_route_config(),
     )
     .await?;
 
@@ -215,7 +215,7 @@ async fn auth_manager_logout_with_revoke_revokes_cached_and_stored_auth() -> Res
         /*forced_chatgpt_workspace_id*/ None,
         /*chatgpt_base_url*/ None,
         AuthKeyringBackendKind::default(),
-        codex_login::test_support::transport_default_auth_route_config(),
+        omc_login::test_support::transport_default_auth_route_config(),
     )
     .await;
     // A disabled gate hides the inactive login but full logout must still revoke it.

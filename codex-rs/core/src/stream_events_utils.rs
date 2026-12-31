@@ -1,13 +1,13 @@
 use std::pin::Pin;
 use std::sync::Arc;
 
-use codex_extension_api::ExtensionData;
-use codex_history::CodexHarnessMetadata;
-use codex_history::ResponseItemEnvelope;
-use codex_protocol::ResponseItemId;
-use codex_protocol::config_types::ModeKind;
-use codex_protocol::items::TurnItem;
-use codex_utils_stream_parser::strip_citations;
+use omc_extension_api::ExtensionData;
+use omc_history::CodexHarnessMetadata;
+use omc_history::ResponseItemEnvelope;
+use omc_protocol::ResponseItemId;
+use omc_protocol::config_types::ModeKind;
+use omc_protocol::items::TurnItem;
+use omc_utils_stream_parser::strip_citations;
 use tokio_util::sync::CancellationToken;
 
 use crate::function_tool::FunctionCallError;
@@ -17,19 +17,19 @@ use crate::session::step_context::StepContext;
 use crate::session::turn_context::TurnContext;
 use crate::tools::call_trace;
 use crate::tools::parallel::ToolCallRuntime;
-use codex_memories_read::citations::parse_memory_citation;
-use codex_memories_read::citations::thread_ids_from_memory_citation;
-use codex_protocol::error::CodexErr;
-use codex_protocol::error::Result;
-use codex_protocol::memory_citation::MemoryCitation;
-use codex_protocol::models::FunctionCallOutputBody;
-use codex_protocol::models::FunctionCallOutputPayload;
-use codex_protocol::models::McpOutputMode;
-use codex_protocol::models::MessagePhase;
-use codex_protocol::models::ResponseInputItem;
-use codex_protocol::models::ResponseItem;
-use codex_rollout::state_db;
-use codex_utils_stream_parser::strip_proposed_plan_blocks;
+use omc_memories_read::citations::parse_memory_citation;
+use omc_memories_read::citations::thread_ids_from_memory_citation;
+use omc_protocol::error::CodexErr;
+use omc_protocol::error::Result;
+use omc_protocol::memory_citation::MemoryCitation;
+use omc_protocol::models::FunctionCallOutputBody;
+use omc_protocol::models::FunctionCallOutputPayload;
+use omc_protocol::models::McpOutputMode;
+use omc_protocol::models::MessagePhase;
+use omc_protocol::models::ResponseInputItem;
+use omc_protocol::models::ResponseItem;
+use omc_rollout::state_db;
+use omc_utils_stream_parser::strip_proposed_plan_blocks;
 use futures::Future;
 use tracing::debug;
 use tracing::instrument;
@@ -49,7 +49,7 @@ fn strip_hidden_assistant_markup_and_parse_memory_citation(
     plan_mode: bool,
 ) -> (
     String,
-    Option<codex_protocol::memory_citation::MemoryCitation>,
+    Option<omc_protocol::memory_citation::MemoryCitation>,
 ) {
     let (without_citations, citations) = strip_citations(text);
     let visible_text = if plan_mode {
@@ -67,7 +67,7 @@ pub(crate) fn raw_assistant_output_text_from_item(item: &ResponseItem) -> Option
         let combined = content
             .iter()
             .filter_map(|ci| match ci {
-                codex_protocol::models::ContentItem::OutputText { text, .. } => Some(text.as_str()),
+                omc_protocol::models::ContentItem::OutputText { text, .. } => Some(text.as_str()),
                 _ => None,
             })
             .collect::<String>();
@@ -125,11 +125,11 @@ pub(crate) async fn record_completed_response_item_with_finalized_facts(
     if turn_context.config.otel.agent_response_logging_enabled() {
         turn_context
             .extension_data
-            .get_or_init(codex_otel::AgentResponseLogger::default)
+            .get_or_init(omc_otel::AgentResponseLogger::default)
             .record(
                 &step_context.session_telemetry,
                 item,
-                codex_otel::AgentResponseContext {
+                omc_otel::AgentResponseContext {
                     turn_id: &turn_context.sub_id,
                     session_source: &turn_context.session_source,
                     parent_turn_id: turn_context.turn_metadata_state.parent_turn_id(),
@@ -200,7 +200,7 @@ pub(crate) async fn mark_thread_memory_mode_polluted_if_external_context(
 }
 
 async fn record_stage1_output_usage_and_detect_memory_citation(
-    state_db_ctx: Option<&codex_state::MemoryStore>,
+    state_db_ctx: Option<&omc_state::MemoryStore>,
     item: &ResponseItem,
 ) -> bool {
     let Some(raw_text) = raw_assistant_output_text_from_item(item) else {
@@ -215,7 +215,7 @@ async fn record_stage1_output_usage_and_detect_memory_citation(
 }
 
 async fn record_stage1_output_usage_for_memory_citation(
-    state_db_ctx: Option<&codex_state::MemoryStore>,
+    state_db_ctx: Option<&omc_state::MemoryStore>,
     memory_citation: &MemoryCitation,
 ) -> bool {
     let thread_ids = thread_ids_from_memory_citation(memory_citation);
@@ -335,13 +335,13 @@ pub(crate) async fn finalize_non_tool_response_item(
 
 pub(crate) fn apply_answer_moderation(
     item: &mut TurnItem,
-    decision: Option<&codex_protocol::protocol::TargetedAnswerModeration>,
+    decision: Option<&omc_protocol::protocol::TargetedAnswerModeration>,
 ) {
     if let (TurnItem::AgentMessage(answer), Some(decision)) = (item, decision)
-        && answer.phase == Some(codex_protocol::models::MessagePhase::FinalAnswer)
+        && answer.phase == Some(omc_protocol::models::MessagePhase::FinalAnswer)
         && answer.id == decision.item_id
     {
-        answer.moderation = Some(codex_protocol::items::AgentMessageModeration {
+        answer.moderation = Some(omc_protocol::items::AgentMessageModeration {
             prompt_wellbeing_results: decision.prompt_wellbeing_results.clone(),
             moderated: decision.moderated,
             display: decision.display.clone(),
@@ -354,7 +354,7 @@ pub(crate) async fn handle_output_item_done(
     ctx: &mut HandleOutputCtx,
     item: ResponseItem,
     previously_active_item: Option<TurnItem>,
-    moderation: Option<&codex_protocol::protocol::TargetedAnswerModeration>,
+    moderation: Option<&omc_protocol::protocol::TargetedAnswerModeration>,
 ) -> Result<OutputItemResult> {
     let mut output = OutputItemResult::default();
 
@@ -396,7 +396,7 @@ pub(crate) async fn handle_output_item_done(
             // loses admission if the user steered while its response was settling.
             output.tool_future = Some(
                 if ctx.step_context.turn.config.response_process_mode
-                    == codex_config::config_toml::ResponseProcessMode::AfterCompleteResponse
+                    == omc_config::config_toml::ResponseProcessMode::AfterCompleteResponse
                     && let Some(preempt) = &ctx.step_context.preempt
                 {
                     let can_dispatch = ctx
@@ -544,7 +544,7 @@ pub(crate) async fn finalize_turn_item(
         let (stripped, memory_citation) =
             strip_hidden_assistant_markup_and_parse_memory_citation(&combined, plan_mode);
         agent_message.content =
-            vec![codex_protocol::items::AgentMessageContent::Text { text: stripped }];
+            vec![omc_protocol::items::AgentMessageContent::Text { text: stripped }];
         if agent_message.memory_citation.is_none() {
             agent_message.memory_citation = memory_citation;
         }

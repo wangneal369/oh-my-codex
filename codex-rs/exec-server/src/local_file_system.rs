@@ -1,14 +1,14 @@
 use bytes::Bytes;
-use codex_file_system::FILE_WRITE_CHUNK_SIZE;
-use codex_file_system::MAX_WALK_DEPTH;
-use codex_file_system::MAX_WALK_DIRECTORIES;
-use codex_file_system::MAX_WALK_ENTRIES;
-use codex_file_system::MAX_WALK_RESPONSE_BYTES;
-use codex_file_system::WALK_RESPONSE_ITEM_OVERHEAD_BYTES;
-use codex_utils_absolute_path::AbsolutePathBuf;
-use codex_utils_path::RegularFileMode;
-use codex_utils_path::open_regular_file;
-use codex_utils_path_uri::PathUri;
+use omc_file_system::FILE_WRITE_CHUNK_SIZE;
+use omc_file_system::MAX_WALK_DEPTH;
+use omc_file_system::MAX_WALK_DIRECTORIES;
+use omc_file_system::MAX_WALK_ENTRIES;
+use omc_file_system::MAX_WALK_RESPONSE_BYTES;
+use omc_file_system::WALK_RESPONSE_ITEM_OVERHEAD_BYTES;
+use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_path::RegularFileMode;
+use omc_utils_path::open_regular_file;
+use omc_utils_path_uri::PathUri;
 use futures::StreamExt;
 use futures::stream::BoxStream;
 use std::collections::HashSet;
@@ -1230,9 +1230,9 @@ mod tests {
 #[cfg(test)]
 mod walk_tests {
     use super::*;
-    use codex_protocol::models::PermissionProfile;
-    use codex_protocol::permissions::FileSystemSandboxPolicy;
-    use codex_protocol::permissions::NetworkSandboxPolicy;
+    use omc_protocol::models::PermissionProfile;
+    use omc_protocol::permissions::FileSystemSandboxPolicy;
+    use omc_protocol::permissions::NetworkSandboxPolicy;
     use pretty_assertions::assert_eq;
 
     #[tokio::test]

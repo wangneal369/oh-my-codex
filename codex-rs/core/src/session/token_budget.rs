@@ -4,13 +4,13 @@ use crate::config::Config;
 use crate::config::TokenBudgetConfig;
 use crate::config::resolve_token_budget_config;
 use crate::context::ContextualUserFragment;
-use codex_config::config_toml::ConfigToml;
-use codex_features::Feature;
-use codex_login::CodexAuth;
-use codex_protocol::account::PlanType;
-use codex_protocol::auth::AuthMode;
-use codex_protocol::openai_models::ModelInfo;
-use codex_protocol::openai_models::ModelTokenBudgetConfig;
+use omc_config::config_toml::ConfigToml;
+use omc_features::Feature;
+use omc_login::CodexAuth;
+use omc_protocol::account::PlanType;
+use omc_protocol::auth::AuthMode;
+use omc_protocol::openai_models::ModelInfo;
+use omc_protocol::openai_models::ModelTokenBudgetConfig;
 
 fn experimental_context_is_eligible(auth_mode: AuthMode, plan_type: Option<PlanType>) -> bool {
     auth_mode == AuthMode::Chatgpt
@@ -243,8 +243,8 @@ pub(super) async fn maybe_record(
 #[cfg(test)]
 mod tests {
     use super::experimental_context_is_eligible;
-    use codex_protocol::account::PlanType;
-    use codex_protocol::auth::AuthMode;
+    use omc_protocol::account::PlanType;
+    use omc_protocol::auth::AuthMode;
 
     #[test]
     fn experimental_context_requires_eligible_chatgpt_subscription() {

@@ -1,12 +1,12 @@
 #![cfg(not(target_os = "windows"))]
 
-use codex_core::TurnInputRequest;
+use omc_core::TurnInputRequest;
 
-use codex_protocol::models::AudioReference;
-use codex_protocol::models::ImageReference;
-use codex_protocol::openai_models::InputModality;
-use codex_protocol::protocol::EventMsg;
-use codex_protocol::user_input::UserInput;
+use omc_protocol::models::AudioReference;
+use omc_protocol::models::ImageReference;
+use omc_protocol::openai_models::InputModality;
+use omc_protocol::protocol::EventMsg;
+use omc_protocol::user_input::UserInput;
 use core_test_support::fs_wait;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
@@ -37,7 +37,7 @@ async fn notify_receives_user_text_while_the_model_receives_attachments() -> any
     let notify_dir = TempDir::new()?;
     // write a script to the notify that touches a file next to it
     let notify_script = notify_dir.path().join("notify.sh");
-    codex_utils_cargo_bin::write_executable(
+    omc_utils_cargo_bin::write_executable(
         &notify_script,
         r#"#!/bin/bash
 set -e

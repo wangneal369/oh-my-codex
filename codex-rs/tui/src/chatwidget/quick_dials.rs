@@ -7,8 +7,8 @@ use crate::bottom_pane::ShortcutHud;
 use crate::bottom_pane::prompt_args::parse_slash_name;
 use crate::bottom_pane::slash_commands::builtin_command_name;
 use crate::wrapping::word_wrap_lines;
-use codex_config::types::QuickDial;
-use codex_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
+use omc_config::types::QuickDial;
+use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
 
 struct QuickDialConfirmationHeader(Vec<Line<'static>>);
 

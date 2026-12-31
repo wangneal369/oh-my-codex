@@ -1,21 +1,21 @@
-use codex_extension_api::ConversationHistorySnapshot;
-use codex_guardian_context::AudioTranscript;
-use codex_guardian_context::CollectedContext;
-use codex_guardian_context::ContextProfile;
-use codex_guardian_context::GuardianRootMessage;
-use codex_guardian_context::HistoryScope;
-use codex_guardian_context::SectionError;
-use codex_guardian_context::SectionHistory;
-use codex_guardian_context::SectionHistoryItem;
-use codex_guardian_context::SectionInput;
-use codex_guardian_context::SelectedExecOutputPredicate;
+use omc_extension_api::ConversationHistorySnapshot;
+use omc_guardian_context::AudioTranscript;
+use omc_guardian_context::CollectedContext;
+use omc_guardian_context::ContextProfile;
+use omc_guardian_context::GuardianRootMessage;
+use omc_guardian_context::HistoryScope;
+use omc_guardian_context::SectionError;
+use omc_guardian_context::SectionHistory;
+use omc_guardian_context::SectionHistoryItem;
+use omc_guardian_context::SectionInput;
+use omc_guardian_context::SelectedExecOutputPredicate;
 #[cfg(test)]
-pub(crate) use codex_guardian_context::TranscriptCursor as GuardianTranscriptCursor;
-pub(crate) use codex_guardian_context::TranscriptMode as GuardianPromptMode;
-use codex_guardian_context::default_registry;
+pub(crate) use omc_guardian_context::TranscriptCursor as GuardianTranscriptCursor;
+pub(crate) use omc_guardian_context::TranscriptMode as GuardianPromptMode;
+use omc_guardian_context::default_registry;
 #[cfg(test)]
-use codex_guardian_reviewer::GuardianPromptItems;
-use codex_protocol::models::ResponseItem;
+use omc_guardian_reviewer::GuardianPromptItems;
+use omc_protocol::models::ResponseItem;
 
 use crate::context::NodeReplReviewEvidence;
 use crate::context::NodeReplReviewEvidenceMode;
@@ -29,7 +29,7 @@ use super::GUARDIAN_MAX_TOOL_ENTRY_TOKENS;
 use super::GuardianApprovalRequest;
 use super::GuardianReviewContext;
 
-pub(super) use codex_guardian_reviewer::GUARDIAN_TRANSCRIPT_START;
+pub(super) use omc_guardian_reviewer::GUARDIAN_TRANSCRIPT_START;
 
 impl GuardianReviewContext {
     pub(super) fn native_agent_history_enabled(&self) -> bool {
@@ -74,7 +74,7 @@ pub(crate) async fn build_guardian_prompt_items(
         /*reviewed_node_repl_evidence_sequence*/ 0,
     )
     .await?;
-    codex_guardian_reviewer::compose_guardian_prompt(
+    omc_guardian_reviewer::compose_guardian_prompt(
         collected.sections,
         &collected.profile,
         mode,
@@ -99,10 +99,10 @@ pub(super) fn planned_action(
     request: &GuardianApprovalRequest,
     reason: Option<String>,
     context: Option<&GuardianReviewContext>,
-    elastic: Option<&codex_guardian_context::ElasticBudgetConfig>,
-) -> anyhow::Result<codex_guardian_context::PlannedAction> {
-    use codex_guardian_context::PlannedActionKind;
-    use codex_guardian_reviewer::build_guardian_planned_action;
+    elastic: Option<&omc_guardian_context::ElasticBudgetConfig>,
+) -> anyhow::Result<omc_guardian_context::PlannedAction> {
+    use omc_guardian_context::PlannedActionKind;
+    use omc_guardian_reviewer::build_guardian_planned_action;
 
     let Some(call) = context.and_then(|c| c.encrypted_mcp_call.as_ref()) else {
         return build_guardian_planned_action(
@@ -169,7 +169,7 @@ pub(super) async fn collect_guardian_prompt_items_with_parent_turn(
         std::sync::Arc::clone(&context.turn().config)
     };
     let root = if uses_root_authorization
-        || session.session_id() != codex_protocol::SessionId::from(session.thread_id)
+        || session.session_id() != omc_protocol::SessionId::from(session.thread_id)
     {
         session
             .guardian_root_snapshot()
@@ -186,7 +186,7 @@ pub(super) async fn collect_guardian_prompt_items_with_parent_turn(
     let trusted_user_inputs = retained_context
         .as_deref()
         .filter(|_| uses_root_authorization)
-        .map(codex_guardian_context::collect_verified_answer_candidates)
+        .map(omc_guardian_context::collect_verified_answer_candidates)
         .unwrap_or_default();
     let planned_action = planned_action(
         &request,
@@ -291,7 +291,7 @@ pub(super) fn collect_guardian_context(
 
 struct GuardianReviewHistory<'a> {
     history: &'a dyn ConversationHistorySnapshot,
-    retained_context: Option<&'a codex_history::RetainedContext>,
+    retained_context: Option<&'a omc_history::RetainedContext>,
     use_parent_checkpoint: bool,
     scope: HistoryScope,
 }
@@ -304,12 +304,12 @@ impl SectionHistory for GuardianReviewHistory<'_> {
     fn audio_transcripts_for<'a>(
         &'a self,
         item: &'a ResponseItem,
-        metadata: Option<&'a codex_history::CodexHarnessMetadata>,
+        metadata: Option<&'a omc_history::CodexHarnessMetadata>,
     ) -> Box<dyn Iterator<Item = AudioTranscript<'a>> + Send + 'a> {
         self.history.audio_transcripts_for(item, metadata)
     }
 
-    fn retained_context(&self) -> Option<&codex_history::RetainedContext> {
+    fn retained_context(&self) -> Option<&omc_history::RetainedContext> {
         self.retained_context
     }
 
@@ -333,7 +333,7 @@ impl SectionHistory for GuardianReviewHistory<'_> {
 
     fn render_original_assistant(
         &self,
-        message: &codex_history::RetainedUserMessage,
+        message: &omc_history::RetainedUserMessage,
     ) -> Option<GuardianRootMessage> {
         crate::context::render_original_assistant_context(message)
             .map(GuardianRootMessage::Assistant)
@@ -341,7 +341,7 @@ impl SectionHistory for GuardianReviewHistory<'_> {
 
     fn render_retained_assistant(
         &self,
-        message: &codex_history::RetainedUserMessage,
+        message: &omc_history::RetainedUserMessage,
     ) -> Option<GuardianRootMessage> {
         crate::context::render_retained_assistant_context(message)
             .map(GuardianRootMessage::Assistant)
@@ -358,7 +358,7 @@ impl SectionHistory for FilteredGuardianHistory<'_> {
     fn audio_transcripts_for<'a>(
         &'a self,
         item: &'a ResponseItem,
-        metadata: Option<&'a codex_history::CodexHarnessMetadata>,
+        metadata: Option<&'a omc_history::CodexHarnessMetadata>,
     ) -> Box<dyn Iterator<Item = AudioTranscript<'a>> + Send + 'a> {
         self.0.audio_transcripts_for(item, metadata)
     }
@@ -371,7 +371,7 @@ impl SectionHistory for FilteredGuardianHistory<'_> {
         )
     }
 
-    fn retained_context(&self) -> Option<&codex_history::RetainedContext> {
+    fn retained_context(&self) -> Option<&omc_history::RetainedContext> {
         self.0.retained_context()
     }
 
@@ -381,14 +381,14 @@ impl SectionHistory for FilteredGuardianHistory<'_> {
 
     fn render_original_assistant(
         &self,
-        message: &codex_history::RetainedUserMessage,
+        message: &omc_history::RetainedUserMessage,
     ) -> Option<GuardianRootMessage> {
         self.0.render_original_assistant(message)
     }
 
     fn render_retained_assistant(
         &self,
-        message: &codex_history::RetainedUserMessage,
+        message: &omc_history::RetainedUserMessage,
     ) -> Option<GuardianRootMessage> {
         self.0.render_retained_assistant(message)
     }

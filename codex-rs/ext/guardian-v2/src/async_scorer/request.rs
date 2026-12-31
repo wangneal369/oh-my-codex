@@ -4,15 +4,15 @@
 //! evidence is omitted before budgeting. Elastic allocation selects only the new evidence,
 //! after accounting for setup, checkpoint and the complete immutable prefix.
 
-use codex_context_fragments::ContextualUserFragment;
-use codex_core::context::GuardianBudgetOmission;
-use codex_guardian_context::RequestBudget;
-use codex_guardian_context::ReservedElasticItemIds;
-use codex_guardian_context::TranscriptCursor;
-use codex_guardian_context::TruncationObservation;
-use codex_guardian_context::estimate_input_tokens;
-use codex_guardian_reviewer::ConversationState;
-use codex_history::ResponseItemEnvelope;
+use omc_context_fragments::ContextualUserFragment;
+use omc_core::context::GuardianBudgetOmission;
+use omc_guardian_context::RequestBudget;
+use omc_guardian_context::ReservedElasticItemIds;
+use omc_guardian_context::TranscriptCursor;
+use omc_guardian_context::TruncationObservation;
+use omc_guardian_context::estimate_input_tokens;
+use omc_guardian_reviewer::ConversationState;
+use omc_history::ResponseItemEnvelope;
 use std::borrow::Cow;
 
 use super::sampler::INPUT_TOKEN_MARGIN;
@@ -125,7 +125,7 @@ pub(super) struct PreparedRequest {
     pub(super) input: Vec<ResponseItemEnvelope>,
     pub(super) cursor: TranscriptCursor,
     pub(super) truncations: Vec<TruncationObservation>,
-    pub(super) section_costs: Vec<(&'static str, codex_guardian_context::SectionCost)>,
+    pub(super) section_costs: Vec<(&'static str, omc_guardian_context::SectionCost)>,
     pub(super) existing_context_tokens: usize,
     pub(super) input_tokens: usize,
     pub(super) max_input_tokens: usize,

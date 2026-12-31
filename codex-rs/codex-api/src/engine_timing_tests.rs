@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use super::*;
-use codex_protocol::protocol::InferenceTimingBoundary;
+use omc_protocol::protocol::InferenceTimingBoundary;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
