@@ -26,7 +26,7 @@ fn create_budget_fixture_skills(cwd: &std::path::Path, count: usize) -> Result<(
         std::fs::write(
             dir.join("SKILL.md"),
             format!(
-                "---\nname: budget-{i:02}\ndescription: {padding} BUDGET_SENTINEL_{i:02}\n---\n\nbody\n"
+                "---\nname: budget-{i:02}\ndescription: BUDGET_HEAD_{i:02} {padding} BUDGET_TAIL_{i:02}\n---\n\nbody\n"
             ),
         )?;
     }
@@ -243,12 +243,19 @@ async fn skill_catalog_descriptions_respect_metadata_budget() -> Result<()> {
         .single_request()
         .message_input_texts("developer")
         .join("\n");
-    let visible = (0..SKILL_COUNT)
-        .filter(|i| developer_text.contains(&format!("BUDGET_SENTINEL_{i:02}")))
+    let heads_visible = (0..SKILL_COUNT)
+        .filter(|i| developer_text.contains(&format!("BUDGET_HEAD_{i:02}")))
+        .count();
+    let tails_visible = (0..SKILL_COUNT)
+        .filter(|i| developer_text.contains(&format!("BUDGET_TAIL_{i:02}")))
         .count();
     assert!(
-        visible > 0 && visible < SKILL_COUNT,
-        "expected metadata budget to include some but not all {SKILL_COUNT} skill descriptions, got {visible}\n{developer_text}"
+        heads_visible > 0,
+        "expected default skill catalog to include skill descriptions under budget, got 0\n{developer_text}"
+    );
+    assert!(
+        tails_visible < SKILL_COUNT,
+        "expected 500-token metadata budget to truncate long descriptions, got all {tails_visible} tails\n{developer_text}"
     );
 
     Ok(())
