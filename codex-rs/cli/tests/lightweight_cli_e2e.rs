@@ -85,7 +85,6 @@ fn is_compaction_request(request: &Request) -> bool {
 fn removed_subcommands_and_flags_are_rejected() -> Result<()> {
     let home = TempDir::new()?;
     assert_clap_rejects_removed(home.path(), &["cloud", "--env", "test"])?;
-    assert_clap_rejects_removed(home.path(), &["queue", "--thread", "t-1"])?;
     assert_clap_rejects_removed(home.path(), &["tcp-tunnel", "--listen", "127.0.0.1:0"])?;
     assert_clap_rejects_removed(
         home.path(),
@@ -103,6 +102,7 @@ fn retained_cli_help_surfaces_succeed() -> Result<()> {
     let root_help = assert_help_succeeds(home.path(), &["--help"])?;
     assert_help_succeeds(home.path(), &["--version"])?;
     assert_help_succeeds(home.path(), &["exec", "--help"])?;
+    assert_help_succeeds(home.path(), &["queue", "--help"])?;
     assert_help_succeeds(home.path(), &["mcp", "--help"])?;
     assert_help_succeeds(home.path(), &["plugin", "--help"])?;
     assert_help_succeeds(home.path(), &["login", "--help"])?;
@@ -110,7 +110,7 @@ fn retained_cli_help_surfaces_succeed() -> Result<()> {
     assert_help_succeeds(home.path(), &["sandbox", "--help"])?;
 
     assert!(!has_top_level_command(&root_help, "cloud"));
-    assert!(!has_top_level_command(&root_help, "queue"));
+    assert!(has_top_level_command(&root_help, "queue"));
     assert!(!has_top_level_command(&root_help, "tcp-tunnel"));
     assert!(!has_top_level_command(&root_help, "remote-control"));
     Ok(())

@@ -84,6 +84,9 @@ mod v3_sync;
 #[path = "guardian_sync_session_tests.rs"]
 mod sync_sessions;
 
+#[path = "guardian_goal_tests.rs"]
+mod goals;
+
 #[path = "guardian_v2_history_tests.rs"]
 mod history;
 
