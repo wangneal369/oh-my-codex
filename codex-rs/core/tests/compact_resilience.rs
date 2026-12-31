@@ -7,7 +7,6 @@ use core_test_support::responses::mount_response_sequence;
 use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
-use core_test_support::skip_if_no_network;
 use core_test_support::test_codex::test_codex;
 use core_test_support::wait_for_event;
 use omc_core::config::Config;
@@ -55,8 +54,6 @@ async fn run_manual_compact_assert_no_errors(test: &core_test_support::test_code
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn openai_provider_remote_compaction_unsupported_routes_directly_to_local_compaction()
 -> Result<()> {
-    skip_if_no_network!(Ok(()));
-
     let server = start_mock_server().await;
     let home = Arc::new(TempDir::new()?);
     fs::write(
@@ -113,8 +110,6 @@ remote_compaction = "unsupported"
 async fn remote_compaction_v2_downgrades_to_local_and_caches_on_http_error(
     status: u16,
 ) -> Result<()> {
-    skip_if_no_network!(Ok(()));
-
     let server = start_mock_server().await;
     let first_turn = ResponseTemplate::new(200)
         .insert_header("content-type", "text/event-stream")
@@ -188,8 +183,6 @@ async fn remote_compaction_v2_downgrades_to_local_and_caches_on_http_error(
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn remote_compaction_v2_downgrades_to_local_and_caches_on_zero_compaction_items() -> Result<()>
 {
-    skip_if_no_network!(Ok(()));
-
     let server = start_mock_server().await;
     let response_mock = mount_sse_sequence(
         &server,
@@ -243,8 +236,6 @@ async fn remote_compaction_v2_downgrades_to_local_and_caches_on_zero_compaction_
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn auto_compaction_downgrades_to_local_and_caches_on_http_404() -> Result<()> {
-    skip_if_no_network!(Ok(()));
-
     let server = start_mock_server().await;
     let first_turn = ResponseTemplate::new(200)
         .insert_header("content-type", "text/event-stream")
@@ -311,8 +302,6 @@ async fn auto_compaction_downgrades_to_local_and_caches_on_http_404() -> Result<
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn local_compaction_overflow_retry_preserves_initial_developer_context() -> Result<()> {
-    skip_if_no_network!(Ok(()));
-
     let server = start_mock_server().await;
     let home = Arc::new(TempDir::new()?);
     fs::write(
@@ -396,6 +385,84 @@ remote_compaction = "unsupported"
     assert!(
         evicted_old_user_after_retry,
         "overflow retry should evict oldest conversational turn while keeping developer context"
+    );
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn remote_compaction_v2_downgrades_to_local_and_caches_on_http_404_model_not_found()
+-> Result<()> {
+    let server = start_mock_server().await;
+    let first_turn = ResponseTemplate::new(200)
+        .insert_header("content-type", "text/event-stream")
+        .set_body_string(sse(vec![
+            ev_assistant_message("m1", FIRST_REPLY),
+            ev_completed("r1"),
+        ]));
+    let model_not_found = ResponseTemplate::new(404).set_body_json(json!({
+        "error": {
+            "type": "invalid_request_error",
+            "code": "model_not_found",
+            "message": "The model or compaction endpoint does not exist."
+        }
+    }));
+    let local_compact_one = ResponseTemplate::new(200)
+        .insert_header("content-type", "text/event-stream")
+        .set_body_string(sse(vec![
+            ev_assistant_message("s1", "LOCAL_FALLBACK_SUMMARY_1"),
+            ev_completed("r2"),
+        ]));
+    let local_compact_two = ResponseTemplate::new(200)
+        .insert_header("content-type", "text/event-stream")
+        .set_body_string(sse(vec![
+            ev_assistant_message("s2", "LOCAL_FALLBACK_SUMMARY_2"),
+            ev_completed("r3"),
+        ]));
+    let response_mock = mount_response_sequence(
+        &server,
+        vec![
+            first_turn,
+            model_not_found,
+            local_compact_one,
+            local_compact_two,
+        ],
+    )
+    .await;
+
+    let provider = openai_model_provider(&server);
+    let test = test_codex()
+        .with_config(move |config| {
+            config.model_provider = provider;
+            set_test_compact_prompt(config);
+        })
+        .build(&server)
+        .await?;
+
+    test.submit_turn("hello before structured 404 model_not_found")
+        .await?;
+    run_manual_compact_assert_no_errors(&test).await;
+    run_manual_compact_assert_no_errors(&test).await;
+
+    let requests = response_mock.requests();
+    assert_eq!(
+        requests.len(),
+        4,
+        "expected turn + 1 failed remote + 2 local compactions"
+    );
+    assert_eq!(
+        requests[1].inputs_of_type("compaction_trigger").len(),
+        1,
+        "first compaction attempts remote v2"
+    );
+    assert!(
+        requests[2].inputs_of_type("compaction_trigger").is_empty()
+            && requests[2].has_content_kinds(&["compaction.prompt"]),
+        "structured 404 model_not_found immediately falls back to local compaction"
+    );
+    assert!(
+        requests[3].inputs_of_type("compaction_trigger").is_empty()
+            && requests[3].has_content_kinds(&["compaction.prompt"]),
+        "second compaction in same session bypasses remote v2 without sending compaction_trigger"
     );
     Ok(())
 }

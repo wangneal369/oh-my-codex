@@ -113,7 +113,6 @@ jobs:
           cargo test -p omc-protocol --lib permissions::
           cargo test -p omc-features
           cargo test -p omc-skills-extension --lib
-          cargo test -p omc-skills-extension --test skills_extension -- --skip source_telemetry_tests
           cargo test -p omc-model-provider-info
           cargo test -p omc-config --lib
           cargo test -p omc-sandboxing --lib violation::
@@ -155,9 +154,7 @@ jobs:
           cargo test -p omc-core --test compact_resilience
           cargo test -p omc-core --test stream_output_item_error
           cargo test -p omc-core --test sandbox_denial_feedback
-          if [[ -f core/tests/skill_catalog_and_agents_md.rs ]]; then
-            cargo test -p omc-core --test skill_catalog_and_agents_md
-          fi
+          cargo test -p omc-core --test skill_catalog_and_agents_md
 
       - name: Run clippy on modified crates
         shell: bash

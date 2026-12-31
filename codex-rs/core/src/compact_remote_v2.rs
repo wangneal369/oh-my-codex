@@ -131,6 +131,9 @@ pub(crate) enum RemoteCompactionOutcome {
 pub(crate) fn is_remote_compaction_v2_unsupported_error(err: &CodexErr) -> bool {
     match err.details() {
         CodexErrorDetails::InvalidRequest(_) => true,
+        CodexErrorDetails::ModelNotFound { status, .. } => {
+            matches!(status.map(http::StatusCode::as_u16), Some(404))
+        }
         CodexErrorDetails::UnexpectedStatus(response) => {
             matches!(response.status.as_u16(), 400 | 404 | 422)
         }

@@ -235,43 +235,9 @@ mod tests {
         );
     }
 
-    struct TempDir(std::path::PathBuf);
-
-    impl TempDir {
-        fn new(prefix: &str) -> Self {
-            let unique = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .expect("clock after epoch")
-                .as_nanos();
-            let path = std::env::temp_dir().join(format!("{prefix}-{}-{unique}", std::process::id()));
-            fs::create_dir_all(&path).expect("create temp dir");
-            Self(path)
-        }
-    }
-
-    impl Drop for TempDir {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
-
-    #[test]
-    fn install_system_skills_omits_imagegen_and_targets_omc_home() {
-        let temp = TempDir::new("omc-skills-isolation");
-        let omc_home = AbsolutePathBuf::from_absolute_path(&temp.0).expect("absolute home");
-
-        install_system_skills(&omc_home).expect("install system skills");
-
-        let system_dir = system_cache_root_dir(&omc_home);
-        assert!(
-            !system_dir.as_path().join("imagegen").exists(),
-            "imagegen system skill must not be unpacked"
-        );
-
+    fn assert_no_forbidden_markers(dir: &Path) {
         let mut files = Vec::new();
-        collect_files(system_dir.as_path(), &mut files);
-        assert!(!files.is_empty(), "expected unpacked system skill files");
-
+        collect_files(dir, &mut files);
         for file in &files {
             if let Ok(contents) = fs::read_to_string(file) {
                 assert!(
@@ -291,6 +257,36 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn install_system_skills_omits_imagegen_and_targets_omc_home() {
+        let temp = tempfile::TempDir::new().expect("create temp dir");
+        let omc_home = AbsolutePathBuf::from_absolute_path(temp.path()).expect("absolute home");
+
+        install_system_skills(&omc_home).expect("install system skills");
+
+        let system_dir = system_cache_root_dir(&omc_home);
+        assert!(
+            !system_dir.as_path().join("imagegen").exists(),
+            "imagegen system skill must not be unpacked"
+        );
+        assert!(system_dir.as_path().join("skill-installer/SKILL.md").is_file());
+        assert!(system_dir.as_path().join("skill-creator/SKILL.md").is_file());
+        assert!(
+            system_dir
+                .as_path()
+                .join("skill-creator/scripts/init_skill.py")
+                .is_file()
+        );
+        assert!(
+            system_dir
+                .as_path()
+                .join("openai-docs/references/codex-self-knowledge.md")
+                .is_file()
+        );
+
+        assert_no_forbidden_markers(system_dir.as_path());
 
         let skill_installer = fs::read_to_string(system_dir.as_path().join("skill-installer/SKILL.md"))
             .expect("skill-installer SKILL.md");

@@ -10,7 +10,6 @@ use core_test_support::responses::ev_response_created;
 use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
-use core_test_support::skip_if_no_network;
 use core_test_support::test_codex::test_codex;
 use core_test_support::wait_for_event;
 use futures::SinkExt;
@@ -208,8 +207,6 @@ async fn exec_command_surfaces_sandbox_denial_diagnostics_to_model(
     expected_detail: &str,
     expected_recovery: &str,
 ) -> Result<()> {
-    skip_if_no_network!(Ok(()));
-
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let exec_server_url = format!("ws://{}", listener.local_addr()?);
     let exec_server = tokio::spawn(serve_sandbox_denied_exec_server(

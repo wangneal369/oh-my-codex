@@ -8,8 +8,6 @@ use core_test_support::responses::ev_response_created;
 use core_test_support::responses::mount_sse_once;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
-use core_test_support::skip_if_no_network;
-use core_test_support::skip_if_wine_exec;
 use core_test_support::test_codex::test_codex;
 use omc_core::config::Config;
 use omc_core::config::ConfigBuilder;
@@ -20,15 +18,24 @@ use omc_skills_extension::SkillsExtensionConfig;
 use omc_skills_extension::install;
 use omc_utils_absolute_path::AbsolutePathBuf;
 
+fn create_budget_fixture_skills(cwd: &std::path::Path, count: usize) -> Result<()> {
+    let padding = "skill detail ".repeat(28);
+    for i in 0..count {
+        let dir = cwd.join(format!(".omc/skills/budget-{i:02}"));
+        std::fs::create_dir_all(&dir)?;
+        std::fs::write(
+            dir.join("SKILL.md"),
+            format!(
+                "---\nname: budget-{i:02}\ndescription: {padding} BUDGET_SENTINEL_{i:02}\n---\n\nbody\n"
+            ),
+        )?;
+    }
+    Ok(())
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn skill_catalog_includes_descriptions_deduplicates_by_name_and_truncates_agents_md_utf8()
 -> Result<()> {
-    skip_if_wine_exec!(
-        Ok(()),
-        "skill paths require matching host and executor path conventions"
-    );
-    skip_if_no_network!(Ok(()));
-
     let home = Arc::new(tempfile::TempDir::new()?);
     let workspace = tempfile::TempDir::new()?;
     let cwd = dunce::canonicalize(workspace.path())?;
@@ -167,12 +174,6 @@ async fn skill_catalog_includes_descriptions_deduplicates_by_name_and_truncates_
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn skill_catalog_descriptions_respect_metadata_budget() -> Result<()> {
-    skip_if_wine_exec!(
-        Ok(()),
-        "skill paths require matching host and executor path conventions"
-    );
-    skip_if_no_network!(Ok(()));
-
     const SKILL_COUNT: usize = 12;
     let home = Arc::new(tempfile::TempDir::new()?);
     let workspace = tempfile::TempDir::new()?;
@@ -189,15 +190,7 @@ async fn skill_catalog_descriptions_respect_metadata_budget() -> Result<()> {
     std::fs::create_dir_all(cwd.join(".git"))?;
     std::fs::create_dir_all(cwd.join(".omc"))?;
     std::fs::write(cwd.join(".omc/config.toml"), "")?;
-    let padding = "skill detail ".repeat(28);
-    for i in 0..SKILL_COUNT {
-        let dir = cwd.join(format!(".omc/skills/budget-{i:02}"));
-        std::fs::create_dir_all(&dir)?;
-        std::fs::write(
-            dir.join("SKILL.md"),
-            format!("---\nname: budget-{i:02}\ndescription: {padding} BUDGET_SENTINEL_{i:02}\n---\n\nbody\n"),
-        )?;
-    }
+    create_budget_fixture_skills(&cwd, SKILL_COUNT)?;
 
     let loaded = ConfigBuilder::default()
         .codex_home(home.path().to_path_buf())

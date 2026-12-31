@@ -2,7 +2,6 @@ use core_test_support::responses::ev_assistant_message;
 use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_response_created;
 use core_test_support::responses::sse;
-use core_test_support::skip_if_no_network;
 use core_test_support::test_codex::TestCodex;
 use core_test_support::test_codex::test_codex;
 use omc_core::CodexThread;
@@ -54,8 +53,6 @@ where
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn malformed_output_item_done_surfaces_error_and_allows_next_turn() {
-    skip_if_no_network!();
-
     let server = MockServer::start().await;
 
     let malformed_sse = ResponseTemplate::new(200)

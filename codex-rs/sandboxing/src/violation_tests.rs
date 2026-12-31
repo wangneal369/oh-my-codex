@@ -44,40 +44,77 @@ fn classifies_legacy_denial_keywords() {
     }
 }
 
+fn assert_not_denied(text: &str) {
+    let output = make_exec_output(/*exit_code*/ 1, text, text, text);
+    assert!(
+        SandboxDenial::detect(SandboxType::LinuxSeccomp, &output).is_none(),
+        "false positive for: {text}"
+    );
+    assert!(
+        SandboxDenial::detect(SandboxType::MacosSeatbelt, &output).is_none(),
+        "false positive for: {text}"
+    );
+    assert!(
+        SandboxDenial::detect(SandboxType::WindowsRestrictedToken, &output).is_none(),
+        "false positive for: {text}"
+    );
+    assert!(
+        !is_likely_executor_managed_sandbox_denied(&output),
+        "false positive for: {text}"
+    );
+}
+
+fn assert_policy_denied(keyword: &str) {
+    let output = make_exec_output(/*exit_code*/ 1, "", keyword, "");
+    let denial = SandboxDenial::detect(SandboxType::LinuxSeccomp, &output)
+        .unwrap_or_else(|| panic!("expected sandbox policy denial for: {keyword}"));
+    assert_eq!(denial.backend, "linux_sandbox");
+    assert_eq!(denial.reason(), "policy_denied");
+    assert_eq!(denial.denied_path(), None);
+    assert!(
+        is_likely_executor_managed_sandbox_denied(&output),
+        "expected executor-managed denial for: {keyword}"
+    );
+}
+
+fn assert_denial_classified(sandbox_type: SandboxType, message: &str, expected_reason: &str) {
+    let output = make_exec_output(/*exit_code*/ 1, "", message, "");
+    let denial = SandboxDenial::detect(sandbox_type, &output)
+        .unwrap_or_else(|| panic!("expected denial for: {message}"));
+    assert_eq!(denial.reason(), expected_reason, "message={message}");
+    assert!(
+        is_likely_executor_managed_sandbox_denied(&output),
+        "expected executor-managed denial for: {message}"
+    );
+    let success = make_exec_output(/*exit_code*/ 0, "", message, "");
+    assert!(SandboxDenial::detect(sandbox_type, &success).is_none());
+    assert!(SandboxDenial::detect(SandboxType::None, &output).is_none());
+}
+
+fn assert_denied_path(sandbox_type: SandboxType, message: &str, expected_path: Option<&str>) {
+    let output = make_exec_output(/*exit_code*/ 1, "", message, "");
+    let denial = SandboxDenial::detect(sandbox_type, &output)
+        .unwrap_or_else(|| panic!("expected denial for: {message}"));
+    assert_eq!(denial.denied_path(), expected_path, "message={message}");
+}
+
 #[test]
 fn ignores_bare_sandbox_mentions_in_ordinary_failures() {
-    for text in [
+    [
         "test sandbox_helper_formats_args ... FAILED",
         "src/sandbox.rs:42: assertion failed: left == right",
         "grep match: configure the sandbox option in docs/config.md",
         "FAILED tests/test_sandbox.py::test_timeout",
         "error[E0308]: mismatched types in omc-sandboxing",
         "command exited while checking sandbox policy fixtures",
-    ] {
-        let output = make_exec_output(/*exit_code*/ 1, text, text, text);
-
-        assert!(
-            SandboxDenial::detect(SandboxType::LinuxSeccomp, &output).is_none(),
-            "false positive for: {text}"
-        );
-        assert!(
-            SandboxDenial::detect(SandboxType::MacosSeatbelt, &output).is_none(),
-            "false positive for: {text}"
-        );
-        assert!(
-            SandboxDenial::detect(SandboxType::WindowsRestrictedToken, &output).is_none(),
-            "false positive for: {text}"
-        );
-        assert!(
-            !is_likely_executor_managed_sandbox_denied(&output),
-            "false positive for: {text}"
-        );
-    }
+    ]
+    .into_iter()
+    .for_each(assert_not_denied);
 }
 
 #[test]
 fn normalizes_contextual_policy_keywords_as_policy_denied() {
-    for keyword in [
+    [
         "seccomp",
         "landlock",
         "Command denied by sandbox",
@@ -93,19 +130,9 @@ fn normalizes_contextual_policy_keywords_as_policy_denied() {
         "Network access was denied by the OMC sandbox network proxy.",
         "bwrap: No permissions to create new namespace",
         "bwrap: Creating new namespace failed",
-    ] {
-        let output = make_exec_output(/*exit_code*/ 1, "", keyword, "");
-
-        let denial = SandboxDenial::detect(SandboxType::LinuxSeccomp, &output)
-            .unwrap_or_else(|| panic!("expected sandbox policy denial for: {keyword}"));
-        assert_eq!(denial.backend(), "linux_sandbox");
-        assert_eq!(denial.reason(), "policy_denied");
-        assert_eq!(denial.denied_path(), None);
-        assert!(
-            is_likely_executor_managed_sandbox_denied(&output),
-            "expected executor-managed denial for: {keyword}"
-        );
-    }
+    ]
+    .into_iter()
+    .for_each(assert_policy_denied);
 }
 
 #[test]
@@ -238,20 +265,11 @@ fn classifies_windows_and_localized_denial_signatures() {
         ),
     ];
 
-    for (sandbox_type, message, expected_reason) in cases {
-        let output = make_exec_output(/*exit_code*/ 1, "", message, "");
-        let denial = SandboxDenial::detect(sandbox_type, &output)
-            .unwrap_or_else(|| panic!("expected denial for: {message}"));
-        assert_eq!(denial.reason(), expected_reason, "message={message}");
-        assert!(
-            is_likely_executor_managed_sandbox_denied(&output),
-            "expected executor-managed denial for: {message}"
-        );
-
-        let success = make_exec_output(/*exit_code*/ 0, "", message, "");
-        assert!(SandboxDenial::detect(sandbox_type, &success).is_none());
-        assert!(SandboxDenial::detect(SandboxType::None, &output).is_none());
-    }
+    cases
+        .into_iter()
+        .for_each(|(sandbox_type, message, expected_reason)| {
+            assert_denial_classified(sandbox_type, message, expected_reason);
+        });
 }
 
 #[test]
@@ -299,12 +317,11 @@ fn extracts_windows_and_localized_denied_paths() {
         ),
     ];
 
-    for (sandbox_type, message, expected_path) in cases {
-        let output = make_exec_output(/*exit_code*/ 1, "", message, "");
-        let denial = SandboxDenial::detect(sandbox_type, &output)
-            .unwrap_or_else(|| panic!("expected denial for: {message}"));
-        assert_eq!(denial.denied_path(), expected_path, "message={message}");
-    }
+    cases
+        .into_iter()
+        .for_each(|(sandbox_type, message, expected_path)| {
+            assert_denied_path(sandbox_type, message, expected_path);
+        });
 }
 
 #[test]

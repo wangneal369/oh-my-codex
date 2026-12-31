@@ -2128,7 +2128,7 @@ fn remove_first_item_removes_matching_output_for_function_call() {
         },
     ];
     let mut h = create_history_with_items(items);
-    h.remove_first_item();
+    assert!(h.remove_oldest_conversational_item());
     assert_eq!(raw_items(&h), vec![]);
 }
 
@@ -2156,7 +2156,7 @@ fn remove_first_item_removes_matching_call_for_output() {
         },
     ];
     let mut h = create_history_with_items(items);
-    h.remove_first_item();
+    assert!(h.remove_oldest_conversational_item());
     assert_eq!(raw_items(&h), vec![]);
 }
 
@@ -2187,11 +2187,11 @@ fn remove_first_item_handles_local_shell_pair() {
         },
     ];
     let mut h = create_history_with_items(vec![shell.clone(), output.clone()]);
-    h.remove_first_item();
+    assert!(h.remove_oldest_conversational_item());
     assert_eq!(raw_items(&h), vec![]);
 
     let mut reversed = create_history_with_items(vec![output.clone(), shell.clone()]);
-    reversed.remove_first_item();
+    assert!(reversed.remove_oldest_conversational_item());
     assert_eq!(raw_items(&reversed), vec![]);
 
     // A function call takes precedence even if a local shell call has the same ID.
@@ -2207,7 +2207,7 @@ fn remove_first_item_handles_local_shell_pair() {
         internal_chat_message_metadata_passthrough: None,
     };
     let mut collision = create_history_with_items(vec![output, shell.clone(), function]);
-    collision.remove_first_item();
+    assert!(collision.remove_oldest_conversational_item());
     assert_eq!(raw_items(&collision), vec![shell]);
 }
 
@@ -2899,7 +2899,7 @@ fn remove_first_item_handles_custom_tool_pair() {
         },
     ];
     let mut h = create_history_with_items(items);
-    h.remove_first_item();
+    assert!(h.remove_oldest_conversational_item());
     assert_eq!(raw_items(&h), vec![]);
 }
 

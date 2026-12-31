@@ -275,6 +275,42 @@ fn end_of_file_fallback_rejects_ambiguous_fuzzy_match() -> anyhow::Result<()> {
 }
 
 #[test]
+fn end_of_file_rejects_ambiguous_fuzzy_match_with_eof_candidate() -> anyhow::Result<()> {
+    let tmp = tempdir()?;
+    let target = tmp.path().join("eof_tail_fuzzy_ambig.txt");
+    let original = "    item\n    val\nsep\n    item\n    val\n";
+    fs::write(&target, original)?;
+
+    let patch = concat!(
+        "*** Begin Patch\n",
+        "*** Update File: eof_tail_fuzzy_ambig.txt\n",
+        "@@\n",
+        " item\n",
+        "-val\n",
+        "+VAL\n",
+        "*** End of File\n",
+        "*** End Patch"
+    );
+    let output = run_apply_patch(tmp.path(), patch)?;
+    let stderr = stderr_text(&output);
+
+    assert!(
+        !output.status.success(),
+        "expected ambiguity failure for fuzzy EOF candidate, got success"
+    );
+    assert!(
+        stderr.to_ascii_lowercase().contains("ambiguous"),
+        "expected ambiguity error, got: {stderr}"
+    );
+    assert!(
+        stderr.contains("1") && stderr.contains("4"),
+        "expected candidate lines 1 and 4, got: {stderr}"
+    );
+    assert_eq!(fs::read_to_string(&target)?, original);
+    Ok(())
+}
+
+#[test]
 fn mismatch_after_first_chunk_reports_cursor_line_and_nearest_candidate() -> anyhow::Result<()> {
     let tmp = tempdir()?;
     let target = tmp.path().join("diag_hunk.rs");

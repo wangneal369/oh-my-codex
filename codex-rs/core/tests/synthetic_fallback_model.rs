@@ -6,7 +6,6 @@ use core_test_support::responses::mount_sse_once;
 use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
-use core_test_support::skip_if_no_network;
 use core_test_support::test_codex::test_codex;
 use core_test_support::test_codex::turn_permission_fields;
 use core_test_support::wait_for_event;
@@ -26,8 +25,6 @@ use pretty_assertions::assert_eq;
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn synthetic_fallback_model_honors_context_window_truncation_and_omits_apply_patch()
 -> Result<()> {
-    skip_if_no_network!(Ok(()));
-
     let server = start_mock_server().await;
     let payload = format!("START-{}-END", "a".repeat(15_000));
     let call_id = "fallback-truncation-check";
@@ -161,8 +158,6 @@ async fn synthetic_fallback_model_honors_context_window_truncation_and_omits_app
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn synthetic_fallback_model_with_custom_catalog_apply_patch_keeps_guidance() -> Result<()> {
-    skip_if_no_network!(Ok(()));
-
     let server = start_mock_server().await;
     let mock = mount_sse_once(
         &server,
@@ -205,8 +200,6 @@ async fn synthetic_fallback_model_with_custom_catalog_apply_patch_keeps_guidance
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn catalog_model_context_window_override_still_clamps_to_max_context_window() -> Result<()> {
-    skip_if_no_network!(Ok(()));
-
     let server = start_mock_server().await;
     let _mock = mount_sse_once(
         &server,

@@ -54,13 +54,12 @@ pub(crate) fn normalise(s: &str) -> String {
 /// then after Unicode punctuation normalisation. Non-exact fuzzy tiers fail closed with
 /// [`SeekResult::Ambiguous`] whenever more than one candidate block matches in the search range.
 ///
-/// When `eof` is true, we first try matching at the exact end-of-file slice, and fall back to
-/// searching from `start` if the tail slice does not match.
+/// When `eof` is true, we first try an exact match at the end-of-file slice, and fall back to
+/// searching from `start` across exact and uniqueness-checked fuzzy tiers if the tail slice does
+/// not match exactly.
 ///
-/// Special cases handled defensively:
-///  - Empty `pattern` -> returns `SeekResult::Found(start)` (no-op match)
-///  - `pattern.len() > lines.len()` or `start > lines.len() - pattern.len()` -> returns
-///    `SeekResult::NotFound`
+/// Returns `SeekResult::Found(start)` for an empty `pattern`, and `SeekResult::NotFound` when
+/// `pattern.len() > lines.len()` or `start > lines.len() - pattern.len()`.
 pub(crate) fn seek_sequence(
     lines: &[String],
     pattern: &[String],
@@ -80,11 +79,8 @@ pub(crate) fn seek_sequence(
         return SeekResult::NotFound;
     }
 
-    if eof {
-        let tail_result = seek_in_range(lines, pattern, max_start, max_start);
-        if !matches!(tail_result, SeekResult::NotFound) {
-            return tail_result;
-        }
+    if eof && lines[max_start..max_start + pattern.len()] == *pattern {
+        return SeekResult::Found(max_start);
     }
 
     seek_in_range(lines, pattern, start, max_start)

@@ -453,25 +453,28 @@ pub fn process_responses_event(
             }
         }
         "response.output_item.done" => {
-            if let Some(item_val) = event.item {
-                let item_type = item_val
-                    .get("type")
-                    .and_then(Value::as_str)
-                    .map(|ty| ty.chars().take(64).collect::<String>());
-                match serde_json::from_value::<ResponseItem>(item_val) {
-                    Ok(item) => return Ok(Some(ResponseEvent::OutputItemDone(item))),
-                    Err(err) => {
-                        let error = match item_type {
-                            Some(ty) => format!(
-                                "failed to parse ResponseItem from response.output_item.done (type={ty}): {err}"
-                            ),
-                            None => format!(
-                                "failed to parse ResponseItem from response.output_item.done: {err}"
-                            ),
-                        };
-                        warn!("{error}");
-                        return Err(ResponsesEventError::Api(ApiError::Stream(error)));
-                    }
+            let Some(item_val) = event.item else {
+                let error = "missing or null item in response.output_item.done".to_string();
+                warn!("{error}");
+                return Err(ResponsesEventError::Api(ApiError::Stream(error)));
+            };
+            let item_type = item_val
+                .get("type")
+                .and_then(Value::as_str)
+                .map(|ty| ty.chars().take(64).collect::<String>());
+            match serde_json::from_value::<ResponseItem>(item_val) {
+                Ok(item) => return Ok(Some(ResponseEvent::OutputItemDone(item))),
+                Err(err) => {
+                    let error = match item_type {
+                        Some(ty) => format!(
+                            "failed to parse ResponseItem from response.output_item.done (type={ty}): {err}"
+                        ),
+                        None => format!(
+                            "failed to parse ResponseItem from response.output_item.done: {err}"
+                        ),
+                    };
+                    warn!("{error}");
+                    return Err(ResponsesEventError::Api(ApiError::Stream(error)));
                 }
             }
         }

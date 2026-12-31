@@ -957,7 +957,7 @@ fn legacy_workspace_write_projection_accepts_relative_cwd() {
     expected_entries.extend(
         default_read_only_subpaths_for_writable_root(
             &expected_root,
-            /*protect_missing_dot_codex*/ true,
+            /*protect_missing_dot_metadata*/ true,
         )
         .into_iter()
         .map(|path| {

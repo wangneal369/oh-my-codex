@@ -18,9 +18,7 @@ use std::net::TcpListener;
 use wiremock::MockServer;
 
 fn sse_incomplete() -> String {
-    responses::sse(vec![serde_json::json!({
-        "type": "response.output_item.done",
-    })])
+    responses::sse(vec![responses::ev_response_created("resp_incomplete")])
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

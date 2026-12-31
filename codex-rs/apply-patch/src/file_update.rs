@@ -90,12 +90,25 @@ fn compute_replacements(
                 }
                 SeekResult::Ambiguous { tier, matches } => {
                     return Err(ApplyPatchError::ComputeReplacements(
-                        format_ambiguous_context_error(ctx_line, path, line_index, tier, &matches),
+                        format_ambiguous_match_error(
+                            path,
+                            line_index,
+                            tier,
+                            &matches,
+                            Some(ctx_line),
+                            &[],
+                        ),
                     ));
                 }
                 SeekResult::NotFound => {
                     return Err(ApplyPatchError::ComputeReplacements(
-                        format_missing_context_error(ctx_line, path, original_lines, line_index),
+                        format_missing_match_error(
+                            path,
+                            original_lines,
+                            line_index,
+                            Some(ctx_line),
+                            std::slice::from_ref(ctx_line),
+                        ),
                     ));
                 }
             }
@@ -173,12 +186,25 @@ fn compute_replacements(
             }
             SeekResult::Ambiguous { tier, matches } => {
                 return Err(ApplyPatchError::ComputeReplacements(
-                    format_ambiguous_hunk_error(path, line_index, tier, &matches, &chunk.old_lines),
+                    format_ambiguous_match_error(
+                        path,
+                        line_index,
+                        tier,
+                        &matches,
+                        /*context*/ None,
+                        &chunk.old_lines,
+                    ),
                 ));
             }
             SeekResult::NotFound => {
                 return Err(ApplyPatchError::ComputeReplacements(
-                    format_missing_hunk_error(path, original_lines, line_index, &chunk.old_lines),
+                    format_missing_match_error(
+                        path,
+                        original_lines,
+                        line_index,
+                        /*context*/ None,
+                        &chunk.old_lines,
+                    ),
                 ));
             }
         }
@@ -218,64 +244,48 @@ fn format_cursor_info(cursor: usize, total_lines: usize) -> String {
     }
 }
 
-fn format_ambiguous_context_error(
-    ctx_line: &str,
+fn format_ambiguous_match_error(
     path: &str,
     cursor: usize,
     tier: FuzzyTier,
     matches: &[usize],
-) -> String {
-    let cursor_line = cursor + 1;
-    let tier_label = tier.label();
-    let lines = format_line_numbers(matches);
-    format!(
-        "Ambiguous context '{ctx_line}' in {path} starting from line {cursor_line} ({tier_label} match at lines {lines}). Provide more surrounding context."
-    )
-}
-
-fn format_ambiguous_hunk_error(
-    path: &str,
-    cursor: usize,
-    tier: FuzzyTier,
-    matches: &[usize],
+    context: Option<&str>,
     old_lines: &[String],
 ) -> String {
     let cursor_line = cursor + 1;
     let tier_label = tier.label();
     let lines = format_line_numbers(matches);
-    let expected = old_lines.join("\n");
-    format!(
-        "Ambiguous match for expected lines in {path} starting from line {cursor_line} ({tier_label} match at lines {lines}). Provide more surrounding context:\n{expected}"
-    )
-}
-
-fn format_missing_context_error(
-    ctx_line: &str,
-    path: &str,
-    original_lines: &[String],
-    cursor: usize,
-) -> String {
-    let cursor_info = format_cursor_info(cursor, original_lines.len());
-    let mut message = format!("Failed to find context '{ctx_line}' in {path} ({cursor_info}).");
-    if let Some(snippet) = format_nearest_candidate(original_lines, &[ctx_line.to_string()], cursor)
-    {
-        message.push('\n');
-        message.push_str(&snippet);
+    match context {
+        Some(ctx_line) => format!(
+            "Ambiguous context '{ctx_line}' in {path} starting from line {cursor_line} ({tier_label} match at lines {lines}). Provide more surrounding context."
+        ),
+        None => {
+            let expected = old_lines.join("\n");
+            format!(
+                "Ambiguous match for expected lines in {path} starting from line {cursor_line} ({tier_label} match at lines {lines}). Provide more surrounding context:\n{expected}"
+            )
+        }
     }
-    message
 }
 
-fn format_missing_hunk_error(
+fn format_missing_match_error(
     path: &str,
     original_lines: &[String],
     cursor: usize,
-    old_lines: &[String],
+    context: Option<&str>,
+    pattern: &[String],
 ) -> String {
     let cursor_info = format_cursor_info(cursor, original_lines.len());
-    let expected = old_lines.join("\n");
-    let mut message =
-        format!("Failed to find expected lines in {path} ({cursor_info}):\n{expected}");
-    if let Some(snippet) = format_nearest_candidate(original_lines, old_lines, cursor) {
+    let mut message = match context {
+        Some(ctx_line) => {
+            format!("Failed to find context '{ctx_line}' in {path} ({cursor_info}).")
+        }
+        None => {
+            let expected = pattern.join("\n");
+            format!("Failed to find expected lines in {path} ({cursor_info}):\n{expected}")
+        }
+    };
+    if let Some(snippet) = format_nearest_candidate(original_lines, pattern, cursor) {
         message.push('\n');
         message.push_str(&snippet);
     }

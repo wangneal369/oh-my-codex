@@ -7,8 +7,6 @@ use core_test_support::responses::ev_response_created;
 use core_test_support::responses::mount_sse_once;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
-use core_test_support::skip_if_no_network;
-use core_test_support::skip_if_wine_exec;
 use core_test_support::test_codex::test_codex;
 use omc_core::config::Config;
 use omc_core::config::ConfigBuilder;
@@ -20,12 +18,6 @@ use omc_utils_absolute_path::AbsolutePathBuf;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn omc_isolation_boundary_loads_omc_and_agents_and_ignores_codex() -> Result<()> {
-    skip_if_wine_exec!(
-        Ok(()),
-        "skill paths require matching host and executor path conventions"
-    );
-    skip_if_no_network!(Ok(()));
-
     let home = Arc::new(tempfile::TempDir::new()?);
     let workspace = tempfile::TempDir::new()?;
     let cwd = dunce::canonicalize(workspace.path())?;

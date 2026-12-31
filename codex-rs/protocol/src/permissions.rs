@@ -1023,7 +1023,7 @@ impl FileSystemSandboxPolicy {
         for writable_root in writable_roots {
             for protected_path in default_read_only_subpaths_for_writable_root(
                 writable_root,
-                /*protect_missing_dot_codex*/ false,
+                /*protect_missing_dot_metadata*/ false,
             ) {
                 append_default_read_only_path_if_no_explicit_rule(
                     &mut policy.entries,
@@ -1099,7 +1099,7 @@ impl FileSystemSandboxPolicy {
             for writable_root in writable_roots {
                 for protected_path in default_read_only_subpaths_for_writable_root(
                     writable_root,
-                    /*protect_missing_dot_codex*/ false,
+                    /*protect_missing_dot_metadata*/ false,
                 ) {
                     append_default_read_only_path_if_no_explicit_rule(
                         &mut file_system_policy.entries,
@@ -1116,7 +1116,7 @@ impl FileSystemSandboxPolicy {
     pub fn with_workspace_write_cwd(mut self, cwd: &Path) -> Self {
         if let Ok(cwd_root) = AbsolutePathBuf::from_absolute_path(cwd) {
             for protected_path in default_read_only_subpaths_for_writable_root(
-                &cwd_root, /*protect_missing_dot_codex*/ true,
+                &cwd_root, /*protect_missing_dot_metadata*/ true,
             ) {
                 append_default_read_only_path_if_no_explicit_rule(
                     &mut self.entries,
@@ -1940,7 +1940,7 @@ impl FileSystemSandboxPolicy {
             let ambient = protect_metadata_targets
                 && cfg!(any(target_os = "linux", target_os = "macos"))
                 && !metadata_roots.contains(&root);
-            let protect_missing_dot_codex = effective_cwd.as_ref() == Some(&root);
+            let protect_missing_dot_metadata = effective_cwd.as_ref() == Some(&root);
             let (protected_metadata_names, read_only_subpaths) = if projection
                 == FileSystemPolicyProjection::PreSandboxExecutable
             {
@@ -1952,7 +1952,7 @@ impl FileSystemSandboxPolicy {
                     &raw_writable_roots,
                 );
                 let subpaths =
-                    default_read_only_subpaths_for_writable_root(&root, protect_missing_dot_codex)
+                    default_read_only_subpaths_for_writable_root(&root, protect_missing_dot_metadata)
                         .into_iter()
                         // A shared gitfile cannot select a mount in an independent writable root.
                         .filter(|path| !ambient || path.starts_with(&root))
@@ -2809,7 +2809,7 @@ fn normalize_effective_absolute_path(path: AbsolutePathBuf) -> AbsolutePathBuf {
 
 pub(crate) fn default_read_only_subpaths_for_writable_root(
     writable_root: &AbsolutePathBuf,
-    protect_missing_dot_codex: bool,
+    protect_missing_dot_metadata: bool,
 ) -> Vec<AbsolutePathBuf> {
     let mut subpaths: Vec<AbsolutePathBuf> = Vec::new();
     let top_level_git = writable_root.join(PROTECTED_METADATA_GIT_PATH_NAME);
@@ -2839,11 +2839,11 @@ pub(crate) fn default_read_only_subpaths_for_writable_root(
     // the directory exists so first-time creation still goes through the
     // protected-path approval flow.
     let top_level_codex = writable_root.join(PROTECTED_METADATA_CODEX_PATH_NAME);
-    if protect_missing_dot_codex || top_level_codex.as_path().is_dir() {
+    if protect_missing_dot_metadata || top_level_codex.as_path().is_dir() {
         subpaths.push(top_level_codex);
     }
     let top_level_omc = writable_root.join(PROTECTED_METADATA_OMC_PATH_NAME);
-    if protect_missing_dot_codex || top_level_omc.as_path().is_dir() {
+    if protect_missing_dot_metadata || top_level_omc.as_path().is_dir() {
         subpaths.push(top_level_omc);
     }
 
@@ -3019,7 +3019,7 @@ fn legacy_runtime_file_system_policy_for_cwd(
 
     if let Ok(cwd_root) = AbsolutePathBuf::from_absolute_path(cwd) {
         for protected_path in default_read_only_subpaths_for_writable_root(
-            &cwd_root, /*protect_missing_dot_codex*/ true,
+            &cwd_root, /*protect_missing_dot_metadata*/ true,
         ) {
             append_default_read_only_path_if_no_explicit_rule(&mut entries, protected_path);
         }
@@ -3027,7 +3027,7 @@ fn legacy_runtime_file_system_policy_for_cwd(
     for writable_root in writable_roots {
         for protected_path in default_read_only_subpaths_for_writable_root(
             writable_root,
-            /*protect_missing_dot_codex*/ false,
+            /*protect_missing_dot_metadata*/ false,
         ) {
             append_default_read_only_path_if_no_explicit_rule(&mut entries, protected_path);
         }

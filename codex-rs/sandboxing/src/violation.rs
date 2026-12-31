@@ -162,10 +162,6 @@ impl<'a> SandboxDenial<'a> {
         );
     }
 
-    pub fn backend(&self) -> &'static str {
-        self.backend
-    }
-
     pub fn reason(&self) -> &'static str {
         self.reason
     }

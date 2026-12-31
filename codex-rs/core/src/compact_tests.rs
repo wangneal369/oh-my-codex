@@ -1039,22 +1039,7 @@ async fn local_compaction_overflow_retry_preserves_initial_system_and_developer_
 
     let requests = mock.requests();
     assert_eq!(requests.len(), 3);
-    for (idx, request) in requests.iter().enumerate() {
-        assert!(
-            request
-                .message_input_texts("developer")
-                .iter()
-                .any(|t| t == "DEVELOPER_CONTEXT_CANARY"),
-            "request {idx} lost initial developer context"
-        );
-        assert!(
-            request
-                .message_input_texts("user")
-                .iter()
-                .any(|t| t == "RECENT_USER_TURN"),
-            "request {idx} lost recent user turn"
-        );
-    }
+    assert_requests_preserve_context(&requests, "DEVELOPER_CONTEXT_CANARY", "RECENT_USER_TURN");
     assert!(
         requests[0]
             .message_input_texts("user")
@@ -1076,4 +1061,27 @@ async fn local_compaction_overflow_retry_preserves_initial_system_and_developer_
         "retry 2 should evict oldest assistant message next"
     );
     Ok(())
+}
+
+fn assert_requests_preserve_context(
+    requests: &[responses::ResponsesRequest],
+    developer_canary: &str,
+    recent_user_turn: &str,
+) {
+    for (idx, request) in requests.iter().enumerate() {
+        assert!(
+            request
+                .message_input_texts("developer")
+                .iter()
+                .any(|t| t == developer_canary),
+            "request {idx} lost initial developer context"
+        );
+        assert!(
+            request
+                .message_input_texts("user")
+                .iter()
+                .any(|t| t == recent_user_turn),
+            "request {idx} lost recent user turn"
+        );
+    }
 }
