@@ -37,19 +37,32 @@ impl Session {
             return run_manual_compact_task(self, step_context, world_state).await;
         }
 
-        let result = match ctx.provider.capabilities().remote_compaction {
+        let result = match self.effective_remote_compaction_support(&ctx) {
             RemoteCompactionSupport::V2 => {
                 emit_compact_metric(
                     &self.services.session_telemetry,
                     "remote_v2",
                     /*manual*/ true,
                 );
-                crate::compact_remote_v2::run_remote_compact_task(
+                match crate::compact_remote_v2::run_remote_compact_task(
                     self.clone(),
-                    step_context,
-                    world_state,
+                    Arc::clone(&step_context),
+                    Arc::clone(&world_state),
                 )
                 .await
+                {
+                    Ok(crate::compact_remote_v2::RemoteCompactionOutcome::Completed(_)) => Ok(()),
+                    Ok(crate::compact_remote_v2::RemoteCompactionOutcome::UnsupportedFallback) => {
+                        emit_compact_metric(
+                            &self.services.session_telemetry,
+                            "local",
+                            /*manual*/ true,
+                        );
+                        crate::compact::run_compact_task(self.clone(), step_context, world_state)
+                            .await
+                    }
+                    Err(err) => Err(err),
+                }
             }
             RemoteCompactionSupport::Unsupported => {
                 emit_compact_metric(

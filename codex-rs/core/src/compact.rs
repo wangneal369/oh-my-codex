@@ -394,12 +394,12 @@ async fn run_compact_task_inner_impl(
                 break response;
             }
             Err(e) if matches!(e.details(), CodexErrorDetails::ContextWindowExceeded) => {
-                if turn_input_len > 1 {
-                    // Trim from the beginning to preserve cache (prefix-based) and keep recent messages intact.
+                if turn_input_len > 1 && history.remove_oldest_conversational_item() {
+                    // Preserve leading system/developer context items and trim
+                    // the oldest conversational item first.
                     error!(
-                        "Context window exceeded while compacting; removing oldest history item. Error: {e}"
+                        "Context window exceeded while compacting; removing oldest conversational history item. Error: {e}"
                     );
-                    history.remove_first_item();
                     retry_state = ResponsesStreamRetryState::default();
                     continue;
                 }

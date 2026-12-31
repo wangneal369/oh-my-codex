@@ -53,7 +53,7 @@ pub(super) fn enabled(sess: &Session, turn_context: &TurnContext) -> bool {
             && turn_context.session_source.is_non_root_agent())
         && !features.enabled(Feature::TokenBudget)
         && matches!(
-            turn_context.provider.capabilities().remote_compaction,
+            sess.effective_remote_compaction_support(turn_context),
             RemoteCompactionSupport::V2
         )
 }
@@ -152,7 +152,15 @@ pub(super) async fn maybe_start(
                 let _ = send.send(Box::new(candidate));
             }
             Err(error) => {
-                debug!(%error, "discarding unsuccessful background compaction");
+                if crate::compact_remote_v2::is_remote_compaction_v2_unsupported_error(&error) {
+                    tracing::warn!(
+                        %error,
+                        "background remote compaction v2 unsupported; downgrading session to local compaction"
+                    );
+                    task_session.mark_remote_compaction_v2_unsupported();
+                } else {
+                    debug!(%error, "discarding unsuccessful background compaction");
+                }
             }
         }
     };

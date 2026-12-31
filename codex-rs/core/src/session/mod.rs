@@ -1963,6 +1963,25 @@ impl Session {
         format!("auto-compact-{id}")
     }
 
+    pub(crate) fn effective_remote_compaction_support(
+        &self,
+        turn_context: &TurnContext,
+    ) -> omc_model_provider::RemoteCompactionSupport {
+        if self
+            .remote_compaction_v2_unsupported
+            .load(std::sync::atomic::Ordering::Acquire)
+        {
+            omc_model_provider::RemoteCompactionSupport::Unsupported
+        } else {
+            turn_context.provider.capabilities().remote_compaction
+        }
+    }
+
+    pub(crate) fn mark_remote_compaction_v2_unsupported(&self) {
+        self.remote_compaction_v2_unsupported
+            .store(true, std::sync::atomic::Ordering::Release);
+    }
+
     pub(crate) async fn get_total_token_usage(&self) -> i64 {
         let state = self.state.lock().await;
         state.get_total_token_usage()

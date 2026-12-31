@@ -1130,3 +1130,41 @@ fn cyber_access_program_capability_uses_provider_identity_and_explicit_overrides
         }
     }
 }
+
+#[test]
+fn builtin_openai_merges_remote_compaction_capability_override() {
+    for remote_compaction in [
+        RemoteCompactionSupport::Unsupported,
+        RemoteCompactionSupport::V2,
+    ] {
+        let configured: ModelProviderInfo = toml::from_str(&format!(
+            "name = \"Ignored name\"\n\
+             base_url = \"https://ignored.example/v1\"\n\
+             requires_openai_auth = false\n\
+             [capabilities]\n\
+             remote_compaction = \"{}\"\n",
+            match remote_compaction {
+                RemoteCompactionSupport::Unsupported => "unsupported",
+                RemoteCompactionSupport::V2 => "v2",
+            }
+        ))
+        .unwrap();
+        let builtins = built_in_model_providers(/*openai_base_url*/ None);
+        let mut expected = builtins.clone();
+        expected
+            .get_mut(OPENAI_PROVIDER_ID)
+            .unwrap()
+            .capabilities = Some(ModelProviderCapabilities {
+            remote_compaction: Some(remote_compaction),
+            ..Default::default()
+        });
+        assert_eq!(
+            merge_configured_model_providers(
+                builtins,
+                HashMap::from([(OPENAI_PROVIDER_ID.to_string(), configured)]),
+            )
+            .unwrap(),
+            expected,
+        );
+    }
+}
