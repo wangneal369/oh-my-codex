@@ -717,6 +717,83 @@ async fn doc_larger_than_limit_is_truncated() {
 }
 
 #[tokio::test]
+async fn doc_truncation_respects_utf8_char_boundary_at_32_kib() {
+    const LIMIT: usize = 32 * 1024;
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let prefix = "A".repeat(LIMIT - 1);
+    let suffix = "中文规则说明";
+    let content = format!("{prefix}{suffix}");
+    let total_bytes = content.len();
+    fs::write(tmp.path().join("AGENTS.md"), &content).unwrap();
+
+    let config = make_config(&tmp, LIMIT, /*instructions*/ None).await;
+    let environments = resolved_local_environments([("local", config.cwd.clone())]);
+    let mut warnings = Vec::new();
+    let loaded = load_project_instructions(&config, &environments, &mut warnings)
+        .await
+        .expect("project instructions should load");
+
+    assert!(!loaded.text().contains('\u{FFFD}'));
+    assert_eq!(loaded.text(), prefix);
+    assert_eq!(warnings.len(), 1);
+    assert!(
+        warnings[0].contains(&format!(
+            "Loaded only {} of {total_bytes} bytes",
+            LIMIT - 1
+        )),
+        "unexpected warning: {}",
+        warnings[0]
+    );
+}
+
+#[tokio::test]
+async fn doc_truncation_handles_remaining_smaller_than_first_utf8_char() {
+    const LIMIT: usize = 2;
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let content = "中文规则";
+    fs::write(tmp.path().join("AGENTS.md"), content).unwrap();
+
+    let config = make_config(&tmp, LIMIT, /*instructions*/ None).await;
+    let environments = resolved_local_environments([("local", config.cwd.clone())]);
+    let mut warnings = Vec::new();
+    let loaded = load_project_instructions(&config, &environments, &mut warnings)
+        .await
+        .expect("project instructions should load");
+
+    assert!(loaded.entries.is_empty());
+    assert_eq!(warnings.len(), 1);
+    assert!(
+        warnings[0].contains(&format!("Loaded only 0 of {} bytes", content.len())),
+        "unexpected warning: {}",
+        warnings[0]
+    );
+}
+
+#[tokio::test]
+async fn doc_truncation_respects_utf8_char_boundary_after_earlier_invalid_byte() {
+    const LIMIT: usize = 4;
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let mut bytes = b"a\xFF".to_vec();
+    bytes.extend_from_slice("中文".as_bytes());
+    fs::write(tmp.path().join("AGENTS.md"), &bytes).unwrap();
+
+    let config = make_config(&tmp, LIMIT, /*instructions*/ None).await;
+    let environments = resolved_local_environments([("local", config.cwd.clone())]);
+    let mut warnings = Vec::new();
+    let loaded = load_project_instructions(&config, &environments, &mut warnings)
+        .await
+        .expect("project instructions should load");
+
+    assert_eq!(loaded.text(), "a\u{FFFD}");
+    assert_eq!(warnings.len(), 1);
+    assert!(
+        warnings[0].contains(&format!("Loaded only 2 of {} bytes", bytes.len())),
+        "unexpected warning: {}",
+        warnings[0]
+    );
+}
+
+#[tokio::test]
 async fn total_byte_limit_truncates_later_project_docs() {
     let repo = tempfile::tempdir().expect("tempdir");
     fs::write(repo.path().join(".git"), "").unwrap();

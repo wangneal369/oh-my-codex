@@ -323,12 +323,25 @@ fn merge_host_skill_root_snapshots(
     let system_root = system_index.and_then(|index| snapshots.get(index));
     let system_root_timed_out = system_root.is_some_and(|snapshot| snapshot.root_timed_out);
     let system_root = system_root.map(|snapshot| snapshot.root.clone());
+    let mut seen_paths = HashSet::new();
+    let mut seen_scope_names = HashSet::<(u8, String)>::new();
     for snapshot in snapshots {
         if !snapshot.skills.is_empty() && !skill_roots.contains(&snapshot.root) {
             skill_roots.push(snapshot.root.clone());
         }
-        for skill in &snapshot.skills {
+        let mut snapshot_scope_names = Vec::new();
+        for skill in snapshot.skills {
             let path = skill.path_to_skills_md.clone();
+            if !seen_paths.insert(path.clone()) {
+                continue;
+            }
+            // Deduplicate canonical skill names across roots within the same scope
+            // so earlier roots (e.g. `.omc/skills`) take precedence over later roots
+            // (e.g. `.agents/skills`).
+            let scope_name = (scope_rank(skill.scope), skill.name.clone());
+            if seen_scope_names.contains(&scope_name) {
+                continue;
+            }
             if !skill_root_by_path.contains_key(&path) {
                 skill_root_by_path.insert(path.clone(), snapshot.root.clone());
                 if let Some(discovery_path) = snapshot.skill_discovery_path_by_path.get(&path) {
@@ -339,13 +352,13 @@ fn merge_host_skill_root_snapshots(
                     agent_plugin_skill_paths.insert(path);
                 }
             }
+            snapshot_scope_names.push(scope_name);
+            skills.push(skill);
         }
-        skills.extend(snapshot.skills);
+        seen_scope_names.extend(snapshot_scope_names);
         errors.extend(snapshot.errors);
     }
 
-    let mut seen_paths = HashSet::new();
-    skills.retain(|skill| seen_paths.insert(skill.path_to_skills_md.clone()));
     dedup_bundled_skills(
         &mut skills,
         system_root.as_ref(),

@@ -2656,7 +2656,7 @@ pub const FEATURES: &[FeatureSpec] = &[
         audience: Audience::General,
         key: "omit_skill_descriptions",
         stage: Stage::Stable,
-        default_enabled: true,
+        default_enabled: false,
     },
     FeatureSpec {
         id: Feature::CompressSkillPaths,
