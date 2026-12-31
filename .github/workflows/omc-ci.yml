@@ -144,7 +144,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo test -p omc-prompts -p omc-core --lib -- apply_patch_instructions
-          cargo test -p omc-core --lib -- input_budget base_instructions model_instructions compact context_manager::history unified_exec agents_md
+          cargo test -p omc-core --lib -- input_budget base_instructions model_instructions compact:: compact_remote_v2:: session::async_compaction:: context_manager::history:: unified_exec:: agents_md::
 
       - name: Run omc-core standalone E2E integration tests
         shell: bash

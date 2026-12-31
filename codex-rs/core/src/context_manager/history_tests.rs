@@ -2258,7 +2258,8 @@ fn remove_oldest_conversational_item_preserves_initial_system_and_developer_cont
     };
     let prompt = user_msg("summarize");
 
-    let mut h = create_history_with_items(vec![
+    let mut h = ContextManager::default();
+    h.replace(vec![
         system.clone(),
         developer.clone(),
         user_old,
