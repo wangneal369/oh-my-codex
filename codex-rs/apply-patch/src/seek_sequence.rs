@@ -1,117 +1,171 @@
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum FuzzyTier {
+    TrimEnd,
+    Trim,
+    Normalise,
+}
+
+impl FuzzyTier {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::TrimEnd => "trailing-whitespace-insensitive",
+            Self::Trim => "whitespace-insensitive",
+            Self::Normalise => "unicode-normalized",
+        }
+    }
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub(crate) enum SeekResult {
+    Found(usize),
+    Ambiguous {
+        tier: FuzzyTier,
+        /// 0-based line indices of candidate matches (at least 2).
+        matches: Vec<usize>,
+    },
+    NotFound,
+}
+
+/// Normalise common Unicode punctuation and spaces to their ASCII equivalents.
+pub(crate) fn normalise(s: &str) -> String {
+    s.trim()
+        .chars()
+        .map(|c| match c {
+            // Various dash / hyphen code-points -> ASCII '-'
+            '\u{2010}' | '\u{2011}' | '\u{2012}' | '\u{2013}' | '\u{2014}' | '\u{2015}'
+            | '\u{2212}' => '-',
+            // Fancy single quotes -> '\''
+            '\u{2018}' | '\u{2019}' | '\u{201A}' | '\u{201B}' => '\'',
+            // Fancy double quotes -> '"'
+            '\u{201C}' | '\u{201D}' | '\u{201E}' | '\u{201F}' => '"',
+            // Non-breaking space and other odd spaces -> normal space
+            '\u{00A0}' | '\u{2002}' | '\u{2003}' | '\u{2004}' | '\u{2005}' | '\u{2006}'
+            | '\u{2007}' | '\u{2008}' | '\u{2009}' | '\u{200A}' | '\u{202F}' | '\u{205F}'
+            | '\u{3000}' => ' ',
+            other => other,
+        })
+        .collect::<String>()
+}
+
 /// Attempt to find the sequence of `pattern` lines within `lines` beginning at or after `start`.
-/// Returns the starting index of the match or `None` if not found. Matches are attempted with
-/// decreasing strictness: exact match, then ignoring trailing whitespace, then ignoring leading
-/// and trailing whitespace. When `eof` is true, we first try starting at the end-of-file (so that
-/// patterns intended to match file endings are applied at the end), and fall back to searching
-/// from `start` if needed.
+///
+/// Matches are attempted with decreasing strictness: exact match (preserving first-match
+/// semantics), then ignoring trailing whitespace, then ignoring leading and trailing whitespace,
+/// then after Unicode punctuation normalisation. Non-exact fuzzy tiers fail closed with
+/// [`SeekResult::Ambiguous`] whenever more than one candidate block matches in the search range.
+///
+/// When `eof` is true, we first try matching at the exact end-of-file slice, and fall back to
+/// searching from `start` if the tail slice does not match.
 ///
 /// Special cases handled defensively:
-///  • Empty `pattern` → returns `Some(start)` (no-op match)
-///  • `pattern.len() > lines.len()` → returns `None` (cannot match, avoids
-///    out‑of‑bounds panic that occurred pre‑2025‑04‑12)
+///  - Empty `pattern` -> returns `SeekResult::Found(start)` (no-op match)
+///  - `pattern.len() > lines.len()` or `start > lines.len() - pattern.len()` -> returns
+///    `SeekResult::NotFound`
 pub(crate) fn seek_sequence(
     lines: &[String],
     pattern: &[String],
     start: usize,
     eof: bool,
-) -> Option<usize> {
+) -> SeekResult {
     if pattern.is_empty() {
-        return Some(start);
+        return SeekResult::Found(start);
     }
 
-    // When the pattern is longer than the available input there is no possible
-    // match. Early‑return to avoid the out‑of‑bounds slice that would occur in
-    // the search loops below (previously caused a panic when
-    // `pattern.len() > lines.len()`).
     if pattern.len() > lines.len() {
-        return None;
+        return SeekResult::NotFound;
     }
-    let search_start = if eof && lines.len() >= pattern.len() {
-        let eof_start = lines.len() - pattern.len();
-        eof_start.max(start)
-    } else {
-        start
-    };
-    // Exact match first.
-    for i in search_start..=lines.len().saturating_sub(pattern.len()) {
+
+    let max_start = lines.len() - pattern.len();
+    if start > max_start {
+        return SeekResult::NotFound;
+    }
+
+    if eof {
+        let tail_result = seek_in_range(lines, pattern, max_start, max_start);
+        if !matches!(tail_result, SeekResult::NotFound) {
+            return tail_result;
+        }
+    }
+
+    seek_in_range(lines, pattern, start, max_start)
+}
+
+fn seek_in_range(
+    lines: &[String],
+    pattern: &[String],
+    range_start: usize,
+    max_start: usize,
+) -> SeekResult {
+    // Exact match first (preserves first-match semantics).
+    for i in range_start..=max_start {
         if lines[i..i + pattern.len()] == *pattern {
-            return Some(i);
-        }
-    }
-    // Then rstrip match.
-    for i in search_start..=lines.len().saturating_sub(pattern.len()) {
-        let mut ok = true;
-        for (p_idx, pat) in pattern.iter().enumerate() {
-            if lines[i + p_idx].trim_end() != pat.trim_end() {
-                ok = false;
-                break;
-            }
-        }
-        if ok {
-            return Some(i);
-        }
-    }
-    // Finally, trim both sides to allow more lenience.
-    for i in search_start..=lines.len().saturating_sub(pattern.len()) {
-        let mut ok = true;
-        for (p_idx, pat) in pattern.iter().enumerate() {
-            if lines[i + p_idx].trim() != pat.trim() {
-                ok = false;
-                break;
-            }
-        }
-        if ok {
-            return Some(i);
+            return SeekResult::Found(i);
         }
     }
 
-    // ------------------------------------------------------------------
-    // Final, most permissive pass – attempt to match after *normalising*
-    // common Unicode punctuation to their ASCII equivalents so that diffs
-    // authored with plain ASCII characters can still be applied to source
-    // files that contain typographic dashes / quotes, etc.  This mirrors the
-    // fuzzy behaviour of `git apply` which ignores minor byte-level
-    // differences when locating context lines.
-    // ------------------------------------------------------------------
-
-    fn normalise(s: &str) -> String {
-        s.trim()
-            .chars()
-            .map(|c| match c {
-                // Various dash / hyphen code-points → ASCII '-'
-                '\u{2010}' | '\u{2011}' | '\u{2012}' | '\u{2013}' | '\u{2014}' | '\u{2015}'
-                | '\u{2212}' => '-',
-                // Fancy single quotes → '\''
-                '\u{2018}' | '\u{2019}' | '\u{201A}' | '\u{201B}' => '\'',
-                // Fancy double quotes → '"'
-                '\u{201C}' | '\u{201D}' | '\u{201E}' | '\u{201F}' => '"',
-                // Non-breaking space and other odd spaces → normal space
-                '\u{00A0}' | '\u{2002}' | '\u{2003}' | '\u{2004}' | '\u{2005}' | '\u{2006}'
-                | '\u{2007}' | '\u{2008}' | '\u{2009}' | '\u{200A}' | '\u{202F}' | '\u{205F}'
-                | '\u{3000}' => ' ',
-                other => other,
-            })
-            .collect::<String>()
+    // Non-exact fuzzy tiers require uniqueness.
+    let result = find_unique_match(
+        lines,
+        pattern,
+        range_start,
+        max_start,
+        FuzzyTier::TrimEnd,
+        |line, pat| line.trim_end() == pat.trim_end(),
+    );
+    if !matches!(result, SeekResult::NotFound) {
+        return result;
     }
 
-    for i in search_start..=lines.len().saturating_sub(pattern.len()) {
-        let mut ok = true;
-        for (p_idx, pat) in pattern.iter().enumerate() {
-            if normalise(&lines[i + p_idx]) != normalise(pat) {
-                ok = false;
-                break;
-            }
-        }
-        if ok {
-            return Some(i);
-        }
+    let result = find_unique_match(
+        lines,
+        pattern,
+        range_start,
+        max_start,
+        FuzzyTier::Trim,
+        |line, pat| line.trim() == pat.trim(),
+    );
+    if !matches!(result, SeekResult::NotFound) {
+        return result;
     }
 
-    None
+    find_unique_match(
+        lines,
+        pattern,
+        range_start,
+        max_start,
+        FuzzyTier::Normalise,
+        |line, pat| normalise(line) == normalise(pat),
+    )
+}
+
+fn find_unique_match(
+    lines: &[String],
+    pattern: &[String],
+    range_start: usize,
+    max_start: usize,
+    tier: FuzzyTier,
+    mut line_eq: impl FnMut(&str, &str) -> bool,
+) -> SeekResult {
+    let mut matches = Vec::new();
+    for i in range_start..=max_start {
+        if pattern
+            .iter()
+            .enumerate()
+            .all(|(p_idx, pat)| line_eq(&lines[i + p_idx], pat))
+        {
+            matches.push(i);
+        }
+    }
+    match matches.as_slice() {
+        [] => SeekResult::NotFound,
+        [idx] => SeekResult::Found(*idx),
+        _ => SeekResult::Ambiguous { tier, matches },
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::SeekResult;
     use super::seek_sequence;
     use std::string::ToString;
 
@@ -124,8 +178,8 @@ mod tests {
         let lines = to_vec(&["foo", "bar", "baz"]);
         let pattern = to_vec(&["bar", "baz"]);
         assert_eq!(
-            seek_sequence(&lines, &pattern, /*start*/ 0, /*eof*/ false,),
-            Some(1)
+            seek_sequence(&lines, &pattern, /*start*/ 0, /*eof*/ false),
+            SeekResult::Found(1)
         );
     }
 
@@ -135,8 +189,8 @@ mod tests {
         // Pattern omits trailing whitespace.
         let pattern = to_vec(&["foo", "bar"]);
         assert_eq!(
-            seek_sequence(&lines, &pattern, /*start*/ 0, /*eof*/ false,),
-            Some(0)
+            seek_sequence(&lines, &pattern, /*start*/ 0, /*eof*/ false),
+            SeekResult::Found(0)
         );
     }
 
@@ -146,8 +200,8 @@ mod tests {
         // Pattern omits any additional whitespace.
         let pattern = to_vec(&["foo", "bar"]);
         assert_eq!(
-            seek_sequence(&lines, &pattern, /*start*/ 0, /*eof*/ false,),
-            Some(0)
+            seek_sequence(&lines, &pattern, /*start*/ 0, /*eof*/ false),
+            SeekResult::Found(0)
         );
     }
 
@@ -155,10 +209,10 @@ mod tests {
     fn test_pattern_longer_than_input_returns_none() {
         let lines = to_vec(&["just one line"]);
         let pattern = to_vec(&["too", "many", "lines"]);
-        // Should not panic – must return None when pattern cannot possibly fit.
+        // Should not panic – must return NotFound when pattern cannot possibly fit.
         assert_eq!(
-            seek_sequence(&lines, &pattern, /*start*/ 0, /*eof*/ false,),
-            None
+            seek_sequence(&lines, &pattern, /*start*/ 0, /*eof*/ false),
+            SeekResult::NotFound
         );
     }
 }

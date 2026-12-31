@@ -16,7 +16,7 @@ fn junction_name_for_path(path: &Path) -> String {
 
 fn junction_root_for_userprofile(userprofile: &str) -> PathBuf {
     PathBuf::from(userprofile)
-        .join(".codex")
+        .join(".omc")
         .join(".sandbox")
         .join("cwd")
 }
@@ -137,4 +137,18 @@ pub fn create_cwd_junction(requested_cwd: &Path, log_dir: Option<&Path>) -> Opti
         log_dir,
     );
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::junction_root_for_userprofile;
+    use std::path::PathBuf;
+
+    #[test]
+    fn junction_root_uses_omc_sandbox_dir() {
+        assert_eq!(
+            junction_root_for_userprofile(r"C:\Users\person"),
+            PathBuf::from(r"C:\Users\person\.omc\.sandbox\cwd"),
+        );
+    }
 }
