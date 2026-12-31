@@ -88,10 +88,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Ensure python3 shim on Windows
+      - name: Ensure python3 shim and long paths on Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          git config --global core.longpaths true
+          New-Item -ItemType Directory -Force -Path "C:\c" | Out-Null
+          "CARGO_HOME=C:\c" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           $py = (Get-Command python).Source
           $dir = Split-Path $py
           if (-not (Test-Path "$dir\python3.exe")) {
