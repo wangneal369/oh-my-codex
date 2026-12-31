@@ -158,6 +158,13 @@ jobs:
           cargo test -p omc-core --test sandbox_denial_feedback
           cargo test -p omc-core --test skill_catalog_and_agents_md
 
+      - name: Check omc CLI binary compilation
+        shell: bash
+        working-directory: codex-rs
+        run: |
+          set -euo pipefail
+          cargo check --bin omc
+
       - name: Run clippy on modified crates
         shell: bash
         working-directory: codex-rs

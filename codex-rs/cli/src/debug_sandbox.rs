@@ -359,7 +359,8 @@ async fn start_command_under_sandbox(
         }
         None => codex_linux_sandbox_exe,
     };
-    let _includes_managed_requirements = sandbox_state.is_none()
+    #[cfg(target_os = "linux")]
+    let includes_managed_requirements = sandbox_state.is_none()
         && !config_options.loader_overrides.ignore_managed_requirements
         && matches!(
             config_options.managed_requirements_mode,
