@@ -161,7 +161,9 @@ pub(crate) async fn check_pending(session: &Session, turn: &TurnContext) -> Code
     else {
         return Ok(());
     };
-    let base = session.get_prompt_base_instructions().await;
+    let base = session
+        .get_prompt_base_instructions(turn.model_info())
+        .await;
     let minimum_prefix =
         omc_protocol::protocol::TruncationPolicy::Bytes(base.text.len()).token_budget();
     let maximum = effective_input_token_limit(turn.model_info(), turn.config.model_context_window)
