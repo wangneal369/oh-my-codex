@@ -644,6 +644,7 @@ fn missing_read_only_subpath_uses_empty_file_bind_data() {
     assert_empty_directory_mounted_read_only(&args.args, &workspace.join(".git"));
     assert_empty_directory_mounted_read_only(&args.args, &workspace.join(".agents"));
     assert_empty_directory_mounted_read_only(&args.args, &workspace.join(".codex"));
+    assert_empty_directory_mounted_read_only(&args.args, &workspace.join(".omc"));
     assert_preserved_mount_fds(&args, /*data_mounts*/ 2);
     assert_eq!(
         synthetic_mount_target_paths(&args),
@@ -653,6 +654,7 @@ fn missing_read_only_subpath_uses_empty_file_bind_data() {
             workspace.join(".git"),
             workspace.join(".agents"),
             workspace.join(".codex"),
+            workspace.join(".omc"),
             workspace.join(".aws"),
         ]
     );
@@ -695,12 +697,14 @@ fn transient_empty_preserved_file_uses_empty_file_bind_data() {
     assert_empty_file_bound_without_perms(&args.args, &dot_git);
     assert_empty_directory_mounted_read_only(&args.args, &workspace.join(".agents"));
     assert_empty_directory_mounted_read_only(&args.args, &workspace.join(".codex"));
+    assert_empty_directory_mounted_read_only(&args.args, &workspace.join(".omc"));
     assert_eq!(
         synthetic_mount_target_paths(&args),
         vec![
             dot_git.clone(),
             workspace.join(".agents"),
             workspace.join(".codex"),
+            workspace.join(".omc"),
             workspace.join(".aws"),
         ]
     );
@@ -739,10 +743,12 @@ fn missing_child_git_under_parent_repo_is_mounted_read_only() {
     assert_empty_directory_mounted_read_only(&args.args, &dot_git);
     assert_empty_directory_mounted_read_only(&args.args, &workspace.join(".agents"));
     assert_empty_directory_mounted_read_only(&args.args, &workspace.join(".codex"));
+    assert_empty_directory_mounted_read_only(&args.args, &workspace.join(".omc"));
     assert_eq!(
         synthetic_mount_target_paths(&args),
         vec![
             workspace.join(".codex"),
+            workspace.join(".omc"),
             dot_git,
             workspace.join(".agents"),
             workspace.join(".aws"),
@@ -777,10 +783,12 @@ fn symlinked_missing_child_git_under_parent_repo_mounts_effective_path_read_only
     assert_empty_directory_mounted_read_only(&args.args, &dot_git);
     assert_empty_directory_mounted_read_only(&args.args, &workspace.join(".agents"));
     assert_empty_directory_mounted_read_only(&args.args, &workspace.join(".codex"));
+    assert_empty_directory_mounted_read_only(&args.args, &workspace.join(".omc"));
     assert_eq!(
         synthetic_mount_target_paths(&args),
         vec![
             workspace.join(".codex"),
+            workspace.join(".omc"),
             dot_git,
             workspace.join(".agents"),
             workspace.join(".aws"),
