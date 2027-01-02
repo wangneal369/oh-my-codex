@@ -7,7 +7,6 @@ use crate::app_event::VoiceControl;
 use std::future::Future;
 
 use super::thread_views::ThreadView;
-use crate::backend_id::ThreadKey;
 use std::ops::Deref;
 use std::ops::DerefMut;
 

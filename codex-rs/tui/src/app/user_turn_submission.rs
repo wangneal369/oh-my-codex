@@ -27,6 +27,11 @@ pub(super) async fn try_submit_user_turn(
     else {
         return Ok(false);
     };
+    let is_user_prompt = *turn_trigger == "user"
+        && matches!(
+            cloud_submission,
+            CloudSubmissionIntent::StartOrSteer | CloudSubmissionIntent::StartIfIdle
+        );
     let intent = if *turn_trigger == "user" {
         match (*cloud_submission, app_server.thread_params_mode()) {
             (
