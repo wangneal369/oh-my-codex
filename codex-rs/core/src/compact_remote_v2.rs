@@ -2,7 +2,7 @@ use omc_login::AuthOwner;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use crate::compact_retained_tool_outputs::is_retained_tool_output;
+use crate::compaction::is_retained_tool_output;
 use crate::session::FileAudioDurations;
 
 use crate::Prompt;
@@ -15,37 +15,29 @@ use crate::client_common::SamplingEvent;
 use crate::client_common::SamplingStream;
 use crate::client_common::SamplingUsage;
 use crate::compact::CompactedHistoryMetadata;
-use crate::compact::CompactionAnalyticsAttempt;
 use crate::compact::CompactionAnalyticsDetails;
-use crate::compact::compaction_status_from_result;
-use crate::compact_model_fallback::record_model_fallback;
-use crate::compact_model_fallback::should_retry_with_current_model;
-use crate::compact_pending_input::MAX_RETAINED_AGENT_MESSAGE_TOKENS;
-use crate::compact_pending_input::is_retained_pending_mail;
 use crate::compact_remote_history::newest_history_item_groups;
+use crate::compaction::MAX_RETAINED_AGENT_MESSAGE_TOKENS;
+use crate::compaction::RemoteAttemptOutcome;
+use crate::compaction::RemoteAttemptReport;
+use crate::compaction::is_retained_pending_mail;
+use crate::compaction::record_model_fallback;
+use crate::compaction::should_retry_with_current_model;
 use crate::context::world_state::ActiveInputContext;
 use crate::context::world_state::WorldState;
 use crate::context_manager::estimate_item_token_count;
 use crate::context_manager::estimate_item_token_count_with_audio;
-use crate::hook_runtime::PostCompactHookOutcome;
-use crate::hook_runtime::PreCompactHookOutcome;
-use crate::hook_runtime::run_post_compact_hooks;
-use crate::hook_runtime::run_pre_compact_hooks;
 use crate::responses_metadata::CodexResponsesMetadata;
 use crate::responses_metadata::CompactionTurnMetadata;
 use crate::responses_retry::ResponsesStreamRequest;
 use crate::responses_retry::ResponsesStreamRetryState;
 use crate::responses_retry::handle_response_stream_error;
-use crate::responses_retry::terminal_error_event;
 use crate::session::RequestEffortUsage;
 use crate::session::SamplingInterrupt;
 use crate::session::session::Session;
 use crate::session::step_context::StepContext;
 use crate::session::turn_context::TurnContext;
-use omc_analytics::CompactionImplementation;
 use omc_analytics::CompactionPhase;
-use omc_analytics::CompactionReason;
-use omc_analytics::CompactionTrigger;
 use omc_async_utils::OrCancelExt;
 use omc_context_fragments::set_annotated_content;
 use omc_context_fragments::to_annotated_content;
@@ -65,7 +57,6 @@ use omc_protocol::models::FunctionCallOutputContentItem;
 #[cfg(test)]
 use omc_protocol::models::ImageReference;
 use omc_protocol::models::ResponseItem;
-use omc_protocol::protocol::EventMsg;
 use omc_protocol::protocol::TokenUsage;
 use omc_protocol::protocol::TruncationPolicy;
 use omc_rollout_trace::InferenceTraceContext;
@@ -122,12 +113,6 @@ pub(crate) enum CompactionFallback {
     Skip,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum RemoteCompactionOutcome {
-    Completed(bool),
-    UnsupportedFallback,
-}
-
 pub(crate) fn is_remote_compaction_v2_unsupported_error(err: &CodexErr) -> bool {
     match err.details() {
         CodexErrorDetails::InvalidRequest(_) => true,
@@ -144,112 +129,24 @@ pub(crate) fn is_remote_compaction_v2_unsupported_error(err: &CodexErr) -> bool 
     }
 }
 
+/// Executes one Remote V2 compaction attempt inside [`crate::compaction::CompactionCoordinator`]'s
+/// unified lifecycle envelope without firing hooks or emitting duplicate compaction items.
 #[allow(clippy::too_many_arguments)]
-pub(crate) async fn run_inline_remote_auto_compact_task(
-    sess: Arc<Session>,
-    step_context: Arc<StepContext>,
-    replacement_step_context: Arc<StepContext>,
-    client_session: &mut ModelClientSession,
-    world_state: Arc<WorldState>,
-    reason: CompactionReason,
-    phase: CompactionPhase,
-    candidate: Option<Box<BackgroundCompactionCandidate>>,
-    fallback: CompactionFallback,
-) -> CodexResult<RemoteCompactionOutcome> {
-    let compaction_metadata = CompactionTurnMetadata::new(
-        CompactionTrigger::Auto,
-        reason,
-        CompactionImplementation::ResponsesCompactionV2,
-        phase,
-    );
-    run_remote_compact_task_inner(
-        &sess,
-        &step_context,
-        &replacement_step_context,
-        Some(client_session),
-        world_state,
-        compaction_metadata,
-        candidate,
-        fallback,
-    )
-    .await
-}
-
-pub(crate) async fn run_remote_compact_task(
-    sess: Arc<Session>,
-    step_context: Arc<StepContext>,
-    world_state: Arc<WorldState>,
-) -> CodexResult<RemoteCompactionOutcome> {
-    let compaction_metadata = CompactionTurnMetadata::new(
-        CompactionTrigger::Manual,
-        CompactionReason::UserRequested,
-        CompactionImplementation::ResponsesCompactionV2,
-        CompactionPhase::StandaloneTurn,
-    );
-    run_remote_compact_task_inner(
-        &sess,
-        &step_context,
-        &step_context,
-        /*client_session*/ None,
-        world_state,
-        compaction_metadata,
-        /*candidate*/ None,
-        CompactionFallback::Foreground,
-    )
-    .await
-}
-
-#[allow(clippy::too_many_arguments)]
-async fn run_remote_compact_task_inner(
+pub(crate) async fn execute_remote_compaction_attempt(
     sess: &Arc<Session>,
     step_context: &Arc<StepContext>,
     replacement_step_context: &Arc<StepContext>,
     client_session: Option<&mut ModelClientSession>,
     world_state: Arc<WorldState>,
     compaction_metadata: CompactionTurnMetadata,
+    started_item: Option<&TurnItem>,
     candidate: Option<Box<BackgroundCompactionCandidate>>,
     fallback: CompactionFallback,
-) -> CodexResult<RemoteCompactionOutcome> {
+) -> RemoteAttemptReport {
     let turn_context = &step_context.turn;
-    let trigger = compaction_metadata.trigger();
-    let reason = compaction_metadata.reason();
-    let implementation = compaction_metadata.implementation();
-    let phase = compaction_metadata.phase();
     let mut analytics_details = CompactionAnalyticsDetails {
         active_context_tokens_before: Some(sess.get_total_token_usage().await),
         ..Default::default()
-    };
-    let attempt = CompactionAnalyticsAttempt::begin(
-        sess.as_ref(),
-        turn_context.as_ref(),
-        trigger,
-        reason,
-        implementation,
-        phase,
-    )
-    .await;
-    let pre_compact_outcome = run_pre_compact_hooks(sess, turn_context, trigger).await;
-    match pre_compact_outcome {
-        PreCompactHookOutcome::Continue => {}
-        PreCompactHookOutcome::Stopped => {
-            let error = CodexErr::TurnAborted;
-            attempt
-                .track(
-                    sess.as_ref(),
-                    omc_analytics::CompactionStatus::Interrupted,
-                    Some(&error),
-                    analytics_details,
-                )
-                .await;
-            return Err(error);
-        }
-    }
-    let started_item = if candidate.is_none() && !sess.defer_compaction_start(turn_context, phase) {
-        let item = crate::compact::new_compaction_item(sess);
-        sess.emit_turn_item_started(turn_context, &item).await;
-        Some(item)
-    } else {
-        None
     };
     // Box the combined request/install future to keep it off the turn stack.
     let result = Box::pin(run_compaction(
@@ -260,7 +157,7 @@ async fn run_remote_compact_task_inner(
         &world_state,
         compaction_metadata,
         &mut analytics_details,
-        started_item.as_ref(),
+        started_item,
         candidate.map(|candidate| *candidate),
         fallback,
     ))
@@ -268,70 +165,24 @@ async fn run_remote_compact_task_inner(
     // Keep the registration through installation, not just through receiving the summary.
     let interrupted = SamplingInterrupt::enabled(turn_context)
         && SamplingInterrupt::unregister(sess, turn_context).await;
-    if matches!(result, Ok(false)) && !interrupted {
-        if let Some(item) = started_item {
-            sess.emit_turn_item_completed(turn_context, item).await;
+    let outcome = match result {
+        Ok(installed) => RemoteAttemptOutcome::Completed {
+            installed,
+            interrupted,
+        },
+        Err(err) if !interrupted && is_remote_compaction_v2_unsupported_error(&err) => {
+            tracing::warn!(
+                turn_id = %turn_context.sub_id,
+                error = %err,
+                "remote compaction v2 unsupported by upstream; downgrading session to local compaction"
+            );
+            RemoteAttemptOutcome::UnsupportedFallback(err)
         }
-        return Ok(RemoteCompactionOutcome::Completed(false));
-    }
-    let status = compaction_status_from_result(&result);
-    let codex_error = result.as_ref().err();
-    if let Err(err) = &result
-        && !interrupted
-        && is_remote_compaction_v2_unsupported_error(err)
-    {
-        tracing::warn!(
-            turn_id = %turn_context.sub_id,
-            error = %err,
-            "remote compaction v2 unsupported by upstream; downgrading session to local compaction"
-        );
-        sess.mark_remote_compaction_v2_unsupported();
-        if let Some(item) = started_item {
-            sess.emit_turn_item_completed(turn_context, item).await;
-        }
-        attempt
-            .track(sess.as_ref(), status, codex_error, analytics_details)
-            .await;
-        return Ok(RemoteCompactionOutcome::UnsupportedFallback);
-    }
-    if result.is_ok() && !interrupted {
-        let post_compact_outcome = run_post_compact_hooks(sess, turn_context, trigger).await;
-        if let PostCompactHookOutcome::Stopped = post_compact_outcome {
-            attempt
-                .track(sess.as_ref(), status, codex_error, analytics_details)
-                .await;
-            return Err(CodexErr::TurnAborted);
-        }
-    }
-    attempt
-        .track(sess.as_ref(), status, codex_error, analytics_details)
-        .await;
-    let result = if interrupted {
-        Err(CodexErr::TurnAborted)
-    } else {
-        result
+        Err(error) => RemoteAttemptOutcome::Failed { error, interrupted },
     };
-    let result = sess.finish_compaction(turn_context, phase, result);
-    match result {
-        Ok(installed) => Ok(RemoteCompactionOutcome::Completed(installed)),
-        Err(err)
-            if crate::tasks::ends_turn_as_interrupted(&err)
-                || matches!(phase, CompactionPhase::PostTurn) =>
-        {
-            Err(err)
-        }
-        Err(err) => {
-            sess.track_turn_codex_error(turn_context, &err);
-            // Pre-turn failures are reported by run_turn after preserving the incoming prompt.
-            if !matches!(phase, CompactionPhase::PreTurn) {
-                let event = EventMsg::Error(terminal_error_event(
-                    &err,
-                    Some("Error running remote compact task".to_string()),
-                ));
-                sess.send_event(turn_context, event).await;
-            }
-            Err(err)
-        }
+    RemoteAttemptReport {
+        outcome,
+        analytics_details,
     }
 }
 
@@ -640,7 +491,7 @@ fn build_v2_compacted_history(
         crate::context_manager::rejected_audio::checkpoint_input_has_no_file_error_sources(
             &prompt_input,
         );
-    let pending_sequence = crate::compact_pending_input::pending_mail_sequence(&prompt_input);
+    let pending_sequence = crate::compaction::pending_mail_sequence(&prompt_input);
     let mut selected = select_retained_items(
         &prompt_input,
         |item| {
@@ -666,7 +517,7 @@ fn build_v2_compacted_history(
             .compaction_without_file_error_sources = true;
     }
     let retained =
-        crate::compact_pending_input::insert_summary(retained, checkpoint, pending_sequence);
+        crate::compaction::insert_summary(retained, checkpoint, pending_sequence);
     (retained, retained_image_count)
 }
 

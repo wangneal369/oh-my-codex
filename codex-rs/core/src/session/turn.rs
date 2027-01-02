@@ -11,11 +11,9 @@ use crate::client::SamplingOptions;
 use crate::client_common::Prompt;
 use crate::client_common::ResponseEvent;
 use crate::client_common::SamplingStream;
-use crate::compact::run_inline_auto_compact_task;
 use crate::compact_remote_v2::BackgroundCompactionCandidate;
 use crate::compact_remote_v2::CompactionFallback;
-use crate::compact_remote_v2::RemoteCompactionOutcome;
-use crate::compact_remote_v2::run_inline_remote_auto_compact_task as run_inline_remote_auto_compact_task_v2;
+use crate::compaction::CompactionCoordinator;
 use crate::connectors;
 use crate::context::ContextualUserFragment;
 use crate::context::UserVerificationNotice;
@@ -70,7 +68,6 @@ use crate::stream_events_utils::last_assistant_message_from_item;
 use crate::stream_events_utils::mark_thread_memory_mode_polluted_if_external_context;
 use crate::stream_events_utils::raw_assistant_output_text_from_item;
 use crate::stream_events_utils::record_completed_response_item_with_finalized_facts;
-use crate::tasks::emit_compact_metric;
 use crate::tools::ToolRouter;
 use crate::tools::context::SharedTurnDiffTracker;
 use crate::tools::parallel::ToolCallRuntime;
@@ -102,7 +99,6 @@ use omc_file_system::find_nearest_ancestor_with_markers;
 use omc_history::ResponseItemEnvelope;
 use omc_hooks::SamplingKind;
 use omc_login::CodexAuth;
-use omc_model_provider::RemoteCompactionSupport;
 use omc_models_manager::EtagHint;
 use omc_protocol::config_types::AutoCompactTokenLimitScope;
 use omc_protocol::config_types::ModeKind;
@@ -388,10 +384,8 @@ pub(crate) async fn run_turn(
             .await;
         // Publish the failure only after prompt hooks finish, so clients cannot react to
         // an error by steering follow-up input into a turn still preserving its prompt.
-        let message_prefix = match sess.effective_remote_compaction_support(turn_context.as_ref()) {
-            RemoteCompactionSupport::V2 => Some("Error running remote compact task".to_string()),
-            RemoteCompactionSupport::Unsupported => None,
-        };
+        let message_prefix =
+            CompactionCoordinator::error_message_prefix(sess.as_ref(), turn_context.as_ref());
         sess.send_event(
             turn_context.as_ref(),
             EventMsg::Error(terminal_error_event(&err, message_prefix)),
@@ -1960,117 +1954,17 @@ async fn run_auto_compact(
     candidate: Option<Box<BackgroundCompactionCandidate>>,
     fallback: CompactionFallback,
 ) -> CodexResult<bool> {
-    let turn_context = &step_context.turn;
-    if !sess.inline_compaction_allowed(turn_context)? {
-        return Ok(false);
-    }
-    if matches!(phase, CompactionPhase::PreTurn)
-        && crate::guardian::is_basic_session_source(&turn_context.session_source)
-        && !crate::guardian::should_compact_guardian_input(sess)?
-    {
-        return Ok(false);
-    }
-    let world_state = Arc::new(
-        sess.build_world_state_for_step(&replacement_step_context, /*new_window*/ true)
-            .await?,
-    );
-    let _profile_guard = turn_context.turn_timing_state.begin_compaction();
-    let _compaction_span = trace_span!(
-        "codex.compaction",
-        codex.turn.phase = "compaction",
-        conversation.id = %sess.thread_id,
-        turn.id = %turn_context.sub_id,
-    );
-    // The previous model can summarize, but the incoming turn decides whether to reset.
-    if replacement_step_context
-        .turn
-        .config
-        .features
-        .enabled(Feature::TokenBudget)
-    {
-        // This reset has no provider send. Recheck after preparing its world state.
-        if !sess.inline_compaction_allowed(turn_context)? {
-            return Ok(false);
-        }
-        // Compaction is the reset request, so force a new context window
-        // instead of consuming a pending `new_context` tool request.
-        crate::compact_token_budget::run_inline_auto_compact_task(
-            Arc::clone(sess),
-            replacement_step_context,
-            world_state,
-        )
-        .await?;
-        return Ok(true);
-    }
-
-    match sess.effective_remote_compaction_support(turn_context) {
-        RemoteCompactionSupport::V2 => {
-            let has_candidate = candidate.is_some();
-            if !has_candidate {
-                emit_compact_metric(
-                    &sess.services.session_telemetry,
-                    "remote_v2",
-                    /*manual*/ false,
-                );
-            }
-            match run_inline_remote_auto_compact_task_v2(
-                Arc::clone(sess),
-                Arc::clone(&step_context),
-                Arc::clone(&replacement_step_context),
-                client_session,
-                Arc::clone(&world_state),
-                reason,
-                phase,
-                candidate,
-                fallback,
-            )
-            .await?
-            {
-                RemoteCompactionOutcome::Completed(installed) => {
-                    if has_candidate && installed {
-                        emit_compact_metric(
-                            &sess.services.session_telemetry,
-                            "remote_v2",
-                            /*manual*/ false,
-                        );
-                    }
-                    Ok(installed)
-                }
-                RemoteCompactionOutcome::UnsupportedFallback => {
-                    emit_compact_metric(
-                        &sess.services.session_telemetry,
-                        "local",
-                        /*manual*/ false,
-                    );
-                    run_inline_auto_compact_task(
-                        Arc::clone(sess),
-                        step_context,
-                        replacement_step_context,
-                        world_state,
-                        reason,
-                        phase,
-                    )
-                    .await
-                }
-            }
-        }
-        RemoteCompactionSupport::Unsupported => {
-            emit_compact_metric(
-                &sess.services.session_telemetry,
-                "local",
-                /*manual*/ false,
-            );
-            run_inline_auto_compact_task(
-                Arc::clone(sess),
-                step_context,
-                replacement_step_context,
-                world_state,
-                reason,
-                phase,
-            )
-            .await
-        }
-    }
+    CompactionCoordinator::run_inline_auto(
+        sess,
+        step_context,
+        replacement_step_context,
+        client_session,
+        reason,
+        phase,
+        candidate,
+        fallback,
+    )
+    .await
 }
 
 pub(super) fn collect_explicit_app_ids_from_skill_items(

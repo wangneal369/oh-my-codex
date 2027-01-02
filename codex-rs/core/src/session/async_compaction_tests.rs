@@ -175,13 +175,14 @@ async fn cancelled_turn_skips_launch_but_preserves_existing_work(trigger: Compac
         CompactionTrigger::Auto => {
             let candidate = take_ready(&sess, &turn).await.expect("published candidate");
             let mut client_session = sess.services.model_client.new_session();
-            assert_eq!(
-                crate::compact_remote_v2::run_inline_remote_auto_compact_task(
+            assert!(
+                crate::compaction::CompactionCoordinator::run_remote_with_world_state(
                     Arc::clone(&sess),
                     Arc::clone(&next_step),
                     next_step,
-                    &mut client_session,
+                    Some(&mut client_session),
                     world_state,
+                    CompactionTrigger::Auto,
                     CompactionReason::ContextLimit,
                     phase,
                     Some(candidate),
@@ -189,14 +190,20 @@ async fn cancelled_turn_skips_launch_but_preserves_existing_work(trigger: Compac
                 )
                 .await
                 .expect("optional adoption"),
-                crate::compact_remote_v2::RemoteCompactionOutcome::Completed(true),
             );
         }
         CompactionTrigger::Manual => {
-            crate::compact_remote_v2::run_remote_compact_task(
+            crate::compaction::CompactionCoordinator::run_remote_with_world_state(
                 Arc::clone(&sess),
+                Arc::clone(&next_step),
                 next_step,
+                /*client_session*/ None,
                 world_state,
+                CompactionTrigger::Manual,
+                CompactionReason::UserRequested,
+                CompactionPhase::StandaloneTurn,
+                /*candidate*/ None,
+                crate::compact_remote_v2::CompactionFallback::Foreground,
             )
             .await
             .expect("manual compaction reuses the completed request");
@@ -246,7 +253,7 @@ async fn root_only_controls_child_eligibility(root_only: bool) {
 }
 
 #[tokio::test]
-async fn unsupported_remote_v2_error_downgrades_and_runs_local_compaction() {
+async fn unsupported_remote_v2_error_downgrades_and_defers_local_compaction_to_foreground() {
     let phase = CompactionPhase::MidTurn;
     let server = responses::start_mock_server().await;
     let mut provider =
@@ -283,8 +290,8 @@ async fn unsupported_remote_v2_error_downgrades_and_runs_local_compaction() {
                 }
             })),
             responses::sse_response(responses::sse(vec![
-                responses::ev_assistant_message("local-bg-1", "LOCAL_BG_SUMMARY"),
-                responses::ev_completed("local-bg-done"),
+                responses::ev_assistant_message("local-fg-1", "LOCAL_FG_SUMMARY"),
+                responses::ev_completed("local-fg-done"),
             ])),
         ],
     )
@@ -342,23 +349,33 @@ async fn unsupported_remote_v2_error_downgrades_and_runs_local_compaction() {
         RemoteCompactionSupport::Unsupported
     );
     assert!(!enabled(&sess, &turn));
-    let requests = request.requests();
+    // Background task must not run Local Compaction out-of-band or mutate active history.
     assert_eq!(
-        requests.len(),
-        2,
-        "expected remote v2 attempt followed immediately by local compaction"
+        request.requests().len(),
+        1,
+        "background unsupported error should abort without running out-of-band local compaction"
     );
+    let history_before_fg = sess.clone_history().await;
+    assert_eq!(history_before_fg.raw_items().count(), 1);
+
+    // Next safe foreground checkpoint sees the cached downgrade and runs Local Compaction cleanly.
+    Arc::clone(&sess)
+        .run_manual_compaction(Arc::clone(&turn), CancellationToken::new())
+        .await
+        .expect("foreground local compaction succeeds");
+    let requests = request.requests();
+    assert_eq!(requests.len(), 2);
     assert_eq!(requests[0].inputs_of_type("compaction_trigger").len(), 1);
     assert!(
         requests[1].inputs_of_type("compaction_trigger").is_empty()
             && requests[1].has_content_kinds(&["compaction.prompt"]),
-        "fallback request should run local compaction"
+        "foreground checkpoint should go straight to local compaction without compaction_trigger"
     );
     let history = sess.clone_history().await;
     let has_summary = history.raw_items().any(|item| match item {
         ResponseItem::Message { content, .. } => content.iter().any(|part| match part {
             ContentItem::InputText { text } | ContentItem::OutputText { text, .. } => {
-                text.contains("LOCAL_BG_SUMMARY")
+                text.contains("LOCAL_FG_SUMMARY")
             }
             _ => false,
         }),
@@ -366,7 +383,7 @@ async fn unsupported_remote_v2_error_downgrades_and_runs_local_compaction() {
     });
     assert!(
         has_summary,
-        "expected local compaction summary to be installed in session history"
+        "expected foreground local compaction summary to be installed in session history"
     );
     shutdown(&sess).await;
 }
