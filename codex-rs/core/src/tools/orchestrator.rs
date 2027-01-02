@@ -367,6 +367,7 @@ impl ToolOrchestrator {
                 let CodexErrorDetails::Sandbox(SandboxErr::Denied {
                     output,
                     network_policy_decision,
+                    ..
                 }) = err.details()
                 else {
                     let err = ToolError::Codex(err);

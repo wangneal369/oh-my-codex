@@ -41,6 +41,14 @@ pub type Result<T> = std::result::Result<T, CodexErr>;
 /// Limit UI error messages to a reasonable size while keeping useful context.
 const ERROR_MESSAGE_UI_MAX_BYTES: usize = 2 * 1024;
 
+/// Owned classification of a detected sandbox denial carried across the error seam.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SandboxDenialDetails {
+    pub backend: &'static str,
+    pub reason: &'static str,
+    pub denied_path: Option<String>,
+}
+
 #[derive(Error, Debug)]
 pub enum SandboxErr {
     /// Error from sandbox execution
@@ -51,6 +59,7 @@ pub enum SandboxErr {
     Denied {
         output: Box<ExecToolCallOutput>,
         network_policy_decision: Option<NetworkPolicyDecisionPayload>,
+        denial: Option<SandboxDenialDetails>,
     },
 
     /// Error from linux seccomp filter setup

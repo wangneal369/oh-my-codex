@@ -14,16 +14,18 @@ fn junction_name_for_path(path: &Path) -> String {
     format!("{:x}", hasher.finish())
 }
 
-fn junction_root_for_userprofile(userprofile: &str) -> PathBuf {
-    PathBuf::from(userprofile)
-        .join(".omc")
-        .join(".sandbox")
-        .join("cwd")
+fn junction_root_from_env(omc_home: Option<&str>, userprofile: Option<&str>) -> Option<PathBuf> {
+    let home_root = match omc_home.map(str::trim).filter(|val| !val.is_empty()) {
+        Some(omc_home) => PathBuf::from(omc_home),
+        None => PathBuf::from(userprofile?).join(omc_utils_home_dir::OMC_DIR_NAME),
+    };
+    Some(home_root.join(".sandbox").join("cwd"))
 }
 
 pub fn create_cwd_junction(requested_cwd: &Path, log_dir: Option<&Path>) -> Option<PathBuf> {
-    let userprofile = std::env::var("USERPROFILE").ok()?;
-    let junction_root = junction_root_for_userprofile(&userprofile);
+    let omc_home = std::env::var(omc_utils_home_dir::OMC_HOME_ENV_VAR).ok();
+    let userprofile = std::env::var("USERPROFILE").ok();
+    let junction_root = junction_root_from_env(omc_home.as_deref(), userprofile.as_deref())?;
     if let Err(err) = std::fs::create_dir_all(&junction_root) {
         log_note(
             &format!(
@@ -141,14 +143,26 @@ pub fn create_cwd_junction(requested_cwd: &Path, log_dir: Option<&Path>) -> Opti
 
 #[cfg(test)]
 mod tests {
-    use super::junction_root_for_userprofile;
+    use super::junction_root_from_env;
     use std::path::PathBuf;
 
     #[test]
-    fn junction_root_uses_omc_sandbox_dir() {
+    fn junction_root_uses_omc_home_when_set() {
         assert_eq!(
-            junction_root_for_userprofile(r"C:\Users\person"),
-            PathBuf::from(r"C:\Users\person\.omc\.sandbox\cwd"),
+            junction_root_from_env(Some(r"D:\custom-omc"), Some(r"C:\Users\person")),
+            Some(PathBuf::from(r"D:\custom-omc\.sandbox\cwd")),
+        );
+    }
+
+    #[test]
+    fn junction_root_falls_back_to_userprofile_omc_sandbox_dir() {
+        assert_eq!(
+            junction_root_from_env(/*omc_home*/ None, Some(r"C:\Users\person")),
+            Some(PathBuf::from(r"C:\Users\person\.omc\.sandbox\cwd")),
+        );
+        assert_eq!(
+            junction_root_from_env(Some("  "), Some(r"C:\Users\person")),
+            Some(PathBuf::from(r"C:\Users\person\.omc\.sandbox\cwd")),
         );
     }
 }

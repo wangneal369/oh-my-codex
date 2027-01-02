@@ -40,12 +40,9 @@ pub use thread_input::InputWaitOutcome;
 mod turn_extension_data;
 pub use agent::helper_daybreak::queue::QueuedDaybreak;
 pub use turn_extension_data::WithTurnExtensionData;
-mod compact_model_fallback;
-mod compact_pending_input;
 mod compact_remote_history;
 mod compact_remote_v2;
-mod compact_retained_tool_outputs;
-mod compact_token_budget;
+pub(crate) mod compaction;
 mod thread_startup_metadata;
 pub use agent::control::GuardianRootEvidence;
 /// Catalog handle installed in each thread's extension data before startup callbacks.
@@ -118,6 +115,8 @@ mod environment_selection;
 pub mod exec;
 pub mod exec_env;
 mod exec_policy;
+mod home_instructions;
+pub use home_instructions::CodexHomeUserInstructionsProvider;
 #[cfg(test)]
 mod git_info_tests;
 mod guardian;

@@ -6,7 +6,7 @@ use super::WorldStateUpdate;
 use crate::context::ContextualUserFragment;
 use omc_prompts::ResolvedCollaborationModeMessages;
 use omc_prompts::ResolvedModelMessages;
-use omc_prompts::without_update_plan_instructions;
+use omc_prompts::BaseInstructionsResolver;
 use omc_protocol::config_types::ModeKind;
 use omc_protocol::config_types::Settings;
 use omc_protocol::models::ContentItem;
@@ -62,7 +62,7 @@ impl CollaborationModeState {
                 }
             };
             if builtin {
-                without_update_plan_instructions(&instructions)
+                BaseInstructionsResolver::strip_update_plan_guidance(&instructions)
             } else {
                 instructions
             }

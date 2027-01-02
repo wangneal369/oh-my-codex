@@ -142,6 +142,25 @@ pub fn format_exec_output_str(
     formatted_truncate_text(&content, truncation_policy)
 }
 
+/// Map active approval policy and feature flags to the model-facing sandbox denial recovery mode.
+pub(crate) fn sandbox_denial_recovery(
+    approval_policy: omc_protocol::protocol::AskForApproval,
+    exec_permission_approvals_enabled: bool,
+) -> omc_sandboxing::SandboxDenialRecovery {
+    if crate::exec_policy::prompt_is_rejected_by_policy(
+        approval_policy,
+        /*prompt_is_rule*/ false,
+    )
+    .is_some()
+    {
+        omc_sandboxing::SandboxDenialRecovery::PolicyDisallowsEscalation
+    } else if exec_permission_approvals_enabled {
+        omc_sandboxing::SandboxDenialRecovery::EscalationWithAdditionalPermissions
+    } else {
+        omc_sandboxing::SandboxDenialRecovery::EscalationOnly
+    }
+}
+
 /// Extracts exec output content and prepends a timeout message if the command timed out.
 fn build_content_with_timeout(exec_output: &ExecToolCallOutput) -> String {
     if exec_output.timed_out {

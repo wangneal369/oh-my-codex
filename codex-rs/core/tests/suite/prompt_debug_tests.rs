@@ -11,7 +11,7 @@ use omc_extension_api::RenderedWorldStateFragment;
 use omc_extension_api::WorldStateContributionInput;
 use omc_extension_api::WorldStateSectionContribution;
 use omc_extension_api::input_text;
-use omc_home::CodexHomeUserInstructionsProvider;
+use omc_core::CodexHomeUserInstructionsProvider;
 use omc_protocol::models::ContentItem;
 use omc_protocol::models::ResponseItem;
 use omc_protocol::user_input::UserInput;

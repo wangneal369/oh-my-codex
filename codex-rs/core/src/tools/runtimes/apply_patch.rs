@@ -28,7 +28,7 @@ use omc_protocol::protocol::FileChange;
 use omc_sandboxing::SandboxDenial;
 use omc_sandboxing::SandboxType;
 use omc_sandboxing::SandboxablePreference;
-use omc_sandboxing::is_likely_executor_managed_sandbox_denied;
+use omc_sandboxing::detect_executor_managed_sandbox_denial;
 use omc_sandboxing::policy_transforms::effective_permission_profile;
 use omc_utils_path_uri::PathUri;
 use std::sync::Arc;
@@ -233,19 +233,23 @@ impl ToolRuntime<ApplyPatchRequest, ApplyPatchRuntimeOutput> for ApplyPatchRunti
             duration: started_at.elapsed(),
             timed_out: false,
         };
-        let sandbox_denied = if local_backend == SandboxType::None {
+        let denial = if local_backend == SandboxType::None {
             // TODO(iceweasel): Report executor filesystem sandbox backends like process/start so
             // executor-managed apply_patch denials can emit backend-specific violation telemetry.
-            attempt.sandbox_requested && is_likely_executor_managed_sandbox_denied(&output)
+            attempt
+                .sandbox_requested
+                .then(|| detect_executor_managed_sandbox_denial(&output))
+                .flatten()
         } else {
             SandboxDenial::detect(local_backend, &output)
                 .inspect(SandboxDenial::record)
-                .is_some()
+                .map(|denial| denial.into_details())
         };
-        if sandbox_denied {
+        if let Some(denial) = denial {
             return Err(ToolError::Codex(CodexErr::Sandbox(SandboxErr::Denied {
                 output: Box::new(output),
                 network_policy_decision: None,
+                denial: Some(denial),
             })));
         }
         Ok(ApplyPatchRuntimeOutput {

@@ -15,7 +15,7 @@ use omc_features::Feature;
 use omc_history::InitialHistory;
 use omc_history::ResumedHistory;
 use omc_history::RolloutItem;
-use omc_home::CodexHomeUserInstructionsProvider;
+use omc_core::CodexHomeUserInstructionsProvider;
 use omc_protocol::ThreadId;
 use omc_protocol::config_types::TrustLevel;
 use omc_protocol::error::CodexErrorDetails;

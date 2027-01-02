@@ -8,11 +8,10 @@ use omc_extension_api::LoadInstructionsFuture;
 use omc_extension_api::LoadedUserInstructions;
 use omc_extension_api::UserInstructionsProvider;
 use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_home_dir::DEFAULT_AGENTS_MD_FILENAME;
+use omc_utils_home_dir::LOCAL_AGENTS_MD_FILENAME;
 
-const DEFAULT_AGENTS_MD_FILENAME: &str = "AGENTS.md";
-const LOCAL_AGENTS_MD_FILENAME: &str = "AGENTS.override.md";
-
-/// Loads user instructions from a Codex home directory.
+/// Loads user instructions from an OMC home directory.
 #[derive(Clone, Debug)]
 pub struct CodexHomeUserInstructionsProvider {
     codex_home: AbsolutePathBuf,
@@ -29,7 +28,7 @@ struct InstructionsState {
 }
 
 impl CodexHomeUserInstructionsProvider {
-    /// Creates a provider rooted at the supplied absolute Codex home directory.
+    /// Creates a provider rooted at the supplied absolute OMC home directory.
     pub fn new(codex_home: AbsolutePathBuf) -> Self {
         Self {
             codex_home,
@@ -110,4 +109,5 @@ impl UserInstructionsProvider for CodexHomeUserInstructionsProvider {
 }
 
 #[cfg(test)]
+#[path = "home_instructions_tests.rs"]
 mod tests;

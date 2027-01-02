@@ -20,10 +20,7 @@
 use crate::config::Config;
 use crate::context::UserInstructions as ContextUserInstructions;
 use crate::environment_selection::TurnEnvironmentSnapshot;
-use omc_config::ConfigLayerSource;
-use omc_config::default_project_root_markers;
-use omc_config::merge_toml_values;
-use omc_config::project_root_markers_from_config;
+use omc_config::project_root_markers_from_layer_stack;
 use omc_exec_server::ExecutorFileSystem;
 use omc_exec_server::GetMetadataOptions;
 use omc_exec_server::ReadFileOptions;
@@ -42,13 +39,12 @@ use std::io;
 use std::time::Duration;
 use tokio::time::Instant;
 use tokio::time::timeout_at;
-use toml::Value as TomlValue;
 use tracing::error;
 
 /// Default filename scanned for AGENTS.md instructions.
-pub const DEFAULT_AGENTS_MD_FILENAME: &str = "AGENTS.md";
+pub use omc_utils_home_dir::DEFAULT_AGENTS_MD_FILENAME;
 /// Preferred local override for AGENTS.md instructions.
-pub const LOCAL_AGENTS_MD_FILENAME: &str = "AGENTS.override.md";
+pub use omc_utils_home_dir::LOCAL_AGENTS_MD_FILENAME;
 
 /// When both user and project AGENTS.md docs are present, they will be
 /// concatenated with the following separator.
@@ -262,21 +258,7 @@ async fn agents_md_paths(
 ) -> io::Result<Vec<PathUri>> {
     let dir = cwd.clone();
 
-    let mut merged = TomlValue::Table(toml::map::Map::new());
-    for layer in config.config_layer_stack.layers_low_to_high() {
-        if matches!(layer.name, ConfigLayerSource::Project { .. }) {
-            continue;
-        }
-        merge_toml_values(&mut merged, &layer.config);
-    }
-    let project_root_markers = match project_root_markers_from_config(&merged) {
-        Ok(Some(markers)) => markers,
-        Ok(None) => default_project_root_markers(),
-        Err(err) => {
-            tracing::warn!("invalid project_root_markers: {err}");
-            default_project_root_markers()
-        }
-    };
+    let project_root_markers = project_root_markers_from_layer_stack(&config.config_layer_stack);
     let filenames = candidate_filenames(config, cwd);
     match batched_instruction_paths(fs, cwd, &project_root_markers, &filenames, sandbox).await {
         Ok(paths) => return Ok(paths),

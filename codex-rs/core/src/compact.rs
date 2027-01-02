@@ -8,8 +8,8 @@ use crate::client::ModelClientSession;
 use crate::client::SamplingOptions;
 use crate::client_common::ResponseEvent;
 use crate::client_common::SamplingEvent;
-use crate::compact_pending_input::is_retained_pending_mail;
 use crate::compact_remote_v2::retained_client_items;
+use crate::compaction::is_retained_pending_mail;
 use crate::context::BaseInstructionsFragment;
 use crate::context::CompactionSummary;
 use crate::context::ContextualUserFragment;
@@ -17,16 +17,11 @@ use crate::context::world_state::ActiveInputContext;
 use crate::context::world_state::WorldState;
 use crate::context::world_state::WorldStateSnapshot;
 use crate::context_manager::ContextManager;
-use crate::hook_runtime::PostCompactHookOutcome;
-use crate::hook_runtime::PreCompactHookOutcome;
-use crate::hook_runtime::run_post_compact_hooks;
-use crate::hook_runtime::run_pre_compact_hooks;
 use crate::responses_metadata::CodexResponsesMetadata;
 use crate::responses_metadata::CompactionTurnMetadata;
 use crate::responses_retry::ResponsesStreamRequest;
 use crate::responses_retry::ResponsesStreamRetryState;
 use crate::responses_retry::handle_response_stream_error;
-use crate::responses_retry::terminal_error_event;
 use crate::session::FileAudioDurations;
 use crate::session::RequestEffortUsage;
 use crate::session::session::Session;
@@ -61,7 +56,6 @@ use omc_protocol::models::ContentItem;
 use omc_protocol::models::ContentItemKind;
 use omc_protocol::models::ContentItemMetadata;
 use omc_protocol::models::ResponseItem;
-use omc_protocol::protocol::EventMsg;
 use omc_rollout_trace::InferenceTraceContext;
 use omc_utils_output_truncation::approx_token_count;
 use tracing::error;
@@ -134,153 +128,43 @@ fn assemble_compaction_history(
         .collect()
 }
 
-pub(crate) async fn run_inline_auto_compact_task(
-    sess: Arc<Session>,
-    step_context: Arc<StepContext>,
-    replacement_step_context: Arc<StepContext>,
-    world_state: Arc<WorldState>,
-    reason: CompactionReason,
-    phase: CompactionPhase,
-) -> CodexResult<bool> {
-    run_compact_task_inner(
-        sess,
-        step_context,
-        replacement_step_context,
-        world_state,
-        CompactionTurnMetadata::new(
-            CompactionTrigger::Auto,
-            reason,
-            CompactionImplementation::Responses,
-            phase,
-        ),
-    )
-    .await
-}
-
+#[cfg(test)]
 pub(crate) async fn run_compact_task(
     sess: Arc<Session>,
     step_context: Arc<StepContext>,
     world_state: Arc<WorldState>,
 ) -> CodexResult<()> {
-    run_compact_task_inner(
-        sess.clone(),
-        Arc::clone(&step_context),
+    crate::compaction::CompactionCoordinator::run_local_with_world_state(
+        sess,
         step_context,
         world_state,
-        CompactionTurnMetadata::new(
-            CompactionTrigger::Manual,
-            CompactionReason::UserRequested,
-            CompactionImplementation::Responses,
-            CompactionPhase::StandaloneTurn,
-        ),
     )
-    .await?;
-    Ok(())
+    .await
 }
 
-async fn run_compact_task_inner(
+pub(crate) async fn execute_local_compaction_attempt(
     sess: Arc<Session>,
     step_context: Arc<StepContext>,
     replacement_step_context: Arc<StepContext>,
     world_state: Arc<WorldState>,
     compaction_metadata: CompactionTurnMetadata,
-) -> CodexResult<bool> {
-    let turn_context = Arc::clone(&step_context.turn);
-    let trigger = compaction_metadata.trigger();
-    let reason = compaction_metadata.reason();
-    let phase = compaction_metadata.phase();
-    let attempt = CompactionAnalyticsAttempt::begin(
-        sess.as_ref(),
-        turn_context.as_ref(),
-        trigger,
-        reason,
-        CompactionImplementation::Responses,
-        phase,
-    )
-    .await;
-    let pre_compact_outcome = run_pre_compact_hooks(&sess, &turn_context, trigger).await;
-    match pre_compact_outcome {
-        PreCompactHookOutcome::Continue => {}
-        PreCompactHookOutcome::Stopped => {
-            let error = CodexErr::TurnAborted;
-            attempt
-                .track(
-                    sess.as_ref(),
-                    CompactionStatus::Interrupted,
-                    Some(&error),
-                    CompactionAnalyticsDetails::default(),
-                )
-                .await;
-            return Err(error);
-        }
-    }
-    let result = run_compact_task_inner_impl(
-        Arc::clone(&sess),
-        step_context,
-        replacement_step_context,
-        world_state,
-        compaction_metadata,
-    )
-    .await;
-    let status = compaction_status_from_result(&result);
-    let codex_error = result.as_ref().err();
-    if result.is_ok() {
-        let post_compact_outcome = run_post_compact_hooks(&sess, &turn_context, trigger).await;
-        if let PostCompactHookOutcome::Stopped = post_compact_outcome {
-            attempt
-                .track(
-                    sess.as_ref(),
-                    status,
-                    codex_error,
-                    CompactionAnalyticsDetails::default(),
-                )
-                .await;
-            return Err(CodexErr::TurnAborted);
-        }
-    }
-    attempt
-        .track(
-            sess.as_ref(),
-            status,
-            codex_error,
-            CompactionAnalyticsDetails::default(),
-        )
-        .await;
-    // Keep an installed checkpoint and its analytics. An inline stop hands control
-    // back to the root if the deadline permits its final answer.
-    let result = sess.finish_compaction(&turn_context, phase, result.map(|_| true));
-    if let Err(err) = &result
-        && !matches!(phase, CompactionPhase::PostTurn)
-        && !matches!(err.details(), CodexErrorDetails::Interrupted)
-        && !crate::tasks::ends_turn_as_interrupted(err)
-    {
-        sess.track_turn_codex_error(turn_context.as_ref(), err);
-        // Pre-turn failures are reported after preserving the incoming prompt.
-        if !matches!(phase, CompactionPhase::PreTurn) {
-            let event = EventMsg::Error(terminal_error_event(err, /*message_prefix*/ None));
-            sess.send_event(&turn_context, event).await;
-        }
-    }
-    result
-}
-
-async fn run_compact_task_inner_impl(
-    sess: Arc<Session>,
-    step_context: Arc<StepContext>,
-    replacement_step_context: Arc<StepContext>,
-    world_state: Arc<WorldState>,
-    compaction_metadata: CompactionTurnMetadata,
+    existing_compaction_item: Option<TurnItem>,
 ) -> CodexResult<String> {
     let turn_context = Arc::clone(&step_context.turn);
     let mut request = crate::hook_runtime::sampling::SamplingRequest::new(
         omc_hooks::SamplingKind::ForegroundCompaction,
     );
-    let compaction_item = new_compaction_item(&sess);
-    let defer_start = sess.defer_compaction_start(&turn_context, compaction_metadata.phase());
-    if !defer_start {
-        sess.emit_turn_item_started(&turn_context, &compaction_item)
-            .await;
-    }
+    let (compaction_item, defer_start) = match existing_compaction_item {
+        Some(item) => (item, false),
+        None => {
+            let item = new_compaction_item(&sess);
+            let defer = sess.defer_compaction_start(&turn_context, compaction_metadata.phase());
+            if !defer {
+                sess.emit_turn_item_started(&turn_context, &item).await;
+            }
+            (item, defer)
+        }
+    };
     let prompt = RenderedFragment::new(
         "user",
         AnnotatedContent::text(
@@ -445,7 +329,7 @@ async fn run_compact_task_inner_impl(
     }
     // Use the final compactor input, so an overflow retry cannot restore discarded input.
     let pending_sequence =
-        crate::compact_pending_input::pending_mail_sequence(history.annotated_items());
+        crate::compaction::pending_mail_sequence(history.annotated_items());
     if let Some(first) = pending_sequence {
         let summary = new_history
             .pop()
@@ -473,7 +357,7 @@ async fn run_compact_task_inner_impl(
             &history.file_audio_durations,
         );
         new_history =
-            crate::compact_pending_input::insert_summary(new_history, summary, pending_sequence);
+            crate::compaction::insert_summary(new_history, summary, pending_sequence);
     }
     let (new_history, world_state_baseline, (window_number, window_ids)) =
         build_compaction_replacement_history(
@@ -720,7 +604,7 @@ pub(crate) fn insert_initial_context_before_last_real_user_or_summary(
     let mut last_user_or_summary_index = None;
     let mut last_real_user_index = None;
     for (i, item) in compacted_history.iter().enumerate().rev() {
-        if crate::compact_retained_tool_outputs::is_retained_tool_output(item)
+        if crate::compaction::is_retained_tool_output(item)
             || is_real_user_or_agent_message(&item.item)
         {
             last_real_user_index = Some(i);

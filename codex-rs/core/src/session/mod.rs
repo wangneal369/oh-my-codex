@@ -116,7 +116,8 @@ use omc_otel::current_span_trace_id;
 use omc_otel::current_span_w3c_trace_context;
 use omc_otel::set_parent_from_w3c_trace_context;
 use omc_prompts::ResolvedModelMessages;
-use omc_prompts::render_model_instructions;
+use omc_prompts::BaseInstructionsResolver;
+use omc_prompts::EffectiveInstructionCapabilities;
 use omc_protocol::ResponseUsageMetadata;
 use omc_protocol::SessionId;
 use omc_protocol::ThreadId;
@@ -141,7 +142,6 @@ use omc_protocol::items::UserMessageItem;
 use omc_protocol::models::ActivePermissionProfile;
 use omc_protocol::models::AdditionalPermissionProfile;
 use omc_protocol::models::BaseInstructions;
-use omc_protocol::models::BaseInstructionsProvenance;
 use omc_protocol::models::ContentItem;
 use omc_protocol::models::ContentItemKind;
 use omc_protocol::models::ContentItemMetadata;
@@ -1152,7 +1152,7 @@ impl Session {
             .base_instructions
             .clone()
             .or_else(|| conversation_history.get_base_instructions().map(|s| s.text))
-            .unwrap_or_else(|| render_model_instructions(&model_info));
+            .unwrap_or_else(|| BaseInstructionsResolver::render_raw(&model_info));
 
         // A fork records its initial catalog in the new thread's creation metadata.
         let dynamic_tools = if dynamic_tools.is_empty()
@@ -1570,24 +1570,6 @@ impl SessionIo {
     pub(crate) async fn agent_status(&self) -> AgentStatus {
         self.agent_status.borrow().clone()
     }
-}
-
-/// Render Codex-owned base instructions for the active turn's tool capabilities.
-pub(super) fn render_model_prompt_instructions(
-    instructions: &str,
-    update_plan_enabled: bool,
-    model_catalog_present: bool,
-    model_info: &ModelInfo,
-) -> String {
-    let mut text = if !update_plan_enabled && !model_catalog_present {
-        omc_prompts::without_update_plan_instructions(instructions)
-    } else {
-        instructions.to_owned()
-    };
-    if model_info.apply_patch_tool_type.is_none() {
-        text = omc_prompts::without_apply_patch_instructions(&text);
-    }
-    text
 }
 
 /// Generate a core submission ID. App-server exposes submission IDs that
@@ -2057,11 +2039,17 @@ impl Session {
         if self.current_window_uses_incremental_tools(step).await {
             None
         } else {
-            Some(
-                self.get_prompt_base_instructions(&step.settings.model_info)
-                    .await,
-            )
+            Some(self.get_prompt_base_instructions_for_step(step).await)
         }
+    }
+
+    /// Render the request copy aligned with the step's finalized `ToolRouter` exposure.
+    pub(crate) async fn get_prompt_base_instructions_for_step(
+        &self,
+        step: &StepContext,
+    ) -> BaseInstructions {
+        let instructions = self.get_base_instructions().await;
+        BaseInstructionsResolver::resolve(&instructions, step.instruction_capabilities())
     }
 
     /// Render the request copy without changing instructions persisted or inherited by forks.
@@ -2071,22 +2059,12 @@ impl Session {
     ) -> BaseInstructions {
         let config = self.get_config().await;
         let instructions = self.get_base_instructions().await;
-        if matches!(
-            instructions.provenance,
-            Some(BaseInstructionsProvenance::Model { .. })
-        ) {
-            BaseInstructions {
-                text: render_model_prompt_instructions(
-                    &instructions.text,
-                    config.update_plan_enabled,
-                    config.model_catalog.is_some(),
-                    model_info,
-                ),
-                ..instructions
-            }
-        } else {
-            instructions
-        }
+        let capabilities = EffectiveInstructionCapabilities::from_model_and_config(
+            model_info,
+            config.update_plan_enabled,
+            config.model_catalog.is_some(),
+        );
+        BaseInstructionsResolver::resolve(&instructions, capabilities)
     }
 
     // Merges connector IDs into the session-level explicit connector selection.

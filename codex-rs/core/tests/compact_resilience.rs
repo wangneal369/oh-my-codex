@@ -39,9 +39,29 @@ fn openai_model_provider(server: &MockServer) -> ModelProviderInfo {
 async fn run_manual_compact_assert_no_errors(test: &core_test_support::test_codex::TestCodex) {
     test.codex.submit(Op::Compact).await.expect("submit compact");
     let mut errors = Vec::new();
+    let mut compaction_started = 0usize;
+    let mut compaction_completed = 0usize;
     wait_for_event(&test.codex, |event| match event {
         EventMsg::Error(err) => {
             errors.push(err.message.clone());
+            false
+        }
+        EventMsg::ItemStarted(started)
+            if matches!(
+                started.item,
+                omc_protocol::items::TurnItem::ContextCompaction(_)
+            ) =>
+        {
+            compaction_started += 1;
+            false
+        }
+        EventMsg::ItemCompleted(completed)
+            if matches!(
+                completed.item,
+                omc_protocol::items::TurnItem::ContextCompaction(_)
+            ) =>
+        {
+            compaction_completed += 1;
             false
         }
         EventMsg::TurnComplete(_) => true,
@@ -49,6 +69,14 @@ async fn run_manual_compact_assert_no_errors(test: &core_test_support::test_code
     })
     .await;
     assert!(errors.is_empty(), "unexpected errors: {errors:?}");
+    assert_eq!(
+        compaction_started, 1,
+        "expected exactly one ContextCompaction ItemStarted per compaction turn"
+    );
+    assert_eq!(
+        compaction_completed, 1,
+        "expected exactly one ContextCompaction ItemCompleted per compaction turn"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

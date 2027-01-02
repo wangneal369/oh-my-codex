@@ -414,10 +414,15 @@ impl UnifiedExecProcess {
             aggregated_output: StreamOutput::new(text.to_string()),
             ..Default::default()
         };
-        let likely_sandbox_denial = SandboxDenial::detect(sandbox_type, &exec_output)
+        let denial = SandboxDenial::detect(sandbox_type, &exec_output)
             .inspect(SandboxDenial::record)
-            .is_some();
-        if executor_reported_denial || likely_sandbox_denial {
+            .map(|denial| denial.into_details())
+            .or_else(|| {
+                executor_reported_denial
+                    .then(|| omc_sandboxing::detect_executor_managed_sandbox_denial(&exec_output))
+                    .flatten()
+            });
+        if executor_reported_denial || denial.is_some() {
             let snippet = formatted_truncate_text(
                 text,
                 TruncationPolicy::Tokens(UNIFIED_EXEC_OUTPUT_MAX_TOKENS),
@@ -427,7 +432,11 @@ impl UnifiedExecProcess {
             } else {
                 snippet
             };
-            return Err(UnifiedExecError::sandbox_denied(message, exec_output));
+            return Err(UnifiedExecError::sandbox_denied(
+                message,
+                exec_output,
+                denial,
+            ));
         }
         Ok(())
     }

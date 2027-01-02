@@ -21,8 +21,6 @@ use anyhow::ensure;
 use omc_network_proxy::ManagedNetworkSandboxContext;
 use omc_protocol::models::PermissionProfile;
 use omc_utils_absolute_path::AbsolutePathBuf;
-#[cfg(windows)]
-use omc_utils_absolute_path::AbsolutePathBufGuard;
 use omc_windows_sandbox::environment_transport;
 use serde::Deserialize;
 use serde::Serialize;
@@ -96,13 +94,7 @@ pub fn create_command_args(args: CreateMxcCommandArgsParams<'_>) -> Result<Vec<S
     )?;
     // The workload environment can omit or override the host's OMC_HOME.
     #[cfg(windows)]
-    let codex_home = match std::env::var("OMC_HOME").as_deref() {
-        Ok(home) if !home.is_empty() => std::fs::canonicalize(home)
-            .ok()
-            .filter(|home| home.is_dir()),
-        _ => AbsolutePathBufGuard::home_directory().map(|home| home.join(".omc")),
-    }
-    .and_then(|home| AbsolutePathBuf::from_absolute_path(home).ok());
+    let codex_home = omc_utils_home_dir::find_codex_home().ok();
     #[cfg(not(windows))]
     let codex_home: Option<AbsolutePathBuf> = None;
     Ok(std::iter::once(CODEX_WINDOWS_MXC_ARG1)

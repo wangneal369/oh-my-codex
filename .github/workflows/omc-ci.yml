@@ -111,8 +111,10 @@ jobs:
           set -euo pipefail
           cargo test -p omc-apply-patch
           cargo test -p omc-skills
+          cargo test -p omc-utils-home-dir
           cargo test -p omc-arg0
           cargo test -p omc-protocol --lib permissions::
+          cargo test -p omc-protocol --lib error::
           cargo test -p omc-features
           cargo test -p omc-skills-extension --lib
           cargo test -p omc-model-provider-info
@@ -143,8 +145,8 @@ jobs:
         working-directory: codex-rs
         run: |
           set -euo pipefail
-          cargo test -p omc-prompts -p omc-core --lib -- apply_patch_instructions
-          cargo test -p omc-core --lib -- input_budget base_instructions model_instructions compact:: compact_remote_v2:: session::async_compaction:: context_manager::history:: unified_exec:: agents_md::
+          cargo test -p omc-prompts
+          cargo test -p omc-core --lib -- input_budget base_instructions model_instructions compact:: compaction:: compact_remote_v2:: session::async_compaction:: context_manager::history:: unified_exec:: agents_md:: home_instructions:: tools::events::
 
       - name: Run omc-core standalone E2E integration tests
         shell: bash
@@ -173,7 +175,9 @@ jobs:
           cargo clippy --tests --no-deps \
             -p omc-apply-patch \
             -p omc-skills \
+            -p omc-utils-home-dir \
             -p omc-arg0 \
+            -p omc-prompts \
             -p omc-protocol \
             -p omc-features \
             -p omc-skills-extension \

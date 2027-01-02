@@ -231,6 +231,7 @@ fn sandbox_denied_uses_aggregated_output_when_stderr_empty() {
     let err = CodexErr::Sandbox(SandboxErr::Denied {
         output: Box::new(output),
         network_policy_decision: None,
+        denial: None,
     });
     assert_eq!(get_error_message_ui(&err), "aggregate detail");
 }
@@ -248,6 +249,7 @@ fn sandbox_denied_reports_both_streams_when_available() {
     let err = CodexErr::Sandbox(SandboxErr::Denied {
         output: Box::new(output),
         network_policy_decision: None,
+        denial: None,
     });
     assert_eq!(get_error_message_ui(&err), "stderr detail\nstdout detail");
 }
@@ -265,6 +267,7 @@ fn sandbox_denied_reports_stdout_when_no_stderr() {
     let err = CodexErr::Sandbox(SandboxErr::Denied {
         output: Box::new(output),
         network_policy_decision: None,
+        denial: None,
     });
     assert_eq!(get_error_message_ui(&err), "stdout only");
 }
@@ -311,6 +314,7 @@ fn sandbox_denied_reports_exit_code_when_no_output_available() {
     let err = CodexErr::Sandbox(SandboxErr::Denied {
         output: Box::new(output),
         network_policy_decision: None,
+        denial: None,
     });
     assert_eq!(
         get_error_message_ui(&err),

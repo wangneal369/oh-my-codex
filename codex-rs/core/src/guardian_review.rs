@@ -245,4 +245,4 @@ pub trait ShadowEvidenceSource: Send + Sync {
 
 // Leave space for the envelope when Core retains unsampled mail during compaction.
 pub const SHADOW_MAIL_TOKENS: usize =
-    crate::compact_pending_input::MAX_RETAINED_AGENT_MESSAGE_TOKENS as usize - 128;
+    crate::compaction::MAX_RETAINED_AGENT_MESSAGE_TOKENS as usize - 128;

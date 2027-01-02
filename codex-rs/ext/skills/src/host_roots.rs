@@ -5,9 +5,7 @@ use tokio::sync::oneshot;
 
 use omc_config::ConfigLayerSource;
 use omc_config::ConfigLayerStack;
-use omc_config::default_project_root_markers;
-use omc_config::merge_toml_values;
-use omc_config::project_root_markers_from_config;
+use omc_config::project_root_markers_from_layer_stack;
 use omc_exec_server::EnvironmentAccess;
 use omc_exec_server::EnvironmentAccessKey;
 use omc_exec_server::FileMetadata;
@@ -21,7 +19,6 @@ use omc_utils_path_uri::PathUri;
 use omc_utils_plugins::PluginSkillRoot;
 use dirs::home_dir;
 use futures::StreamExt;
-use toml::Value as TomlValue;
 
 use crate::loader::HostSkillRoot;
 
@@ -200,7 +197,7 @@ async fn repo_agents_skill_roots<'a>(
     let Some(repository_fs_accessor) = repository_fs_accessor else {
         return Vec::new();
     };
-    let project_root_markers = project_root_markers_from_stack(config_layer_stack);
+    let project_root_markers = project_root_markers_from_layer_stack(config_layer_stack);
     let file_system = repository_fs_accessor.cache_key();
     let host = FileSystemEnvironmentAccessor::unrestricted(&LOCAL_FS);
     let cache = empty_remote_roots.filter(|_| !file_system.same_file_system(&host.cache_key()));
@@ -361,25 +358,6 @@ async fn skill_root_metadata(
     results
 }
 
-fn project_root_markers_from_stack(config_layer_stack: &ConfigLayerStack) -> Vec<String> {
-    let mut merged = TomlValue::Table(toml::map::Map::new());
-    for layer in config_layer_stack.layers_low_to_high() {
-        if matches!(layer.name, ConfigLayerSource::Project { .. }) {
-            continue;
-        }
-        merge_toml_values(&mut merged, &layer.config);
-    }
-
-    match project_root_markers_from_config(&merged) {
-        Ok(Some(markers)) => markers,
-        Ok(None) => default_project_root_markers(),
-        Err(error) => {
-            tracing::warn!("invalid project_root_markers: {error}");
-            default_project_root_markers()
-        }
-    }
-}
-
 /// Repository boundary and the observations required to watch an empty discovery result.
 struct ResolvedProjectRoot {
     path: AbsolutePathBuf,
@@ -392,7 +370,7 @@ async fn find_project_root(
     config_layer_stack: &ConfigLayerStack,
     cwd: &AbsolutePathBuf,
 ) -> ResolvedProjectRoot {
-    let project_root_markers = project_root_markers_from_stack(config_layer_stack);
+    let project_root_markers = project_root_markers_from_layer_stack(config_layer_stack);
     if project_root_markers.is_empty() {
         return ResolvedProjectRoot {
             path: cwd.clone(),

@@ -56,7 +56,7 @@ pub(super) async fn with_launch_failure_events(
         Err(UnifiedExecError::Cancelled) => return Err(ToolError::Codex(CodexErr::TurnAborted)),
         Err(error) => error,
     };
-    if let UnifiedExecError::SandboxDenied { output, .. } = error {
+    if let UnifiedExecError::SandboxDenied { output, denial, .. } = error {
         // Never resolve plugin files outside the sandbox for a denied attempt.
         let cwd = req.cwd.inferred_native_path_string();
         let item = CommandExecutionItem {
@@ -100,6 +100,7 @@ pub(super) async fn with_launch_failure_events(
         return Err(ToolError::Codex(CodexErr::Sandbox(SandboxErr::Denied {
             output: Box::new(output),
             network_policy_decision: None,
+            denial,
         })));
     }
     // A failed launch cannot replace the result of a command that actually ran.

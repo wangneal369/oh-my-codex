@@ -1077,11 +1077,12 @@ impl FileSystemSandboxPolicy {
                 .map(|path| FileSystemSandboxEntry::new(path.into(), FileSystemAccessMode::Write)),
         );
 
-        append_default_read_only_project_root_subpath_if_no_explicit_rule(&mut entries, ".git");
-        append_default_read_only_project_root_subpath_if_no_explicit_rule(&mut entries, ".agents");
-        append_default_read_only_project_root_subpath_if_no_explicit_rule(&mut entries, ".codex");
-        append_default_read_only_project_root_subpath_if_no_explicit_rule(&mut entries, ".omc");
-        append_default_read_only_project_root_subpath_if_no_explicit_rule(&mut entries, ".aws");
+        for &metadata_name in PROTECTED_METADATA_PATH_NAMES {
+            append_default_read_only_project_root_subpath_if_no_explicit_rule(
+                &mut entries,
+                metadata_name,
+            );
+        }
         Self::restricted(entries)
     }
 

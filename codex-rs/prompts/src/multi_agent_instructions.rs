@@ -1,7 +1,7 @@
 //! Assembles multi-agent role instructions from selected text and runtime capabilities.
 //! The segment owns rendering and attribution; consumers select and capture its inputs.
 
-use crate::without_update_plan_instructions;
+use crate::BaseInstructionsResolver;
 use omc_context_fragments::ContextualUserFragment;
 use omc_protocol::models::ContentItem;
 use omc_protocol::models::ContentItemKind;
@@ -80,7 +80,7 @@ impl ContextualUserFragment for MultiAgentRoleInstructions {
                 expose_model_overrides,
             } => {
                 let base = if *omit_update_plan_instructions {
-                    without_update_plan_instructions(base)
+                    BaseInstructionsResolver::strip_update_plan_guidance(base)
                 } else {
                     base.clone()
                 };

@@ -24,7 +24,9 @@ use omc_model_provider_info::AMAZON_BEDROCK_RUNTIME_PROVIDER_ID;
 use omc_model_provider_info::GCP_PROVIDER_ID;
 use omc_otel::SessionTelemetry;
 use omc_plugin::ExecutorPluginHookSource;
+use omc_prompts::EffectiveInstructionCapabilities;
 use omc_prompts::ResolvedModelMessages;
+use omc_tools::ToolName;
 use omc_protocol::config_types::ModeKind;
 use omc_protocol::items::AgentMessageFormat;
 use omc_protocol::items::ModelInvocationContext;
@@ -200,6 +202,15 @@ impl StepContext {
                 .effective_reasoning_effort()
                 .map(|effort| effort.to_string()),
         }
+    }
+
+    /// Effective tool exposure governing Codex-owned base instructions for this exact step.
+    pub(crate) fn instruction_capabilities(&self) -> EffectiveInstructionCapabilities {
+        EffectiveInstructionCapabilities::from_tool_exposure(
+            self.tool_router.exposes_tool(&ToolName::plain("apply_patch")),
+            self.tool_router.exposes_tool(&ToolName::plain("update_plan")),
+            self.turn.config.model_catalog.is_some(),
+        )
     }
 
     pub(crate) fn message_renderer_format(&self) -> Option<AgentMessageFormat> {

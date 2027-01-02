@@ -1013,6 +1013,7 @@ async fn sandbox_denied_retry_uses_the_action_policy_and_reviewer() {
                         port: Some(443),
                         reason: None,
                     }),
+                    denial: None,
                 })));
             }
             Ok("sandbox-retry-succeeded".to_string())

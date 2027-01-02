@@ -1640,15 +1640,18 @@ impl UnifiedExecProcessManager {
                     {
                         UnifiedExecError::Cancelled
                     }
-                    CodexErrorDetails::Sandbox(SandboxErr::Denied { output, .. }) => {
+                    CodexErrorDetails::Sandbox(SandboxErr::Denied {
+                        output, denial, ..
+                    }) => {
                         let output = output.as_ref().clone();
+                        let denial = denial.clone();
                         let message = if output.aggregated_output.text.is_empty() {
                             let exit_code = output.exit_code;
                             format!("Process exited with code {exit_code}")
                         } else {
                             output.aggregated_output.text.clone()
                         };
-                        UnifiedExecError::sandbox_denied(message, output)
+                        UnifiedExecError::sandbox_denied(message, output, denial)
                     }
                     _ => UnifiedExecError::create_process(format!("{err:?}")),
                 },

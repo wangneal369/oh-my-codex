@@ -46,7 +46,7 @@ use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
 use omc_models_manager::manager::RefreshStrategy;
 use omc_prompts::ApprovalPromptContext;
 use omc_prompts::ResolvedModelMessages;
-use omc_prompts::render_model_instructions;
+use omc_prompts::BaseInstructionsResolver;
 use omc_protocol::error::Result as CodexResult;
 use omc_protocol::models::BaseInstructionsProvenance;
 use omc_protocol::models::ContentItemNamespace;
@@ -165,8 +165,8 @@ impl Session {
                 .map_or(0, |roots| roots.len()),
             "building step world state"
         );
+        let capabilities = step_context.instruction_capabilities();
         let render_current_instructions = || {
-            let instructions = render_model_instructions(model_info);
             if incremental_tools
                 || turn_context.config.base_instructions.is_none()
                 || matches!(
@@ -174,14 +174,9 @@ impl Session {
                     Some(BaseInstructionsProvenance::Model { .. })
                 )
             {
-                super::render_model_prompt_instructions(
-                    &instructions,
-                    turn_context.config.update_plan_enabled,
-                    turn_context.config.model_catalog.is_some(),
-                    model_info,
-                )
+                BaseInstructionsResolver::resolve_model_instructions(model_info, capabilities)
             } else {
-                instructions
+                BaseInstructionsResolver::render_raw(model_info)
             }
         };
         let model_state = if incremental_tools {
@@ -200,7 +195,10 @@ impl Session {
             )
         } else {
             let model_instructions = render_current_instructions();
-            let base_instructions = self.get_prompt_base_instructions(model_info).await.text;
+            let base_instructions = self
+                .get_prompt_base_instructions_for_step(step_context)
+                .await
+                .text;
             let previous_model = {
                 let state = self.state.lock().await;
                 state

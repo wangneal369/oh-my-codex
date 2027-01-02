@@ -10,6 +10,10 @@ An isolated, lightweight local coding agent runtime forked from Codex CLI.
 The model's reliability in choosing tools, supplying valid arguments, landing code edits cleanly, and recovering from execution or sandbox errors.
 _Avoid_: Model accuracy, coding score
 
+**Sandbox Denial Diagnostic**:
+A structured, model-facing explanation of a blocked tool execution carrying the classified denial reason, denied path when known, and policy-appropriate recovery guidance.
+_Avoid_: Sandbox error text, raw stderr fallback
+
 **Instruction & Convention Adherence**:
 The model's reliability in discovering and following workspace rules, skills, hooks, and role constraints without hallucinating unavailable capabilities.
 _Avoid_: Prompt following, compliance
@@ -53,3 +57,7 @@ _Avoid_: Request, step, round
 **Goal**:
 A persistent thread-level objective that automatically schedules follow-up **Turn**s whenever a thread goes idle until the objective is completed or blocked.
 _Avoid_: Task, background job, loop
+
+**Local Embedded Runtime**:
+The single in-process agent runtime backing interactive TUI and non-interactive CLI execution without remote daemon or cloud-backend indirection.
+_Avoid_: Embedded app-server client, local backend target

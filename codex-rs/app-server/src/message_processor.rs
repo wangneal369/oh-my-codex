@@ -92,7 +92,7 @@ use omc_exec_server::EnvironmentManager;
 use omc_extension_api::TurnStartAdmission;
 use omc_features::Feature;
 use omc_goal_extension::GoalService;
-use omc_home::CodexHomeUserInstructionsProvider;
+use omc_core::CodexHomeUserInstructionsProvider;
 use omc_login::AuthManager;
 use omc_mcp::ParentMcpBindings;
 use omc_models_manager::manager::ModelCatalogSettings;

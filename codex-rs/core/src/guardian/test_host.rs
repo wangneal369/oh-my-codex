@@ -5,7 +5,7 @@ use omc_core_plugins::CompositePluginProvider;
 use std::sync::Arc;
 
 use omc_extension_api::SessionIsolation;
-use omc_home::CodexHomeUserInstructionsProvider;
+use crate::CodexHomeUserInstructionsProvider;
 use omc_protocol::protocol::InternalSessionSource;
 use omc_protocol::protocol::SessionSource;
 use omc_protocol::protocol::ThreadSource;

@@ -8,14 +8,13 @@ use omc_protocol::openai_models::TruncationMode;
 use omc_protocol::openai_models::TruncationPolicyConfig;
 use omc_protocol::openai_models::WebSearchToolType;
 use omc_protocol::openai_models::default_input_modalities;
-use omc_utils_cached_str::CodexCachedStr;
 
 use crate::config::ModelsManagerConfig;
+use omc_prompts::BaseInstructionsResolver;
 use omc_utils_output_truncation::approx_bytes_for_tokens;
 use tracing::warn;
 
 pub const BASE_INSTRUCTIONS: &str = include_str!("../prompt.md");
-const PERSONALITY_SECTION_HEADER: &str = "# Personality";
 
 pub fn with_config_overrides(mut model: ModelInfo, config: &ModelsManagerConfig) -> ModelInfo {
     if let Some(context_window) = config.model_context_window {
@@ -53,47 +52,11 @@ pub fn with_config_overrides(mut model: ModelInfo, config: &ModelsManagerConfig)
             .as_mut()
             .and_then(|messages| messages.instructions_template.as_mut())
     {
-        strip_personality_section(instructions_template);
+        *instructions_template =
+            BaseInstructionsResolver::strip_personality_section(instructions_template).into();
     }
 
     model
-}
-
-fn strip_personality_section(instructions: &mut CodexCachedStr) {
-    let mut section_start = None;
-    let mut section_end = None;
-    let mut offset = 0;
-
-    for line_with_ending in instructions.split_inclusive('\n') {
-        let line = match line_with_ending.strip_suffix('\n') {
-            Some(line) => line.strip_suffix('\r').unwrap_or(line),
-            None => line_with_ending,
-        };
-        if section_start.is_some() {
-            if is_h1_heading(line) {
-                section_end = Some(offset);
-                break;
-            }
-        } else if line == PERSONALITY_SECTION_HEADER {
-            section_start = Some(offset);
-        }
-        offset += line_with_ending.len();
-    }
-
-    if let Some(section_start) = section_start {
-        let section_end = section_end.unwrap_or(instructions.len());
-        let mut text = String::with_capacity(instructions.len() - (section_end - section_start));
-        text.push_str(&instructions[..section_start]);
-        text.push_str(&instructions[section_end..]);
-        *instructions = text.into();
-    }
-}
-
-fn is_h1_heading(line: &str) -> bool {
-    let Some(rest) = line.strip_prefix('#') else {
-        return false;
-    };
-    rest.is_empty() || rest.starts_with(' ') || rest.starts_with('\t')
 }
 
 /// Build a minimal fallback model descriptor for missing/unknown slugs.

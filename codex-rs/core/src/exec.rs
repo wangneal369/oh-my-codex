@@ -803,9 +803,11 @@ fn finalize_exec_result(
                 if capture_policy != ExecCapturePolicy::SensitiveFullBuffer {
                     denial.record();
                 }
+                let details = denial.into_details();
                 return Err(CodexErr::Sandbox(SandboxErr::Denied {
                     output: Box::new(exec_output),
                     network_policy_decision: None,
+                    denial: Some(details),
                 }));
             }
 
