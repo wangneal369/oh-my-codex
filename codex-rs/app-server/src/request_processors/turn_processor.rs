@@ -221,7 +221,7 @@ impl TurnRequestProcessor {
         cancellation: &CancellationToken,
     ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
         let (thread_id, thread) = self.load_thread(&params.thread_id).await?;
-        self.ensure_direct_input_allowed(request_id, thread.as_ref())
+        self.ensure_direct_input_allowed(thread.as_ref())
             .await?;
         self.config_manager
             .check_thread_model_provider(thread.config().await.as_ref())
@@ -294,7 +294,7 @@ impl TurnRequestProcessor {
         params: ThreadPrepareApprovedPlanParams,
     ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
         let (_, thread) = self.load_thread(&params.thread_id).await?;
-        self.ensure_direct_input_allowed(request_id, thread.as_ref())
+        self.ensure_direct_input_allowed(thread.as_ref())
             .await?;
         let actual_chars = params.markdown.chars().count();
         if actual_chars > MAX_USER_INPUT_TEXT_CHARS {
@@ -361,7 +361,7 @@ impl TurnRequestProcessor {
         params: TurnSettingsUpdateParams,
     ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
         let (_, thread) = self.load_thread(&params.thread_id).await?;
-        self.ensure_direct_input_allowed(request_id, thread.as_ref())
+        self.ensure_direct_input_allowed(thread.as_ref())
             .await?;
         let environments =
             resolve_turn_environment_requests(self.thread_manager.as_ref(), params.environments)?;
@@ -493,7 +493,7 @@ impl TurnRequestProcessor {
         params: ReviewStartParams,
     ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
         let (_, thread) = self.load_thread(&params.thread_id).await?;
-        self.ensure_direct_input_allowed(request_id, thread.as_ref())
+        self.ensure_direct_input_allowed(thread.as_ref())
             .await?;
         self.config_manager
             .check_thread_model_provider(thread.config().await.as_ref())
@@ -1145,7 +1145,7 @@ impl TurnRequestProcessor {
         params: ThreadSettingsUpdateParams,
     ) -> Result<ThreadSettingsUpdateResponse, JSONRPCErrorError> {
         let (_, thread) = self.load_thread(&params.thread_id).await?;
-        self.ensure_direct_input_allowed(request_id, thread.as_ref())
+        self.ensure_direct_input_allowed(thread.as_ref())
             .await?;
         let cwd = resolve_request_cwd(params.cwd)?;
         let environments =
@@ -1231,7 +1231,7 @@ impl TurnRequestProcessor {
                 })
         }) && !thread.config().await.multi_agent_v2.disable_native_tools;
         if !agent_mail {
-            self.ensure_direct_input_allowed(request_id, thread.as_ref())
+            self.ensure_direct_input_allowed(thread.as_ref())
                 .await?;
         }
         let items = items?;
@@ -1399,7 +1399,7 @@ impl TurnRequestProcessor {
         thread_id: &str,
     ) -> Result<Option<(ThreadId, Arc<CodexThread>)>, JSONRPCErrorError> {
         let (thread_id, thread) = self.load_thread(thread_id).await?;
-        self.ensure_direct_input_allowed(request_id, thread.as_ref())
+        self.ensure_direct_input_allowed(thread.as_ref())
             .await?;
 
         match self
