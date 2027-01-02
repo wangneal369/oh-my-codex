@@ -5,7 +5,6 @@ pub(crate) use executor::prepare_executor_hook_sources;
 
 use std::future::Future;
 use std::sync::Arc;
-use std::time::Duration;
 
 use crate::compaction::CompactionTrigger;
 use omc_hooks::InterruptRequest;
@@ -36,7 +35,6 @@ use omc_protocol::protocol::HookHandlerType;
 use omc_protocol::protocol::HookOutputEntryKind;
 use omc_protocol::protocol::HookRunStatus;
 use omc_protocol::protocol::HookRunSummary;
-use omc_protocol::protocol::HookSource;
 use omc_protocol::protocol::HookStartedEvent;
 use omc_protocol::protocol::InternalSessionSource;
 use omc_protocol::protocol::SessionSource;

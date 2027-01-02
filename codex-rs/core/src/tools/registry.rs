@@ -56,8 +56,6 @@ use serde_json::Value;
 pub(crate) type LiveEnvironmentResolver =
     fn(&ToolInvocation) -> BoxFuture<'_, Result<ToolEnvironments, FunctionCallError>>;
 
-pub(crate) type ToolTelemetryTags = Vec<(&'static str, String)>;
-
 pub use omc_tools::ToolExecutor;
 pub use omc_tools::ToolExposure;
 
@@ -143,10 +141,6 @@ pub(crate) trait CoreToolRuntime: ToolExecutor<ToolInvocation> {
             payload,
             ToolPayload::Function { .. } | ToolPayload::ToolSearch { .. }
         )
-    }
-
-    fn telemetry_tags(&self, _invocation: &ToolInvocation) -> ToolTelemetryTags {
-        Vec::new()
     }
 
     /// Observes a tool result only after all PostToolUse hooks accept it.
@@ -872,10 +866,6 @@ impl ToolRegistry {
         {
             Ok(()) => {}
             Err(PreToolUseError::Blocked(message)) => {
-                if tool.is_builtin_control_tool() {
-                    let mut analytics = ControlToolCallGuard::new(&invocation);
-                    analytics.finish(ControlToolCallStatus::Rejected);
-                }
                 let err = FunctionCallError::RespondToModel(message);
                 dispatch_trace.record_failed(&err);
                 notify_tool_finish_if_unclaimed(

@@ -7,7 +7,9 @@ use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
 pub(crate) use report::IncompleteReason;
+#[cfg(test)]
 pub(crate) use report::TurnCriticalPath;
+#[cfg(test)]
 pub(crate) use report::TurnCriticalPathDurations;
 pub(crate) use report::TurnProfile;
 use omc_protocol::ThreadId;

@@ -29,7 +29,6 @@ use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::PostToolUsePayload;
 use crate::tools::registry::PreToolUsePayload;
 use crate::tools::registry::ToolExecutor;
-use crate::tools::registry::ToolTelemetryTags;
 use omc_extension_api::McpToolContext;
 use omc_mcp::McpServerExposure;
 use omc_mcp::ToolInfo;
@@ -651,17 +650,6 @@ impl CoreToolRuntime for McpHandler {
             );
         }
         evidence.record(&tool_name, cell_id, &invocation.call_id, items);
-    }
-
-    fn telemetry_tags(&self, _invocation: &ToolInvocation) -> ToolTelemetryTags {
-        let mut tags = vec![(
-            "mcp_server",
-            self.definition.tool_info.server_name().to_owned(),
-        )];
-        if let Some(origin) = &self.definition.tool_info.server_origin {
-            tags.push(("mcp_server_origin", origin.clone()));
-        }
-        tags
     }
 
     fn pre_tool_use_payload(&self, invocation: &ToolInvocation) -> Option<PreToolUsePayload> {

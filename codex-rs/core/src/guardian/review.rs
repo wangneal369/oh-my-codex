@@ -272,7 +272,7 @@ impl ReviewInput {
                 deadline,
             },
         );
-        let (outcome, _) = Box::pin(super::review_session::run_guardian_review_session(
+        let outcome = Box::pin(super::review_session::run_guardian_review_session(
             pool, params,
         ))
         .await;
@@ -301,14 +301,11 @@ async fn run_guardian_review_session_before_deadline(
     category: GuardianScope,
     reasons: ApprovalRequestReasons,
     options: ReviewAttemptOptions,
-) -> (GuardianReviewOutcome, GuardianReviewAnalyticsResult) {
+) -> GuardianReviewOutcome {
     let Some((pool, config)) = select_synchronous_reviewer(&session, &context) else {
-        return (
-            GuardianReviewOutcome::Error(GuardianReviewError::prompt_build(anyhow::anyhow!(
-                "Guardian extension is not installed for this thread"
-            ))),
-            GuardianReviewAnalyticsResult::without_session(),
-        );
+        return GuardianReviewOutcome::Error(GuardianReviewError::prompt_build(anyhow::anyhow!(
+            "Guardian extension is not installed for this thread"
+        )));
     };
     let session_config = match run_before_review_deadline(
         options.deadline,
@@ -319,10 +316,7 @@ async fn run_guardian_review_session_before_deadline(
     {
         Ok(Ok(session_config)) => session_config,
         Ok(Err(err)) => {
-            return (
-                GuardianReviewOutcome::Error(GuardianReviewError::prompt_build(err)),
-                GuardianReviewAnalyticsResult::without_session(),
-            );
+            return GuardianReviewOutcome::Error(GuardianReviewError::prompt_build(err));
         }
         Err(outcome) => {
             return outcome.into();

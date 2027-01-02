@@ -425,7 +425,7 @@ async fn assess_with_attached_reviewer(
 ) -> Result<GuardianAssessment> {
     // The verdict runner owns the same deadline. Let it drain a stalled
     // reconsideration and recover the first denial.
-    let (outcome, _, _) = runtime.attempt(&prepared, deadline, cancellation).await;
+    let (outcome, _) = runtime.attempt(&prepared, deadline, cancellation).await;
     match outcome {
         GuardianReviewOutcome::Completed(assessment) => Ok(assessment),
         GuardianReviewOutcome::Error(GuardianReviewError::Session { message, .. }) => {

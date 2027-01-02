@@ -1,4 +1,5 @@
 use crate::McpRefreshReason;
+use omc_protocol::ThreadId;
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;

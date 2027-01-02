@@ -30,7 +30,6 @@ use omc_protocol::models::PermissionProfile;
 use omc_protocol::permissions::PROTECTED_METADATA_PATH_NAMES;
 use omc_protocol::permissions::file_system_root;
 use omc_protocol::protocol::AskForApproval;
-use omc_protocol::protocol::ReviewDecision;
 use omc_sandboxing::SandboxManager;
 use omc_sandboxing::SandboxSelection;
 use omc_sandboxing::SandboxType;

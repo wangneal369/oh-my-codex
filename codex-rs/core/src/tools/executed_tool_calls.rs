@@ -729,7 +729,6 @@ impl ExecutedToolCalls {
         let retained = self.retained_direct_metadata_bytes.load(Ordering::Relaxed);
         let available = MAX_RETAINED_DIRECT_METADATA_BYTES.saturating_sub(retained);
         let mut bytes = executed_tool_call_metadata_bytes(item);
-        let original_bytes = bytes;
         if bytes > available {
             item.retain_tool_resource_access_or_omit_metadata(bytes - available);
             bytes = executed_tool_call_metadata_bytes(item);

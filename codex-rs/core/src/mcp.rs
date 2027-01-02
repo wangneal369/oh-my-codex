@@ -33,7 +33,6 @@ use omc_mcp::McpPluginAttribution;
 use omc_mcp::McpServerRegistration;
 use omc_mcp::McpToolCatalogCache;
 use omc_mcp::ParentMcpBindings;
-use omc_mcp::ToolInfo;
 use omc_mcp::codex_apps_mcp_server_config;
 use omc_mcp::configured_mcp_servers;
 use omc_mcp::effective_mcp_servers;

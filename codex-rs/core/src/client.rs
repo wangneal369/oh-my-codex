@@ -2211,7 +2211,7 @@ impl ResponsesHttpExecutor<'_> {
             );
             tracing::Span::current().record("api.path", "/responses");
             let include_installation_id = auth_header_telemetry(client_setup.api_auth.as_ref())
-                .map_err(|error| self.client.state.provider.map_api_error(error))?
+                .map_err(|error| self.client.state.provider.map_api_error(error.into()))?
                 .attached;
             let compression = self.responses_request_compression(client_setup.auth.as_ref());
             let mut options = self

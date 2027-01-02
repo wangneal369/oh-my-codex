@@ -107,7 +107,6 @@ use omc_prompts::ResolvedModelMessages;
 use omc_prompts::BaseInstructionsResolver;
 use omc_prompts::EffectiveInstructionCapabilities;
 use omc_protocol::ResponseUsageMetadata;
-use omc_protocol::SessionId;
 use omc_protocol::ThreadId;
 use omc_protocol::approvals::ElicitationRequest;
 use omc_protocol::approvals::ElicitationRequestEvent;
@@ -6652,7 +6651,7 @@ impl Session {
     pub(crate) async fn record_token_usage_info(
         &self,
         turn_context: &TurnContext,
-        settings: &ResolvedStepSettings,
+        _settings: &ResolvedStepSettings,
         usage: crate::client_common::SamplingUsage,
         context: TokenUsageContext,
     ) -> CodexResult<()> {

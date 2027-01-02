@@ -2,7 +2,6 @@ use std::sync::Arc;
 
 use crate::function_tool::FunctionCallError;
 use crate::maybe_emit_implicit_skill_invocation;
-use crate::session::session::Session;
 use crate::tools::context::AbortedToolOutput;
 use crate::tools::context::ExecCommandToolOutput;
 use crate::tools::context::ToolEnvironments;
@@ -22,7 +21,6 @@ use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::PostToolUsePayload;
 use crate::tools::registry::PreToolUsePayload;
 use crate::tools::registry::ToolExecutor;
-use crate::tools::registry::ToolTelemetryTags;
 use crate::unified_exec::ExecCommandRequest;
 use crate::unified_exec::UnifiedExecContext;
 use crate::unified_exec::UnifiedExecError;
@@ -387,11 +385,6 @@ fn one_shot_exec_command_spec(spec: ToolSpec) -> ToolSpec {
 impl CoreToolRuntime for ExecCommandHandler {
     fn code_mode_spec(&self) -> Option<ToolSpec> {
         Some(self.spec_for(ShellToolContext::CodeMode))
-    }
-
-    fn telemetry_tags(&self, invocation: &ToolInvocation) -> ToolTelemetryTags {
-        let (key, mode) = shell_snapshot_mode_tag(&invocation.session);
-        vec![(key, mode.to_string())]
     }
 
     fn environments_for_input(
