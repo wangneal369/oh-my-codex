@@ -433,7 +433,6 @@ async fn document_preview_scenario() -> Result<()> {
     let pane = app.sidebar_mut();
     pane.show(pane.visible_content().unwrap(), PaneFocus::Sidebar);
     assert!(side_frame(&mut app, &mut tui, size)?.contains("q close"));
-    app.reconnect.offline = true;
     let copy = crossterm::event::KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
     assert!(matches!(
         Box::pin(app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(copy))).await?,
@@ -481,7 +480,6 @@ async fn document_preview_scenario() -> Result<()> {
         sidebar::SidebarContent::Document(document),
         sidebar::PaneFocus::Sidebar,
     );
-    app.reconnect.offline = false;
     Box::pin(app.handle_tui_event(
         &mut tui,
         &mut server,

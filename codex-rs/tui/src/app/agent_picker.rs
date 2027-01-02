@@ -60,8 +60,7 @@ impl App {
         if let Some(updated) = cell.refreshed(|id| self.thread_ledger.current().chat_widget.collab_agent_metadata(id)) {
             *cell = updated;
         }
-        if !self.reconnect.offline
-            && let Some(root) = self.thread_ledger.current_mut().root_thread_id()
+        if let Some(root) = self.thread_ledger.current_mut().root_thread_id()
             && cell.needs_names()
             && (self.thread_ledger.current_mut().initial_history_replay_buffer.is_some()
                 || !self.agents_mut().queue_picker_refresh(root))

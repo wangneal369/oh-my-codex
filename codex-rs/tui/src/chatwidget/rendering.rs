@@ -5,8 +5,6 @@ use super::transcript::ActiveCellLayoutCache;
 use super::transcript::ActiveCellLayoutCacheKey;
 use super::*;
 use crate::keymap::KeymapContext;
-use crate::line_truncation::span_width;
-use crate::line_truncation::truncate_line_with_ellipsis_if_overflow;
 use crate::render::RectExt;
 use crate::terminal_hyperlinks::HyperlinkParagraph;
 use crate::wrapping::RtOptions;
@@ -16,27 +14,6 @@ use ratatui::buffer::CellWidth;
 use ratatui::text::Span;
 use ratatui::widgets::Block;
 use std::cell::Cell;
-
-struct NewBackendControl<'a>(Line<'a>, Option<(usize, String)>);
-
-impl Renderable for NewBackendControl<'_> {
-    fn render(&self, area: Rect, buf: &mut Buffer) {
-        let mut line = self.0.clone();
-        if let Some((index, environment)) = &self.1 {
-            let reserved: usize = line.iter().map(span_width).sum();
-            let environment = truncate_line_with_ellipsis_if_overflow(
-                Line::from(environment.clone()),
-                usize::from(area.width).saturating_sub(reserved),
-            );
-            line.spans.splice(*index..*index, environment.spans);
-        }
-        Widget::render(line, area, buf);
-    }
-
-    fn desired_height(&self, _width: u16) -> u16 {
-        1
-    }
-}
 
 struct BlockedThreadNotice<'a> {
     widget: &'a ChatWidget,
@@ -97,18 +74,8 @@ impl BlockedThreadNotice<'_> {
                     &[Line::from(vec!["🔒  ".into(), title.bold()])],
                     usize::from(width),
                 );
-                let mut description =
+                let description =
                     vec![Line::from(self.widget.provider_error_message(error).dim())];
-                if let Some(remote) = self
-                    .widget
-                    .remote_connection
-                    .as_ref()
-                    .filter(|remote| !remote.is_local_daemon)
-                {
-                    description.push(Line::from(
-                        format!("Configuration on {}", remote.address).dim(),
-                    ));
-                }
                 lines.extend(adaptive_wrap_lines(
                     &description,
                     RtOptions::new(usize::from(width))
@@ -433,10 +400,7 @@ impl ChatWidget {
         &'a self,
         mut options: crate::bottom_pane::ComposerRenderOptions<'a>,
     ) -> RenderableItem<'a> {
-        if self.fork_in_progress
-            && (self.thread_params_mode != crate::ThreadParamsMode::Cloud
-                || self.is_read_only_view())
-        {
+        if self.fork_in_progress {
             RenderableItem::Owned(Box::new(
                 Paragraph::new("Forking conversation…".dim()).inset(Insets::tlbr(
                     /*top*/ 1, /*left*/ 2, /*bottom*/ 1, /*right*/ 2,
@@ -452,7 +416,6 @@ impl ChatWidget {
             options.rendered_selection = Some(&self.rendered_selection);
             options.image_previews = self.composer_images.as_ref();
             if self.turn_lifecycle.agent_turn_running
-                && !self.statusline_disconnected
                 && self.bottom_pane.status_widget().is_none()
                 && self.input_queue.pending_steers.is_empty()
                 && (self.stream_controller.is_some() || self.plan_stream_controller.is_some())
@@ -482,25 +445,6 @@ impl ChatWidget {
                     target,
                     show_cancel: !options.dot_reply_panel,
                 }))
-            } else if let Some((cycle, environment)) = self.visible_new_backend_control() {
-                let mut spans = vec!["  ".into(), cycle.unwrap_or("Cloud").into()];
-                let keymap = self.bottom_pane.keymap();
-                if cycle.is_some()
-                    && let Some(key) = keymap.primary_hint(KeymapContext::Global, "change_host")
-                {
-                    spans.extend(["  ".into(), key.into(), " cycle".dim()]);
-                }
-                let environment = environment.map(|name| {
-                    spans.push(" - ".dim());
-                    let index = spans.len();
-                    if let Some(key) =
-                        keymap.primary_hint(KeymapContext::Global, "choose_cloud_environment")
-                    {
-                        spans.extend(["  ".into(), key.into(), " change".dim()]);
-                    }
-                    (index, name.to_owned())
-                });
-                RenderableItem::Owned(Box::new(NewBackendControl(Line::from(spans), environment)))
             } else {
                 return bottom_pane;
             };

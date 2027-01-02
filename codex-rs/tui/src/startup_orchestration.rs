@@ -56,32 +56,6 @@ pub(super) async fn run_main_inner(
     loader_overrides: LoaderOverrides,
     motion_ready: impl std::future::Future<Output = std::io::Result<crate::motion::MotionMode>>,
 ) -> std::io::Result<AppExitInfo> {
-    cli.cloud
-        .validate(
-            &cli.shared,
-            &cli.config_overrides,
-            cli.resume_picker
-                || cli.resume_last
-                || cli.resume_session_id.is_some()
-                || cli.fork_picker
-                || cli.fork_last
-                || cli.fork_session_id.is_some(),
-        )
-        .map_err(std::io::Error::other)?;
-    if cli.cloud.enabled
-        && (cli.approval_policy.is_some()
-            || cli.initial_approval_preset.is_some()
-            || cli.web_search)
-    {
-        return Err(std::io::Error::other(
-            "--cloud uses server-managed permissions and web search",
-        ));
-    }
-    if cli.cloud.enabled && cli.resume_include_non_interactive {
-        return Err(std::io::Error::other(
-            "--include-non-interactive is not supported with --cloud",
-        ));
-    }
     let strict_config = cli.strict_config;
     if cli.shared.worktree && (cli.fork_picker || cli.fork_last) {
         return Err(std::io::Error::other(
@@ -170,18 +144,15 @@ pub(super) async fn run_main_inner(
         finish_migration_hint();
     }
     if !interactive {
-        let validation_target =
-            app_server_target_for_launch(cli.cloud.enabled, workload_identity_selected)?;
         let validation_environment_manager =
-            if should_load_configured_environments(&loader_overrides, &validation_target) {
+            if should_load_configured_environments(&loader_overrides) {
                 EnvironmentManager::prepare_from_codex_home(&codex_home).await
             } else {
                 EnvironmentManager::prepare_from_env().await
             }
             .map_err(std::io::Error::other)?;
-        let validation_cwd = config_cwd_for_app_server_target(
+        let validation_cwd = config_cwd_for_environment(
             cli.cwd.as_deref(),
-            &validation_target,
             validation_environment_manager.default_environment_is_remote(),
         )?;
         let validation_loader_overrides = launch_loader_overrides.clone();
@@ -194,18 +165,7 @@ pub(super) async fn run_main_inner(
             CloudConfigBundleLoader::default(),
         )
         .await;
-        let validation_cloud_config_bundle = if workload_identity_selected {
-            cloud_config_bundle_for_app_server_target(
-                &validation_target,
-                &validation_bootstrap,
-                &codex_home,
-                &embedded_network_policy,
-                /*resolution*/ None,
-            )
-            .await?
-        } else {
-            CloudConfigBundleLoader::default()
-        };
+        let validation_cloud_config_bundle = CloudConfigBundleLoader::default();
         load_config_or_exit(
             cli_kv_overrides.clone(),
             ConfigOverrides {
@@ -258,8 +218,7 @@ pub(super) async fn run_main_inner(
 
     let initial_screen = if cli.resume_picker || cli.fork_picker || cli.agents_overview {
         startup_draft::StartupDraftInitialScreen::SessionPicker
-    } else if !cli.cloud.enabled
-        && !cli.oss
+    } else if !cli.oss
         && embedded_search_preflight
         && launch_loader_overrides.packaged_defaults_path.is_none()
         && startup_preflight::should_delay_startup_composer_for_first_login(
@@ -280,27 +239,21 @@ pub(super) async fn run_main_inner(
     } else {
         startup_draft::StartupDraftSessionAction::New
     };
-    let presentation_target =
-        app_server_target_for_launch(cli.cloud.enabled, workload_identity_selected)?;
     let prepared_environment_manager =
-        if should_load_configured_environments(&launch_loader_overrides, &presentation_target) {
+        if should_load_configured_environments(&launch_loader_overrides) {
             EnvironmentManager::prepare_from_codex_home(&codex_home).await
         } else {
             EnvironmentManager::prepare_from_env().await
         }
         .map_err(std::io::Error::other)?;
-    if cli.shared.worktree
-        && (presentation_target.uses_remote_workspace()
-            || prepared_environment_manager.default_environment_is_remote())
-    {
+    if cli.shared.worktree && prepared_environment_manager.default_environment_is_remote() {
         return Err(std::io::Error::other(
             "`--worktree` is only supported for local sessions",
         ));
     }
     let cwd = cli.cwd.clone();
-    let config_cwd = config_cwd_for_app_server_target(
+    let config_cwd = config_cwd_for_environment(
         cwd.as_deref(),
-        &presentation_target,
         prepared_environment_manager.default_environment_is_remote(),
     )?;
     // Reuse the profile path resolved above; do not reconstruct profile precedence here.
@@ -333,7 +286,6 @@ pub(super) async fn run_main_inner(
         finish_migration_hint();
     }
     let bootstrap_auth = bootstrap_auth_config(&codex_home, &presentation.bootstrap_config)?;
-    let resolution: Option<omc_config::ConfigServerResolution> = None;
     // Keep normal terminal signals available until local configuration is ready. Once raw
     // mode begins, StartupDraft immediately takes ownership of input.
     let (initialized_terminal, terminal_restore_guard) = tokio::task::spawn_blocking(|| {
@@ -364,17 +316,12 @@ pub(super) async fn run_main_inner(
         screen,
     )?;
 
-    let app_server_target =
-        app_server_target_for_launch(cli.cloud.enabled, workload_identity_selected)?;
-    let cloud_preview_available = app_server_target.uses_embedded_network_policy();
     let remote_cwd_override: Option<PathBuf> = None;
 
     let local_runtime_paths = ExecServerRuntimeOptions::from_optional_paths(
         arg0_paths.codex_self_exe.clone(),
         arg0_paths.codex_linux_sandbox_exe.clone(),
     )?;
-    // The pre-paint bootstrap used these same local/remote config inputs. Reuse it here;
-    // implicit daemon discovery above changes transport, not the client configuration cwd.
     let screen_reader_result = if !loader_overrides.ignore_user_config {
         startup_draft
             .run_until(screen_reader::initialize(
@@ -384,15 +331,7 @@ pub(super) async fn run_main_inner(
     } else {
         Ok(())
     };
-    let cloud_config_bundle = startup_draft
-        .run_until(cloud_config_bundle_for_app_server_target(
-            &app_server_target,
-            &bootstrap_config,
-            &codex_home,
-            &embedded_network_policy,
-            resolution.as_ref(),
-        ))
-        .await??;
+    let cloud_config_bundle = CloudConfigBundleLoader::default();
     let bootstrap_config_toml = &bootstrap_config.config_toml;
 
     let cwd_override = cwd.clone();
@@ -506,24 +445,15 @@ pub(super) async fn run_main_inner(
             strict_config,
         ))
         .await?;
-    if app_server_target == AppServerTarget::Cloud {
-        return Err(std::io::Error::other(
-            "Cloud backend is unavailable in this local build.",
-        ));
-    }
-    if app_server_target == AppServerTarget::Cloud
-        || app_server_target.uses_embedded_network_policy()
-    {
-        embedded_network_policy.activate(&mut config);
-    }
+    embedded_network_policy.activate(&mut config);
     let mut local_settings =
         LocalSettings::from_layers(&config.codex_home, &config.config_layer_stack)?;
     startup_draft.apply_settings(&local_settings, config.cwd.as_path());
 
-    let policy_auth = app_server_target.auth_config_for_cloud_loader(AuthConfig {
+    let policy_auth = AuthConfig {
         chatgpt_base_url: bootstrap_auth.chatgpt_base_url,
         ..config.auth_config()
-    });
+    };
     let mut cloud_config_bundle = cloud_config_bundle;
     let managed_worktree = if cli.shared.worktree {
         let (destination, bundle, worktree) = startup_draft
@@ -535,7 +465,6 @@ pub(super) async fn run_main_inner(
                 cli_kv_overrides.clone(),
                 loader_overrides.clone(),
                 strict_config,
-                &app_server_target,
                 &arg0_paths,
                 cloud_config_bundle.clone(),
                 &embedded_network_policy,
@@ -544,9 +473,7 @@ pub(super) async fn run_main_inner(
             .map_err(startup_io_error)?;
         config = destination;
         cloud_config_bundle = bundle;
-        if app_server_target.uses_embedded_network_policy() {
-            embedded_network_policy.activate(&mut config);
-        }
+        embedded_network_policy.activate(&mut config);
         local_settings =
             LocalSettings::from_layers(&config.codex_home, &config.config_layer_stack)?;
         startup_draft.apply_settings(&local_settings, config.cwd.as_path());
@@ -554,12 +481,8 @@ pub(super) async fn run_main_inner(
     } else {
         None
     };
-    let managed_daemon = false;
     let connection: Option<(AppServerClient, app_server_session::NetworkPolicy)> = None;
-    if app_server_target == AppServerTarget::Embedded {
-        embedded_network_policy.activate(&mut config);
-    }
-    let daemon_startup_warning: Option<String> = None;
+    embedded_network_policy.activate(&mut config);
     #[cfg(target_os = "macos")]
     let local_runtime_paths = local_runtime_paths.with_allowed_symlinked_codex_home(
         omc_config::allowed_symlinked_codex_home(&config.config_layer_stack, &config.codex_home),
@@ -600,7 +523,7 @@ pub(super) async fn run_main_inner(
         }
     }
 
-    if !app_server_target.uses_remote_workspace() && !workload_identity_selected {
+    if !workload_identity_selected {
         #[allow(clippy::print_stderr)]
         if let Err(err) = startup_draft
             .run_until(enforce_login_restrictions(&config.auth_config()))
@@ -660,14 +583,6 @@ pub(super) async fn run_main_inner(
 
     let (session_logs, _log_guard) = crate::session_logs::start(local_settings.log_root());
 
-    // Local launches that can fall back to embedded must wait for storage.
-    if !app_server_target.uses_embedded_network_policy()
-        && let Some(provider_id) = model_provider_override.as_deref()
-    {
-        startup_draft.flush_pending_events().await?;
-        prepare_oss_provider(startup_draft.tui_mut(), &config, provider_id).await?;
-    }
-
     let (embedded_storage, embedded_layer) = EmbeddedStorage::with_log_layer();
     let _ = tracing_subscriber::registry()
         .with(tui_file_layer)
@@ -688,7 +603,6 @@ pub(super) async fn run_main_inner(
         arg0_paths,
         loader_overrides,
         strict_config,
-        app_server_target,
         connection,
         remote_cwd_override,
         config,
@@ -701,10 +615,7 @@ pub(super) async fn run_main_inner(
         environment_manager,
         embedded_network_policy,
         embedded_storage,
-        cloud_preview_available,
         managed_worktree.clone(),
-        daemon_startup_warning,
-        managed_daemon,
         startup_draft,
     ))
     .await

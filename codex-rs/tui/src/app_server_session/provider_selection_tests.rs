@@ -131,14 +131,7 @@ async fn selected_profile_provider_is_explicit() -> Result<()> {
         provider_selection::explicit_provider(&config),
         Some("openai".into())
     );
-    let mut server = crate::start_embedded_app_server_for_picker(&config).await?;
-    assert_eq!(server.client_provider_override_for_new_chats(&config), None);
-    server.thread_params_mode = ThreadParamsMode::Remote;
-    assert_eq!(
-        server.client_provider_override_for_new_chats(&config),
-        Some("openai".into())
-    );
-    server.thread_params_mode = ThreadParamsMode::Cloud;
+    let server = crate::start_embedded_app_server_for_picker(&config).await?;
     assert_eq!(server.client_provider_override_for_new_chats(&config), None);
     server.shutdown().await?;
     Ok(())

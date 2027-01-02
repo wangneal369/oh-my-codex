@@ -13,7 +13,6 @@ use super::thread_attachment::PreparedAttachment;
 use super::thread_attachment::Selection;
 use super::thread_attachment::SelectionMode;
 use super::*;
-use crate::app_server_session::CloudThreadStart;
 use crate::app_server_session::SessionAccount;
 use crate::app_server_session::SideChatStorage;
 use crate::app_server_session::is_server_shutting_down_error;
@@ -61,10 +60,6 @@ pub(super) struct PreparedFreshSession {
     pub(super) thread: Box<omc_app_server_protocol::Thread>,
     pub(super) config: Config,
     pub(super) local_settings: crate::local_settings::LocalSettings,
-    pub(super) saved_cloud_environment: Option<(
-        crate::backend_id::BackendId,
-        crate::app::backend_preferences::SavedEnvironment,
-    )>,
 }
 
 /// Reports whether a loaded-thread backfill completed and which descendants already had their
@@ -729,7 +724,6 @@ impl App {
         // The live parent already receives lifecycle notifications while its child has focus.
         let live_parent = (self.side_retention_enabled(tui)
             || self.scrollback_side_chats_enabled())
-            && !self.reconnect.offline
             && self.thread_ledger.current_mut().root_thread_id() == Some(thread_id)
             && self.active_side_parent_thread_id() == Some(thread_id)
             && !self.should_attach_live_thread_for_selection(thread_id);
@@ -1108,17 +1102,13 @@ impl App {
         let selected = self.selected_backend_id();
         let chat_widget_thread_id = self.thread_ledger.current().chat_widget.thread_id();
         let chat_widget_disconnected = self.thread_ledger.current().chat_widget.thread_stream_disconnected;
-        let chat_widget_cloud_probe = match &self.thread_ledger.current().chat_widget.pending_cloud_status {
-            Some(crate::chatwidget::PendingCloudStatus::CheckingIdle(turn, _)) => Some(turn.clone()),
-            _ => None,
-        };
         let ledger = &mut self.thread_ledger;
         for (id, channel) in &ledger.channels {
             let requests = self.threads.overview.dispatched_requests.get_mut(id);
             if requests.is_none() && !self.threads.overview.blank_sessions.contains_key(id) {
                 continue;
             }
-            let mut store = channel.store.lock().await;
+            let store = channel.store.lock().await;
             let owner = channel.backend_id.unwrap_or(selected);
             let owns_parked = destination.is_some()
                 && ledger
@@ -1134,11 +1124,6 @@ impl App {
                 && (owns_parked
                     || (requests.is_some() && !store.buffer_truncated && store.has_parked_turn()))
             {
-                if chat_widget_thread_id == Some(*id)
-                    && let Some(turn) = &chat_widget_cloud_probe
-                {
-                    store.parked_cloud_probe = Some(turn.clone());
-                }
                 let store_id = channel.store_id;
                 let store_arc = Arc::clone(&channel.store);
                 ledger.parked_stores.insert(
@@ -1183,13 +1168,6 @@ impl App {
         self.thread_ledger
             .channels
             .retain(|id, _| Some(*id) == voice_owner || self.thread_ledger.side_threads.contains_key(id));
-        let displayed = self.current_displayed_thread_id();
-        self.threads
-            .overview
-            .draft_cloud_environments
-            .retain(|id, _| {
-                displayed == Some(*id) || self.threads.overview.blank_sessions.contains_key(id)
-            });
         self.threads.sidebars.remove(&None);
         self.threads.pending_realtime_speech_replay.clear();
         // A backend switch can reset twice, first while the outgoing view is still selected.
@@ -1212,8 +1190,7 @@ impl App {
                     })
             };
         let retain_current = self.thread_ledger.current_key().filter(subscribed).is_some()
-            || (destination.is_some()
-                && (self.retains_current_side() || self.thread_ledger.current_mut().chat_widget.cloud_connection_pending()));
+            || (destination.is_some() && self.retains_current_side());
         // A running task can keep its subscription without a reusable editor.
         self.threads.agents.pending.clear();
         self.threads
@@ -1227,7 +1204,6 @@ impl App {
         }
         self.retain_views_for_reset(destination.is_some());
         self.thread_ledger.current_mut().startup_events.clear();
-        self.reconnect.startup_cloud_losses.clear();
         if voice_owner.is_none() {
             let side_thread_ids: Vec<_> = self.thread_ledger.side_threads.keys().copied().collect();
             for thread_id in side_thread_ids {
@@ -1246,7 +1222,6 @@ impl App {
             self.threads.pending_app_server_requests = previous_pending;
         }
         self.dispatcher.startup_thread_start = false;
-        self.dispatcher.server_version_notice = None;
         self.thread_ledger.current_mut().chat_widget.set_pending_thread_approvals(Vec::new());
         self.sync_active_agent_label();
         retain_current
@@ -1258,7 +1233,6 @@ impl App {
         result: Result<AppServerStartedThread>,
     ) -> Result<()> {
         let result = self.accept_primary_session(app_server, result).await;
-        let mut startup_losses = std::mem::take(&mut self.reconnect.startup_cloud_losses);
         if !self.dispatcher.startup_thread_start {
             if let Ok(started) = result {
                 let thread_id = started.session.thread_id;
@@ -1272,18 +1246,6 @@ impl App {
                     Some((app_server.backend_id(), thread_id));
                 self.discard_thread_local_state(thread_id).await;
             }
-            return Ok(());
-        }
-
-        // A refusal proves no thread was created.
-        if let Err(error) = &result
-            && matches!(
-                error.downcast_ref::<TypedRequestError>(),
-                Some(TypedRequestError::Server { method, source })
-                    if method == "thread/start" && is_server_shutting_down_error(source)
-            )
-            && self.begin_reconnect_for_rejected_startup()
-        {
             return Ok(());
         }
 
@@ -1371,10 +1333,6 @@ impl App {
                 }
                 self.enqueue_primary_thread_session(started.session, started.turns)
                     .await?;
-                if let Some(_error) = startup_losses.remove(&(app_server.backend_id(), thread_id)) {
-                    self.thread_ledger.current_mut().chat_widget
-                        .dispatch_initial_user_message(/*queue*/ true);
-                }
                 self.apply_backend_banner_fallback(app_server).await;
                 if let Some(model) = self.harness_overrides.model.as_deref()
                     && model == self.thread_ledger.current_mut().chat_widget.current_model()
@@ -1391,16 +1349,12 @@ impl App {
                         "Your ChatGPT model list doesn't include `{model}`. Check the spelling or use /model to choose another model."
                     )));
                 }
-                if let Some(notice) = self.dispatcher.server_version_notice.take() {
-                    self.thread_ledger.current_mut().chat_widget.add_server_version_warning(notice);
-                }
                 let _ = app_server;
                 if !recovery_was_pending {
                     self.thread_ledger.current_mut().chat_widget.finish_rate_limit_recovery();
                 }
                 self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
             }
-            Err(err) if self.recover_transport_error(&err) => {}
             Err(err) => {
                 let warnings = self
                     .thread_ledger.current_mut().transcript_cells
@@ -1434,8 +1388,6 @@ impl App {
             }
             return;
         }
-        self.cancel_cloud_selection();
-        self.cancel_cloud_inventory_refresh(app_server).await;
         // Resolve trust before loading defaults and applying explicit permission choices.
         if self.current_displayed_thread_id().is_none() {
             let mut config = self.thread_ledger.current_mut().chat_widget.config_ref().clone();
@@ -1460,7 +1412,6 @@ impl App {
         // Start a fresh in-memory session while preserving resumability via persisted rollout
         // history. If an initial message is provided, `enqueue_primary_thread_session` suppresses it
         // until the new session is configured and any replayed turns have been rendered.
-        let interrupted_recovery = self.interrupt_cloud_resume_for_navigation();
         let (session_start_source, mut draft) = match start {
             FreshSessionStart::NewConversation => (
                 None,
@@ -1482,7 +1433,6 @@ impl App {
         .await;
         match prepared {
             Ok(prepared) => {
-                self.reconnect.cloud_resume = None;
                 let presentation = if draft.is_some() {
                     ThreadAttachPresentation::FreshWithDraft
                 } else {
@@ -1500,9 +1450,6 @@ impl App {
             }
             Err(err) => {
                 self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
-                if interrupted_recovery {
-                    self.start_cloud_resume(app_server);
-                }
                 if let Some(message) = initial_user_message {
                     self.thread_ledger.current_mut().chat_widget.restore_user_message_to_composer(message);
                 }
@@ -1523,12 +1470,6 @@ impl App {
         tui: &mut tui::Tui,
         app_server: &mut AppServerSession,
     ) {
-        if self.reconnect.offline {
-            self.thread_ledger.current_mut().chat_widget.add_error_message(
-                "Reconnect to the app server to create a custom statusline.".into(),
-            );
-            return;
-        }
         let previous_thread_id = self.thread_ledger.current_mut().chat_widget.thread_id();
         self.start_fresh_session(
             tui,
@@ -1588,14 +1529,6 @@ impl App {
                 .map_err(|err| {
                     color_eyre::eyre::eyre!("Failed to read new session defaults: {err}")
                 })?;
-        let saved_cloud_environment = self
-            .preferred_cloud_environment(&local_settings, app_server)
-            .await
-            .map(|environment| (app_server.backend_id(), environment));
-        let cloud_start = match &saved_cloud_environment {
-            Some((_, environment)) => CloudThreadStart::Saved(environment.id.clone()),
-            None => CloudThreadStart::Project(self.backend_preference_context.local_cwd.as_deref()),
-        };
         let selected_profile = self.new_session_permission_selection();
         // A same-directory picker edit supersedes selectors, retaining configured roots and rules.
         if let Some(selection) = &selected_profile {
@@ -1610,7 +1543,7 @@ impl App {
             session_start_source,
             /*remote_cwd_override*/ None,
             /*selected_profile*/ None,
-            cloud_start,
+            crate::app_server_session::CloudThreadStart::Project(None),
         ))
         .await
         .map_err(|err| {
@@ -1631,7 +1564,6 @@ impl App {
             thread,
             config,
             local_settings,
-            saved_cloud_environment,
         })
     }
 
@@ -1644,8 +1576,6 @@ impl App {
         if self.reject_pending_permission_root_switch() {
             return Ok(());
         }
-        self.cancel_cloud_selection();
-        self.cancel_cloud_inventory_refresh(app_server).await;
         let prepared = match self
             .prepare_fresh_session(app_server, Some(ThreadStartSource::Clear))
             .await
@@ -1715,7 +1645,6 @@ impl App {
             mut thread,
             config,
             local_settings,
-            saved_cloud_environment,
         } = prepared;
         let provider_warning =
             provider_warning.and_then(|warning| warning.confirmed(&config, &started.session));
@@ -1727,7 +1656,6 @@ impl App {
         self.detach_idle_threads_for_navigation(app_server, key)
             .await;
         self.local_settings = local_settings;
-        self.refresh_server_version_overview_notice(CODEX_CLI_VERSION);
         self.config = config;
         self.prepare_fresh_permission_overrides(/*preset*/ None);
 
@@ -1796,12 +1724,6 @@ impl App {
         } else {
             self.thread_ledger.current_mut().provider_fallback = provider_fallback;
             self.finish_model_discovery(provider_warning);
-            if let Some(environment) = saved_cloud_environment {
-                self.threads
-                    .overview
-                    .draft_cloud_environments
-                    .insert(thread_id, environment);
-            }
             self.show_started_task(thread_id, *thread);
             if let Some(err) = name_error {
                 self.thread_ledger.current_mut().chat_widget.add_error_message(err);
@@ -2182,7 +2104,6 @@ impl App {
         if self.reject_pending_permission_root_switch() {
             return Ok(AppRunControl::Continue);
         }
-        self.cancel_cloud_selection();
         let key = target_session.backend_id.thread(target_session.thread_id);
         if let Some(control) = self
             .select_loaded_root(tui, app_server, key, /*from_picker*/ true)
@@ -2190,8 +2111,6 @@ impl App {
         {
             return Ok(control);
         }
-        self.cancel_cloud_inventory_refresh(app_server).await;
-        let interrupted_recovery = self.interrupt_cloud_resume_for_navigation();
         let during_turn = self.thread_ledger.current().chat_widget.is_agent_turn_running();
         let prepared = match self
             .prepare_target_session(
@@ -2208,13 +2127,9 @@ impl App {
         {
             Ok(prepared) => prepared,
             Err(control) => {
-                if interrupted_recovery {
-                    self.start_cloud_resume(app_server);
-                }
                 return Ok(control);
             }
         };
-        self.reconnect.cloud_resume = None;
         self.activate_prepared_session(tui, app_server, prepared)
             .await
     }
@@ -2355,7 +2270,6 @@ impl App {
         self.detach_idle_threads_for_navigation(app_server, key)
             .await;
         self.local_settings = local_settings;
-        self.refresh_server_version_overview_notice(CODEX_CLI_VERSION);
         self.config = resume_config;
         if view.is_interactive() {
             self.clear_runtime_permission_overrides();
@@ -2415,8 +2329,6 @@ impl App {
                     let pending_settings = keep_blank_settings
                         .then(|| input.pending_thread_settings.take())
                         .flatten();
-                    // Only sessions that attempted automatic Cloud recovery support idle probes.
-                    let check_reopened_turn = input.reconnect_pending && resumed_turn_running;
                     let reconcile_input = refreshing_history
                         || !input.pending_steers.is_empty()
                         || input.has_unconfirmed_messages();
@@ -2438,12 +2350,6 @@ impl App {
                                 preserve_in_flight_turn,
                             },
                         );
-                    }
-                    if check_reopened_turn
-                        && (self.thread_ledger.current_mut().chat_widget.needs_cloud_receipt_scan()
-                            || self.thread_ledger.current_mut().chat_widget.has_queued_follow_up_messages())
-                    {
-                        self.ensure_cloud_idle_check(app_server, resumed_thread_id);
                     }
                     if let Some(settings) = pending_settings {
                         self.thread_ledger.current_mut().chat_widget.on_thread_settings_updated(settings);

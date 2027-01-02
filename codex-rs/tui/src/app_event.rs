@@ -326,16 +326,6 @@ pub(crate) struct AgentPickerThreadRefresh {
         std::collections::HashMap<ThreadId, crate::multi_agents::AgentMetadata>,
 }
 
-/// A queued Cloud switch can only close the dock that requested it.
-#[derive(Debug, Clone)]
-pub(crate) struct CloudTaskFocus {
-    pub(crate) target: crate::resume_picker::SessionTarget,
-    pub(crate) close_dock_id: Option<Uuid>,
-}
-
-pub(crate) type CloudReadRoute =
-    Result<Option<(OriginRequestHandle, std::sync::Weak<()>)>, &'static str>;
-
 pub(crate) struct OriginRequestHandle(pub(crate) omc_app_server_client::AppServerRequestHandle);
 
 impl std::fmt::Debug for OriginRequestHandle {
@@ -581,7 +571,7 @@ pub(crate) enum AppEvent {
         focused_thread: ThreadId,
         request: uuid::Uuid,
         original_path: omc_app_server_client::AppServerPath,
-        path: std::result::Result<crate::app_server_session::fs::ResolvedDocument, String>,
+        path: std::result::Result<omc_app_server_client::PathUri, String>,
         target: crate::markdown_render::PreviewTarget,
     },
     SidebarDocumentLoaded {
@@ -763,18 +753,6 @@ pub(crate) enum AppEvent {
         name: Option<String>,
     },
 
-    /// Move an empty conversation to the next connected backend.
-    CycleNewConversationBackend,
-
-    /// Show the saved environments for the empty Cloud draft.
-    ChooseCloudEnvironment,
-
-    /// Move the empty Cloud draft to the selected environment.
-    StartCloudConversation {
-        source: crate::backend_id::ThreadKey,
-        saved_environment: Option<crate::app::backend_preferences::SavedEnvironment>,
-    },
-
     /// Continue a provider-locked conversation in a fresh chat using its saved history.
     ContinueProviderChat {
         thread_id: ThreadId,
@@ -824,16 +802,6 @@ pub(crate) enum AppEvent {
     StartupThreadStarted {
         backend_id: crate::backend_id::BackendId,
         result: color_eyre::Result<AppServerStartedThread>,
-        cloud_environment: Option<crate::app::backend_preferences::SavedEnvironment>,
-    },
-
-    /// Resolve a local read after the app has processed any pending submission.
-    ResolveCloudTaskRead {
-        caller: ThreadKey,
-        target: ThreadId,
-        /// A retry after waiting for history must not inherit a new login.
-        cloud_epoch: Option<std::sync::Weak<()>>,
-        reply: tokio::sync::oneshot::Sender<CloudReadRoute>,
     },
 
     /// Register a tool-created or resumed background thread and its overview metadata.
@@ -916,10 +884,6 @@ pub(crate) enum AppEvent {
     /// Reattach an externally unarchived thread only while it remains displayed and unarchived.
     ResumeUnarchivedThread(ThreadId),
 
-    /// Focus a Command Center conversation while its Cloud subscription prepares.
-    FocusCloudTask(CloudTaskFocus),
-    RetryCloudTask(crate::backend_id::ThreadKey),
-
     /// Attach a conversation through the registered backend that owns it.
     ResumeBackendSession(crate::resume_picker::SessionTarget),
 
@@ -959,12 +923,6 @@ pub(crate) enum AppEvent {
         thread_id: ThreadId,
         nth_user_message: usize,
     },
-
-    /// Start another bounded attempt to reconnect to the current app server.
-    RetryReconnect,
-
-    /// Ask for confirmation before exiting from the timeout picker.
-    ExitFromReconnect,
 
     /// Request to exit the application.
     ///
@@ -1411,8 +1369,6 @@ pub(crate) enum AppEvent {
 
     /// Refresh plugin mention bindings from the current config.
     RefreshPluginMentions,
-    RefreshCloudPluginPicker,
-    RefreshCloudSkillPicker,
 
     /// Result of refreshing plugin mention bindings.
     PluginMentionsLoaded {
@@ -1421,15 +1377,6 @@ pub(crate) enum AppEvent {
         request_id: Uuid,
         cwd: PathBuf,
         result: color_eyre::Result<Option<Vec<PluginCapabilitySummary>>>,
-    },
-
-    /// Show an installed account plugin without changing the draft.
-    OpenCloudPluginDetail {
-        thread_id: ThreadId,
-        plugin_id: String,
-    },
-    OpenCloudPluginsList {
-        thread_id: ThreadId,
     },
 
     /// Advance the post-install plugin app-auth flow.
@@ -1482,24 +1429,6 @@ pub(crate) enum AppEvent {
     SkillsListLoaded {
         cwd: PathUri,
         result: Result<SkillsListResponse, String>,
-    },
-
-    /// Account loss is connection-wide, even if the requesting editor has since closed.
-    CloudAccountAccessLost {
-        backend: crate::backend_id::BackendId,
-    },
-
-    CloudAccountLoginChecked {
-        backend: crate::backend_id::BackendId,
-        check_id: Uuid,
-        current: bool,
-    },
-
-    /// Skill inventory for the native Cloud account.
-    CloudAccountSkillsLoaded {
-        backend: crate::backend_id::BackendId,
-        request_id: Uuid,
-        result: Result<omc_core_plugins::remote::AccountSkillCatalog, String>,
     },
 
     /// Result of the skills refresh issued while replaying a docked conversation.
@@ -1589,14 +1518,6 @@ pub(crate) enum AppEvent {
         deferred_history_cell: Option<Box<dyn HistoryCell>>,
     },
 
-    /// Remove a superseded Cloud fragment, preserving its slot for a late completion.
-    DiscardCloudFragment {
-        item: (String, String),
-        before_item: Option<String>,
-        /// Only the active stream can have unconsolidated cells.
-        emitted_cells: Option<usize>,
-    },
-
     /// Update a message already committed before a tool started with its completed text.
     CorrectFlushedAgentMessage {
         preserve_scrollback: bool,
@@ -1660,19 +1581,6 @@ pub(crate) enum AppEvent {
         thread_id: ThreadId,
         attempt_id: u64,
         result: color_eyre::Result<crate::realtime_call::CreatedCall>,
-    },
-
-    /// Cloud accepted or rejected the sideband attachment for this voice attempt.
-    CloudRealtimeAttached {
-        thread_id: ThreadId,
-        attempt_id: u64,
-        result: color_eyre::Result<()>,
-    },
-
-    CloudRealtimeStopFailed {
-        thread_id: ThreadId,
-        attempt_id: u64,
-        error: color_eyre::Report,
     },
 
     /// Result of establishing the WebRTC connection for an active voice attempt.
@@ -1758,12 +1666,6 @@ pub(crate) enum AppEvent {
     RealtimeVoiceSaved {
         origin: Option<ThreadId>,
         result: anyhow::Result<String>,
-    },
-
-    /// Toggle the service tier staged for the next Cloud submission.
-    ToggleCloudServiceTier {
-        thread_id: ThreadId,
-        tier: String,
     },
 
     /// Persist the selected service tier to the appropriate config.
@@ -2054,9 +1956,6 @@ pub(crate) enum AppEvent {
         destination: FeedbackDestination,
     },
 
-    /// A Cloud receipt or error can outlive the editor that requested it.
-    CloudFeedbackReady(crate::backend_id::ThreadKey, Box<dyn HistoryCell>),
-
     /// Delivery result for the thread that requested feedback.
     FeedbackSubmitted {
         origin_thread_id: Option<ThreadId>,
@@ -2295,7 +2194,6 @@ pub(crate) enum FeedbackDestination {
 pub(crate) enum FeedbackConsent {
     NoteOnly,
     SessionLogs,
-    CloudHistory(ThreadId),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

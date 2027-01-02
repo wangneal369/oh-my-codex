@@ -229,11 +229,4 @@ async fn permission_shortcuts_load_once_and_reuse_the_picker_catalog() {
         Ok(AppEvent::ApplyPermissionShortcut { .. })
     );
     chat.complete_permission_shortcut(thread_id);
-    chat.pause_for_disconnect();
-    while events.try_recv().is_ok() {}
-    chat.handle_key_event(KeyEvent::from(KeyCode::F(8)));
-    assert_matches!(
-        events.try_recv(),
-        Ok(AppEvent::FetchPermissionProfiles { .. })
-    );
 }

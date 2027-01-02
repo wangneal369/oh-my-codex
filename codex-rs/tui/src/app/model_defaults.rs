@@ -6,8 +6,6 @@
 use super::App;
 use super::model_welcome::launch::skipped_upgrade;
 use crate::app_server_session::AppServerSession;
-use crate::app_server_session::ThreadParamsMode;
-use crate::app_server_session::ThreadSettingsOwner;
 use crate::config_update::replace_config_value;
 use crate::legacy_core::config::Config;
 use crate::legacy_core::config::edit::ConfigEditsBuilder;
@@ -34,7 +32,6 @@ use std::collections::HashMap;
 
 pub(super) enum ModelSelectionScope {
     Session,
-    CloudDefault,
 }
 
 pub(super) enum DefaultSave {
@@ -233,147 +230,14 @@ impl App {
             || self.cli_kv_overrides.iter().any(|(key, _)| key == "model")
     }
 
-    pub(super) async fn save_cloud_model_default(
-        &mut self,
-        model: &str,
-        mut effort: Option<ReasoningEffort>,
-    ) -> Result<Option<String>, &'static str> {
-        // The active thread can have a different provider and effort than the device.
-        let cwd = self
-            .backend_preference_context
-            .local_cwd
-            .clone()
-            .unwrap_or_else(|| self.config.cwd.to_path_buf());
-        let layers = self
-            .rebuild_config_for_cwd(cwd)
-            .await
-            .map_err(|_| "Could not reload your user config.")?
-            .config_layer_stack;
-        let persistent = |key: &str| {
-            layers
-                .layers_high_to_low()
-                .filter(|layer| layer.name != ConfigLayerSource::SessionFlags)
-                .find_map(|layer| layer.config.get(key)?.as_str())
-        };
-        let provider = persistent("model_provider").unwrap_or(OPENAI_PROVIDER_ID);
-        let endpoint =
-            persistent("openai_base_url").and_then(super::ChatWidget::custom_inference_endpoint);
-        if provider != OPENAI_PROVIDER_ID || endpoint.is_some() {
-            self.thread_ledger.current_mut().chat_widget.add_info_message(
-                "Local uses a custom provider or endpoint. Kept its saved default.".into(),
-                /*hint*/ None,
-            );
-            return Ok(None);
-        }
-        let ultra = effort == Some(ReasoningEffort::Ultra);
-        if ultra {
-            let previous = layers
-                .effective_user_config()
-                .and_then(|user| user.get("model_reasoning_effort")?.clone().try_into().ok());
-            effort = self.default_reasoning_effort_for_conversation_model(model, previous.as_ref());
-            if effort.is_none() {
-                return Ok(None);
-            }
-        }
-        let path = self.local_settings.user_config_path.as_path();
-        let mut edits = ConfigEditsBuilder::for_config_path(path);
-        if let Some(to) = skipped_upgrade(self.model_catalog.models(), model) {
-            edits = edits.record_model_migration_seen(model, to);
-        }
-        edits
-            .set_model(Some(model), effort.clone())
-            .apply()
-            .await
-            .map_err(|_| "Check your user config and file permissions.")?;
-        let overrides = |key: &str, saved: Option<&str>| {
-            layers
-                .layers_high_to_low()
-                .take_while(|l| !matches!(l.name, ConfigLayerSource::User { .. }))
-                .find_map(|l| l.config.get(key)?.as_str())
-                .is_some_and(|value| Some(value) != saved)
-        };
-        let effort = effort.as_ref().map(ReasoningEffort::as_str);
-        let suffix = effort.map(|e| format!(" {e}")).unwrap_or_default();
-        let note = if ultra { " (ultra this session)" } else { "" };
-        let mut message = format!("Saved {model}{suffix} as your default{note}.");
-        if self.has_model_flag() {
-            message.push_str(" Your model flag takes priority on /new.");
-        } else if overrides("model", Some(model)) || overrides("model_reasoning_effort", effort) {
-            message.push_str(" Local settings override it here.");
-        }
-        Ok(Some(message))
-    }
-
     pub(super) async fn select_session_model(
         &mut self,
         app_server: &mut AppServerSession,
         model: String,
         effort: Option<ReasoningEffort>,
         service_tier: Option<String>,
-        scope: ModelSelectionScope,
+        _scope: ModelSelectionScope,
     ) {
-        if app_server.thread_params_mode() == ThreadParamsMode::Cloud {
-            let Some(thread_id) = self
-                .active_thread_id()
-                .filter(|id| Some(*id) == self.thread_ledger.current_mut().chat_widget.thread_id())
-            else {
-                self.thread_ledger.current_mut().chat_widget.add_error_message(
-                    "Open the Cloud conversation before choosing a model.".into(),
-                );
-                return;
-            };
-            let preset = self.model_catalog.models().iter().find(|preset| {
-                preset.model == model
-                    && effort.as_ref().is_none_or(|effort| {
-                        *effort == preset.default_reasoning_effort
-                            || preset
-                                .supported_reasoning_efforts
-                                .iter()
-                                .any(|preset| &preset.effort == effort)
-                    })
-                    && preset.model_specialty.as_deref() != Some(MODEL_SPECIALTY_CYBER)
-            });
-            let Some(preset) = preset.filter(|_| {
-                service_tier.is_none() && model != crate::model_catalog::LUNA_RESERVE_MODEL
-            }) else {
-                self.thread_ledger.current_mut().chat_widget.add_error_message(
-                    "Choose a supported Cloud model and effort at the current speed.".into(),
-                );
-                return;
-            };
-            let mut message =
-                session_model_confirmation(&model, effort.as_ref(), service_tier.as_deref());
-            match app_server.stage_cloud_model_selection(thread_id, preset, effort.clone()) {
-                Ok(dropped_tier) => {
-                    if matches!(scope, ModelSelectionScope::CloudDefault)
-                        && !self.loader_overrides.ignore_user_config
-                    {
-                        match self.save_cloud_model_default(&model, effort).await {
-                            Ok(Some(saved)) => message = saved,
-                            Ok(None) => {}
-                            Err(reason) => self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
-                                "Failed to save the default model. {reason}"
-                            )),
-                        }
-                    }
-                    self.thread_ledger.current_mut().chat_widget.refresh_daybreak_command();
-                    self.thread_ledger.current_mut().chat_widget.sync_model_commands();
-                    self.thread_ledger.current_mut().chat_widget.refresh_status_surfaces();
-                    self.thread_ledger.current_mut().chat_widget.add_info_message(message, /*hint*/ None);
-                    if let Some(tier) = dropped_tier {
-                        let tier = if tier == "priority" { "fast" } else { &tier };
-                        self.thread_ledger.current_mut().chat_widget.add_warning_message(format!(
-                            "{model} does not support {tier} speed. Cleared the pending speed change."
-                        ));
-                    }
-                }
-                Err(()) => self.thread_ledger.current_mut().chat_widget.add_error_message(
-                    "The Cloud account changed. Reopen the conversation before choosing a model."
-                        .into(),
-                ),
-            }
-            return;
-        }
         let upgrade = false;
         if let Some(message) = self
             .apply_local_session_model(app_server, model, effort, service_tier, upgrade)
@@ -431,13 +295,6 @@ impl App {
             }
             if !self.send_model_settings_update(app_server, params).await {
                 if app_server.thread_settings_update_supported {
-                    return None;
-                }
-                if app_server.thread_params_mode().settings_owner() == ThreadSettingsOwner::Server {
-                    self.thread_ledger.current_mut().chat_widget.add_error_message(
-                        "This cloud conversation does not support changing its model from the TUI."
-                            .into(),
-                    );
                     return None;
                 }
                 if service_tier

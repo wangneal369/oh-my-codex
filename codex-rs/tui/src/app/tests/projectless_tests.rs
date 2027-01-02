@@ -39,7 +39,6 @@ async fn check_projectless_new(capabilities: HistoryCapabilities) -> Result<()> 
         capabilities,
         /*blocked_thread_list*/ None,
         /*failed_thread_name*/ None,
-        crate::app_server_session::ThreadParamsMode::Embedded,
         LoaderOverrides {
             system_requirements_path: Some(requirements),
             ..LoaderOverrides::without_managed_config_for_tests()
@@ -392,7 +391,6 @@ async fn local_projectless_defaults_respect_trust_scope_and_explicit_settings() 
             HistoryCapabilities::Current,
             /*blocked_thread_list*/ None,
             /*failed_thread_name*/ None,
-            crate::app_server_session::ThreadParamsMode::Embedded,
             LoaderOverrides::without_managed_config_for_tests(),
         )
         .await?;

@@ -109,20 +109,16 @@ impl Write {
             .selected_provider(server.catalogs.bootstrap_provider.as_deref())
             .map(str::to_owned);
         let tx = app.app_event_tx.clone();
-        let offline = app.reconnect.offline;
         tokio::spawn(async move {
-            let result = if offline {
-                Err("Could not save provider: Reconnect to the app server and try again.".into())
-            } else {
-                self.run(
+            let result = self
+                .run(
                     &handle,
                     &mut provider_changed,
                     &catalogs,
                     scoped,
                     selected.as_deref(),
                 )
-                .await
-            };
+                .await;
             drop(provider_changed);
             tx.send(AppEvent::Provider(Event::Written(Completion {
                 backend,

@@ -24,13 +24,6 @@ use omc_utils_plugins::mention_syntax::PLUGIN_TEXT_MENTION_SIGIL;
 use omc_utils_plugins::mention_syntax::TOOL_MENTION_SIGIL;
 
 impl ChatWidget {
-    pub(crate) fn set_cloud_account_skills(
-        &mut self,
-        skills: impl Into<crate::bottom_pane::CloudSkillList>,
-    ) {
-        self.bottom_pane.set_cloud_account_skills(skills.into());
-    }
-
     pub(crate) fn open_skills_list(&mut self) {
         self.insert_str("$");
     }

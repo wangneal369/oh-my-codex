@@ -185,11 +185,6 @@ impl App {
         {
             return;
         }
-        if !matches!(self.app_server_target, AppServerTarget::Embedded) {
-            self.thread_ledger.current_mut().chat_widget
-                .add_error_message("Dot conversations require a local Codex session.".into());
-            return;
-        }
         let source = self.current_displayed_thread_id();
         if source.is_none() && self.thread_ledger.current_mut().chat_widget.dot_room.is_none() {
             self.thread_ledger.current_mut().chat_widget.add_info_message(

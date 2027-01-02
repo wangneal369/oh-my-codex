@@ -11,7 +11,7 @@ enum MockResponses {
 
 async fn load_mock_mentions(responses: MockResponses) -> Result<(ConnectorsSnapshot, Vec<usize>)> {
     let (client, mut commands, _events) =
-        omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+        omc_app_server_client::AppServerClient::channel(/*capacity*/ 8);
     let server = tokio::spawn(async move {
         let mut read_batches = Vec::new();
 
@@ -111,7 +111,7 @@ async fn load_mock_mentions(responses: MockResponses) -> Result<(ConnectorsSnaps
     });
 
     let snapshot = fetch_installed_connector_mentions(
-        AppServerRequestHandle::InProcess(client.request_handle()),
+        client.request_handle(),
         Some("thread-1".to_string()),
         /*force_refresh*/ true,
     )

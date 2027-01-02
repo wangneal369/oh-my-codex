@@ -214,16 +214,9 @@ impl App {
                 overview_was_open,
                 dot_draft,
             } => {
+                let _ = overview_was_open;
                 self.handle_key_event(tui, app_server, key).await;
                 self.sync_shortcut_guide_keyboard_mode(tui);
-                if overview_was_open
-                    && self
-                        .thread_ledger.current_mut().chat_widget
-                        .selected_index_for_present_view(agents_overview::AGENTS_OVERVIEW_VIEW_ID)
-                        .is_none()
-                {
-                    self.cancel_cloud_inventory_refresh(app_server).await;
-                }
                 if let Some(previous) = dot_draft {
                     self.dot_draft_edited(&previous, tui);
                 }

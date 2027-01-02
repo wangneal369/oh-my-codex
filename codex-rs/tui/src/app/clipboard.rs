@@ -31,7 +31,6 @@ impl App {
                 if implicit {
                     let contexts = self.key_chord_contexts(tui);
                     if !contexts.contains(KeymapContext::Composer)
-                        || self.reconnect.offline
                         || self.overlay.is_some()
                         || !tui.is_terminal_focused()
                         || !crate::terminal_capabilities::direct_clipboard_session()

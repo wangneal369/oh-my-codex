@@ -9,7 +9,6 @@ use chrono::DateTime;
 use chrono::Local;
 use omc_app_server_protocol::AskForApproval;
 use omc_model_provider::provider_uses_first_party_auth_path;
-use omc_model_provider_info::OPENAI_PROVIDER_ID;
 use omc_model_provider_info::WireApi;
 use omc_protocol::ThreadId;
 use omc_protocol::account::PlanType;
@@ -44,7 +43,6 @@ use super::rate_limits::compose_rate_limit_data;
 use super::rate_limits::compose_rate_limit_data_many;
 use super::rate_limits::format_status_limit_summary;
 use super::rate_limits::render_status_limit_progress_bar;
-use super::remote_connection::RemoteConnectionStatus;
 use super::thread_usage::StatusThreadUsage;
 use crate::wrapping::RtOptions;
 use crate::wrapping::word_wrap_lines;
@@ -149,7 +147,6 @@ pub(crate) struct StatusReport {
     agents_summary: String,
     collaboration_mode: Option<String>,
     model_provider: Option<String>,
-    remote_connection: Option<RemoteConnectionStatus>,
     uses_chatgpt_quota: bool,
     thread_name: Option<String>,
     session_id: Option<String>,
@@ -227,7 +224,6 @@ pub(crate) fn new_status_output_with_rate_limits(
         }),
         config.model_provider.requires_openai_auth,
         /*model_provider_id*/ None,
-        /*remote_connection*/ None,
         account_display,
         token_info,
         total_usage,
@@ -253,7 +249,6 @@ impl StatusReport {
         confirmed_permissions: Option<&ConfirmedPermissions>,
         uses_chatgpt_quota: bool,
         model_provider_id: Option<&str>,
-        remote_connection: Option<&RemoteConnectionStatus>,
         account_display: Option<&StatusAccountDisplay>,
         token_info: Option<&TokenUsageInfo>,
         total_usage: &TokenUsage,
@@ -285,15 +280,13 @@ impl StatusReport {
                 .map(|effort| effort.to_string())
                 .unwrap_or_else(|| "none".to_string());
             config_entries.push(("reasoning effort", effort_value));
-            if remote_connection.is_none() {
-                config_entries.push((
-                    "reasoning summaries",
-                    config
-                        .model_reasoning_summary
-                        .map(|summary| summary.to_string())
-                        .unwrap_or_else(|| "auto".to_string()),
-                ));
-            }
+            config_entries.push((
+                "reasoning summaries",
+                config
+                    .model_reasoning_summary
+                    .map(|summary| summary.to_string())
+                    .unwrap_or_else(|| "auto".to_string()),
+            ));
         }
         let (model_name, model_details) = compose_model_display(model_name, &config_entries);
         let permissions = confirmed_permissions
@@ -312,21 +305,14 @@ impl StatusReport {
             })
             .unwrap_or_else(|| "Unknown".into());
         let mut account = compose_account_display(account_display);
-        let workspace_matches_provider = if remote_connection.is_some() {
-            // A connected server owns the provider definitions; only the built-in ID is certain.
-            model_provider
-                .as_deref()
-                .is_none_or(|provider| provider == OPENAI_PROVIDER_ID)
-        } else {
-            config
-                .model_providers
-                .get(
-                    model_provider
-                        .as_deref()
-                        .unwrap_or(&config.model_provider_id),
-                )
-                .is_some_and(provider_uses_first_party_auth_path)
-        };
+        let workspace_matches_provider = config
+            .model_providers
+            .get(
+                model_provider
+                    .as_deref()
+                    .unwrap_or(&config.model_provider_id),
+            )
+            .is_some_and(provider_uses_first_party_auth_path);
         if !workspace_matches_provider
             && let Some(StatusAccountDisplay::ChatGpt { workspace, .. }) = &mut account
         {
@@ -372,7 +358,6 @@ impl StatusReport {
             permissions,
             collaboration_mode: collaboration_mode.map(ToString::to_string),
             model_provider,
-            remote_connection: remote_connection.cloned(),
             uses_chatgpt_quota,
             thread_name,
             session_id,
@@ -818,23 +803,6 @@ impl StatusReport {
         let formatter = FieldFormatter::from_labels(&labels, max_label_width, field_indent);
         let value_width = formatter.value_width(available_width);
 
-        let mut server = Vec::new();
-        if let Some(remote_connection) = self.remote_connection.as_ref() {
-            let value = if remote_connection.is_local_daemon {
-                Line::from("Local background server")
-            } else {
-                let mut spans = vec![remote_connection.address.clone().into()];
-                if let Some(version) = &remote_connection.version {
-                    spans.push(format!(" ({version})").dim());
-                }
-                Line::from(spans)
-            };
-            server.push(formatter.wrapped_row("Server", value, value_width));
-            if !tabbed {
-                server.push(ReportRow::spacer());
-            }
-        }
-
         let mut model_spans = vec![Span::from(self.model_name.clone())];
         if !self.model_details.is_empty() {
             model_spans.push(Span::from(" (").dim());
@@ -846,14 +814,11 @@ impl StatusReport {
 
         let model = formatter.row_with_value("Model", model_spans, self.model_id.clone());
         let mut overview = if tabbed {
-            let mut rows = server.clone();
-            rows.push(model.clone());
-            rows
+            vec![model.clone()]
         } else {
             vec![ReportRow::spacer()]
         };
-        let mut configuration = server;
-        configuration.push(model);
+        let mut configuration = vec![model];
         if let Some(model_provider) = self.model_provider.as_ref() {
             configuration
                 .push(formatter.row("Model provider", vec![Span::from(model_provider.clone())]));

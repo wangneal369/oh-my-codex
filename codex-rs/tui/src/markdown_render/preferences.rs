@@ -52,13 +52,11 @@ pub(crate) enum DocumentLinks {
 }
 
 impl DocumentLinks {
-    pub(crate) fn for_session(mode: crate::ThreadParamsMode, enabled: bool) -> Self {
-        if !enabled {
-            Self::Disabled
-        } else if mode == crate::ThreadParamsMode::Cloud {
-            Self::Cloud
-        } else {
+    pub(crate) fn for_session(enabled: bool) -> Self {
+        if enabled {
             Self::Local
+        } else {
+            Self::Disabled
         }
     }
 }

@@ -270,27 +270,12 @@ pub(super) async fn start_app_server_for_session_command(
         )
         .await
     };
-    let app_server_target = super::app_server_target_for_launch(
-        /*cloud*/ false,
-        /*workload_identity_selected*/ false,
-    )?;
-    // Discovery starts no connections. A remote executor owns its cwd, but an
-    // incomplete executor environment must not block an existing daemon.
     let prepared_environment_manager = EnvironmentManager::prepare_from_env()
         .await
-        .wrap_err("failed to discover execution environments");
-    if matches!(app_server_target, super::AppServerTarget::Embedded)
-        && let Err(err) = prepared_environment_manager
-    {
-        return Err(err);
-    }
-    let config_cwd = super::config_cwd_for_app_server_target(
+        .wrap_err("failed to discover execution environments")?;
+    let config_cwd = super::config_cwd_for_environment(
         cli.cwd.as_deref(),
-        &app_server_target,
-        prepared_environment_manager.as_ref().map_or(
-            /*default*/ true,
-            omc_exec_server::PreparedEnvironmentManager::default_environment_is_remote,
-        ),
+        prepared_environment_manager.default_environment_is_remote(),
     )
     .wrap_err("failed to resolve config cwd")?;
 
@@ -301,16 +286,7 @@ pub(super) async fn start_app_server_for_session_command(
         .await
         .wrap_err("failed to load config.toml")?;
     let config_toml = &bootstrap_config.config_toml;
-    let cloud_config_bundle = super::cloud_config_bundle_for_app_server_target(
-        &app_server_target,
-        &bootstrap_config,
-        codex_home.as_path(),
-        &embedded_network_policy,
-        /*resolution*/ None,
-    )
-    .await?;
-
-    let prepared_environment_manager = prepared_environment_manager?;
+    let cloud_config_bundle = CloudConfigBundleLoader::default();
     let local_runtime_paths = ExecServerRuntimeOptions::from_optional_paths(
         arg0_paths.codex_self_exe.clone(),
         arg0_paths.codex_linux_sandbox_exe.clone(),
@@ -368,8 +344,7 @@ pub(super) async fn start_app_server_for_session_command(
     .await?;
     Ok(AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        omc_app_server_client::AppServerClient::InProcess(app_server),
-        app_server_target.thread_params_mode(),
+        app_server,
     ))
 }
 

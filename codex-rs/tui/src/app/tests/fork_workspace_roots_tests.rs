@@ -2,24 +2,13 @@
 
 use super::session_lifecycle_requests::recorded_params;
 use super::session_lifecycle_requests::start_recording_app_server;
-use super::session_lifecycle_requests::start_recording_remote_app_server;
 use super::*;
-use crate::app_server_session::ThreadParamsMode;
 use app_test_support::create_fake_rollout;
 use omc_app_server_client::AppServerEvent;
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
-async fn remote_fork_dispatch_preserves_server_workspace_roots() -> Result<()> {
-    check_fork_dispatch(ThreadParamsMode::Remote).await
-}
-
-#[tokio::test]
 async fn local_daemon_fork_dispatch_preserves_idle_source_and_children() -> Result<()> {
-    check_fork_dispatch(ThreadParamsMode::Embedded).await
-}
-
-async fn check_fork_dispatch(mode: ThreadParamsMode) -> Result<()> {
     let mut app = Box::pin(make_test_app()).await;
     let client_home = tempdir()?;
     let server_home = tempdir()?;
@@ -45,20 +34,13 @@ async fn check_fork_dispatch(mode: ThreadParamsMode) -> Result<()> {
         })
         .build()
         .await?;
-    let (server, requests, proxy) = match mode {
-        ThreadParamsMode::Remote | ThreadParamsMode::Cloud => {
-            Box::pin(start_recording_remote_app_server(&server_config)).await?
-        }
-        ThreadParamsMode::Embedded => {
-            app.config = server_config.clone();
-            Box::pin(start_recording_app_server(
-                &server_config,
-                /*blocked_thread_list*/ None,
-                /*failed_thread_name*/ None,
-            ))
-            .await?
-        }
-    };
+    app.config = server_config.clone();
+    let (server, requests, proxy) = Box::pin(start_recording_app_server(
+        &server_config,
+        /*blocked_thread_list*/ None,
+        /*failed_thread_name*/ None,
+    ))
+    .await?;
     let mut server = server.with_remote_cwd_override(Some(remote_cwd.to_path_buf()));
     let source_thread_id = ThreadId::from_string(
         &create_fake_rollout(
@@ -72,9 +54,6 @@ async fn check_fork_dispatch(mode: ThreadParamsMode) -> Result<()> {
         .expect("create source rollout"),
     )?;
     app.local_settings.notices.fast_default_opt_out = Some(true);
-    if mode == ThreadParamsMode::Remote {
-        app.harness_overrides.model = Some("gpt-5.5".into());
-    }
     let started = server
         .resume_thread(
             &app.local_settings,
@@ -114,17 +93,15 @@ async fn check_fork_dispatch(mode: ThreadParamsMode) -> Result<()> {
         })
         .await?;
     let mut update = next_thread_settings_updated(&mut server, source_thread_id).await;
-    if mode == ThreadParamsMode::Embedded {
-        let envs = update
-            .thread_settings
-            .environments
-            .as_mut()
-            .expect("local environment");
-        let mut other = envs[0].clone();
-        other.environment_id = "other".into();
-        other.runtime_workspace_roots.clear();
-        envs.insert(0, other);
-    }
+    let envs = update
+        .thread_settings
+        .environments
+        .as_mut()
+        .expect("local environment");
+    let mut other = envs[0].clone();
+    other.environment_id = "other".into();
+    other.runtime_workspace_roots.clear();
+    envs.insert(0, other);
     app.enqueue_thread_notification(
         source_thread_id,
         ServerNotification::ThreadSettingsUpdated(update),
@@ -135,23 +112,7 @@ async fn check_fork_dispatch(mode: ThreadParamsMode) -> Result<()> {
         .listener_tasks
         .insert(source_thread_id, tokio::spawn(std::future::pending::<()>()));
     let mut tui = crate::tui::test_support::make_test_tui()?;
-    let pending = if mode == ThreadParamsMode::Remote {
-        let approval = exec_approval_request(
-            source_thread_id,
-            "source-turn",
-            "command",
-            /*approval_id*/ None,
-        );
-        app.handle_app_server_event(
-            &server,
-            AppServerEvent::ServerRequest(Box::new(approval.clone())),
-        )
-        .await;
-        app.drain_active_thread_events(&mut tui).await?;
-        vec![approval]
-    } else {
-        Vec::new()
-    };
+    let pending: Vec<ServerRequest> = Vec::new();
     let child_id = ThreadId::new();
     app.upsert_agent_picker_thread(
         child_id, /*agent_nickname*/ None, /*agent_role*/ None, /*is_closed*/ false,

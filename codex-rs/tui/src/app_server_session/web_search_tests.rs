@@ -1,5 +1,4 @@
 use super::super::LaunchOverrides;
-use super::super::ThreadParamsMode;
 use crate::legacy_core::config::ConfigBuilder;
 use omc_protocol::config_types::WebSearchMode;
 use omc_utils_absolute_path::AbsolutePathBuf;
@@ -8,12 +7,10 @@ use pretty_assertions::assert_eq;
 
 fn request_overrides(
     config: &crate::legacy_core::config::Config,
-    mode: ThreadParamsMode,
 ) -> Option<std::collections::HashMap<String, serde_json::Value>> {
     LaunchOverrides::capture(
         &config.config_layer_stack,
         config.features.get(),
-        mode,
         config.bypass_hook_trust,
     )
     .into_request()
@@ -48,7 +45,7 @@ async fn search_overrides_respect_launch_origins() -> Result<()> {
             .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
             .build()
             .await?;
-        let overrides = request_overrides(&config, ThreadParamsMode::Remote).unwrap_or_default();
+        let overrides = request_overrides(&config).unwrap_or_default();
         assert_eq!(
             overrides
                 .get("web_search")
@@ -93,7 +90,7 @@ async fn web_search_overrides_preserve_explicit_legacy_choices() -> Result<()> {
             .build()
             .await?;
         assert_eq!(
-            request_overrides(&config, ThreadParamsMode::Remote),
+            request_overrides(&config),
             Some(std::collections::HashMap::from([(
                 "web_search".to_string(),
                 serde_json::json!(expected),
@@ -108,30 +105,14 @@ async fn web_search_overrides_preserve_explicit_legacy_choices() -> Result<()> {
 async fn embedded_legacy_search_honors_shared_feature_requirements() -> Result<()> {
     let home = tempfile::tempdir()?;
     let requirements_path = home.path().join("requirements.toml");
-    for (requirements, flags, embedded_mode, remote_mode) in [
-        (
-            "web_search_request = false",
-            "web_search_request = true",
-            None,
-            "live",
-        ),
-        (
-            "web_search_cached = true",
-            "web_search_request = true",
-            None,
-            "live",
-        ),
-        (
-            "web_search_request = true",
-            "web_search_request = false",
-            None,
-            "cached",
-        ),
+    for (requirements, flags, embedded_mode) in [
+        ("web_search_request = false", "web_search_request = true", None),
+        ("web_search_cached = true", "web_search_request = true", None),
+        ("web_search_request = true", "web_search_request = false", None),
         (
             "web_search_cached = false",
             "web_search_cached = true\nweb_search_request = true",
             Some("live"),
-            "cached",
         ),
     ] {
         std::fs::write(&requirements_path, format!("[features]\n{requirements}"))?;
@@ -148,18 +129,13 @@ async fn embedded_legacy_search_honors_shared_feature_requirements() -> Result<(
             })
             .build()
             .await?;
-        for (mode, expected) in [
-            (ThreadParamsMode::Embedded, embedded_mode),
-            (ThreadParamsMode::Remote, Some(remote_mode)),
-        ] {
-            let overrides = request_overrides(&config, mode).unwrap_or_default();
-            assert_eq!(
-                overrides
-                    .get("web_search")
-                    .and_then(serde_json::Value::as_str),
-                expected
-            );
-        }
+        let overrides = request_overrides(&config).unwrap_or_default();
+        assert_eq!(
+            overrides
+                .get("web_search")
+                .and_then(serde_json::Value::as_str),
+            embedded_mode
+        );
     }
     Ok(())
 }
@@ -195,71 +171,25 @@ async fn legacy_search_disables_keep_indexed_default_implicit() -> Result<()> {
                 })
                 .build()
                 .await?;
-            for mode in [ThreadParamsMode::Embedded, ThreadParamsMode::Remote] {
-                let overrides = request_overrides(&config, mode).unwrap_or_default();
-                let forwarded = ConfigBuilder::default()
-                    .codex_home(server_home.path().to_path_buf())
-                    .cli_overrides(
-                        overrides
-                            .into_iter()
-                            .map(|(key, value)| Ok((key, toml::Value::try_from(value)?)))
-                            .collect::<Result<_>>()?,
-                    )
-                    .loader_overrides(
-                        omc_config::LoaderOverrides::without_managed_config_for_tests(),
-                    )
-                    .build()
-                    .await?;
-                assert_eq!(forwarded.web_search_mode, config.web_search_mode);
-                assert_eq!(
-                    forwarded.web_search_mode_was_explicit,
-                    !enabled && !flags.is_empty()
-                );
-            }
+            let overrides = request_overrides(&config).unwrap_or_default();
+            let forwarded = ConfigBuilder::default()
+                .codex_home(server_home.path().to_path_buf())
+                .cli_overrides(
+                    overrides
+                        .into_iter()
+                        .map(|(key, value)| Ok((key, toml::Value::try_from(value)?)))
+                        .collect::<Result<_>>()?,
+                )
+                .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
+                .build()
+                .await?;
+            assert_eq!(forwarded.web_search_mode, config.web_search_mode);
+            assert_eq!(
+                forwarded.web_search_mode_was_explicit,
+                !enabled && !flags.is_empty()
+            );
         }
     }
-    Ok(())
-}
-
-#[tokio::test]
-async fn local_indexed_default_preserves_remote_legacy_search_disable() -> Result<()> {
-    let client_home = tempfile::tempdir()?;
-    let server_home = tempfile::tempdir()?;
-    std::fs::write(
-        client_home.path().join("config.toml"),
-        "[features]\nweb_search_indexed_default = true",
-    )?;
-    std::fs::write(
-        server_home.path().join("config.toml"),
-        "web_search = 'live'",
-    )?;
-    let config = ConfigBuilder::default()
-        .codex_home(client_home.path().to_path_buf())
-        .cli_overrides(vec![(
-            "features.web_search_request".to_string(),
-            toml::Value::Boolean(false),
-        )])
-        .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
-        .build()
-        .await?;
-    let overrides = request_overrides(&config, ThreadParamsMode::Remote).unwrap_or_default();
-    assert_eq!(
-        overrides,
-        std::collections::HashMap::from([("web_search".to_string(), serde_json::json!("cached"))]),
-    );
-    let forwarded = ConfigBuilder::default()
-        .codex_home(server_home.path().to_path_buf())
-        .cli_overrides(
-            overrides
-                .into_iter()
-                .map(|(key, value)| Ok((key, toml::Value::try_from(value)?)))
-                .collect::<Result<_>>()?,
-        )
-        .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
-        .build()
-        .await?;
-    assert_eq!(forwarded.web_search_mode.value(), WebSearchMode::Cached);
-    assert!(forwarded.web_search_mode_was_explicit);
     Ok(())
 }
 
@@ -281,7 +211,7 @@ async fn legacy_search_disables_preserve_server_policy_with_indexed_default() ->
             .loader_overrides(omc_config::LoaderOverrides::without_managed_config_for_tests())
             .build()
             .await?;
-        let overrides = request_overrides(&config, ThreadParamsMode::Remote).unwrap_or_default();
+        let overrides = request_overrides(&config).unwrap_or_default();
         for (settings, requirements, expected, explicit) in [
             ("web_search = 'live'", "", WebSearchMode::Live, true),
             ("web_search = 'indexed'", "", WebSearchMode::Indexed, true),

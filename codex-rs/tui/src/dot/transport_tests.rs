@@ -470,12 +470,10 @@ async fn rotated_dot_membership_matters_only_in_workspaces() -> Result<()> {
             .unwrap()
             .get_token_data()?
             .access_token;
-        let (server, _rpc) = crate::app::test_support::connect_with_stable_fixture_login(
-            token,
-            crate::app_server_session::ThreadParamsMode::Embedded,
-        )
-        .await
-        .expect("start fixture server");
+        let (server, _rpc) =
+            crate::app::test_support::connect_with_stable_fixture_login(token)
+                .await
+                .expect("start fixture server");
         let opened = Client::connect(&config, &server.request_handle()).await?;
         // An unavailable account inventory must not revoke cached room history.
         for status in [403, 404, 410] {

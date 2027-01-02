@@ -9,10 +9,6 @@ use crate::app::startup::statusline_enabled;
 use crate::app::startup_bootstrap::bootstrap_server_owned_start;
 use pretty_assertions::assert_eq;
 
-fn remote_target() -> AppServerTarget {
-    AppServerTarget::Embedded
-}
-
 pub(super) async fn run_startup_for_test(
     tui: &mut crate::tui::Tui,
     initial_backends: InitialBackendSessions,
@@ -20,26 +16,14 @@ pub(super) async fn run_startup_for_test(
     initial_prompt: Option<String>,
     bootstrap: Option<AppServerBootstrap>,
     selection: SessionSelection,
-    app_server_target: AppServerTarget,
 ) -> Result<AppExitInfo> {
     let local_settings = crate::test_support::client_settings(&config);
-    let mut daemon_update_task = None;
     crate::boxed_future!(App::run(
         tui,
         initial_backends,
         config.clone(),
         local_settings,
-        Default::default(),
-        config.otel.log_user_prompt,
         config.cwd.to_path_buf(),
-        backend_selection::BackendPreferenceContext::new(
-            &config,
-            crate::backend_preference_local_cwd(
-                config.cwd.as_path(),
-                &app_server_target,
-                &EnvironmentManager::default_for_tests(),
-            ),
-        ),
         Vec::new(),
         ConfigOverrides::default(),
         LoaderOverrides::default(),
@@ -51,28 +35,14 @@ pub(super) async fn run_startup_for_test(
         config.log_dir.clone(),
         /*is_first_run*/ false,
         /*should_prompt_windows_sandbox_nux_at_startup*/ false,
-        app_server_target,
         Arc::new(EnvironmentManager::default_for_tests()),
         Duration::ZERO,
         bootstrap,
         /*startup_hooks_browser*/ None,
-        /*daemon_startup_warning*/ None,
-        /*managed_daemon*/ false,
-        &mut daemon_update_task,
         crate::startup_draft::tests::quiet_startup_test_pump(),
         /*managed_worktree*/ None,
     ))
     .await
-}
-
-#[tokio::test]
-async fn cloud_login_completed_behind_a_modal_is_rechecked() {
-    use crate::app::backend_sessions::confirm_cloud_login;
-    use crate::reactive::Task;
-    let (done, wait) = tokio::sync::oneshot::channel();
-    let mut pending = Some(Task::spawn(async move { done.send(()).is_ok() }));
-    wait.await.unwrap();
-    assert!(!confirm_cloud_login(&mut pending, || Task::spawn(async { false })).await);
 }
 
 
@@ -158,7 +128,6 @@ async fn cli_fork_omits_implicit_model_and_effort() -> Result<()> {
             cwd: None,
             history_mode: None,
         }),
-        AppServerTarget::Embedded,
     ));
     tokio::time::timeout(Duration::from_secs(/*secs*/ 15), async {
         loop {
@@ -213,7 +182,6 @@ async fn run_until_thread_start(
         /*initial_prompt*/ None,
         Some(bootstrap),
         SessionSelection::StartFresh,
-        AppServerTarget::Embedded,
     );
     run_until_startup_request(run, requests, "thread/start").await
 }
@@ -421,13 +389,10 @@ requires_openai_auth = false
             }
             _ => {}
         }
-        let (target, server_home) = match choice {
-            "embedded_picker" => (AppServerTarget::Embedded, &client_home),
-            "embedded_saved" | "managed_embedded" => (AppServerTarget::Embedded, &server_home),
-            "managed_daemon" | "managed_preset" | "oss_daemon" => {
-                (AppServerTarget::Embedded, &server_home)
-            }
-            _ => (remote_target(), &server_home),
+        let server_home = if choice == "embedded_picker" {
+            &client_home
+        } else {
+            &server_home
         };
         let server_owned = crate::app::startup_bootstrap::uses_server_owned_fresh_bootstrap(
             &SessionSelection::StartFresh,
@@ -465,7 +430,6 @@ requires_openai_auth = false
             HistoryCapabilities::Current,
             /*blocked_thread_list*/ None,
             /*failed_thread_name*/ None,
-            target.thread_params_mode(),
             LoaderOverrides {
                 user_config_path: Some(server_home.path().join("config.toml").abs()),
                 managed_config_path: (choice == "selector_precedence")
@@ -484,7 +448,7 @@ requires_openai_auth = false
         }
         let defaults = crate::config_update::read_effective_config_with_layers(
             &server.request_handle(),
-            startup_config_cwd(&config, &server, &target, /*resumed_cwd*/ None)
+            startup_config_cwd(&config, &server, /*resumed_cwd*/ None)
                 .display()
                 .to_string(),
         )
@@ -544,7 +508,6 @@ requires_openai_auth = false
             server.request_handle(),
             &crate::test_support::client_settings(&config),
             config,
-            server.thread_params_mode(),
             server.remote_cwd_override().map(Path::to_path_buf),
             server.thread_tool_transport(),
             launch_choices,
@@ -694,7 +657,6 @@ requires_openai_auth = false
             };
             assert_eq!(started.session.approvals_reviewer, reviewer);
             let (mut app, _events, mut ops) = make_test_app_with_channels().await;
-            app.app_server_target = target;
             app.config.permissions.approval_policy =
                 omc_config::Constrained::allow_only(AskForApproval::Never.to_core());
             app.set_approvals_reviewer_in_app_and_widget(ApprovalsReviewer::AutoReview);
@@ -871,7 +833,6 @@ auth.args = {args}
             Some("first turn".into()),
             /*bootstrap*/ None,
             SessionSelection::StartFresh,
-            remote_target(),
         );
         // Inspect the first turn before any user interaction can refresh the model picker.
         run_until_startup_request(run, &requests, "turn/start").await?;
@@ -911,17 +872,11 @@ async fn fresh_startup_reads_destination_and_cleared_model_uses_catalog() -> Res
         let mut server_config = config.clone();
         server_config.codex_home = server_home.path().to_path_buf().abs();
         server_config.sqlite = SqliteConfig::new_for_testing(server_home.path().abs());
-        let mode = if remote {
-            crate::app_server_session::ThreadParamsMode::Remote
-        } else {
-            crate::app_server_session::ThreadParamsMode::Embedded
-        };
         let (mut server, requests, proxy) = start_recording_app_server_with_history(
             &server_config,
             HistoryCapabilities::Current,
             /*blocked_thread_list*/ None,
             /*failed_thread_name*/ None,
-            mode,
             LoaderOverrides {
                 user_config_path: Some(server_home.path().join("config.toml").abs()),
                 ..LoaderOverrides::default()
@@ -936,21 +891,6 @@ async fn fresh_startup_reads_destination_and_cleared_model_uses_catalog() -> Res
             server.start_thread(&config).await?;
         }
         assert!(config.config_layer_stack.is_projectless());
-        let target = if remote {
-            remote_target()
-        } else {
-            AppServerTarget::Embedded
-        };
-        if remote {
-            assert_eq!(
-                startup_config_cwd(&config, &server, &target, Some(destination.path())),
-                if override_cwd {
-                    launch_cwd.path()
-                } else {
-                    destination.path()
-                },
-            );
-        }
         let bootstrap = server.bootstrap(&config).await?;
         assert_eq!(
             bootstrap.default_model.as_deref(),
@@ -958,7 +898,7 @@ async fn fresh_startup_reads_destination_and_cleared_model_uses_catalog() -> Res
         );
         let defaults = crate::config_update::read_effective_config_with_layers(
             &server.request_handle(),
-            startup_config_cwd(&config, &server, &target, /*resumed_cwd*/ None)
+            startup_config_cwd(&config, &server, /*resumed_cwd*/ None)
                 .display()
                 .to_string(),
         )
@@ -996,7 +936,6 @@ async fn fresh_startup_reads_destination_and_cleared_model_uses_catalog() -> Res
             server.request_handle(),
             &crate::test_support::client_settings(&config),
             config,
-            server.thread_params_mode(),
             server.remote_cwd_override().map(Path::to_path_buf),
             server.thread_tool_transport(),
             crate::app_server_session::StartupLaunchChoices::default(),
@@ -1090,7 +1029,6 @@ async fn startup_after_directory_trust() -> Result<()> {
         HistoryCapabilities::Current,
         /*blocked_thread_list*/ None,
         /*failed_thread_name*/ None,
-        crate::app_server_session::ThreadParamsMode::Embedded,
         LoaderOverrides {
             user_config_path: Some(config_path.clone().abs()),
             ..LoaderOverrides::default()
@@ -1156,7 +1094,6 @@ async fn startup_with_server_defaults() -> Result<()> {
         HistoryCapabilities::Current,
         /*blocked_thread_list*/ None,
         /*failed_thread_name*/ None,
-        crate::app_server_session::ThreadParamsMode::Embedded,
         LoaderOverrides {
             user_config_path: Some(server_home.path().join("config.toml").abs()),
             ..LoaderOverrides::without_managed_config_for_tests()
@@ -1215,7 +1152,6 @@ async fn startup_read_failure_exits_before_thread_creation() -> Result<()> {
         HistoryCapabilities::ConfigReadFails,
         /*blocked_thread_list*/ None,
         /*failed_thread_name*/ None,
-        crate::app_server_session::ThreadParamsMode::Embedded,
         LoaderOverrides::default(),
     )
     .await?;
@@ -1228,7 +1164,6 @@ async fn startup_read_failure_exits_before_thread_creation() -> Result<()> {
         /*initial_prompt*/ None,
         Some(bootstrap),
         SessionSelection::StartFresh,
-        AppServerTarget::Embedded,
     )
     .await;
     insta::assert_snapshot!(result.expect_err("startup read must fail").to_string(), @"config/read failed in TUI");

@@ -20,7 +20,9 @@ async fn embedded_exec_applies_search_preference_at_thread_start() {
         .await
         .unwrap();
 
-    // Only a thread routed to Search MCP requires a model step for raw web_run.
+    // `apply_search_preference` sets `use_search_mcp = Some(true)` at thread start;
+    // because OMC disables Search MCP (`supports_search_mcp() == false`), the server
+    // downgrades `Some(true)` to `Some(false)`, rejecting raw `web_run` accordingly.
     let call = request(
         "mcpServer/tool/call",
         json!({
@@ -31,7 +33,10 @@ async fn embedded_exec_applies_search_preference_at_thread_start() {
         }),
     );
     let error = client.request(call).await.unwrap().unwrap_err();
-    assert!(error.message.contains("executing model step"), "{error:?}");
+    assert!(
+        error.message.contains("Client selected native web search"),
+        "{error:?}"
+    );
     client.shutdown().await.unwrap();
 }
 

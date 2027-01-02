@@ -66,7 +66,6 @@ impl App {
             .backend_registry
             .owner(thread_id)
             .is_some_and(|thread_owner| thread_owner != owner)
-            || self.reconnect.offline
             || self.agents_overview.usage_disabled
         {
             return;

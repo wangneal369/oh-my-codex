@@ -280,13 +280,8 @@ impl ChatWidget {
             if self.transcript.last_flushed_agent_message.as_ref() == Some(&key) {
                 self.transcript.last_flushed_agent_message = None;
             }
-            // Keep this protection across reconnects until the completion or a full replay.
-            self.transcript.recovered_cloud_partials.insert(key.clone());
-            self.app_event_tx.send(AppEvent::DiscardCloudFragment {
-                item: key,
-                before_item: before_item.clone(),
-                emitted_cells,
-            });
+            // Keep this protection until the completion or a full replay.
+            self.transcript.recovered_cloud_partials.insert(key);
             if emitted_cells.is_some() {
                 self.finish_answer_stream();
             }
@@ -423,14 +418,12 @@ impl ChatWidget {
         &mut self,
         turns: Vec<Turn>,
         replay_kind: ReplayKind,
-        target: &crate::AppServerTarget,
     ) {
         self.transcript.interrupted_cloud_order.clear();
         self.transcript.recovered_cloud_partials.clear();
         self.transcript.optimistic_cloud_prompts.clear();
         self.transcript.legacy_prompt_ids.clear();
-        self.transcript.replayed_cloud_text =
-            matches!(target, crate::AppServerTarget::Cloud).then(std::collections::HashMap::new);
+        self.transcript.replayed_cloud_text = None;
         self.replay_thread_turns(turns, replay_kind);
     }
 
@@ -505,8 +498,7 @@ impl ChatWidget {
             }
             // Defer terminal transcript rows until their page loads. Active
             // turns must restore their lifecycle even before any items are available.
-            if (matches!(turn.status, TurnStatus::Completed | TurnStatus::Interrupted)
-                || (turn.status == TurnStatus::Failed && self.cloud_connection_pending()))
+            if matches!(turn.status, TurnStatus::Completed | TurnStatus::Interrupted)
                 && turn.items_view == omc_app_server_protocol::TurnItemsView::NotLoaded
                 && turn.items.is_empty()
                 && !was_active
@@ -588,7 +580,7 @@ impl ChatWidget {
                         .recovered_cloud_partials
                         .insert((turn_id.clone(), item.id().to_owned()));
                 }
-                if (self.thread_stream_disconnected || self.cloud_connection_pending())
+                if self.thread_stream_disconnected
                     && (entry.completed_at_ms.is_some() || entry.started_at_ms.is_none())
                     && status == TurnStatus::InProgress
                     && let ThreadItemPayload::AgentMessage {

@@ -64,7 +64,6 @@ async fn open_in_codex_scenario() -> Result<()> {
     let mut server = crate::start_app_server_for_picker(
         crate::backend_id::BackendId::new(),
         &config,
-        &crate::AppServerTarget::Embedded,
         Vec::new(),
         omc_config::LoaderOverrides::without_managed_config_for_tests(),
         Arc::clone(&app.environment_manager),

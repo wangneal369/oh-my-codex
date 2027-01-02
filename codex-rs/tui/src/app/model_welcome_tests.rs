@@ -582,15 +582,9 @@ async fn new_threads_follow_access_and_preserve_deliberate_choices() -> Result<(
     let view = app.thread_ledger.current_mut();
     view.chat_widget.sync_plugin_mentions_config(&app.config);
     app.local_settings.notices.model_migrations.clear();
-    let (config, settings, _) = app.load_new_session_config(&server).await?;
+    let (mut config, settings, _) = app.load_new_session_config(&server).await?;
     assert_eq!(config.model.as_deref(), Some(old));
     assert_eq!(settings.notices.model_migrations[old], launch::ASTRA);
-    // A Cloud picker choice becomes the same local default.
-    std::fs::write(app.config.codex_home.join("config.toml"), "")?;
-    app.model_catalog = app.thread_ledger.current_mut().chat_widget.model_catalog();
-    app.save_cloud_model_default(old, Some(High)).await.unwrap();
-    let (mut config, _, _) = app.load_new_session_config(&server).await?;
-    assert_eq!(config.model.as_deref(), Some(old));
     let flags = toml::from_str("features.fast_mode = false")?;
     config.config_layer_stack = config.config_layer_stack.with_session_config(flags)?;
     app.thread_ledger.current_mut().chat_widget.sync_plugin_mentions_config(&config);

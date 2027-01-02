@@ -172,21 +172,12 @@ async fn terminal_file_links_recover_on_live_settings_without_recovering_history
 
 #[tokio::test]
 async fn external_writer_escape_returns_to_command_center_without_editing() -> Result<()> {
-    for (detailed, scrolled, offline) in [
-        (false, false, false),
-        (false, true, false),
-        (true, false, false),
-        (false, false, true),
-    ] {
+    for (detailed, scrolled) in [(false, false), (false, true), (true, false)] {
         let mut app = crate::app::test_support::make_test_app().await;
         crate::app::test_support::use_modal_agents_overview(&mut app);
         attach_thread(&mut app, ThreadId::new());
         app.thread_ledger.current_mut().transcript_cells = vec![user_cell("First prompt"), user_cell("Second prompt")];
-        app.app_server_target = AppServerTarget::Cloud;
         app.thread_ledger.current_mut().chat_widget.show_external_writer_thread();
-        if offline {
-            assert!(app.begin_reconnect());
-        }
         let mut app_server =
             Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
         let mut tui = crate::tui::test_support::make_test_tui()?;
@@ -214,19 +205,7 @@ async fn external_writer_escape_returns_to_command_center_without_editing() -> R
             ),
             (false, false, String::new()),
         );
-        if offline {
-            assert!(app.agents_overview.active_refresh.is_none());
-            assert!(app.reconnect.presentation == reconnect::ReconnectPresentation::Overview);
-            insta::assert_snapshot!(
-                "external_writer_escape_offline_command_center",
-                crate::chatwidget::tests::helpers::normalize_agent_center_snapshot(
-                    crate::chatwidget::tests::helpers::render_bottom_popup(
-                        &app.thread_ledger.current_mut().chat_widget,
-                        /*width*/ 96,
-                    )
-                )
-            );
-        } else if !detailed && !scrolled {
+        if !detailed && !scrolled {
             insta::assert_snapshot!(
                 "external_writer_escape_command_center",
                 crate::chatwidget::tests::helpers::normalize_agent_center_snapshot(
@@ -1650,150 +1629,6 @@ async fn find_owns_editor_chords_without_changing_the_composer_draft() -> Result
     }
     tui.set_owned_screen(/*owned*/ false)?;
     app_server.shutdown().await?;
-    Ok(())
-}
-
-#[tokio::test]
-async fn offline_find_closes_before_the_next_ctrl_c_quits() -> Result<()> {
-    let mut app = crate::app::test_support::make_test_app().await;
-    app.thread_ledger.current_mut().chat_widget
-        .apply_external_edit("offline draft".to_string());
-    let mut app_server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
-    let mut tui = crate::tui::test_support::make_test_tui()?;
-    tui.set_owned_screen(/*owned*/ true)?;
-    app.open_transcript_overlay(&mut tui);
-    app.thread_ledger.current_mut().transcript_view.begin_search();
-    app.thread_ledger.current_mut().transcript_view.paste_search("needle");
-    app.reconnect.offline = true;
-    app.thread_ledger.current_mut().chat_widget.pause_for_disconnect();
-    app.render_owned_transcript(&mut tui, Size::new(/*width*/ 80, /*height*/ 24))?;
-    let rendered = buffer_text(crate::custom_terminal::test_support::last_rendered_buffer(
-        &tui.terminal,
-    ));
-    let cursor = tui.terminal.last_known_cursor_pos;
-    assert_eq!(
-        rendered.lines().nth(usize::from(cursor.y)).map(str::trim),
-        Some("Find: needle")
-    );
-    assert!(!rendered.contains("⌃c quit"));
-    let close = TuiEvent::Key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
-    assert!(matches!(
-        app.handle_tui_event(&mut tui, &mut app_server, close)
-            .await?,
-        AppRunControl::Continue
-    ));
-    assert!(!app.thread_ledger.current_mut().transcript_view.is_search_editing());
-    assert_eq!(
-        app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
-        "offline draft"
-    );
-    assert!(app.thread_ledger.current_mut().transcript_view.is_detailed());
-    app.handle_tui_event(
-        &mut tui,
-        &mut app_server,
-        TuiEvent::Key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::CONTROL)),
-    )
-    .await?;
-    assert!(!app.thread_ledger.current_mut().transcript_view.is_detailed());
-    let quit = TuiEvent::Key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
-    assert!(matches!(
-        app.handle_tui_event(&mut tui, &mut app_server, quit)
-            .await?,
-        AppRunControl::Exit(ExitReason::UserRequested)
-    ));
-    tui.set_owned_screen(/*owned*/ false)?;
-    Ok(())
-}
-
-#[tokio::test]
-async fn offline_backtrack_keeps_the_preview_and_draft_without_reverting() -> Result<()> {
-    for owned in [true, false] {
-        let (mut app, mut events, _operations) = make_test_app_with_channels().await;
-        attach_thread(&mut app, ThreadId::new());
-        app.thread_ledger.current_mut().transcript_cells = vec![user_cell("earlier prompt"), user_cell("historical prompt")];
-        let mut app_server =
-            Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
-        let mut tui = crate::tui::test_support::make_test_tui()?;
-        tui.set_owned_screen(owned)?;
-        app.open_transcript_overlay(&mut tui);
-        app.handle_tui_event(
-            &mut tui,
-            &mut app_server,
-            TuiEvent::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
-        )
-        .await?;
-        app.thread_ledger.current_mut().chat_widget
-            .apply_external_edit("offline draft".to_string());
-        app.reconnect.offline = true;
-        for key in [
-            KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE),
-            KeyEvent::new(KeyCode::Char('h'), KeyModifiers::NONE),
-            KeyEvent::new(KeyCode::Char('t'), KeyModifiers::CONTROL),
-        ] {
-            app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Key(key))
-                .await?;
-        }
-        assert_eq!(app.thread_ledger.current_mut().backtrack.nth_user_message, 0);
-        assert!(if owned {
-            app.thread_ledger.current_mut().transcript_view.is_detailed()
-        } else {
-            matches!(&app.overlay, Some(Overlay::Transcript(overlay)) if overlay.is_detailed())
-        });
-        assert!(matches!(
-            app.handle_tui_event(
-                &mut tui,
-                &mut app_server,
-                TuiEvent::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE))
-            )
-            .await?,
-            AppRunControl::Continue
-        ));
-        assert_eq!(
-            (
-                app.thread_ledger.current_mut().backtrack.overlay_preview_active,
-                app.thread_ledger.current_mut().chat_widget.composer_text_with_pending()
-            ),
-            (true, "offline draft".to_string())
-        );
-        assert!(
-            !std::iter::from_fn(|| events.try_recv().ok())
-                .any(|event| matches!(event, AppEvent::RevertSessionForPromptEdit { .. }))
-        );
-        app.handle_tui_event(
-            &mut tui,
-            &mut app_server,
-            TuiEvent::Key(KeyEvent::new(KeyCode::F(3), KeyModifiers::NONE)),
-        )
-        .await?;
-        assert!(if owned {
-            app.thread_ledger.current_mut().transcript_view.is_search_editing()
-        } else {
-            matches!(&app.overlay, Some(Overlay::Transcript(overlay)) if overlay.is_search_editing())
-        });
-        for (key, preview_active, draft) in [
-            (KeyCode::Esc, true, "offline draft"),
-            (
-                if owned {
-                    KeyCode::Backspace
-                } else {
-                    KeyCode::Esc
-                },
-                false,
-                if owned {
-                    "offline draf"
-                } else {
-                    "offline draft"
-                },
-            ),
-        ] {
-            app.handle_tui_event(&mut tui, &mut app_server, TuiEvent::Key(key.into()))
-                .await?;
-            assert_eq!(app.thread_ledger.current_mut().backtrack.overlay_preview_active, preview_active);
-            assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), draft);
-        }
-        tui.set_owned_screen(/*owned*/ false)?;
-        app_server.shutdown().await?;
-    }
     Ok(())
 }
 

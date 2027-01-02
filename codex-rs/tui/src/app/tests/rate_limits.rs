@@ -112,7 +112,6 @@ async fn legacy_rate_limits_server(
         capabilities,
         /*blocked_thread_list*/ None,
         /*failed_thread_name*/ None,
-        crate::ThreadParamsMode::Remote,
         LoaderOverrides::without_managed_config_for_tests(),
     )
     .await
@@ -299,7 +298,6 @@ experimental_bearer_token = "fake-provider-token"
         .codex_home(home.path().into())
         .build()
         .await?;
-    app.app_server_target = AppServerTarget::Embedded;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let init = app.chatwidget_init_for_forked_or_resumed_thread(
         &mut tui,
@@ -311,7 +309,6 @@ experimental_bearer_token = "fake-provider-token"
     let (mut server, requests, proxy) =
         Box::pin(session_lifecycle_requests::start_recording_remote_app_server(&app.config))
             .await?;
-    app.thread_ledger.current_mut().chat_widget.thread_params_mode = server.thread_params_mode();
 
     // Only the server sees the first thread's effective URL. Both widgets see the same definition.
     let provider = app.thread_ledger.current().chat_widget.config_ref().model_providers["codex"].clone();

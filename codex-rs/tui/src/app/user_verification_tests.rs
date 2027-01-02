@@ -35,7 +35,6 @@ enum RpcScenario {
     },
     CancelWhilePending,
     CancelWithQueuedProof,
-    RemoteWorkspace,
 }
 
 #[tokio::test]
@@ -54,12 +53,6 @@ async fn user_verification_controller_suppresses_a_late_proof_after_cancellation
 -> color_eyre::Result<()> {
     run_verification_rpc_scenario(RpcScenario::CancelWhilePending).await?;
     run_verification_rpc_scenario(RpcScenario::CancelWithQueuedProof).await
-}
-
-#[tokio::test]
-async fn user_verification_remote_workspace_dismisses_the_waiting_prompt() -> color_eyre::Result<()>
-{
-    run_verification_rpc_scenario(RpcScenario::RemoteWorkspace).await
 }
 
 #[tokio::test]
@@ -94,7 +87,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
     };
     let thread_id = ThreadId::from_string(&params.thread_id)?;
     let (client, mut commands, _events) =
-        omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+        omc_app_server_client::AppServerClient::channel(/*capacity*/ 8);
     let expected_params = serde_json::json!({ "title": "Approve deployment?", "description": "Deploy the reviewed change.", "challenge": "AQID" });
     let proof =
         serde_json::json!({ "credentialId": "issued-credential", "signature": "issued-signature" });
@@ -177,7 +170,6 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
                                 RpcScenario::MethodNotFound => "serviceError",
                                 RpcScenario::CancelWhilePending
                                 | RpcScenario::CancelWithQueuedProof => "userCancelled",
-                                RpcScenario::RemoteWorkspace => "providerUnavailable",
                                 RpcScenario::VerificationError {
                                     expected_reason, ..
                                 } => expected_reason,
@@ -209,10 +201,9 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
         }
         color_eyre::eyre::bail!("connection closed before the elicitation response");
     });
-    let client = omc_app_server_client::AppServerClient::InProcess(client);
     let shows_prompt = matches!(
         scenario,
-        RpcScenario::Success | RpcScenario::CancelWithQueuedProof | RpcScenario::RemoteWorkspace
+        RpcScenario::Success | RpcScenario::CancelWithQueuedProof
     );
     if shows_prompt {
         app.thread_ledger.current_mut().chat_widget
@@ -230,12 +221,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
             .contains("Waiting for verification")
         );
     }
-    let mode = if scenario == RpcScenario::RemoteWorkspace {
-        crate::app_server_session::ThreadParamsMode::Remote
-    } else {
-        crate::app_server_session::ThreadParamsMode::Embedded
-    };
-    let mut session = AppServerSession::new(crate::backend_id::BackendId::new(), client, mode);
+    let mut session = AppServerSession::new(crate::backend_id::BackendId::new(), client);
     if scenario == RpcScenario::Success {
         app.bind_test_backend(session.backend_id());
     }
@@ -257,21 +243,6 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
         }
     };
     app.handle_event(&mut tui, &mut session, approval).await?;
-    if scenario == RpcScenario::RemoteWorkspace {
-        assert!(
-            !crate::chatwidget::tests::helpers::render_bottom_popup(
-                &app.thread_ledger.current_mut().chat_widget,
-                /*width*/ 80
-            )
-            .contains("Waiting for verification")
-        );
-        let AppEvent::SubmitThreadOp { thread_id, op } =
-            event_rx.recv().await.expect("cancel request")
-        else {
-            panic!("expected cancel response");
-        };
-        app.submit_thread_op(&mut session, thread_id, op).await?;
-    }
     if scenario == RpcScenario::CancelWhilePending {
         tokio::time::timeout(
             std::time::Duration::from_secs(/*secs*/ 5),
@@ -289,10 +260,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
         )
         .await?;
     }
-    if !matches!(
-        scenario,
-        RpcScenario::RemoteWorkspace | RpcScenario::CancelWhilePending
-    ) {
+    if scenario != RpcScenario::CancelWhilePending {
         let completion =
             tokio::time::timeout(std::time::Duration::from_secs(/*secs*/ 5), event_rx.recv())
                 .await?
@@ -339,10 +307,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
             "cancelled verification must drop its RPC future"
         );
     }
-    if matches!(
-        scenario,
-        RpcScenario::MethodNotFound | RpcScenario::RemoteWorkspace
-    ) {
+    if scenario == RpcScenario::MethodNotFound {
         // A failure for the background request must not enter the foreground transcript.
         assert!(event_rx.try_recv().is_err());
         let snapshot = app.thread_ledger.channels[&thread_id]
@@ -355,11 +320,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
         else {
             panic!("expected verification warning");
         };
-        let message = if scenario == RpcScenario::RemoteWorkspace {
-            "User verification is unavailable for remote workspaces."
-        } else {
-            "The local Codex binary could not complete user verification."
-        };
+        let message = "The local Codex binary could not complete user verification.";
         let ServerNotification::Warning(warning) = notification.as_ref() else {
             panic!("expected warning notification");
         };
@@ -388,11 +349,7 @@ async fn run_verification_rpc_scenario(scenario: RpcScenario) -> color_eyre::Res
             })
             .collect::<Vec<_>>()
             .join("\n");
-        if scenario == RpcScenario::RemoteWorkspace {
-            insta::assert_snapshot!("remote_workspace_verification_warning", rendered);
-        } else {
-            insta::assert_snapshot!("older_binary_verification_warning", rendered);
-        }
+        insta::assert_snapshot!("older_binary_verification_warning", rendered);
     }
     tokio::time::timeout(std::time::Duration::from_secs(/*secs*/ 5), server).await???;
     session.shutdown().await?;

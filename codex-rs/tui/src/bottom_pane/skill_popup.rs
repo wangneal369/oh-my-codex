@@ -1,4 +1,3 @@
-use omc_core_plugins::remote::AccountSkill;
 use omc_core_plugins::store::PLUGINS_CACHE_DIR;
 use omc_utils_path_uri::PathUri;
 use crossterm::event::KeyCode;
@@ -35,79 +34,6 @@ pub(crate) struct MentionItem {
     pub(crate) path: Option<String>,
     pub(crate) category_tag: Option<String>,
     pub(crate) sort_rank: u8,
-}
-
-/// Filter and disambiguate once per account response, before sharing the rows across editors.
-#[derive(Clone, Default, PartialEq, Eq)]
-pub(crate) struct CloudSkillList {
-    pub(super) entries: std::sync::Arc<[AccountSkill]>,
-}
-
-impl From<Vec<AccountSkill>> for CloudSkillList {
-    fn from(mut skills: Vec<AccountSkill>) -> Self {
-        prepare_cloud_skills(&mut skills);
-        Self {
-            entries: skills.into(),
-        }
-    }
-}
-
-fn prepare_cloud_skills(skills: &mut Vec<AccountSkill>) {
-    skills.retain(|skill| {
-        !skill.name.trim().is_empty()
-            && (skill
-                .name
-                .bytes()
-                .all(crate::mention_codec::is_mention_name_char)
-                || skill.plugin_name.is_some()
-                    && skill.name.chars().count() <= 64
-                    && !skill.name.contains(['<', '>'])
-                    && !skill.name.chars().any(char::is_control))
-    });
-    let mut counts = HashMap::new();
-    for skill in skills.iter() {
-        *counts.entry(skill.name.clone()).or_insert(0usize) += 1;
-    }
-    for skill in skills.iter_mut() {
-        if counts[&skill.name] > 1
-            && let Some(uri) = &skill.uri
-        {
-            let id = uri
-                .trim_start_matches("skill://user/")
-                .trim_start_matches("skill://system/");
-            skill.description = Some(match &skill.description {
-                Some(description) => format!("{id} · {description}"),
-                None => id.to_string(),
-            });
-        }
-    }
-}
-
-impl From<&omc_core_plugins::remote::AccountSkill> for MentionItem {
-    fn from(skill: &omc_core_plugins::remote::AccountSkill) -> Self {
-        let name = &skill.name;
-        let alias = crate::mention_codec::cloud_skill_mention_name(name);
-        let (search_terms, category_tag) = match &skill.plugin_name {
-            Some(plugin) => (vec![alias.clone(), plugin.clone()], format!("[{plugin}]")),
-            None if skill
-                .uri
-                .as_deref()
-                .is_none_or(|uri| uri.starts_with("skill://system/")) =>
-            {
-                (vec![name.clone()], "[ChatGPT skill]".to_string())
-            }
-            None => (vec![name.clone()], "[Cloud skill]".to_string()),
-        };
-        MentionItem {
-            display_name: name.clone(),
-            description: skill.description.clone(),
-            insert_text: format!("${alias}"),
-            search_terms,
-            path: skill.uri.clone(),
-            category_tag: Some(category_tag),
-            sort_rank: 1,
-        }
-    }
 }
 
 /// The best fuzzy match for a mention and the display-name positions that can be highlighted.

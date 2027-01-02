@@ -16,7 +16,6 @@ use super::sidebar::PaneFocus;
 use super::sidebar::SidebarContent;
 use super::*;
 use crate::app_server_session::fs::ManualOpen;
-use crate::app_server_session::fs::ResolvedDocument;
 use crate::app_server_session::fs::same_document_path;
 use crate::custom_terminal::Frame;
 use crate::footer_hint::Hint;
@@ -963,8 +962,7 @@ impl App {
     ) -> bool {
         self.conversation_focus_available(tui)
             && self.sidebar_chooser_available()
-            && (server.thread_params_mode() == crate::ThreadParamsMode::Cloud
-                || server.supports_document_previews()
+            && (server.supports_document_previews()
                 || server.supports_local_windows_file_tabs())
             && self.current_displayed_thread_id().is_some()
     }
@@ -972,16 +970,13 @@ impl App {
     pub(super) fn refresh_transcript_document_links(&self) {
         crate::markdown_render::preferences::set_document_links(
             crate::markdown_render::preferences::DocumentLinks::for_session(
-                self.app_server_target.thread_params_mode(),
                 self.local_settings.workspace_enabled(&self.config),
             ),
         );
     }
 
     fn can_open_on_desktop(&self, server: &AppServerSession, source: ThreadId) -> bool {
-        !self.reconnect.offline
-            && self.pending_thread_switch_resets == 0
-            && !self.app_server_target.uses_remote_workspace()
+        self.pending_thread_switch_resets == 0
             && self.thread_backend_id(source) == Some(server.backend_id())
             && crate::projectless::has_only_local_environments(&self.environment_manager)
             && server.can_use_local_desktop()
@@ -1093,9 +1088,9 @@ impl App {
         pane.desktop_click = None;
         pane.focus_document_request = Some(request);
         self.app_event_tx.send_when_ready(async move {
-            let environment = link.environment.as_ref().and_then(|slot| slot.get());
+            let _ = link;
             let resolved = resolver
-                .resolve_document(source, &path, environment)
+                .resolve_thread_file(source, &path)
                 .await
                 .map_err(|error| format!("{error:#}"));
             AppEvent::SidebarDocumentResolved {
@@ -1122,7 +1117,7 @@ impl App {
         server: &mut AppServerSession,
         source: ThreadId,
         original_path: AppServerPath,
-        path: ResolvedDocument,
+        path: omc_app_server_client::PathUri,
         target: PreviewTarget,
         focus: bool,
     ) -> Result<()> {
@@ -1147,13 +1142,8 @@ impl App {
         Ok(())
     }
 
-    fn document_event_sender(&mut self, server: &AppServerSession) -> AppEventSender {
-        // Reconnecting a local daemon replaces the UI queue while Cloud reads are in flight.
-        if server.thread_params_mode() == crate::ThreadParamsMode::Cloud {
-            self.backend_completion_sender(server.backend_id())
-        } else {
-            self.app_event_tx.clone()
-        }
+    fn document_event_sender(&mut self, _server: &AppServerSession) -> AppEventSender {
+        self.app_event_tx.clone()
     }
 
     pub(super) fn open_document_tab(
@@ -1161,11 +1151,11 @@ impl App {
         server: &AppServerSession,
         source: ThreadId,
         original_path: AppServerPath,
-        resolved: ResolvedDocument,
+        path: omc_app_server_client::PathUri,
         target: PreviewTarget,
         origin: DocumentOrigin,
     ) -> Option<uuid::Uuid> {
-        let ResolvedDocument { path, cloud_root } = resolved;
+        let cloud_root: Option<crate::app_server_session::fs::RegisteredPath> = None;
         let parent = self.sidebar_parent()?;
         let backend_id = server.backend_id();
         let tx = self.document_event_sender(server);
@@ -1584,18 +1574,15 @@ impl App {
                         &original, &parent,
                     ) {
                         Ok(path) => {
+                            let _ = cloud_root;
                             let original_path =
                                 AppServerPath::from_app_server(path.inferred_native_path_string());
-                            let resolved = ResolvedDocument {
-                                path,
-                                cloud_root: cloud_root.clone(),
-                            };
                             self.open_resolved_document(
                                 tui,
                                 server,
                                 source,
                                 original_path,
-                                resolved,
+                                path,
                                 target,
                                 /*focus*/ true,
                             )

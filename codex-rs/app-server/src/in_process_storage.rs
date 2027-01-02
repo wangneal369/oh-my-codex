@@ -52,20 +52,35 @@ impl EmbeddedStorage {
         // Reloading the writer also refreshes cached callsite interest. A remote
         // launch should not enable server tracing while this layer is empty.
         let filter = log_db::default_filter().and(filter_fn(move |meta| {
-            !meta.target().starts_with("codex_tui")
+            !meta.target().starts_with("omc_tui")
                 && !meta
                     .module_path()
-                    .is_some_and(|path| path.starts_with("codex_tui"))
+                    .is_some_and(|path| path.starts_with("omc_tui"))
                 && active.with_current(Option::is_some).unwrap_or(false)
         }));
         (storage, layer.with_filter(filter))
     }
 
-    /// Initialize lazily on the first embedded connection. A reconnect to the
-    /// same store reuses both the state runtime and its feedback flush handle.
+    /// Initialize lazily on the first embedded connection.
     pub async fn start(
         &mut self,
+        args: InProcessStartArgs,
+    ) -> io::Result<InProcessClientHandle> {
+        self.start_inner(args, /*coalesced_events*/ false).await
+    }
+
+    /// Initialize lazily with an unbounded, MCP-progress-coalescing event queue.
+    pub async fn start_coalesced(
+        &mut self,
+        args: InProcessStartArgs,
+    ) -> io::Result<InProcessClientHandle> {
+        self.start_inner(args, /*coalesced_events*/ true).await
+    }
+
+    async fn start_inner(
+        &mut self,
         mut args: InProcessStartArgs,
+        coalesced_events: bool,
     ) -> io::Result<InProcessClientHandle> {
         if args.state_db.is_some() || args.log_db.is_some() {
             return Err(io::Error::new(
@@ -79,7 +94,11 @@ impl EmbeddedStorage {
         if let Some(notice) = &recovery {
             args.config_warnings.push(notice.config_warning());
         }
-        let client = Box::pin(super::start(args)).await;
+        let client = if coalesced_events {
+            Box::pin(super::start_coalesced(args)).await
+        } else {
+            Box::pin(super::start(args)).await
+        };
         match (client, recovery) {
             (Err(err), Some(notice)) => Err(io::Error::new(
                 err.kind(),

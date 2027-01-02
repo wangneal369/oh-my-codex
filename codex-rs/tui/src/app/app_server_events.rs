@@ -18,9 +18,7 @@ use crate::app_event::WindowsSandboxEnableMode;
 use crate::app_info::app_info_from_api;
 use crate::app_server_session::AppServerSession;
 use crate::app_server_session::status_account_display_from_auth_mode;
-use crate::chatwidget::PendingCloudStatus;
 use omc_app_server_client::AppServerEvent;
-use omc_app_server_client::AppServerRequestHandle;
 use omc_app_server_client::TypedRequestError;
 use omc_app_server_protocol::AccountUpdateReason;
 use omc_app_server_protocol::AuthMode;
@@ -84,88 +82,6 @@ impl App {
             .map_err(|err| format!("failed to reject app-server request: {err}"));
         if let Err(err) = result {
             tracing::warn!("{err}");
-        }
-    }
-
-    pub(super) async fn drain_ready_cloud_events(&mut self, server: &mut AppServerSession) {
-        use futures::FutureExt as _;
-        while !self.thread_ledger.current_mut().chat_widget.thread_stream_disconnected
-            && let Some(Some(event)) =
-                tokio::task::unconstrained(server.next_event()).now_or_never()
-        {
-            self.handle_backend_event(server, event).await;
-        }
-    }
-
-    pub(super) fn ensure_cloud_idle_check(&mut self, server: &AppServerSession, id: ThreadId) {
-        let restored_turn = {
-            let widget = &self.thread_ledger.current().chat_widget;
-            (!matches!(
-                widget.pending_cloud_status,
-                Some(PendingCloudStatus::CheckingIdle(..))
-            ))
-            .then(|| widget.restored_running_turn_id().map(str::to_owned))
-            .flatten()
-        };
-        if let Some(turn) = restored_turn {
-            self.start_cloud_idle_check(
-                server.backend_id(),
-                server.request_handle(),
-                id,
-                turn,
-            );
-        }
-    }
-
-    pub(super) fn start_cloud_idle_check(
-        &mut self,
-        _owner: crate::backend_id::BackendId,
-        _handle: AppServerRequestHandle,
-        _id: ThreadId,
-        _turn: String,
-    ) {
-    }
-
-    pub(super) async fn finish_cloud_idle_check(
-        &mut self,
-        server: &mut AppServerSession,
-        result: Option<crate::chatwidget::CloudIdleCheck>,
-    ) {
-        // A real loss or replacement invalidates the probe. Newer turns on
-        // this attachment can still be missing the probed turn's final reply.
-        self.drain_ready_cloud_events(server).await;
-        self.drain_outgoing_thread_events(/*reattached*/ None).await;
-        if !matches!(
-            self.thread_ledger.current_mut().chat_widget.pending_cloud_status,
-            Some(PendingCloudStatus::CheckingIdle(..))
-        ) {
-            return;
-        }
-        self.thread_ledger.current_mut().chat_widget.pending_cloud_status = None;
-        if let Some((owner, id, turn, result)) = result
-            && server.backend_id() == owner
-            && self.current_displayed_thread_id() == Some(id)
-            && self.thread_ledger.current_mut().chat_widget.thread_id() == Some(id)
-            && !self.thread_ledger.current_mut().chat_widget.thread_stream_disconnected
-        {
-            match result {
-                Ok(refresh) => {
-                    // Hold input through the worker's ordered recovery: the header
-                    // is terminal, but the final reply has not been loaded yet.
-                    if refresh.send(()).is_ok() {
-                        self.thread_ledger.current_mut().chat_widget.hold_cloud_input();
-                        self.ensure_thread_channel(id).confirmed_cloud_turn = Some(turn);
-                    }
-                }
-                Err(error) => {
-                    self.thread_ledger.current_mut().chat_widget.hold_cloud_input();
-                    self.ensure_thread_channel(id).mark_replay_only();
-                    self.thread_ledger.current_mut().chat_widget.pause_unavailable_thread();
-                    self.thread_ledger.current_mut().chat_widget.pending_cloud_status =
-                        Some(PendingCloudStatus::RecoveryFailed);
-                    self.thread_ledger.current_mut().chat_widget.add_error_message(error.to_string());
-                }
-            }
         }
     }
 
@@ -252,20 +168,6 @@ impl App {
                 .await;
                 self.repaint_agents_overview();
             }
-            AppServerEvent::Disconnected { message } => {
-                // The request result distinguishes a refused start from a lost reply.
-                if self.dispatcher.startup_thread_start
-                    && !matches!(self.app_server_target, crate::AppServerTarget::Embedded)
-                {
-                    return;
-                }
-                if self.begin_reconnect() {
-                    return;
-                }
-                tracing::warn!("app-server event stream disconnected: {message}");
-                self.thread_ledger.current_mut().chat_widget.add_error_message(message.clone());
-                self.app_event_tx.send(AppEvent::FatalExitRequest(message));
-            }
         }
     }
 
@@ -346,12 +248,7 @@ impl App {
                         continue;
                     }
                     Ok(Err(_)) | Err(_) => {
-                        // A failed read does not confirm closure. Remote connections recover
-                        // through the normal reconnect path, rather than exiting the TUI.
                         tracing::warn!("could not confirm displayed thread closure");
-                        if self.begin_reconnect() {
-                            return;
-                        }
                         break;
                     }
                 }
@@ -366,11 +263,6 @@ impl App {
                 .parked_stores
                 .get(&key)
                 .is_some_and(|parked| self.thread_ledger.owns_parked_view(key, parked.store_id))
-                || (self.agents_overview.cloud_rows.preparing(key)
-                    && !self.thread_ledger.channels.contains_key(&id))
-                || (self.thread_ledger.current_key() == Some(key)
-                    && self.thread_ledger.current_mut().chat_widget.cloud_connection_pending()
-                    && self.active_thread_id().is_none())
         } else {
             false
         };
@@ -536,9 +428,7 @@ impl App {
                 return;
             }
             ServerNotification::AccountUpdated(notification) => {
-                if !self.reconnect.offline
-                    && notification.reason != Some(AccountUpdateReason::WorkspaceRoutingReady)
-                {
+                if notification.reason != Some(AccountUpdateReason::WorkspaceRoutingReady) {
                     self.recheck_dot_login(app_server_client);
                 }
                 let owner = app_server_client.backend_id();
@@ -609,7 +499,6 @@ impl App {
                 // the startup models usable while checking for updated choices.
                 if retained_provider.is_some()
                     && !self.model_catalog.models().is_empty()
-                    && app_server_client.thread_params_mode() != crate::ThreadParamsMode::Cloud
                 {
                     self.model_catalog.restore_routing_models();
                     self.thread_ledger.current_mut().chat_widget.refresh_account_scoped_models();
@@ -687,10 +576,7 @@ impl App {
                                 .get_mut(&app_server_client.backend_id().thread(thread_id)),
                         )
                     {
-                        if app_server_client.thread_params_mode() == crate::ThreadParamsMode::Cloud
-                        {
-                            input.reconcile_confirmed_messages(std::slice::from_ref(client_id));
-                        } else if input
+                        if input
                             .pending_steers
                             .front()
                             .is_some_and(|pending| pending.client_id == *client_id)
@@ -908,12 +794,8 @@ impl App {
             let params = params.clone();
             let mut thread_start_params =
                 crate::app_server_session::thread_start_params_from_config(
-                    crate::app_server_session::LaunchOverrides::for_session(
-                        config,
-                        app_server_client.thread_params_mode(),
-                    ),
+                    crate::app_server_session::LaunchOverrides::for_session(config),
                     config,
-                    app_server_client.thread_params_mode(),
                     app_server_client.remote_cwd_override(),
                     /*session_start_source*/ None,
                 );
@@ -1052,9 +934,8 @@ impl App {
             return;
         }
         if let Some(thread_id) = thread_id
-            && ((self.thread_ledger.current_mut().root_thread_id() != Some(thread_id)
-                && self.active_thread_id() != Some(thread_id))
-                || self.thread_ledger.current_mut().chat_widget.cloud_connection_pending())
+            && self.thread_ledger.current_mut().root_thread_id() != Some(thread_id)
+            && self.active_thread_id() != Some(thread_id)
             && !unsupported_request
             && !background_voice
             && let Some(requests) = self

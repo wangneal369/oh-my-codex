@@ -44,7 +44,7 @@ impl App {
         app_server: &mut AppServerSession,
         cwd: Option<PathBuf>,
     ) -> Result<AppRunControl> {
-        if self.reconnect.offline || self.windows_sandbox_blocks_thread_switch() {
+        if self.windows_sandbox_blocks_thread_switch() {
             return Ok(AppRunControl::Continue);
         }
         let previous_thread = self.current_displayed_thread_id();
@@ -106,7 +106,7 @@ impl App {
         )>,
         mut startup_draft: Option<&mut StartupDraftPump>,
     ) -> Result<AppRunControl> {
-        if self.reconnect.offline || self.windows_sandbox_blocks_thread_switch() {
+        if self.windows_sandbox_blocks_thread_switch() {
             if let Some((_, checkout)) = &managed_worktree {
                 self.agents_overview_retained_worktree_error(
                     checkout,
@@ -116,8 +116,6 @@ impl App {
             }
             return Ok(AppRunControl::Continue);
         }
-        self.cancel_cloud_selection();
-        self.cancel_cloud_inventory_refresh(app_server).await;
         // Keep folder consent and config loading off the session-start stack frame.
         let Some((config, local_settings, remote_cwd, mut choices)) = Box::pin(
             self.agents_overview_session_config(tui, app_server, cwd, startup_draft.as_deref_mut()),
@@ -137,12 +135,6 @@ impl App {
         if let Some(selection) = &selected_profile {
             choices.apply_permission_selection(selection);
         }
-        let saved_environment = StartupDraftPump::run_during_navigation(
-            startup_draft.as_deref_mut(),
-            tui,
-            self.preferred_cloud_environment(&local_settings, app_server),
-        )
-        .await;
         // Destination consent can wait for input. Recheck the source just before thread/start.
         if let Some((_, checkout)) = &managed_worktree {
             let reason = match self
@@ -161,14 +153,6 @@ impl App {
                 return Ok(AppRunControl::Continue);
             }
         }
-        let cloud_start = match &saved_environment {
-            Some(environment) => {
-                crate::app_server_session::CloudThreadStart::Saved(environment.id.clone())
-            }
-            None => crate::app_server_session::CloudThreadStart::Project(
-                self.backend_preference_context.local_cwd.as_deref(),
-            ),
-        };
         let result = StartupDraftPump::run_with_optional_draft(
             startup_draft.as_deref_mut(),
             tui,
@@ -181,7 +165,7 @@ impl App {
                 /*session_start_source*/ None,
                 remote_cwd.as_deref(),
                 selected_profile.as_ref(),
-                cloud_start,
+                crate::app_server_session::CloudThreadStart::Project(None),
             )),
         )
         .await;
@@ -200,14 +184,9 @@ impl App {
                     Some(TypedRequestError::Server { source, .. })
                         if is_server_shutting_down_error(source)
                 ) {
-                    let mut message = String::from(
+                    let message = String::from(
                         "New sessions are paused while active turns finish or are canceled. The default shutdown wait is up to one minute.",
                     );
-                    if !matches!(self.app_server_target, AppServerTarget::Embedded) {
-                        message.push_str(
-                            " If the server restarts, Codex will reconnect automatically.",
-                        );
-                    }
                     (Some("Codex's background server is shutting down"), message)
                 } else {
                     (None, format!("Failed to start session: {error}"))
@@ -265,14 +244,6 @@ impl App {
             startup_draft,
         ))
         .await?;
-        if self.current_displayed_thread_id() == Some(thread_id)
-            && let Some(environment) = saved_environment
-        {
-            self.threads
-                .overview
-                .draft_cloud_environments
-                .insert(thread_id, (app_server.backend_id(), environment));
-        }
         if self.current_displayed_thread_id() != Some(thread_id) {
             self.threads.overview.blank_sessions.remove(&thread_id);
             let _ = app_server.thread_unsubscribe(thread_id).await;
@@ -300,16 +271,12 @@ impl App {
         app_server: &mut AppServerSession,
         cwd: Option<AbsolutePathBuf>,
     ) {
-        if self.reconnect.offline
-            || self.dispatcher.managed_worktree_creation
+        if self.dispatcher.managed_worktree_creation
             || self.windows_sandbox_blocks_thread_switch()
         {
             return;
         }
-        if crate::uses_remote_workspace_or_environment(
-            &self.app_server_target,
-            self.environment_manager.as_ref(),
-        ) {
+        if crate::uses_remote_environment(self.environment_manager.as_ref()) {
             self.add_agents_overview_error(
                 "Managed worktrees require local worktree support.".to_string(),
             );

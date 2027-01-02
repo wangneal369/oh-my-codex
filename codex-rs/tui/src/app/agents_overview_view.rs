@@ -215,7 +215,6 @@ pub(super) struct AgentsOverviewViewState {
     pub(super) connection_notice: Option<&'static str>,
     /// Browse only while the server holds its lifecycle lock.
     pub(super) removal: Option<AgentsOverviewAction>,
-    pub(super) server_version_notice: Option<String>,
     pub(super) search: String,
     pub(super) selected_search_thread: Option<ThreadId>,
     pub(super) search_sort: HistorySort,

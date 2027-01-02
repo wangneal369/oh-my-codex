@@ -146,6 +146,8 @@ jobs:
         run: |
           set -euo pipefail
           cargo test -p omc-prompts
+          cargo test -p omc-app-server --lib in_process::
+          cargo test -p omc-app-server-client
           cargo test -p omc-core --lib -- input_budget base_instructions model_instructions compact:: compaction:: compact_remote_v2:: session::async_compaction:: context_manager::history:: unified_exec:: agents_md:: home_instructions:: tools::events::
 
       - name: Run omc-core standalone E2E integration tests
@@ -183,7 +185,8 @@ jobs:
             -p omc-skills-extension \
             -p omc-model-provider-info \
             -p omc-sandboxing \
-            -p omc-api
+            -p omc-api \
+            -p omc-app-server-client
           cargo clippy --lib --no-deps -p omc-models-manager
           if [[ "${RUNNER_OS}" == "Linux" ]]; then
             cargo clippy --lib --no-deps -p omc-linux-sandbox

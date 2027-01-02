@@ -292,7 +292,7 @@ impl App {
     )]
     fn project_older_history_cells(
         &mut self,
-        mut items: Vec<(String, ThreadItemPayload)>,
+        items: Vec<(String, ThreadItemPayload)>,
         turns: &[Turn],
         hidden_item_ids: &HashSet<(&str, &str)>,
         thread_id: ThreadId,
@@ -301,31 +301,6 @@ impl App {
         relocate_split_images: bool,
         preloaded: bool,
     ) -> (TranscriptCells, TranscriptCells) {
-        let mut unfinished = std::collections::HashMap::new();
-        if matches!(self.app_server_target, AppServerTarget::Cloud)
-            && let Some(thread) = self.view_for_thread_mut(thread_id)
-            && thread.chat_widget.thread_id() == Some(thread_id)
-        {
-            // A live cell can outlast its notification. Keep the row in the store,
-            // but don't prepend it again when paging across the recovery window.
-            items.retain(|(turn, item)| {
-                !thread.chat_widget.has_rendered_cloud_text(turn, item.id())
-            });
-            for (turn_id, item) in items.iter().rev().filter(|(turn, item)| {
-                matches!(item, ThreadItemPayload::AgentMessage { .. })
-                    && !hidden_item_ids.contains(&(turn.as_str(), item.id()))
-            }) {
-                if let Some(turn) = turns.iter().find(|turn| turn.id == *turn_id)
-                    && let Some(entry) = turn.items.iter().find(|entry| entry.id() == item.id())
-                    && let Some((key, environment)) =
-                        thread
-                            .chat_widget
-                            .remember_older_cloud_reply(turn_id, entry, &turn.status)
-                {
-                    unfinished.insert(key, environment);
-                }
-            }
-        }
         if items.is_empty() && !preloaded {
             return Default::default();
         }
@@ -346,33 +321,7 @@ impl App {
             for visible in items[range]
                 .split(|(turn_id, item)| hidden_item_ids.contains(&(turn_id.as_str(), item.id())))
             {
-                for chunk in visible.split_inclusive(|(turn, item)| {
-                    unfinished.contains_key(&(turn.clone(), item.id().to_owned()))
-                }) {
-                    let anchor = chunk.last().and_then(|(turn, item)| {
-                        let key = (turn.clone(), item.id().to_owned());
-                        unfinished.get(&key).map(|env| (key, Arc::clone(env)))
-                    });
-                    let split = chunk.len() - usize::from(anchor.is_some());
-                    cells.extend(project(&chunk[..split], &self.config));
-                    if let Some((key, environment)) = anchor {
-                        let mut cell = project(&chunk[split..], &self.config)
-                            .into_iter()
-                            .next()
-                            .unwrap_or_else(|| {
-                                Arc::new(history_cell::PendingAgentMessageCell(key.clone()))
-                            });
-                        if let Some(markdown) = Arc::get_mut(&mut cell).and_then(|cell| {
-                            cell.as_any_mut()
-                                .downcast_mut::<history_cell::AgentMarkdownCell>()
-                        }) {
-                            markdown.interrupted_item = Some(key);
-                            markdown.file_environment = Some(environment);
-                            markdown.completed_item_id = None;
-                        }
-                        cells.push(cell);
-                    }
-                }
+                cells.extend(project(visible, &self.config));
             }
             let Some(turn) = turn_end else {
                 if relocate_split_images {
@@ -418,7 +367,7 @@ impl App {
             .chain(&mut split_images)
             .filter_map(Arc::get_mut)
         {
-            self.link_viewed_image(cell, self.app_server_target.thread_params_mode());
+            self.link_viewed_image(cell);
         }
         (cells, split_images)
     }

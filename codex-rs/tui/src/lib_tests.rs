@@ -59,10 +59,7 @@ requires_openai_auth = {requires_openai_auth}
         let server_config = build_config(&home).await?;
         let mut server = AppServerSession::new(
             crate::backend_id::BackendId::new(),
-            AppServerClient::InProcess(
-                start_test_embedded_app_server(server_config.clone()).await?,
-            ),
-            ThreadParamsMode::Embedded,
+            start_test_embedded_app_server(server_config.clone()).await?,
         );
         let (login_status, account) = get_login_status(&mut server, &server_config).await?;
         assert_eq!(account.requires_openai_auth, requires_openai_auth);
@@ -89,54 +86,47 @@ async fn provider_setup_wizards_require_eligible_onboarding() -> color_eyre::Res
     ];
     let defaults = wizards.map(Feature::default_enabled);
 
-    for (label, config_toml, login_status, target, expected) in [
+    for (label, config_toml, login_status, expected) in [
         (
             "provider defaults",
             "",
             LoginStatus::NotAuthenticated,
-            AppServerTarget::Embedded,
             defaults,
         ),
         (
             "explicitly disabled",
             "[features]\nbedrock_setup_wizard = false\ngcp_setup_wizard = false\ngateway_setup_wizard = false\n",
             LoginStatus::NotAuthenticated,
-            AppServerTarget::Embedded,
             [false, false, false],
         ),
         (
             "only GCP enabled",
             "[features]\nbedrock_setup_wizard = false\ngcp_setup_wizard = true\ngateway_setup_wizard = false\n",
             LoginStatus::NotAuthenticated,
-            AppServerTarget::Embedded,
             [false, true, false],
         ),
         (
             "only custom gateway enabled",
             "[features]\nbedrock_setup_wizard = false\ngcp_setup_wizard = false\ngateway_setup_wizard = true\n",
             LoginStatus::NotAuthenticated,
-            AppServerTarget::Embedded,
             [false, false, true],
         ),
         (
             "enabled for the default provider",
             enabled,
             LoginStatus::NotAuthenticated,
-            AppServerTarget::Embedded,
             [true, true, true],
         ),
         (
             "explicit OpenAI provider with default flags",
             "model_provider = \"openai\"\n",
             LoginStatus::NotAuthenticated,
-            AppServerTarget::Embedded,
             defaults,
         ),
         (
             "explicit OpenAI provider with wizards enabled",
             "model_provider = \"openai\"\n[features]\nbedrock_setup_wizard = true\ngcp_setup_wizard = true\ngateway_setup_wizard = true\n",
             LoginStatus::NotAuthenticated,
-            AppServerTarget::Embedded,
             [true, true, true],
         ),
         (
@@ -154,21 +144,18 @@ gcp_setup_wizard = true
 gateway_setup_wizard = true
 "#,
             LoginStatus::NotAuthenticated,
-            AppServerTarget::Embedded,
             [false, false, false],
         ),
         (
             "forced ChatGPT login",
             "forced_login_method = \"chatgpt\"\n[features]\nbedrock_setup_wizard = true\ngcp_setup_wizard = true\ngateway_setup_wizard = true\n",
             LoginStatus::NotAuthenticated,
-            AppServerTarget::Embedded,
             [false, false, false],
         ),
         (
             "existing authentication",
             enabled,
             LoginStatus::AuthMode(AuthMode::Chatgpt),
-            AppServerTarget::Embedded,
             [false, false, false],
         ),
     ] {
@@ -181,7 +168,6 @@ gateway_setup_wizard = true
                     login_status,
                     /*requires_openai_auth*/ true,
                     &config,
-                    &target,
                     feature,
                 ),
                 expected,
@@ -191,7 +177,6 @@ gateway_setup_wizard = true
                 login_status,
                 /*requires_openai_auth*/ false,
                 &config,
-                &target,
                 feature,
             ));
         }
@@ -213,7 +198,6 @@ gateway_setup_wizard = true
         LoginStatus::NotAuthenticated,
         /*requires_openai_auth*/ true,
         &config,
-        &AppServerTarget::Embedded,
         Feature::GatewaySetupWizard,
     ));
 
@@ -373,7 +357,7 @@ async fn startup_services_use_final_cloud_managed_http_policy() -> color_eyre::R
 
 pub(crate) async fn start_test_embedded_app_server(
     config: Config,
-) -> color_eyre::Result<InProcessAppServerClient> {
+) -> color_eyre::Result<AppServerClient> {
     start_embedded_app_server(
         Arg0DispatchPaths::default(),
         config,
@@ -414,7 +398,6 @@ async fn startup_resume_rejects_guardian_thread() -> color_eyre::Result<()> {
     let mut app_server = start_app_server_for_picker(
         crate::backend_id::BackendId::new(),
         &config,
-        &AppServerTarget::Embedded,
         Vec::new(),
         LoaderOverrides::without_managed_config_for_tests(),
         Arc::new(EnvironmentManager::default_for_tests()),
@@ -527,7 +510,6 @@ async fn startup_resume_and_fork_use_configured_or_explicit_cwd() -> color_eyre:
         let mut app_server = start_app_server_for_picker(
             crate::backend_id::BackendId::new(),
             &final_config,
-            &AppServerTarget::Embedded,
             Vec::new(),
             LoaderOverrides::without_managed_config_for_tests(),
             Arc::new(EnvironmentManager::default_for_tests()),
@@ -906,10 +888,7 @@ async fn fork_last_filters_latest_session_by_cwd_unless_show_all() -> color_eyre
 
     let mut app_server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        omc_app_server_client::AppServerClient::InProcess(
-            start_test_embedded_app_server(config.clone()).await?,
-        ),
-        ThreadParamsMode::Embedded,
+        start_test_embedded_app_server(config.clone()).await?,
     );
     // Exercise the logical .jsonl paths returned by thread/list after startup compression.
     tokio::time::timeout(std::time::Duration::from_secs(/*secs*/ 30), async {
@@ -970,10 +949,7 @@ async fn latest_session_lookup_falls_back_for_rollout_missing_from_state_db()
         .await?;
     let mut app_server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        omc_app_server_client::AppServerClient::InProcess(
-            start_test_embedded_app_server(config.clone()).await?,
-        ),
-        ThreadParamsMode::Embedded,
+        start_test_embedded_app_server(config.clone()).await?,
     );
 
     // Simulate a legacy writer creating a rollout after the state DB backfill completed.
@@ -1002,14 +978,12 @@ async fn latest_session_lookup_falls_back_for_rollout_missing_from_state_db()
 }
 
 #[tokio::test]
-async fn config_cwd_for_app_server_target_canonicalizes_embedded_cli_cwd() -> std::io::Result<()> {
+async fn config_cwd_for_environment_canonicalizes_embedded_cli_cwd() -> std::io::Result<()> {
     let temp_dir = TempDir::new()?;
-    let target = AppServerTarget::Embedded;
     let environment_manager = EnvironmentManager::default_for_tests();
 
-    let config_cwd = config_cwd_for_app_server_target(
+    let config_cwd = config_cwd_for_environment(
         Some(temp_dir.path()),
-        &target,
         environment_manager
             .default_environment()
             .is_some_and(|environment| environment.is_remote()),
@@ -1025,16 +999,14 @@ async fn config_cwd_for_app_server_target_canonicalizes_embedded_cli_cwd() -> st
 }
 
 #[tokio::test]
-async fn config_cwd_for_app_server_target_errors_for_missing_embedded_cli_cwd()
+async fn config_cwd_for_environment_errors_for_missing_embedded_cli_cwd()
 -> std::io::Result<()> {
     let temp_dir = TempDir::new()?;
     let missing = temp_dir.path().join("missing");
-    let target = AppServerTarget::Embedded;
     let environment_manager = EnvironmentManager::default_for_tests();
 
-    let err = config_cwd_for_app_server_target(
+    let err = config_cwd_for_environment(
         Some(&missing),
-        &target,
         environment_manager
             .default_environment()
             .is_some_and(|environment| environment.is_remote()),
@@ -1046,14 +1018,13 @@ async fn config_cwd_for_app_server_target_errors_for_missing_embedded_cli_cwd()
 }
 
 #[tokio::test]
-async fn config_cwd_for_app_server_target_omits_cwd_for_remote_exec_server() -> std::io::Result<()>
+async fn config_cwd_for_environment_omits_cwd_for_remote_exec_server() -> std::io::Result<()>
 {
     let remote_only_cwd = if cfg!(windows) {
         Path::new(r"C:\definitely\not\local\to\this\test")
     } else {
         Path::new("/definitely/not/local/to/this/test")
     };
-    let target = AppServerTarget::Embedded;
     let environment_manager = EnvironmentManager::create_for_tests(
         Some("ws://127.0.0.1:8765".to_string()),
         Some(ExecServerRuntimeOptions::new(
@@ -1063,22 +1034,8 @@ async fn config_cwd_for_app_server_target_omits_cwd_for_remote_exec_server() -> 
     )
     .await;
 
-    assert_eq!(
-        backend_preference_local_cwd(remote_only_cwd, &target, &environment_manager),
-        std::env::current_dir().ok(),
-    );
-    assert_eq!(
-        backend_preference_local_cwd(
-            remote_only_cwd,
-            &target,
-            &EnvironmentManager::default_for_tests(),
-        ),
-        Some(remote_only_cwd.to_path_buf()),
-    );
-
-    let config_cwd = config_cwd_for_app_server_target(
+    let config_cwd = config_cwd_for_environment(
         Some(remote_only_cwd),
-        &target,
         environment_manager
             .default_environment()
             .is_some_and(|environment| environment.is_remote()),
@@ -1091,10 +1048,7 @@ async fn config_cwd_for_app_server_target_omits_cwd_for_remote_exec_server() -> 
     assert!(projectless::has_only_local_environments(
         &EnvironmentManager::default_for_tests()
     ));
-    assert!(uses_remote_workspace_or_environment(
-        &target,
-        &environment_manager
-    ));
+    assert!(uses_remote_environment(&environment_manager));
     Ok(())
 }
 
@@ -1127,8 +1081,7 @@ async fn resume_picker_loads_complete_paginated_and_legacy_transcripts() -> colo
     local_settings.tui.terminal_resize_reflow_max_rows = Some(2);
     let mut app_server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        AppServerClient::InProcess(start_test_embedded_app_server(config.clone()).await?),
-        ThreadParamsMode::Embedded,
+        start_test_embedded_app_server(config.clone()).await?,
     );
     let filename_ts = "2025-01-05T12-00-00";
     let rollout_line = |ordinal: usize, payload: serde_json::Value| {

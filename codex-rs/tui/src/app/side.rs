@@ -359,7 +359,7 @@ impl App {
     }
 
     pub(super) fn main_composer_shortcut_available(&self) -> bool {
-        !self.reconnect.offline || self.active_side_parent_thread_id().is_none()
+        true
     }
 
     /// Zoom follows the displayed conversation even when its peer cannot be selected offline.
@@ -380,9 +380,6 @@ impl App {
     }
 
     pub(super) fn switchable_side_child(&self) -> Option<ThreadId> {
-        if self.reconnect.offline {
-            return None;
-        }
         self.side_pair_key(self.current_displayed_thread_id()?)
     }
 
@@ -535,7 +532,6 @@ impl App {
 
     pub(super) fn side_conversation_target(&self, active: ThreadId) -> Option<ThreadId> {
         if self.scrollback_side_chats_enabled()
-            && !self.reconnect.offline
             && let Some(pane) = self.sidebar()
         {
             let tabs = pane.chat_tabs();
@@ -590,10 +586,7 @@ impl App {
         let parent = self
             .active_side_parent_thread_id()
             .unwrap_or(active_thread_id);
-        if self.scrollback_side_chats_enabled()
-            && !self.reconnect.offline
-            && target_thread_id != parent
-        {
+        if self.scrollback_side_chats_enabled() && target_thread_id != parent {
             let target = super::sidebar_loading::Target {
                 backend_id: app_server.backend_id(),
                 parent,
@@ -738,10 +731,6 @@ impl App {
         self.thread_ledger
             .retire_parked_subscription(key, &mut self.threads.agents);
         self.thread_ledger.channels.remove(&thread_id);
-        self.threads
-            .overview
-            .draft_cloud_environments
-            .remove(&thread_id);
         self.threads.pending_server_profiles.remove(&thread_id);
         self.threads.overview.activity.remove(&thread_id);
         self.threads.sidebars.remove(&Some(thread_id));
@@ -1046,8 +1035,7 @@ impl App {
         request: uuid::Uuid,
         result: Result<Box<crate::app_server_session::SidebarFork>, String>,
     ) {
-        let enter = !self.reconnect.offline
-            && self.current_displayed_thread_id() == Some(parent)
+        let enter = self.current_displayed_thread_id() == Some(parent)
             && self.chooser_focus() == Some(sidebar::PaneFocus::Sidebar)
             && self.conversation_focus_available(tui);
         let pending = self
@@ -1281,5 +1269,39 @@ pub(super) async fn interrupt_for_close(
             Ok(())
         }
         result => result,
+    }
+}
+
+impl App {
+    // An interrupted fork may finish while a different task is visible. Check before
+    // exposing Retry on its parent, even if the normal completion is still queued.
+    pub(in crate::app) async fn recover_parked_fork(&mut self, parent: ThreadId) {
+        let owner = self.selected_backend_id();
+        let returning = self.sidebar_parent() == Some(parent);
+        if let Some(pane) = self.threads.sidebars.get_mut(&Some(parent))
+            && let Some(creation) = &mut pane.creation
+            && creation.owner == owner
+            && creation.request().is_none()
+            && let Some(mut saved) = creation.saved.take_if(|rx| returning || !rx.is_empty())
+            && let Ok(mut session) = saved.try_recv()
+        {
+            let child = session.thread_id;
+            if !self.owns_thread_for_routing(child)
+                && self.claim_thread_owner(owner.thread(child)).is_ok()
+                && let Some(pane) = self.threads.sidebars.get_mut(&Some(parent))
+            {
+                let mut side = SideThreadState::new(parent);
+                side.storage = SideChatStorage::Attached;
+                side.opening_message = pane.creation.take().and_then(|creation| creation.message);
+                pane.add_tab(child);
+                self.thread_ledger.side_threads.insert(child, side);
+                let channel = self.ensure_thread_channel(child);
+                channel.backend_id = Some(owner);
+                channel.mark_replay_only();
+                session.read_only_history = true;
+                let mut store = channel.store.lock().await;
+                Self::install_side_thread_snapshot(&mut store, session, Vec::new());
+            }
+        }
     }
 }

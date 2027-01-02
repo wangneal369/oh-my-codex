@@ -1,21 +1,13 @@
-//! Session listing and the TUI's hosted discovery scope.
+//! Session listing for the TUI.
 
 use super::*;
 use omc_app_server_protocol::ThreadListCwdFilter;
 
-// Match desktop's hosted app-server discovery allowlist.
-pub(crate) const CLOUD_ORIGINATORS: [&str; 2] = ["codex_cloud", "codex_work_cca"];
-
-pub(crate) fn discovery_originators(_handle: &AppServerRequestHandle) -> Option<Vec<String>> {
-    None
-}
-
 impl AppServerSession {
     pub(crate) async fn discover_threads(
         &mut self,
-        mut params: ThreadListParams,
+        params: ThreadListParams,
     ) -> Result<ThreadListResponse> {
-        params.originators = discovery_originators(&self.request_handle);
         self.thread_list(params).await
     }
 

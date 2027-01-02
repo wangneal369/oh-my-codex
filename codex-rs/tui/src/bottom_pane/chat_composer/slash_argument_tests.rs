@@ -255,7 +255,7 @@ fn slash_argument_respects_catalog_and_unavailable_thread() {
     composer.draft.textarea.set_text_clearing_elements("/raw");
     composer.draft.textarea.set_cursor(/*pos*/ 4);
     composer.sync_popups();
-    let mode = super::super::reconnect::RestrictedInputMode::UnavailableThread;
+    let mode = RestrictedInputMode::UnavailableThread;
     composer.handle_restricted_key(KeyCode::Tab.into(), mode);
     assert!(matches!(composer.popups.active, ActivePopup::Argument(_)));
     composer.sync_popups();
@@ -406,7 +406,7 @@ fn slash_argument_acceptance_revalidates_the_draft() {
     composer.draft.textarea.set_text_clearing_elements("/raw ");
     composer.draft.textarea.set_cursor(/*pos*/ 5);
     composer.sync_popups();
-    let mode = super::super::reconnect::RestrictedInputMode::UnavailableThread;
+    let mode = RestrictedInputMode::UnavailableThread;
     assert_eq!(
         composer.handle_restricted_key(KeyCode::Enter.into(), mode),
         InputResult::Command(SlashCommand::Raw)

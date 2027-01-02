@@ -53,18 +53,10 @@ async fn invitation_navigates_with_arrows_and_accepts_with_enter() {
 
 #[tokio::test]
 async fn usage_menu_keeps_the_recap_available_after_watching() -> anyhow::Result<()> {
-    use crate::status::remote_connection::RemoteConnectionStatus;
-
     let (mut chat, _tx, mut rx, _ops) = make_chatwidget_manual_with_sender().await;
     crate::chatwidget::tests::helpers::set_chatgpt_auth(&mut chat);
     chat.thread_id = Some(ThreadId::new());
     let today = "2026-12-12".parse()?;
-    chat.remote_connection = Some(RemoteConnectionStatus {
-        address: "local".into(),
-        version: None,
-        is_local_daemon: true,
-        is_managed_daemon: false,
-    });
     let home = tempfile::tempdir()?;
     let path = home.path().join("config.toml");
     chat.local_settings.codex_home = AbsolutePathBuf::from_absolute_path(home.path())?;
@@ -87,8 +79,7 @@ async fn usage_menu_keeps_the_recap_available_after_watching() -> anyhow::Result
     chat.set_local_worktree_operations(/*enabled*/ false);
     assert!(chat.year_recap_usage_item("2027-01-31".parse()?).is_none());
     chat.set_local_worktree_operations(/*enabled*/ true);
-    chat.remote_connection.as_mut().unwrap().is_local_daemon = false;
-    assert!(chat.year_recap_usage_item(today).is_none());
+    assert!(chat.year_recap_usage_item(today).is_some());
     Ok(())
 }
 

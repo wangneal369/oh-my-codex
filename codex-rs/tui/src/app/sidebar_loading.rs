@@ -188,8 +188,7 @@ impl App {
         match opening.scrollback_origin {
             Some(origin) => active == Some(origin) && self.can_cycle_scrollback_chats(),
             None => {
-                !self.reconnect.offline
-                    && active == Some(target.parent)
+                active == Some(target.parent)
                     && self.chooser_focus() == Some(sidebar::PaneFocus::Sidebar)
             }
         }

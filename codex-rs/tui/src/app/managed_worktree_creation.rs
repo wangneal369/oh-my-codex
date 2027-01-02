@@ -14,7 +14,6 @@ use omc_app_server_protocol::ThreadBackgroundTerminalsListResponse as ListRespon
 pub(super) fn background_terminals_blocker(
     thread_id: ThreadId,
     result: Result<ListResponse, TypedRequestError>,
-    _target: &AppServerTarget,
     _features: &omc_features::Features,
 ) -> Option<String> {
     match result {
@@ -30,7 +29,6 @@ pub(super) fn background_terminals_blocker(
 
 pub(super) async fn check_background_terminals(
     app_server: &mut AppServerSession,
-    target: &AppServerTarget,
     features: &omc_features::Features,
     root_thread_id: ThreadId,
     thread_ids: impl IntoIterator<Item = ThreadId>,
@@ -63,7 +61,7 @@ pub(super) async fn check_background_terminals(
         {
             continue;
         }
-        if let Some(message) = background_terminals_blocker(thread_id, result, target, features) {
+        if let Some(message) = background_terminals_blocker(thread_id, result, features) {
             return Some(message);
         }
     }
@@ -99,10 +97,7 @@ impl App {
             self.thread_ledger.current_mut().chat_widget.add_error_message(
                 "Cannot create a worktree from an explicitly untrusted source.".to_string(),
             );
-        } else if crate::uses_remote_workspace_or_environment(
-            &self.app_server_target,
-            self.environment_manager.as_ref(),
-        ) {
+        } else if crate::uses_remote_environment(self.environment_manager.as_ref()) {
             self.thread_ledger.current_mut().chat_widget.add_error_message(
                 "Managed worktrees are only supported for local sessions.".to_string(),
             );
@@ -188,7 +183,6 @@ impl App {
             );
             if let Some(message) = check_background_terminals(
                 app_server,
-                &self.app_server_target,
                 &self.config.features,
                 thread_id,
                 ids,
@@ -259,12 +253,12 @@ impl App {
             Ok(created) => created,
             Err(error) => return self.working_directory_error(error),
         };
-        let can_continue = !self.reconnect.offline
-            && !self.thread_ledger.current_mut().chat_widget.has_misalignment_policy_violation()
-            && !crate::uses_remote_workspace_or_environment(
-                &self.app_server_target,
-                self.environment_manager.as_ref(),
-            )
+        let can_continue = !self
+            .thread_ledger
+            .current_mut()
+            .chat_widget
+            .has_misalignment_policy_violation()
+            && !crate::uses_remote_environment(self.environment_manager.as_ref())
             && self.thread_ledger.current_mut().root_thread_id() == Some(created.source_thread_id)
             && !crate::session_resume::cwds_differ(
                 self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path(),

@@ -381,7 +381,6 @@ async fn auxiliary_picker_connection_preserves_backend_selection() -> Result<()>
             crate::start_app_server_for_picker(
                 backend_id,
                 &app.config,
-                &AppServerTarget::Embedded,
                 Vec::new(),
                 LoaderOverrides::without_managed_config_for_tests(),
                 Arc::clone(&app.environment_manager),
@@ -456,7 +455,6 @@ async fn startup_rejects_foreign_resume_and_fork_before_requests() -> Result<()>
             /*initial_prompt*/ None,
             Some(bootstrap),
             selection,
-            app.app_server_target.clone(),
         )
         .await;
         assert!(

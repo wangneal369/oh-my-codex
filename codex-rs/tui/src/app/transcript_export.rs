@@ -85,11 +85,13 @@ impl App {
                 return Ok(());
             }
             TranscriptExportDestination::File(path) => {
-                let cwd = if self.app_server_target.uses_remote_workspace() {
-                    self.launch_cwd.as_path()
-                } else {
-                    self.thread_ledger.current_mut().chat_widget.config_ref().cwd.as_path()
-                };
+                let cwd = self
+                    .thread_ledger
+                    .current_mut()
+                    .chat_widget
+                    .config_ref()
+                    .cwd
+                    .as_path();
                 match write_transcript(cwd, &path, &markdown)? {
                     SaveOutcome::Saved(path) => path,
                     SaveOutcome::AlreadyExists(conflict) => {

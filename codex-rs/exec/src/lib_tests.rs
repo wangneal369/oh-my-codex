@@ -275,11 +275,7 @@ fn mcp_progress_is_filtered_to_the_primary_turn() {
         ("thread-2", "turn-1"),
         ("thread-1", "turn-2"),
     ]
-    .map(|(thread_id, turn_id)| {
-        should_process_notification(
-            &progress, thread_id, turn_id, /*cloud_turn_started*/ None,
-        )
-    });
+    .map(|(thread_id, turn_id)| should_process_notification(&progress, thread_id, turn_id));
     assert_eq!(outcomes, [true, false, false]);
 }
 
@@ -306,7 +302,6 @@ fn runtime_warnings_are_filtered_to_the_primary_thread() {
             &ServerNotification::Warning(warning),
             primary_thread_id,
             turn_id,
-            /*cloud_turn_started*/ None,
         )
     });
 
@@ -330,33 +325,9 @@ fn runtime_warnings_are_filtered_to_the_primary_thread() {
             ..recovery
         }),
     ]
-    .map(|notification| {
-        should_process_notification(
-            &notification,
-            primary_thread_id,
-            turn_id,
-            /*cloud_turn_started*/ None,
-        )
-    });
+    .map(|notification| should_process_notification(&notification, primary_thread_id, turn_id));
 
     assert_eq!(outcomes, [true, true, false, false]);
-}
-
-#[test]
-fn cloud_exec_emits_only_the_first_start_for_the_admitted_turn() {
-    let mut started = false;
-    let emitted = ["other", "admitted", "admitted"].map(|id| {
-        let event = serde_json::from_value(serde_json::json!({
-            "method": "turn/started",
-            "params": {
-                "threadId": "thread",
-                "turn": {"id": id, "items": [], "itemsView": "notLoaded", "status": "inProgress"}
-            }
-        }))
-        .unwrap();
-        should_process_notification(&event, "thread", "admitted", Some(&mut started))
-    });
-    assert_eq!(emitted, [false, true, false]);
 }
 
 #[tokio::test]

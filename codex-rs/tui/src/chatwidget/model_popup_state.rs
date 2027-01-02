@@ -109,8 +109,7 @@ impl ChatWidget {
     }
 
     fn select_thread_catalog(&mut self) {
-        if self.thread_params_mode == crate::ThreadParamsMode::Cloud
-            || self.model_catalog.provider().is_none()
+        if self.model_catalog.provider().is_none()
             || (self.model_catalog.provider() == Some(self.config.model_provider_id.as_str())
                 && self.model_catalog.snapshot_is_current())
         {

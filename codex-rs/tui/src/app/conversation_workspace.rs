@@ -314,12 +314,10 @@ impl App {
         self.cancel_pending_key_chord();
     }
 
-    pub(super) async fn close_command_center(&mut self, tui: &mut Tui, server: &AppServerSession) {
+    pub(super) async fn close_command_center(&mut self, tui: &mut Tui, _server: &AppServerSession) {
         self.agents_overview.workspace.focus = None;
         self.focus_workspace_composer(tui);
         self.conversation_frame = Default::default();
-        self.cancel_cloud_inventory_refresh(server).await;
-        self.leave_reconnect_overview();
     }
 
     #[cfg(test)]

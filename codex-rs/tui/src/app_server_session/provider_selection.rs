@@ -2,7 +2,6 @@
 //! Omission lets the server resolve the provider for thread creation, forks, and history lookup.
 
 use super::AppServerSession;
-use super::ThreadParamsMode;
 use crate::legacy_core::config::Config;
 use omc_config::ConfigLayerSource;
 
@@ -25,23 +24,17 @@ pub(crate) fn explicit_provider(config: &Config) -> Option<String> {
 }
 
 impl AppServerSession {
-    /// A remote client forwards its local named profile. Embedded sessions reload that same
-    /// profile from disk before /new, so only invocation flags can pin its provider.
+    /// Embedded sessions reload named profiles from disk before /new, so only invocation flags
+    /// can pin the provider.
     pub(crate) fn client_provider_override_for_new_chats(&self, config: &Config) -> Option<String> {
-        match self.thread_params_mode() {
-            ThreadParamsMode::Cloud => None,
-            ThreadParamsMode::Remote => self.explicit_model_provider(config),
-            ThreadParamsMode::Embedded => {
-                let launch_flag = self.model_provider_override.is_some()
-                    || config.config_layer_stack.layers_high_to_low().any(|layer| {
-                        layer.name == ConfigLayerSource::SessionFlags
-                            && layer.config.get("model_provider").is_some()
-                    });
-                launch_flag
-                    .then(|| self.explicit_model_provider(config))
-                    .flatten()
-            }
-        }
+        let launch_flag = self.model_provider_override.is_some()
+            || config.config_layer_stack.layers_high_to_low().any(|layer| {
+                layer.name == ConfigLayerSource::SessionFlags
+                    && layer.config.get("model_provider").is_some()
+            });
+        launch_flag
+            .then(|| self.explicit_model_provider(config))
+            .flatten()
     }
 
     pub(crate) fn explicit_model_provider(&self, config: &Config) -> Option<String> {
@@ -64,11 +57,7 @@ impl AppServerSession {
         if let Some(provider) = self.explicit_model_provider(config) {
             return Ok(Some(provider));
         }
-        let Some(cwd) = super::thread_cwd_from_config(
-            config,
-            self.thread_params_mode(),
-            self.remote_cwd_override(),
-        ) else {
+        let Some(cwd) = super::thread_cwd_from_config(config) else {
             return Ok(None);
         };
         Ok(crate::config_update::read_effective_config_if_supported(

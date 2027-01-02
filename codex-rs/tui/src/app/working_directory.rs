@@ -50,12 +50,9 @@ impl App {
                 "Changing directories requires an idle primary session without queued input.",
             );
         }
-        if crate::uses_remote_workspace_or_environment(
-            &self.app_server_target,
-            self.environment_manager.as_ref(),
-        ) {
+        if crate::uses_remote_environment(self.environment_manager.as_ref()) {
             return self.working_directory_error(
-                "Changing directories is not supported for remote workspaces or remote execution environments.",
+                "Changing directories is not supported for remote execution environments.",
             );
         }
         self.change_working_directory(tui, app_server, pending.destination)
@@ -76,12 +73,15 @@ impl App {
         let source_cwd = &transition.source_cwd;
         let checkout = &transition.checkout;
         let mode = transition.mode;
-        if self.reconnect.offline
-            || (mode == crate::app_event::ManagedWorktreeMode::Fork
-                && self.thread_ledger.current_mut().chat_widget.has_misalignment_policy_violation())
+        if mode == crate::app_event::ManagedWorktreeMode::Fork
+            && self
+                .thread_ledger
+                .current_mut()
+                .chat_widget
+                .has_misalignment_policy_violation()
         {
             self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
-                "Cannot continue into the new worktree while the session is offline or blocked by a policy warning. An unused checkout was created at {}; remove it with `git worktree remove <checkout-path>` from the source repository.",
+                "Cannot continue into the new worktree while blocked by a policy warning. An unused checkout was created at {}; remove it with `git worktree remove <checkout-path>` from the source repository.",
                 checkout.root.display()
             ));
             return Ok(());
@@ -168,19 +168,6 @@ impl App {
         {
             return self.working_directory_error(
                 "Wait for permissions to update before changing directories.",
-            );
-        }
-        if self.app_server_target.thread_params_mode()
-            == crate::app_server_session::ThreadParamsMode::Remote
-            && self
-                .thread_ledger.current_mut().chat_widget
-                .config_ref()
-                .permissions
-                .active_permission_profile()
-                .is_some_and(|profile| !profile.id.starts_with(':'))
-        {
-            return self.working_directory_error(
-                "Changing directories with a named profile is not supported.",
             );
         }
         let selected_profile = self
@@ -284,7 +271,6 @@ impl App {
         let refreshed = if config.active_project.trust_level.is_none() {
             if let Some(message) = check_background_terminals(
                 app_server,
-                &self.app_server_target,
                 &self.config.features,
                 thread_id,
                 tracked_ids.iter().copied(),
@@ -503,7 +489,6 @@ impl App {
         }
         if let Some(message) = check_background_terminals(
             app_server,
-            &self.app_server_target,
             &self.config.features,
             thread_id,
             tracked_ids,
@@ -782,7 +767,6 @@ impl App {
             )
         });
         self.local_settings = local_settings;
-        self.refresh_server_version_overview_notice(CODEX_CLI_VERSION);
         self.config = *config;
         self.file_search
             .update_search_dir(self.config.cwd.to_path_buf());
@@ -826,14 +810,6 @@ impl App {
         self.keymap = keymap;
         self.merge_startup_warnings(tui, &history_cell::StartupWarningsCell::default());
         self.restore_runtime_theme_from_config();
-        if !app_server.uses_remote_workspace()
-            && !crate::uses_remote_workspace_or_environment(
-                &self.app_server_target,
-                &self.environment_manager,
-            )
-        {
-            self.backend_preference_context.local_cwd = Some(cwd.to_path_buf());
-        }
         self.runtime_working_directory_override = Some(cwd.to_path_buf());
         if let Some(message) = project_config_warning(&self.config) {
             self.thread_ledger.current_mut().chat_widget.add_warning_message(message);

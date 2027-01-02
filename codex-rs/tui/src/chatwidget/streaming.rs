@@ -584,11 +584,7 @@ impl ChatWidget {
             return;
         }
         let key = (turn_id.to_owned(), item.id.clone());
-        let file_environment = (self.thread_params_mode == crate::ThreadParamsMode::Cloud)
-            .then(|| self.transcript.file_environment(key.clone()));
-        if let (Some(binding), Some(environment)) = (&file_environment, item.file_environment) {
-            binding.get_or_init(|| environment);
-        }
+        let _ = item.file_environment;
         let mut message = String::new();
         for content in &item.content {
             match content {
@@ -709,7 +705,7 @@ impl ChatWidget {
                 questions,
             )
             .with_phase(item.phase.clone());
-            cell.file_environment = file_environment;
+            cell.file_environment = None;
             if parsed.visible_markdown.is_empty() {
                 cell = cell.with_copy_source(/*source*/ None);
             }
@@ -790,9 +786,7 @@ impl ChatWidget {
         }
         self.status_state.pending_status_indicator_restore = item.questions.is_some()
             || match item.phase {
-                None if self.turn_lifecycle.agent_turn_running && !self.statusline_disconnected => {
-                    true
-                }
+                None if self.turn_lifecycle.agent_turn_running => true,
                 Some(MessagePhase::FinalAnswer) | None => {
                     !self.input_queue.pending_steers.is_empty()
                 }
@@ -896,7 +890,7 @@ impl ChatWidget {
             let inline_visualization_context = self
                 .thread_id
                 .and_then(|id| InlineVisualizationContext::from_config(&self.config, id));
-            let controller = self.stream_controller.insert(
+            self.stream_controller.insert(
                 StreamController::new_with_inline_visualizations(
                     self.current_stream_width(/*reserved_cols*/ 2),
                     &self.config.cwd,
@@ -911,11 +905,6 @@ impl ChatWidget {
                     },
                 ),
             );
-            if self.thread_params_mode == crate::ThreadParamsMode::Cloud
-                && let Some(key) = self.transcript.active_streamed_agent_message.clone()
-            {
-                controller.file_environment = Some(self.transcript.file_environment(key));
-            }
         }
         let changed = self
             .stream_controller

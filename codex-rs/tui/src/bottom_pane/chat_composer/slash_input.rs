@@ -188,12 +188,10 @@ impl<'a> SlashInput<'a> {
     pub(super) fn command_popup(
         &self,
         filter_text: &str,
-        disconnected: bool,
         usage: &crate::bottom_pane::picker_usage::SelectionHistory,
     ) -> CommandPopup {
         let mut command_popup = CommandPopup::new(
             CommandPopupFlags {
-                disconnected,
                 collaboration_modes_enabled: self.command_flags.collaboration_modes_enabled,
                 connectors_enabled: self.command_flags.connectors_enabled,
                 plugins_command_enabled: self.command_flags.plugins_command_enabled,

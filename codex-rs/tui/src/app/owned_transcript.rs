@@ -7,7 +7,6 @@
 //! geometry unchanged. Turn tips remain outside transcript history; their painted rows are selectable.
 //! Plain Enter returns an empty composer to latest after transcript interactions and prompt editing.
 
-use super::cloud_open::preview_reader;
 use super::side_focus::SidebarTarget;
 #[path = "dots/panel.rs"]
 mod dot_panel;
@@ -218,8 +217,7 @@ impl App {
     /// Only interpret transcript paths on the host serving this conversation.
     fn local_transcript_files(&self, source: ThreadId) -> Option<AppServerFileSystem> {
         // A queued switch can still paint cells belonging to the outgoing thread.
-        if self.app_server_target.uses_remote_workspace() || self.pending_thread_switch_resets != 0
-        {
+        if self.pending_thread_switch_resets != 0 {
             return None;
         }
         let owner = self.thread_view_key(source).backend_id;
@@ -237,7 +235,7 @@ impl App {
         source: ThreadId,
     ) -> Option<omc_utils_path_uri::PathUri> {
         // Startup checks the kernel as well as WSL environment markers.
-        if self.right_click_paste_environment.wsl || self.reconnect.offline {
+        if self.right_click_paste_environment.wsl {
             return None;
         }
         let channel = self.thread_ledger.channels.get(&source)?;
@@ -412,7 +410,6 @@ impl App {
             && content.width >= 4
             && content.height >= 2
             && self.conversation_focus_available(tui)
-            && !self.reconnect.offline
             && self.thread_ledger.current_mut().chat_widget.sidebar_chooser_available()
             && self.sidebar().is_some_and(|pane| {
                 pane.hidden_content().is_some()
@@ -582,7 +579,6 @@ impl App {
                         ) = preferences;
                         crate::markdown_render::preferences::with_document_links(
                             crate::markdown_render::preferences::DocumentLinks::for_session(
-                                self.app_server_target.thread_params_mode(),
                                 view.document_links,
                             ),
                             || {
@@ -1027,12 +1023,6 @@ impl App {
             .as_ref()
             .map(|offer| HyperlinkLine::from(offer.compact_hint()));
         let hint = prepared.composer_hint.as_ref().or(compact.as_ref());
-        let rows = &mut self.agents_overview.cloud_rows;
-        let waiting = self
-            .thread_ledger
-            .current_key()
-            .is_some_and(|key| rows.preparing(key));
-        let reader = preview_reader(rows, &self.thread_ledger, &self.config, &self.keymap.pager);
         let thread_view = self.thread_ledger.current_mut();
         let chat_widget = &thread_view.chat_widget;
         let view = &mut thread_view.transcript_view;
@@ -1137,7 +1127,6 @@ impl App {
             needs_redraw = false;
         }
         view.finish_collapse_layout(&thread_view.transcript_cells);
-        let connecting = chat_widget.cloud_connection_pending();
         let mut welcome = None;
         let mut welcome_tick = None;
         let settings = &self.local_settings.tui;
@@ -1163,19 +1152,9 @@ impl App {
                     ..view.remaining_area()
                 },
                 frame.buffer,
-                composer.filter(|_| !connecting && welcome.is_none() && settings.effects.welcome),
+                composer.filter(|_| welcome.is_none() && settings.effects.welcome),
                 MotionMode::from_animations_enabled(self.local_settings.tui.animations),
             );
-        if connecting && reader.is_none() && thread_view.transcript_cells.is_empty() && waiting {
-            let (region, label) = TranscriptView::loading_label(transcript_area, "Loading…".into());
-            label.render(region, frame.buffer);
-        }
-        // Revocable history belongs only to this frame, never to scrollback or exports.
-        if let Some(reader) = reader {
-            reader.set_presentation(view.is_detailed(), chat_widget.history_render_mode());
-            reader.sync_cloud_preview(settings.collapse_turn_details);
-            reader.render_body(transcript_area, frame.buffer);
-        }
         bottom.render(bottom_area, frame.buffer);
         if let (Some(tip), Some(area)) = (completion_tip, completion_tip_area) {
             tip.render(area, frame.buffer);
@@ -1662,7 +1641,6 @@ impl App {
         // Capture the origin before the first Escape returns a paused viewport to latest.
         if !self.thread_ledger.current_mut().backtrack.overlay_preview_active
             && !self.thread_ledger.current_mut().transcript_view.has_active_interaction()
-            && !self.reconnect.offline
             && let TuiEvent::Key(key) = event
             && key.code == KeyCode::Esc
             && key.modifiers.is_empty()
@@ -1727,18 +1705,6 @@ impl App {
             })
         {
             return Ok(false);
-        }
-        let page = matches!(event, TuiEvent::Key(k) if k.kind != KeyEventKind::Release
-            && matches!(k.code, KeyCode::PageUp | KeyCode::PageDown) && k.modifiers.is_empty());
-        let rows = &mut self.agents_overview.cloud_rows;
-        if (is_vertical_wheel || page)
-            && let Some(reader) =
-                preview_reader(rows, &self.thread_ledger, &self.config, &self.keymap.pager)
-            && (page
-                || matches!(event, TuiEvent::Mouse(m) if reader.content_area.contains((m.column, m.row).into())))
-        {
-            reader.handle_input(tui, event.clone());
-            return Ok(true);
         }
         let thread_view = self.thread_ledger.current_mut();
         let was_select_mode = thread_view.transcript_view.is_select_mode();
@@ -1810,16 +1776,6 @@ impl App {
                 self.thread_ledger.current_mut().transcript_view.jump_to_latest();
                 tui.frame_requester().schedule_frame();
                 return Ok(true);
-            }
-            if self.reconnect.offline {
-                if let TuiEvent::Key(key) = event
-                    && self.thread_ledger.current_mut().transcript_view.is_detailed()
-                    && self.keymap.pager.close_transcript.is_pressed(*key)
-                {
-                    self.close_transcript_overlay(tui);
-                    return Ok(true);
-                }
-                return Ok(false);
             }
             return self.handle_owned_backtrack_event(tui, event);
         };

@@ -43,8 +43,6 @@ pub(crate) struct AppEventSender {
     pub(crate) supports_model_provider_selector: bool,
     pub(crate) ambiguous_width: crate::width::AmbiguousWidth,
     pub(crate) voice_only: Arc<AtomicBool>,
-    /// A hint for task tools created before Cloud discovery. The app still authorizes each read.
-    pub(crate) cloud_task_routing: Arc<AtomicBool>,
     pub(crate) backend_id: Option<crate::backend_id::BackendId>,
     generation: Option<uuid::Uuid>,
     view_routing: ViewRouting,
@@ -78,7 +76,6 @@ impl AppEventSender {
             system_sleep: crate::system_sleep::SystemSleepSender::new(app_event_tx.clone()),
             channel: Arc::new(Mutex::new(app_event_tx)),
             voice_only: Arc::default(),
-            cloud_task_routing: Arc::default(),
             pasted_images: Arc::default(),
             background_resumes: Arc::default(),
             supports_model_provider_selector: false,
@@ -179,7 +176,6 @@ impl AppEventSender {
         Self {
             channel: Arc::new(Mutex::new(app_event_tx)),
             voice_only: Arc::default(),
-            cloud_task_routing: self.cloud_task_routing.clone(),
             system_sleep: self.system_sleep.clone(),
             pasted_images: self.pasted_images.clone(),
             background_resumes: Arc::clone(&self.background_resumes),
@@ -231,7 +227,6 @@ impl AppEventSender {
                         | AppEvent::CompleteBackgroundCommand(_)
                         | AppEvent::ConsolidateAgentMessage { .. }
                         | AppEvent::ConsolidateProposedPlan(_)
-                        | AppEvent::DiscardCloudFragment { .. }
                         | AppEvent::CorrectFlushedAgentMessage { .. }
                 ))
         {

@@ -278,21 +278,7 @@ impl Document {
                 });
             };
 
-            if let Some(root) = cloud_root {
-                let snapshot = async {
-                    ensure!(
-                        target != PreviewTarget::Folder,
-                        PreviewUnavailable::RemoteDirectory
-                    );
-                    let bytes = fs.read_cloud_preview(&root, &path).await?;
-                    super::decode_document(bytes, &path, location).await
-                };
-                tokio::select! {
-                    _ = changes.changed() => {},
-                    result = snapshot => publish(/*local_file*/ None, result),
-                }
-                return;
-            }
+            let _ = cloud_root;
 
             let check_parent = async || {
                 let Some(expected) = listed_parent() else {

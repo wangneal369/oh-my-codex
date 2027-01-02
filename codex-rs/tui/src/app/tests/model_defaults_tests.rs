@@ -1,6 +1,5 @@
 use super::*;
 use crate::collaboration_modes;
-use omc_app_server_client::AppServerClient;
 use omc_config::LoaderOverrides;
 use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
 use crossterm::event::KeyCode;
@@ -255,11 +254,7 @@ async fn model_default_saves_report_server_outcomes_and_target_server_profile() 
             &mut omc_app_server_client::EmbeddedStorage::default(),
         )
         .await?;
-        let mut server = AppServerSession::new(
-            crate::backend_id::BackendId::new(),
-            AppServerClient::InProcess(client),
-            crate::app_server_session::ThreadParamsMode::Remote,
-        );
+        let mut server = AppServerSession::new(crate::backend_id::BackendId::new(), client);
         let mut tui = crate::tui::test_support::make_test_tui()?;
         let defaults = crate::config_update::read_effective_config_with_optional_layers(
             &server.request_handle(),

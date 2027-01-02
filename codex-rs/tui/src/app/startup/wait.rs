@@ -14,7 +14,6 @@ macro_rules! select {
     (@blank_release($overview:expr, $current:expr)) => (
         crate::app::agents_overview::OverviewThreads::wait_for_blank_release($overview, $current)
     );
-    (@rows($rows:expr)) => (crate::app::cloud_rows::CloudRows::next($rows));
     (@terminal($stream:expr, $draw:expr)) => (crate::tui::TuiEventStream::next_event($stream, $draw));
     (@backend($($arg:expr),*)) => (crate::app::backend_sessions::BackendSessions::next_update($($arg),*));
     (@ready()) => (std::future::ready(()));
@@ -27,16 +26,6 @@ macro_rules! select {
         let handle: &mut tokio::task::JoinHandle<_> = $slot.as_mut()?;
         Some(handle.await)
     });
-    (@resume($slot:expr)) => (async {
-        let resume: &mut crate::app::resume_preparation::CloudResume = $slot.as_mut()?;
-        Some((&mut resume.task).await)
-    });
-    (@idle($status:expr)) => (async {
-        match $status {
-            Some(crate::chatwidget::PendingCloudStatus::CheckingIdle(_, task)) => task.await.ok(),
-            _ => std::future::pending().await,
-        }
-    });
     (@mailbox($openings:expr, $events:expr, $deferred:expr)) => (async {
         if $deferred {
             Some(None)
@@ -44,7 +33,6 @@ macro_rules! select {
             crate::app::sidebar_loading::Openings::next_event($openings, $events).await.map(Some)
         }
     });
-    (@discovery($($arg:expr),*)) => (crate::app::backend_sessions::next_discovered_cloud($($arg),*));
     ($($other:tt)*) => (compile_error!("Spawn requests with Task::spawn and select on Some(reply) = task(&mut slot)"));
 }
 pub(super) use select;

@@ -25,9 +25,6 @@ pub enum AppServerEvent {
     },
     ServerNotification(Box<ServerNotification>),
     ServerRequest(Box<ServerRequest>),
-    Disconnected {
-        message: String,
-    },
 }
 
 impl From<InProcessServerEvent> for AppServerEvent {

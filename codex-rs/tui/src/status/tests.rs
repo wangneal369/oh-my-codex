@@ -12,8 +12,6 @@ use crate::legacy_core::config::Config;
 use crate::legacy_core::config::ConfigBuilder;
 use crate::legacy_core::config::PermissionProfileSnapshot;
 use crate::status::StatusAccountDisplay;
-use crate::status::remote_connection::RemoteConnectionStatus;
-use crate::status::remote_connection::remote_connection_status_value;
 use crate::test_support::PathBufExt;
 use crate::test_support::test_path_buf;
 use crate::token_usage::TokenUsage;
@@ -382,7 +380,6 @@ async fn status_snapshot_shows_chatgpt_plan_without_email() {
     let mut app_server = crate::start_app_server_for_picker(
         crate::backend_id::BackendId::new(),
         &config,
-        &crate::AppServerTarget::Embedded,
         Vec::new(),
         loader_overrides,
         Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
@@ -777,7 +774,6 @@ async fn status_uses_server_provider_id_and_auth_requirement() {
         /*confirmed_permissions*/ None,
         /*uses_chatgpt_quota*/ false,
         Some("server-ollama"),
-        /*remote_connection*/ None,
         test_status_account_display().as_ref(),
         /*token_info*/ None,
         &usage,
@@ -810,7 +806,6 @@ async fn status_uses_server_provider_id_and_auth_requirement() {
         /*confirmed_permissions*/ None,
         /*uses_chatgpt_quota*/ true,
         Some("server-openai"),
-        /*remote_connection*/ None,
         test_status_account_display().as_ref(),
         /*token_info*/ None,
         &usage,
@@ -1412,7 +1407,6 @@ async fn status_wraps_long_paths_and_session_ids_without_losing_text() {
         /*confirmed_permissions*/ None,
         /*uses_chatgpt_quota*/ true,
         /*model_provider_id*/ None,
-        /*remote_connection*/ None,
         /*account_display*/ None,
         /*token_info*/ None,
         &usage,
@@ -1633,70 +1627,40 @@ async fn status_snapshot_uses_default_reasoning_when_config_empty() {
         .with_ymd_and_hms(2024, 2, 3, 4, 5, 6)
         .single()
         .expect("timestamp");
-    let connections = [
-        (
-            None,
-            "status_snapshot_uses_default_reasoning_when_config_empty",
-        ),
-        (Some(false), "status_snapshot_remote_server"),
-        (Some(true), "status_snapshot_local_background_server"),
-    ]
-    .map(|(is_local_daemon, snapshot)| {
-        let remote_connection = is_local_daemon.map(|is_local_daemon| RemoteConnectionStatus {
-            address: "unix:///tmp/codex-home/app-server-control/app-server-control.sock"
-                .to_string(),
-            version: Some("v0.133.0".to_string()),
-            is_local_daemon,
-            is_managed_daemon: is_local_daemon,
-        });
-        (remote_connection, snapshot)
-    });
-    for (remote_connection, snapshot) in connections.into_iter().chain([
-        (
-            remote_connection_status_value(
-                &crate::AppServerTarget::Cloud,
-                /*server_version*/ None,
-            ),
-            "status_snapshot_cloud_server",
-        ),
-        (
-            remote_connection_status_value(&crate::AppServerTarget::Cloud, Some("0.133.0")),
-            "status_snapshot_cloud_server_with_version",
-        ),
-    ]) {
-        let model_slug = get_model_offline_for_tests(config.model.as_deref());
-        let token_info = token_info_for(&model_slug, &config, &usage);
-        let composite = StatusReport::new(
-            &config,
-            config.model.clone().unwrap_or_default(),
-            /*confirmed_permissions*/ None,
-            /*uses_chatgpt_quota*/ true,
-            /*model_provider_id*/ None,
-            remote_connection.as_ref(),
-            account_display.as_ref(),
-            Some(&token_info),
-            &usage,
-            &None,
-            /*thread_name*/ None,
-            /*forked_from*/ None,
-            &[],
-            /*quota_plan*/ None,
-            now,
-            &model_slug,
-            /*collaboration_mode*/ None,
-            /*reasoning_effort_override*/ Some(Some(ReasoningEffort::Medium)),
-            "<none>".to_string(),
-            /*refreshing_rate_limits*/ false,
-        );
-        let mut rendered_lines = render_lines(&composite.display_lines(/*width*/ 80));
-        if cfg!(windows) {
-            for line in &mut rendered_lines {
-                *line = line.replace('\\', "/");
-            }
+    let model_slug = get_model_offline_for_tests(config.model.as_deref());
+    let token_info = token_info_for(&model_slug, &config, &usage);
+    let composite = StatusReport::new(
+        &config,
+        config.model.clone().unwrap_or_default(),
+        /*confirmed_permissions*/ None,
+        /*uses_chatgpt_quota*/ true,
+        /*model_provider_id*/ None,
+        account_display.as_ref(),
+        Some(&token_info),
+        &usage,
+        &None,
+        /*thread_name*/ None,
+        /*forked_from*/ None,
+        &[],
+        /*quota_plan*/ None,
+        now,
+        &model_slug,
+        /*collaboration_mode*/ None,
+        /*reasoning_effort_override*/ Some(Some(ReasoningEffort::Medium)),
+        "<none>".to_string(),
+        /*refreshing_rate_limits*/ false,
+    );
+    let mut rendered_lines = render_lines(&composite.display_lines(/*width*/ 80));
+    if cfg!(windows) {
+        for line in &mut rendered_lines {
+            *line = line.replace('\\', "/");
         }
-        let sanitized = sanitize_directory(rendered_lines).join("\n");
-        assert_snapshot!(snapshot, sanitized);
     }
+    let sanitized = sanitize_directory(rendered_lines).join("\n");
+    assert_snapshot!(
+        "status_snapshot_uses_default_reasoning_when_config_empty",
+        sanitized
+    );
 }
 
 #[tokio::test]

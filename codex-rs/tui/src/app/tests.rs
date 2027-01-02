@@ -99,8 +99,6 @@ mod unavailable_commands;
 pub(super) mod view_routing_tests;
 pub(super) use view_routing_tests::make_routed_test_app;
 
-#[path = "tests/backend_sessions_tests.rs"]
-mod backend_sessions;
 #[path = "tests/history_hydration_tests.rs"]
 mod history_hydration_tests;
 #[path = "tests/permission_shortcuts_tests.rs"]
@@ -1598,19 +1596,6 @@ async fn replayed_turn_complete_submits_restored_queued_follow_up() {
         .thread_ledger.current_mut().chat_widget
         .capture_thread_input_state()
         .expect("expected queued follow-up state");
-
-    // Another client interrupted the task while it was out of view.
-    let chat = &mut app.thread_ledger.current_mut().chat_widget;
-    chat.thread_params_mode = crate::ThreadParamsMode::Cloud;
-    chat.begin_cloud_connection(thread_id, /*thread_name*/ None);
-    let mut store = ThreadEventStore::new(THREAD_EVENT_CHANNEL_CAPACITY);
-    let interrupt = turn_completed_notification(thread_id, "turn-1", TurnStatus::Interrupted);
-    store.push_notification(interrupt);
-    app.replay_thread_snapshot(store.snapshot(), /*resume_restored_queue*/ false);
-    let chat = &mut app.thread_ledger.current_mut().chat_widget;
-    chat.finish_cloud_connection(thread_id);
-    assert!(!chat.maybe_send_next_queued_input());
-    assert_eq!(chat.composer_text_with_pending(), "queued follow-up");
 
     let (chat_widget, _app_event_tx, _rx, mut new_op_rx) =
         make_chatwidget_manual_with_sender().await;
@@ -5076,11 +5061,6 @@ async fn handle_start_side_seeds_navigation_before_thread_started() -> Result<()
     app.render_owned_transcript(&mut tui, even)?;
     assert!(!app.thread_ledger.current_mut().transcript_view.is_following());
     insta::assert_snapshot!("workspace_leader_hints", panel_text(&tui));
-    app.reconnect.offline = true;
-    app.render_owned_transcript(&mut tui, even)?;
-    let offline = panel_text(&tui);
-    assert!(!offline.contains("Pane right") && offline.contains("Zoom pane"));
-    app.reconnect.offline = false;
     let draft = app.thread_ledger.current_mut().chat_widget.composer_text_with_pending();
     keys!(KeyCode::Char('p').into());
     assert_eq!(app.render_owned_transcript(&mut tui, even)?, composer);
@@ -5433,36 +5413,6 @@ async fn handle_start_side_seeds_navigation_before_thread_started() -> Result<()
     let frame = side_frame(&mut app, &mut tui, even)?;
     let header = frame.lines().next().unwrap().split_once('│').unwrap().1;
     assert_app_snapshot!("side_chat_tabs", header.trim_end());
-    let owner = app.selected_backend_id();
-    let local_registry = std::mem::replace(
-        &mut app.backend_registry,
-        crate::app::backend_registry::BackendRegistry::new([owner].into()),
-    );
-    assert!(app.backend_registry.observe(owner, parent_thread_id));
-    let frame = side_frame(&mut app, &mut tui, even)?;
-    let header = frame.lines().next().unwrap().split_once('│').unwrap().1;
-    insta::assert_snapshot!(
-        header.split_inclusive('×').take(2).collect::<String>(),
-        @" ☁️  Investigate… ×   ☁️  Fix cache    ×"
-    );
-    keys!(prefix, chooser_key);
-    let frame = side_frame(&mut app, &mut tui, even)?;
-    let labels = frame
-        .lines()
-        .skip(1)
-        .filter_map(|line| line.split_once('│').map(|(_, pane)| pane))
-        .filter(|pane| pane.contains("Investigate rendering") || pane.contains("Fix cache"))
-        .map(|pane| pane.trim().trim_start_matches(['›', '○', ' ']))
-        .filter(|pane| pane.starts_with("☁️"))
-        .collect::<Vec<_>>()
-        .join("\n");
-    insta::assert_snapshot!(labels, @"
-    ☁️  Investigate rendering
-    ☁️  Fix cache
-    ");
-    keys!(KeyCode::Enter.into());
-    app.backend_registry = local_registry;
-    side_frame(&mut app, &mut tui, even)?;
     assert_eq!(app.conversation_frame.chat_strip.unwrap().x, sidebar_x);
 
     // At this width only one tab fits. Use the arrow to go back and the wheel to return.
@@ -6161,17 +6111,14 @@ async fn server_only_profile_selection_keeps_turns_on_the_selected_profile() -> 
         app.runtime_approvals_reviewer_override,
         Some(ApprovalsReviewer::User),
     );
-    for target in [crate::AppServerTarget::Embedded] {
-        app.app_server_target = target;
-        while events.try_recv().is_ok() {}
-        app.change_working_directory(&mut tui, &mut server, home.path().abs())
-            .await;
-        insta::allow_duplicates! {
-            insta::assert_snapshot!(
-                next_history_message(&mut events),
-                @"■ Changing directories with a named profile is not supported."
-            );
-        }
+    while events.try_recv().is_ok() {}
+    app.change_working_directory(&mut tui, &mut server, home.path().abs())
+        .await;
+    insta::allow_duplicates! {
+        insta::assert_snapshot!(
+            next_history_message(&mut events),
+            @"■ Changing directories with a named profile is not supported."
+        );
     }
     assert!(app.selected_server_profile(thread_id).is_none());
     app.handle_thread_event_now(ThreadBufferedEvent::Notification(Box::new(
@@ -9172,10 +9119,6 @@ pub(super) async fn make_test_app_with_channels() -> (
             model_offers: Default::default(),
             thread_ledger: ThreadLedger::new(Default::default(), chat_widget),
             workspace_command_runner: None,
-            backend_preference_context: backend_selection::BackendPreferenceContext::new(
-                &config,
-                Some(config.cwd.to_path_buf()),
-            ),
             launch_cwd: config.cwd.to_path_buf(),
             runtime_working_directory_override: None,
             local_settings: crate::test_support::client_settings(&config),
@@ -9201,8 +9144,6 @@ pub(super) async fn make_test_app_with_channels() -> (
             tui_log_dir: Default::default(),
             feedback_audience: FeedbackAudience::External,
             environment_manager: Arc::new(EnvironmentManager::default_for_tests()),
-            app_server_target: crate::AppServerTarget::Embedded,
-            reconnect: Default::default(),
             pending_right_click_paste: None,
             right_click_paste_environment: super::right_click_paste::PasteEnvironment {
                 platform_default: true,
@@ -9740,8 +9681,6 @@ async fn app_server_thread_replacement_clears_previous_transcript_before_replay(
     assert!(app.thread_ledger.current().transcript_cells.is_empty());
     assert!(app.thread_ledger.current_mut().deferred_history_lines.is_empty());
     let mut app_server = crate::start_embedded_app_server_for_picker(&app.config).await?;
-    // The reset must still run if the transport disconnects before queued events are handled.
-    app.reconnect.offline = true;
     while let Ok(event) = events.try_recv() {
         app.handle_event(&mut tui, &mut app_server, event).await?;
     }
@@ -10752,43 +10691,6 @@ async fn backtrack_branch_failure_restores_selected_prompt_snapshot() {
 }
 
 #[tokio::test]
-async fn remote_resume_current_cwd_rejection_snapshot() -> Result<()> {
-    let (mut app, mut app_event_rx, _op_rx) = make_test_app_with_channels().await;
-    std::fs::write(
-        app.config.codex_home.join("config.toml"),
-        "[tui]\nresume_cwd = \"current\"\n",
-    )?;
-    app.app_server_target = crate::AppServerTarget::Embedded;
-    let mut app_server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
-    let backend_id = app_server.backend_id();
-    let mut tui = crate::tui::test_support::make_test_tui()?;
-
-    let control = app
-        .resume_target_session(
-            &mut tui,
-            &mut app_server,
-            crate::resume_picker::SessionTarget {
-                backend_id,
-                path: None,
-                thread_id: ThreadId::new(),
-                cwd: None,
-                history_mode: None,
-            },
-        )
-        .await?;
-
-    assert!(matches!(control, AppRunControl::Continue));
-    let cell = match app_event_rx.try_recv() {
-        Ok(AppEvent::InsertHistoryCell(cell)) => cell,
-        other => panic!("expected InsertHistoryCell event, got {other:?}"),
-    };
-    let rendered = lines_to_single_string(&cell.display_lines(/*width*/ 80));
-    assert_app_snapshot!("remote_resume_current_cwd_rejected", rendered);
-    app_server.shutdown().await?;
-    Ok(())
-}
-
-#[tokio::test]
 async fn remote_exec_resume_current_cwd_is_rejected() -> Result<()> {
     let (mut app, mut app_event_rx, _op_rx) = make_test_app_with_channels().await;
     std::fs::write(
@@ -10877,144 +10779,6 @@ async fn in_app_resume_session_cwd_without_metadata_is_non_fatal() -> Result<()>
     let rendered = lines_to_single_string(&cell.display_lines(/*width*/ 100));
     assert_app_snapshot!("in_app_resume_session_cwd_without_metadata", rendered);
     app_server.shutdown().await?;
-    Ok(())
-}
-
-#[tokio::test]
-async fn remote_resume_keeps_server_only_cwd_out_of_local_config() -> Result<()> {
-    use omc_config::types::BuiltinStatusLine;
-    use omc_config::types::StatusLineProviderId;
-    use omc_config::types::StatusLineSelection;
-
-    // Keep the large setup and resume futures off the Windows test stack.
-    let (mut app, mut events, _op_rx) = Box::pin(make_test_app_with_channels()).await;
-    let local_cwd = app.config.cwd.to_path_buf();
-    let local_workspace_roots = Box::pin(app.rebuild_config_for_cwd(local_cwd.clone()))
-        .await?
-        .workspace_roots;
-    let filename_timestamp = "2025-01-05T12-00-00";
-    let thread_id = app_test_support::create_fake_rollout(
-        app.config.codex_home.as_path(),
-        filename_timestamp,
-        "2025-01-05T12:00:00Z",
-        "Saved user message",
-        Some(&app.config.model_provider_id),
-        /*git_info*/ None,
-    )
-    .expect("materialized rollout should be created");
-    let rollout_path = app_test_support::rollout_path(
-        app.config.codex_home.as_path(),
-        filename_timestamp,
-        &thread_id,
-    );
-    app.app_server_target = crate::AppServerTarget::Embedded;
-    let remote_workspace = tempdir()?;
-    let remote_cwd = remote_workspace.path().canonicalize()?;
-    crate::legacy_core::config::set_project_trust_level(
-        app.config.codex_home.as_path(),
-        &remote_cwd,
-        omc_protocol::config_types::TrustLevel::Trusted,
-    )
-    .map_err(std::io::Error::other)?;
-    let mut server_config = app.config.clone();
-    server_config.cwd = remote_cwd.clone().abs();
-    let (server, _requests, proxy) =
-        Box::pin(session_lifecycle_requests::start_recording_remote_app_server(&server_config))
-            .await?;
-    let mut app_server = server.with_remote_cwd_override(Some(remote_cwd.clone()));
-    let backend_id = app_server.backend_id();
-    Box::pin(app_server.resume_thread(
-        &app.local_settings,
-        server_config,
-        ThreadId::from_string(&thread_id)?,
-        crate::app_server_session::ResumeModelSettings::RestoreFromThread,
-    ))
-    .await?;
-    let mut tui = crate::tui::test_support::make_test_tui()?;
-    app.runtime_approval_policy_override = Some(RuntimeApprovalPolicyOverride::Explicit(
-        AskForApproval::Never,
-    ));
-    let mut prior_config = app.config.clone();
-    prior_config
-        .permissions
-        .set_permission_profile(PermissionProfile::read_only())?;
-    app.runtime_permission_profile_override = Some(
-        RuntimePermissionProfileOverride::from_restored_config(&prior_config),
-    );
-
-    let target = crate::resume_picker::SessionTarget {
-        backend_id,
-        path: Some(rollout_path),
-        thread_id: ThreadId::from_string(&thread_id)?,
-        cwd: None,
-        history_mode: None,
-    };
-    app.harness_overrides.cwd = Some(local_cwd.clone());
-    Box::pin(app.resume_target_session(&mut tui, &mut app_server, target.clone())).await?;
-    assert_eq!(app.active_thread_id(), None);
-    insta::assert_snapshot!(
-        next_history_message(&mut events),
-        @"■ Cannot verify saved permissions when resuming in a different remote directory."
-    );
-    app.harness_overrides.cwd = Some(remote_cwd.clone());
-    let control =
-        Box::pin(app.resume_target_session(&mut tui, &mut app_server, target.clone())).await?;
-
-    assert!(matches!(control, AppRunControl::Continue));
-    assert_eq!(app.active_thread_id(), Some(target.thread_id));
-    assert_eq!(app.harness_overrides.cwd, Some(remote_cwd));
-    assert!(!crate::session_resume::cwds_differ(
-        app.config.cwd.as_path(),
-        &local_cwd,
-    ));
-    assert_eq!(app.config.workspace_roots, local_workspace_roots);
-    assert_eq!(app.runtime_approval_policy_override, None);
-    assert!(app.runtime_permission_profile_override.is_none());
-
-    // Preparing this stored remote from an embedded conversation still uses its client preferences.
-    let mut stored = app.backend_settings();
-    let remote_home = tempdir()?;
-    let profile = stored.local_settings.codex_home.join("work.config.toml");
-    let managed = stored.local_settings.codex_home.join("managed.toml");
-    std::fs::write(
-        &profile,
-        "[tui]\nstatus_line_provider = { server = 'work', tool = 'usage' }\n",
-    )?;
-    app.loader_overrides = LoaderOverrides {
-        user_config_path: Some(profile),
-        user_config_profile: Some("work".parse()?),
-        ..LoaderOverrides::with_managed_config_path_for_tests(managed.to_path_buf())
-    };
-    stored.config.codex_home = remote_home.path().to_path_buf().abs();
-    app.app_server_target = crate::AppServerTarget::Embedded;
-    let (_, local) = Box::pin(app.resume_config_for_target(
-        &mut tui,
-        &mut app_server,
-        &target,
-        super::resume_preparation::ResumeSource::Backend(&stored),
-    ))
-    .await
-    .expect("prepare stored remote");
-    assert_eq!(local.codex_home, stored.local_settings.codex_home);
-    assert_eq!(
-        local.tui.status_line_provider.as_deref(),
-        Some(&StatusLineSelection::Mcp(StatusLineProviderId {
-            server: "work".into(),
-            tool: "usage".into(),
-        })),
-    );
-    std::fs::write(managed, "[tui]\nstatus_line_provider = 'default'\n")?;
-    app.refresh_in_memory_config_from_disk().await?;
-    assert_eq!(
-        app.thread_ledger.current_mut().chat_widget
-            .local_settings
-            .tui
-            .status_line_provider
-            .as_deref(),
-        Some(&StatusLineSelection::Builtin(BuiltinStatusLine::Default)),
-    );
-    app_server.shutdown().await?;
-    proxy.await??;
     Ok(())
 }
 
@@ -11132,7 +10896,6 @@ async fn in_app_resume_uses_configured_or_explicit_cwd() -> Result<()> {
                 crate::start_app_server_for_picker(
                     crate::backend_id::BackendId::new(),
                     &config,
-                    &crate::AppServerTarget::Embedded,
                     Vec::new(),
                     LoaderOverrides::without_managed_config_for_tests(),
                     Arc::clone(&environment_manager),
@@ -11305,7 +11068,6 @@ async fn remembered_current_cwd_stays_at_launch_across_in_app_resumes() -> Resul
     let mut app_server = Box::pin(crate::start_app_server_for_picker(
         backend_id,
         &config,
-        &crate::AppServerTarget::Embedded,
         Vec::new(),
         LoaderOverrides::without_managed_config_for_tests(),
         Arc::new(EnvironmentManager::default_for_tests()),
@@ -11588,7 +11350,6 @@ async fn prompt_edit_reverts_earlier_and_first_visible_prompts_in_place_scenario
         AppEvent::UpdateModel("gpt-5.4".into()),
     ))
     .await?;
-    app.app_server_target = crate::AppServerTarget::Embedded;
     let before = app_server
         .thread_read(source_thread_id, /*include_turns*/ true)
         .await?;
@@ -11621,7 +11382,6 @@ async fn prompt_edit_reverts_earlier_and_first_visible_prompts_in_place_scenario
             before.turns
         );
     }
-    app.app_server_target = crate::AppServerTarget::Embedded;
     let selection = AppEvent::RevertSessionForPromptEdit {
         thread_id: source_thread_id,
         selected_cell: Arc::clone(

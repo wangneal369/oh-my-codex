@@ -10,9 +10,7 @@ use std::sync::Arc;
 
 impl ChatWidget {
     pub(crate) fn set_task_mentions_enabled(&mut self, task_tools_available: bool) {
-        // Cloud supplies its own thread tools and never registers the TUI's local tools.
-        self.task_mentions_enabled =
-            task_tools_available || self.thread_params_mode == crate::ThreadParamsMode::Cloud;
+        self.task_mentions_enabled = task_tools_available;
         self.sync_bottom_pane_surface();
     }
 
@@ -21,8 +19,7 @@ impl ChatWidget {
     }
 
     pub(crate) fn can_mention_cloud_from_local(&self) -> bool {
-        self.thread_params_mode == crate::ThreadParamsMode::Embedded
-            && self.config.model_provider_id == omc_model_provider_info::OPENAI_PROVIDER_ID
+        self.config.model_provider_id == omc_model_provider_info::OPENAI_PROVIDER_ID
     }
 
     pub(crate) fn on_cloud_tasks_available(&self) {
@@ -264,11 +261,10 @@ impl ChatWidget {
             return (false, None);
         }
         let restore_prompt = |message: UserMessage| message.for_retry(&history_record, source);
-        if self.thread_params_mode != crate::ThreadParamsMode::Cloud
-            && user_message
-                .mention_bindings
-                .iter()
-                .any(|binding| omc_core_plugins::remote::is_cloud_skill_uri(&binding.path))
+        if user_message
+            .mention_bindings
+            .iter()
+            .any(|binding| omc_core_plugins::remote::is_cloud_skill_uri(&binding.path))
         {
             self.add_error_message("Remove the Cloud skill or send this prompt in Cloud.".into());
             self.restore_user_message_to_composer(restore_prompt(user_message));
@@ -297,14 +293,7 @@ impl ChatWidget {
         let mut user_message = user_message;
         user_message.retain_task_mentions(|path| {
             let cloud = path.starts_with(crate::task_mentions::CLOUD_THREAD_PREFIX);
-            self.task_mentions_enabled()
-                && match self.thread_params_mode {
-                    crate::ThreadParamsMode::Cloud => cloud,
-                    crate::ThreadParamsMode::Remote => !cloud,
-                    crate::ThreadParamsMode::Embedded => {
-                        !cloud || self.can_mention_cloud_from_local()
-                    }
-                }
+            self.task_mentions_enabled() && (!cloud || self.can_mention_cloud_from_local())
         });
         let UserMessage {
             text,
@@ -391,18 +380,14 @@ impl ChatWidget {
                     &mut wire_elements,
                     &mention_bindings,
                     |binding, _| {
-                        if self.thread_params_mode != crate::ThreadParamsMode::Cloud {
-                            let id = binding.path.strip_prefix("plugin://")?;
-                            let desktop_link = id.contains('?')
-                                && crate::mention_codec::is_cloud_plugin_mention_path(
-                                    &binding.path,
-                                );
-                            if !desktop_link {
-                                let plugin =
-                                    plugins.iter().find(|plugin| plugin.config_name == id)?;
-                                local_plugins
-                                    .insert(binding.path.clone(), plugin.display_name.clone());
-                            }
+                        let id = binding.path.strip_prefix("plugin://")?;
+                        let desktop_link = id.contains('?')
+                            && crate::mention_codec::is_cloud_plugin_mention_path(&binding.path);
+                        if !desktop_link {
+                            let plugin =
+                                plugins.iter().find(|plugin| plugin.config_name == id)?;
+                            local_plugins
+                                .insert(binding.path.clone(), plugin.display_name.clone());
                         }
                         let link = crate::mention_codec::format_cloud_mention_link(binding)?;
                         if let Some(id) = binding.path.strip_prefix("app://") {
@@ -429,9 +414,7 @@ impl ChatWidget {
         let mut skill_names_lower: HashSet<String> = HashSet::new();
         let mut selected_skill_paths = HashSet::new();
 
-        if self.thread_params_mode != crate::ThreadParamsMode::Cloud
-            && let Some(skills) = self.bottom_pane.skills()
-        {
+        if let Some(skills) = self.bottom_pane.skills() {
             skill_names_lower = skills
                 .iter()
                 .map(|skill| skill.name.to_ascii_lowercase())
@@ -522,8 +505,7 @@ impl ChatWidget {
             selected_cloud_threads =
                 apply_task_references(&mut items, &mention_bindings, self.thread_id, ide_heading);
             // App-server counts the expanded text, including links and context.
-            (self.thread_params_mode != crate::ThreadParamsMode::Cloud
-                && items.iter().map(UserInput::text_char_count).sum::<usize>() > MAX_USER_INPUT_TEXT_CHARS)
+            (items.iter().map(UserInput::text_char_count).sum::<usize>() > MAX_USER_INPUT_TEXT_CHARS)
                 .then(|| format!("Input exceeds the maximum length of {MAX_USER_INPUT_TEXT_CHARS} characters."))
         };
         if let Some(error) = error {
@@ -688,11 +670,7 @@ impl ChatWidget {
                 text,
                 &encoded_mentions,
                 elements,
-                if self.thread_params_mode == crate::ThreadParamsMode::Cloud {
-                    HistoryMentionMode::Cloud
-                } else {
-                    HistoryMentionMode::Standard
-                },
+                HistoryMentionMode::Standard,
             );
             // Cross-session history only stores text. Escape literal commands on recall.
             if matches!(history_record, UserMessageHistoryRecord::UserMessageText)

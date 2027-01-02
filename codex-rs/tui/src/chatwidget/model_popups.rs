@@ -6,8 +6,6 @@
 use super::session_model_selection::PickerScope;
 use super::*;
 use crate::model_catalog::LUNA_RESERVE_MODEL;
-use crate::update_versions::ServerVersionNoticeKind;
-use crate::update_versions::server_version_notice_kind;
 
 const ULTRA_REASONING_CONCURRENCY_WARNING_THRESHOLD: usize = 8;
 pub(super) const MODEL_OPTIONS_VIEW_ID: &str = "model-options";
@@ -91,35 +89,12 @@ impl ChatWidget {
         Box::new(Paragraph::new(header).wrap(Wrap { trim: false }))
     }
 
-    pub(super) fn model_menu_warning_line(&self, client: &str) -> Option<Line<'static>> {
-        if let Some(base_url) = self.custom_openai_base_url() {
-            let warning = format!(
-                "Warning: OpenAI base URL is overridden to {base_url}. Selecting models may not be supported or work properly."
-            );
-            return Some(Line::from(warning.red()));
-        }
-
-        let connection = self.remote_connection.as_ref()?;
-        if !connection.is_local_daemon
-            || !self.local_settings.tui.show_server_version_notice
-            || self.restrict_model_picker_to_luna_reserve()
-        {
-            return None;
-        }
-        let server = connection.version.as_deref()?.strip_prefix('v')?;
-        if server_version_notice_kind(client, server)? != ServerVersionNoticeKind::Older {
-            return None;
-        }
-        let guidance = if connection.is_managed_daemon
-            && self.config.features.enabled(Feature::DaemonUpdates)
-        {
-            " To update, see /daemon."
-        } else {
-            ""
-        };
-        let notice =
-            format!("Older server v{server} may list fewer models than CLI v{client}.{guidance}");
-        Some(notice.dim().into())
+    pub(super) fn model_menu_warning_line(&self, _client: &str) -> Option<Line<'static>> {
+        let base_url = self.custom_openai_base_url()?;
+        let warning = format!(
+            "Warning: OpenAI base URL is overridden to {base_url}. Selecting models may not be supported or work properly."
+        );
+        Some(Line::from(warning.red()))
     }
 
     fn custom_openai_base_url(&self) -> Option<&str> {

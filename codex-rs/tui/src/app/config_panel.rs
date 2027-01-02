@@ -33,10 +33,7 @@ impl App {
     pub(super) async fn load_local_settings(&self) -> Result<(LocalSettings, bool)> {
         // TUI preferences are local, so remote sessions reload them from the launch directory.
         let active_cwd = &self.thread_ledger.current().chat_widget.config_ref().cwd;
-        let cwd = if crate::uses_remote_workspace_or_environment(
-            &self.app_server_target,
-            &self.environment_manager,
-        ) {
+        let cwd = if crate::uses_remote_environment(&self.environment_manager) {
             &AbsolutePathBuf::relative_to_current_dir(&self.launch_cwd)?
         } else {
             active_cwd
@@ -68,11 +65,6 @@ impl App {
         requested: Option<omc_protocol::config_types::ReasoningSummary>,
     ) {
         let result = tokio::time::timeout(std::time::Duration::from_secs(5), async {
-            if self.reconnect.offline {
-                color_eyre::eyre::bail!(
-                    "Reconnect to the app server to change reasoning summaries"
-                );
-            }
             let handle = server.request_handle();
             if let Some(summary) = requested {
                 handle
@@ -93,7 +85,6 @@ impl App {
             let cwd = super::startup::startup_config_cwd(
                 self.thread_ledger.current_mut().chat_widget.config_ref(),
                 server,
-                &self.app_server_target,
                 /*resumed_cwd*/ None,
             );
             let effective = crate::config_update::read_effective_config_if_supported(handle, cwd)

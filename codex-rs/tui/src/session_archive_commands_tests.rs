@@ -16,7 +16,6 @@ use super::DeleteConfirmation;
 use super::SessionArchiveAction;
 use super::run_session_archive_action_with_app_server;
 use crate::app_server_session::AppServerSession;
-use crate::app_server_session::ThreadParamsMode;
 use crate::legacy_core::config::Config;
 use crate::legacy_core::config::ConfigBuilder;
 use crate::session_queue_commands::run_session_queue_action_with_app_server;
@@ -46,10 +45,7 @@ async fn state_runtime(config: &Config) -> std::io::Result<Arc<omc_state::StateR
 async fn start_app_server(config: Config) -> color_eyre::Result<AppServerSession> {
     Ok(AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        omc_app_server_client::AppServerClient::InProcess(
-            start_test_embedded_app_server(config).await?,
-        ),
-        ThreadParamsMode::Embedded,
+        start_test_embedded_app_server(config).await?,
     ))
 }
 
@@ -172,45 +168,6 @@ async fn archives_by_sqlite_name() -> color_eyre::Result<()> {
         ))
         .await
         .map_err(std::io::Error::other)?;
-
-    // A remote exec title cannot displace the named interactive session.
-    let exec_id = ThreadId::new();
-    let exec_path = write_rollout(
-        &config,
-        exec_id,
-        /*archived*/ false,
-        "2025-02-01T10:00:00Z",
-        "[Image]",
-        SessionSource::Exec,
-    )?;
-    let mut exec = thread_metadata(
-        &config,
-        exec_id,
-        exec_path,
-        "saved-session",
-        /*archived*/ false,
-    );
-    exec.source = "exec".to_string();
-    runtime
-        .upsert_thread(&exec)
-        .await
-        .map_err(std::io::Error::other)?;
-    let mut remote = AppServerSession::new(
-        crate::backend_id::BackendId::new(),
-        omc_app_server_client::AppServerClient::InProcess(
-            start_test_embedded_app_server(config.clone()).await?,
-        ),
-        ThreadParamsMode::Remote,
-    );
-    let target = super::resolve_session_target(
-        &mut remote,
-        config.codex_home.as_path(),
-        SessionArchiveAction::Archive,
-        "saved-session",
-    )
-    .await?;
-    assert_eq!(target.session_id, thread_id);
-    remote.shutdown().await?;
 
     let mut app_server = start_app_server(config.clone()).await?;
     let message = run_session_archive_action_with_app_server(

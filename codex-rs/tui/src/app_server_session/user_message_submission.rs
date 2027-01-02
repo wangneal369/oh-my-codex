@@ -12,7 +12,6 @@ use omc_app_server_protocol::ApprovalsReviewer;
 use omc_app_server_protocol::AskForApproval;
 use omc_app_server_protocol::CodexErrorInfo as AppServerCodexErrorInfo;
 use omc_app_server_protocol::TurnError as AppServerTurnError;
-use omc_app_server_protocol::TurnStartParams;
 use omc_protocol::ThreadId;
 use omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
 use omc_protocol::openai_models::ModelPreset;
@@ -27,7 +26,6 @@ use super::AppServerSession;
 use super::JSONRPC_INVALID_PARAMS;
 use super::JSONRPC_INVALID_REQUEST;
 use super::JSONRPC_METHOD_NOT_FOUND;
-use super::ThreadParamsMode;
 use super::TurnPermissionsOverride;
 use super::UnsupportedLegacyPermissionProfile;
 
@@ -93,16 +91,6 @@ pub(crate) struct CloudTurnSettings {
     pub(crate) service_tier: Option<String>,
 }
 
-impl CloudTurnSettings {
-    pub(super) fn apply(&self, params: &mut TurnStartParams) {
-        if let Some(model) = &self.model {
-            params.model = Some(model.model.clone());
-            params.effort.clone_from(&model.effort);
-        }
-        params.service_tier = self.service_tier.clone().map(Some);
-    }
-}
-
 /// Pending choices are scoped to one Cloud backend and keyed by conversation.
 #[derive(Clone, Default)]
 pub(crate) struct PendingCloudTurnSettings(Arc<Mutex<HashMap<ThreadId, CloudTurnSettings>>>);
@@ -123,8 +111,7 @@ pub(crate) fn same_cloud_speed(first: &str, second: &str) -> bool {
 
 impl AppServerSession {
     pub(crate) fn pending_cloud_turn_settings(&self) -> Option<PendingCloudTurnSettings> {
-        (self.thread_params_mode() == ThreadParamsMode::Cloud)
-            .then(|| self.cloud_turn_settings.clone())
+        None
     }
 
     pub(crate) fn move_staged_cloud_settings(&self, from: ThreadId, to: ThreadId) {
@@ -210,8 +197,7 @@ impl AppServerSession {
         else {
             unreachable!("user-message submission requires a user turn")
         };
-        let cloud = self.thread_params_mode() == ThreadParamsMode::Cloud;
-        if (!cloud || intent == CloudSubmissionIntent::UseKnownTurn) && active_turn.is_some() {
+        if active_turn.is_some() {
             if *turn_trigger != "user" {
                 return Err(UserMessageSubmissionFailure::Unhandled(
                     color_eyre::eyre::eyre!("the fork already has an active turn"),
@@ -258,23 +244,7 @@ impl AppServerSession {
             }
         }
 
-        let selection =
-            if cloud && *turn_trigger == "user" && intent != CloudSubmissionIntent::UseKnownTurn {
-                self.cloud_turn_settings.lock().get(&thread_id).cloned()
-            } else {
-                None
-            };
-        if selection.is_some() && !self.cloud_model_catalog_is_current() {
-            self.cloud_turn_settings.lock().remove(&thread_id);
-            return Err(UserMessageSubmissionFailure::Preflight(
-                "The Cloud account changed. Reopen the conversation before sending.".into(),
-            ));
-        }
-        let selected_model = selection
-            .as_ref()
-            .and_then(|selection| selection.model.as_ref())
-            .map_or(model.as_str(), |selection| selection.model.as_str());
-        let program = preflight(selected_model).map_err(UserMessageSubmissionFailure::Preflight)?;
+        let program = preflight(model.as_str()).map_err(UserMessageSubmissionFailure::Preflight)?;
         // Navigation can run before the event loop consumes the start notification.
         let mut admitted_id = |turn: omc_app_server_protocol::Turn| {
             if turn.status == omc_app_server_protocol::TurnStatus::InProgress
@@ -284,12 +254,6 @@ impl AppServerSession {
             }
             turn.id
         };
-        let take_selection = |session: &mut Self| {
-            selection.as_ref()?;
-            let settings = session.cloud_turn_settings.lock().remove(&thread_id);
-            settings.filter(|_| session.cloud_model_catalog_is_current())
-        };
-        let _ = (&cloud, &intent, &self.request_handle);
         let settings = start_settings();
         self.turn_start(
             thread_id,
@@ -307,12 +271,11 @@ impl AppServerSession {
             collaboration_mode.clone(),
             final_output_json_schema.clone(),
             program.map(Into::into),
-            selection.as_ref(),
         )
         .await
         .map(|response| {
             let admission = UserMessageAdmission::StartResponse(admitted_id(response.turn));
-            (admission, take_selection(self))
+            (admission, None)
         })
         .map_err(
             |error| match UserMessageSubmissionFailure::conventional(error, intent) {

@@ -535,8 +535,7 @@ impl App {
     }
 
     pub(super) fn voice_toggle_pressed(&self, key: KeyEvent) -> bool {
-        !self.thread_ledger.current().chat_widget.cloud_connection_pending()
-            && key.kind == KeyEventKind::Press
+        key.kind == KeyEventKind::Press
             && self
                 .active_keymap_contexts()
                 .contains_action(crate::keymap::KeymapActionId {
@@ -628,9 +627,6 @@ impl App {
             .pause_clock();
         self.thread_ledger.current_mut().chat_widget
             .set_external_editor_state(ExternalEditorState::Requested);
-        if self.thread_ledger.current_mut().chat_widget.cloud_connection_pending() {
-            return tui.frame_requester().schedule_frame();
-        }
         self.thread_ledger.current_mut().chat_widget.set_footer_hint_override(Some(vec![(
             EXTERNAL_EDITOR_HINT.to_string(),
             String::new(),
@@ -641,9 +637,6 @@ impl App {
     pub(super) fn reset_external_editor_state(&mut self, tui: &mut tui::Tui) {
         self.thread_ledger.current_mut().chat_widget
             .set_external_editor_state(ExternalEditorState::Closed);
-        if self.thread_ledger.current_mut().chat_widget.cloud_connection_pending() {
-            return tui.frame_requester().schedule_frame();
-        }
         self.thread_ledger.current_mut().chat_widget.set_footer_hint_override(/*items*/ None);
         tui.frame_requester().schedule_frame();
     }
@@ -697,45 +690,6 @@ impl App {
             return KeyAction::Handled;
         }
         if self.thread_ledger.current_mut().chat_widget.fork_in_progress {
-            return KeyAction::Handled;
-        }
-        if self.thread_ledger.current_mut().chat_widget.cloud_connection_pending()
-            && !self.workspace_center_owns_input()
-            && !self.thread_ledger.current_mut().chat_widget.has_active_view()
-            && self.overlay.is_none()
-        {
-            let pressed = key_event.kind == KeyEventKind::Press;
-            if pressed && crate::key_hint::ctrl(KeyCode::Char('c')).is_press(key_event) {
-                self.cancel_pending_key_chord();
-                if self.thread_ledger.current_mut().chat_widget.cancel_cloud_handoff_input()
-                    == crate::bottom_pane::CancellationEvent::NotHandled
-                    && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
-                {
-                    self.app_event_tx
-                        .send(AppEvent::Exit(ExitMode::ShutdownFirst));
-                }
-                return KeyAction::Handled;
-            }
-            if pressed
-                && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
-                && !self.thread_ledger.current_mut().chat_widget.should_handle_vim_insert_escape(key_event)
-                && (crate::key_hint::plain(KeyCode::Esc).is_press(key_event)
-                    || self.keymap.app.open_agents.is_pressed(key_event))
-            {
-                self.open_agents_overview(app_server);
-                return KeyAction::Handled;
-            }
-            if self.keymap.app.open_external_editor.is_pressed(key_event)
-                && self.thread_ledger.current_mut().chat_widget.can_launch_external_editor()
-                && self.thread_ledger.current_mut().chat_widget.external_editor_state() == ExternalEditorState::Closed
-            {
-                self.request_external_editor_launch(tui);
-                return KeyAction::Handled;
-            }
-            // The connecting widget restricts input to editing the draft.
-            let widget = &mut self.thread_ledger.current_mut().chat_widget;
-            let action = widget.handle_key_event_with_activation_key(key_event, activation_key);
-            self.handle_widget_key_action(tui, action);
             return KeyAction::Handled;
         }
         if key_event.code == KeyCode::Esc

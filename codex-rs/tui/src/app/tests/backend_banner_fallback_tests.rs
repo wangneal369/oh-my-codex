@@ -330,7 +330,7 @@ async fn backend_banner_fallback_handles_settings_failure_and_queued_manual_sele
             configure_fallback_model(&mut app);
         }
         let (client, mut commands, _events) =
-            omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+            omc_app_server_client::AppServerClient::channel(/*capacity*/ 8);
         let manual_selection_tx = app.app_event_tx.clone();
         let fake = tokio::spawn(async move {
             let mut settings_requests = 0;
@@ -369,11 +369,7 @@ async fn backend_banner_fallback_handles_settings_failure_and_queued_manual_sele
             }
             Result::<()>::Ok(())
         });
-        let mut server = AppServerSession::new(
-            crate::backend_id::BackendId::new(),
-            omc_app_server_client::AppServerClient::InProcess(client),
-            crate::app_server_session::ThreadParamsMode::Embedded,
-        );
+        let mut server = AppServerSession::new(crate::backend_id::BackendId::new(), client);
         assert!(!crate::app::safety_recourse::supports_server(&server));
         while events.try_recv().is_ok() {}
         let pending_turn = if use_reserve && error_code.is_some() {

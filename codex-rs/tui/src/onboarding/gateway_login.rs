@@ -6,7 +6,6 @@ use super::auth::onboarding_request_id;
 use super::onboarding_screen::OnboardingScreen;
 use super::onboarding_screen::OnboardingScreenArgs;
 use super::onboarding_screen::run_onboarding_screen;
-use crate::AppServerTarget;
 use crate::app_server_session::AppServerSession;
 use crate::get_login_status;
 use crate::legacy_core::config::Config;
@@ -54,7 +53,6 @@ pub(crate) async fn authenticate_gateway(
                 show_trust_screen: false,
                 remote_project_trust: None,
                 login_status,
-                app_server_target: AppServerTarget::Embedded,
                 app_server_request_handle: Some(handle.clone()),
                 config: config.clone(),
                 local_settings: local_settings.clone(),

@@ -202,11 +202,9 @@ pub(crate) use list_selection_view::popup_content_width;
 pub(crate) use list_selection_view::side_by_side_layout_widths;
 pub(crate) use memories_settings_view::MemoriesSettingsView;
 use slash_commands::ServiceTierCommand;
-mod cloud_feedback_consent;
 mod feedback_note_view;
 mod feedback_view;
 mod hooks_browser_view;
-pub(crate) use cloud_feedback_consent::CloudFeedbackConsentView;
 pub(crate) use feedback_view::FeedbackAudience;
 #[cfg(test)]
 pub(crate) use feedback_view::FeedbackDiagnostic;
@@ -215,7 +213,6 @@ pub(crate) use feedback_view::feedback_classification;
 pub(crate) use feedback_view::feedback_consent_params;
 pub(crate) use feedback_view::feedback_selection_params;
 pub(crate) use feedback_view::feedback_success_cell;
-pub(crate) use skill_popup::CloudSkillList;
 pub(crate) use skills_toggle_view::SkillsToggleItem;
 pub(crate) use skills_toggle_view::SkillsToggleView;
 pub(crate) use status_line_setup::StatusLineItem;
@@ -291,7 +288,6 @@ pub(crate) use chat_composer::ChatComposerConfig;
 pub(crate) use chat_composer::ClipboardPasteTarget;
 pub(crate) use chat_composer::CommandPrefixHandling;
 pub(crate) use chat_composer::ComposerDraftSnapshot;
-pub(crate) use chat_composer::DisconnectedCommandState;
 pub(crate) use chat_composer::InputResult;
 pub(crate) use chat_composer::KillBufferSnapshot;
 pub(crate) use chat_composer::QueuedInputAction;
@@ -512,11 +508,6 @@ impl BottomPane {
         }
     }
 
-    pub(crate) fn set_cloud_account_skills(&mut self, skills: CloudSkillList) {
-        self.composer.set_cloud_account_skills(skills);
-        self.request_redraw();
-    }
-
     pub fn set_skills(&mut self, skills: Option<Vec<SkillMetadata>>) {
         self.composer.set_skill_mentions(skills);
         self.request_redraw();
@@ -573,10 +564,6 @@ impl BottomPane {
     pub fn set_connectors_snapshot(&mut self, snapshot: Option<ConnectorsSnapshot>) {
         self.composer.set_connector_mentions(snapshot);
         self.request_redraw();
-    }
-
-    pub(crate) fn set_cloud_plugin_refresh(&mut self, enabled: bool) {
-        self.composer.set_cloud_plugin_refresh(enabled);
     }
 
     pub fn set_plugin_mentions(&mut self, plugins: Option<Vec<PluginCapabilitySummary>>) {
@@ -950,7 +937,7 @@ impl BottomPane {
         mode: RestrictedInputMode,
     ) -> InputResult {
         if mode.is_handoff() {
-            self.handle_draft_handoff_key(key, /*allow_submit*/ false);
+            self.handle_draft_handoff_key(key);
             return InputResult::None;
         }
         self.prompt_needs_redraw |= self.active_view_id() == Some(SESSION_CONFIRMATION_VIEW_ID);
@@ -1981,10 +1968,6 @@ impl BottomPane {
         self.composer.is_empty()
     }
 
-    pub(crate) fn accepts_reconnect_shortcut(&self) -> bool {
-        self.composer.accepts_reconnect_shortcut()
-    }
-
     pub(crate) fn composer_is_vim_enabled(&self) -> bool {
         self.composer.is_vim_enabled()
     }
@@ -2062,11 +2045,6 @@ impl BottomPane {
             || self
                 .active_view()
                 .is_some_and(BottomPaneView::queued_prompt_needs_draw)
-    }
-
-    pub(crate) fn active_view_accepts_input_when_disconnected(&self) -> bool {
-        self.active_view()
-            .is_some_and(BottomPaneView::accepts_input_when_disconnected)
     }
 
     pub(crate) fn active_view_will_interrupt_turn_on_key_event(&self, key_event: KeyEvent) -> bool {
@@ -3736,7 +3714,7 @@ mod tests {
         assert_eq!(pane.delayed_approval_requests.len(), 1);
         pane.handle_restricted_key(
             KeyEvent::new(KeyCode::Null, KeyModifiers::NONE),
-            RestrictedInputMode::Disconnected,
+            RestrictedInputMode::UnavailableThread,
         );
         pane.pre_draw_tick_at(Instant::now() + PROMPT_TYPING_IDLE_DELAY);
         pane.handle_paste(" kept".into());

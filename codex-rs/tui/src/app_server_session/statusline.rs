@@ -2,7 +2,6 @@
 
 use super::AppServerBootstrap;
 use super::AppServerSession;
-use super::ThreadParamsMode;
 use omc_app_server_protocol::ClientRequest;
 use omc_app_server_protocol::ConfigReadParams;
 use omc_app_server_protocol::ConfigRequirements;
@@ -35,10 +34,7 @@ impl AppServerBootstrap {
         session: &mut AppServerSession,
         enabled_at_startup: bool,
     ) {
-        if !enabled_at_startup
-            || self.required_statusline_enabled.is_some()
-            || session.thread_params_mode() == ThreadParamsMode::Cloud
-        {
+        if !enabled_at_startup || self.required_statusline_enabled.is_some() {
             return;
         }
         self.required_statusline_enabled =
@@ -49,9 +45,7 @@ impl AppServerBootstrap {
 impl AppServerSession {
     /// Returning to a loaded conversation skips bootstrap, including its requirements read.
     pub(crate) async fn loaded_statusline_blocked(&mut self, enabled_at_startup: bool) -> bool {
-        enabled_at_startup
-            && self.thread_params_mode() != ThreadParamsMode::Cloud
-            && self.statusline_policy(/*read_requirements*/ true).await == Some(false)
+        enabled_at_startup && self.statusline_policy(/*read_requirements*/ true).await == Some(false)
     }
 
     async fn statusline_policy(&mut self, read_requirements: bool) -> Option<bool> {

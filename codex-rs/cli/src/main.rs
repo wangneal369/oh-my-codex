@@ -294,9 +294,6 @@ struct DebugTraceReduceCommand {
 
 #[derive(Debug, Parser)]
 struct AgentsCommand {
-    #[clap(flatten)]
-    cloud: omc_utils_cli::CloudOptions,
-
     /// Use this directory for new tasks.
     #[arg(long = "cd", short = 'C', value_name = "DIR")]
     cwd: Option<PathBuf>,
@@ -902,19 +899,6 @@ async fn dispatch_cli(
 ) -> anyhow::Result<Option<impl Future<Output = anyhow::Result<()>>>> {
     let mut cli = config_override_args::try_parse_from(std::env::args_os())
         .unwrap_or_else(|error| error.exit());
-    if (cli.interactive.cloud.enabled || cli.interactive.cloud.environment.is_some())
-        && !matches!(
-            cli.subcommand,
-            None | Some(
-                Subcommand::Agents(_)
-                    | Subcommand::Resume(_)
-                    | Subcommand::Fork(_)
-                    | Subcommand::Exec(_)
-            )
-        )
-    {
-        anyhow::bail!("--cloud supports interactive sessions, agents, resume, fork, and exec");
-    }
     reject_unsupported_worktree_for_subcommand(cli.interactive.shared.worktree, &cli.subcommand)?;
     let server_validation = if let Some(Subcommand::AppServer(server)) = &cli.subcommand {
         config_override_args::validate_server_overrides(server, &cli.config_overrides)
@@ -936,9 +920,6 @@ async fn dispatch_cli(
         _ => None,
     };
     if let Some(options) = agents_options {
-        let mut cloud = options.cloud.clone();
-        cloud.inherit(interactive.cloud);
-        interactive.cloud = cloud;
         interactive.cwd = options.cwd.clone().or(interactive.cwd.take());
         interactive.no_alt_screen |= options.no_alt_screen;
     }
@@ -969,12 +950,6 @@ async fn dispatch_cli(
             return Ok(Some(launch_tui(interactive, arg0_paths)));
         }
         Some(Subcommand::Exec(mut exec_cli)) => {
-            exec_cli.cloud.inherit(interactive.cloud);
-            if exec_cli.cloud.enabled
-                && (interactive.approval_policy.is_some() || interactive.web_search)
-            {
-                anyhow::bail!("--cloud uses server-managed permissions and web search");
-            }
             exec_cli
                 .shared
                 .inherit_exec_root_options(&interactive.shared);
@@ -2096,7 +2071,6 @@ fn merge_interactive_cli_flags(interactive: &mut TuiCli, mut subcommand_cli: Tui
     }
 
     let TuiCli {
-        mut cloud,
         shared,
         strict_config,
         approval_policy,
@@ -2106,8 +2080,6 @@ fn merge_interactive_cli_flags(interactive: &mut TuiCli, mut subcommand_cli: Tui
         config_overrides,
         ..
     } = subcommand_cli;
-    cloud.inherit(std::mem::take(&mut interactive.cloud));
-    interactive.cloud = cloud;
     interactive
         .shared
         .apply_subcommand_overrides(shared.into_inner());

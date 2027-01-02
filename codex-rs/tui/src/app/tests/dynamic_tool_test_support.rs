@@ -17,12 +17,8 @@ pub(super) fn spawn_approved_task_tool_call(
     app_event_tx.supports_model_provider_selector = true;
     let status_updates = app.dynamic_tool_status_updates.subscribe();
     let mut thread_start_params = crate::app_server_session::thread_start_params_from_config(
-        crate::app_server_session::LaunchOverrides::for_session(
-            &app.config,
-            app_server.thread_params_mode(),
-        ),
+        crate::app_server_session::LaunchOverrides::for_session(&app.config),
         &app.config,
-        app_server.thread_params_mode(),
         app_server.remote_cwd_override(),
         /*session_start_source*/ None,
     );

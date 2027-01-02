@@ -474,7 +474,7 @@ fn disconnected_sparkle_edits_are_tracked_between_renders() {
                 for key in [KeyCode::Null, KeyCode::Enter, KeyCode::Tab] {
                     pane.handle_restricted_key(
                         KeyEvent::new(key, KeyModifiers::NONE),
-                        RestrictedInputMode::Disconnected,
+                        RestrictedInputMode::UnavailableThread,
                     );
                 }
                 pane.handle_restricted_key(
@@ -483,7 +483,7 @@ fn disconnected_sparkle_edits_are_tracked_between_renders() {
                         KeyModifiers::NONE,
                         crossterm::event::KeyEventKind::Release,
                     ),
-                    RestrictedInputMode::Disconnected,
+                    RestrictedInputMode::UnavailableThread,
                 );
                 assert_eq!(pane.composer.sparkle.draft.get(), SparkleDraft::Untouched);
                 assert_eq!(
@@ -493,7 +493,7 @@ fn disconnected_sparkle_edits_are_tracked_between_renders() {
                 for ch in input.chars() {
                     pane.handle_restricted_key(
                         KeyEvent::new(KeyCode::Char(ch), KeyModifiers::NONE),
-                        RestrictedInputMode::Disconnected,
+                        RestrictedInputMode::UnavailableThread,
                     );
                 }
                 assert_eq!(pane.composer.current_text(), input, "{scenario}");
@@ -501,7 +501,7 @@ fn disconnected_sparkle_edits_are_tracked_between_renders() {
                 for _ in input.chars() {
                     pane.handle_restricted_key(
                         KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE),
-                        RestrictedInputMode::Disconnected,
+                        RestrictedInputMode::UnavailableThread,
                     );
                 }
                 assert_eq!(pane.composer.current_text(), "");

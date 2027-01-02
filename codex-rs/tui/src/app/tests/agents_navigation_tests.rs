@@ -209,12 +209,10 @@ async fn clearing_focus_keeps_unread_events_on_the_original_thread() -> Result<(
 
 #[tokio::test]
 async fn agents_navigation_opens_the_command_center_on_every_target() -> Result<()> {
-    for target in [AppServerTarget::Embedded] {
-        let (mut app, mut events, _op_rx) = make_test_app_with_channels().await;
-        let mut tui = crate::tui::test_support::make_test_tui()?;
-        let mut app_server = start_config_write_test_app_server(&app).await?;
-        app.app_server_target = target;
-        let init = app.chatwidget_init_for_forked_or_resumed_thread(
+    let (mut app, mut events, _op_rx) = make_test_app_with_channels().await;
+    let mut tui = crate::tui::test_support::make_test_tui()?;
+    let mut app_server = start_config_write_test_app_server(&app).await?;
+    let init = app.chatwidget_init_for_forked_or_resumed_thread(
             &mut tui,
             app.config.clone(),
             /*initial_user_message*/ None,
@@ -237,7 +235,6 @@ async fn agents_navigation_opens_the_command_center_on_every_target() -> Result<
         app.handle_event(&mut tui, &mut app_server, event).await?;
         assert!(app.agents_overview_has_focus());
         app_server.shutdown().await?;
-    }
     Ok(())
 }
 
@@ -295,18 +292,12 @@ async fn externally_archived_thread_keeps_advertised_agents_navigation() -> Resu
     crate::app::test_support::use_modal_agents_overview(&mut app);
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let mut app_server = start_config_write_test_app_server(&app).await?;
-    app.app_server_target = AppServerTarget::Embedded;
     let init = app.chatwidget_init_for_forked_or_resumed_thread(
         &mut tui,
         app.config.clone(),
         /*initial_user_message*/ None,
     );
     app.replace_chat_widget(ChatWidget::new_with_app_event(init));
-    app.thread_ledger.current_mut().chat_widget.remote_connection =
-        crate::status::remote_connection::remote_connection_status_value(
-            &app.app_server_target,
-            /*server_version*/ None,
-        );
     let id = ThreadId::new();
     app.bind_thread_view(Some(id));
     app.bind_task_root(id);
@@ -372,17 +363,15 @@ async fn externally_archived_thread_keeps_advertised_agents_navigation() -> Resu
 
 #[tokio::test]
 async fn provider_error_opens_command_center_with_left() -> Result<()> {
-    for offline in [false, true] {
-        let (mut app, _, _) = make_test_app_with_channels().await;
-        app.thread_ledger.current_mut().chat_widget.insert_str("Retained draft");
-        app.thread_ledger.current_mut().chat_widget.show_provider_error(
-            omc_app_server_protocol::ModelProviderError::ModelProviderNotConfigured {
-                model_provider: "missing".into(),
-            },
-            /*rejected_message_id*/ None,
-        );
-        app.reconnect.offline = offline;
-        let mut app_server = start_config_write_test_app_server(&app).await?;
+    let (mut app, _, _) = make_test_app_with_channels().await;
+    app.thread_ledger.current_mut().chat_widget.insert_str("Retained draft");
+    app.thread_ledger.current_mut().chat_widget.show_provider_error(
+        omc_app_server_protocol::ModelProviderError::ModelProviderNotConfigured {
+            model_provider: "missing".into(),
+        },
+        /*rejected_message_id*/ None,
+    );
+    let mut app_server = start_config_write_test_app_server(&app).await?;
         let mut tui = crate::tui::test_support::make_test_tui()?;
         tui.set_owned_screen(/*owned*/ true)?;
         assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 96).contains("← command center"));
@@ -411,7 +400,6 @@ async fn provider_error_opens_command_center_with_left() -> Result<()> {
         );
         tui.set_owned_screen(/*owned*/ false)?;
         app_server.shutdown().await?;
-    }
     Ok(())
 }
 
@@ -505,7 +493,6 @@ fn thread_links_navigate_and_missing_threads_preserve_the_draft() -> Result<()> 
                 for scenario in [
                     "root",
                     "child",
-                    "cloud child",
                     "grandchild",
                     "grandchild v1",
                     "archived",
@@ -545,7 +532,7 @@ fn thread_links_navigate_and_missing_threads_preserve_the_draft() -> Result<()> 
             &root.to_string(),
         )];
         let depth = match scenario {
-            "child" | "cloud child" | "archived child" | "archived tree" | "archived tree v2" => 1,
+            "child" | "archived child" | "archived tree" | "archived tree v2" => 1,
             "grandchild" | "grandchild v1" => 2,
             _ => 0,
         };
@@ -591,30 +578,8 @@ fn thread_links_navigate_and_missing_threads_preserve_the_draft() -> Result<()> 
                 std::fs::write(path, format!("{meta}\n{rest}"))?;
             }
         }
-        let (mut app_server, proxy) = if scenario == "cloud child" {
-            let (server, _requests, proxy) = Box::pin(
-                session_lifecycle_requests::start_recording_app_server_with_history(
-                    &app.config,
-                    session_lifecycle_requests::HistoryCapabilities::Current,
-                    /*blocked_thread_list*/ None,
-                    /*failed_thread_name*/ None,
-                    crate::ThreadParamsMode::Cloud,
-                    LoaderOverrides::without_managed_config_for_tests(),
-                ),
-            ).await?;
-            (server, Some(proxy))
-        } else {
-            (Box::pin(start_config_write_test_app_server(&app)).await?, None)
-        };
+        let mut app_server = Box::pin(start_config_write_test_app_server(&app)).await?;
         app.bind_test_backend(app_server.backend_id());
-        if scenario == "cloud child" {
-            app.app_server_target = AppServerTarget::Cloud;
-            app.backend_registry.observe(app_server.backend_id(), root);
-            app.threads.overview.threads.insert(
-                root,
-                Some(app_server.thread_read(root, /*include_turns*/ false).await?),
-            );
-        }
         if scenario.starts_with("archived") {
             app_server.thread_archive(target).await?;
             if scenario.starts_with("archived tree") {
@@ -625,7 +590,7 @@ fn thread_links_navigate_and_missing_threads_preserve_the_draft() -> Result<()> 
         while events.try_recv().is_ok() {}
 
         let root_key = app_server.backend_id().thread(root);
-        if matches!(scenario, "root" | "child" | "cloud child") {
+        if matches!(scenario, "root" | "child") {
             app.thread_ledger.current_mut().chat_widget.apply_external_edit("keep my draft".into());
             let _outcome = app.threads.overview.start_archive(root_key, [root].into());
             Box::pin(thread_links::open_thread_link(&mut app, &mut tui, &mut app_server, target)).await?;
@@ -825,7 +790,7 @@ fn thread_links_navigate_and_missing_threads_preserve_the_draft() -> Result<()> 
             Box::pin(app.handle_active_thread_event(&mut tui, &mut app_server, closed)).await?;
             assert_eq!(app.thread_ledger.current_key(), Some(app_server.backend_id().thread(root)));
         }
-        if matches!(scenario, "child" | "cloud child" | "grandchild v1") {
+        if matches!(scenario, "child" | "grandchild v1") {
             use crate::app::view_navigation::Direction;
             let root = if scenario == "grandchild v1" {
                 // Visit the same child under its parent as a standalone task.
@@ -892,9 +857,6 @@ fn thread_links_navigate_and_missing_threads_preserve_the_draft() -> Result<()> 
             backends.shutdown().await?;
         } else {
             app_server.shutdown().await?;
-        }
-        if let Some(proxy) = proxy {
-            proxy.await??;
         }
     }
     Ok(())

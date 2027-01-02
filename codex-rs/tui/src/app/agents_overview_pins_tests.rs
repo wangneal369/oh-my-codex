@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::app::agents_overview::tests::overview_thread;
-use crate::app_server_session::ThreadParamsMode;
 use omc_app_server_protocol::ThreadStatus::Idle;
 use pretty_assertions::assert_eq;
 

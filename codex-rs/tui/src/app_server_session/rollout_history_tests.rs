@@ -1,7 +1,6 @@
 use super::super::ForkGoalContinuation;
 use super::super::ForkPermissionMode;
 use super::super::ResumeModelSettings;
-use super::super::ThreadParamsMode;
 use crate::legacy_core::config::Config;
 use crate::legacy_core::config::ConfigBuilder;
 use app_test_support::create_fake_paginated_rollout;
@@ -73,7 +72,6 @@ async fn resume_with_saved_server_profile() -> Result<()> {
         .expect("create source rollout"),
     )?;
     let mut server = crate::start_embedded_app_server_for_picker(&config).await?;
-    server.thread_params_mode = ThreadParamsMode::Remote;
     let local_settings = crate::test_support::client_settings(&client_config);
     let initial = server
         .resume_thread(
@@ -121,62 +119,59 @@ async fn resume_with_saved_server_profile() -> Result<()> {
     server.shutdown().await?;
 
     let mut server = crate::start_embedded_app_server_for_picker(&config).await?;
-    for mode in [ThreadParamsMode::Embedded, ThreadParamsMode::Remote] {
-        server.thread_params_mode = mode;
-        let resumed = server
-            .resume_thread_with_permission_overrides(
-                &local_settings,
-                client_config.clone(),
-                thread_id,
-                ResumeModelSettings::RestoreFromThread,
-                crate::resume_permissions::ResumePermissions::default(),
-            )
-            .await?;
-        let forked = server
-            .fork_thread_at(
-                &local_settings,
-                client_config.clone(),
-                /*parent_permissions*/ None,
-                thread_id,
-                /*last_turn_id*/ None,
-                /*before_turn_id*/ None,
-                ForkGoalContinuation::StartIfIdle,
-                /*selected_profile*/ None,
-            )
-            .await?;
-        let side = server
-            .fork_side_thread(
-                &local_settings,
-                client_config.clone(),
-                /*parent_permissions*/ None,
-                thread_id,
-                /*selected_profile*/ None,
-                crate::app_server_session::SideChatStorage::Temporary,
-            )
-            .await?;
-        let cli = server
-            .fork_thread_with_permission_mode(
-                &local_settings,
-                client_config.clone(),
-                thread_id,
-                ForkPermissionMode::Launch(Default::default()),
-            )
-            .await?;
-        for thread in [resumed, forked, side, cli] {
-            let session = thread.session;
-            assert_eq!(
-                (
-                    session.active_permission_profile.map(|profile| profile.id),
-                    session.approval_policy,
-                    session.approvals_reviewer,
-                ),
-                (
-                    Some("server-only".to_string()),
-                    omc_app_server_protocol::AskForApproval::Never,
-                    omc_protocol::config_types::ApprovalsReviewer::AutoReview,
-                ),
-            );
-        }
+    let resumed = server
+        .resume_thread_with_permission_overrides(
+            &local_settings,
+            client_config.clone(),
+            thread_id,
+            ResumeModelSettings::RestoreFromThread,
+            crate::resume_permissions::ResumePermissions::default(),
+        )
+        .await?;
+    let forked = server
+        .fork_thread_at(
+            &local_settings,
+            client_config.clone(),
+            /*parent_permissions*/ None,
+            thread_id,
+            /*last_turn_id*/ None,
+            /*before_turn_id*/ None,
+            ForkGoalContinuation::StartIfIdle,
+            /*selected_profile*/ None,
+        )
+        .await?;
+    let side = server
+        .fork_side_thread(
+            &local_settings,
+            client_config.clone(),
+            /*parent_permissions*/ None,
+            thread_id,
+            /*selected_profile*/ None,
+            crate::app_server_session::SideChatStorage::Temporary,
+        )
+        .await?;
+    let cli = server
+        .fork_thread_with_permission_mode(
+            &local_settings,
+            client_config.clone(),
+            thread_id,
+            ForkPermissionMode::Launch(Default::default()),
+        )
+        .await?;
+    for thread in [resumed, forked, side, cli] {
+        let session = thread.session;
+        assert_eq!(
+            (
+                session.active_permission_profile.map(|profile| profile.id),
+                session.approval_policy,
+                session.approvals_reviewer,
+            ),
+            (
+                Some("server-only".to_string()),
+                omc_app_server_protocol::AskForApproval::Never,
+                omc_protocol::config_types::ApprovalsReviewer::AutoReview,
+            ),
+        );
     }
     let choices =
         crate::resume_permissions::ForkPermissions::from_overrides(&client_config, &overrides)?;

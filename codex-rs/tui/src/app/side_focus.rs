@@ -31,8 +31,7 @@ impl App {
     }
 
     pub(super) fn sidebar_chooser_available(&self) -> bool {
-        !self.reconnect.offline
-            && !self.conversation_frame.has_caller_inset()
+        !self.conversation_frame.has_caller_inset()
             && !self.thread_ledger.current().chat_widget.has_active_modal()
             && self.thread_ledger.current().chat_widget.sidebar_chooser_available()
     }

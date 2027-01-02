@@ -148,18 +148,7 @@ impl ChatWidget {
     }
 
     fn restore_question_drafts(&mut self, drafts: &[String]) {
-        if !drafts.is_empty() && self.protects_cloud_draft() {
-            // Never append an old answer to the draft being edited during Cloud setup.
-            let answer = drafts.join("\n\n").into();
-            let message = QueuedUserMessage::new(answer, QueuedInputAction::Literal);
-            let queue = &mut self.input_queue;
-            queue.queued_user_messages.push_back(message);
-            let history = UserMessageHistoryRecord::UserMessageText;
-            queue.queued_user_message_history_records.push_back(history);
-            queue.recovered_queue = true;
-        } else {
-            self.bottom_pane.append_question_drafts(drafts);
-        }
+        self.bottom_pane.append_question_drafts(drafts);
     }
 
     pub(super) fn prune_recovered_answers(&mut self) {
@@ -427,7 +416,6 @@ impl ChatWidget {
                     self.restore_composer_state(ThreadComposerState {
                         text: main.text,
                         command_prefix: main.command_prefix.unwrap_or_default(),
-                        disconnected_command: None,
                         text_elements: main.text_elements,
                         local_images: main.local_images,
                         remote_image_urls: main.remote_image_urls,

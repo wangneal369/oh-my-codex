@@ -313,7 +313,6 @@ pub(crate) struct AuthModeWidget {
     pub error: Arc<RwLock<Option<String>>>,
     pub sign_in_state: Arc<RwLock<SignInState>>,
     pub login_status: LoginStatus,
-    pub app_server_target: crate::AppServerTarget,
     pub app_server_request_handle: AppServerRequestHandle,
     pub auth_config: AuthConfig,
     pub bedrock_setup_enabled: bool,
@@ -1104,7 +1103,6 @@ impl AuthModeWidget {
         }
 
         self.set_error(/*message*/ None);
-        let app_server_target = self.app_server_target.clone();
         let request_handle = self.app_server_request_handle.clone();
         let sign_in_state = self.sign_in_state.clone();
         let error = self.error.clone();
@@ -1124,7 +1122,6 @@ impl AuthModeWidget {
                 Ok(LoginAccountResponse::Chatgpt { login_id, auth_url }) => {
                     *error.write().unwrap() = None;
                     show_chatgpt_login_in_browser(
-                        &app_server_target,
                         &sign_in_state,
                         &request_frame,
                         ContinueInBrowserState { login_id, auth_url },
@@ -1308,7 +1305,6 @@ impl WidgetRef for AuthModeWidget {
 }
 
 fn show_chatgpt_login_in_browser(
-    target: &crate::AppServerTarget,
     sign_in_state: &RwLock<SignInState>,
     request_frame: &FrameRequester,
     login: ContinueInBrowserState,
@@ -1317,11 +1313,6 @@ fn show_chatgpt_login_in_browser(
     let url = login.auth_url.clone();
     *sign_in_state.write().unwrap() = SignInState::ChatGptContinueInBrowser(login);
     request_frame.schedule_frame();
-
-    // Local daemons use a remote request handle, but their callback is local.
-    if target.uses_remote_workspace() {
-        return;
-    }
 
     if let Err(err) = open(&url) {
         tracing::warn!("failed to open browser for login URL: {err}");
@@ -1332,9 +1323,8 @@ fn show_chatgpt_login_in_browser(
 mod tests {
     use super::*;
     use crate::legacy_core::config::ConfigBuilder;
-    use omc_app_server_client::AppServerRequestHandle;
+    use omc_app_server_client::AppServerClient;
     use omc_app_server_client::DEFAULT_IN_PROCESS_CHANNEL_CAPACITY;
-    use omc_app_server_client::InProcessAppServerClient;
     use omc_app_server_client::InProcessClientStartArgs;
     use omc_arg0::Arg0DispatchPaths;
     use omc_config::CloudConfigBundleLoader;
@@ -1362,26 +1352,20 @@ mod tests {
     #[test]
     fn opens_login_browser_for_local_app_servers() -> color_eyre::Result<()> {
         let url = "https://example.test/authorize";
-        for (target, expected) in [
-            (crate::AppServerTarget::Embedded, true),
-            (crate::AppServerTarget::Cloud, false),
-        ] {
-            let mut opened_url = None;
-            show_chatgpt_login_in_browser(
-                &target,
-                &RwLock::new(SignInState::PickMode),
-                &FrameRequester::test_dummy(),
-                ContinueInBrowserState {
-                    login_id: "login-1".to_string(),
-                    auth_url: url.to_string(),
-                },
-                |url| {
-                    opened_url = Some(url.to_owned());
-                    Ok(())
-                },
-            );
-            assert_eq!(opened_url.as_deref(), expected.then_some(url));
-        }
+        let mut opened_url = None;
+        show_chatgpt_login_in_browser(
+            &RwLock::new(SignInState::PickMode),
+            &FrameRequester::test_dummy(),
+            ContinueInBrowserState {
+                login_id: "login-1".to_string(),
+                auth_url: url.to_string(),
+            },
+            |url| {
+                opened_url = Some(url.to_owned());
+                Ok(())
+            },
+        );
+        assert_eq!(opened_url.as_deref(), Some(url));
         Ok(())
     }
 
@@ -1391,7 +1375,6 @@ mod tests {
         let sign_in_state = widget.sign_in_state.clone();
         let request_frame = widget.request_frame.clone();
         show_chatgpt_login_in_browser(
-            &crate::AppServerTarget::Embedded,
             &sign_in_state,
             &request_frame,
             ContinueInBrowserState {
@@ -1430,7 +1413,7 @@ mod tests {
             .await
             .unwrap();
         let mut auth_config = config.auth_config();
-        let client = InProcessAppServerClient::start(InProcessClientStartArgs {
+        let client = AppServerClient::start(InProcessClientStartArgs {
             required_human_approval: true,
             arg0_paths: Arg0DispatchPaths::default(),
             config: Arc::new(config),
@@ -1465,8 +1448,7 @@ mod tests {
             error: Arc::new(RwLock::new(None)),
             sign_in_state: Arc::new(RwLock::new(SignInState::PickMode)),
             login_status: LoginStatus::NotAuthenticated,
-            app_server_target: crate::AppServerTarget::Embedded,
-            app_server_request_handle: AppServerRequestHandle::InProcess(client.request_handle()),
+            app_server_request_handle: client.request_handle(),
             auth_config,
             bedrock_setup_enabled: false,
             gcp_setup_enabled: false,
@@ -1544,7 +1526,6 @@ mod tests {
             widget.login_status,
             /*requires_openai_auth*/ true,
             &config,
-            &widget.app_server_target,
             Feature::BedrockSetupWizard,
         );
         widget.handle_key_event(KeyCode::Char('3').into());

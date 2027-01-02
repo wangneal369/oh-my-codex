@@ -188,7 +188,6 @@ impl ViewSource {
 pub(super) struct ThreadEventStore {
     pub(super) id: StoreId,
     pub(super) session: Option<ThreadSessionState>,
-    pub(super) cloud_reads: super::cloud_task_reads::CloudTaskReads,
     pub(super) turns: Vec<Turn>,
     pub(super) buffer: VecDeque<ThreadBufferedEvent>,
     pub(super) attachment_prefix: Option<usize>,
@@ -256,7 +255,6 @@ impl ThreadEventStore {
         Self {
             id: StoreId::next(),
             session: None,
-            cloud_reads: Default::default(),
             turns: Vec::new(),
             buffer: VecDeque::new(),
             attachment_prefix: None,
@@ -367,9 +365,6 @@ impl ThreadEventStore {
             let latest = tail.iter().rposition(is_status);
             for (index, event) in tail.into_iter().enumerate() {
                 if Some(index) == latest || !is_status(&event) {
-                    if let ThreadBufferedEvent::Notification(n) = &event {
-                        self.cloud_reads.observe(n);
-                    }
                     self.push_buffered_event(event);
                 }
             }
@@ -377,12 +372,6 @@ impl ThreadEventStore {
     }
 
     pub(super) fn set_turns(&mut self, turns: Vec<Turn>) {
-        // A truncated attachment may have lost a revert newer than this snapshot.
-        if self.attachment_prefix.is_some() && self.buffer_truncated {
-            self.cloud_reads = Default::default();
-        } else {
-            self.cloud_reads.refresh(&turns);
-        }
         self.discarded_fragments.retain(|id, owner| {
             turns
                 .iter()
@@ -510,7 +499,6 @@ impl ThreadEventStore {
     }
 
     fn push_notification_inner(&mut self, notification: Cow<'_, ServerNotification>) {
-        self.cloud_reads.observe(&notification);
         let user_item = match notification.as_ref() {
             ServerNotification::ItemStarted(n) => Some((&n.turn_id, &n.item.payload)),
             ServerNotification::ItemCompleted(n) => Some((&n.turn_id, &n.item.payload)),
@@ -1043,9 +1031,6 @@ pub(super) struct ThreadEventChannel {
     pub(super) history_may_be_incomplete: bool,
     /// Live settings can reconfirm the workspace without recovering skipped history.
     pub(super) local_workspace_after_gap: Option<PathUri>,
-    pub(super) recovered_cloud_history: bool,
-    /// A probe or replacement stream observed this turn end, but its items have not been reconciled yet.
-    pub(super) confirmed_cloud_turn: Option<String>,
     attachment: ThreadEventAttachment,
     pub(super) archived: bool,
 }
@@ -1064,8 +1049,6 @@ impl ThreadEventChannel {
             backend_id: None,
             history_may_be_incomplete: false,
             local_workspace_after_gap: None,
-            recovered_cloud_history: false,
-            confirmed_cloud_turn: None,
             attachment: ThreadEventAttachment::Live,
             archived: false,
         }
@@ -1092,18 +1075,14 @@ impl ThreadEventChannel {
     }
 
     pub(super) fn mark_live(&mut self) {
-        self.recovered_cloud_history = false;
-        self.confirmed_cloud_turn = None;
         self.attachment = ThreadEventAttachment::Live;
     }
 
     pub(super) fn mark_replay_only(&mut self) {
-        self.recovered_cloud_history = false;
         self.attachment = ThreadEventAttachment::ReplayOnly;
     }
 
     pub(super) fn mark_external_writer(&mut self) {
-        self.recovered_cloud_history = false;
         self.attachment = ThreadEventAttachment::ExternalWriter;
     }
 

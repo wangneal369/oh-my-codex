@@ -63,8 +63,7 @@ impl ChatWidget {
     pub(super) fn provider_requires_session_selection(&self) -> bool {
         !self.model_catalog.is_default_provider()
             || self.model_catalog.source_changed(&self.config)
-            || (self.model_catalog.provider().is_none()
-                && self.thread_params_mode != crate::ThreadParamsMode::Cloud)
+            || self.model_catalog.provider().is_none()
     }
 
     pub(super) fn picker_scope(
@@ -75,8 +74,7 @@ impl ChatWidget {
         if self.provider_requires_session_selection() {
             return PickerScope::Session;
         }
-        if self.thread_params_mode != crate::ThreadParamsMode::Cloud
-            && effort != Some(&ReasoningEffortConfig::Ultra)
+        if effort != Some(&ReasoningEffortConfig::Ultra)
             && self.should_prompt_plan_mode_reasoning_scope(model, effort.cloned())
         {
             return PickerScope::PlanPrompt;

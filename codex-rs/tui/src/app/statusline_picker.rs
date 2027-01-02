@@ -181,7 +181,7 @@ impl App {
             .configured_statusline_provider()
             .map(ProviderId::from);
         let id = Uuid::new_v4();
-        let worker = (!self.reconnect.offline).then(|| {
+        let worker = Some({
             let known = selected.iter().map(|id| id.server.clone()).collect();
             let stream = refresh_statusline_providers(owner.request_handle(), known);
             let events = self.app_event_tx.clone();
@@ -198,7 +198,7 @@ impl App {
             thread: self.thread_ledger.current_mut().chat_widget.thread_id(),
             selected,
             providers: Vec::new(),
-            offline: self.reconnect.offline,
+            offline: false,
             worker,
         };
         self.thread_ledger.current_mut().chat_widget
@@ -281,7 +281,6 @@ impl App {
         if !self.thread_ledger.current_mut().chat_widget.active_view_is(PICKER) {
             return;
         }
-        let offline = self.reconnect.offline;
         let Some(picker) = self.statusline_picker_for(scan, owner) else {
             return;
         };
@@ -292,7 +291,7 @@ impl App {
             ),
             Some(id) => {
                 let provider = picker.provider(&id);
-                if offline || (provider.is_none() && Some(&id) != picker.selected.as_ref()) {
+                if provider.is_none() && Some(&id) != picker.selected.as_ref() {
                     return;
                 }
                 (StatusLineSelection::Mcp((&id).into()), provider.cloned())

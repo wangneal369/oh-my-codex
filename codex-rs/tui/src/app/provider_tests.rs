@@ -181,29 +181,6 @@ async fn space_saves_once_retries_and_preserves_the_current_chat() -> Result<()>
         next_provider_event(&mut events).await,
     );
 
-    // Disconnection after the picker opened must release its write guard for retry.
-    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Home.into());
-    app.reconnect.offline = true;
-    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Char(' ').into());
-    handle(
-        &mut app,
-        &mut tui,
-        &server,
-        next_provider_event(&mut events).await,
-    );
-    app.reconnect.offline = false;
-    while !app.thread_ledger.current_mut().chat_widget.active_view_is(LIST_VIEW) {
-        handle(
-            &mut app,
-            &mut tui,
-            &server,
-            next_provider_event(&mut events).await,
-        );
-    }
-    let retried = render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 100);
-    assert!(retried.contains("Could not save provider: Reconnect"));
-    assert!(!app.model_catalog.provider_may_have_changed());
-
     app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Home.into());
     app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Char(' ').into());
     handle(
@@ -580,7 +557,6 @@ experimental_bearer_token = "test"
         server.request_handle(),
         &settings,
         config,
-        server.thread_params_mode(),
         /*remote_cwd_override*/ None,
         server.thread_tool_transport(),
         choices,

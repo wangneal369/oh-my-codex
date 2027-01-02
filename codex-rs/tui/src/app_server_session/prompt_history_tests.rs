@@ -25,73 +25,69 @@ async fn lifecycle_metadata_uses_local_prompt_history() -> Result<()> {
     });
     assert_eq!(entry_count, 1);
 
-    for mode in [ThreadParamsMode::Embedded, ThreadParamsMode::Remote] {
-        let server_home = tempfile::tempdir()?;
-        let mut config = ConfigBuilder::default()
-            .codex_home(server_home.path().to_path_buf())
-            .build()
-            .await?;
-        crate::legacy_core::config::set_project_trust_level(
+    let server_home = tempfile::tempdir()?;
+    let mut config = ConfigBuilder::default()
+        .codex_home(server_home.path().to_path_buf())
+        .build()
+        .await?;
+    crate::legacy_core::config::set_project_trust_level(
+        server_home.path(),
+        &std::env::current_dir()?,
+        omc_protocol::config_types::TrustLevel::Trusted,
+    )
+    .map_err(|error| color_eyre::eyre::eyre!(error.to_string()))?;
+    config.history.persistence = HistoryPersistence::None;
+    config.history.max_bytes = Some(1);
+    let thread_id = ThreadId::from_string(
+        &create_fake_rollout(
             server_home.path(),
-            &std::env::current_dir()?,
-            omc_protocol::config_types::TrustLevel::Trusted,
+            "2025-01-05T12-00-00",
+            "2025-01-05T12:00:00Z",
+            "Saved user message",
+            Some(config.model_provider_id.as_str()),
+            /*git_info*/ None,
         )
-        .map_err(|error| color_eyre::eyre::eyre!(error.to_string()))?;
-        config.history.persistence = HistoryPersistence::None;
-        config.history.max_bytes = Some(1);
-        let thread_id = ThreadId::from_string(
-            &create_fake_rollout(
-                server_home.path(),
-                "2025-01-05T12-00-00",
-                "2025-01-05T12:00:00Z",
-                "Saved user message",
-                Some(config.model_provider_id.as_str()),
-                /*git_info*/ None,
-            )
-            .expect("create source rollout"),
-        )?;
-        let mut app_server = crate::start_embedded_app_server_for_picker(&config).await?;
-        app_server.thread_params_mode = mode;
+        .expect("create source rollout"),
+    )?;
+    let mut app_server = crate::start_embedded_app_server_for_picker(&config).await?;
 
-        let started = app_server
-            .start_thread_in_directory(
-                &local_settings,
-                &config,
-                /*selected_profile*/ None,
-                &[],
-                &Default::default(),
-            )
-            .await?;
-        assert_eq!(started.session.message_history, expected);
-        let startup = start_thread_with_request_handle(
-            app_server.request_handle(),
+    let started = app_server
+        .start_thread_in_directory(
             &local_settings,
-            config.clone(),
-            mode,
-            /*remote_cwd_override*/ None,
-            app_server.thread_tool_transport(),
-            crate::app_server_session::StartupLaunchChoices::default(),
+            &config,
+            /*selected_profile*/ None,
+            &[],
+            &Default::default(),
         )
         .await?;
-        assert_eq!(startup.session.message_history, expected);
-        let resumed = app_server
-            .resume_thread(
-                &local_settings,
-                config.clone(),
-                thread_id,
-                ResumeModelSettings::RestoreFromThread,
-            )
-            .await?;
-        assert_eq!(resumed.session.message_history, expected);
-        assert_eq!(resumed.session.thread_id, thread_id);
-        assert!(!resumed.turns.is_empty());
-        let forked = app_server
-            .fork_thread(&local_settings, config, thread_id)
-            .await?;
-        assert_eq!(forked.session.message_history, expected);
-        assert_eq!(forked.session.forked_from_id, Some(thread_id));
-        assert!(!forked.turns.is_empty());
-        app_server.shutdown().await?;
-    }
+    assert_eq!(started.session.message_history, expected);
+    let startup = start_thread_with_request_handle(
+        app_server.request_handle(),
+        &local_settings,
+        config.clone(),
+        /*remote_cwd_override*/ None,
+        app_server.thread_tool_transport(),
+        crate::app_server_session::StartupLaunchChoices::default(),
+    )
+    .await?;
+    assert_eq!(startup.session.message_history, expected);
+    let resumed = app_server
+        .resume_thread(
+            &local_settings,
+            config.clone(),
+            thread_id,
+            ResumeModelSettings::RestoreFromThread,
+        )
+        .await?;
+    assert_eq!(resumed.session.message_history, expected);
+    assert_eq!(resumed.session.thread_id, thread_id);
+    assert!(!resumed.turns.is_empty());
+    let forked = app_server
+        .fork_thread(&local_settings, config, thread_id)
+        .await?;
+    assert_eq!(forked.session.message_history, expected);
+    assert_eq!(forked.session.forked_from_id, Some(thread_id));
+    assert!(!forked.turns.is_empty());
+    app_server.shutdown().await?;
     Ok(())
 }

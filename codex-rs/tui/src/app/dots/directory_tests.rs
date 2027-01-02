@@ -585,11 +585,7 @@ async fn embedded_shared_dot_open_preserves_dock_until_success() -> Result<()> {
     app.config.chatgpt_base_url = http.uri();
     let token = super::tests::seed_dot_login(&app);
     app.bind_thread_view(Some(ThreadId::new()));
-    let (mut server, rpc) = super::tests::connect_with_stable_fixture_login(
-        token,
-        crate::app_server_session::ThreadParamsMode::Embedded,
-    )
-    .await?;
+    let (mut server, rpc) = super::tests::connect_with_stable_fixture_login(token).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     let (tx, mut events) = tokio::sync::mpsc::unbounded_channel();
@@ -712,7 +708,6 @@ async fn paged_discovery_lists_shared_dots_without_opening_their_rooms() -> Resu
     app.config.chatgpt_base_url = http.uri();
     super::tests::seed_dot_login(&app);
     let mut server = crate::start_embedded_app_server_for_picker(&app.config).await?;
-    app.app_server_target = AppServerTarget::Embedded;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let (tx, mut events) = tokio::sync::mpsc::unbounded_channel();
     app.app_event_tx = AppEventSender::new(tx);

@@ -4,23 +4,18 @@
 
 //! Shared in-process app-server client facade for CLI surfaces.
 //!
-//! This crate wraps [`omc_app_server::in_process`] behind a single async API
-//! used by surfaces like TUI and exec. It centralizes:
+//! This crate wraps [`omc_app_server::in_process`] directly behind a zero-task
+//! async facade used by TUI and `exec`. It centralizes:
 //!
 //! - Runtime startup and initialize-capabilities handshake.
 //! - Typed caller-provided startup identity (`SessionSource` + client name).
-//! - Typed and raw request/notification dispatch.
+//! - Typed and raw request/notification dispatch (with CLI Search MCP preference).
 //! - Server request resolution and rejection.
-//! - Ordered transcript delivery that cannot block request processing.
+//! - Ordered transcript delivery backed by `omc_app_server::in_process`'s
+//!   unbounded MCP-progress-coalescing event queue.
 //! - Bounded graceful shutdown with abort fallback.
-//!
-//! The facade interposes a worker task between the caller and the underlying
-//! [`InProcessClientHandle`](omc_app_server::in_process::InProcessClientHandle),
-//! bridging async `mpsc` channels on both sides. Commands and the underlying
-//! runtime remain bounded; the local consumer event queue is unbounded so
-//! unread notifications cannot prevent request responses from being delivered.
-//! Optional MCP progress has a separate bound and coalesces per pending call.
 
+#[cfg(any(test, feature = "test-support"))]
 mod event_queue;
 mod events;
 mod path;
@@ -31,10 +26,13 @@ use events::decode_typed_response;
 mod server_request;
 pub use server_request::AppServerReplyHandle;
 
+#[cfg(any(test, feature = "test-support"))]
 use std::io::Error as IoError;
+#[cfg(any(test, feature = "test-support"))]
 use std::io::ErrorKind;
 use std::io::Result as IoResult;
 use std::sync::Arc;
+#[cfg(any(test, feature = "test-support"))]
 use std::time::Duration;
 
 pub use omc_app_server::app_server_control_socket_path;
@@ -42,12 +40,15 @@ pub use omc_app_server::cli_voice_gateway;
 pub use omc_app_server::in_process::DEFAULT_IN_PROCESS_CHANNEL_CAPACITY;
 pub use omc_app_server::in_process::EmbeddedNetworkPolicy;
 pub use omc_app_server::in_process::EmbeddedStorage;
+use omc_app_server::in_process::InProcessClientHandle;
+use omc_app_server::in_process::InProcessClientSender;
 pub use omc_app_server::in_process::InProcessServerEvent;
 use omc_app_server::in_process::InProcessStartArgs;
 pub use omc_app_server::in_process::LocalStateDbStartupError;
 use omc_app_server::in_process::LogDbLayer;
 pub use omc_app_server::in_process::StateDbHandle;
 pub use omc_app_server::in_process::ThreadPermissions;
+#[cfg(any(test, feature = "test-support"))]
 use omc_app_server::in_process::ThreadPermissionsReader;
 pub use omc_app_server::verified_local_daemon_socket;
 use omc_app_server_protocol::ClientInfo;
@@ -59,7 +60,6 @@ use omc_app_server_protocol::InitializeParams;
 use omc_app_server_protocol::JSONRPCErrorError;
 use omc_app_server_protocol::RequestId;
 use omc_app_server_protocol::Result as JsonRpcResult;
-use omc_app_server_protocol::ServerRequest;
 use omc_app_server_protocol::ThreadSource;
 use omc_arg0::Arg0DispatchPaths;
 use omc_config::CloudConfigBundleLoader;
@@ -73,19 +73,17 @@ use omc_protocol::ThreadId;
 use omc_protocol::protocol::SessionSource;
 use omc_utils_absolute_path::AbsolutePathBuf;
 use serde::de::DeserializeOwned;
+#[cfg(any(test, feature = "test-support"))]
 use tokio::sync::mpsc;
+#[cfg(any(test, feature = "test-support"))]
 use tokio::sync::oneshot;
+#[cfg(any(test, feature = "test-support"))]
 use tokio::time::timeout;
 use toml::Value as TomlValue;
-use tracing::warn;
 
 pub use crate::path::AppServerPath;
 
 /// Transitional access to core-only embedded app-server types.
-///
-/// New TUI behavior should prefer the app-server protocol methods. This
-/// module exists so clients can remove a direct `codex-core` dependency
-/// while legacy startup/config paths are migrated to RPCs.
 pub mod legacy_core {
     pub mod config {
         pub use omc_core::config::*;
@@ -96,8 +94,8 @@ pub mod legacy_core {
     }
 }
 
-// Covers the embedded drain, its analytics flush, and final task join.
-const IN_PROCESS_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(45);
+#[cfg(any(test, feature = "test-support"))]
+const CHANNEL_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(45);
 
 #[derive(Clone)]
 pub struct InProcessClientStartArgs {
@@ -193,35 +191,7 @@ impl InProcessClientStartArgs {
     }
 }
 
-/// Internal command sent from public facade methods to the worker task.
-///
-/// Each variant carries a oneshot sender so the caller can `await` the
-/// result without holding a mutable reference to the client.
-enum ClientCommand {
-    Request {
-        request: Box<ClientRequest>,
-        response_tx: oneshot::Sender<IoResult<RequestResult>>,
-    },
-    Notify {
-        notification: ClientNotification,
-        response_tx: oneshot::Sender<IoResult<()>>,
-    },
-    ResolveServerRequest {
-        request_id: RequestId,
-        result: JsonRpcResult,
-        response_tx: oneshot::Sender<IoResult<()>>,
-    },
-    RejectServerRequest {
-        request_id: RequestId,
-        error: JSONRPCErrorError,
-        response_tx: oneshot::Sender<IoResult<()>>,
-    },
-    Shutdown {
-        response_tx: oneshot::Sender<IoResult<()>>,
-    },
-}
-
-#[cfg(feature = "test-support")]
+#[cfg(any(test, feature = "test-support"))]
 pub enum InProcessCommand {
     Request {
         request: Box<ClientRequest>,
@@ -246,52 +216,43 @@ pub enum InProcessCommand {
     },
 }
 
-/// Async facade over the in-process app-server runtime.
-///
-/// This type owns a worker task that bridges between:
-/// - caller-facing async `mpsc` channels used by TUI/exec
-/// - [`omc_app_server::in_process::InProcessClientHandle`], which speaks to
-///   the embedded `MessageProcessor`
-///
-/// The facade intentionally preserves the server's request/notification/event
-/// model instead of exposing direct core runtime handles. That keeps in-process
-/// callers aligned with app-server behavior while still avoiding a process
-/// boundary.
-pub struct InProcessAppServerClient {
-    command_tx: mpsc::Sender<ClientCommand>,
-    thread_permissions_reader: ThreadPermissionsReader,
-    event_rx: event_queue::Receiver<InProcessServerEvent>,
-    worker_handle: tokio::task::JoinHandle<()>,
+enum ClientInner {
+    Direct {
+        handle: InProcessClientHandle,
+        prefer_search_mcp: bool,
+    },
+    #[cfg(any(test, feature = "test-support"))]
+    Channel {
+        command_tx: mpsc::Sender<InProcessCommand>,
+        thread_permissions_reader: ThreadPermissionsReader,
+        event_rx: event_queue::Receiver<InProcessServerEvent>,
+        worker_handle: Option<tokio::task::JoinHandle<()>>,
+    },
 }
 
 #[derive(Clone)]
-pub struct InProcessAppServerRequestHandle {
-    command_tx: mpsc::Sender<ClientCommand>,
+enum RequestHandleInner {
+    Direct {
+        sender: InProcessClientSender,
+        prefer_search_mcp: bool,
+    },
+    #[cfg(any(test, feature = "test-support"))]
+    Channel(mpsc::Sender<InProcessCommand>),
 }
 
+/// Zero-task in-process app-server client facade for local CLI surfaces.
+pub struct AppServerClient {
+    inner: ClientInner,
+}
+
+/// Cloneable request/reply handle targeting an in-process app-server runtime.
 #[derive(Clone)]
-pub enum AppServerRequestHandle {
-    InProcess(InProcessAppServerRequestHandle),
+pub struct AppServerRequestHandle {
+    inner: RequestHandleInner,
 }
 
-impl AppServerRequestHandle {
-    /// Operating system reported by the app-server that serves these requests.
-    pub fn platform_os(&self) -> Option<&str> {
-        match self {
-            Self::InProcess(_) => Some(std::env::consts::OS),
-        }
-    }
-}
-
-pub enum AppServerClient {
-    InProcess(InProcessAppServerClient),
-}
-
-impl InProcessAppServerClient {
-    /// Starts the in-process runtime and facade worker task.
-    ///
-    /// The returned client is ready for requests and ordered event consumption.
-    /// Request queues remain bounded without blocking on unread notifications.
+impl AppServerClient {
+    /// Starts the in-process runtime directly with coalesced event delivery.
     pub async fn start(args: InProcessClientStartArgs) -> IoResult<Self> {
         Self::start_inner(args, /*storage*/ None).await
     }
@@ -314,139 +275,31 @@ impl InProcessAppServerClient {
                 SessionSource::Cli | SessionSource::Exec
             )
             && args.config.features.enabled(Feature::PreferSearchMcp);
-        let channel_capacity = args.channel_capacity.max(1);
         let args = args.into_runtime_start_args();
-        let mut handle = match storage {
-            Some(storage) => Box::pin(storage.start(args)).await?,
-            None => omc_app_server::in_process::start(args).await?,
+        let handle = match storage {
+            Some(storage) => Box::pin(storage.start_coalesced(args)).await?,
+            None => omc_app_server::in_process::start_coalesced(args).await?,
         };
-        let request_sender = handle.sender();
-        let thread_permissions_reader = handle.thread_permissions_reader();
-        let (command_tx, mut command_rx) = mpsc::channel::<ClientCommand>(channel_capacity);
-        // As on the remote client, unread events cannot block request replies.
-        // Only optional MCP progress is coalesced and bounded.
-        let (event_tx, event_rx) = event_queue::channel(channel_capacity);
-
-        let worker_handle = tokio::spawn(async move {
-            let mut event_stream_enabled = true;
-            loop {
-                tokio::select! {
-                    command = command_rx.recv() => {
-                        match command {
-                            Some(ClientCommand::Request { mut request, response_tx }) => {
-                                if prefer_search_mcp {
-                                    apply_search_preference(&mut request);
-                                }
-                                let request_sender = request_sender.clone();
-                                // Request waits happen on a detached task so
-                                // this loop can keep draining runtime events
-                                // while the request is blocked on client input.
-                                tokio::spawn(async move {
-                                    // Dropping the UI's request must drop the detached runtime
-                                    // future too: its drop guard cancels verification and search.
-                                    let cancellable = matches!(*request,
-                                        ClientRequest::UserVerificationStatus { .. }
-                                        | ClientRequest::UserVerificationEnroll { .. }
-                                        | ClientRequest::UserVerificationDelete { .. }
-                                        | ClientRequest::UserVerificationVerify { .. }
-                                        | ClientRequest::ThreadSearch { .. }
-                                        | ClientRequest::ThreadSearchStream { .. });
-                                    let mut response_tx = response_tx;
-                                    tokio::select! {
-                                        _ = response_tx.closed(), if cancellable => {}
-                                        result = request_sender.request(*request) => {
-                                            let _ = response_tx.send(result);
-                                        }
-                                    }
-                                });
-                            }
-                            Some(ClientCommand::Notify {
-                                notification,
-                                response_tx,
-                            }) => {
-                                let result = request_sender.notify(notification);
-                                let _ = response_tx.send(result);
-                            }
-                            Some(ClientCommand::ResolveServerRequest {
-                                request_id,
-                                result,
-                                response_tx,
-                            }) => {
-                                let send_result =
-                                    request_sender.respond_to_server_request(request_id, result);
-                                let _ = response_tx.send(send_result);
-                            }
-                            Some(ClientCommand::RejectServerRequest {
-                                request_id,
-                                error,
-                                response_tx,
-                            }) => {
-                                let send_result = request_sender.fail_server_request(request_id, error);
-                                let _ = response_tx.send(send_result);
-                            }
-                            Some(ClientCommand::Shutdown { response_tx }) => {
-                                let shutdown_result = handle.shutdown().await;
-                                let _ = response_tx.send(shutdown_result);
-                                break;
-                            }
-                            None => {
-                                let _ = handle.shutdown().await;
-                                break;
-                            }
-                        }
-                    }
-                    event = handle.next_event(), if event_stream_enabled => {
-                        let Some(event) = event else {
-                            break;
-                        };
-                        if let InProcessServerEvent::ServerRequest(request) = &event
-                            && let ServerRequest::ChatgptAuthTokensRefresh { request_id, .. } =
-                                request.as_ref()
-                        {
-                            let send_result = request_sender.fail_server_request(
-                                request_id.clone(),
-                                JSONRPCErrorError {
-                                    code: -32000,
-                                    message: "chatgpt auth token refresh is not supported for in-process app-server clients".to_string(),
-                                    data: None,
-                                },
-                            );
-                            if let Err(err) = send_result {
-                                warn!(
-                                    "failed to reject unsupported chatgpt auth token refresh request: {err}"
-                                );
-                            }
-                            continue;
-                        }
-
-                        if event_tx.send(event).is_err() {
-                            event_stream_enabled = false;
-                        }
-                    }
-                }
-            }
-        });
-
         Ok(Self {
-            command_tx,
-            thread_permissions_reader,
-            event_rx,
-            worker_handle,
+            inner: ClientInner::Direct {
+                handle,
+                prefer_search_mcp,
+            },
         })
     }
 
-    pub fn request_handle(&self) -> InProcessAppServerRequestHandle {
-        InProcessAppServerRequestHandle {
-            command_tx: self.command_tx.clone(),
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn thread_permissions_reader(&self) -> ThreadPermissionsReader {
+        match &self.inner {
+            ClientInner::Direct { handle, .. } => handle.thread_permissions_reader(),
+            ClientInner::Channel {
+                thread_permissions_reader,
+                ..
+            } => thread_permissions_reader.clone(),
         }
     }
 
-    #[cfg(feature = "test-support")]
-    pub fn thread_permissions_reader(&self) -> ThreadPermissionsReader {
-        self.thread_permissions_reader.clone()
-    }
-
-    #[cfg(feature = "test-support")]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn channel(
         capacity: usize,
     ) -> (
@@ -457,7 +310,7 @@ impl InProcessAppServerClient {
         Self::channel_with_permissions(capacity, ThreadPermissionsReader::default())
     }
 
-    #[cfg(feature = "test-support")]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn channel_with_permissions(
         capacity: usize,
         thread_permissions_reader: ThreadPermissionsReader,
@@ -466,104 +319,84 @@ impl InProcessAppServerClient {
         mpsc::Receiver<InProcessCommand>,
         mpsc::UnboundedSender<InProcessServerEvent>,
     ) {
-        let (command_tx, mut command_rx) = mpsc::channel::<ClientCommand>(capacity);
-        let (out_command_tx, out_command_rx) = mpsc::channel::<InProcessCommand>(capacity);
+        let (command_tx, command_rx) = mpsc::channel::<InProcessCommand>(capacity);
         let (in_event_tx, mut in_event_rx) = mpsc::unbounded_channel::<InProcessServerEvent>();
         let (event_tx, event_rx) = event_queue::channel(capacity);
         let worker_handle = tokio::spawn(async move {
-            let mut commands_open = true;
-            let mut events_open = true;
-            while commands_open || events_open {
-                tokio::select! {
-                    command = command_rx.recv(), if commands_open => {
-                        let forwarded = match command {
-                            Some(ClientCommand::Request { request, response_tx }) => {
-                                InProcessCommand::Request { request, response_tx }
-                            }
-                            Some(ClientCommand::Notify { notification, response_tx }) => {
-                                InProcessCommand::Notify { notification, response_tx }
-                            }
-                            Some(ClientCommand::ResolveServerRequest { request_id, result, response_tx }) => {
-                                InProcessCommand::ResolveServerRequest { request_id, result, response_tx }
-                            }
-                            Some(ClientCommand::RejectServerRequest { request_id, error, response_tx }) => {
-                                InProcessCommand::RejectServerRequest { request_id, error, response_tx }
-                            }
-                            Some(ClientCommand::Shutdown { response_tx }) => {
-                                let _ = out_command_tx.send(InProcessCommand::Shutdown { response_tx }).await;
-                                break;
-                            }
-                            None => {
-                                commands_open = false;
-                                continue;
-                            }
-                        };
-                        if out_command_tx.send(forwarded).await.is_err() {
-                            commands_open = false;
-                        }
-                    }
-                    event = in_event_rx.recv(), if events_open => {
-                        match event {
-                            Some(event) => {
-                                if event_tx.send(event).is_err() {
-                                    events_open = false;
-                                }
-                            }
-                            None => events_open = false,
-                        }
-                    }
+            while let Some(event) = in_event_rx.recv().await {
+                if event_tx.send(event).is_err() {
+                    break;
                 }
             }
         });
         (
             Self {
-                command_tx,
-                thread_permissions_reader,
-                event_rx,
-                worker_handle,
+                inner: ClientInner::Channel {
+                    command_tx,
+                    thread_permissions_reader,
+                    event_rx,
+                    worker_handle: Some(worker_handle),
+                },
             },
-            out_command_rx,
+            command_rx,
             in_event_tx,
         )
     }
 
+    /// App-server platform family.
+    pub fn platform_family(&self) -> Option<&str> {
+        Some(std::env::consts::FAMILY)
+    }
+
+    /// App-server operating system.
+    pub fn platform_os(&self) -> Option<&str> {
+        Some(std::env::consts::OS)
+    }
+
+    pub fn codex_home(&self, local_codex_home: &AbsolutePathBuf) -> Option<AppServerPath> {
+        Some(AppServerPath::from_app_server(
+            local_codex_home.display().to_string(),
+        ))
+    }
+
     /// Reads effective permissions for a thread loaded in this embedded server.
     pub async fn thread_permissions(&self, thread_id: ThreadId) -> IoResult<ThreadPermissions> {
-        self.thread_permissions_reader.read(thread_id).await
+        match &self.inner {
+            ClientInner::Direct { handle, .. } => {
+                handle.thread_permissions_reader().read(thread_id).await
+            }
+            #[cfg(any(test, feature = "test-support"))]
+            ClientInner::Channel {
+                thread_permissions_reader,
+                ..
+            } => thread_permissions_reader.read(thread_id).await,
+        }
+    }
+
+    pub fn request_handle(&self) -> AppServerRequestHandle {
+        match &self.inner {
+            ClientInner::Direct {
+                handle,
+                prefer_search_mcp,
+            } => AppServerRequestHandle {
+                inner: RequestHandleInner::Direct {
+                    sender: handle.sender(),
+                    prefer_search_mcp: *prefer_search_mcp,
+                },
+            },
+            #[cfg(any(test, feature = "test-support"))]
+            ClientInner::Channel { command_tx, .. } => AppServerRequestHandle {
+                inner: RequestHandleInner::Channel(command_tx.clone()),
+            },
+        }
     }
 
     /// Sends a typed client request and returns raw JSON-RPC result.
-    ///
-    /// Callers that expect a concrete response type should usually prefer
-    /// [`request_typed`](Self::request_typed).
     pub async fn request(&self, request: ClientRequest) -> IoResult<RequestResult> {
-        let (response_tx, response_rx) = oneshot::channel();
-        self.command_tx
-            .send(ClientCommand::Request {
-                request: Box::new(request),
-                response_tx,
-            })
-            .await
-            .map_err(|_| {
-                IoError::new(
-                    ErrorKind::BrokenPipe,
-                    "in-process app-server worker channel is closed",
-                )
-            })?;
-        response_rx.await.map_err(|_| {
-            IoError::new(
-                ErrorKind::BrokenPipe,
-                "in-process app-server request channel is closed",
-            )
-        })?
+        self.request_handle().request(request).await
     }
 
     /// Sends a typed client request and decodes the successful response body.
-    ///
-    /// This still deserializes from a JSON value produced by app-server's
-    /// JSON-RPC result envelope. Because the caller chooses `T`, `Deserialize`
-    /// failures indicate an internal request/response mismatch at the call site
-    /// (or an in-process bug), not transport skew from an external client.
     pub async fn request_typed<T>(&self, request: ClientRequest) -> Result<T, TypedRequestError>
     where
         T: DeserializeOwned,
@@ -575,31 +408,34 @@ impl InProcessAppServerClient {
 
     /// Sends a typed client notification.
     pub async fn notify(&self, notification: ClientNotification) -> IoResult<()> {
-        let (response_tx, response_rx) = oneshot::channel();
-        self.command_tx
-            .send(ClientCommand::Notify {
-                notification,
-                response_tx,
-            })
-            .await
-            .map_err(|_| {
-                IoError::new(
-                    ErrorKind::BrokenPipe,
-                    "in-process app-server worker channel is closed",
-                )
-            })?;
-        response_rx.await.map_err(|_| {
-            IoError::new(
-                ErrorKind::BrokenPipe,
-                "in-process app-server notify channel is closed",
-            )
-        })?
+        match &self.inner {
+            ClientInner::Direct { handle, .. } => handle.notify_async(notification).await,
+            #[cfg(any(test, feature = "test-support"))]
+            ClientInner::Channel { command_tx, .. } => {
+                let (response_tx, response_rx) = oneshot::channel();
+                command_tx
+                    .send(InProcessCommand::Notify {
+                        notification,
+                        response_tx,
+                    })
+                    .await
+                    .map_err(|_| {
+                        IoError::new(
+                            ErrorKind::BrokenPipe,
+                            "in-process app-server worker channel is closed",
+                        )
+                    })?;
+                response_rx.await.map_err(|_| {
+                    IoError::new(
+                        ErrorKind::BrokenPipe,
+                        "in-process app-server notify channel is closed",
+                    )
+                })?
+            }
+        }
     }
 
     /// Resolves a pending server request.
-    ///
-    /// This should only be called with request IDs obtained from the current
-    /// client's event stream.
     pub async fn resolve_server_request(
         &self,
         request_id: RequestId,
@@ -621,146 +457,93 @@ impl InProcessAppServerClient {
             .await
     }
 
-    /// Returns the next in-process event, or `None` when worker exits.
-    ///
-    /// Transcript events remain ordered. Unread MCP progress keeps only the latest status per call.
-    pub async fn next_event(&mut self) -> Option<InProcessServerEvent> {
-        self.event_rx.recv().await
+    /// Returns the next in-process event, or `None` when the runtime exits.
+    pub async fn next_event(&mut self) -> Option<AppServerEvent> {
+        match &mut self.inner {
+            ClientInner::Direct { handle, .. } => handle.next_event().await.map(Into::into),
+            #[cfg(any(test, feature = "test-support"))]
+            ClientInner::Channel { event_rx, .. } => event_rx.recv().await.map(Into::into),
+        }
     }
 
-    /// Shuts down worker and in-process runtime with bounded wait.
-    ///
-    /// If graceful shutdown exceeds timeout, the worker task is aborted to
-    /// avoid leaking background tasks in embedding callers.
+    /// Shuts down the in-process runtime with bounded wait.
     pub async fn shutdown(self) -> IoResult<()> {
-        let Self {
-            command_tx,
-            thread_permissions_reader: _,
-            event_rx,
-            worker_handle,
-        } = self;
-        let mut worker_handle = worker_handle;
-        // Stop forwarding caller-facing events before asking the worker to shut down.
-        drop(event_rx);
-        let (response_tx, response_rx) = oneshot::channel();
-        if command_tx
-            .send(ClientCommand::Shutdown { response_tx })
-            .await
-            .is_ok()
-            && let Ok(command_result) = timeout(IN_PROCESS_SHUTDOWN_TIMEOUT, response_rx).await
-        {
-            command_result.map_err(|_| {
-                IoError::new(
-                    ErrorKind::BrokenPipe,
-                    "in-process app-server shutdown channel is closed",
-                )
-            })??;
+        match self.inner {
+            ClientInner::Direct { handle, .. } => handle.shutdown().await,
+            #[cfg(any(test, feature = "test-support"))]
+            ClientInner::Channel {
+                command_tx,
+                thread_permissions_reader: _,
+                event_rx,
+                worker_handle,
+            } => {
+                drop(event_rx);
+                let (response_tx, response_rx) = oneshot::channel();
+                if command_tx
+                    .send(InProcessCommand::Shutdown { response_tx })
+                    .await
+                    .is_ok()
+                    && let Ok(command_result) = timeout(CHANNEL_SHUTDOWN_TIMEOUT, response_rx).await
+                {
+                    command_result.map_err(|_| {
+                        IoError::new(
+                            ErrorKind::BrokenPipe,
+                            "in-process app-server shutdown channel is closed",
+                        )
+                    })??;
+                }
+                if let Some(mut worker_handle) = worker_handle
+                    && timeout(CHANNEL_SHUTDOWN_TIMEOUT, &mut worker_handle)
+                        .await
+                        .is_err()
+                {
+                    worker_handle.abort();
+                    let _ = worker_handle.await;
+                }
+                Ok(())
+            }
         }
-
-        if let Err(_elapsed) = timeout(IN_PROCESS_SHUTDOWN_TIMEOUT, &mut worker_handle).await {
-            worker_handle.abort();
-            let _ = worker_handle.await;
-        }
-        Ok(())
-    }
-}
-
-impl InProcessAppServerRequestHandle {
-    pub(crate) async fn resolve_server_request(
-        &self,
-        request_id: RequestId,
-        result: JsonRpcResult,
-    ) -> IoResult<()> {
-        let (response_tx, response_rx) = oneshot::channel();
-        self.command_tx
-            .send(ClientCommand::ResolveServerRequest {
-                request_id,
-                result,
-                response_tx,
-            })
-            .await
-            .map_err(|_| {
-                IoError::new(
-                    ErrorKind::BrokenPipe,
-                    "in-process app-server worker channel is closed",
-                )
-            })?;
-        response_rx.await.map_err(|_| {
-            IoError::new(
-                ErrorKind::BrokenPipe,
-                "in-process app-server resolve channel is closed",
-            )
-        })?
-    }
-
-    /// Rejects a pending server request with JSON-RPC error payload.
-    pub(crate) async fn reject_server_request(
-        &self,
-        request_id: RequestId,
-        error: JSONRPCErrorError,
-    ) -> IoResult<()> {
-        let (response_tx, response_rx) = oneshot::channel();
-        self.command_tx
-            .send(ClientCommand::RejectServerRequest {
-                request_id,
-                error,
-                response_tx,
-            })
-            .await
-            .map_err(|_| {
-                IoError::new(
-                    ErrorKind::BrokenPipe,
-                    "in-process app-server worker channel is closed",
-                )
-            })?;
-        response_rx.await.map_err(|_| {
-            IoError::new(
-                ErrorKind::BrokenPipe,
-                "in-process app-server reject channel is closed",
-            )
-        })?
-    }
-
-    pub async fn request(&self, request: ClientRequest) -> IoResult<RequestResult> {
-        let (response_tx, response_rx) = oneshot::channel();
-        self.command_tx
-            .send(ClientCommand::Request {
-                request: Box::new(request),
-                response_tx,
-            })
-            .await
-            .map_err(|_| {
-                IoError::new(
-                    ErrorKind::BrokenPipe,
-                    "in-process app-server worker channel is closed",
-                )
-            })?;
-        response_rx.await.map_err(|_| {
-            IoError::new(
-                ErrorKind::BrokenPipe,
-                "in-process app-server request channel is closed",
-            )
-        })?
-    }
-
-    pub async fn request_typed<T>(&self, request: ClientRequest) -> Result<T, TypedRequestError>
-    where
-        T: DeserializeOwned,
-    {
-        let method = request.method_name();
-        let response = self.request(request).await;
-        decode_typed_response(method, response)
     }
 }
 
 impl AppServerRequestHandle {
+    /// Operating system reported by the app-server that serves these requests.
+    pub fn platform_os(&self) -> Option<&str> {
+        Some(std::env::consts::OS)
+    }
+
     pub(crate) async fn resolve_server_request(
         &self,
         request_id: RequestId,
         result: JsonRpcResult,
     ) -> IoResult<()> {
-        match self {
-            Self::InProcess(handle) => handle.resolve_server_request(request_id, result).await,
+        match &self.inner {
+            RequestHandleInner::Direct { sender, .. } => {
+                sender.respond_to_server_request(request_id, result).await
+            }
+            #[cfg(any(test, feature = "test-support"))]
+            RequestHandleInner::Channel(command_tx) => {
+                let (response_tx, response_rx) = oneshot::channel();
+                command_tx
+                    .send(InProcessCommand::ResolveServerRequest {
+                        request_id,
+                        result,
+                        response_tx,
+                    })
+                    .await
+                    .map_err(|_| {
+                        IoError::new(
+                            ErrorKind::BrokenPipe,
+                            "in-process app-server worker channel is closed",
+                        )
+                    })?;
+                response_rx.await.map_err(|_| {
+                    IoError::new(
+                        ErrorKind::BrokenPipe,
+                        "in-process app-server resolve channel is closed",
+                    )
+                })?
+            }
         }
     }
 
@@ -769,14 +552,69 @@ impl AppServerRequestHandle {
         request_id: RequestId,
         error: JSONRPCErrorError,
     ) -> IoResult<()> {
-        match self {
-            Self::InProcess(handle) => handle.reject_server_request(request_id, error).await,
+        match &self.inner {
+            RequestHandleInner::Direct { sender, .. } => {
+                sender.fail_server_request(request_id, error).await
+            }
+            #[cfg(any(test, feature = "test-support"))]
+            RequestHandleInner::Channel(command_tx) => {
+                let (response_tx, response_rx) = oneshot::channel();
+                command_tx
+                    .send(InProcessCommand::RejectServerRequest {
+                        request_id,
+                        error,
+                        response_tx,
+                    })
+                    .await
+                    .map_err(|_| {
+                        IoError::new(
+                            ErrorKind::BrokenPipe,
+                            "in-process app-server worker channel is closed",
+                        )
+                    })?;
+                response_rx.await.map_err(|_| {
+                    IoError::new(
+                        ErrorKind::BrokenPipe,
+                        "in-process app-server reject channel is closed",
+                    )
+                })?
+            }
         }
     }
 
-    pub async fn request(&self, request: ClientRequest) -> IoResult<RequestResult> {
-        match self {
-            Self::InProcess(handle) => handle.request(request).await,
+    pub async fn request(&self, mut request: ClientRequest) -> IoResult<RequestResult> {
+        match &self.inner {
+            RequestHandleInner::Direct {
+                sender,
+                prefer_search_mcp,
+            } => {
+                if *prefer_search_mcp {
+                    apply_search_preference(&mut request);
+                }
+                sender.request(request).await
+            }
+            #[cfg(any(test, feature = "test-support"))]
+            RequestHandleInner::Channel(command_tx) => {
+                let (response_tx, response_rx) = oneshot::channel();
+                command_tx
+                    .send(InProcessCommand::Request {
+                        request: Box::new(request),
+                        response_tx,
+                    })
+                    .await
+                    .map_err(|_| {
+                        IoError::new(
+                            ErrorKind::BrokenPipe,
+                            "in-process app-server worker channel is closed",
+                        )
+                    })?;
+                response_rx.await.map_err(|_| {
+                    IoError::new(
+                        ErrorKind::BrokenPipe,
+                        "in-process app-server request channel is closed",
+                    )
+                })?
+            }
         }
     }
 
@@ -812,130 +650,30 @@ fn apply_search_preference(request: &mut ClientRequest) {
     choice.get_or_insert(true);
 }
 
-impl AppServerClient {
-    /// App-server platform family, which can differ from the executor's platform.
-    /// Older remote servers may omit this metadata.
-    pub fn platform_family(&self) -> Option<&str> {
-        match self {
-            Self::InProcess(_) => Some(std::env::consts::FAMILY),
-        }
-    }
-
-    /// App-server operating system as reported at initialization, including unknown values.
-    pub fn platform_os(&self) -> Option<&str> {
-        match self {
-            Self::InProcess(_) => Some(std::env::consts::OS),
-        }
-    }
-
-    pub fn codex_home(&self, local_codex_home: &AbsolutePathBuf) -> Option<AppServerPath> {
-        match self {
-            Self::InProcess(_) => Some(AppServerPath::from_app_server(
-                local_codex_home.display().to_string(),
-            )),
-        }
-    }
-
-    pub async fn request(&self, request: ClientRequest) -> IoResult<RequestResult> {
-        match self {
-            Self::InProcess(client) => client.request(request).await,
-        }
-    }
-
-    pub async fn request_typed<T>(&self, request: ClientRequest) -> Result<T, TypedRequestError>
-    where
-        T: DeserializeOwned,
-    {
-        let method = request.method_name();
-        let response = self.request(request).await;
-        decode_typed_response(method, response)
-    }
-
-    pub async fn notify(&self, notification: ClientNotification) -> IoResult<()> {
-        match self {
-            Self::InProcess(client) => client.notify(notification).await,
-        }
-    }
-
-    pub async fn resolve_server_request(
-        &self,
-        request_id: RequestId,
-        result: JsonRpcResult,
-    ) -> IoResult<()> {
-        match self {
-            Self::InProcess(client) => client.resolve_server_request(request_id, result).await,
-        }
-    }
-
-    pub async fn reject_server_request(
-        &self,
-        request_id: RequestId,
-        error: JSONRPCErrorError,
-    ) -> IoResult<()> {
-        match self {
-            Self::InProcess(client) => client.reject_server_request(request_id, error).await,
-        }
-    }
-
-    pub async fn next_event(&mut self) -> Option<AppServerEvent> {
-        match self {
-            Self::InProcess(client) => client.next_event().await.map(Into::into),
-        }
-    }
-
-    pub async fn shutdown(self) -> IoResult<()> {
-        match self {
-            Self::InProcess(client) => client.shutdown().await,
-        }
-    }
-
-    pub fn request_handle(&self) -> AppServerRequestHandle {
-        match self {
-            Self::InProcess(client) => AppServerRequestHandle::InProcess(client.request_handle()),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     mod cli_search_tests;
     mod progress_tests;
     use super::*;
-    use omc_app_server_protocol::AccountUpdatedNotification;
     use omc_app_server_protocol::ConfigRequirementsReadResponse;
-    use omc_app_server_protocol::GetAccountResponse;
-    use omc_app_server_protocol::JSONRPCMessage;
-    use omc_app_server_protocol::JSONRPCRequest;
-    use omc_app_server_protocol::JSONRPCResponse;
     use omc_app_server_protocol::ServerNotification;
+    use omc_app_server_protocol::ServerRequest;
     use omc_app_server_protocol::SessionSource as ApiSessionSource;
     use omc_app_server_protocol::ThreadSettingsUpdateParams;
     use omc_app_server_protocol::ThreadSettingsUpdateResponse;
     use omc_app_server_protocol::ThreadStartParams;
     use omc_app_server_protocol::ThreadStartResponse;
     use omc_app_server_protocol::ToolRequestUserInputParams;
-    use omc_app_server_protocol::ToolRequestUserInputQuestion;
     use omc_core::config::ConfigBuilder;
     use omc_core::init_state_db;
     use omc_protocol::config_types::Personality;
-    use omc_uds::UnixListener;
-    use omc_utils_absolute_path::AbsolutePathBuf;
-    use futures::SinkExt;
-    use futures::StreamExt;
     use futures::poll;
     use pretty_assertions::assert_eq;
     use std::ops::Deref;
     use std::path::Path;
     use tempfile::TempDir;
-    use tokio::net::TcpListener;
     use tokio::time::Duration;
     use tokio::time::timeout;
-    use tokio_tungstenite::accept_async;
-    use tokio_tungstenite::accept_hdr_async;
-    use tokio_tungstenite::tungstenite::Message;
-    use tokio_tungstenite::tungstenite::handshake::server::Request as WebSocketRequest;
-    use tokio_tungstenite::tungstenite::handshake::server::Response as WebSocketResponse;
-    use tokio_tungstenite::tungstenite::http::header::AUTHORIZATION;
 
     async fn build_test_config() -> Config {
         match ConfigBuilder::default().build().await {
@@ -964,11 +702,11 @@ mod tests {
 
     struct TestClient {
         _codex_home: TempDir,
-        client: InProcessAppServerClient,
+        client: AppServerClient,
     }
 
     impl Deref for TestClient {
-        type Target = InProcessAppServerClient;
+        type Target = AppServerClient;
 
         fn deref(&self) -> &Self::Target {
             &self.client
@@ -995,7 +733,7 @@ mod tests {
         let state_db = init_state_db(config.as_ref())
             .await
             .expect("state db should initialize for in-process test");
-        let client = InProcessAppServerClient::start(InProcessClientStartArgs {
+        let client = AppServerClient::start(InProcessClientStartArgs {
             required_human_approval: false,
             arg0_paths: Arg0DispatchPaths::default(),
             config,
@@ -1031,74 +769,12 @@ mod tests {
             .await
     }
 
-    fn command_execution_output_delta_notification(delta: &str) -> ServerNotification {
-        ServerNotification::CommandExecutionOutputDelta(
-            omc_app_server_protocol::CommandExecutionOutputDeltaNotification {
-                thread_id: "thread".to_string(),
-                turn_id: "turn".to_string(),
-                item_id: "item".to_string(),
-                delta: delta.to_string(),
-            },
-        )
-    }
-
-    fn agent_message_delta_notification(delta: &str) -> ServerNotification {
-        ServerNotification::AgentMessageDelta(
-            omc_app_server_protocol::AgentMessageDeltaNotification {
-                thread_id: "thread".to_string(),
-                turn_id: "turn".to_string(),
-                item_id: "item".to_string(),
-                delta: delta.to_string(),
-                delta_encoded: None,
-            },
-        )
-    }
-
-    fn item_completed_notification(text: &str) -> ServerNotification {
-        ServerNotification::ItemCompleted(
-            omc_app_server_protocol::ItemCompletedNotification::new(
-                "thread".to_string(),
-                "turn".to_string(),
-                omc_app_server_protocol::ThreadItemPayload::AgentMessage {
-                    file_environment: None,
-                    moderation: None,
-                    id: "item".to_string(),
-                    text: text.to_string(),
-                    phase: None,
-                    memory_citation: None,
-                    delivery: None,
-                    questions: None,
-                    intelligent_ui: None,
-                },
-                /*started_at_ms*/ None,
-                /*completed_at_ms*/ 0,
-            ),
-        )
-    }
-
-    fn turn_completed_notification() -> ServerNotification {
-        ServerNotification::TurnCompleted(omc_app_server_protocol::TurnCompletedNotification {
-            thread_id: "thread".to_string(),
-            turn: omc_app_server_protocol::Turn {
-                id: "turn".to_string(),
-                client_turn_id: None,
-                root_turn_id: None,
-                items_view: omc_app_server_protocol::TurnItemsView::Full,
-                items: Vec::new(),
-                status: omc_app_server_protocol::TurnStatus::Completed,
-                error: None,
-                started_at: None,
-                completed_at: Some(0),
-                duration_ms: Some(1),
-            },
-        })
-    }
-
     #[tokio::test]
     async fn typed_request_drop_cancels_waiting_send_and_reply() {
         let (command_tx, mut commands) = mpsc::channel(/*buffer*/ 1);
-        let handle =
-            AppServerRequestHandle::InProcess(InProcessAppServerRequestHandle { command_tx });
+        let handle = AppServerRequestHandle {
+            inner: RequestHandleInner::Channel(command_tx),
+        };
         let request = ClientRequest::ConfigRequirementsRead {
             request_id: RequestId::String("typed-request".to_string()),
             params: None,
@@ -1113,7 +789,7 @@ mod tests {
         assert!(poll!(&mut blocked).is_pending());
         drop(blocked);
 
-        let ClientCommand::Request {
+        let InProcessCommand::Request {
             request: sent,
             response_tx,
         } = commands.try_recv().expect("first request should be queued")
@@ -1136,7 +812,6 @@ mod tests {
             _codex_home,
             client,
         } = start_test_client(SessionSource::Exec).await;
-        let client = AppServerClient::InProcess(client);
         assert_eq!(
             (client.platform_family(), client.platform_os()),
             (Some(std::env::consts::FAMILY), Some(std::env::consts::OS))
@@ -1292,7 +967,7 @@ mod tests {
         let mut personalities = Vec::new();
         timeout(Duration::from_secs(2), async {
             while personalities.len() < 4 {
-                if let Some(InProcessServerEvent::ServerNotification(notification)) =
+                if let Some(AppServerEvent::ServerNotification(notification)) =
                     client.client.next_event().await
                     && let ServerNotification::ThreadSettingsUpdated(notification) =
                         notification.as_ref()
@@ -1348,29 +1023,18 @@ mod tests {
 
     #[tokio::test]
     async fn next_event_surfaces_lagged_markers() {
-        let (command_tx, _) = mpsc::channel(1);
-        let (event_tx, event_rx) = event_queue::channel(/*progress_capacity*/ 1);
-        let worker_handle = tokio::spawn(async {});
+        let (mut client, _commands, event_tx) = AppServerClient::channel(/*capacity*/ 1);
         event_tx
             .send(InProcessServerEvent::Lagged { skipped: 3 })
             .expect("lagged marker should enqueue");
         drop(event_tx);
 
-        let mut client = InProcessAppServerClient {
-            command_tx,
-            thread_permissions_reader: ThreadPermissionsReader::default(),
-            event_rx,
-            worker_handle,
-        };
-
         let event = timeout(Duration::from_secs(2), client.next_event())
             .await
             .expect("lagged marker should arrive before timeout");
-        assert!(matches!(
-            event,
-            Some(InProcessServerEvent::Lagged { skipped: 3 })
-        ));
+        assert!(matches!(event, Some(AppServerEvent::Lagged { skipped: 3 })));
 
+        drop(_commands);
         client.shutdown().await.expect("shutdown should complete");
     }
 
@@ -1457,18 +1121,20 @@ mod tests {
         let worker_completed = Arc::clone(&completed);
         let worker_handle = tokio::spawn(async move {
             let response_tx = match command_rx.recv().await {
-                Some(ClientCommand::Shutdown { response_tx }) => response_tx,
+                Some(InProcessCommand::Shutdown { response_tx }) => response_tx,
                 _ => panic!("expected shutdown command"),
             };
             tokio::time::sleep(Duration::from_secs(30)).await;
             worker_completed.store(true, Ordering::Release);
             let _ = response_tx.send(Ok(()));
         });
-        let client = InProcessAppServerClient {
-            command_tx,
-            thread_permissions_reader: ThreadPermissionsReader::default(),
-            event_rx,
-            worker_handle,
+        let client = AppServerClient {
+            inner: ClientInner::Channel {
+                command_tx,
+                thread_permissions_reader: ThreadPermissionsReader::default(),
+                event_rx,
+                worker_handle: Some(worker_handle),
+            },
         };
 
         client.shutdown().await.expect("shutdown should complete");

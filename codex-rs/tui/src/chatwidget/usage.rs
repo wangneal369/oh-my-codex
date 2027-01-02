@@ -22,12 +22,10 @@ impl ChatWidget {
 
     // A gateway can use ChatGPT sign-in, but account resets don't apply to gateway spend.
     fn usage_menu_supports_resets(&self) -> bool {
-        self.thread_params_mode == crate::ThreadParamsMode::Cloud
-            || self
-                .config
-                .model_providers
-                .get(self.quota_provider_id())
-                .is_some_and(|provider| provider.usage_url.is_none())
+        self.config
+            .model_providers
+            .get(self.quota_provider_id())
+            .is_some_and(|provider| provider.usage_url.is_none())
     }
 
     pub(super) fn sync_usage_command_enabled(&mut self) {

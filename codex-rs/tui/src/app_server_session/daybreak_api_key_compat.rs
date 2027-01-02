@@ -35,11 +35,7 @@ impl AppServerSession {
             .and_then(|features| features.get(Feature::ApiKeyCyberAccessPrograms.key()))
             .copied()
             .or(cli_override);
-        let cwd = thread_cwd_from_config(
-            config,
-            self.thread_params_mode(),
-            self.remote_cwd_override(),
-        );
+        let cwd = thread_cwd_from_config(config);
         let handle = self.request_handle();
         let lookup = Arc::clone(&self.daybreak_api_key_compat);
         async move {

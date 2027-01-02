@@ -43,12 +43,6 @@ impl App {
         // Save first so a failed metadata update never changes the user's model.
         let was_enabled = self.thread_ledger.current_mut().chat_widget.daybreak_enabled;
         if !was_enabled {
-            // Either write can lose its reply. Remember which model needs Daybreak off
-            // until the switch or its rollback is confirmed.
-            self.reconnect.interrupted_daybreak_switch = Some((
-                app_server.backend_id().thread(thread_id),
-                self.thread_ledger.current_mut().chat_widget.selected_model(),
-            ));
             if !self
                 .set_thread_daybreak(app_server, thread_id, /*enabled*/ true)
                 .await
@@ -69,7 +63,6 @@ impl App {
         )
         .await;
         if self.thread_ledger.current_mut().chat_widget.selected_model() == model {
-            self.reconnect.interrupted_daybreak_switch = None;
             self.thread_ledger.current_mut().chat_widget.add_info_message(
                 "Daybreak is on for this chat. Try your request again.".into(),
                 /*hint*/ None,
@@ -113,9 +106,6 @@ impl App {
                     .thread_metadata_update_daybreak(thread_id, enabled)
                     .await
                 {
-                    if enabled && !matches!(error, TypedRequestError::Transport { .. }) {
-                        self.reconnect.interrupted_daybreak_switch = None;
-                    }
                     self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                         "Failed to save Daybreak for this thread: {error}"
                     ));
@@ -124,17 +114,11 @@ impl App {
             }
             Ok(_) => {}
             Err(error) => {
-                if enabled {
-                    self.reconnect.interrupted_daybreak_switch = None;
-                }
                 self.thread_ledger.current_mut().chat_widget.add_error_message(format!(
                     "Failed to read the thread to save Daybreak: {error}"
                 ));
                 return false;
             }
-        }
-        if !enabled {
-            self.reconnect.interrupted_daybreak_switch = None;
         }
         self.thread_ledger.current_mut().chat_widget.set_daybreak_enabled(enabled);
         if let Some(channel) = self.thread_ledger.channels.get(&thread_id) {

@@ -56,11 +56,7 @@ pub(super) async fn windows_sandbox_ready(app_server: &mut AppServerSession) -> 
 
 impl App {
     pub(super) fn windows_sandbox_host(&self) -> WindowsSandboxHost {
-        if self.app_server_target.uses_remote_workspace() {
-            WindowsSandboxHost::Remote
-        } else {
-            self.thread_ledger.current().chat_widget.windows_sandbox_host
-        }
+        self.thread_ledger.current().chat_widget.windows_sandbox_host
     }
 
     /// A local app server owns setup for both embedded and daemon connections.
@@ -92,7 +88,6 @@ impl App {
         thread_id: ThreadId,
     ) {
         if self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id)
-            && !self.app_server_target.uses_remote_workspace()
             && self.refresh_windows_sandbox_config(app_server).await
         {
             #[cfg(target_os = "windows")]

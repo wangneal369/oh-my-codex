@@ -25,7 +25,6 @@ use omc_app_server_client::AppServerEvent;
 use omc_app_server_client::DEFAULT_IN_PROCESS_CHANNEL_CAPACITY;
 use omc_app_server_client::EnvironmentManager;
 use omc_app_server_client::ExecServerRuntimeOptions;
-use omc_app_server_client::InProcessAppServerClient;
 use omc_app_server_client::InProcessClientStartArgs;
 use omc_app_server_client::TypedRequestError;
 use omc_app_server_protocol::ClientRequest;
@@ -315,7 +314,6 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
         prompt_options: _,
         conversation,
         mut command,
-        cloud,
         strict_config,
         shared,
         thread_source,
@@ -732,10 +730,6 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
         std::process::exit(1);
     }
 
-    if cloud.enabled {
-        anyhow::bail!("--cloud is unavailable in this local build");
-    }
-
     let _ = tracing_subscriber::registry().with(fmt_layer).try_init();
 
     let exec_span = exec_root_span();
@@ -1064,13 +1058,11 @@ async fn run_exec_session(args: ExecRunArgs) -> anyhow::Result<()> {
         .transpose()?;
 
     let mut request_ids = RequestIdSequencer::new();
-    let client = AppServerClient::InProcess(
-        InProcessAppServerClient::start(in_process_start_args)
-            .await
-            .map_err(|err| {
-                anyhow::anyhow!("failed to initialize in-process app-server client: {err}")
-            })?,
-    );
+    let client = AppServerClient::start(in_process_start_args)
+        .await
+        .map_err(|err| {
+            anyhow::anyhow!("failed to initialize in-process app-server client: {err}")
+        })?;
 
     // An overridden endpoint may supply credentials upstream. Only reject a
     // confirmed missing login for the built-in provider's default endpoint.
@@ -1114,10 +1106,9 @@ async fn run_exec_session(args: ExecRunArgs) -> anyhow::Result<()> {
         ..thread_start_params_from_config(&config, &thread_source)
     };
     // Config can change while exec waits for stdin. Use the loaded thread's permissions.
-    let AppServerClient::InProcess(embedded_client) = &client;
     let read_permissions = async |thread: &AppServerThread| -> anyhow::Result<_> {
         let id = ThreadId::from_string(&thread.id)?;
-        Ok(embedded_client.thread_permissions(id).await?)
+        Ok(client.thread_permissions(id).await?)
     };
     let permissions;
     let (history_mode, fallback_session_configured) = if let Some(ExecCommand::Resume(args)) =
@@ -1651,7 +1642,6 @@ async fn finish_turn(
                     &notification,
                     &primary_thread_id_for_requests,
                     &task_id,
-                    None,
                 ) {
                     if let Err(err) = maybe_backfill_turn_completed_items(
                         thread_ephemeral,
@@ -1706,9 +1696,6 @@ async fn finish_turn(
                         }
                     }
                 }
-            }
-            AppServerEvent::Disconnected { message } => {
-                anyhow::bail!("app-server disconnected: {message}")
             }
             AppServerEvent::Lagged { skipped } => {
                 let message = lagged_event_warning_message(skipped);
@@ -2107,7 +2094,6 @@ fn should_process_notification(
     notification: &ServerNotification,
     thread_id: &str,
     turn_id: &str,
-    cloud_turn_started: Option<&mut bool>,
 ) -> bool {
     match notification {
         ServerNotification::ConfigWarning(_) | ServerNotification::DeprecationNotice(_) => true,
@@ -2168,10 +2154,7 @@ fn should_process_notification(
             notification.thread_id == thread_id && notification.turn_id == turn_id
         }
         ServerNotification::TurnStarted(notification) => {
-            // Cloud may deliver duplicate starts for the admitted turn.
-            notification.thread_id == thread_id
-                && notification.turn.id == turn_id
-                && !cloud_turn_started.is_some_and(|seen| std::mem::replace(seen, true))
+            notification.thread_id == thread_id && notification.turn.id == turn_id
         }
         _ => false,
     }

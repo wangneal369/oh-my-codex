@@ -1,6 +1,5 @@
 //! Forward only winning launch search choices, preserving legacy precedence and embedded pins.
 
-use super::ThreadParamsMode;
 use super::launch_overrides::is_launch_source;
 use omc_config::ConfigLayerMetadata;
 use omc_features::Feature;
@@ -8,7 +7,6 @@ use std::collections::HashMap;
 
 pub(super) fn apply_launch_override(
     enabled: &omc_features::Features,
-    thread_params_mode: ThreadParamsMode,
     effective: &toml::Value,
     origins: &HashMap<String, ConfigLayerMetadata>,
     overrides: &mut HashMap<String, serde_json::Value>,
@@ -62,17 +60,16 @@ pub(super) fn apply_launch_override(
         .into_iter()
         .find(|(key, mode)| {
             features.get(*key).and_then(toml::Value::as_bool) == Some(true)
-                && (thread_params_mode == ThreadParamsMode::Remote
-                    || if *mode == "cached" {
-                        cached
-                    } else {
-                        live && !cached
-                    })
+                && if *mode == "cached" {
+                    cached
+                } else {
+                    live && !cached
+                }
         });
     let (key, mode) = match active {
         Some(choice) => choice,
         None => {
-            if thread_params_mode == ThreadParamsMode::Embedded && (cached || live) {
+            if cached || live {
                 return;
             }
             let Some(key) = ["web_search_cached", request_key].into_iter().find(|key| {
@@ -81,15 +78,7 @@ pub(super) fn apply_launch_override(
             }) else {
                 return;
             };
-            let indexed_default_enabled = if thread_params_mode == ThreadParamsMode::Embedded {
-                enabled.enabled(Feature::WebSearchIndexedDefault)
-            } else {
-                is_launch("features.web_search_indexed_default")
-                    && features
-                        .get("web_search_indexed_default")
-                        .and_then(toml::Value::as_bool)
-                        == Some(true)
-            };
+            let indexed_default_enabled = enabled.enabled(Feature::WebSearchIndexedDefault);
             if indexed_default_enabled {
                 // Keep the default implicit so full-access turns can still promote it to live.
                 let features = overrides

@@ -34,9 +34,9 @@
 //! # Relationship to `codex-app-server-client`
 //!
 //! This module provides the low-level runtime handle ([`InProcessClientHandle`]).
-//! Higher-level callers (TUI, exec) should go through `codex-app-server-client`,
-//! which wraps this module behind a worker task with async request/response
-//! helpers, surface-specific startup policy, and bounded shutdown.
+//! Higher-level callers (TUI, exec) go through `codex-app-server-client`, which
+//! is a thin zero-task facade over this two-task runtime (`processor_handle` +
+//! `outgoing_handle`) adding typed decoding and surface-specific startup policy.
 
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -45,8 +45,11 @@ use std::io::Error as IoError;
 use std::io::ErrorKind;
 use std::io::Result as IoResult;
 use std::sync::Arc;
+use std::sync::Mutex as StdMutex;
 use std::sync::OnceLock;
 use std::sync::Weak;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use crate::config_manager::ConfigManager;
@@ -61,13 +64,10 @@ use crate::outgoing_message::ConnectionId;
 use crate::outgoing_message::OutgoingEnvelope;
 use crate::outgoing_message::OutgoingMessage;
 use crate::outgoing_message::OutgoingMessageSender;
-use crate::outgoing_message::QueuedOutgoingMessage;
 use crate::plugin_config_reload::PluginStartupConfig;
 pub use crate::startup_error::LocalStateDbStartupError;
 use crate::transport::CHANNEL_CAPACITY;
 use crate::transport::MCP_INPUT_SLOTS;
-use crate::transport::OutboundConnectionState;
-use crate::transport::route_outgoing_envelope;
 pub use bootstrap::EmbeddedNetworkPolicy;
 use omc_app_server_protocol::AgentMessageDelivery;
 use omc_app_server_protocol::ClientNotification;
@@ -80,6 +80,7 @@ use omc_app_server_protocol::JSONRPCErrorError;
 use omc_app_server_protocol::RequestId;
 use omc_app_server_protocol::Result;
 use omc_app_server_protocol::ServerNotification;
+use omc_app_server_protocol::ServerRequest;
 use omc_app_server_protocol::ThreadItemPayload;
 use omc_arg0::Arg0DispatchPaths;
 use omc_config::CloudConfigBundleLoader;
@@ -105,17 +106,20 @@ use tracing::warn;
 
 #[path = "in_process_bootstrap.rs"]
 mod bootstrap;
+#[path = "in_process_event_queue.rs"]
+mod event_queue;
 #[path = "in_process_storage.rs"]
 mod storage;
 
 const IN_PROCESS_CONNECTION_ID: ConnectionId = ConnectionId(0);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
-// Covers both bounded runtime drains plus the analytics client's 25-second best-effort flush.
-const SHUTDOWN_ACK_TIMEOUT: Duration = Duration::from_secs(35);
+const SHUTDOWN_ACK_TIMEOUT: Duration = Duration::from_secs(15);
 /// Default bounded channel capacity for in-process runtime queues.
 pub const DEFAULT_IN_PROCESS_CHANNEL_CAPACITY: usize = CHANNEL_CAPACITY;
 
 type PendingClientRequestResponse = std::result::Result<Result, JSONRPCErrorError>;
+type PendingRequestMap =
+    Arc<StdMutex<HashMap<RequestId, oneshot::Sender<PendingClientRequestResponse>>>>;
 
 fn server_notification_requires_delivery(
     client_name: &str,
@@ -236,40 +240,72 @@ pub enum InProcessServerEvent {
     Lagged { skipped: usize },
 }
 
-/// Internal message sent from [`InProcessClientHandle`] methods to the runtime task.
-///
-/// Requests carry a oneshot sender for the response. Startup notifications can
-/// acknowledge processing; ordinary notifications and server-request replies are
-/// fire-and-forget (transport errors are caught by `try_send` on the outer channel).
-enum InProcessClientMessage {
-    Request {
-        request: Box<ClientRequest>,
-        response_tx: oneshot::Sender<PendingClientRequestResponse>,
-        cancellation: tokio_util::sync::CancellationToken,
-    },
-    Notification {
-        notification: ClientNotification,
-        processed_tx: Option<oneshot::Sender<()>>,
-    },
-    ServerRequestResponse {
-        request_id: RequestId,
-        result: Result,
-    },
-    ServerRequestError {
-        request_id: RequestId,
-        error: JSONRPCErrorError,
-    },
-    Shutdown {
-        done_tx: oneshot::Sender<()>,
-    },
-}
-
 enum ProcessorCommand {
     Request(Box<ClientRequest>, tokio_util::sync::CancellationToken),
     Notification {
         notification: ClientNotification,
         processed_tx: Option<oneshot::Sender<()>>,
     },
+}
+
+enum EventSink {
+    Bounded(mpsc::Sender<InProcessServerEvent>),
+    Coalesced(event_queue::Sender),
+}
+
+enum EventReceiver {
+    Bounded(mpsc::Receiver<InProcessServerEvent>),
+    Coalesced(event_queue::Receiver),
+}
+
+impl EventReceiver {
+    async fn recv(&mut self) -> Option<InProcessServerEvent> {
+        match self {
+            Self::Bounded(rx) => rx.recv().await,
+            Self::Coalesced(rx) => rx.recv().await,
+        }
+    }
+
+    #[cfg(test)]
+    fn try_recv(&mut self) -> std::result::Result<InProcessServerEvent, mpsc::error::TryRecvError> {
+        match self {
+            Self::Bounded(rx) => rx.try_recv(),
+            Self::Coalesced(_) => panic!("try_recv is only used by bounded in-process tests"),
+        }
+    }
+
+    #[cfg(test)]
+    fn capacity(&self) -> usize {
+        match self {
+            Self::Bounded(rx) => rx.capacity(),
+            Self::Coalesced(_) => panic!("capacity is only used by bounded in-process tests"),
+        }
+    }
+}
+
+struct PendingRequestGuard {
+    pending: PendingRequestMap,
+    request_id: RequestId,
+    cancellation: tokio_util::sync::CancellationToken,
+    active: bool,
+}
+
+impl PendingRequestGuard {
+    fn disarm(&mut self) {
+        self.active = false;
+    }
+}
+
+impl Drop for PendingRequestGuard {
+    fn drop(&mut self) {
+        if self.active {
+            self.cancellation.cancel();
+            self.pending
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .remove(&self.request_id);
+        }
+    }
 }
 
 /// Effective permissions and workspace roots reported by a loaded embedded thread.
@@ -323,54 +359,131 @@ impl ThreadPermissionsReader {
 
 #[derive(Clone)]
 pub struct InProcessClientSender {
-    client_tx: mpsc::Sender<InProcessClientMessage>,
+    processor_tx: mpsc::Sender<ProcessorCommand>,
+    outgoing_message_sender: Arc<OutgoingMessageSender>,
+    pending_request_responses: PendingRequestMap,
+    closed: Arc<AtomicBool>,
 }
 
 impl InProcessClientSender {
+    fn check_open(&self) -> IoResult<()> {
+        if self.closed.load(Ordering::Acquire) || self.processor_tx.is_closed() {
+            return Err(IoError::new(
+                ErrorKind::BrokenPipe,
+                "in-process app-server runtime is closed",
+            ));
+        }
+        Ok(())
+    }
+
     pub async fn request(&self, request: ClientRequest) -> IoResult<PendingClientRequestResponse> {
+        self.check_open()?;
+        let permit = match self.processor_tx.try_reserve() {
+            Ok(permit) => permit,
+            Err(mpsc::error::TrySendError::Full(())) => {
+                self.processor_tx.reserve().await.map_err(|_| {
+                    IoError::new(
+                        ErrorKind::BrokenPipe,
+                        "in-process app-server runtime is closed",
+                    )
+                })?
+            }
+            Err(mpsc::error::TrySendError::Closed(())) => {
+                return Err(IoError::new(
+                    ErrorKind::BrokenPipe,
+                    "in-process app-server runtime is closed",
+                ));
+            }
+        };
+        self.check_open()?;
+
+        let request_id = request.id().clone();
         let (response_tx, response_rx) = oneshot::channel();
+        {
+            let mut pending = self
+                .pending_request_responses
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            match pending.entry(request_id.clone()) {
+                Entry::Vacant(entry) => {
+                    entry.insert(response_tx);
+                }
+                Entry::Occupied(_) => {
+                    return Ok(Err(invalid_request(format!(
+                        "duplicate request id: {request_id:?}"
+                    ))));
+                }
+            }
+        }
+
         let cancellation = tokio_util::sync::CancellationToken::new();
-        let _cancel_on_drop = cancellation.clone().drop_guard();
-        self.try_send_client_message(InProcessClientMessage::Request {
-            request: Box::new(request),
-            response_tx,
-            cancellation,
-        })?;
-        response_rx.await.map_err(|err| {
+        let mut guard = PendingRequestGuard {
+            pending: Arc::clone(&self.pending_request_responses),
+            request_id,
+            cancellation: cancellation.clone(),
+            active: true,
+        };
+        permit.send(ProcessorCommand::Request(Box::new(request), cancellation));
+        let result = response_rx.await.map_err(|err| {
             IoError::new(
                 ErrorKind::BrokenPipe,
                 format!("in-process request response channel closed: {err}"),
             )
-        })
+        });
+        guard.disarm();
+        result
     }
 
     pub fn notify(&self, notification: ClientNotification) -> IoResult<()> {
-        self.try_send_client_message(InProcessClientMessage::Notification {
+        self.check_open()?;
+        self.try_send_processor_command(ProcessorCommand::Notification {
             notification,
             processed_tx: None,
         })
     }
 
-    pub fn respond_to_server_request(&self, request_id: RequestId, result: Result) -> IoResult<()> {
-        self.try_send_client_message(InProcessClientMessage::ServerRequestResponse {
-            request_id,
-            result,
-        })
+    pub async fn notify_async(&self, notification: ClientNotification) -> IoResult<()> {
+        self.check_open()?;
+        self.processor_tx
+            .send(ProcessorCommand::Notification {
+                notification,
+                processed_tx: None,
+            })
+            .await
+            .map_err(|_| {
+                IoError::new(
+                    ErrorKind::BrokenPipe,
+                    "in-process app-server runtime is closed",
+                )
+            })
     }
 
-    pub fn fail_server_request(
+    pub async fn respond_to_server_request(
+        &self,
+        request_id: RequestId,
+        result: Result,
+    ) -> IoResult<()> {
+        self.check_open()?;
+        self.outgoing_message_sender
+            .notify_client_response(IN_PROCESS_CONNECTION_ID, request_id, result)
+            .await;
+        Ok(())
+    }
+
+    pub async fn fail_server_request(
         &self,
         request_id: RequestId,
         error: JSONRPCErrorError,
     ) -> IoResult<()> {
-        self.try_send_client_message(InProcessClientMessage::ServerRequestError {
-            request_id,
-            error,
-        })
+        self.check_open()?;
+        self.outgoing_message_sender
+            .notify_client_error(IN_PROCESS_CONNECTION_ID, request_id, error)
+            .await;
+        Ok(())
     }
 
-    fn try_send_client_message(&self, message: InProcessClientMessage) -> IoResult<()> {
-        match self.client_tx.try_send(message) {
+    fn try_send_processor_command(&self, command: ProcessorCommand) -> IoResult<()> {
+        match self.processor_tx.try_send(command) {
             Ok(()) => Ok(()),
             Err(mpsc::error::TrySendError::Full(_)) => Err(IoError::new(
                 ErrorKind::WouldBlock,
@@ -385,15 +498,14 @@ impl InProcessClientSender {
 }
 
 /// Handle used by an in-process client to call app-server and consume events.
-///
-/// This is the low-level runtime handle. Higher-level callers should usually go
-/// through `codex-app-server-client`, which adds worker-task buffering,
-/// request/response helpers, and surface-specific startup policy.
 pub struct InProcessClientHandle {
     client: InProcessClientSender,
     thread_permissions_reader: ThreadPermissionsReader,
-    event_rx: mpsc::Receiver<InProcessServerEvent>,
-    runtime_handle: tokio::task::JoinHandle<()>,
+    event_rx: EventReceiver,
+    processor_shutdown_tx: oneshot::Sender<()>,
+    processor_handle: tokio::task::JoinHandle<()>,
+    outgoing_shutdown_tx: oneshot::Sender<()>,
+    outgoing_handle: tokio::task::JoinHandle<()>,
     #[cfg(test)]
     _test_codex_home: Option<tempfile::TempDir>,
 }
@@ -404,77 +516,82 @@ impl InProcessClientHandle {
     }
 
     /// Sends a typed client request into the in-process runtime.
-    ///
-    /// The returned value is a transport-level `IoResult` containing either a
-    /// JSON-RPC success payload or JSON-RPC error payload. Callers must keep
-    /// request IDs unique among concurrent requests; reusing an in-flight ID
-    /// produces an `INVALID_REQUEST` response and can make request routing
-    /// ambiguous in the caller.
     pub async fn request(&self, request: ClientRequest) -> IoResult<PendingClientRequestResponse> {
         self.client.request(request).await
     }
 
     /// Sends a typed client notification into the in-process runtime.
-    ///
-    /// Notifications do not have an application-level response. Transport
-    /// errors indicate queue saturation or closed runtime.
     pub fn notify(&self, notification: ClientNotification) -> IoResult<()> {
         self.client.notify(notification)
     }
 
+    /// Sends a typed client notification, awaiting channel capacity if needed.
+    pub async fn notify_async(&self, notification: ClientNotification) -> IoResult<()> {
+        self.client.notify_async(notification).await
+    }
+
     /// Resolves a pending [`ServerRequest`](InProcessServerEvent::ServerRequest).
-    ///
-    /// This should be used only with request IDs received from the current
-    /// runtime event stream; sending arbitrary IDs has no effect on app-server
-    /// state and can mask a stuck approval flow in the caller.
-    pub fn respond_to_server_request(&self, request_id: RequestId, result: Result) -> IoResult<()> {
-        self.client.respond_to_server_request(request_id, result)
+    pub async fn respond_to_server_request(
+        &self,
+        request_id: RequestId,
+        result: Result,
+    ) -> IoResult<()> {
+        self.client
+            .respond_to_server_request(request_id, result)
+            .await
     }
 
     /// Rejects a pending [`ServerRequest`](InProcessServerEvent::ServerRequest).
-    ///
-    /// Use this when the embedder cannot satisfy a server request; leaving
-    /// requests unanswered can stall turn progress.
-    pub fn fail_server_request(
+    pub async fn fail_server_request(
         &self,
         request_id: RequestId,
         error: JSONRPCErrorError,
     ) -> IoResult<()> {
-        self.client.fail_server_request(request_id, error)
+        self.client.fail_server_request(request_id, error).await
     }
 
     /// Receives the next server event from the in-process runtime.
-    ///
-    /// Returns `None` when the runtime task exits and no more events are
-    /// available.
     pub async fn next_event(&mut self) -> Option<InProcessServerEvent> {
         self.event_rx.recv().await
     }
 
     /// Requests runtime shutdown and waits for worker termination.
-    ///
-    /// Shutdown is bounded by internal timeouts and may abort background tasks
-    /// if graceful drain does not complete in time.
     pub async fn shutdown(self) -> IoResult<()> {
+        let Self {
+            client,
+            thread_permissions_reader: _,
+            event_rx,
+            processor_shutdown_tx,
+            mut processor_handle,
+            outgoing_shutdown_tx,
+            mut outgoing_handle,
+            #[cfg(test)]
+                _test_codex_home: _,
+        } = self;
+
+        client.closed.store(true, Ordering::Release);
         // Shutdown owns the only event receiver, so nobody can drain it anymore.
-        // Unblock notification delivery before waiting for space in the client queue.
-        drop(self.event_rx);
-        let mut runtime_handle = self.runtime_handle;
-        let (done_tx, done_rx) = oneshot::channel();
+        // Unblock notification delivery before draining the processor.
+        drop(event_rx);
+        omc_rmcp_client::trace_mcp_oauth_shutdown("in_process");
 
-        if self
-            .client
-            .client_tx
-            .send(InProcessClientMessage::Shutdown { done_tx })
-            .await
-            .is_ok()
-        {
-            let _ = timeout(SHUTDOWN_ACK_TIMEOUT, done_rx).await;
+        client
+            .outgoing_message_sender
+            .cancel_all_requests(Some(internal_error(
+                "in-process app-server runtime is shutting down",
+            )))
+            .await;
+        let _ = processor_shutdown_tx.send(());
+        drop(client);
+
+        if let Err(_elapsed) = timeout(SHUTDOWN_ACK_TIMEOUT, &mut processor_handle).await {
+            processor_handle.abort();
+            let _ = processor_handle.await;
         }
-
-        if let Err(_elapsed) = timeout(SHUTDOWN_TIMEOUT, &mut runtime_handle).await {
-            runtime_handle.abort();
-            let _ = runtime_handle.await;
+        let _ = outgoing_shutdown_tx.send(());
+        if let Err(_elapsed) = timeout(SHUTDOWN_TIMEOUT, &mut outgoing_handle).await {
+            outgoing_handle.abort();
+            let _ = outgoing_handle.await;
         }
         Ok(())
     }
@@ -484,13 +601,22 @@ impl InProcessClientHandle {
     }
 }
 
-/// Starts an in-process app-server runtime and performs initialize handshake.
-///
-/// This function waits for `initialize` and `initialized` to be processed before
-/// returning the handle, so callers receive a ready-to-use runtime. Rejected
-/// initialization shuts down the runtime and returns an `InvalidData` error.
-/// Transport failures while processing `initialized` also shut down the runtime.
-pub async fn start(mut args: InProcessStartArgs) -> IoResult<InProcessClientHandle> {
+/// Starts an in-process app-server runtime with a bounded event queue and performs
+/// the initialize handshake.
+pub async fn start(args: InProcessStartArgs) -> IoResult<InProcessClientHandle> {
+    start_with_event_mode(args, /*coalesced_events*/ false).await
+}
+
+/// Starts an in-process app-server runtime with an unbounded event queue that
+/// coalesces optional MCP progress updates per active call.
+pub async fn start_coalesced(args: InProcessStartArgs) -> IoResult<InProcessClientHandle> {
+    start_with_event_mode(args, /*coalesced_events*/ true).await
+}
+
+async fn start_with_event_mode(
+    mut args: InProcessStartArgs,
+    coalesced_events: bool,
+) -> IoResult<InProcessClientHandle> {
     if let Ok(Some(err)) = check_execpolicy_for_warnings(&args.config.config_layer_stack).await {
         let (path, range) = crate::exec_policy_warning_location(&err);
         args.config_warnings.push(ConfigWarningNotification {
@@ -502,7 +628,7 @@ pub async fn start(mut args: InProcessStartArgs) -> IoResult<InProcessClientHand
     }
     let initialize = args.initialize.clone();
     // Keep embedded startup state off callers' stacks, which are smaller on Windows.
-    let client = Box::pin(start_uninitialized(args)).await?;
+    let client = Box::pin(start_uninitialized(args, coalesced_events)).await?;
 
     let initialize_response = client
         .request(ClientRequest::Initialize {
@@ -521,7 +647,7 @@ pub async fn start(mut args: InProcessStartArgs) -> IoResult<InProcessClientHand
     let initialized_result = async {
         client
             .client
-            .try_send_client_message(InProcessClientMessage::Notification {
+            .try_send_processor_command(ProcessorCommand::Notification {
                 notification: ClientNotification::Initialized,
                 processed_tx: Some(processed_tx),
             })?;
@@ -541,26 +667,10 @@ pub async fn start(mut args: InProcessStartArgs) -> IoResult<InProcessClientHand
     Ok(client)
 }
 
-async fn run_outbound_router(
-    mut outgoing_rx: mpsc::Receiver<OutgoingEnvelope>,
-    mut outbound_connections: HashMap<ConnectionId, OutboundConnectionState>,
-    mut shutdown_rx: oneshot::Receiver<()>,
-) {
-    loop {
-        tokio::select! {
-            biased;
-            _ = &mut shutdown_rx => break,
-            envelope = outgoing_rx.recv() => {
-                let Some(envelope) = envelope else {
-                    break;
-                };
-                route_outgoing_envelope(&mut outbound_connections, envelope).await;
-            }
-        }
-    }
-}
-
-async fn start_uninitialized(mut args: InProcessStartArgs) -> IoResult<InProcessClientHandle> {
+async fn start_uninitialized(
+    mut args: InProcessStartArgs,
+    coalesced_events: bool,
+) -> IoResult<InProcessClientHandle> {
     let config_manager = ConfigManager::new(
         args.config.codex_home.to_path_buf(),
         args.cli_overrides,
@@ -590,243 +700,202 @@ async fn start_uninitialized(mut args: InProcessStartArgs) -> IoResult<InProcess
         .features
         .enabled(omc_features::Feature::RuntimeAgentInstances)
         .then(omc_runtime_agent_instance::RuntimeAuthSlot::default);
-    let (client_tx, mut client_rx) = mpsc::channel::<InProcessClientMessage>(channel_capacity);
-    let (event_tx, event_rx) = mpsc::channel::<InProcessServerEvent>(channel_capacity);
+
+    let (event_sink, event_rx) = if coalesced_events {
+        let (tx, rx) = event_queue::channel(channel_capacity);
+        (EventSink::Coalesced(tx), EventReceiver::Coalesced(rx))
+    } else {
+        let (tx, rx) = mpsc::channel::<InProcessServerEvent>(channel_capacity);
+        (EventSink::Bounded(tx), EventReceiver::Bounded(rx))
+    };
+
     let thread_permissions_reader = ThreadPermissionsReader::default();
     let thread_manager = Arc::clone(&thread_permissions_reader.thread_manager);
 
-    let runtime_handle = tokio::spawn(async move {
-        let (outgoing_tx, outgoing_rx) = mpsc::channel::<OutgoingEnvelope>(channel_capacity);
-        // A client can be waiting for process/kill while nobody is polling next_event.
-        let (process_reply_tx, mut process_reply_rx) = mpsc::channel(channel_capacity);
-        let outgoing_message_sender = Arc::new(
-            OutgoingMessageSender::new(outgoing_tx).with_process_reply_sender(process_reply_tx),
-        );
+    let (outgoing_tx, mut outgoing_rx) = mpsc::channel::<OutgoingEnvelope>(channel_capacity);
+    // A client can be waiting for process/kill while nobody is polling next_event.
+    let (process_reply_tx, mut process_reply_rx) = mpsc::channel(channel_capacity);
+    let outgoing_message_sender = Arc::new(
+        OutgoingMessageSender::new(outgoing_tx).with_process_reply_sender(process_reply_tx),
+    );
 
-        let log_write_warning =
-            crate::log_write_warning::LogWriteWarningReporter::new(&outgoing_message_sender);
-        if let Some(log_db) = &args.log_db {
-            log_db.set_failure_reporter(log_write_warning.clone());
-            if log_db.has_write_failure() {
-                log_write_warning.notify_failure();
-            }
+    let log_write_warning =
+        crate::log_write_warning::LogWriteWarningReporter::new(&outgoing_message_sender);
+    if let Some(log_db) = &args.log_db {
+        log_db.set_failure_reporter(log_write_warning.clone());
+        if log_db.has_write_failure() {
+            log_write_warning.notify_failure();
         }
+    }
 
-        let (writer_tx, mut writer_rx) = mpsc::channel::<QueuedOutgoingMessage>(channel_capacity);
-        let session = Arc::new(ConnectionSessionState::new(
-            crate::transport::ConnectionOrigin::InProcess,
-        ));
+    let session = Arc::new(ConnectionSessionState::new(
+        crate::transport::ConnectionOrigin::InProcess,
+    ));
+    let routing = Arc::clone(&session.routing);
+    let client_name = args.initialize.client_info.name.clone();
+    let pending_request_responses: PendingRequestMap = Arc::new(StdMutex::new(HashMap::new()));
 
-        let outbound = OutboundConnectionState::new(
-            writer_tx,
-            Arc::clone(&session.routing),
-            /*disconnect_sender*/ None,
-        );
-        let outbound_connections = HashMap::from([(IN_PROCESS_CONNECTION_ID, outbound)]);
-        let (outbound_shutdown_tx, outbound_shutdown_rx) = oneshot::channel();
-        let mut outbound_handle = tokio::spawn(run_outbound_router(
-            outgoing_rx,
-            outbound_connections,
-            outbound_shutdown_rx,
-        ));
-
-        let processor_outgoing = Arc::clone(&outgoing_message_sender);
-        let (processor_tx, mut processor_rx) = mpsc::channel::<ProcessorCommand>(channel_capacity);
-        let mut processor_handle = tokio::spawn(async move {
-            let (startup_warnings_tx, mut startup_warnings_rx) = mpsc::unbounded_channel();
-            let processor = Arc::new(MessageProcessor::new(MessageProcessorArgs {
-                cloud_skill_provider: None,
-                outgoing: Arc::clone(&processor_outgoing),
-                arg0_paths: args.arg0_paths,
-                config: args.config,
-                startup_cwd,
-                config_manager,
-                environment_manager: args.environment_manager,
-                log_db: args.log_db,
-                state_db: args.state_db,
-                config_warnings: args.config_warnings,
-                startup_warnings_tx,
-                session_source: args.session_source,
-                auth_manager,
-                runtime_auth_slot,
-                installation_id,
-                code_mode_session_provider: None,
-                rpc_transport: AppServerRpcTransport::InProcess,
-                remote_control_handle: None,
-                plugin_startup_tasks: Some(PluginStartupConfig::Current),
-            }));
-            thread_manager.get_or_init(|| processor.thread_manager());
-            let mut thread_created_rx = processor.thread_created_receiver();
-            let mut listen_for_threads = true;
-
-            loop {
-                tokio::select! {
-                    command = processor_rx.recv() => {
-                        match command {
-                            Some(ProcessorCommand::Request(request, cancellation)) => {
-                                processor
-                                    .process_client_request(
-                                        IN_PROCESS_CONNECTION_ID,
-                                        *request,
-                                        Arc::clone(&session),
-                                        cancellation,
-                                    )
-                                    .await;
-                            }
-                            Some(ProcessorCommand::Notification { notification, processed_tx }) => {
-                                processor.process_client_notification(notification).await;
-                                if let Some(processed_tx) = processed_tx {
-                                    let _ = processed_tx.send(());
-                                }
-                            }
-                            None => {
-                                break;
-                            }
-                        }
-                    }
-                    Some(message) = startup_warnings_rx.recv(), if session.initialized() => {
-                        crate::startup_warnings::send_warning(&processor_outgoing, message).await;
-                    }
-                    created = thread_created_rx.recv(), if listen_for_threads => {
-                        match created {
-                            Ok(thread_id) => {
-                                let connection_ids = if session.initialized() {
-                                    vec![IN_PROCESS_CONNECTION_ID]
-                                } else {
-                                    Vec::<ConnectionId>::new()
-                                };
-                                processor
-                                    .try_attach_thread_listener(thread_id, connection_ids)
-                                    .await;
-                            }
-                            Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
-                                warn!("thread_created receiver lagged; skipping resync");
-                            }
-                            Err(tokio::sync::broadcast::error::RecvError::Closed) => {
-                                listen_for_threads = false;
-                            }
-                        }
-                    }
-                }
-            }
-
-            processor.clear_runtime_references();
-            processor.cancel_active_login().await;
-            processor
-                .connection_closed(IN_PROCESS_CONNECTION_ID, &session)
-                .await;
-            processor.clear_all_thread_listeners().await;
-            processor.drain_background_tasks().await;
-            processor.shutdown_threads().await;
-        });
-        let mut pending_request_responses =
-            HashMap::<RequestId, oneshot::Sender<PendingClientRequestResponse>>::new();
-        let mut shutdown_ack = None;
-        let mut pending_event: Option<(InProcessServerEvent, Option<oneshot::Sender<()>>)> = None;
+    let processor_outgoing = Arc::clone(&outgoing_message_sender);
+    let (processor_tx, mut processor_rx) = mpsc::channel::<ProcessorCommand>(channel_capacity);
+    let (processor_shutdown_tx, mut processor_shutdown_rx) = oneshot::channel::<()>();
+    let processor_handle = tokio::spawn(async move {
+        let (startup_warnings_tx, mut startup_warnings_rx) = mpsc::unbounded_channel();
+        let processor = Arc::new(MessageProcessor::new(MessageProcessorArgs {
+            cloud_skill_provider: None,
+            outgoing: Arc::clone(&processor_outgoing),
+            arg0_paths: args.arg0_paths,
+            config: args.config,
+            startup_cwd,
+            config_manager,
+            environment_manager: args.environment_manager,
+            log_db: args.log_db,
+            state_db: args.state_db,
+            config_warnings: args.config_warnings,
+            startup_warnings_tx,
+            session_source: args.session_source,
+            auth_manager,
+            runtime_auth_slot,
+            installation_id,
+            code_mode_session_provider: None,
+            rpc_transport: AppServerRpcTransport::InProcess,
+            remote_control_handle: None,
+            plugin_startup_tasks: Some(PluginStartupConfig::Current),
+        }));
+        thread_manager.get_or_init(|| processor.thread_manager());
+        let mut thread_created_rx = processor.thread_created_receiver();
+        let mut listen_for_threads = true;
 
         loop {
             tokio::select! {
-                message = client_rx.recv() => {
-                    match message {
-                        Some(InProcessClientMessage::Request { request, response_tx, cancellation }) => {
-                            let request = *request;
-                            let request_id = request.id().clone();
-                            match pending_request_responses.entry(request_id.clone()) {
-                                Entry::Vacant(entry) => {
-                                    entry.insert(response_tx);
-                                }
-                                Entry::Occupied(_) => {
-                                    let _ = response_tx.send(Err(invalid_request(format!(
-                                        "duplicate request id: {request_id:?}"
-                                    ))));
-                                    continue;
-                                }
-                            }
-
-                            match processor_tx.try_send(ProcessorCommand::Request(Box::new(request), cancellation)) {
-                                Ok(()) => {}
-                                Err(mpsc::error::TrySendError::Full(_)) => {
-                                    if let Some(response_tx) =
-                                        pending_request_responses.remove(&request_id)
-                                    {
-                                        let _ = response_tx.send(Err(JSONRPCErrorError {
-                                            code: OVERLOADED_ERROR_CODE,
-                                            message: "in-process app-server request queue is full"
-                                                .to_string(),
-                                            data: None,
-                                        }));
-                                    }
-                                }
-                                Err(mpsc::error::TrySendError::Closed(_)) => {
-                                    if let Some(response_tx) =
-                                        pending_request_responses.remove(&request_id)
-                                    {
-                                        let _ = response_tx.send(Err(internal_error(
-                                            "in-process app-server request processor is closed",
-                                        )));
-                                    }
-                                    break;
-                                }
-                            }
-                        }
-                        Some(InProcessClientMessage::Notification { notification, processed_tx }) => {
-                            match processor_tx.try_send(ProcessorCommand::Notification { notification, processed_tx }) {
-                                Ok(()) => {}
-                                Err(mpsc::error::TrySendError::Full(_)) => {
-                                    warn!("dropping in-process client notification (queue full)");
-                                }
-                                Err(mpsc::error::TrySendError::Closed(_)) => {
-                                    break;
-                                }
-                            }
-                        }
-                        Some(InProcessClientMessage::ServerRequestResponse { request_id, result }) => {
-                            outgoing_message_sender
-                                .notify_client_response(IN_PROCESS_CONNECTION_ID, request_id, result)
+                biased;
+                _ = &mut processor_shutdown_rx => break,
+                command = processor_rx.recv() => {
+                    match command {
+                        Some(ProcessorCommand::Request(request, cancellation)) => {
+                            processor
+                                .process_client_request(
+                                    IN_PROCESS_CONNECTION_ID,
+                                    *request,
+                                    Arc::clone(&session),
+                                    cancellation,
+                                )
                                 .await;
                         }
-                        Some(InProcessClientMessage::ServerRequestError { request_id, error }) => {
-                            outgoing_message_sender
-                                .notify_client_error(IN_PROCESS_CONNECTION_ID, request_id, error)
-                                .await;
-                        }
-                        Some(InProcessClientMessage::Shutdown { done_tx }) => {
-                            shutdown_ack = Some(done_tx);
-                            break;
+                        Some(ProcessorCommand::Notification { notification, processed_tx }) => {
+                            processor.process_client_notification(notification).await;
+                            if let Some(processed_tx) = processed_tx {
+                                let _ = processed_tx.send(());
+                            }
                         }
                         None => {
                             break;
                         }
                     }
                 }
-                permit = event_tx.reserve(), if pending_event.is_some() => {
-                    let Ok(permit) = permit else { break };
+                Some(message) = startup_warnings_rx.recv(), if session.initialized() => {
+                    crate::startup_warnings::send_warning(&processor_outgoing, message).await;
+                }
+                created = thread_created_rx.recv(), if listen_for_threads => {
+                    match created {
+                        Ok(thread_id) => {
+                            let connection_ids = if session.initialized() {
+                                vec![IN_PROCESS_CONNECTION_ID]
+                            } else {
+                                Vec::<ConnectionId>::new()
+                            };
+                            processor
+                                .try_attach_thread_listener(thread_id, connection_ids)
+                                .await;
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                            warn!("thread_created receiver lagged; skipping resync");
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Closed) => {
+                            listen_for_threads = false;
+                        }
+                    }
+                }
+            }
+        }
+
+        processor.clear_runtime_references();
+        processor.cancel_active_login().await;
+        processor
+            .connection_closed(IN_PROCESS_CONNECTION_ID, &session)
+            .await;
+        processor.clear_all_thread_listeners().await;
+        processor.drain_background_tasks().await;
+        processor.shutdown_threads().await;
+    });
+
+    let outgoing_pending = Arc::clone(&pending_request_responses);
+    let outgoing_responder = Arc::clone(&outgoing_message_sender);
+    let (outgoing_shutdown_tx, mut outgoing_shutdown_rx) = oneshot::channel::<()>();
+    let outgoing_handle = tokio::spawn(async move {
+        let mut pending_event: Option<(InProcessServerEvent, Option<oneshot::Sender<()>>)> = None;
+        let mut events_closed = false;
+
+        loop {
+            tokio::select! {
+                biased;
+                _ = &mut outgoing_shutdown_rx => break,
+                permit = async {
+                    match &event_sink {
+                        EventSink::Bounded(tx) => tx.reserve().await.ok(),
+                        EventSink::Coalesced(_) => unreachable!("coalesced sink never parks pending events"),
+                    }
+                }, if pending_event.is_some() => {
                     let Some((event, written)) = pending_event.take() else { continue };
-                    permit.send(event);
+                    if let Some(permit) = permit {
+                        permit.send(event);
+                    } else {
+                        events_closed = true;
+                    }
                     if let Some(written) = written {
                         let _ = written.send(());
                     }
                 }
-                queued_message = async {
+                envelope = async {
                     tokio::select! {
-                        reply = process_reply_rx.recv() => match reply {
-                            Some(OutgoingEnvelope::ToConnection { message, write_complete_tx, .. }) => {
-                                Some(QueuedOutgoingMessage { message, write_complete_tx })
-                            }
-                            Some(OutgoingEnvelope::Broadcast { .. }) => unreachable!("replies are connection scoped"),
-                            None => None,
-                        },
+                        reply = process_reply_rx.recv() => reply,
                         // Leave ordinary replies and events queued until the pending event fits.
-                        event = writer_rx.recv(), if pending_event.is_none() => event,
+                        msg = outgoing_rx.recv(), if pending_event.is_none() => msg,
                     }
                 } => {
-                    let Some(queued_message) = queued_message else {
+                    let Some(envelope) = envelope else {
                         break;
                     };
-                    let outgoing_message = queued_message.message;
+                    let (outgoing_message, write_complete_tx) = match envelope {
+                        OutgoingEnvelope::ToConnection {
+                            connection_id,
+                            mut message,
+                            write_complete_tx,
+                        } => {
+                            if connection_id != IN_PROCESS_CONNECTION_ID
+                                || !routing.filter_in_process_message(/*is_broadcast*/ false, &mut message)
+                            {
+                                if let Some(tx) = write_complete_tx {
+                                    let _ = tx.send(());
+                                }
+                                continue;
+                            }
+                            (message, write_complete_tx)
+                        }
+                        OutgoingEnvelope::Broadcast { mut message } => {
+                            if !routing.filter_in_process_message(/*is_broadcast*/ true, &mut message) {
+                                continue;
+                            }
+                            (message, None)
+                        }
+                    };
+
                     match outgoing_message {
                         OutgoingMessage::Response(response) => {
-                            if let Some(response_tx) = pending_request_responses.remove(&response.id) {
+                            let response_tx = outgoing_pending
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                .remove(&response.id);
+                            if let Some(response_tx) = response_tx {
                                 let result = serde_json::to_value(response.result).map_err(|err| {
                                     internal_error(format!("failed to serialize response: {err}"))
                                 });
@@ -839,7 +908,11 @@ async fn start_uninitialized(mut args: InProcessStartArgs) -> IoResult<InProcess
                             }
                         }
                         OutgoingMessage::Error(error) => {
-                            if let Some(response_tx) = pending_request_responses.remove(&error.id) {
+                            let response_tx = outgoing_pending
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                .remove(&error.id);
+                            if let Some(response_tx) = response_tx {
                                 let _ = response_tx.send(Err(error.error));
                             } else {
                                 warn!(
@@ -849,117 +922,191 @@ async fn start_uninitialized(mut args: InProcessStartArgs) -> IoResult<InProcess
                             }
                         }
                         OutgoingMessage::Request(request) => {
-                            // Send directly to avoid cloning; on failure the
-                            // original value is returned inside the error.
-                            if let Err(send_error) = event_tx
-                                .try_send(InProcessServerEvent::ServerRequest(Box::new(request)))
+                            if let ServerRequest::ChatgptAuthTokensRefresh { request_id, .. } =
+                                &request
                             {
-                                let (error, inner) = match send_error {
-                                    mpsc::error::TrySendError::Full(inner) => (
+                                outgoing_responder
+                                    .notify_client_error(
+                                        IN_PROCESS_CONNECTION_ID,
+                                        request_id.clone(),
                                         JSONRPCErrorError {
-                                            code: OVERLOADED_ERROR_CODE,
-                                            message:
-                                                "in-process server request queue is full".to_string(),
+                                            code: -32000,
+                                            message: "chatgpt auth token refresh is not supported for in-process app-server clients"
+                                                .to_string(),
                                             data: None,
                                         },
-                                        inner,
-                                    ),
-                                    mpsc::error::TrySendError::Closed(inner) => (
+                                    )
+                                    .await;
+                            } else if events_closed {
+                                outgoing_responder
+                                    .notify_client_error(
+                                        IN_PROCESS_CONNECTION_ID,
+                                        request.id().clone(),
                                         internal_error(
                                             "in-process server request consumer is closed",
                                         ),
-                                        inner,
-                                    ),
-                                };
-                                let request_id = match inner {
-                                    InProcessServerEvent::ServerRequest(req) => req.id().clone(),
-                                    _ => unreachable!("we just sent a ServerRequest variant"),
-                                };
-                                outgoing_message_sender
-                                    .notify_client_error(IN_PROCESS_CONNECTION_ID, request_id, error)
+                                    )
                                     .await;
+                            } else {
+                                match &event_sink {
+                                    EventSink::Coalesced(tx) => {
+                                        if let Err(mpsc::error::SendError(inner)) =
+                                            tx.send(InProcessServerEvent::ServerRequest(Box::new(request)))
+                                        {
+                                            events_closed = true;
+                                            let request_id = match inner {
+                                                InProcessServerEvent::ServerRequest(req) => req.id().clone(),
+                                                _ => unreachable!("we just sent a ServerRequest variant"),
+                                            };
+                                            outgoing_responder
+                                                .notify_client_error(
+                                                    IN_PROCESS_CONNECTION_ID,
+                                                    request_id,
+                                                    internal_error(
+                                                        "in-process server request consumer is closed",
+                                                    ),
+                                                )
+                                                .await;
+                                        }
+                                    }
+                                    EventSink::Bounded(tx) => {
+                                        if let Err(send_error) = tx
+                                            .try_send(InProcessServerEvent::ServerRequest(Box::new(request)))
+                                        {
+                                            let (error, inner) = match send_error {
+                                                mpsc::error::TrySendError::Full(inner) => (
+                                                    JSONRPCErrorError {
+                                                        code: OVERLOADED_ERROR_CODE,
+                                                        message:
+                                                            "in-process server request queue is full"
+                                                                .to_string(),
+                                                        data: None,
+                                                    },
+                                                    inner,
+                                                ),
+                                                mpsc::error::TrySendError::Closed(inner) => {
+                                                    events_closed = true;
+                                                    (
+                                                        internal_error(
+                                                            "in-process server request consumer is closed",
+                                                        ),
+                                                        inner,
+                                                    )
+                                                }
+                                            };
+                                            let request_id = match inner {
+                                                InProcessServerEvent::ServerRequest(req) => req.id().clone(),
+                                                _ => unreachable!("we just sent a ServerRequest variant"),
+                                            };
+                                            outgoing_responder
+                                                .notify_client_error(
+                                                    IN_PROCESS_CONNECTION_ID,
+                                                    request_id,
+                                                    error,
+                                                )
+                                                .await;
+                                        }
+                                    }
+                                }
                             }
                         }
                         OutgoingMessage::AppServerNotification(envelope) => {
                             let notification = envelope.notification;
-                            if matches!(notification, ServerNotification::McpToolCallProgress(_))
-                                && event_tx.capacity() <= MCP_INPUT_SLOTS
-                            {
-                                continue;
-                            }
-                            if server_notification_requires_delivery(
-                                &args.initialize.client_info.name,
-                                &notification,
-                            ) {
-                                pending_event = Some((
-                                    InProcessServerEvent::ServerNotification(Box::new(notification)),
-                                    queued_message.write_complete_tx,
-                                ));
-                                continue;
-                            }
-                            if let Err(send_error) =
-                                event_tx.try_send(InProcessServerEvent::ServerNotification(
-                                    Box::new(notification),
-                                ))
-                            {
-                                match send_error {
-                                    mpsc::error::TrySendError::Full(_) => {
-                                        warn!("dropping in-process server notification (queue full)");
-                                        continue;
+                            if !events_closed {
+                                match &event_sink {
+                                    EventSink::Coalesced(tx) => {
+                                        if tx
+                                            .send(InProcessServerEvent::ServerNotification(
+                                                Box::new(notification),
+                                            ))
+                                            .is_err()
+                                        {
+                                            events_closed = true;
+                                        }
                                     }
-                                    mpsc::error::TrySendError::Closed(_) => {
-                                        break;
+                                    EventSink::Bounded(tx) => {
+                                        let reserved_slots = match &notification {
+                                            ServerNotification::ThreadSearchPartial(_) => Some(1),
+                                            ServerNotification::McpToolCallProgress(_) => {
+                                                Some(MCP_INPUT_SLOTS)
+                                            }
+                                            _ => None,
+                                        };
+                                        if reserved_slots
+                                            .is_some_and(|slots| tx.capacity() <= slots)
+                                        {
+                                            if let Some(tx) = write_complete_tx {
+                                                let _ = tx.send(());
+                                            }
+                                            continue;
+                                        }
+                                        if server_notification_requires_delivery(
+                                            &client_name,
+                                            &notification,
+                                        ) {
+                                            pending_event = Some((
+                                                InProcessServerEvent::ServerNotification(Box::new(
+                                                    notification,
+                                                )),
+                                                write_complete_tx,
+                                            ));
+                                            continue;
+                                        }
+                                        if let Err(send_error) = tx.try_send(
+                                            InProcessServerEvent::ServerNotification(Box::new(
+                                                notification,
+                                            )),
+                                        ) {
+                                            match send_error {
+                                                mpsc::error::TrySendError::Full(_) => {
+                                                    warn!(
+                                                        "dropping in-process server notification (queue full)"
+                                                    );
+                                                }
+                                                mpsc::error::TrySendError::Closed(_) => {
+                                                    events_closed = true;
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                    if let Some(write_complete_tx) = queued_message.write_complete_tx {
+                    if let Some(write_complete_tx) = write_complete_tx {
                         let _ = write_complete_tx.send(());
                     }
                 }
             }
         }
 
-        omc_rmcp_client::trace_mcp_oauth_shutdown("in_process");
         drop(pending_event);
-        drop(writer_rx);
-        drop(process_reply_rx);
-        drop(processor_tx);
-        outgoing_message_sender
-            .cancel_all_requests(Some(internal_error(
-                "in-process app-server runtime is shutting down",
-            )))
-            .await;
-        // Detached processor work can retain outgoing senders, so channel
-        // closure alone cannot be used to shut down the outbound router.
-        drop(outgoing_message_sender);
-        for (_, response_tx) in pending_request_responses {
+        let remaining: Vec<_> = {
+            let mut pending = outgoing_pending
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            pending.drain().collect()
+        };
+        for (_, response_tx) in remaining {
             let _ = response_tx.send(Err(internal_error(
                 "in-process app-server runtime is shutting down",
             )));
         }
-
-        if let Err(_elapsed) = timeout(SHUTDOWN_TIMEOUT, &mut processor_handle).await {
-            processor_handle.abort();
-            let _ = processor_handle.await;
-        }
-        let _ = outbound_shutdown_tx.send(());
-        if let Err(_elapsed) = timeout(SHUTDOWN_TIMEOUT, &mut outbound_handle).await {
-            outbound_handle.abort();
-            let _ = outbound_handle.await;
-        }
-
-        if let Some(done_tx) = shutdown_ack {
-            let _ = done_tx.send(());
-        }
     });
 
     Ok(InProcessClientHandle {
-        client: InProcessClientSender { client_tx },
+        client: InProcessClientSender {
+            processor_tx,
+            outgoing_message_sender,
+            pending_request_responses,
+            closed: Arc::new(AtomicBool::new(false)),
+        },
         thread_permissions_reader,
         event_rx,
-        runtime_handle,
+        processor_shutdown_tx,
+        processor_handle,
+        outgoing_shutdown_tx,
+        outgoing_handle,
         #[cfg(test)]
         _test_codex_home: None,
     })
@@ -1176,49 +1323,35 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn in_process_outbound_router_shutdown_does_not_wait_for_retained_sender() {
-        let (outgoing_tx, outgoing_rx) = mpsc::channel(/*buffer*/ 1);
-        let retained_outgoing_tx = outgoing_tx.clone();
-        drop(outgoing_tx);
-
-        let (shutdown_tx, shutdown_rx) = oneshot::channel();
-        let mut outbound_handle = tokio::spawn(run_outbound_router(
-            outgoing_rx,
-            HashMap::new(),
-            shutdown_rx,
-        ));
-
-        assert!(!retained_outgoing_tx.is_closed());
-        shutdown_tx
-            .send(())
-            .expect("outbound router should accept explicit shutdown");
-        timeout(SHUTDOWN_TIMEOUT, &mut outbound_handle)
-            .await
-            .expect("outbound router should not wait for its retained sender")
-            .expect("outbound router should complete successfully");
-        assert!(retained_outgoing_tx.is_closed());
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn in_process_shutdown_waits_for_analytics_flush_budget() {
-        let (client_tx, mut client_rx) = mpsc::channel(/*buffer*/ 1);
+    async fn in_process_shutdown_waits_for_processor_drain() {
+        let (processor_tx, _processor_rx) = mpsc::channel(/*buffer*/ 1);
+        let (outgoing_tx, _outgoing_rx) = mpsc::channel(/*buffer*/ 1);
         let (_event_tx, event_rx) = mpsc::channel(/*buffer*/ 1);
+        let (processor_shutdown_tx, processor_shutdown_rx) = oneshot::channel();
+        let (outgoing_shutdown_tx, outgoing_shutdown_rx) = oneshot::channel();
         let completed = Arc::new(AtomicBool::new(false));
-        let runtime_completed = Arc::clone(&completed);
-        let runtime_handle = tokio::spawn(async move {
-            let done_tx = match client_rx.recv().await {
-                Some(InProcessClientMessage::Shutdown { done_tx }) => done_tx,
-                _ => panic!("expected in-process shutdown request"),
-            };
-            tokio::time::sleep(SHUTDOWN_TIMEOUT + SHUTDOWN_TIMEOUT + Duration::from_secs(24)).await;
-            runtime_completed.store(true, Ordering::Release);
-            let _ = done_tx.send(());
+        let processor_completed = Arc::clone(&completed);
+        let processor_handle = tokio::spawn(async move {
+            let _ = processor_shutdown_rx.await;
+            tokio::time::sleep(SHUTDOWN_TIMEOUT + Duration::from_secs(2)).await;
+            processor_completed.store(true, Ordering::Release);
+        });
+        let outgoing_handle = tokio::spawn(async move {
+            let _ = outgoing_shutdown_rx.await;
         });
         let client = InProcessClientHandle {
-            client: InProcessClientSender { client_tx },
+            client: InProcessClientSender {
+                processor_tx,
+                outgoing_message_sender: Arc::new(OutgoingMessageSender::new(outgoing_tx)),
+                pending_request_responses: Arc::new(StdMutex::new(HashMap::new())),
+                closed: Arc::new(AtomicBool::new(false)),
+            },
             thread_permissions_reader: ThreadPermissionsReader::default(),
-            event_rx,
-            runtime_handle,
+            event_rx: EventReceiver::Bounded(event_rx),
+            processor_shutdown_tx,
+            processor_handle,
+            outgoing_shutdown_tx,
+            outgoing_handle,
             _test_codex_home: None,
         };
 
@@ -1622,7 +1755,7 @@ mod tests {
             assert!(request.as_mut().now_or_never().is_none());
             queued_requests.push(request);
         }
-        assert_eq!(sender.client_tx.capacity(), 0);
+        assert_eq!(sender.processor_tx.capacity(), 0);
 
         // Only advance time after the real requests have filled both queues.
         tokio::time::pause();

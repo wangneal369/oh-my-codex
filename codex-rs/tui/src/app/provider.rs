@@ -126,15 +126,10 @@ pub(super) fn handle(app: &mut App, tui: &mut Tui, server: &AppServerSession, ev
         } => {
             let tx = app.app_event_tx.clone();
             let handle = server.request_handle();
-            let offline = app.reconnect.offline;
             tokio::spawn(async move {
-                let result = if offline {
-                    Err("Reconnect to the app server to browse model providers.".into())
-                } else {
-                    tokio::select! {
-                        _ = dismissed.changed() => return,
-                        result = rpc::list_providers(&handle) => result,
-                    }
+                let result = tokio::select! {
+                    _ = dismissed.changed() => return,
+                    result = rpc::list_providers(&handle) => result,
                 };
                 tx.send(AppEvent::Provider(Event::Loaded {
                     backend,

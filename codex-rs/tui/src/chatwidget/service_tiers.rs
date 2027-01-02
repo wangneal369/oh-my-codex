@@ -2,8 +2,6 @@
 
 use super::ChatWidget;
 use crate::app_command::AppCommand;
-use crate::app_event::AppEvent;
-use crate::app_server_session::ThreadSettingsOwner;
 use crate::bottom_pane::slash_commands::ServiceTierCommand;
 use crate::service_tier_resolution;
 use crate::status::StatusAccountDisplay;
@@ -60,19 +58,6 @@ impl ChatWidget {
     }
 
     pub(crate) fn toggle_service_tier_from_ui(&mut self, command: ServiceTierCommand) {
-        if self.thread_params_mode.settings_owner() == ThreadSettingsOwner::Server {
-            if let Some(thread_id) = self.thread_id {
-                self.app_event_tx.send(AppEvent::ToggleCloudServiceTier {
-                    thread_id,
-                    tier: command.id,
-                });
-            } else {
-                self.add_error_message(
-                    "Open the Cloud conversation before choosing a speed.".into(),
-                );
-            }
-            return;
-        }
         let next_tier = if self.current_service_tier() == Some(command.id.as_str()) {
             Some(SERVICE_TIER_DEFAULT_REQUEST_VALUE.to_string())
         } else {
@@ -187,13 +172,8 @@ impl ChatWidget {
         )
     }
 
-    // Cloud stages one selection per thread, shared across collaboration modes.
     pub(super) fn persistent_effort_mode(&self) -> super::ModeKind {
-        if self.thread_params_mode == crate::ThreadParamsMode::Cloud {
-            super::ModeKind::Default
-        } else {
-            self.active_mode_kind()
-        }
+        self.active_mode_kind()
     }
 
     pub(super) fn selected_model_and_effort(&self) -> (String, Option<ReasoningEffort>) {
@@ -215,11 +195,6 @@ impl ChatWidget {
     }
 
     pub(super) fn refresh_effective_service_tier(&mut self) {
-        if self.thread_params_mode.settings_owner() == ThreadSettingsOwner::Server {
-            self.effective_service_tier
-                .clone_from(&self.config.service_tier);
-            return;
-        }
         self.effective_service_tier = self.service_tier_for(self.current_model());
     }
 

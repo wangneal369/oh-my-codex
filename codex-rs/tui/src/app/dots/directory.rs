@@ -91,10 +91,7 @@ impl State {
 
 impl App {
     pub(in crate::app) fn discover_dot_for_agents(&mut self, server: &AppServerSession) {
-        if !self.config.features.enabled(Feature::TuiDots)
-            || self.reconnect.offline
-            || !matches!(self.app_server_target, AppServerTarget::Embedded)
-        {
+        if !self.config.features.enabled(Feature::TuiDots) {
             return;
         }
         let id = Uuid::new_v4();

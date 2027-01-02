@@ -42,11 +42,7 @@ async fn viewed_image_links_follow_workspace_locality() -> Result<()> {
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let local_links = !crate::terminal_capabilities::is_ssh_session();
     let owner = crate::test_support::local_image_uri(&path);
-    for (target, owner, linked) in [
-        (AppServerTarget::Embedded, None, false),
-        (AppServerTarget::Embedded, Some(&owner), local_links),
-    ] {
-        app.app_server_target = target;
+    for (owner, linked) in [(None, false), (Some(&owner), local_links)] {
         let cell = history_cell::new_view_image_tool_call(
             "view".into(),
             omc_utils_path_uri::LegacyAppPathString::from_path(&path),

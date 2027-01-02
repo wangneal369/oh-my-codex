@@ -171,7 +171,6 @@ pub(super) async fn prepare(
     cli_overrides: Vec<(String, toml::Value)>,
     loader_overrides: LoaderOverrides,
     strict_config: bool,
-    target: &AppServerTarget,
     arg0_paths: &Arg0DispatchPaths,
     mut source_bundle: CloudConfigBundleLoader,
     embedded_network_policy: &omc_app_server_client::EmbeddedNetworkPolicy,
@@ -179,7 +178,7 @@ pub(super) async fn prepare(
     let mut source_cwd = source.cwd.clone();
     let mut untrusted = source.active_project.is_untrusted();
     if let Some(id_or_name) = cli.fork_session_id.as_deref() {
-        let prepared = if should_load_configured_environments(&loader_overrides, target) {
+        let prepared = if should_load_configured_environments(&loader_overrides) {
             EnvironmentManager::prepare_from_codex_home(&source.codex_home).await
         } else {
             EnvironmentManager::prepare_from_env().await
@@ -197,16 +196,11 @@ pub(super) async fn prepare(
                 .bind(settings.http_client_factory(&source.application_network_policy))
                 .with_sensitive_header_protection(),
         )?;
-        let mut lookup_target = target.clone();
-        let client = Box::pin(start_app_server(
-            &mut lookup_target,
-            settings,
+        let mut lookup_config = source.clone();
+        lookup_config.analytics_enabled = Some(false);
+        let client = Box::pin(start_embedded_app_server(
             arg0_paths.clone(),
-            || {
-                let mut lookup_config = source.clone();
-                lookup_config.analytics_enabled = Some(false);
-                Ok(lookup_config)
-            },
+            lookup_config,
             cli_overrides.clone(),
             loader_overrides.clone(),
             strict_config,
@@ -216,11 +210,7 @@ pub(super) async fn prepare(
             &mut omc_app_server_client::EmbeddedStorage::default(),
         ))
         .await?;
-        let mut lookup = AppServerSession::new(
-            crate::backend_id::BackendId::new(),
-            client,
-            lookup_target.thread_params_mode(),
-        );
+        let mut lookup = AppServerSession::new(crate::backend_id::BackendId::new(), client);
         let resolved = async {
             let target = lookup_session_target_with_app_server(
                 crate::resume_picker::SessionPickerAction::Fork,
@@ -242,23 +232,7 @@ pub(super) async fn prepare(
         if cli.cwd.is_none() {
             let cwd = latest_thread_cwd(thread.path, PathBuf::from(thread.cwd.into_string())).await;
             let cwd = AbsolutePathBuf::from_absolute_path(cwd)?;
-            let bootstrap = load_bootstrap_config_or_exit(
-                &source.codex_home,
-                Some(&cwd),
-                cli_overrides.clone(),
-                loader_overrides.clone(),
-                strict_config,
-                CloudConfigBundleLoader::default(),
-            )
-            .await;
-            source_bundle = cloud_config_bundle_for_app_server_target(
-                target,
-                &bootstrap,
-                &source.codex_home,
-                embedded_network_policy,
-                source_bundle.config_server_resolution(),
-            )
-            .await?;
+            source_bundle = CloudConfigBundleLoader::default();
             let effective = load_bootstrap_config_or_exit(
                 &source.codex_home,
                 Some(&cwd),
@@ -315,26 +289,7 @@ pub(super) async fn prepare(
         source_cwd,
         recovery,
     };
-    let destination = AbsolutePathBuf::from_absolute_path(managed.checkout.cwd.clone())?;
-    let bootstrap = load_config_toml_with_layer_stack(
-        &source.codex_home,
-        Some(&destination),
-        cli_overrides.clone(),
-        omc_config::ConfigLoadOptions {
-            loader_overrides: loader_overrides.clone(),
-            strict_config,
-            cloud_config_bundle: CloudConfigBundleLoader::default(),
-        },
-    )
-    .await?;
-    let bundle = cloud_config_bundle_for_app_server_target(
-        target,
-        &bootstrap,
-        &source.codex_home,
-        embedded_network_policy,
-        source_bundle.config_server_resolution(),
-    )
-    .await?;
+    let bundle = CloudConfigBundleLoader::default();
     managed
         .check_source_policy(
             &cli_overrides,

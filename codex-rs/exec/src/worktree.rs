@@ -27,7 +27,7 @@ pub(super) async fn fork_source(
         network.policy.bind(config.http_client_factory()),
     )
     .await?;
-    let client = InProcessAppServerClient::start(InProcessClientStartArgs {
+    let client = AppServerClient::start(InProcessClientStartArgs {
         required_human_approval: false,
         arg0_paths: arg0_paths.clone(),
         config: std::sync::Arc::new(config.clone()),
@@ -53,7 +53,6 @@ pub(super) async fn fork_source(
         channel_capacity: DEFAULT_IN_PROCESS_CHANNEL_CAPACITY,
     })
     .await?;
-    let client = AppServerClient::InProcess(client);
     let result = async {
         let lookup = crate::cli::ResumeArgs {
             prompt_options: Default::default(),

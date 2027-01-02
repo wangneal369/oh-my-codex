@@ -4,7 +4,6 @@
 
 use super::backend_sessions::BackendSessions;
 use super::*;
-use crate::app_server_session::ThreadParamsMode;
 use crate::backend_id::ThreadKey;
 
 const MAX_VISITS: usize = 100;
@@ -125,7 +124,6 @@ impl App {
             return false;
         };
         if self.thread_ledger.current_mut().chat_widget.fork_in_progress
-            || self.reconnect.offline
             || !self.key_chord_contexts(tui).allows_view_navigation()
             || (tui.is_owned_screen()
                 && self.main_screen().is_none()
@@ -196,9 +194,6 @@ impl App {
             // the remaining visits reachable after this partial traversal.
             if let Some(reached) = self.main_destination().filter(|view| *view != current) {
                 self.navigation.arrive(index, reached);
-                if let Some(server) = overview_owner.and_then(|owner| backends.session(owner)) {
-                    self.cancel_cloud_inventory_refresh(server).await;
-                }
             }
             tui.frame_requester().schedule_frame();
             break;
@@ -313,10 +308,7 @@ impl App {
         // also contain a visit to that same child as a standalone task.
         let reattach_child =
             self.thread_ledger.current_key() == Some(server.backend_id().thread(id));
-        if !reattach_child
-            && server.backend_id() == owner
-            && server.thread_params_mode() != ThreadParamsMode::Cloud
-        {
+        if !reattach_child && server.backend_id() == owner {
             let control =
                 crate::boxed_future!(self.select_agents_overview_thread(tui, server, id)).await?;
             if matches!(control, AppRunControl::Continue)

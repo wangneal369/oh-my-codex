@@ -86,7 +86,7 @@ impl App {
         let explicit_input = matches!(event, TuiEvent::Key(_))
             || matches!(&event, TuiEvent::Mouse(mouse) if mouse.kind != crossterm::event::MouseEventKind::Moved);
         let interaction_active = matches!(&self.overlay, Some(Overlay::Transcript(overlay)) if overlay.has_active_interaction());
-        if interaction_active || (self.is_offline() && !self.thread_ledger.current_mut().backtrack.overlay_preview_active) {
+        if interaction_active {
             self.overlay_forward_event(tui, event)?;
         } else if self.thread_ledger.current_mut().backtrack.overlay_preview_active {
             self.handle_backtrack_preview_event(tui, event)?;
@@ -212,9 +212,7 @@ impl App {
         }
         match (key.code, key.kind) {
             (KeyCode::Enter, KeyEventKind::Press) if self.thread_ledger.current_mut().backtrack.base_id.is_some() => {
-                if !self.is_offline() {
-                    self.overlay_confirm_backtrack(tui);
-                }
+                self.overlay_confirm_backtrack(tui);
             }
             (KeyCode::Esc, KeyEventKind::Press) => {
                 self.cancel_transcript_browsing(tui);

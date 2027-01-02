@@ -5,7 +5,6 @@
 
 pub(crate) use self::agents_overview::PendingWorktree;
 pub(crate) use self::conversation_workspace::DraftCommandCenter;
-use crate::AppServerTarget;
 use crate::app_backtrack::BacktrackState;
 use crate::app_command::AppCommand;
 use crate::app_event::AppEvent;
@@ -201,7 +200,6 @@ mod agents_overview_archive;
 mod agents_overview_details;
 pub(crate) mod agents_overview_discovery;
 pub(crate) mod agents_overview_pins;
-mod agents_overview_preload;
 mod agents_overview_threads;
 mod agents_overview_usage;
 mod agents_overview_view;
@@ -213,21 +211,13 @@ pub(crate) mod app_server_requests;
 mod app_server_thread_ownership;
 mod backend_banner_fallback;
 mod backend_events;
-pub(crate) mod backend_preferences;
 mod backend_registry;
 mod backend_threads;
 use backend_threads::BackendThreads;
 pub(crate) mod backend_selection;
 pub(crate) mod backend_sessions;
 mod background_requests;
-mod cloud_environments;
-mod cloud_open;
-mod cloud_rows;
-mod cloud_switch_wait;
-mod cloud_task_reads;
 mod dynamic_tool_tasks;
-#[cfg(test)]
-pub(crate) use cloud_switch_wait::wait_for_cloud_switch;
 mod composer_hints;
 mod config_panel;
 mod config_persistence;
@@ -272,7 +262,6 @@ mod realtime_delivery;
 mod realtime_settings;
 mod reasoning_replay;
 mod recap;
-mod reconnect;
 mod replay_filter;
 mod resize_reflow;
 mod resume_config;
@@ -285,7 +274,6 @@ pub(crate) use right_click_paste::PasteEnvironment;
 mod pane_motion;
 mod safety_buffering;
 mod safety_recourse;
-mod server_version_notice;
 mod session_lifecycle;
 mod session_picker;
 mod side;
@@ -614,7 +602,6 @@ pub(crate) struct App {
     pub(crate) config: Config,
     realtime_call_client: Arc<crate::realtime_call::Client>,
     pub(crate) local_settings: crate::local_settings::LocalSettings,
-    backend_preference_context: backend_selection::BackendPreferenceContext,
     launch_cwd: PathBuf,
     /// Resume anchor selected by `/cd`; ordinary resumes retain the immutable launch cwd.
     runtime_working_directory_override: Option<PathBuf>,
@@ -648,8 +635,6 @@ pub(crate) struct App {
     tui_log_dir: crate::session_logs::LogSource,
     feedback_audience: FeedbackAudience,
     environment_manager: Arc<EnvironmentManager>,
-    app_server_target: AppServerTarget,
-    reconnect: reconnect::ReconnectState,
     pending_right_click_paste: Option<right_click_paste::PendingPaste>,
     right_click_paste_environment: right_click_paste::PasteEnvironment,
     /// Set when the user confirms an update; propagated on exit.
@@ -850,9 +835,6 @@ impl App {
         app_server: &AppServerSession,
         mut event: TuiEvent,
     ) -> Option<IncomingEvent> {
-        if matches!(event, TuiEvent::Resume) {
-            self.cancel_cloud_selection();
-        }
         #[cfg(unix)]
         if let Some(message) = tui.event_broker.take_suspend_timeout_message() {
             self.thread_ledger
@@ -911,13 +893,9 @@ impl App {
             peer.transcript_view.document_links =
                 previews && peer.chat_widget.has_preview_workspace();
         }
-        // A popup can temporarily own input while Cloud is streaming. Retained
-        // rows still need their file targets when the popup closes.
-        let mode = app_server.thread_params_mode();
-        let render_links = self.thread_ledger.current_mut().transcript_view.document_links
-            || (mode == crate::ThreadParamsMode::Cloud && self.side_retention_enabled(tui));
+        let render_links = self.thread_ledger.current_mut().transcript_view.document_links;
         crate::markdown_render::preferences::set_document_links(
-            crate::markdown_render::preferences::DocumentLinks::for_session(mode, render_links),
+            crate::markdown_render::preferences::DocumentLinks::for_session(render_links),
         );
         let view = self.thread_ledger.current_mut();
         view.transcript_view
@@ -1087,22 +1065,6 @@ impl App {
         if self.handle_rendered_selection_event(tui, &selection_event)? {
             return Ok(InputTarget::Handled);
         }
-        // Reserve the advertised retry key before either command center routes list chords.
-        if let TuiEvent::Key(key) = event
-            && crate::key_hint::ctrl(KeyCode::Char('r')).is_press(*key)
-            && self.overlay.is_none()
-            && self.can_retry_reconnect()
-            && self.agents_overview_has_focus()
-            && !self.key_chord_matcher.is_pending()
-            && self.agents_overview.view_state.lock().is_ok_and(|state| {
-                state.rename_target.is_none()
-                    || !state.input.is_vim_enabled()
-                    || state.input.uses_vim_insert_cursor()
-            })
-        {
-            self.retry_reconnect();
-            return Ok(InputTarget::Handled);
-        }
         if self.workspace_center_owns_input() {
             match event {
                 TuiEvent::Key(key) => {
@@ -1144,17 +1106,6 @@ impl App {
                 .borrow_mut()
                 .pause_clock();
         }
-        if self.reconnect.offline
-            && self.conversation_focus_available(tui)
-            && let TuiEvent::Key(key) = selection_event.as_ref()
-            && crate::text_selection::is_copy_key(*key)
-            && self.focused_document().is_some_and(|doc| {
-                doc.backend == app_server.backend_id() && doc.owns_interaction_key(*key)
-            })
-        {
-            self.cancel_pending_key_chord();
-            return Ok(InputTarget::Document(input.event, input.base_command_copy));
-        }
         let transcript_owns_input = match (selection_event.as_ref(), &self.overlay) {
             (TuiEvent::Key(key), Some(overlay)) => overlay
                 .input_transcript()
@@ -1184,41 +1135,6 @@ impl App {
             self.cancel_pending_key_chord();
             return Ok(InputTarget::Handled);
         }
-        if self.reconnect.offline
-            && !transcript_owns_input
-            && self.chooser_focus() != Some(sidebar::PaneFocus::Sidebar)
-            && !self.thread_ledger.current_mut().chat_widget.keymap_contexts().is_warnings()
-            && !self
-                .thread_ledger.current_mut().chat_widget
-                .active_view_accepts_input_when_disconnected()
-            && let TuiEvent::Key(key) = event
-            && matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat)
-            && let KeyCode::Char(character) = key.code
-        {
-            if key.modifiers.contains(KeyModifiers::CONTROL)
-                && (character.eq_ignore_ascii_case(&'c')
-                    || (character.eq_ignore_ascii_case(&'d')
-                        && self.thread_ledger.current_mut().chat_widget.composer_is_empty()
-                        && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()))
-            {
-                if self.thread_ledger.current_mut().chat_widget.consume_view_transition_key_event(*key) {
-                    return Ok(InputTarget::Handled);
-                }
-                return Ok(InputTarget::Exit);
-            }
-            if crate::key_hint::ctrl(KeyCode::Char('r')).is_press(*key)
-                && self.overlay.is_none()
-                && self.can_retry_reconnect()
-                && !self.key_chord_matcher.is_pending()
-                && self.thread_ledger.current_mut().chat_widget.accepts_reconnect_shortcut()
-                && !self
-                    .thread_ledger.current_mut().chat_widget
-                    .active_view_is(agents_overview::AGENTS_OVERVIEW_VIEW_ID)
-            {
-                self.retry_reconnect();
-                return Ok(InputTarget::Handled);
-            }
-        }
         let screen_size = tui.screen_size_for_event(event)?;
         let draws_history = matches!(
             event,
@@ -1229,10 +1145,9 @@ impl App {
                 self.start_queued_model_document(tui, app_server, screen_size.width);
         }
         // Reflow and paint must agree on width. Final inserts still use the last
-        // painted width until consolidation completes. Offline sessions drop those events.
+        // painted width until consolidation completes.
         let defer_inline_draw = draws_history
             && self.overlay.is_none()
-            && !self.reconnect.offline
             && !tui.is_owned_screen()
             && self.thread_ledger.current_mut().chat_widget.has_pending_stream_consolidation()
             && !self.thread_ledger.current_mut().chat_widget.has_active_modal();
@@ -1361,9 +1276,6 @@ impl App {
                     );
                     return Ok(PassivePress::Handled);
                 }
-                if self.reconnect.offline {
-                    return Ok(PassivePress::Handled);
-                }
                 let draft_cursor = self
                     .view_for_thread(current.passive_thread)
                     .and_then(|peer| {
@@ -1420,14 +1332,12 @@ impl App {
         {
             return Ok(InputAction::Handled);
         }
-        // Leave browsing before unhandled editing input reaches shortcuts or offline input.
-        // Offline Enter cannot confirm a rewind and leaves the preview available to read.
+        // Leave browsing before unhandled editing input reaches shortcuts.
         if tui.is_owned_screen()
             && self.overlay.is_none()
             && self.thread_ledger.current_mut().backtrack.overlay_preview_active
             && (matches!(&event, TuiEvent::Key(key)
-                if matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat)
-                    && !(self.reconnect.offline && key.code == KeyCode::Enter))
+                if matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat))
                 || matches!(&event, TuiEvent::Paste(text) if !text.is_empty()))
         {
             self.cancel_transcript_browsing(tui);
@@ -1450,7 +1360,6 @@ impl App {
         }
         if let TuiEvent::Key(key_event) = &event
             && key_event.kind == KeyEventKind::Press
-            && !self.thread_ledger.current_mut().chat_widget.cloud_connection_pending()
             && self
                 .active_keymap_contexts()
                 .contains(crate::keymap::KeymapContext::Voice)
@@ -1458,47 +1367,6 @@ impl App {
         {
             if !self.thread_ledger.current_mut().chat_widget.handle_startup_submission_key(*key_event) {
                 return Ok(InputAction::Mute);
-            }
-            return Ok(InputAction::Handled);
-        }
-        if self.reconnect.offline
-            && !self.thread_ledger.current_mut().chat_widget.keymap_contexts().is_warnings()
-            && !matches!(&self.overlay, Some(Overlay::Transcript(_)))
-            && let TuiEvent::Key(key) = &event
-            && !(self.overlay.is_none()
-                && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
-                && self.keymap.app.open_warnings.is_pressed(*key))
-        {
-            if self.overlay.is_none()
-                && self.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active()
-                && ((self.thread_ledger.current_mut().chat_widget.is_read_only_view()
-                    && crate::key_hint::plain(KeyCode::Esc).is_press(*key))
-                    || self
-                        .thread_ledger.current_mut().chat_widget
-                        .blocked_thread_command_center_key_pressed(*key))
-            {
-                self.open_agents_overview_from_key(
-                    app_server,
-                    crate::key_hint::KeyBinding::from_event(*key),
-                );
-            } else if self
-                .thread_ledger.current_mut().chat_widget
-                .active_view_accepts_input_when_disconnected()
-                || (self.reconnect.presentation == reconnect::ReconnectPresentation::Overview
-                    && self
-                        .thread_ledger.current_mut().chat_widget
-                        .active_view_is(agents_overview::AGENTS_OVERVIEW_VIEW_ID))
-            {
-                let activation_key = self.routed_key_activation.take();
-                self.thread_ledger.current_mut().chat_widget
-                    .handle_disconnected_view_key(*key, activation_key);
-                if self.overview_selected_index().is_none() {
-                    self.leave_reconnect_overview();
-                }
-            } else {
-                self.leave_reconnect_overview();
-                self.thread_ledger.current_mut().chat_widget
-                    .handle_restricted_key(*key, RestrictedInputMode::Disconnected);
             }
             return Ok(InputAction::Handled);
         }
@@ -1594,21 +1462,8 @@ impl App {
                             self.thread_ledger.current_mut().reset_backtrack_state();
                         }
                     }
-                    let restrict_disconnected_input = self.reconnect.offline
-                        && !self.thread_ledger.current_mut().chat_widget.keymap_contexts().is_warnings()
-                        && self.reconnect.presentation
-                            != reconnect::ReconnectPresentation::Overview
-                        && !self
-                            .thread_ledger.current_mut().chat_widget
-                            .active_view_accepts_input_when_disconnected();
                     let action = self.thread_ledger.current_mut().chat_widget.handle_paste(pasted);
                     self.handle_widget_key_action(tui, action);
-                    if restrict_disconnected_input {
-                        self.thread_ledger.current_mut().chat_widget.handle_restricted_key(
-                            KeyEvent::new(KeyCode::Null, KeyModifiers::NONE),
-                            RestrictedInputMode::Disconnected,
-                        );
-                    }
                     self.sync_shortcut_guide_keyboard_mode(tui);
                 }
                 TuiEvent::Draw | TuiEvent::Resume | TuiEvent::Resize(_) | TuiEvent::FocusGained => {
@@ -1642,7 +1497,6 @@ impl App {
                         owner.refresh_realtime_microphone_level();
                     }
                     self.thread_ledger.current_mut().chat_widget.pre_draw_tick();
-                    self.preload_cloud_overview_thread(tui.frame_requester());
                     self.refresh_agents_overview_usage(app_server, tui.frame_requester());
                     // A delayed prompt can also replace the picker during pre_draw_tick.
                     let drain_input =
@@ -1768,8 +1622,7 @@ impl App {
         let cell_size = protocol.and_then(|_| crate::tui::image_cells::terminal_cell_size());
         self.thread_ledger.current_mut().transcript_view.cell_size = cell_size;
         let protocol = protocol.filter(|_| {
-            !self.app_server_target.uses_remote_workspace()
-                && crate::projectless::has_only_local_environments(&self.environment_manager)
+            crate::projectless::has_only_local_environments(&self.environment_manager)
         });
         self.thread_ledger.current_mut().chat_widget
             .prepare_composer_images(protocol, cell_size, &tui.frame_requester());

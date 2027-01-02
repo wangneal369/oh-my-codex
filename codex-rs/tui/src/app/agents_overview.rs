@@ -29,7 +29,6 @@ use super::app_server_requests::BufferedServerRequest;
 use super::session_lifecycle::ThreadAttachPresentation;
 use super::*;
 use crate::app_event::AgentsOverviewThreadRefresh;
-use crate::app_event::CloudTaskFocus;
 use crate::backend_id::BackendId;
 use crate::backend_id::ThreadKey;
 use crate::bottom_pane::BottomPaneView;
@@ -46,7 +45,6 @@ use std::collections::VecDeque;
 use tokio::sync::oneshot;
 
 pub(crate) const AGENTS_OVERVIEW_VIEW_ID: &str = "agents-overview";
-pub(super) const CLOUD_ARCHIVE_LOGIN_TIMEOUT: Duration = Duration::from_secs(/*secs*/ 8);
 
 /// A successful archive can also detach a primary discovered by its ancestry check.
 type ArchiveOutcome = Result<Option<ThreadId>, String>;
@@ -106,9 +104,6 @@ pub(super) struct OverviewThreads {
     pub(super) pending_blank_releases: HashMap<ThreadKey, BlankRelease>,
     /// The launch session to release on a successful switch if it is still a blank.
     pub(super) unused_startup_thread: Option<(BackendId, ThreadId)>,
-    /// A host switch carries this choice with the draft, but only its original backend can use it.
-    pub(super) draft_cloud_environments:
-        HashMap<ThreadId, (BackendId, crate::app::backend_preferences::SavedEnvironment)>,
     pub(super) dispatched_requests: HashMap<ThreadId, Vec<BufferedServerRequest>>,
 }
 
@@ -255,10 +250,7 @@ impl OverviewThreads {
 
 #[derive(Default)]
 pub(super) struct AgentsOverviewState {
-    pub(super) cloud_rows: super::cloud_rows::CloudRows,
     pub(super) workspace: super::conversation_workspace::Workspace,
-    pub(super) cloud_previews: super::agents_overview_preload::CloudPreviews,
-    pub(super) cloud_open: Option<Box<super::cloud_open::CloudOpen>>,
     /// Identifies the query that populated the cached search results.
     pub(super) search_id: Uuid,
     pub(super) pending_usage: Option<(ThreadId, Uuid)>,
@@ -268,7 +260,6 @@ pub(super) struct AgentsOverviewState {
     pub(super) show_more_backends: HashSet<BackendId>,
     pub(super) refresh_show_more: bool,
     pub(super) refresh_recent_backends: HashSet<BackendId>,
-    pub(super) cloud_inventory_dirty: HashSet<BackendId>,
     pub(super) active_refresh_recent: bool,
     pub(super) refresh_failed_backends: HashSet<BackendId>,
     /// Vacancies left by lifecycle removals, tracked by the backend that owned the row.
@@ -295,14 +286,6 @@ impl AgentsOverviewState {
     pub(super) fn view(&self) -> std::sync::MutexGuard<'_, AgentsOverviewViewState> {
         let lock = self.view_state.lock();
         lock.unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
-
-    pub(super) fn cloud_refresh_pending(&self, owner: BackendId) -> bool {
-        (self.active_refresh_recent && self.active_refresh.is_some_and(|(_, id)| id == owner))
-            || self
-                .discovery
-                .get(&owner)
-                .is_some_and(AgentsOverviewDiscovery::has_cloud_refresh_pending)
     }
 
     pub(super) fn refill_count(&self, owner: BackendId) -> usize {
@@ -407,16 +390,6 @@ impl App {
         } else {
             self.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
         }
-        if self.reconnect.offline {
-            self.reconnect.presentation = reconnect::ReconnectPresentation::Overview;
-            let mut state = self
-                .agents_overview
-                .view_state
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            state.finish_loading();
-            state.connection_notice = Some(self.offline_overview_notice());
-        }
         let connected: Vec<_> = self
             .backend_registry
             .connected_backends()
@@ -425,16 +398,6 @@ impl App {
         self.agents_overview
             .refresh_recent_backends
             .extend(connected.iter().copied());
-        if let Some(owner) = self.backend_registry.connected_cloud_owner() {
-            if self.agents_overview.cloud_refresh_pending(owner) {
-                self.cancel_agents_overview_refresh(owner);
-            }
-            if let Some(discovery) = self.agents_overview.discovery.get_mut(&owner) {
-                discovery.restart_cloud_refresh();
-            }
-            self.agents_overview.cloud_inventory_dirty.remove(&owner);
-            self.agents_overview.refresh_recent_backends.insert(owner);
-        }
         self.refresh_agents_overview_threads(app_server);
         for owner in connected {
             if let Some(handle) = self.backend_registry.request_handle(owner) {
@@ -515,8 +478,7 @@ impl App {
                     self.agents_overview.initialized.insert(refresh_backend_id);
                 }
                 if let Some(mut discovery) = refresh.discovery {
-                    let local = discovery.listed_local_tasks.drain(..);
-                    for id in local.chain(discovery.fresh_cloud_page_ids.iter().copied()) {
+                    for id in discovery.listed_local_tasks.drain(..) {
                         if self.backend_registry.observe(refresh_backend_id, id) {
                             self.threads.overview.established_tasks.insert(id);
                         }
@@ -526,31 +488,7 @@ impl App {
                             .overview
                             .retain_listed_startup(refresh_backend_id, id);
                     }
-                    // Reconcile missed lifecycle events without overriding newer notifications.
-                    let fresh = discovery.fresh_cloud_page_ids.drain(..);
-                    let missing = discovery.unavailable_cloud_pins.drain(..);
-                    for (id, visible) in fresh
-                        .map(|id| (id, true))
-                        .chain(missing.map(|id| (id, false)))
-                    {
-                        if refill_succeeded
-                            && self.backend_registry.owner(id) == Some(refresh_backend_id)
-                            && !self.threads.overview.is_archiving(&id)
-                            && !self
-                                .threads
-                                .overview
-                                .refresh_notifications
-                                .contains_key(&id)
-                        {
-                            if visible {
-                                self.threads.overview.removed_threads.remove(&id);
-                                self.threads.overview.archived_threads.remove(&id);
-                            } else if !self.threads.overview.blank_sessions.contains_key(&id) {
-                                // A prewarmed draft is undiscoverable until its first turn.
-                                self.remove_agents_overview_thread(id);
-                            }
-                        }
-                    }
+                    let _ = refill_succeeded;
                     if !discovery.has_more() {
                         self.agents_overview
                             .refill_by_backend
@@ -713,9 +651,7 @@ impl App {
             .iter()
             .copied()
             .filter(|&backend_id| {
-                (!self.reconnect.offline || self.selected_backend_id() != backend_id)
-                    && !self.agents_overview.cloud_rows.sign_in_required(backend_id)
-                    && (visible || !self.agents_overview.initialized.contains(&backend_id))
+                visible || !self.agents_overview.initialized.contains(&backend_id)
             })
             .find_map(|backend_id| {
                 self.backend_registry
@@ -730,14 +666,8 @@ impl App {
     pub(super) fn reset_agents_overview_discovery(&mut self, backend_id: BackendId) {
         let selected = self.selected_backend_id();
         let overview = &mut self.agents_overview;
-        overview.cloud_previews.clear();
-        overview.cloud_rows.clear_previews();
-        if let Some(opening) = &mut overview.cloud_open {
-            opening.preview = None;
-        }
         overview.initialized.remove(&backend_id);
         overview.discovery.remove(&backend_id);
-        overview.cloud_inventory_dirty.remove(&backend_id);
         let retained = &mut self.threads.overview;
         retained.removed_threads.retain(|id| {
             retained.unused_startup_thread == Some((backend_id, *id))
@@ -769,9 +699,6 @@ impl App {
         backend_id: BackendId,
     ) -> Option<tokio::task::JoinHandle<()>> {
         let overview = &mut self.agents_overview;
-        if overview.cloud_open.is_none() {
-            overview.cloud_previews.clear();
-        }
 
         let mut canceled = None;
         if overview
@@ -808,7 +735,6 @@ impl App {
             .retain(|id| *id != backend_id);
         if self.backend_registry.request_handle(backend_id).is_none() {
             overview.refresh_recent_backends.remove(&backend_id);
-            overview.cloud_inventory_dirty.remove(&backend_id);
             overview.refresh_failed_backends.remove(&backend_id);
         }
         self.drain_agents_overview_refresh_queue();
@@ -1051,11 +977,7 @@ impl App {
                 backend_id: Some(backend_id),
                 label_style: self.backend_registry.thread_label_style(backend_id),
                 pin_target: owner
-                    .filter(|id| {
-                        connected.contains(id)
-                            && !self.agents_overview.cloud_rows.sign_in_required(*id)
-                            && supports_pinning(root, self.backend_registry.is_cloud(*id))
-                    })
+                    .filter(|id| connected.contains(id) && supports_pinning(root))
                     .and_then(|id| pins.get(&id)?.target(thread_id)),
                 archived: self.threads.overview.archived_threads.contains(&thread_id)
                     && self
@@ -1082,10 +1004,7 @@ impl App {
         let mut view = AgentsOverviewView::new(
             rows,
             selected_thread_id,
-            !crate::uses_remote_workspace_or_environment(
-                &self.app_server_target,
-                self.environment_manager.as_ref(),
-            ),
+            !crate::uses_remote_environment(self.environment_manager.as_ref()),
             self.local_settings.tui.status_line_use_colors,
             self.app_event_tx.clone(),
             self.keymap.clone(),
@@ -1143,7 +1062,6 @@ impl App {
 
     pub(super) fn viewing_overview_thread(&self, thread_id: ThreadId) -> bool {
         self.current_displayed_thread_id() == Some(thread_id)
-            && !self.thread_ledger.current().chat_widget.cloud_connection_pending()
             && (!self.thread_unavailable(thread_id) || self.thread_ledger.current().chat_widget.is_read_only_view())
     }
 
@@ -1153,15 +1071,8 @@ impl App {
         app_server: &mut AppServerSession,
         thread_id: ThreadId,
     ) -> Result<AppRunControl> {
-        // Selecting an already visible chat can just dismiss the overview.
-        let viewing_task =
-            self.viewing_overview_thread(thread_id) && !self.thread_ledger.current_mut().chat_widget.is_archived_view();
         if let Some(owner) = self.backend_registry.owner(thread_id)
-            && (owner != app_server.backend_id()
-                || (app_server.thread_params_mode()
-                    == crate::app_server_session::ThreadParamsMode::Cloud
-                    && !self.thread_ledger.current_mut().chat_widget.fork_in_progress
-                    && !viewing_task))
+            && owner != app_server.backend_id()
         {
             let Some(thread) = self
                 .threads
@@ -1183,18 +1094,6 @@ impl App {
                 cwd: Some(thread.cwd.to_path_buf()),
                 history_mode: Some(thread.history_mode),
             };
-            // Terminal scrollback needs the full resume history policy.
-            if tui.is_owned_screen()
-                && self.agents_overview.cloud_rows.manages(owner)
-                && self.eligible_cloud_row(owner.thread(thread_id))
-            {
-                self.app_event_tx
-                    .send(AppEvent::FocusCloudTask(CloudTaskFocus {
-                        target,
-                        close_dock_id: self.docked_selection(thread_id).close_dock_id,
-                    }));
-                return Ok(AppRunControl::Continue);
-            }
             self.paint_docked_task_opening(tui, thread_id)?;
             self.app_event_tx
                 .send(AppEvent::ResumeBackendSession(target));
@@ -1237,7 +1136,6 @@ impl App {
         let refresh_archive = self.current_displayed_thread_id() == Some(root_thread_id)
             && (self.thread_ledger.current_mut().chat_widget.is_archived_view() || listed_archive);
         if !refresh_archive && self.viewing_overview_thread(root_thread_id) {
-            self.cancel_cloud_inventory_refresh(app_server).await;
             self.finish_selected_search(root_thread_id);
             // Keep the displayed read-only snapshot frozen; R explicitly retries attachment.
             self.finish_main_screen();
@@ -1246,7 +1144,6 @@ impl App {
         if self.reject_pending_permission_root_switch() {
             return Ok(AppRunControl::Continue);
         }
-        self.cancel_cloud_selection();
         if !is_new_session && self.thread_ledger.current_mut().root_thread_id() != Some(root_thread_id) {
             let key = app_server.backend_id().thread(root_thread_id);
             if let Some(control) = self
@@ -1368,16 +1265,11 @@ impl App {
                     Err(control) => return Ok(control),
                 }
             } else {
-                let config_cwd = if self.app_server_target.uses_remote_workspace() {
-                    self.config.cwd.to_path_buf()
-                } else {
-                    target_thread.cwd.to_path_buf()
-                };
+                let config_cwd = target_thread.cwd.to_path_buf();
                 match self
                     .rebuild_config_for_resume_or_fallback(
                         config_cwd,
                         (&self.config, &self.local_settings),
-                        &self.app_server_target,
                     )
                     .await
                 {
@@ -1500,7 +1392,6 @@ impl App {
             }
             self.capture_root_for_navigation().await;
             self.local_settings = local_settings;
-            self.refresh_server_version_overview_notice(CODEX_CLI_VERSION);
             self.config = resume_config;
             if fresh_start {
                 self.prepare_fresh_permission_overrides(/*preset*/ None);
@@ -1535,16 +1426,7 @@ impl App {
             if startup_draft.is_none() && !docked_resume {
                 self.redraw_during_task_attach(tui)?;
             }
-            let mut destination_config = self.thread_ledger.current_mut().chat_widget.config_ref().clone();
-            if self.app_server_target.uses_remote_workspace() {
-                destination_config.cwd.clone_from(&self.config.cwd);
-                destination_config
-                    .workspace_roots
-                    .clone_from(&self.config.workspace_roots);
-                destination_config
-                    .permissions
-                    .set_workspace_roots(self.config.permissions.workspace_roots().to_vec());
-            }
+            let destination_config = self.thread_ledger.current_mut().chat_widget.config_ref().clone();
             self.config = destination_config;
             // A blank task uses the thread/start summary as its baseline unless
             // the server confirmed a deliberate picker choice.
@@ -1795,15 +1677,7 @@ impl App {
             );
             return None;
         }
-        let defaults_cwd = match app_server.thread_params_mode() {
-            crate::app_server_session::ThreadParamsMode::Embedded => config.cwd.as_path(),
-            crate::app_server_session::ThreadParamsMode::Remote
-            | crate::app_server_session::ThreadParamsMode::Cloud => remote_cwd
-                .as_deref()
-                .or_else(|| app_server.remote_cwd_override())
-                .unwrap_or(Path::new(".")),
-        }
-        .to_path_buf();
+        let defaults_cwd = config.cwd.to_path_buf();
         let local_settings = match refreshed {
             Some(settings) => settings,
             None => match self.local_settings.reloaded(&config.config_layer_stack) {

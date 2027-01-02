@@ -916,20 +916,6 @@ impl AppServerSession {
             };
             // Export checks every page for broken cursors, including empty pages.
             if page.data.is_empty() && scope != HistoryHydrationScope::Export {
-                state.next_item_cursor = recovery_cursor(
-                    state.next_item_cursor.as_deref(),
-                    page.next_cursor,
-                    &mut state.seen_item_cursors,
-                    &mut state.incomplete,
-                );
-                if self.thread_params_mode() == super::ThreadParamsMode::Cloud
-                    && state.next_item_cursor.is_some()
-                {
-                    // Unknown native items may fill a page; preserve its continuation
-                    // and charge the requested page against the existing scan budget.
-                    scanned_items = scanned_items.saturating_add(limit as usize);
-                    continue;
-                }
                 state.next_item_cursor = None;
                 break;
             }
@@ -1016,26 +1002,6 @@ impl AppServerSession {
                 continue;
             }
             viewport_rows = rendered_rows;
-        }
-        // A failed Cloud turn may have only an error and no items.
-        if self.thread_params_mode() == super::ThreadParamsMode::Cloud {
-            while (scope == HistoryHydrationScope::FullTranscript
-                || matches!(
-                    scope,
-                    HistoryHydrationScope::CloudRecovery {
-                        scan_beyond_viewport: true,
-                        ..
-                    }
-                )
-                || matches!(scope, HistoryHydrationScope::CloudRecovery { anchor: Some(id), .. } if !thread.turns.iter().any(|turn| turn.id == id)))
-                // Older headers cannot complete a recovery with items still outstanding.
-                && !matches!(scope, HistoryHydrationScope::CloudRecovery { require_complete: true, .. } if state.next_item_cursor.is_some())
-                && state.seen_turn_cursors.len() < max_pages
-                && let Some(cursor) = state.next_turn_cursor.take()
-            {
-                self.prepend_metadata(thread_id, cursor, &mut state, &mut thread.turns)
-                    .await?;
-            }
         }
         if matches!(scope, HistoryHydrationScope::CloudRecovery { .. }) && state.incomplete {
             // Keep incomplete history ineligible even where an older item cursor would suffice.

@@ -347,90 +347,6 @@ async fn kitty_physical_ctrl_c_cannot_approve_guardian_denial_through_list_bindi
 }
 
 #[tokio::test]
-async fn empty_thread_backend_chord_preserves_draft_until_first_submission() -> Result<()> {
-    let (mut app, mut events, _operations) = make_test_app_with_channels().await;
-    let session = test_thread_session(ThreadId::new(), app.config.cwd.to_path_buf());
-    app.configure_test_session(session);
-    let mut tui = crate::tui::test_support::make_test_tui()?;
-    app.thread_ledger.current_mut().chat_widget
-        .apply_external_edit("first draft".to_string());
-    let host_lines = [
-        ("Default", 80),
-        ("asenvcfg_rust", 80),
-        ("Team Rust", 80),
-        ("Team Rust — shared development environment", 45),
-    ]
-    .map(|(environment, width)| {
-        app.thread_ledger.current_mut().chat_widget
-            .set_new_backend_control(Some("Cloud".into()), Some(environment.into()));
-        render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, width)
-            .lines()
-            .map(str::trim)
-            .find(|line| line.starts_with("Cloud"))
-            .unwrap()
-            .to_owned()
-    });
-    insta::assert_snapshot!(host_lines.join("\n"), @"
-    Cloud  ⌃x b cycle - Default  ⌃x e change
-    Cloud  ⌃x b cycle - asenvcfg_rust  ⌃x e change
-    Cloud  ⌃x b cycle - Team Rust  ⌃x e change
-    Cloud  ⌃x b cycle - Team Rust…  ⌃x e change
-    ");
-
-    assert_eq!(app.route_key_chord_event(&mut tui, ctrl('x')), None);
-    let key = app
-        .route_key_chord_event(&mut tui, KeyCode::Char('e').into())
-        .expect("environment chord dispatch");
-    app.thread_ledger.current_mut().chat_widget.handle_key_event(key);
-    assert!(
-        std::iter::from_fn(|| events.try_recv().ok())
-            .any(|event| matches!(event, AppEvent::ChooseCloudEnvironment))
-    );
-    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "first draft");
-
-    // Cursor movement remains available while the backend selector is visible.
-    let key = app.route_key_chord_event(&mut tui, ctrl('b')).unwrap();
-    app.thread_ledger.current_mut().chat_widget.handle_key_event(key);
-    app.thread_ledger.current_mut().chat_widget.handle_paste("!".to_string());
-    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "first draf!t");
-
-    assert_eq!(app.route_key_chord_event(&mut tui, ctrl('x')), None);
-    let key = app
-        .route_key_chord_event(&mut tui, KeyCode::Char('b').into())
-        .expect("backend chord dispatch");
-    app.thread_ledger.current_mut().chat_widget.handle_key_event(key);
-    assert!(
-        std::iter::from_fn(|| events.try_recv().ok())
-            .any(|event| matches!(event, AppEvent::CycleNewConversationBackend))
-    );
-    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "first draf!t");
-
-    // A single-key remap takes precedence over cursor movement in the same draft.
-    let config = toml::from_str("[global]\nchange_host = 'ctrl-b'")?;
-    app.keymap = RuntimeKeymap::from_config(&config).unwrap();
-    app.update_chat_keymap(config);
-    app.thread_ledger.current_mut().chat_widget.handle_key_event(ctrl('b'));
-    assert!(
-        std::iter::from_fn(|| events.try_recv().ok())
-            .any(|event| matches!(event, AppEvent::CycleNewConversationBackend))
-    );
-
-    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
-    assert!(
-        !render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80)
-            .lines()
-            .any(|line| line.trim_start().starts_with("Cloud"))
-    );
-
-    app.thread_ledger.current_mut().chat_widget.handle_key_event(ctrl('b'));
-    assert!(
-        !std::iter::from_fn(|| events.try_recv().ok())
-            .any(|event| matches!(event, AppEvent::CycleNewConversationBackend))
-    );
-    Ok(())
-}
-
-#[tokio::test]
 async fn vim_buffer_jumps_route_default_chords_in_normal_and_operator_contexts() -> Result<()> {
     for (input, command, expected) in [
         ("one\ntwo\nthree", "gg", "!one\ntwo\nthree"),
@@ -750,7 +666,6 @@ async fn disconnected_command_popup_accepts_the_composer_submit_chord() -> Resul
     let config = toml::from_str("[composer]\nsubmit = 'ctrl-x enter'")?;
     app.keymap = RuntimeKeymap::from_config(&config).expect("valid submit chord");
     app.update_chat_keymap(config);
-    app.reconnect.offline = true;
     for ch in "/warnings".chars() {
         press(&mut app, &mut tui, &mut server, KeyCode::Char(ch).into()).await?;
     }
@@ -821,7 +736,6 @@ async fn config_editor_chord_preserves_physical_completion_key_until_release() -
         RuntimeKeymap::from_config(&config).map_err(|error| color_eyre::eyre::eyre!(error))?;
     app.thread_ledger.current_mut().chat_widget.apply_keymap_update(config, &runtime);
     app.keymap = runtime;
-    app.reconnect.offline = true;
     let mut app_server = start_config_write_test_app_server(&app).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     app.thread_ledger.current_mut().chat_widget.open_config_panel();
@@ -1414,11 +1328,6 @@ async fn physical_chords_route_list_and_mixed_request_input_modals() -> Result<(
 #[tokio::test]
 async fn dashboard_chord_hint_survives_refresh_and_clears_on_cancel() -> Result<()> {
     let mut app = make_test_app().await;
-    app.agents_overview
-        .view_state
-        .lock()
-        .unwrap()
-        .server_version_notice = Some("Older server".into());
     app.keymap =
         RuntimeKeymap::from_config(&toml::from_str("[agents]\nnew_task = [\"ctrl-x n\"]")?)
             .unwrap();
@@ -1837,32 +1746,6 @@ async fn conversation_only_preserves_vim_commands_and_inactive_shortcuts() -> Re
         assert!(!app.key_chord_matcher.is_pending());
         assert_eq!(app.chat_widget.composer_text_with_pending(), "obc");
     }
-    server.shutdown().await?;
-    Ok(())
-}
-
-#[tokio::test]
-async fn offline_quit_after_focusing_the_composer_from_command_center() -> Result<()> {
-    let (mut app, mut tui, mut server) = chord_app().await?;
-    super::enable_side_retention(&mut app)?;
-    tui.set_owned_screen(/*owned*/ true)?;
-    app.enhanced_keys_supported = false;
-    app.configure_test_thread(ThreadId::new());
-    app.open_agents_overview(&server);
-    app.reconnect.offline = true;
-    app.thread_ledger.current_mut().chat_widget.pause_for_disconnect();
-    assert!(app.workspace_center_owns_input());
-    for key in [ctrl('x'), plain('c')] {
-        press(&mut app, &mut tui, &mut server, key).await?;
-    }
-    assert!(!app.workspace_center_owns_input());
-    let quit = app
-        .handle_tui_event(&mut tui, &mut server, TuiEvent::Key(ctrl('c')))
-        .await?;
-    assert!(matches!(
-        quit,
-        crate::app::AppRunControl::Exit(crate::app::ExitReason::UserRequested)
-    ));
     server.shutdown().await?;
     Ok(())
 }
@@ -2869,19 +2752,17 @@ async fn key_capture_receives_voice_shortcut_and_chord_prefix() -> Result<()> {
         /*workspace*/ true,
     )
     .unwrap();
-    for (thread, enabled, owned, offline, draft) in [
-        (parent, true, true, false, ""),
-        (ThreadId::new(), true, true, false, "%"),
-        (parent, false, true, false, "%"),
-        (parent, true, false, false, "%"),
-        (parent, true, true, true, "%"),
+    for (thread, enabled, owned, draft) in [
+        (parent, true, true, ""),
+        (ThreadId::new(), true, true, "%"),
+        (parent, false, true, "%"),
+        (parent, true, false, "%"),
     ] {
         app.bind_thread_view(Some(thread));
         app.config
             .features
             .set_enabled(omc_features::Feature::TuiWorkspace, enabled)?;
         tui.set_owned_screen(owned)?;
-        app.reconnect.offline = offline;
         app.thread_ledger.current_mut().chat_widget.apply_external_edit(String::new());
         for key in [KeyCode::Char('%'), KeyCode::Right] {
             press(&mut app, &mut tui, &mut app_server, key.into()).await?;
@@ -2889,36 +2770,6 @@ async fn key_capture_receives_voice_shortcut_and_chord_prefix() -> Result<()> {
         assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), draft);
     }
 
-    // Offline, the same printable binding focuses the local composer but cannot switch threads.
-    let mut stopped = app_server.request_view();
     app_server.shutdown().await?;
-    app.local_settings.tui.keymap = toml::from_str("[global]\nfocus_main_composer = '%'")?;
-    super::enable_side_retention(&mut app)?;
-    app.bind_thread_view(Some(ThreadId::new()));
-    app.reconnect.offline = true;
-    app.thread_ledger.current_mut().chat_widget.apply_external_edit("draft".into());
-    app.thread_ledger.current_mut().transcript_view.begin_search();
-    for key in [KeyCode::Char('%'), KeyCode::Char('!'), KeyCode::Right] {
-        press(&mut app, &mut tui, &mut stopped, key.into()).await?;
-    }
-    assert!(!app.thread_ledger.current_mut().transcript_view.has_active_interaction());
-    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "draft!");
-    app.bind_thread_view(Some(child));
-    for key in [KeyCode::Char('%'), KeyCode::Right] {
-        press(&mut app, &mut tui, &mut stopped, key.into()).await?;
-    }
-    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "draft!%");
-    // Bare letters and arrows still edit the draft.
-    for key in [
-        KeyCode::Char('h'),
-        KeyCode::Left,
-        KeyCode::Char('l'),
-        KeyCode::Right,
-        KeyCode::Char('!'),
-        KeyCode::Right,
-    ] {
-        press(&mut app, &mut tui, &mut stopped, key.into()).await?;
-    }
-    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "draft!%lh!");
     Ok(())
 }

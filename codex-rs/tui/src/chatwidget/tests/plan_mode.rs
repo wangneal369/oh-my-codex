@@ -619,9 +619,6 @@ async fn delayed_user_input_notifies_and_is_discarded_on_disconnect() {
         Some(Notification::PlanModePrompt { ref title }) if title == "Reasoning scope"
     );
     assert!(chat.has_pending_protected_request());
-    chat.pause_for_disconnect();
-    assert!(!chat.has_pending_protected_request());
-    assert!(chat.active_view_accepts_input_when_disconnected());
     assert_eq!(chat.composer_text_with_pending(), "draft");
 }
 

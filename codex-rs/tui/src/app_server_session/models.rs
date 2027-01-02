@@ -1,7 +1,6 @@
 //! Fetch models on demand for the provider used by a thread or a new chat.
 
 use super::AppServerSession;
-use super::ThreadParamsMode;
 use super::model_preset_from_api_model;
 use crate::app_event::AppEvent;
 use crate::app_event_sender::AppEventSender;
@@ -42,25 +41,19 @@ pub(crate) enum ModelQuery<'a> {
 }
 
 pub(super) async fn startup_list(
-    mode: ThreadParamsMode,
     handle: AppServerRequestHandle,
     request_id: RequestId,
     server_version: Option<&str>,
     launch_provider: Option<String>,
     cwd: &super::AbsolutePathBuf,
 ) -> Result<StartupModels, TypedRequestError> {
-    if mode == ThreadParamsMode::Cloud {
-        // Cloud supplies the model on activation. Discover choices after activation.
-        return Ok(StartupModels::default());
-    }
     // Bind the list to the ID from this bootstrap, even if the default changes mid-request.
     let explicit = launch_provider.is_some();
     if let Some((provider, definition)) =
         startup_catalog_provider(&handle, server_version, launch_provider, cwd).await
     {
-        match list(
-            mode,
-            handle.clone(),
+        match list_models(
+            &handle,
             request_id.clone(),
             Some(provider.clone()),
             ModelQuery::Initial,
@@ -84,9 +77,8 @@ pub(super) async fn startup_list(
     if explicit {
         return Ok(StartupModels::default());
     }
-    let models = list(
-        mode,
-        handle,
+    let models = list_models(
+        &handle,
         request_id,
         /*model_provider*/ None,
         ModelQuery::Initial,
@@ -216,9 +208,8 @@ impl AppServerSession {
             return None;
         }
         // A partial list cannot establish that the saved model is missing.
-        let mut models = list(
-            self.thread_params_mode,
-            self.request_handle(),
+        let mut models = list_models(
+            &self.request_handle(),
             RequestId::String(format!("model-list-{}", Uuid::new_v4())),
             Some(id.to_owned()),
             ModelQuery::Refresh,
@@ -292,14 +283,13 @@ impl AppServerSession {
             .iter()
             .find(|preset| preset.is_default && !preset.model.trim().is_empty())?;
 
-        // model/list has no working directory. Only an embedded session can verify
-        // the saved model and proposed replacement against the destination's file.
+        // model/list has no working directory. Verify the saved model and proposed
+        // replacement against the destination's file.
         if let Some(catalog) = &config.model_catalog {
-            return (self.thread_params_mode == ThreadParamsMode::Embedded
-                && !catalog
-                    .models
-                    .iter()
-                    .any(|m| m.slug == saved && m.supported_in_api)
+            return (!catalog
+                .models
+                .iter()
+                .any(|m| m.slug == saved && m.supported_in_api)
                 && catalog.models.iter().any(|m| m.slug == default.model))
             .then(|| default.clone());
         }
@@ -311,13 +301,12 @@ impl AppServerSession {
             return None;
         }
 
-        let local = matches!(self.request_handle, AppServerRequestHandle::InProcess(_));
         if provider == OPENAI_PROVIDER_ID {
             let url = defaults
                 .additional
                 .get("openai_base_url")
                 .and_then(serde_json::Value::as_str)
-                .or_else(|| definition.base_url.as_deref().filter(|_| local));
+                .or(definition.base_url.as_deref());
             // Custom inference endpoints and bundled offline rows can omit private aliases.
             if url
                 .and_then(ChatWidget::custom_inference_endpoint)
@@ -335,9 +324,7 @@ impl AppServerSession {
             // Recognizing an implicit gateway fallback requires a matching bundle
             // and a URL that supports discovery.
             let url = definition.base_url.as_deref()?;
-            if !supports_gateway_discovery(url)
-                || (!local && self.server_version() != Some(crate::version::CODEX_CLI_VERSION))
-            {
+            if !supports_gateway_discovery(url) {
                 return None;
             }
         }
@@ -350,9 +337,7 @@ impl AppServerSession {
         provider: &str,
         model: Option<&str>,
     ) -> bool {
-        if self.thread_params_mode == ThreadParamsMode::Cloud
-            || self.catalog_override.as_deref() != config.model_catalog.as_ref()
-        {
+        if self.catalog_override.as_deref() != config.model_catalog.as_ref() {
             return false;
         }
         // An unscoped picker list may belong to a different provider.
@@ -393,41 +378,24 @@ impl AppServerSession {
         } else {
             ModelQuery::Refresh
         };
-        let models = list(
-            self.thread_params_mode,
-            self.request_handle(),
-            RequestId::String(format!("model-list-{request_id}")),
-            provider
-                .filter(|_| self.thread_params_mode != ThreadParamsMode::Cloud)
-                .map(str::to_owned),
-            query,
-            timeout,
-        );
+        let handle = self.request_handle();
+        let provider = provider.map(str::to_owned);
         let tiers = self.server_service_tiers;
         tokio::spawn(async move {
-            let mut result = models.await.map_err(|err| err.to_string());
+            let mut result = list_models(
+                &handle,
+                RequestId::String(format!("model-list-{request_id}")),
+                provider,
+                query,
+                timeout,
+            )
+            .await
+            .map_err(|err| err.to_string());
             if let Ok(models) = &mut result {
                 tiers.constrain(models);
             }
             app_event_tx.send(AppEvent::ModelsLoaded { request_id, result });
         });
-    }
-}
-
-async fn list(
-    mode: ThreadParamsMode,
-    request_handle: AppServerRequestHandle,
-    request_id: RequestId,
-    model_provider: Option<String>,
-    query: ModelQuery<'_>,
-    timeout: Option<Duration>,
-) -> Result<Vec<ModelPreset>, TypedRequestError> {
-    match list_models(&request_handle, request_id, model_provider, query, timeout).await {
-        // Older Cloud servers do not expose model discovery. Preserve their startup behavior.
-        Err(error) if mode == ThreadParamsMode::Cloud && super::is_method_not_found(&error) => {
-            Ok(Vec::new())
-        }
-        result => result,
     }
 }
 
